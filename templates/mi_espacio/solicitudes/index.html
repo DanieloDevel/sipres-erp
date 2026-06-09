@@ -1,0 +1,105 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Mis solicitudes{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-calendar-check"></i>
+                Mis solicitudes
+            </h2>
+            <p>{{ trabajador.nombre_completo }} · Vacaciones y permisos laborales.</p>
+        </div>
+
+        <a href="{% url 'mi_espacio:vacaciones_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Solicitar vacaciones
+        </a>
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Periodo solicitado</th>
+                        <th>Días</th>
+                        <th>Estado</th>
+                        <th>Respuesta</th>
+                        <th>Documento</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for solicitud in solicitudes %}
+                    <tr>
+                        <td>
+                            <strong>{{ solicitud.rango_fechas }}</strong>
+                            <small>Solicitada: {{ solicitud.fecha_solicitud|date:"d/m/Y" }}</small>
+                        </td>
+
+                        <td>{{ solicitud.dias_solicitados }}</td>
+
+                        <td>
+                            {% if solicitud.estado == 'AUTORIZADA' or solicitud.estado == 'DISFRUTADA' %}
+                                <span class="rh-badge success">{{ solicitud.get_estado_display }}</span>
+                            {% elif solicitud.estado == 'RECHAZADA' or solicitud.estado == 'CANCELADA' %}
+                                <span class="rh-badge danger">{{ solicitud.get_estado_display }}</span>
+                            {% else %}
+                                <span class="rh-badge muted">{{ solicitud.get_estado_display }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <strong>{{ solicitud.autorizado_por|default:"Pendiente de Dirección" }}</strong>
+                            <small>{{ solicitud.observacion_direccion|default:"Sin observación" }}</small>
+                        </td>
+
+                        <td>
+                            {% if solicitud.documento_firmado %}
+                                <span class="rh-badge success">Archivado</span>
+                            {% elif solicitud.documento_generado %}
+                                <span class="rh-badge muted">En proceso</span>
+                            {% else %}
+                                <span class="rh-badge muted">Pendiente</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                {% if solicitud.estado == 'SOLICITADA' %}
+                                <a href="{% url 'mi_espacio:vacaciones_cancelar' solicitud.id %}" title="Cancelar solicitud">
+                                    <i class="bi bi-x-circle"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="rh-empty">
+                                <i class="bi bi-calendar-x"></i>
+                                <h4>Sin solicitudes</h4>
+                                <p>Aún no has solicitado vacaciones o permisos laborales.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

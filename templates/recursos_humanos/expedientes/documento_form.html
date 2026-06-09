@@ -1,0 +1,130 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Expediente{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-upload"></i>
+                {{ titulo }}
+            </h2>
+            <p>{{ trabajador.nombre_completo }} · {{ trabajador.puesto.nombre }}</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}
+            <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-file-earmark-plus"></i>
+                <div>
+                    <h3>Documento del expediente</h3>
+                    <p>Sube un archivo personal, fiscal, laboral o administrativo del trabajador.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.tipo_documento.label }}</label>
+                    {{ form.tipo_documento }}
+                    {% for error in form.tipo_documento.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.nombre.label }}</label>
+                    {{ form.nombre }}
+                    {% for error in form.nombre.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.archivo.label }}</label>
+                    {{ form.archivo }}
+                    <div class="form-text">
+                        Puedes subir PDF, imagen o documento según el tipo de archivo que maneje la oficina.
+                    </div>
+                    {% for error in form.archivo.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.fecha_documento.label }}</label>
+                    {{ form.fecha_documento }}
+                    {% for error in form.fecha_documento.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.fecha_vencimiento.label }}</label>
+                    {{ form.fecha_vencimiento }}
+                    {% for error in form.fecha_vencimiento.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.observaciones.label }}</label>
+                    {{ form.observaciones }}
+                    {% for error in form.observaciones.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <div class="rh-check-box">
+                        {{ form.activo }}
+                        <label class="form-check-label fw-semibold" for="{{ form.activo.id_for_label }}">
+                            {{ form.activo.label }}
+                        </label>
+                    </div>
+                    {% for error in form.activo.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar documento
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}

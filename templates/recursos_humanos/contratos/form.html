@@ -1,0 +1,127 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-text"></i>
+                {{ titulo }}
+            </h2>
+            <p>Selecciona un trabajador y una plantilla para generar el contrato en formato Word.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <form method="post" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}
+            <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-person-vcard"></i>
+                <div>
+                    <h3>Datos del contrato</h3>
+                    <p>El sistema usará los datos del trabajador para reemplazar las variables de la plantilla.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.trabajador.label }}</label>
+                    {{ form.trabajador }}
+                    {% for error in form.trabajador.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.tipo_contrato.label }}</label>
+                    {{ form.tipo_contrato }}
+                    {% for error in form.tipo_contrato.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.plantilla.label }}</label>
+                    {{ form.plantilla }}
+                    {% for error in form.plantilla.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.observaciones.label }}</label>
+                    {{ form.observaciones }}
+                    {% for error in form.observaciones.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-md-12" id="confirmarSinPruebaBox">
+                    <div class="rh-warning-box">
+                        <div class="rh-warning-icon">
+                            <i class="bi bi-exclamation-triangle"></i>
+                        </div>
+
+                        <div class="rh-warning-content">
+                            <strong>Contrato de 1 año sin contrato de prueba previo</strong>
+                            <p>
+                                El flujo recomendado es generar primero el contrato de prueba de 30 días.
+                                Marca esta casilla solo si el trabajador ya estaba contratado previamente
+                                o si la contadora autoriza continuar.
+                            </p>
+
+                            <div class="rh-check-box mt-2">
+                                {{ form.confirmar_sin_prueba }}
+                                <label class="form-check-label fw-semibold"
+                                    for="{{ form.confirmar_sin_prueba.id_for_label }}">
+                                    {{ form.confirmar_sin_prueba.label }}
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-file-earmark-arrow-down"></i>
+                Generar contrato
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+{{ trabajadores_con_prueba_ids|json_script:"trabajadoresConPruebaData" }}
+
+<script src="{% static 'js/modules/recursos_humanos/contratos_form.js' %}"></script>
+
+{% endblock %}

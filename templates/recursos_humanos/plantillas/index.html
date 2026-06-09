@@ -1,0 +1,112 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Plantillas | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-richtext"></i>
+                Plantillas
+            </h2>
+            <p>Administración de plantillas .docx para contratos, resguardos y documentos laborales.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:plantilla_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Nueva plantilla
+        </a>
+    </div>
+
+    <div class="rh-card">
+
+        <div class="rh-toolbar">
+            <div class="rh-search">
+                <i class="bi bi-search"></i>
+                <input type="text" id="plantillaSearch" placeholder="Buscar por nombre, tipo o variables"
+                    autocomplete="off">
+            </div>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Plantilla</th>
+                        <th>Tipo</th>
+                        <th>Estado</th>
+                        <th>Predeterminada</th>
+                        <th>Actualizada</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for plantilla in plantillas %}
+                    <tr
+                        data-search="{{ plantilla.nombre }} {{ plantilla.get_tipo_documento_display }} {{ plantilla.descripcion }} {{ plantilla.variables_detectadas }}">
+                        <td>
+                            <strong>{{ plantilla.nombre }}</strong>
+                            <small>{{ plantilla.descripcion|default:"Sin descripción" }}</small>
+                        </td>
+
+                        <td>{{ plantilla.get_tipo_documento_display }}</td>
+
+                        <td>
+                            {% if plantilla.activa %}
+                            <span class="rh-badge success">Activa</span>
+                            {% else %}
+                            <span class="rh-badge danger">Inactiva</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if plantilla.es_predeterminada %}
+                            <span class="rh-badge">Sí</span>
+                            {% else %}
+                            <span class="rh-badge muted">No</span>
+                            {% endif %}
+                        </td>
+
+                        <td>{{ plantilla.actualizado_en|date:"d/m/Y H:i" }}</td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'recursos_humanos:plantilla_download' plantilla.id %}" title="Descargar">
+                                    <i class="bi bi-download"></i>
+                                </a>
+
+                                <a href="{% url 'recursos_humanos:plantilla_update' plantilla.id %}?embed=1" title="Editar">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="rh-empty">
+                                <i class="bi bi-file-earmark-x"></i>
+                                <h4>Sin plantillas registradas</h4>
+                                <p>Agrega una plantilla .docx para generar documentos laborales.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/plantillas.js' %}"></script>
+
+{% endblock %}

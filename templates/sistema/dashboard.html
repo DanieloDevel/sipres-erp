@@ -1,0 +1,99 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Sistema{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-gear-fill"></i>
+                Sistema
+            </h2>
+            <p>Control de roles, jerarquías, módulos y permisos de acceso del ERP.</p>
+        </div>
+    </div>
+
+    <div class="rh-kpi-grid">
+
+        <a href="{% url 'sistema:roles' %}?embed=1" class="rh-kpi-card">
+            <i class="bi bi-shield-lock"></i>
+            <div>
+                <span>Roles</span>
+                <strong>{{ total_roles }}</strong>
+                <small>{{ roles_activos }} activo(s)</small>
+            </div>
+        </a>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-grid"></i>
+            <div>
+                <span>Módulos</span>
+                <strong>{{ total_modulos }}</strong>
+                <small>{{ modulos_activos }} activo(s)</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-people"></i>
+            <div>
+                <span>Perfiles de usuario</span>
+                <strong>{{ total_perfiles }}</strong>
+                <small>{{ perfiles_activos }} activo(s)</small>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="rh-dashboard-grid">
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-shield-check"></i>
+                <h3>Roles configurados</h3>
+            </div>
+
+            <div class="rh-mini-list">
+                {% for rol in roles_recientes %}
+                <a href="{% url 'sistema:rol_detail' rol.id %}?embed=1" class="rh-mini-item">
+                    <strong>{{ rol.nombre }}</strong>
+                    <span>{{ rol.get_area_display }} · {{ rol.get_jerarquia_display }}</span>
+                </a>
+                {% empty %}
+                <p class="rh-muted">Sin roles registrados.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-grid"></i>
+                <h3>Módulos activos</h3>
+            </div>
+
+            <div class="rh-mini-list">
+                {% for modulo in modulos %}
+                <div class="rh-mini-item">
+                    <strong>
+                        <i class="{{ modulo.icono }}"></i>
+                        {{ modulo.nombre }}
+                    </strong>
+                    <span>{{ modulo.clave }}</span>
+                </div>
+                {% empty %}
+                <p class="rh-muted">Sin módulos registrados.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}

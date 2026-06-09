@@ -1,0 +1,133 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Incapacidades | RH{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-hospital"></i>
+                Incapacidades
+            </h2>
+            <p>Registro de incapacidades emitidas por IMSS y periodos justificados de ausencia.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:incapacidad_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Registrar incapacidad
+        </a>
+    </div>
+
+    <div class="rh-card">
+
+        <div class="rh-toolbar">
+            <div class="rh-search">
+                <i class="bi bi-search"></i>
+                <input
+                    type="text"
+                    id="incapacidadesSearch"
+                    placeholder="Buscar por trabajador, tipo, folio o estado"
+                    autocomplete="off"
+                >
+            </div>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Trabajador</th>
+                        <th>Tipo</th>
+                        <th>Periodo</th>
+                        <th>Días</th>
+                        <th>Folio</th>
+                        <th>Estado</th>
+                        <th>Comprobante</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for incapacidad in incapacidades %}
+                    <tr data-search="{{ incapacidad.trabajador.nombre_completo }} {{ incapacidad.get_tipo_display }} {{ incapacidad.folio }} {{ incapacidad.get_estado_display }}">
+                        <td>
+                            <strong>{{ incapacidad.trabajador.nombre_completo }}</strong>
+                            <small>
+                                {{ incapacidad.trabajador.area.nombre|default:"Sin área" }}
+                                ·
+                                {{ incapacidad.trabajador.puesto.nombre|default:"Sin puesto" }}
+                            </small>
+                        </td>
+
+                        <td>{{ incapacidad.get_tipo_display }}</td>
+
+                        <td>
+                            <strong>{{ incapacidad.fecha_inicio|date:"d/m/Y" }}</strong>
+                            <small>al {{ incapacidad.fecha_fin|date:"d/m/Y" }}</small>
+                        </td>
+
+                        <td>
+                            <span class="rh-badge muted">{{ incapacidad.dias }} día(s)</span>
+                        </td>
+
+                        <td>{{ incapacidad.folio|default:"N/A" }}</td>
+
+                        <td>
+                            {% if incapacidad.estado == 'REGISTRADA' %}
+                                <span class="rh-badge success">{{ incapacidad.get_estado_display }}</span>
+                            {% else %}
+                                <span class="rh-badge danger">{{ incapacidad.get_estado_display }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if incapacidad.comprobante %}
+                                <a href="{{ incapacidad.comprobante.url }}" target="_blank" class="rh-badge success">
+                                    Ver comprobante
+                                </a>
+                            {% else %}
+                                <span class="rh-badge muted">Sin comprobante</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'recursos_humanos:incapacidad_detail' incapacidad.id %}?embed=1" title="Ver incapacidad">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                <a href="{% url 'recursos_humanos:incapacidad_update' incapacidad.id %}?embed=1" title="Editar incapacidad">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8">
+                            <div class="rh-empty">
+                                <i class="bi bi-hospital"></i>
+                                <h4>Sin incapacidades registradas</h4>
+                                <p>Registra la primera incapacidad presentada por un trabajador.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/incapacidades/index.js' %}"></script>
+
+{% endblock %}

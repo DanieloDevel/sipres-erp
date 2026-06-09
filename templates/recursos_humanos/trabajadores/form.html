@@ -1,0 +1,395 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-person-plus"></i>
+                {{ titulo }}
+            </h2>
+            <p>Captura la información laboral, fiscal y documental del trabajador.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <form method="post" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+
+        <!-- DATOS PERSONALES -->
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-person-vcard"></i>
+                <div>
+                    <h3>Datos personales</h3>
+                    <p>Información principal para identificar al trabajador.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.nombre.label }}</label>
+                    {{ form.nombre }}
+                    {% for error in form.nombre.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.apellido_paterno.label }}</label>
+                    {{ form.apellido_paterno }}
+                    {% for error in form.apellido_paterno.errors %}<div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.apellido_materno.label }}</label>
+                    {{ form.apellido_materno }}
+                    {% for error in form.apellido_materno.errors %}<div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">{{ form.fecha_nacimiento.label }}</label>
+                    {{ form.fecha_nacimiento }}
+                    {% for error in form.fecha_nacimiento.errors %}<div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">{{ form.nacionalidad.label }}</label>
+                    {{ form.nacionalidad }}
+                    {% for error in form.nacionalidad.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">{{ form.sexo.label }}</label>
+                    {{ form.sexo }}
+                    {% for error in form.sexo.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">{{ form.estado_civil.label }}</label>
+                    {{ form.estado_civil }}
+                    {% for error in form.estado_civil.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.curp.label }}</label>
+                    {{ form.curp }}
+                    {% for error in form.curp.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.rfc.label }}</label>
+                    {{ form.rfc }}
+                    {% for error in form.rfc.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.nss.label }}</label>
+                    {{ form.nss }}
+                    {% for error in form.nss.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTACTO -->
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-telephone"></i>
+                <div>
+                    <h3>Contacto y domicilio</h3>
+                    <p>Datos de contacto y referencias familiares.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.telefono.label }}</label>
+                    {{ form.telefono }}
+                    {% for error in form.telefono.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.correo.label }}</label>
+                    {{ form.correo }}
+                    {% for error in form.correo.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.domicilio.label }}</label>
+                    {{ form.domicilio }}
+                    {% for error in form.domicilio.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.conyuge_hijos.label }}</label>
+                    {{ form.conyuge_hijos }}
+                    {% if form.conyuge_hijos.help_text %}
+                    <div class="form-text">{{ form.conyuge_hijos.help_text }}</div>
+                    {% endif %}
+                    {% for error in form.conyuge_hijos.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- BENEFICIARIO -->
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-person-heart"></i>
+                <div>
+                    <h3>Beneficiario</h3>
+                    <p>Persona designada para efectos laborales correspondientes.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <label class="form-label fw-semibold">{{ form.beneficiario_nombre.label }}</label>
+                    {{ form.beneficiario_nombre }}
+                    {% for error in form.beneficiario_nombre.errors %}<div class="text-danger small mt-1">{{ error }}
+                    </div>{% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.beneficiario_parentesco.label }}</label>
+                    {{ form.beneficiario_parentesco }}
+                    {% for error in form.beneficiario_parentesco.errors %}<div class="text-danger small mt-1">{{ error
+                        }}</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- DATOS LABORALES -->
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-briefcase"></i>
+                <div>
+                    <h3>Datos laborales</h3>
+                    <p>Área, puesto, lugar de trabajo, jornada y salario.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.area.label }}</label>
+                    {{ form.area }}
+                    {% for error in form.area.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.horario_laboral.label }}</label>
+                    {{ form.horario_laboral }}
+                    {% for error in form.horario_laboral.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.id_biometrico.label }}</label>
+                    {{ form.id_biometrico }}
+                    {% for error in form.id_biometrico.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                    <small class="text-muted">
+                        Debe coincidir con el ID de Empleado del Excel del biométrico.
+                    </small>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.puesto.label }}</label>
+                    {{ form.puesto }}
+                    {% for error in form.puesto.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.fecha_ingreso.label }}</label>
+                    {{ form.fecha_ingreso }}
+                    {% for error in form.fecha_ingreso.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.fecha_baja.label }}</label>
+                    {{ form.fecha_baja }}
+                    {% for error in form.fecha_baja.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.lugar_trabajo.label }}</label>
+                    {{ form.lugar_trabajo }}
+                    {% for error in form.lugar_trabajo.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.jornada_horas.label }}</label>
+                    {{ form.jornada_horas }}
+                    {% if form.jornada_horas.help_text %}
+                    <div class="form-text">{{ form.jornada_horas.help_text }}</div>
+                    {% endif %}
+                    {% for error in form.jornada_horas.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.salario_diario.label }}</label>
+                    {{ form.salario_diario }}
+                    {% for error in form.salario_diario.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.estado_laboral.label }}</label>
+                    {{ form.estado_laboral }}
+                    {% for error in form.estado_laboral.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- CARTILLA MILITAR -->
+        <div class="rh-form-section" id="cartillaSection">
+            <div class="rh-section-title">
+                <i class="bi bi-shield-check"></i>
+                <div>
+                    <h3>Cartilla militar</h3>
+                    <p>Documento condicional requerido para trabajadores masculinos.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.estado_cartilla_militar.label }}</label>
+                    {{ form.estado_cartilla_militar }}
+                    {% for error in form.estado_cartilla_militar.errors %}<div class="text-danger small mt-1">{{ error
+                        }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.numero_cartilla_militar.label }}</label>
+                    {{ form.numero_cartilla_militar }}
+                    {% for error in form.numero_cartilla_militar.errors %}<div class="text-danger small mt-1">{{ error
+                        }}</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- INFONAVIT -->
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-house-check"></i>
+                <div>
+                    <h3>INFONAVIT</h3>
+                    <p>Datos relacionados con crédito y descuento INFONAVIT.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="rh-check-box">
+                        {{ form.tiene_credito_infonavit }}
+                        <label class="form-check-label fw-semibold"
+                            for="{{ form.tiene_credito_infonavit.id_for_label }}">
+                            {{ form.tiene_credito_infonavit.label }}
+                        </label>
+                    </div>
+                    {% for error in form.tiene_credito_infonavit.errors %}<div class="text-danger small mt-1">{{ error
+                        }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-4 infonavit-field">
+                    <label class="form-label fw-semibold">{{ form.numero_credito_infonavit.label }}</label>
+                    {{ form.numero_credito_infonavit }}
+                    {% for error in form.numero_credito_infonavit.errors %}<div class="text-danger small mt-1">{{ error
+                        }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-4 infonavit-field">
+                    <label class="form-label fw-semibold">{{ form.descuento_infonavit.label }}</label>
+                    {{ form.descuento_infonavit }}
+                    {% for error in form.descuento_infonavit.errors %}<div class="text-danger small mt-1">{{ error }}
+                    </div>{% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-person-gear"></i>
+                <div>
+                    <h3>Acceso al sistema</h3>
+                    <p>Vincula este trabajador con un usuario del sistema para habilitar Mi espacio.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.usuario.label }}</label>
+                    {{ form.usuario }}
+                    {% for error in form.usuario.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTROL -->
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-sliders"></i>
+                <div>
+                    <h3>Control interno</h3>
+                    <p>Estado del registro y observaciones administrativas.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="rh-check-box">
+                        {{ form.activo }}
+                        <label class="form-check-label fw-semibold" for="{{ form.activo.id_for_label }}">
+                            {{ form.activo.label }}
+                        </label>
+                    </div>
+                    {% for error in form.activo.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.observaciones.label }}</label>
+                    {{ form.observaciones }}
+                    {% for error in form.observaciones.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar trabajador
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/trabajadores_form.js' %}"></script>
+
+{% endblock %}

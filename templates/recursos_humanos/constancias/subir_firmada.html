@@ -1,0 +1,107 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-upload"></i>
+                {{ titulo }}
+            </h2>
+            <p>{{ constancia.trabajador.nombre_completo }} · Constancia #{{ constancia.id }}</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:constancia_detail' constancia.id %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-file-earmark-person"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>Constancia laboral</h3>
+            <p>{{ constancia.trabajador.nombre_completo }} · {{ constancia.fecha_emision|date:"d/m/Y" }}</p>
+
+            <div class="rh-profile-badges">
+                <span class="rh-badge">{{ constancia.get_estado_display }}</span>
+
+                {% if constancia.documento_generado %}
+                    <span class="rh-badge muted">Documento generado</span>
+                {% else %}
+                    <span class="rh-badge danger">Sin documento generado</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-file-earmark-check"></i>
+                <div>
+                    <h3>Documento firmado o sellado</h3>
+                    <p>Sube el PDF o imagen de la constancia firmada o sellada.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-8">
+                    <label class="form-label fw-semibold">{{ form.documento_firmado.label }}</label>
+                    {{ form.documento_firmado }}
+                    <div class="form-text">
+                        Archivo sugerido: PDF escaneado de la constancia firmada.
+                    </div>
+                    {% for error in form.documento_firmado.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.fecha_entrega.label }}</label>
+                    {{ form.fecha_entrega }}
+                    {% for error in form.fecha_entrega.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'recursos_humanos:constancia_detail' constancia.id %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar firmada
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}

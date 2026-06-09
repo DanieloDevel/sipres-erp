@@ -1,0 +1,135 @@
+{% extends 'base/base.html' %}
+
+{% block title %}Dashboard | SiPREs{% endblock %}
+
+{% block content %}
+
+<section class="dashboard-page">
+
+    <div class="dashboard-header">
+        <div>
+            <h2>Panel general</h2>
+            <p>Vista inicial del estado operativo de SiPREs.</p>
+        </div>
+
+        <button class="btn btn-primary-sipres">
+            <i class="bi bi-plus-circle"></i>
+            Nueva solicitud
+        </button>
+    </div>
+
+    <div class="dashboard-grid">
+
+        <article class="dashboard-card">
+            <div class="dashboard-card-icon blue">
+                <i class="bi bi-box-seam-fill"></i>
+            </div>
+            <div>
+                <span class="dashboard-card-label">Almacén</span>
+                <h3>0</h3>
+                <p>Productos registrados</p>
+            </div>
+        </article>
+
+        <article class="dashboard-card">
+            <div class="dashboard-card-icon dark">
+                <i class="bi bi-kanban-fill"></i>
+            </div>
+            <div>
+                <span class="dashboard-card-label">Proyectos</span>
+                <h3>0</h3>
+                <p>Proyectos activos</p>
+            </div>
+        </article>
+
+        <article class="dashboard-card">
+            <div class="dashboard-card-icon gray">
+                <i class="bi bi-file-earmark-text-fill"></i>
+            </div>
+            <div>
+                <span class="dashboard-card-label">Solicitudes</span>
+                <h3>0</h3>
+                <p>Pendientes de revisión</p>
+            </div>
+        </article>
+
+        <article class="dashboard-card">
+            <div class="dashboard-card-icon navy">
+                <i class="bi bi-shield-lock-fill"></i>
+            </div>
+            <div>
+                <span class="dashboard-card-label">Auditoría</span>
+                <h3>0</h3>
+                <p>Eventos registrados hoy</p>
+            </div>
+        </article>
+
+    </div>
+
+    <div class="dashboard-content-grid">
+
+        <section class="dashboard-panel">
+            <div class="panel-header">
+                <div>
+                    <h3>Actividad reciente</h3>
+                    <p>Últimos movimientos registrados en el sistema.</p>
+                </div>
+                <i class="bi bi-clock-history"></i>
+            </div>
+
+            <div class="empty-state">
+                <i class="bi bi-inbox"></i>
+                <h4>Sin actividad registrada</h4>
+                <p>Cuando el ERP empiece a operar, aquí aparecerán movimientos, solicitudes y acciones importantes.</p>
+            </div>
+        </section>
+
+        <section class="dashboard-panel">
+            <div class="panel-header">
+                <div>
+                    <h3>Módulos principales</h3>
+                    <p>Accesos rápidos del ERP.</p>
+                </div>
+                <i class="bi bi-grid"></i>
+            </div>
+
+            <div class="module-list">
+
+                <a href="#" class="module-item">
+                    <i class="bi bi-people-fill"></i>
+                    <span>Clientes</span>
+                </a>
+
+                <a href="#" class="module-item">
+                    <i class="bi bi-cash-coin"></i>
+                    <span>Ventas</span>
+                </a>
+
+                <a href="#" class="module-item">
+                    <i class="bi bi-box-seam-fill"></i>
+                    <span>Almacén</span>
+                </a>
+
+                <a href="#" class="module-item">
+                    <i class="bi bi-kanban-fill"></i>
+                    <span>Proyectos</span>
+                </a>
+
+                <a href="#" class="module-item">
+                    <i class="bi bi-bar-chart-fill"></i>
+                    <span>Reportes</span>
+                </a>
+
+                <a href="#" class="module-item">
+                    <i class="bi bi-shield-lock-fill"></i>
+                    <span>Auditoría</span>
+                </a>
+
+            </div>
+        </section>
+
+    </div>
+
+</section>
+
+{% endblock %}

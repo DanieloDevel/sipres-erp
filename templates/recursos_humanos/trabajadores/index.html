@@ -1,0 +1,115 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Trabajadores | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-person-lines-fill"></i>
+                Trabajadores
+            </h2>
+            <p>Registro y administración de trabajadores de la empresa.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:trabajador_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Nuevo trabajador
+        </a>
+    </div>
+
+    <div class="rh-card">
+
+        <div class="rh-toolbar">
+            <div class="rh-search">
+                <i class="bi bi-search"></i>
+                <input type="text" id="trabajadorSearch" placeholder="Buscar por nombre, CURP, RFC, NSS, área o puesto"
+                    autocomplete="off">
+            </div>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Trabajador</th>
+                        <th>CURP</th>
+                        <th>RFC</th>
+                        <th>Área</th>
+                        <th>Puesto</th>
+                        <th>Estado</th>
+                        <th>Cartilla</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for trabajador in trabajadores %}
+                    <tr
+                        data-search="{{ trabajador.nombre_completo }} {{ trabajador.telefono }} {{ trabajador.curp }} {{ trabajador.rfc }} {{ trabajador.nss }} {{ trabajador.area.nombre }} {{ trabajador.puesto.nombre }} {{ trabajador.get_estado_laboral_display }} {{ trabajador.get_estado_cartilla_militar_display }}">
+                        <td>
+                            <strong>{{ trabajador.nombre_completo }}</strong>
+                            <small>{{ trabajador.telefono|default:"Sin teléfono" }}</small>
+                        </td>
+
+                        <td>{{ trabajador.curp }}</td>
+
+                        <td>{{ trabajador.rfc }}</td>
+
+                        <td>{{ trabajador.area.nombre }}</td>
+
+                        <td>{{ trabajador.puesto.nombre }}</td>
+
+                        <td>
+                            <span class="rh-badge">
+                                {{ trabajador.get_estado_laboral_display }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="rh-badge muted">
+                                {{ trabajador.get_estado_cartilla_militar_display }}
+                            </span>
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'recursos_humanos:trabajador_detail' trabajador.id %}?embed=1" title="Ver">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                <a href="{% url 'recursos_humanos:trabajador_update' trabajador.id %}?embed=1"
+                                    title="Editar">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8">
+                            <div class="rh-empty">
+                                <i class="bi bi-person-x"></i>
+                                <h4>Sin trabajadores registrados</h4>
+                                <p>Agrega el primer trabajador para comenzar a usar el módulo.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/trabajadores.js' %}"></script>
+
+{% endblock %}

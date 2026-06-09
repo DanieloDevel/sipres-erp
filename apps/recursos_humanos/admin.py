@@ -1,0 +1,418 @@
+from django.contrib import admin
+from .models import (
+    Area,
+    Puesto,
+    Trabajador,
+    PlantillaDocumento,
+    ContratoTrabajador,
+    DocumentoTrabajador,
+    SolicitudVacaciones,
+    ResguardoTrabajador,
+    DetalleResguardoTrabajador,
+    ConstanciaLaboral,
+    IncapacidadTrabajador,
+    HorarioLaboral,
+    DetalleHorarioLaboral,
+)
+from .models import Area, Puesto, Trabajador, PlantillaDocumento, ContratoTrabajador, DocumentoTrabajador, ResguardoTrabajador, DetalleResguardoTrabajador
+
+@admin.register(Area)
+class AreaAdmin(admin.ModelAdmin):
+    list_display = ('nombre', 'activa', 'creado_en')
+    search_fields = ('nombre',)
+    list_filter = ('activa',)
+
+
+@admin.register(Puesto)
+class PuestoAdmin(admin.ModelAdmin):
+    list_display = ('nombre', 'area', 'activo')
+    search_fields = ('nombre', 'area__nombre')
+    list_filter = ('area', 'activo')
+
+
+@admin.register(Trabajador)
+class TrabajadorAdmin(admin.ModelAdmin):
+    list_display = (
+        'nombre_completo',
+        'curp',
+        'rfc',
+        'nss',
+        'area',
+        'puesto',
+        'estado_laboral',
+        'activo',
+    )
+
+    search_fields = (
+        'nombre',
+        'apellido_paterno',
+        'apellido_materno',
+        'curp',
+        'rfc',
+        'nss',
+    )
+
+    list_filter = (
+        'sexo',
+        'estado_laboral',
+        'area',
+        'puesto',
+        'activo',
+        'tiene_credito_infonavit',
+        'estado_cartilla_militar',
+    )
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )
+
+    fieldsets = (
+        ('Datos personales', {
+            'fields': (
+                'nombre',
+                'apellido_paterno',
+                'apellido_materno',
+                'fecha_nacimiento',
+                'nacionalidad',
+                'sexo',
+                'estado_civil',
+                'curp',
+                'rfc',
+                'nss',
+                'telefono',
+                'correo',
+                'domicilio',
+                'conyuge_hijos',
+            )
+        }),
+        ('Beneficiario', {
+            'fields': (
+                'beneficiario_nombre',
+                'beneficiario_parentesco',
+            )
+        }),
+        ('Cartilla militar', {
+            'fields': (
+                'estado_cartilla_militar',
+                'numero_cartilla_militar',
+            )
+        }),
+        ('Datos laborales', {
+            'fields': (
+                'area',
+                'puesto',
+                'fecha_ingreso',
+                'lugar_trabajo',
+                'jornada_horas',
+                'salario_diario',
+                'estado_laboral',
+            )
+        }),
+        ('INFONAVIT', {
+            'fields': (
+                'tiene_credito_infonavit',
+                'numero_credito_infonavit',
+                'descuento_infonavit',
+            )
+        }),
+        ('Control', {
+            'fields': (
+                'activo',
+                'observaciones',
+                'creado_en',
+                'actualizado_en',
+            )
+        }),
+    )
+@admin.register(PlantillaDocumento)
+class PlantillaDocumentoAdmin(admin.ModelAdmin):
+    list_display = (
+        'nombre',
+        'tipo_documento',
+        'activa',
+        'es_predeterminada',
+        'creado_en',
+    )
+
+    search_fields = (
+        'nombre',
+        'descripcion',
+        'variables_detectadas',
+    )
+
+    list_filter = (
+        'tipo_documento',
+        'activa',
+        'es_predeterminada',
+    )
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )
+@admin.register(ContratoTrabajador)
+class ContratoTrabajadorAdmin(admin.ModelAdmin):
+    list_display = (
+        'trabajador',
+        'tipo_contrato',
+        'plantilla',
+        'estado',
+        'fecha_generacion',
+    )
+
+    search_fields = (
+        'trabajador__nombre',
+        'trabajador__apellido_paterno',
+        'trabajador__apellido_materno',
+        'trabajador__curp',
+        'trabajador__rfc',
+    )
+
+    list_filter = (
+        'tipo_contrato',
+        'estado',
+        'fecha_generacion',
+    )
+
+    readonly_fields = (
+        'fecha_generacion',
+        'creado_en',
+        'actualizado_en',
+    )
+
+@admin.register(DocumentoTrabajador)
+class DocumentoTrabajadorAdmin(admin.ModelAdmin):
+    list_display = (
+        'trabajador',
+        'tipo_documento',
+        'nombre',
+        'activo',
+        'creado_en',
+    )
+
+    search_fields = (
+        'trabajador__nombre',
+        'trabajador__apellido_paterno',
+        'trabajador__apellido_materno',
+        'trabajador__curp',
+        'nombre',
+    )
+
+    list_filter = (
+        'tipo_documento',
+        'activo',
+        'creado_en',
+    )
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )
+
+
+class DetalleResguardoTrabajadorInline(admin.TabularInline):
+    model = DetalleResguardoTrabajador
+    extra = 1
+
+
+@admin.register(ResguardoTrabajador)
+class ResguardoTrabajadorAdmin(admin.ModelAdmin):
+    inlines = [DetalleResguardoTrabajadorInline]
+
+    list_display = (
+        'id',
+        'trabajador',
+        'responsable_entrega',
+        'fecha_entrega',
+        'estado',
+        'activo',
+    )
+
+    search_fields = (
+        'trabajador__nombre',
+        'trabajador__apellido_paterno',
+        'trabajador__apellido_materno',
+        'trabajador__curp',
+        'responsable_entrega',
+        'detalles__nombre_articulo',
+        'detalles__marca',
+        'detalles__modelo',
+        'detalles__numero_serie',
+    )
+
+    list_filter = (
+        'estado',
+        'activo',
+        'fecha_entrega',
+    )
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )
+
+
+@admin.register(DetalleResguardoTrabajador)
+class DetalleResguardoTrabajadorAdmin(admin.ModelAdmin):
+    list_display = (
+        'resguardo',
+        'tipo_articulo',
+        'nombre_articulo',
+        'cantidad',
+        'marca',
+        'modelo',
+        'numero_serie',
+    )
+
+    search_fields = (
+        'nombre_articulo',
+        'marca',
+        'modelo',
+        'numero_serie',
+        'resguardo__trabajador__nombre',
+        'resguardo__trabajador__apellido_paterno',
+        'resguardo__trabajador__apellido_materno',
+    )
+
+    list_filter = (
+        'tipo_articulo',
+    )
+@admin.register(SolicitudVacaciones)
+class SolicitudVacacionesAdmin(admin.ModelAdmin):
+    list_display = (
+        'trabajador',
+        'fecha_solicitud',
+        'fecha_inicio',
+        'fecha_fin',
+        'dias_solicitados',
+        'estado',
+        'activo',
+    )
+
+    search_fields = (
+        'trabajador__nombre',
+        'trabajador__apellido_paterno',
+        'trabajador__apellido_materno',
+        'trabajador__curp',
+        'autorizado_por',
+    )
+
+    list_filter = (
+        'estado',
+        'activo',
+        'fecha_solicitud',
+        'fecha_inicio',
+    )
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )
+@admin.register(ConstanciaLaboral)
+class ConstanciaLaboralAdmin(admin.ModelAdmin):
+    list_display = (
+        'id',
+        'trabajador',
+        'fecha_emision',
+        'estado',
+        'activo',
+    )
+
+    search_fields = (
+        'trabajador__nombre',
+        'trabajador__apellido_paterno',
+        'trabajador__apellido_materno',
+        'trabajador__curp',
+        'destinatario',
+        'motivo',
+    )
+
+    list_filter = (
+        'estado',
+        'activo',
+        'fecha_emision',
+    )
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )
+    
+@admin.register(IncapacidadTrabajador)
+class IncapacidadTrabajadorAdmin(admin.ModelAdmin):
+    list_display = (
+        'id',
+        'trabajador',
+        'tipo',
+        'fecha_inicio',
+        'fecha_fin',
+        'dias',
+        'estado',
+        'registrado_por',
+    )
+
+    list_filter = (
+        'tipo',
+        'estado',
+        'fecha_inicio',
+        'fecha_fin',
+    )
+
+    search_fields = (
+        'trabajador__nombre',
+        'trabajador__apellido_paterno',
+        'trabajador__apellido_materno',
+        'folio',
+    )
+
+    readonly_fields = (
+        'dias',
+        'creado_en',
+        'actualizado_en',
+    )
+
+class DetalleHorarioLaboralInline(admin.TabularInline):
+    model = DetalleHorarioLaboral
+    extra = 0
+
+
+@admin.register(HorarioLaboral)
+class HorarioLaboralAdmin(admin.ModelAdmin):
+    list_display = (
+        'id',
+        'nombre',
+        'activo',
+        'creado_en',
+    )
+
+    list_filter = (
+        'activo',
+    )
+
+    search_fields = (
+        'nombre',
+        'descripcion',
+    )
+
+    inlines = [
+        DetalleHorarioLaboralInline,
+    ]
+
+
+@admin.register(DetalleHorarioLaboral)
+class DetalleHorarioLaboralAdmin(admin.ModelAdmin):
+    list_display = (
+        'id',
+        'horario',
+        'dia_semana',
+        'labora',
+        'hora_entrada',
+        'hora_salida',
+    )
+
+    list_filter = (
+        'horario',
+        'dia_semana',
+        'labora',
+    )

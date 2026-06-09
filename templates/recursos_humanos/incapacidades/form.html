@@ -1,0 +1,169 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | RH{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-hospital"></i>
+                {{ titulo }}
+            </h2>
+            <p>Captura el periodo de incapacidad y sube el comprobante emitido por IMSS.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:incapacidades' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-person-lines-fill"></i>
+                <div>
+                    <h3>Trabajador</h3>
+                    <p>Selecciona al trabajador que presentó la incapacidad.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.trabajador.label }}</label>
+                    {{ form.trabajador }}
+                    {% for error in form.trabajador.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-calendar2-week"></i>
+                <div>
+                    <h3>Periodo de incapacidad</h3>
+                    <p>El sistema calculará los días automáticamente.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.tipo.label }}</label>
+                    {{ form.tipo }}
+                    {% for error in form.tipo.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.fecha_inicio.label }}</label>
+                    {{ form.fecha_inicio }}
+                    {% for error in form.fecha_inicio.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.fecha_fin.label }}</label>
+                    {{ form.fecha_fin }}
+                    {% for error in form.fecha_fin.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                    <div class="form-text" id="diasIncapacidadPreview">
+                        Días calculados: —
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-file-earmark-medical"></i>
+                <div>
+                    <h3>Comprobante</h3>
+                    <p>Registra el folio y sube el comprobante emitido por IMSS.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.folio.label }}</label>
+                    {{ form.folio }}
+                    {% for error in form.folio.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.comprobante.label }}</label>
+                    {{ form.comprobante }}
+                    {% for error in form.comprobante.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+
+                    {% if modo == 'editar' and incapacidad.comprobante %}
+                        <div class="form-text">
+                            Comprobante actual:
+                            <a href="{{ incapacidad.comprobante.url }}" target="_blank">Ver archivo</a>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.observaciones.label }}</label>
+                    {{ form.observaciones }}
+                    {% for error in form.observaciones.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.estado.label }}</label>
+                    {{ form.estado }}
+                    {% for error in form.estado.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'recursos_humanos:incapacidades' %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar incapacidad
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/incapacidades/form.js' %}"></script>
+
+{% endblock %}

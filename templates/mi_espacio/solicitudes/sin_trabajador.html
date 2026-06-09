@@ -1,0 +1,22 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Usuario sin trabajador{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-card">
+        <div class="rh-empty">
+            <i class="bi bi-person-exclamation"></i>
+            <h4>Usuario sin trabajador vinculado</h4>
+            <p>Tu cuenta de usuario todavía no está relacionada con un trabajador. Solicita a RH que realice la vinculación.</p>
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

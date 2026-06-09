@@ -1,0 +1,126 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-check"></i>
+                {{ titulo }}
+            </h2>
+            <p>
+                Registra el contrato firmado físicamente y escaneado del trabajador.
+            </p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-file-earmark-text"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ contrato.trabajador.nombre_completo }}</h3>
+            <p>{{ contrato.get_tipo_contrato_display }} · {{ contrato.plantilla.nombre }}</p>
+
+            <div class="rh-profile-badges">
+                <span class="rh-badge">{{ contrato.get_estado_display }}</span>
+                <span class="rh-badge muted">{{ contrato.fecha_generacion|date:"d/m/Y H:i" }}</span>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}
+            <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-pen"></i>
+                <div>
+                    <h3>Firma física escaneada</h3>
+                    <p>
+                        Sube el documento firmado físicamente por el trabajador.
+                        Se recomienda guardar el archivo en PDF.
+                    </p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.tipo_firma.label }}</label>
+                    {{ form.tipo_firma }}
+                    <div class="form-text">
+                        Por ahora se utilizará firma autógrafa escaneada. La opción digital queda preparada para futuro.
+                    </div>
+                    {% for error in form.tipo_firma.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.fecha_firma.label }}</label>
+                    {{ form.fecha_firma }}
+                    {% for error in form.fecha_firma.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.archivo_firmado.label }}</label>
+                    {{ form.archivo_firmado }}
+                    <div class="form-text">
+                        Archivo sugerido: PDF escaneado del contrato firmado.
+                    </div>
+                    {% for error in form.archivo_firmado.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.observaciones_firma.label }}</label>
+                    {{ form.observaciones_firma }}
+                    {% for error in form.observaciones_firma.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-upload"></i>
+                Guardar contrato firmado
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}

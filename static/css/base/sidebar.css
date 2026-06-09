@@ -1,0 +1,215 @@
+.app-sidebar {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    background: var(--bg-sidebar);
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 10px;
+    z-index: 20;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.sidebar-brand {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 10px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-logo {
+    width: 55px;
+    height: 55px;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.sidebar-logo img {
+    width: 55px;
+    height: 55px;
+    object-fit: contain;
+}
+
+.sidebar-title {
+    display: none;
+}
+
+.sidebar-nav {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 12px;
+}
+
+.sidebar-link {
+    position: relative;
+    width: 100%;
+    min-height: 54px;
+    border-radius: 14px;
+    color: var(--color-gray-light);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    text-decoration: none;
+    transition: 0.2s ease;
+    padding: 6px 2px;
+}
+
+.sidebar-link i {
+    font-size: 1.12rem;
+    line-height: 1;
+}
+
+.sidebar-link span {
+    display: block;
+    max-width: 100%;
+    font-size: 0.58rem;
+    font-weight: 700;
+    line-height: 1.05;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-link:hover {
+    background: var(--color-gray-dark);
+    color: var(--color-white);
+}
+
+.sidebar-link.active {
+    background: rgba(15, 97, 255, 0.16);
+    color: var(--color-white);
+}
+
+.sidebar-link.active::before {
+    content: "";
+    position: absolute;
+    left: -10px;
+    width: 4px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--primary);
+}
+
+/* ==============================
+   GRUPOS Y SUBMENÚS FLOTANTES
+   ============================== */
+
+.sidebar-group {
+    width: 100%;
+    position: relative;
+}
+
+.sidebar-toggle {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+/* El submenú ya no queda dentro del sidebar.
+   Se posiciona por JS según el botón presionado. */
+.sidebar-submenu {
+    display: none;
+    position: fixed;
+    left: calc(var(--sidebar-width) + 8px);
+    min-width: 260px;
+    max-width: 300px;
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+    background: var(--color-white);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    box-shadow: var(--shadow-soft);
+    padding: 8px;
+    z-index: 9999;
+}
+
+/* El JS agrega .open al grupo activo */
+.sidebar-group.open .sidebar-submenu {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.sidebar-sublink {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    color: var(--text-primary);
+    text-decoration: none;
+    font-size: 0.84rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.sidebar-sublink i {
+    width: 18px;
+    font-size: 0.95rem;
+    color: var(--primary);
+    flex-shrink: 0;
+}
+
+.sidebar-sublink span {
+    display: inline-block;
+}
+
+.sidebar-sublink:hover {
+    background: var(--color-brand-soft);
+    color: var(--primary-hover);
+}
+
+/* Estado visual cuando un grupo está abierto */
+.sidebar-group.open>.sidebar-link {
+    background: rgba(15, 97, 255, 0.16);
+    color: var(--color-white);
+}
+
+/* Scrollbar del sidebar */
+.app-sidebar::-webkit-scrollbar {
+    width: 6px;
+}
+
+.app-sidebar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.app-sidebar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+}
+
+.app-sidebar::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.38);
+}
+
+.sidebar-submenu::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sidebar-submenu::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar-submenu::-webkit-scrollbar-thumb {
+    background: var(--color-gray-light);
+    border-radius: 999px;
+}
+
+.sidebar-submenu::-webkit-scrollbar-thumb:hover {
+    background: var(--color-gray-real);
+}

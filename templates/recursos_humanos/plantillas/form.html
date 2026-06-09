@@ -1,0 +1,171 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-richtext"></i>
+                {{ titulo }}
+            </h2>
+            <p>Carga una plantilla Word con variables para generar documentos automáticamente.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:plantillas' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-file-earmark-word"></i>
+                <div>
+                    <h3>Datos de la plantilla</h3>
+                    <p>Información general del documento que se utilizará como base.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.nombre.label }}</label>
+                    {{ form.nombre }}
+                    {% for error in form.nombre.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.tipo_documento.label }}</label>
+                    {{ form.tipo_documento }}
+                    {% for error in form.tipo_documento.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.archivo.label }}</label>
+                    {{ form.archivo }}
+                    <div class="form-text">Solo se permiten archivos .docx.</div>
+
+                    {% if plantilla and plantilla.archivo %}
+                    <div class="form-text">
+                        Archivo actual:
+                        <a href="{% url 'recursos_humanos:plantilla_download' plantilla.id %}">
+                            Descargar plantilla actual
+                        </a>
+                    </div>
+                    {% endif %}
+
+                    {% for error in form.archivo.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.descripcion.label }}</label>
+                    {{ form.descripcion }}
+                    {% for error in form.descripcion.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-braces"></i>
+                <div>
+                    <h3>Variables de la plantilla</h3>
+                    <p>
+                        Variables disponibles dentro del documento, por ejemplo
+                        <code>{% verbatim %}{{ trabajador_nombre_completo }}{% endverbatim %}</code>.
+                    </p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.variables_detectadas.label }}</label>
+                    {{ form.variables_detectadas }}
+                    <div class="form-text">
+                        Puedes escribir una variable por línea para documentar qué campos usa esta plantilla.
+                    </div>
+
+                    {% for error in form.variables_detectadas.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-sliders"></i>
+                <div>
+                    <h3>Control</h3>
+                    <p>Estado de uso de la plantilla dentro del sistema.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="rh-check-box">
+                        {{ form.activa }}
+                        <label class="form-check-label fw-semibold" for="{{ form.activa.id_for_label }}">
+                            {{ form.activa.label }}
+                        </label>
+                    </div>
+
+                    {% for error in form.activa.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <div class="rh-check-box">
+                        {{ form.es_predeterminada }}
+                        <label class="form-check-label fw-semibold" for="{{ form.es_predeterminada.id_for_label }}">
+                            {{ form.es_predeterminada.label }}
+                        </label>
+                    </div>
+
+                    {% for error in form.es_predeterminada.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'recursos_humanos:plantillas' %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar plantilla
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}

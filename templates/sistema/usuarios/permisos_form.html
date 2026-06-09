@@ -1,0 +1,114 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Permisos adicionales | Sistema{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-key"></i>
+                Permisos adicionales
+            </h2>
+            <p>{{ usuario_obj.username }} · {{ usuario_obj.get_full_name|default:"Sin nombre registrado" }}</p>
+        </div>
+
+        <a href="{% url 'sistema:usuario_detail' usuario_obj.id %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-card mb-3">
+        <div class="rh-empty">
+            <i class="bi bi-info-circle"></i>
+            <h4>Permisos adicionales por usuario</h4>
+            <p>Estos permisos se suman al rol principal del usuario. Úsalos para casos donde una persona apoya en otro módulo sin cambiar su rol base.</p>
+        </div>
+    </div>
+
+    <form method="post" class="rh-card">
+        {% csrf_token %}
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Módulo</th>
+                        <th>Ver</th>
+                        <th>Crear</th>
+                        <th>Editar</th>
+                        <th>Eliminar</th>
+                        <th>Autorizar</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for permiso in permisos %}
+                    <tr>
+                        <td>
+                            <strong>
+                                <i class="{{ permiso.modulo.icono }}"></i>
+                                {{ permiso.modulo.nombre }}
+                            </strong>
+                            <small>{{ permiso.modulo.clave }}</small>
+                        </td>
+
+                        <td>
+                            <input type="checkbox" name="permiso_{{ permiso.id }}_ver" class="form-check-input" {% if permiso.puede_ver %}checked{% endif %}>
+                        </td>
+
+                        <td>
+                            <input type="checkbox" name="permiso_{{ permiso.id }}_crear" class="form-check-input" {% if permiso.puede_crear %}checked{% endif %}>
+                        </td>
+
+                        <td>
+                            <input type="checkbox" name="permiso_{{ permiso.id }}_editar" class="form-check-input" {% if permiso.puede_editar %}checked{% endif %}>
+                        </td>
+
+                        <td>
+                            <input type="checkbox" name="permiso_{{ permiso.id }}_eliminar" class="form-check-input" {% if permiso.puede_eliminar %}checked{% endif %}>
+                        </td>
+
+                        <td>
+                            <input type="checkbox" name="permiso_{{ permiso.id }}_autorizar" class="form-check-input" {% if permiso.puede_autorizar %}checked{% endif %}>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="rh-empty">
+                                <i class="bi bi-grid"></i>
+                                <h4>Sin módulos</h4>
+                                <p>No hay módulos activos registrados.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'sistema:usuario_detail' usuario_obj.id %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar permisos adicionales
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}

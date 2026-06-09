@@ -1,0 +1,459 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ trabajador.nombre_completo }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-person-badge"></i>
+                {{ trabajador.nombre_completo }}
+            </h2>
+            <p>
+                {{ trabajador.puesto.nombre }} · {{ trabajador.area.nombre }}
+            </p>
+        </div>
+
+        <div class="d-flex gap-2">
+            <a href="{% url 'recursos_humanos:trabajador_update' trabajador.id %}?embed=1" class="rh-btn-primary">
+                <i class="bi bi-pencil-square"></i>
+                Editar
+            </a>
+
+            <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <!-- RESUMEN PRINCIPAL -->
+    <div class="rh-profile-card">
+
+        <div class="rh-profile-avatar">
+            <i class="bi bi-person-fill"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ trabajador.nombre_completo }}</h3>
+            <p>{{ trabajador.puesto.nombre }} · {{ trabajador.area.nombre }}</p>
+
+            <div class="rh-profile-badges">
+                <span class="rh-badge">
+                    {{ trabajador.get_estado_laboral_display }}
+                </span>
+
+                {% if trabajador.activo %}
+                <span class="rh-badge success">Activo</span>
+                {% else %}
+                <span class="rh-badge danger">Inactivo</span>
+                {% endif %}
+
+                <span class="rh-badge muted">
+                    {{ trabajador.get_sexo_display }}
+                </span>
+            </div>
+        </div>
+
+        <div class="rh-profile-meta">
+            <div>
+                <span>Puesto</span>
+                <strong>{{ trabajador.puesto.nombre }}</strong>
+            </div>
+
+            <div>
+                <span>Horario laboral</span>
+                <strong>{{ trabajador.horario_laboral.nombre|default:"Sin horario asignado" }}</strong>
+            </div>
+
+            <div>
+                <span>Fecha de ingreso</span>
+                <strong>{{ trabajador.fecha_ingreso }}</strong>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ACCIONES RÁPIDAS -->
+    <div class="rh-quick-actions">
+
+        <a href="#" class="rh-action-card disabled">
+            <i class="bi bi-file-earmark-text"></i>
+            <div>
+                <strong>Contrato prueba</strong>
+                <span>Generar contrato 30 días</span>
+            </div>
+        </a>
+
+        <a href="#" class="rh-action-card disabled">
+            <i class="bi bi-file-earmark-richtext"></i>
+            <div>
+                <strong>Contrato anual</strong>
+                <span>Generar contrato 1 año</span>
+            </div>
+        </a>
+
+        <a href="#" class="rh-action-card disabled">
+            <i class="bi bi-clipboard-check"></i>
+            <div>
+                <strong>Resguardo</strong>
+                <span>Asignar equipo o EPP</span>
+            </div>
+        </a>
+
+        <a href="#" class="rh-action-card disabled">
+            <i class="bi bi-folder2-open"></i>
+            <div>
+                <strong>Expediente</strong>
+                <span>Ver documentos</span>
+            </div>
+        </a>
+
+    </div>
+
+    <!-- INFORMACIÓN DEL TRABAJADOR -->
+    <div class="rh-detail-grid">
+
+        <!-- DATOS PERSONALES -->
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-person-vcard"></i>
+                <h3>Datos personales</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Nombre completo</span>
+                    <strong>{{ trabajador.nombre_completo }}</strong>
+                </div>
+
+                <div>
+                    <span>Fecha de nacimiento</span>
+                    <strong>{{ trabajador.fecha_nacimiento|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Edad</span>
+                    <strong>
+                        {% if trabajador.edad %}
+                        {{ trabajador.edad }} años
+                        {% else %}
+                        N/A
+                        {% endif %}
+                    </strong>
+                </div>
+
+                <div>
+                    <span>Nacionalidad</span>
+                    <strong>{{ trabajador.nacionalidad|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Sexo</span>
+                    <strong>{{ trabajador.get_sexo_display }}</strong>
+                </div>
+
+                <div>
+                    <span>Estado civil</span>
+                    <strong>{{ trabajador.get_estado_civil_display|default:"N/A" }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- DATOS FISCALES / SEGURIDAD SOCIAL -->
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-shield-check"></i>
+                <h3>Identificación fiscal y social</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>CURP</span>
+                    <strong>{{ trabajador.curp }}</strong>
+                </div>
+
+                <div>
+                    <span>RFC</span>
+                    <strong>{{ trabajador.rfc }}</strong>
+                </div>
+
+                <div>
+                    <span>NSS</span>
+                    <strong>{{ trabajador.nss|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Cartilla militar</span>
+                    <strong>{{ trabajador.get_estado_cartilla_militar_display }}</strong>
+                </div>
+
+                <div>
+                    <span>Número de cartilla</span>
+                    <strong>{{ trabajador.numero_cartilla_militar|default:"N/A" }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTACTO -->
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-telephone"></i>
+                <h3>Contacto</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Teléfono</span>
+                    <strong>{{ trabajador.telefono|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Correo</span>
+                    <strong>{{ trabajador.correo|default:"N/A" }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Domicilio</span>
+                    <strong>{{ trabajador.domicilio|default:"N/A" }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Cónyuge e hijos</span>
+                    <strong>{{ trabajador.conyuge_hijos|default:"N/A" }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- BENEFICIARIO -->
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-person-heart"></i>
+                <h3>Beneficiario</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Nombre</span>
+                    <strong>{{ trabajador.beneficiario_nombre|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Parentesco</span>
+                    <strong>{{ trabajador.beneficiario_parentesco|default:"N/A" }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- DATOS LABORALES -->
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-briefcase"></i>
+                <h3>Datos laborales</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Área</span>
+                    <strong>{{ trabajador.area.nombre }}</strong>
+                </div>
+
+                <div>
+                    <span>Puesto</span>
+                    <strong>{{ trabajador.puesto.nombre }}</strong>
+                </div>
+
+                <div>
+                    <span>Fecha de ingreso</span>
+                    <strong>{{ trabajador.fecha_ingreso }}</strong>
+                </div>
+
+                <div>
+                    <span>Estado laboral</span>
+                    <strong>{{ trabajador.get_estado_laboral_display }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Lugar de trabajo</span>
+                    <strong>{{ trabajador.lugar_trabajo|default:"N/A" }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Jornada</span>
+                    <strong>{{ trabajador.jornada_horas|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Salario diario</span>
+                    <strong>${{ trabajador.salario_diario }}</strong>
+                </div>
+
+                <div>
+                    <span>ID biométrico</span>
+                    <strong>{{ trabajador.id_biometrico|default:"Sin ID biométrico" }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- INFONAVIT -->
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-house-check"></i>
+                <h3>INFONAVIT</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Tiene crédito</span>
+                    <strong>{{ trabajador.tiene_infonavit_texto|title }}</strong>
+                </div>
+
+                <div>
+                    <span>Número de crédito</span>
+                    <strong>{{ trabajador.numero_credito_infonavit|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Descuento</span>
+                    <strong>
+                        {% if trabajador.descuento_infonavit %}
+                        ${{ trabajador.descuento_infonavit }}
+                        {% else %}
+                        N/A
+                        {% endif %}
+                    </strong>
+                </div>
+            </div>
+        </div>
+        <!-- HORARIO LABORAL -->
+        <div class="rh-detail-card rh-detail-card-wide">
+            <div class="rh-detail-title">
+                <i class="bi bi-clock-history"></i>
+                <h3>Horario laboral</h3>
+            </div>
+
+            {% if trabajador.horario_laboral %}
+
+            <div class="rh-detail-list mb-3">
+                <div>
+                    <span>Horario asignado</span>
+                    <strong>{{ trabajador.horario_laboral.nombre }}</strong>
+                </div>
+
+                <div>
+                    <span>Estado del horario</span>
+                    {% if trabajador.horario_laboral.activo %}
+                        <strong>Activo</strong>
+                    {% else %}
+                        <strong>Inactivo</strong>
+                    {% endif %}
+                </div>
+
+                <div class="full">
+                    <span>Descripción</span>
+                    <strong>{{ trabajador.horario_laboral.descripcion|default:"Sin descripción" }}</strong>
+                </div>
+            </div>
+
+            <div class="rh-table-wrap">
+                <table class="rh-table">
+                    <thead>
+                        <tr>
+                            <th>Día</th>
+                            <th>Labora</th>
+                            <th>Hora entrada</th>
+                            <th>Hora salida</th>
+                            <th>Jornada</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for detalle in trabajador.horario_laboral.detalles.all %}
+                        <tr>
+                            <td>
+                                <strong>{{ detalle.get_dia_semana_display }}</strong>
+                            </td>
+
+                            <td>
+                                {% if detalle.labora %}
+                                    <span class="rh-badge success">Sí labora</span>
+                                {% else %}
+                                    <span class="rh-badge muted">Descanso</span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if detalle.hora_entrada %}
+                                    {{ detalle.hora_entrada|time:"H:i" }}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if detalle.hora_salida %}
+                                    {{ detalle.hora_salida|time:"H:i" }}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if detalle.labora and detalle.hora_entrada and detalle.hora_salida %}
+                                    <span class="rh-badge muted">
+                                        {{ detalle.hora_entrada|time:"H:i" }} - {{ detalle.hora_salida|time:"H:i" }}
+                                    </span>
+                                {% else %}
+                                    <span class="rh-badge muted">No laborable</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5">
+                                <div class="rh-empty">
+                                    <i class="bi bi-calendar-x"></i>
+                                    <h4>Sin días configurados</h4>
+                                    <p>Este horario aún no tiene días laborales registrados.</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% else %}
+
+            <div class="rh-empty">
+                <i class="bi bi-clock-history"></i>
+                <h4>Sin horario laboral asignado</h4>
+                <p>Este trabajador todavía no tiene un horario laboral asignado.</p>
+            </div>
+
+            {% endif %}
+        </div>
+
+        <!-- OBSERVACIONES -->
+        <div class="rh-detail-card rh-detail-card-wide">
+            <div class="rh-detail-title">
+                <i class="bi bi-chat-left-text"></i>
+                <h3>Observaciones</h3>
+            </div>
+
+            <p class="rh-observations">
+                {{ trabajador.observaciones|default:"Sin observaciones registradas." }}
+            </p>
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}

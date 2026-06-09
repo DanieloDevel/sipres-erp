@@ -1,0 +1,135 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Constancias laborales | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-person"></i>
+                Constancias laborales
+            </h2>
+            <p>Generación y control de constancias laborales emitidas a trabajadores.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:constancia_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Nueva constancia
+        </a>
+    </div>
+
+    <div class="rh-card">
+
+        <div class="rh-toolbar">
+            <div class="rh-search">
+                <i class="bi bi-search"></i>
+                <input
+                    type="text"
+                    id="constanciasSearch"
+                    placeholder="Buscar por trabajador, puesto, estado, destinatario o motivo"
+                    autocomplete="off"
+                >
+            </div>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Trabajador</th>
+                        <th>Fecha emisión</th>
+                        <th>Destinatario</th>
+                        <th>Estado</th>
+                        <th>Documento</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for constancia in constancias %}
+                    <tr data-search="{{ constancia.trabajador.nombre_completo }} {{ constancia.trabajador.puesto.nombre }} {{ constancia.destinatario }} {{ constancia.motivo }} {{ constancia.get_estado_display }}">
+                        <td>
+                            <strong>{{ constancia.trabajador.nombre_completo }}</strong>
+                            <small>{{ constancia.trabajador.puesto.nombre }} · {{ constancia.trabajador.area.nombre }}</small>
+                        </td>
+
+                        <td>{{ constancia.fecha_emision|date:"d/m/Y" }}</td>
+
+                        <td>
+                            <strong>{{ constancia.destinatario|default:"A quien corresponda" }}</strong>
+                            <small>{{ constancia.motivo|default:"Sin motivo especificado" }}</small>
+                        </td>
+
+                        <td>
+                            {% if constancia.estado == 'ENTREGADA' %}
+                                <span class="rh-badge success">{{ constancia.get_estado_display }}</span>
+                            {% elif constancia.estado == 'CANCELADA' %}
+                                <span class="rh-badge danger">{{ constancia.get_estado_display }}</span>
+                            {% else %}
+                                <span class="rh-badge muted">{{ constancia.get_estado_display }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if constancia.documento_firmado %}
+                                <span class="rh-badge success">Firmada</span>
+                            {% elif constancia.documento_generado %}
+                                <span class="rh-badge muted">Generada</span>
+                            {% else %}
+                                <span class="rh-badge muted">Pendiente</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'recursos_humanos:constancia_detail' constancia.id %}?embed=1" title="Ver constancia">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                {% if constancia.documento_generado %}
+                                <a href="{% url 'recursos_humanos:constancia_download_file' constancia.id 'generado' %}" title="Descargar generado">
+                                    <i class="bi bi-file-earmark-word"></i>
+                                </a>
+                                {% endif %}
+
+                                {% if constancia.documento_firmado %}
+                                <a href="{% url 'recursos_humanos:constancia_download_file' constancia.id 'firmado' %}" title="Descargar firmado">
+                                    <i class="bi bi-file-earmark-check"></i>
+                                </a>
+                                {% endif %}
+
+                                <a href="{% url 'recursos_humanos:constancia_update' constancia.id %}?embed=1" title="Editar constancia">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="rh-empty">
+                                <i class="bi bi-file-earmark-x"></i>
+                                <h4>Sin constancias registradas</h4>
+                                <p>Genera la primera constancia laboral para un trabajador.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/constancias.js' %}"></script>
+
+{% endblock %}

@@ -1,0 +1,171 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-person"></i>
+                {{ titulo }}
+            </h2>
+
+            {% if trabajador %}
+                <p>{{ trabajador.nombre_completo }} · {{ trabajador.puesto.nombre }}</p>
+            {% else %}
+                <p>Registra una constancia laboral para un trabajador.</p>
+            {% endif %}
+        </div>
+
+        {% if trabajador %}
+        <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+        {% else %}
+        <a href="{% url 'recursos_humanos:constancias' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+        {% endif %}
+    </div>
+
+    <form method="post" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-person-check"></i>
+                <div>
+                    <h3>Trabajador</h3>
+                    <p>Persona a quien se emitirá la constancia laboral.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.trabajador.label }}</label>
+                    {{ form.trabajador }}
+                    {% for error in form.trabajador.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-file-text"></i>
+                <div>
+                    <h3>Datos de emisión</h3>
+                    <p>Información administrativa de la constancia.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.fecha_emision.label }}</label>
+                    {{ form.fecha_emision }}
+                    {% for error in form.fecha_emision.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.estado.label }}</label>
+                    {{ form.estado }}
+                    {% for error in form.estado.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.destinatario.label }}</label>
+                    {{ form.destinatario }}
+                    {% for error in form.destinatario.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.motivo.label }}</label>
+                    {{ form.motivo }}
+                    {% for error in form.motivo.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-chat-left-text"></i>
+                <div>
+                    <h3>Observaciones</h3>
+                    <p>Notas internas sobre la constancia.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.observaciones.label }}</label>
+                    {{ form.observaciones }}
+                    {% for error in form.observaciones.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <div class="rh-check-box">
+                        {{ form.activo }}
+                        <label class="form-check-label fw-semibold" for="{{ form.activo.id_for_label }}">
+                            {{ form.activo.label }}
+                        </label>
+                    </div>
+                    {% for error in form.activo.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            {% if trabajador %}
+            <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+            {% else %}
+            <a href="{% url 'recursos_humanos:constancias' %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+            {% endif %}
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar constancia
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}

@@ -1,0 +1,228 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Constancia #{{ constancia.id }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-person"></i>
+                Constancia #{{ constancia.id }}
+            </h2>
+            <p>{{ constancia.trabajador.nombre_completo }} · {{ constancia.fecha_emision|date:"d/m/Y" }}</p>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+
+            <a href="{% url 'recursos_humanos:constancia_generar_documento' constancia.id %}?embed=1"
+                class="rh-btn-primary">
+                <i class="bi bi-file-earmark-plus"></i>
+                Generar documento
+            </a>
+
+            {% if constancia.documento_generado %}
+            <a href="{% url 'recursos_humanos:constancia_download_file' constancia.id 'generado' %}"
+                class="rh-btn-light">
+                <i class="bi bi-file-earmark-word"></i>
+                Descargar generado
+            </a>
+            {% endif %}
+
+            <a href="{% url 'recursos_humanos:constancia_subir_firmada' constancia.id %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-upload"></i>
+                Subir firmada
+            </a>
+
+            {% if constancia.documento_firmado %}
+            <a href="{% url 'recursos_humanos:constancia_download_file' constancia.id 'firmado' %}"
+                class="rh-btn-light">
+                <i class="bi bi-file-earmark-check"></i>
+                Descargar firmada
+            </a>
+            {% endif %}
+
+            <a href="{% url 'recursos_humanos:constancia_update' constancia.id %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-pencil-square"></i>
+                Editar
+            </a>
+
+            <a href="{% url 'recursos_humanos:constancias' %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+
+        </div>
+    </div>
+
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-file-earmark-person"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ constancia.trabajador.nombre_completo }}</h3>
+            <p>{{ constancia.trabajador.puesto.nombre }} · {{ constancia.trabajador.area.nombre }}</p>
+
+            <div class="rh-profile-badges">
+                {% if constancia.estado == 'ENTREGADA' %}
+                <span class="rh-badge success">{{ constancia.get_estado_display }}</span>
+                {% elif constancia.estado == 'CANCELADA' %}
+                <span class="rh-badge danger">{{ constancia.get_estado_display }}</span>
+                {% else %}
+                <span class="rh-badge muted">{{ constancia.get_estado_display }}</span>
+                {% endif %}
+
+                {% if constancia.documento_firmado %}
+                <span class="rh-badge success">Firmada</span>
+                {% elif constancia.documento_generado %}
+                <span class="rh-badge muted">Generada</span>
+                {% else %}
+                <span class="rh-badge muted">Sin documento</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="rh-profile-meta">
+            <div>
+                <small>Emisión</small>
+                <strong>{{ constancia.fecha_emision|date:"d/m/Y" }}</strong>
+            </div>
+
+            <div>
+                <small>Entrega</small>
+                <strong>{{ constancia.fecha_entrega|date:"d/m/Y"|default:"N/A" }}</strong>
+            </div>
+
+            <div>
+                <small>Estado</small>
+                <strong>{{ constancia.get_estado_display }}</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-detail-grid">
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-person"></i>
+                <h3>Trabajador</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div class="full">
+                    <span>Nombre</span>
+                    <strong>{{ constancia.trabajador.nombre_completo }}</strong>
+                </div>
+
+                <div>
+                    <span>Área</span>
+                    <strong>{{ constancia.trabajador.area.nombre }}</strong>
+                </div>
+
+                <div>
+                    <span>Puesto</span>
+                    <strong>{{ constancia.trabajador.puesto.nombre }}</strong>
+                </div>
+
+                <div>
+                    <span>Estado laboral</span>
+                    <strong>{{ constancia.trabajador.get_estado_laboral_display }}</strong>
+                </div>
+
+                <div>
+                    <span>Fecha ingreso</span>
+                    <strong>{{ constancia.trabajador.fecha_ingreso|date:"d/m/Y"|default:"N/A" }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-file-text"></i>
+                <h3>Datos de constancia</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Fecha emisión</span>
+                    <strong>{{ constancia.fecha_emision|date:"d/m/Y" }}</strong>
+                </div>
+
+                <div>
+                    <span>Estado</span>
+                    <strong>{{ constancia.get_estado_display }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Destinatario</span>
+                    <strong>{{ constancia.destinatario|default:"A quien corresponda" }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Motivo</span>
+                    <strong>{{ constancia.motivo|default:"N/A" }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-detail-card rh-detail-card-wide">
+            <div class="rh-detail-title">
+                <i class="bi bi-paperclip"></i>
+                <h3>Documentos</h3>
+            </div>
+
+            <div class="rh-quick-actions">
+                {% if constancia.documento_generado %}
+                <a href="{% url 'recursos_humanos:constancia_download_file' constancia.id 'generado' %}"
+                    class="rh-action-card">
+                    <i class="bi bi-file-earmark-word"></i>
+                    <div>
+                        <strong>Documento generado</strong>
+                        <span>Descargar .docx</span>
+                    </div>
+                </a>
+                {% endif %}
+
+                {% if constancia.documento_firmado %}
+                <a href="{% url 'recursos_humanos:constancia_download_file' constancia.id 'firmado' %}"
+                    class="rh-action-card">
+                    <i class="bi bi-file-earmark-check"></i>
+                    <div>
+                        <strong>Documento firmado</strong>
+                        <span>Descargar escaneo</span>
+                    </div>
+                </a>
+                {% endif %}
+            </div>
+
+            {% if not constancia.documento_generado and not constancia.documento_firmado %}
+            <div class="rh-empty">
+                <i class="bi bi-paperclip"></i>
+                <h4>Sin documentos</h4>
+                <p>Esta constancia todavía no tiene documentos generados o firmados.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="rh-detail-card rh-detail-card-wide">
+            <div class="rh-detail-title">
+                <i class="bi bi-chat-left-text"></i>
+                <h3>Observaciones</h3>
+            </div>
+
+            <p class="rh-observations">
+                {{ constancia.observaciones|default:"Sin observaciones registradas." }}
+            </p>
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}

@@ -1,0 +1,102 @@
+.workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: calc(100vh - var(--topbar-height) - 28px);
+}
+
+/* Zona futura de pestañas internas */
+.workspace-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 42px;
+    padding: 6px;
+    background: var(--color-white);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-soft);
+    overflow-x: auto;
+}
+
+/* Por ahora dejamos la pestaña de dashboard como referencia visual */
+.workspace-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: var(--color-gray-bone);
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: default;
+}
+
+.workspace-tab.active {
+    background: rgba(15, 97, 255, 0.12);
+    color: var(--primary);
+    border-color: rgba(15, 97, 255, 0.18);
+}
+
+.workspace-tab i {
+    font-size: 0.95rem;
+}
+
+.workspace-tab-close {
+    width: 18px;
+    height: 18px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+
+.workspace-tab-close:hover {
+    background: rgba(18, 21, 24, 0.08);
+    color: var(--text-primary);
+}
+
+.workspace-body {
+    position: relative;
+    flex: 1;
+    min-height: calc(100vh - var(--topbar-height) - 120px);
+    overflow: hidden;
+}
+
+.workspace-panel {
+    display: none;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.workspace-panel.active {
+    display: block;
+}
+
+.workspace-panel iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    border-radius: var(--radius-lg);
+    background: var(--color-gray-bone);
+}
+
+.workspace-tab {
+    border: none;
+}
+
+.workspace-tab-close {
+    margin-left: 4px;
+    cursor: pointer;
+}

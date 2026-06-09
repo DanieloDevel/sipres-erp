@@ -1,0 +1,194 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Solicitud de vacaciones | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-calendar-check"></i>
+                Solicitud de vacaciones
+            </h2>
+            <p>{{ solicitud.trabajador.nombre_completo }} · {{ solicitud.rango_fechas }}</p>
+        </div>
+
+        <div class="d-flex gap-2">
+            <a href="{% url 'recursos_humanos:vacaciones_update' solicitud.id %}?embed=1" class="rh-btn-primary">
+                <i class="bi bi-pencil-square"></i>
+                Editar
+            </a>
+
+            <a href="{% url 'recursos_humanos:vacaciones' %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-calendar-check"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ solicitud.trabajador.nombre_completo }}</h3>
+            <p>{{ solicitud.trabajador.puesto.nombre }} · {{ solicitud.trabajador.area.nombre }}</p>
+
+            <div class="rh-profile-badges">
+                {% if solicitud.estado == 'AUTORIZADA' or solicitud.estado == 'DISFRUTADA' %}
+                    <span class="rh-badge success">{{ solicitud.get_estado_display }}</span>
+                {% elif solicitud.estado == 'RECHAZADA' or solicitud.estado == 'CANCELADA' %}
+                    <span class="rh-badge danger">{{ solicitud.get_estado_display }}</span>
+                {% else %}
+                    <span class="rh-badge muted">{{ solicitud.get_estado_display }}</span>
+                {% endif %}
+
+                <span class="rh-badge muted">{{ solicitud.dias_solicitados }} día(s)</span>
+
+                {% if solicitud.documento_firmado %}
+                    <span class="rh-badge success">Documento firmado</span>
+                {% elif solicitud.documento_generado %}
+                    <span class="rh-badge muted">Documento generado</span>
+                {% else %}
+                    <span class="rh-badge muted">Sin documento</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="rh-profile-meta">
+            <div>
+                <small>Solicitud</small>
+                <strong>{{ solicitud.fecha_solicitud|date:"d/m/Y" }}</strong>
+            </div>
+
+            <div>
+                <small>Inicio</small>
+                <strong>{{ solicitud.fecha_inicio|date:"d/m/Y" }}</strong>
+            </div>
+
+            <div>
+                <small>Fin</small>
+                <strong>{{ solicitud.fecha_fin|date:"d/m/Y" }}</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-detail-grid">
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-person"></i>
+                <h3>Trabajador</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div class="full">
+                    <span>Nombre</span>
+                    <strong>{{ solicitud.trabajador.nombre_completo }}</strong>
+                </div>
+
+                <div>
+                    <span>Área</span>
+                    <strong>{{ solicitud.trabajador.area.nombre }}</strong>
+                </div>
+
+                <div>
+                    <span>Puesto</span>
+                    <strong>{{ solicitud.trabajador.puesto.nombre }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-calendar-range"></i>
+                <h3>Periodo solicitado</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Fecha solicitud</span>
+                    <strong>{{ solicitud.fecha_solicitud|date:"d/m/Y" }}</strong>
+                </div>
+
+                <div>
+                    <span>Días solicitados</span>
+                    <strong>{{ solicitud.dias_solicitados }}</strong>
+                </div>
+
+                <div>
+                    <span>Inicio</span>
+                    <strong>{{ solicitud.fecha_inicio|date:"d/m/Y" }}</strong>
+                </div>
+
+                <div>
+                    <span>Fin</span>
+                    <strong>{{ solicitud.fecha_fin|date:"d/m/Y" }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Reintegro</span>
+                    <strong>{{ solicitud.fecha_reintegro|date:"d/m/Y"|default:"N/A" }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-check2-square"></i>
+                <h3>Autorización</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Estado</span>
+                    <strong>{{ solicitud.get_estado_display }}</strong>
+                </div>
+
+                <div>
+                    <span>Fecha autorización</span>
+                    <strong>{{ solicitud.fecha_autorizacion|date:"d/m/Y"|default:"N/A" }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Autorizado por</span>
+                    <strong>{{ solicitud.autorizado_por|default:"N/A" }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Observación dirección</span>
+                    <strong>{{ solicitud.observacion_direccion|default:"N/A" }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-chat-left-text"></i>
+                <h3>Motivo / RH</h3>
+            </div>
+
+            <p class="rh-observations">
+                <strong>Motivo:</strong>
+                {{ solicitud.motivo|default:"Sin motivo registrado." }}
+            </p>
+
+            <hr>
+
+            <p class="rh-observations">
+                <strong>Observaciones RH:</strong>
+                {{ solicitud.observaciones_rh|default:"Sin observaciones registradas." }}
+            </p>
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}

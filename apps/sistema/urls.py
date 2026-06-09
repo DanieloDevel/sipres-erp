@@ -1,0 +1,21 @@
+from django.urls import path
+
+from . import views
+
+app_name = 'sistema'
+
+urlpatterns = [
+    path('', views.sistema_dashboard, name='dashboard'),
+
+    path('roles/', views.roles_index, name='roles'),
+    path('roles/<int:pk>/', views.rol_detail, name='rol_detail'),
+    path('roles/<int:pk>/permisos/', views.rol_permisos_update, name='rol_permisos_update'),
+    
+    path('usuarios/', views.usuarios_index, name='usuarios'),
+    path('usuarios/nuevo/', views.usuario_create, name='usuario_create'),
+    path('usuarios/<int:pk>/', views.usuario_detail, name='usuario_detail'),
+    path('usuarios/<int:pk>/editar/', views.usuario_update, name='usuario_update'),
+    path('usuarios/<int:pk>/password/', views.usuario_password_update, name='usuario_password_update'),
+    path('usuarios/<int:pk>/toggle-activo/', views.usuario_toggle_activo, name='usuario_toggle_activo'),
+    path('usuarios/<int:pk>/permisos/', views.usuario_permisos_update, name='usuario_permisos_update'),
+]

@@ -1,0 +1,149 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Resguardos | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-clipboard-check"></i>
+                Resguardos
+            </h2>
+            <p>Control documental de artículos, uniformes, EPP, herramientas y equipo asignado a trabajadores.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:resguardo_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Nuevo resguardo
+        </a>
+    </div>
+
+    <div class="rh-card">
+
+        <div class="rh-toolbar">
+            <div class="rh-search">
+                <i class="bi bi-search"></i>
+                <input type="text" id="resguardoSearch"
+                    placeholder="Buscar por trabajador, artículo, marca, modelo, serie o estado" autocomplete="off">
+            </div>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Trabajador</th>
+                        <th>Artículos</th>
+                        <th>Entrega</th>
+                        <th>Estado</th>
+                        <th>Documento</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for resguardo in resguardos %}
+                    <tr
+                        data-search="{{ resguardo.trabajador.nombre_completo }} {{ resguardo.estado }} {% for detalle in resguardo.detalles.all %} {{ detalle.nombre_articulo }} {{ detalle.marca }} {{ detalle.modelo }} {{ detalle.numero_serie }} {% endfor %}">
+                        <td>
+                            <strong>{{ resguardo.trabajador.nombre_completo }}</strong>
+                            <small>{{ resguardo.trabajador.puesto.nombre }}</small>
+                        </td>
+
+                        <td>
+                            {% for detalle in resguardo.detalles.all %}
+                            <strong>{{ detalle.nombre_articulo }}</strong>
+                            <small>
+                                Cantidad: {{ detalle.cantidad }}
+                                {% if detalle.marca %} · Marca: {{ detalle.marca }}{% endif %}
+                                {% if detalle.modelo %} · Modelo: {{ detalle.modelo }}{% endif %}
+                                {% if detalle.numero_serie %} · Serie: {{ detalle.numero_serie }}{% endif %}
+                            </small>
+                            {% if not forloop.last %}
+                            <hr class="my-2">
+                            {% endif %}
+                            {% empty %}
+                            <strong>Sin artículos</strong>
+                            <small>No hay detalles registrados.</small>
+                            {% endfor %}
+                        </td>
+
+                        <td>{{ resguardo.fecha_entrega|date:"d/m/Y" }}</td>
+
+                        <td>
+                            {% if resguardo.estado == 'ACTIVO' %}
+                            <span class="rh-badge success">{{ resguardo.get_estado_display }}</span>
+                            {% elif resguardo.estado == 'DANADO' or resguardo.estado == 'EXTRAVIADO' %}
+                            <span class="rh-badge danger">{{ resguardo.get_estado_display }}</span>
+                            {% else %}
+                            <span class="rh-badge muted">{{ resguardo.get_estado_display }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if resguardo.documento_firmado %}
+                            <span class="rh-badge success">Firmado</span>
+                            {% elif resguardo.documento_generado %}
+                            <span class="rh-badge muted">Generado</span>
+                            {% else %}
+                            <span class="rh-badge muted">Pendiente</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'recursos_humanos:resguardo_detail' resguardo.id %}?embed=1"
+                                    title="Ver resguardo">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                {% if resguardo.documento_generado %}
+                                <a href="{% url 'recursos_humanos:resguardo_download_generado' resguardo.id %}"
+                                    title="Descargar generado">
+                                    <i class="bi bi-file-earmark-word"></i>
+                                </a>
+                                {% endif %}
+
+                                {% if resguardo.documento_firmado %}
+                                <a href="{% url 'recursos_humanos:resguardo_download_firmado' resguardo.id %}"
+                                    title="Descargar firmado">
+                                    <i class="bi bi-file-earmark-check"></i>
+                                </a>
+                                {% endif %}
+
+                                <a href="{% url 'recursos_humanos:resguardo_update' resguardo.id %}?embed=1"
+                                    title="Editar resguardo">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="rh-empty">
+                                <i class="bi bi-clipboard-x"></i>
+                                <h4>Sin resguardos registrados</h4>
+                                <p>Registra artículos, equipo o EPP asignado a trabajadores.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/resguardos.js' %}"></script>
+
+{% endblock %}

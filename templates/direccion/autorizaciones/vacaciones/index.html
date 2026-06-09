@@ -1,0 +1,87 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Vacaciones pendientes | Dirección{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-calendar-check"></i>
+                Vacaciones pendientes
+            </h2>
+            <p>Solicitudes de vacaciones pendientes de autorización por Dirección.</p>
+        </div>
+
+        <a href="{% url 'direccion:autorizaciones' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Trabajador</th>
+                        <th>Periodo solicitado</th>
+                        <th>Días</th>
+                        <th>Solicitud</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for solicitud in solicitudes %}
+                    <tr>
+                        <td>
+                            <strong>{{ solicitud.trabajador.nombre_completo }}</strong>
+                            <small>{{ solicitud.trabajador.puesto.nombre }} · {{ solicitud.trabajador.area.nombre }}</small>
+                        </td>
+
+                        <td>
+                            <strong>{{ solicitud.rango_fechas }}</strong>
+                            <small>Reintegro: {{ solicitud.fecha_reintegro|date:"d/m/Y"|default:"N/A" }}</small>
+                        </td>
+
+                        <td>{{ solicitud.dias_solicitados }}</td>
+
+                        <td>
+                            <strong>{{ solicitud.fecha_solicitud|date:"d/m/Y" }}</strong>
+                            <small>{{ solicitud.motivo|default:"Sin motivo registrado" }}</small>
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'direccion:autorizaciones_vacaciones_detail' solicitud.id %}?embed=1" title="Revisar solicitud">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5">
+                            <div class="rh-empty">
+                                <i class="bi bi-calendar-check"></i>
+                                <h4>Sin solicitudes pendientes</h4>
+                                <p>No hay solicitudes de vacaciones esperando autorización.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

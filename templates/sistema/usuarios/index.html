@@ -1,0 +1,155 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Usuarios | Sistema{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-person-gear"></i>
+                Usuarios del sistema
+            </h2>
+            <p>Gestión de accesos, perfiles, roles y vinculación con trabajadores.</p>
+        </div>
+
+        <a href="{% url 'sistema:usuario_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Nuevo usuario
+        </a>
+    </div>
+
+    <div class="rh-card">
+
+        <div class="rh-toolbar">
+            <div class="rh-search">
+                <i class="bi bi-search"></i>
+                <input
+                    type="text"
+                    id="sistemaUsuariosSearch"
+                    placeholder="Buscar por usuario, nombre, rol, trabajador o estado"
+                    autocomplete="off"
+                >
+            </div>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Usuario</th>
+                        <th>Nombre</th>
+                        <th>Rol</th>
+                        <th>Trabajador</th>
+                        <th>Estado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for usuario in usuarios %}
+                    {% with perfil=usuario.perfil_sistema %}
+                    <tr data-search="{{ usuario.username }} {{ usuario.get_full_name }} {% if perfil %}{{ perfil.rol.nombre }} {{ perfil.trabajador.nombre_completo }}{% endif %} {% if usuario.is_active %}Activo{% else %}Inactivo{% endif %}">
+                        <td>
+                            <strong>{{ usuario.username }}</strong>
+                            {% if usuario.is_superuser %}
+                                <small>Superusuario</small>
+                            {% elif usuario.is_staff %}
+                                <small>Staff Django</small>
+                            {% else %}
+                                <small>Usuario estándar</small>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <strong>{{ usuario.get_full_name|default:"Sin nombre" }}</strong>
+                            <small>{{ usuario.email|default:"Sin correo" }}</small>
+                        </td>
+
+                        <td>
+                            {% if perfil and perfil.rol %}
+                                <span class="rh-badge muted">{{ perfil.rol.nombre }}</span>
+                            {% else %}
+                                <span class="rh-badge danger">Sin rol</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if perfil and perfil.trabajador %}
+                                <strong>{{ perfil.trabajador.nombre_completo }}</strong>
+                            {% else %}
+                                <span class="rh-badge muted">Sin vínculo</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if usuario.is_active and perfil and perfil.activo %}
+                                <span class="rh-badge success">Activo</span>
+                            {% elif usuario.is_active %}
+                                <span class="rh-badge muted">Usuario activo / perfil inactivo</span>
+                            {% else %}
+                                <span class="rh-badge danger">Inactivo</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+
+                                <a href="{% url 'sistema:usuario_detail' usuario.id %}?embed=1" title="Ver usuario">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                <a href="{% url 'sistema:usuario_update' usuario.id %}?embed=1" title="Editar usuario">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+
+                                <a href="{% url 'sistema:usuario_password_update' usuario.id %}?embed=1" title="Cambiar contraseña">
+                                    <i class="bi bi-key"></i>
+                                </a>
+
+                                {% if usuario != request.user %}
+                                <form method="post" action="{% url 'sistema:usuario_toggle_activo' usuario.id %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" title="Activar/desactivar" class="sistema-icon-button">
+                                        {% if usuario.is_active %}
+                                            <i class="bi bi-person-x"></i>
+                                        {% else %}
+                                            <i class="bi bi-person-check"></i>
+                                        {% endif %}
+                                    </button>
+                                </form>
+                                {% endif %}
+
+                            </div>
+                        </td>
+                    </tr>
+                    {% endwith %}
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="rh-empty">
+                                <i class="bi bi-person-x"></i>
+                                <h4>Sin usuarios registrados</h4>
+                                <p>Crea el primer usuario del sistema.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+<script src="{% static 'js/modules/sistema/usuarios.js' %}"></script>
+
+{% endblock %}

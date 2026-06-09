@@ -1,0 +1,49 @@
+<header class="app-topbar">
+
+    <div class="topbar-left">
+        <button class="topbar-menu-btn" type="button" title="Menú">
+            <i class="bi bi-list"></i>
+        </button>
+
+        <div>
+            <h1 class="topbar-title">Dashboard</h1>
+            <p class="topbar-subtitle">Sistema de Planeación de Recursos Empresariales</p>
+        </div>
+    </div>
+
+    <div class="topbar-right">
+        <button class="topbar-icon-btn" type="button" title="Buscar">
+            <i class="bi bi-search"></i>
+        </button>
+
+        <button class="topbar-icon-btn" type="button" title="Notificaciones">
+            <i class="bi bi-bell"></i>
+            <span class="topbar-dot"></span>
+        </button>
+
+        <div class="topbar-user">
+            <div class="topbar-user-avatar">
+                <i class="bi bi-person-fill"></i>
+            </div>
+            <div class="topbar-user-info">
+                <span class="topbar-user-name">
+                    {{ request.user.get_full_name|default:request.user.username }}
+                </span>
+                <small>
+                    {% if request.user.is_superuser %}
+                    Administrador
+                    {% else %}
+                    Usuario
+                    {% endif %}
+                </small>
+            </div>
+        </div>
+        <form method="post" action="{% url 'accounts:logout' %}" class="topbar-logout-form">
+            {% csrf_token %}
+            <button class="topbar-icon-btn" type="submit" title="Cerrar sesión">
+                <i class="bi bi-box-arrow-right"></i>
+            </button>
+        </form>
+    </div>
+
+</header>

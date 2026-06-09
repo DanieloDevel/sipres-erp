@@ -1,0 +1,116 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Contratos | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-text"></i>
+                Contratos
+            </h2>
+            <p>Generación e historial de contratos laborales de trabajadores.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:contrato_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Generar contrato
+        </a>
+    </div>
+
+    <div class="rh-card">
+
+        <div class="rh-toolbar">
+            <div class="rh-search">
+                <i class="bi bi-search"></i>
+                <input type="text" id="contratoSearch" placeholder="Buscar por trabajador, tipo, plantilla o estado"
+                    autocomplete="off">
+            </div>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Trabajador</th>
+                        <th>Tipo</th>
+                        <th>Plantilla</th>
+                        <th>Estado</th>
+                        <th>Generado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for contrato in contratos %}
+                    <tr
+                        data-search="{{ contrato.trabajador.nombre_completo }} {{ contrato.get_tipo_contrato_display }} {{ contrato.plantilla.nombre }} {{ contrato.get_estado_display }}">
+                        <td>
+                            <strong>{{ contrato.trabajador.nombre_completo }}</strong>
+                            <small>{{ contrato.trabajador.curp }}</small>
+                        </td>
+
+                        <td>{{ contrato.get_tipo_contrato_display }}</td>
+
+                        <td>{{ contrato.plantilla.nombre }}</td>
+
+                        <td>
+                            <span class="rh-badge">
+                                {{ contrato.get_estado_display }}
+                            </span>
+                        </td>
+
+                        <td>{{ contrato.fecha_generacion|date:"d/m/Y H:i" }}</td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                {% if contrato.archivo_generado %}
+                                <a href="{% url 'recursos_humanos:contrato_download' contrato.id %}"
+                                    title="Descargar contrato generado">
+                                    <i class="bi bi-file-earmark-word"></i>
+                                </a>
+                                {% endif %}
+
+                                {% if contrato.archivo_firmado %}
+                                <a href="{% url 'recursos_humanos:contrato_firmado_download' contrato.id %}"
+                                    title="Descargar contrato firmado">
+                                    <i class="bi bi-file-earmark-check"></i>
+                                </a>
+                                {% endif %}
+
+                                <a href="{% url 'recursos_humanos:contrato_subir_firmado' contrato.id %}?embed=1"
+                                    title="Subir o reemplazar contrato firmado">
+                                    <i class="bi bi-upload"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="rh-empty">
+                                <i class="bi bi-file-earmark-x"></i>
+                                <h4>Sin contratos generados</h4>
+                                <p>Genera el primer contrato laboral desde una plantilla registrada.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/contratos.js' %}"></script>
+
+{% endblock %}

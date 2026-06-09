@@ -1,0 +1,269 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ usuario_obj.username }} | Sistema{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-person-gear"></i>
+                {{ usuario_obj.username }}
+            </h2>
+            <p>{{ usuario_obj.get_full_name|default:"Sin nombre registrado" }}</p>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'sistema:usuario_update' usuario_obj.id %}?embed=1" class="rh-btn-primary">
+                <i class="bi bi-pencil-square"></i>
+                Editar
+            </a>
+
+            <a href="{% url 'sistema:usuario_password_update' usuario_obj.id %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-key"></i>
+                Cambiar contraseña
+            </a>
+
+            <a href="{% url 'sistema:usuarios' %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+            <a href="{% url 'sistema:usuario_permisos_update' usuario_obj.id %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-key"></i>
+                Permisos adicionales
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-person"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ usuario_obj.get_full_name|default:usuario_obj.username }}</h3>
+            <p>{{ usuario_obj.email|default:"Sin correo registrado" }}</p>
+
+            <div class="rh-profile-badges">
+                {% if usuario_obj.is_active %}
+                    <span class="rh-badge success">Usuario activo</span>
+                {% else %}
+                    <span class="rh-badge danger">Usuario inactivo</span>
+                {% endif %}
+
+                {% if usuario_obj.is_superuser %}
+                    <span class="rh-badge danger">Superusuario</span>
+                {% endif %}
+
+                {% if usuario_obj.is_staff %}
+                    <span class="rh-badge muted">Staff Django</span>
+                {% endif %}
+
+                {% if perfil and perfil.activo %}
+                    <span class="rh-badge success">Perfil activo</span>
+                {% else %}
+                    <span class="rh-badge danger">Perfil inactivo o no creado</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="rh-profile-meta">
+            <div>
+                <small>Último acceso</small>
+                <strong>{{ usuario_obj.last_login|date:"d/m/Y H:i"|default:"N/A" }}</strong>
+            </div>
+
+            <div>
+                <small>Fecha alta</small>
+                <strong>{{ usuario_obj.date_joined|date:"d/m/Y" }}</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-detail-grid">
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-person-vcard"></i>
+                <h3>Datos del usuario</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Usuario</span>
+                    <strong>{{ usuario_obj.username }}</strong>
+                </div>
+
+                <div>
+                    <span>Nombre</span>
+                    <strong>{{ usuario_obj.first_name|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Apellidos</span>
+                    <strong>{{ usuario_obj.last_name|default:"N/A" }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Correo</span>
+                    <strong>{{ usuario_obj.email|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Activo</span>
+                    <strong>{% if usuario_obj.is_active %}Sí{% else %}No{% endif %}</strong>
+                </div>
+
+                <div>
+                    <span>Staff Django</span>
+                    <strong>{% if usuario_obj.is_staff %}Sí{% else %}No{% endif %}</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-shield-lock"></i>
+                <h3>Perfil del sistema</h3>
+            </div>
+
+            {% if perfil %}
+            <div class="rh-detail-list">
+                <div class="full">
+                    <span>Rol</span>
+                    <strong>{{ perfil.rol.nombre|default:"Sin rol" }}</strong>
+                </div>
+
+                {% if perfil.rol %}
+                <div>
+                    <span>Área</span>
+                    <strong>{{ perfil.rol.get_area_display }}</strong>
+                </div>
+
+                <div>
+                    <span>Jerarquía</span>
+                    <strong>{{ perfil.rol.get_jerarquia_display }}</strong>
+                </div>
+                {% endif %}
+
+                <div>
+                    <span>Perfil activo</span>
+                    <strong>{% if perfil.activo %}Sí{% else %}No{% endif %}</strong>
+                </div>
+
+                <div>
+                    <span>Creado</span>
+                    <strong>{{ perfil.creado_en|date:"d/m/Y" }}</strong>
+                </div>
+            </div>
+            {% else %}
+            <div class="rh-empty">
+                <i class="bi bi-shield-x"></i>
+                <h4>Sin perfil del sistema</h4>
+                <p>Este usuario todavía no tiene un perfil de acceso configurado.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="rh-detail-card rh-detail-card-wide">
+            <div class="rh-detail-title">
+                <i class="bi bi-person-lines-fill"></i>
+                <h3>Trabajador vinculado</h3>
+            </div>
+
+            {% if perfil and perfil.trabajador %}
+            <div class="rh-detail-list">
+                <div class="full">
+                    <span>Trabajador</span>
+                    <strong>{{ perfil.trabajador.nombre_completo }}</strong>
+                </div>
+
+                <div>
+                    <span>Área</span>
+                    <strong>{{ perfil.trabajador.area.nombre|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Puesto</span>
+                    <strong>{{ perfil.trabajador.puesto.nombre|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Estado laboral</span>
+                    <strong>{{ perfil.trabajador.get_estado_laboral_display }}</strong>
+                </div>
+            </div>
+            {% else %}
+            <div class="rh-empty">
+                <i class="bi bi-person-x"></i>
+                <h4>Sin trabajador vinculado</h4>
+                <p>Este usuario no está relacionado con ningún trabajador.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="rh-detail-card rh-detail-card-wide">
+            <div class="rh-detail-title">
+                <i class="bi bi-key"></i>
+                <h3>Permisos adicionales</h3>
+            </div>
+
+            <div class="rh-table-wrap">
+                <table class="rh-table">
+                    <thead>
+                        <tr>
+                            <th>Módulo</th>
+                            <th>Ver</th>
+                            <th>Crear</th>
+                            <th>Editar</th>
+                            <th>Eliminar</th>
+                            <th>Autorizar</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for permiso in permisos_individuales %}
+                            {% if permiso.puede_ver or permiso.puede_crear or permiso.puede_editar or permiso.puede_eliminar or permiso.puede_autorizar %}
+                            <tr>
+                                <td>
+                                    <strong>
+                                        <i class="{{ permiso.modulo.icono }}"></i>
+                                        {{ permiso.modulo.nombre }}
+                                    </strong>
+                                    <small>{{ permiso.modulo.clave }}</small>
+                                </td>
+
+                                <td>{% if permiso.puede_ver %}<span class="rh-badge success">Sí</span>{% else %}<span class="rh-badge muted">No</span>{% endif %}</td>
+                                <td>{% if permiso.puede_crear %}<span class="rh-badge success">Sí</span>{% else %}<span class="rh-badge muted">No</span>{% endif %}</td>
+                                <td>{% if permiso.puede_editar %}<span class="rh-badge success">Sí</span>{% else %}<span class="rh-badge muted">No</span>{% endif %}</td>
+                                <td>{% if permiso.puede_eliminar %}<span class="rh-badge danger">Sí</span>{% else %}<span class="rh-badge muted">No</span>{% endif %}</td>
+                                <td>{% if permiso.puede_autorizar %}<span class="rh-badge success">Sí</span>{% else %}<span class="rh-badge muted">No</span>{% endif %}</td>
+                            </tr>
+                            {% endif %}
+                        {% empty %}
+                        <tr>
+                            <td colspan="6">
+                                <div class="rh-empty">
+                                    <i class="bi bi-key"></i>
+                                    <h4>Sin permisos adicionales</h4>
+                                    <p>Este usuario solo usa los permisos heredados de su rol principal.</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}

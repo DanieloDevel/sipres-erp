@@ -1,0 +1,33 @@
+{% extends 'base/base_embed.html' %}
+
+{% block title %}{{ title }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<section class="embed-page">
+
+    <div class="embed-header">
+        <div>
+            <h2>
+                <i class="bi {{ icon }}"></i>
+                {{ title }}
+            </h2>
+            <p>{{ subtitle }}</p>
+        </div>
+    </div>
+
+    <div class="embed-card">
+        <div class="embed-empty">
+            <div>
+                <i class="bi {{ icon }}" style="font-size: 2.4rem;"></i>
+                <h4 class="mt-3">{{ title }}</h4>
+                <p class="mb-0">
+                    Pantalla base preparada para el submódulo de Recursos Humanos.
+                </p>
+            </div>
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

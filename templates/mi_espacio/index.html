@@ -1,0 +1,48 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Mi espacio{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-person-circle"></i>
+                Mi espacio
+            </h2>
+            {% if trabajador %}
+                <p>{{ trabajador.nombre_completo }} · {{ trabajador.puesto.nombre }}</p>
+            {% else %}
+                <p>Tu usuario todavía no está vinculado a un trabajador.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if trabajador %}
+    <div class="rh-quick-actions">
+        <a href="{% url 'mi_espacio:solicitudes' %}?embed=1" class="rh-action-card">
+            <i class="bi bi-calendar-check"></i>
+            <div>
+                <strong>Mis solicitudes</strong>
+                <span>Vacaciones y permisos laborales</span>
+            </div>
+        </a>
+    </div>
+    {% else %}
+    <div class="rh-card">
+        <div class="rh-empty">
+            <i class="bi bi-person-exclamation"></i>
+            <h4>Usuario sin trabajador vinculado</h4>
+            <p>Solicita a RH que vincule tu cuenta de usuario con tu registro de trabajador.</p>
+        </div>
+    </div>
+    {% endif %}
+
+</section>
+
+{% endblock %}

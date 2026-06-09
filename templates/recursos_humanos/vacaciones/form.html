@@ -1,0 +1,220 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-calendar-check"></i>
+                {{ titulo }}
+            </h2>
+
+            {% if trabajador %}
+                <p>{{ trabajador.nombre_completo }} · {{ trabajador.puesto.nombre }}</p>
+            {% else %}
+                <p>Captura una solicitud administrativa de vacaciones.</p>
+            {% endif %}
+        </div>
+
+        <a href="{% url 'recursos_humanos:vacaciones' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <form method="post" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-person-check"></i>
+                <div>
+                    <h3>Trabajador</h3>
+                    <p>Persona relacionada con la solicitud.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.trabajador.label }}</label>
+                    {{ form.trabajador }}
+                    {% for error in form.trabajador.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-calendar-range"></i>
+                <div>
+                    <h3>Periodo solicitado</h3>
+                    <p>Fechas y días solicitados por el trabajador.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">{{ form.fecha_solicitud.label }}</label>
+                    {{ form.fecha_solicitud }}
+                    {% for error in form.fecha_solicitud.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">{{ form.fecha_inicio.label }}</label>
+                    {{ form.fecha_inicio }}
+                    {% for error in form.fecha_inicio.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">{{ form.fecha_fin.label }}</label>
+                    {{ form.fecha_fin }}
+                    {% for error in form.fecha_fin.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">{{ form.fecha_reintegro.label }}</label>
+                    {{ form.fecha_reintegro }}
+                    {% for error in form.fecha_reintegro.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">{{ form.dias_solicitados.label }}</label>
+                    {{ form.dias_solicitados }}
+                    {% for error in form.dias_solicitados.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-9">
+                    <label class="form-label fw-semibold">{{ form.motivo.label }}</label>
+                    {{ form.motivo }}
+                    {% for error in form.motivo.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-check2-square"></i>
+                <div>
+                    <h3>Autorización</h3>
+                    <p>Resultado de revisión por Dirección.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.estado.label }}</label>
+                    {{ form.estado }}
+                    {% for error in form.estado.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.autorizado_por.label }}</label>
+                    {{ form.autorizado_por }}
+                    {% for error in form.autorizado_por.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.fecha_autorizacion.label }}</label>
+                    {{ form.fecha_autorizacion }}
+                    {% for error in form.fecha_autorizacion.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.observacion_direccion.label }}</label>
+                    {{ form.observacion_direccion }}
+                    {% for error in form.observacion_direccion.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-chat-left-text"></i>
+                <div>
+                    <h3>Observaciones RH</h3>
+                    <p>Notas internas de seguimiento administrativo.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.observaciones_rh.label }}</label>
+                    {{ form.observaciones_rh }}
+                    {% for error in form.observaciones_rh.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <div class="rh-check-box">
+                        {{ form.activo }}
+                        <label class="form-check-label fw-semibold" for="{{ form.activo.id_for_label }}">
+                            {{ form.activo.label }}
+                        </label>
+                    </div>
+                    {% for error in form.activo.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'recursos_humanos:vacaciones' %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar solicitud
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}

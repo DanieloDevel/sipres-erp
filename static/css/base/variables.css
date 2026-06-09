@@ -1,0 +1,43 @@
+:root {
+    /* Identidad GDS / SiPREs */
+    --color-black: #000000;
+    --color-brand-dark: #001d6c;
+    --color-brand-strong: #201dfd;
+    --color-brand-primary: #0f61ff;
+    --color-brand-soft: #d0e1ff;
+    --color-white: #ffffff;
+
+    /* Neutros */
+    --color-ink: #121518;
+    --color-gray-dark: #20272a;
+    --color-gray-strong: #4d5257;
+    --color-gray-real: #696f77;
+    --color-gray-regular: #868d95;
+    --color-gray-normal: #a1a9af;
+    --color-gray-light: #c1c6cd;
+    --color-gray-pale: #dde0e6;
+    --color-gray-bone: #f1f4f8;
+
+    /* Uso funcional */
+    --bg-app: #f1f4f8;
+    --bg-sidebar: #121518;
+    --bg-topbar: #ffffff;
+    --bg-card: #ffffff;
+
+    --text-primary: #121518;
+    --text-secondary: #696f77;
+
+    --border-color: #dde0e6;
+
+    --primary: #0f61ff;
+    --primary-hover: #001d6c;
+
+    --sidebar-width: 86px;
+    --topbar-height: 58px;
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 18px;
+
+    --shadow-soft: 0 10px 30px rgba(18, 21, 24, 0.08);
+}

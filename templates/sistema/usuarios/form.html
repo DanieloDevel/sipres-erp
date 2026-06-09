@@ -1,0 +1,241 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Sistema{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-person-gear"></i>
+                {{ titulo }}
+            </h2>
+            <p>Configura el acceso, perfil, rol y trabajador vinculado del usuario.</p>
+        </div>
+
+        <a href="{% url 'sistema:usuarios' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <form method="post" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-person-vcard"></i>
+                <div>
+                    <h3>Datos de usuario</h3>
+                    <p>Información principal de acceso al sistema.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.username.label }}</label>
+                    {{ form.username }}
+                    {% for error in form.username.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.first_name.label }}</label>
+                    {{ form.first_name }}
+                    {% for error in form.first_name.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.last_name.label }}</label>
+                    {{ form.last_name }}
+                    {% for error in form.last_name.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.email.label }}</label>
+                    {{ form.email }}
+                    {% for error in form.email.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        {% if modo == 'crear' %}
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-key"></i>
+                <div>
+                    <h3>Contraseña inicial</h3>
+                    <p>Define la contraseña temporal o inicial del usuario.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.password1.label }}</label>
+                    {{ form.password1 }}
+                    {% for error in form.password1.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.password2.label }}</label>
+                    {{ form.password2 }}
+                    {% for error in form.password2.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-shield-lock"></i>
+                <div>
+                    <h3>Perfil del sistema</h3>
+                    <p>Rol funcional, jerarquía y estado del perfil dentro del ERP.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-8">
+                    <label class="form-label fw-semibold">{{ form.rol.label }}</label>
+                    {{ form.rol }}
+                    {% for error in form.rol.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <div class="rh-check-box mt-4">
+                        {{ form.perfil_activo }}
+                        <label class="form-check-label fw-semibold" for="{{ form.perfil_activo.id_for_label }}">
+                            {{ form.perfil_activo.label }}
+                        </label>
+                    </div>
+                    {% for error in form.perfil_activo.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-person-lines-fill"></i>
+                <div>
+                    <h3>Vinculación con trabajador</h3>
+                    <p>Relaciona el usuario con un trabajador para habilitar Mi espacio y procesos personales.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.trabajador.label }}</label>
+                    {{ form.trabajador }}
+
+                    {% if form.trabajador.help_text %}
+                        <div class="form-text">{{ form.trabajador.help_text }}</div>
+                    {% endif %}
+
+                    {% for error in form.trabajador.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-toggles"></i>
+                <div>
+                    <h3>Estado de acceso</h3>
+                    <p>Controla si el usuario puede iniciar sesión y si tendrá acceso staff de Django.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <div class="rh-check-box">
+                        {{ form.is_active }}
+                        <label class="form-check-label fw-semibold" for="{{ form.is_active.id_for_label }}">
+                            {{ form.is_active.label }}
+                        </label>
+                    </div>
+                    {% for error in form.is_active.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <div class="rh-check-box">
+                        {{ form.is_staff }}
+                        <label class="form-check-label fw-semibold" for="{{ form.is_staff.id_for_label }}">
+                            {{ form.is_staff.label }}
+                        </label>
+                    </div>
+                    <div class="form-text">
+                        No equivale a permisos del ERP. Úsalo solo si debe entrar al admin técnico de Django.
+                    </div>
+                    {% for error in form.is_staff.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'sistema:usuarios' %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            {% if modo == 'editar' %}
+            <a href="{% url 'sistema:usuario_password_update' usuario_obj.id %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-key"></i>
+                Cambiar contraseña
+            </a>
+            {% endif %}
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar usuario
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}

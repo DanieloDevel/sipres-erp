@@ -1,0 +1,94 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Roles | Sistema{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-shield-lock"></i>
+                Roles del sistema
+            </h2>
+            <p>Roles por área funcional y jerarquía dentro del ERP.</p>
+        </div>
+
+        <a href="{% url 'sistema:dashboard' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Rol</th>
+                        <th>Área</th>
+                        <th>Jerarquía</th>
+                        <th>Permisos activos</th>
+                        <th>Estado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for rol in roles %}
+                    <tr>
+                        <td>
+                            <strong>{{ rol.nombre }}</strong>
+                        </td>
+
+                        <td>{{ rol.get_area_display }}</td>
+
+                        <td>{{ rol.get_jerarquia_display }}</td>
+
+                        <td>
+                            {% with total=rol.permisos_modulo.all|length %}
+                                <span class="rh-badge muted">{{ total }} módulo(s)</span>
+                            {% endwith %}
+                        </td>
+
+                        <td>
+                            {% if rol.activo %}
+                                <span class="rh-badge success">Activo</span>
+                            {% else %}
+                                <span class="rh-badge danger">Inactivo</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'sistema:rol_detail' rol.id %}?embed=1" title="Ver permisos">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="rh-empty">
+                                <i class="bi bi-shield-x"></i>
+                                <h4>Sin roles registrados</h4>
+                                <p>Ejecuta el comando de carga base del sistema.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

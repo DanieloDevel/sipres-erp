@@ -1,0 +1,113 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Horarios laborales | RH{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-clock-history"></i>
+                Horarios laborales
+            </h2>
+            <p>Catálogo de horarios laborales para trabajadores y control de asistencia.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:horario_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Nuevo horario
+        </a>
+    </div>
+
+    <div class="rh-card">
+
+        <div class="rh-toolbar">
+            <div class="rh-search">
+                <i class="bi bi-search"></i>
+                <input
+                    type="text"
+                    id="horariosSearch"
+                    placeholder="Buscar por nombre, descripción o estado"
+                    autocomplete="off"
+                >
+            </div>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Horario</th>
+                        <th>Descripción</th>
+                        <th>Días configurados</th>
+                        <th>Estado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for horario in horarios %}
+                    <tr data-search="{{ horario.nombre }} {{ horario.descripcion }} {% if horario.activo %}activo{% else %}inactivo{% endif %}">
+                        <td>
+                            <strong>{{ horario.nombre }}</strong>
+                            <small>Creado: {{ horario.creado_en|date:"d/m/Y" }}</small>
+                        </td>
+
+                        <td>
+                            {{ horario.descripcion|default:"Sin descripción" }}
+                        </td>
+
+                        <td>
+                            <span class="rh-badge muted">
+                                {{ horario.detalles.count }} día(s)
+                            </span>
+                        </td>
+
+                        <td>
+                            {% if horario.activo %}
+                                <span class="rh-badge success">Activo</span>
+                            {% else %}
+                                <span class="rh-badge danger">Inactivo</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'recursos_humanos:horario_detail' horario.id %}?embed=1" title="Ver horario">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                <a href="{% url 'recursos_humanos:horario_update' horario.id %}?embed=1" title="Editar horario">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5">
+                            <div class="rh-empty">
+                                <i class="bi bi-clock-history"></i>
+                                <h4>Sin horarios laborales</h4>
+                                <p>Registra el primer horario laboral para asignarlo posteriormente a los trabajadores.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/horarios/index.js' %}"></script>
+
+{% endblock %}

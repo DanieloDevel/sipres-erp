@@ -1,0 +1,124 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Editar días del horario | RH{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-calendar-week"></i>
+                Editar días del horario
+            </h2>
+            <p>{{ horario.nombre }}</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:horario_detail' horario.id %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <form method="post" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-clock"></i>
+                <div>
+                    <h3>Días laborales</h3>
+                    <p>Marca los días que se laboran y captura la hora de entrada y salida.</p>
+                </div>
+            </div>
+
+            <div class="rh-table-wrap">
+                <table class="rh-table">
+                    <thead>
+                        <tr>
+                            <th>Día</th>
+                            <th>Labora</th>
+                            <th>Hora entrada</th>
+                            <th>Hora salida</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for detalle in detalles %}
+                        <tr class="horario-dia-row">
+                            <td>
+                                <strong>{{ detalle.get_dia_semana_display }}</strong>
+                            </td>
+
+                            <td>
+                                <div class="form-check">
+                                    <input
+                                        type="checkbox"
+                                        class="form-check-input horario-labora-check"
+                                        id="dia_{{ detalle.dia_semana }}_labora"
+                                        name="dia_{{ detalle.dia_semana }}_labora"
+                                        {% if detalle.labora %}checked{% endif %}
+                                    >
+                                    <label class="form-check-label" for="dia_{{ detalle.dia_semana }}_labora">
+                                        Sí labora
+                                    </label>
+                                </div>
+                            </td>
+
+                            <td>
+                                <input
+                                    type="time"
+                                    class="form-control horario-time-input"
+                                    name="dia_{{ detalle.dia_semana }}_entrada"
+                                    value="{% if detalle.hora_entrada %}{{ detalle.hora_entrada|time:'H:i' }}{% endif %}"
+                                >
+                            </td>
+
+                            <td>
+                                <input
+                                    type="time"
+                                    class="form-control horario-time-input"
+                                    name="dia_{{ detalle.dia_semana }}_salida"
+                                    value="{% if detalle.hora_salida %}{{ detalle.hora_salida|time:'H:i' }}{% endif %}"
+                                >
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4">
+                                <div class="rh-empty">
+                                    <i class="bi bi-calendar-x"></i>
+                                    <h4>Sin días configurados</h4>
+                                    <p>No hay detalles de horario registrados.</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'recursos_humanos:horario_detail' horario.id %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar días
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/horarios/detalles_form.js' %}"></script>
+
+{% endblock %}

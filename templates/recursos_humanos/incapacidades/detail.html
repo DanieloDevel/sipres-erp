@@ -1,0 +1,167 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Incapacidad | RH{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-hospital"></i>
+                Incapacidad
+            </h2>
+            <p>{{ incapacidad.trabajador.nombre_completo }}</p>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'recursos_humanos:incapacidad_update' incapacidad.id %}?embed=1" class="rh-btn-primary">
+                <i class="bi bi-pencil-square"></i>
+                Editar
+            </a>
+
+            <a href="{% url 'recursos_humanos:incapacidades' %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-hospital"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ incapacidad.get_tipo_display }}</h3>
+            <p>
+                {{ incapacidad.fecha_inicio|date:"d/m/Y" }}
+                al
+                {{ incapacidad.fecha_fin|date:"d/m/Y" }}
+                ·
+                {{ incapacidad.dias }} día(s)
+            </p>
+
+            <div class="rh-profile-badges">
+                {% if incapacidad.estado == 'REGISTRADA' %}
+                    <span class="rh-badge success">{{ incapacidad.get_estado_display }}</span>
+                {% else %}
+                    <span class="rh-badge danger">{{ incapacidad.get_estado_display }}</span>
+                {% endif %}
+
+                <span class="rh-badge muted">{{ incapacidad.trabajador.nombre_completo }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-detail-grid">
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-person-vcard"></i>
+                <h3>Trabajador</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div class="full">
+                    <span>Nombre</span>
+                    <strong>{{ incapacidad.trabajador.nombre_completo }}</strong>
+                </div>
+
+                <div>
+                    <span>Área</span>
+                    <strong>{{ incapacidad.trabajador.area.nombre|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Puesto</span>
+                    <strong>{{ incapacidad.trabajador.puesto.nombre|default:"N/A" }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-calendar2-week"></i>
+                <h3>Periodo</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Fecha inicio</span>
+                    <strong>{{ incapacidad.fecha_inicio|date:"d/m/Y" }}</strong>
+                </div>
+
+                <div>
+                    <span>Fecha término</span>
+                    <strong>{{ incapacidad.fecha_fin|date:"d/m/Y" }}</strong>
+                </div>
+
+                <div>
+                    <span>Días</span>
+                    <strong>{{ incapacidad.dias }}</strong>
+                </div>
+
+                <div>
+                    <span>Tipo</span>
+                    <strong>{{ incapacidad.get_tipo_display }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-detail-card rh-detail-card-wide">
+            <div class="rh-detail-title">
+                <i class="bi bi-file-earmark-medical"></i>
+                <h3>Comprobante y observaciones</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Folio</span>
+                    <strong>{{ incapacidad.folio|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Registrado por</span>
+                    <strong>{{ incapacidad.registrado_por.get_full_name|default:incapacidad.registrado_por.username|default:"N/A" }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Comprobante</span>
+                    {% if incapacidad.comprobante %}
+                        <strong>
+                            <a href="{{ incapacidad.comprobante.url }}" target="_blank">
+                                Ver comprobante
+                            </a>
+                        </strong>
+                    {% else %}
+                        <strong>N/A</strong>
+                    {% endif %}
+                </div>
+
+                <div class="full">
+                    <span>Observaciones</span>
+                    <strong>{{ incapacidad.observaciones|default:"Sin observaciones" }}</strong>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    {% if incapacidad.estado == 'REGISTRADA' %}
+    <form method="post" action="{% url 'recursos_humanos:incapacidad_cancelar' incapacidad.id %}" class="mt-3">
+        {% csrf_token %}
+        <button type="submit" class="rh-btn-light">
+            <i class="bi bi-x-circle"></i>
+            Cancelar incapacidad
+        </button>
+    </form>
+    {% endif %}
+
+</section>
+
+{% endblock %}
