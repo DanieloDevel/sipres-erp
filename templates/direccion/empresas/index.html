@@ -1,0 +1,120 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Empresas | Dirección{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-buildings"></i>
+                Empresas
+            </h2>
+            <p>Alta y administración de empresas o razones sociales del sistema.</p>
+        </div>
+
+        <a href="{% url 'direccion:empresa_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Nueva empresa
+        </a>
+    </div>
+
+    <div class="rh-card">
+
+        <div class="rh-toolbar">
+            <div class="rh-search">
+                <i class="bi bi-search"></i>
+                <input
+                    type="text"
+                    id="empresasSearch"
+                    placeholder="Buscar por nombre comercial, razón social o RFC"
+                    autocomplete="off"
+                >
+            </div>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Empresa</th>
+                        <th>Razón social</th>
+                        <th>RFC</th>
+                        <th>Trabajadores</th>
+                        <th>Estado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for empresa in empresas %}
+                    <tr data-search="{{ empresa.nombre_comercial }} {{ empresa.razon_social }} {{ empresa.rfc }}">
+                        <td>
+                            <strong>{{ empresa.nombre_comercial }}</strong>
+                            <small>{{ empresa.lugar_firma|default:"Sin lugar de firma" }}</small>
+                        </td>
+
+                        <td>{{ empresa.razon_social }}</td>
+
+                        <td>
+                            {% if empresa.rfc %}
+                                <span class="rh-badge muted">{{ empresa.rfc }}</span>
+                            {% else %}
+                                <span class="rh-badge muted">Sin RFC</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <span class="rh-badge muted">
+                                {{ empresa.trabajadores.count }} trabajador(es)
+                            </span>
+                        </td>
+
+                        <td>
+                            {% if empresa.activa %}
+                                <span class="rh-badge success">Activa</span>
+                            {% else %}
+                                <span class="rh-badge danger">Inactiva</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'direccion:empresa_detail' empresa.id %}?embed=1" title="Ver empresa">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                <a href="{% url 'direccion:empresa_update' empresa.id %}?embed=1" title="Editar empresa">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="rh-empty">
+                                <i class="bi bi-buildings"></i>
+                                <h4>Sin empresas registradas</h4>
+                                <p>Registra la primera empresa o razón social del sistema.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+<script src="{% static 'js/modules/direccion/empresas/index.js' %}"></script>
+
+{% endblock %}

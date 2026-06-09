@@ -5,6 +5,15 @@ from django.utils import timezone
 from apps.recursos_humanos.models import SolicitudVacaciones
 
 
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
+
+from apps.sistema.decorators import permiso_modulo_required
+
+from .models import Empresa
+from .forms import EmpresaForm
+
+
 def es_usuario_direccion(user):
     """
     Temporalmente permitimos staff o superusuario.
@@ -119,3 +128,90 @@ def vacaciones_rechazar(request, pk):
         ])
 
     return redirect('/direccion/autorizaciones/vacaciones/?embed=1')
+
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'ver')
+def empresas_index(request):
+    empresas = Empresa.objects.all().order_by('nombre_comercial')
+
+    return render(request, 'direccion/empresas/index.html', {
+        'empresas': empresas,
+    })
+
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'crear')
+def empresa_create(request):
+    if request.method == 'POST':
+        form = EmpresaForm(request.POST)
+
+        if form.is_valid():
+            empresa = form.save()
+            return redirect(f'/direccion/empresas/{empresa.id}/?embed=1')
+    else:
+        form = EmpresaForm()
+
+    return render(request, 'direccion/empresas/form.html', {
+        'form': form,
+        'titulo': 'Nueva empresa',
+        'modo': 'crear',
+    })
+
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'ver')
+def empresa_detail(request, pk):
+    empresa = get_object_or_404(
+        Empresa.objects.prefetch_related('trabajadores'),
+        pk=pk
+    )
+
+    trabajadores = empresa.trabajadores.select_related(
+        'area',
+        'puesto',
+        'horario_laboral',
+    ).order_by(
+        'nombre',
+        'apellido_paterno',
+        'apellido_materno',
+    )
+
+    return render(request, 'direccion/empresas/detail.html', {
+        'empresa': empresa,
+        'trabajadores': trabajadores,
+    })
+
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'editar')
+def empresa_update(request, pk):
+    empresa = get_object_or_404(Empresa, pk=pk)
+
+    if request.method == 'POST':
+        form = EmpresaForm(request.POST, instance=empresa)
+
+        if form.is_valid():
+            form.save()
+            return redirect(f'/direccion/empresas/{empresa.id}/?embed=1')
+    else:
+        form = EmpresaForm(instance=empresa)
+
+    return render(request, 'direccion/empresas/form.html', {
+        'form': form,
+        'empresa': empresa,
+        'titulo': 'Editar empresa',
+        'modo': 'editar',
+    })
+
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'editar')
+def empresa_toggle_activa(request, pk):
+    empresa = get_object_or_404(Empresa, pk=pk)
+
+    if request.method == 'POST':
+        empresa.activa = not empresa.activa
+        empresa.save(update_fields=['activa', 'actualizado_en'])
+
+    return redirect(f'/direccion/empresas/{empresa.id}/?embed=1')

@@ -1,0 +1,201 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ empresa.nombre_comercial }} | Dirección{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-buildings"></i>
+                {{ empresa.nombre_comercial }}
+            </h2>
+            <p>{{ empresa.razon_social }}</p>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'direccion:empresa_update' empresa.id %}?embed=1" class="rh-btn-primary">
+                <i class="bi bi-pencil-square"></i>
+                Editar
+            </a>
+
+            <a href="{% url 'direccion:empresas' %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-building"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ empresa.nombre_comercial }}</h3>
+            <p>{{ empresa.razon_social }}</p>
+
+            <div class="rh-profile-badges">
+                {% if empresa.activa %}
+                    <span class="rh-badge success">Activa</span>
+                {% else %}
+                    <span class="rh-badge danger">Inactiva</span>
+                {% endif %}
+
+                <span class="rh-badge muted">{{ empresa.rfc|default:"Sin RFC" }}</span>
+                <span class="rh-badge muted">{{ trabajadores.count }} trabajador(es)</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-detail-grid">
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-card-text"></i>
+                <h3>Datos fiscales</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Nombre comercial</span>
+                    <strong>{{ empresa.nombre_comercial }}</strong>
+                </div>
+
+                <div>
+                    <span>Razón social</span>
+                    <strong>{{ empresa.razon_social }}</strong>
+                </div>
+
+                <div>
+                    <span>RFC</span>
+                    <strong>{{ empresa.rfc|default:"N/A" }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Domicilio fiscal</span>
+                    <strong>{{ empresa.domicilio_fiscal|default:"N/A" }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-person-badge"></i>
+                <h3>Datos administrativos</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Representante legal</span>
+                    <strong>{{ empresa.representante_legal|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Lugar de firma</span>
+                    <strong>{{ empresa.lugar_firma|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Estado</span>
+                    {% if empresa.activa %}
+                        <strong>Activa</strong>
+                    {% else %}
+                        <strong>Inactiva</strong>
+                    {% endif %}
+                </div>
+            </div>
+
+            <form method="post" action="{% url 'direccion:empresa_toggle_activa' empresa.id %}" class="mt-3">
+                {% csrf_token %}
+
+                {% if empresa.activa %}
+                <button type="submit" class="rh-btn-light">
+                    <i class="bi bi-toggle-off"></i>
+                    Desactivar empresa
+                </button>
+                {% else %}
+                <button type="submit" class="rh-btn-primary">
+                    <i class="bi bi-toggle-on"></i>
+                    Activar empresa
+                </button>
+                {% endif %}
+            </form>
+        </div>
+
+        <div class="rh-detail-card rh-detail-card-wide">
+            <div class="rh-detail-title">
+                <i class="bi bi-people"></i>
+                <h3>Trabajadores asignados</h3>
+            </div>
+
+            <div class="rh-table-wrap">
+                <table class="rh-table">
+                    <thead>
+                        <tr>
+                            <th>Trabajador</th>
+                            <th>Área</th>
+                            <th>Puesto</th>
+                            <th>Horario</th>
+                            <th>Estado</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for trabajador in trabajadores %}
+                        <tr>
+                            <td>
+                                <strong>{{ trabajador.nombre_completo }}</strong>
+                                <small>ID biométrico: {{ trabajador.id_biometrico|default:"Sin ID" }}</small>
+                            </td>
+
+                            <td>{{ trabajador.area.nombre|default:"N/A" }}</td>
+                            <td>{{ trabajador.puesto.nombre|default:"N/A" }}</td>
+                            <td>{{ trabajador.horario_laboral.nombre|default:"Sin horario" }}</td>
+
+                            <td>
+                                {% if trabajador.estado_laboral == 'ACTIVO' %}
+                                    <span class="rh-badge success">{{ trabajador.get_estado_laboral_display }}</span>
+                                {% elif trabajador.estado_laboral == 'BAJA' %}
+                                    <span class="rh-badge danger">{{ trabajador.get_estado_laboral_display }}</span>
+                                {% else %}
+                                    <span class="rh-badge muted">{{ trabajador.get_estado_laboral_display }}</span>
+                                {% endif %}
+                            </td>
+
+                            <td class="rh-actions">
+                                <div class="rh-actions-inner">
+                                    <a href="{% url 'recursos_humanos:trabajador_detail' trabajador.id %}?embed=1" title="Ver trabajador">
+                                        <i class="bi bi-person-badge"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6">
+                                <div class="rh-empty">
+                                    <i class="bi bi-person-x"></i>
+                                    <h4>Sin trabajadores asignados</h4>
+                                    <p>Esta empresa todavía no tiene trabajadores vinculados.</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}
