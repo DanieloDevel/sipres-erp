@@ -14,6 +14,7 @@ from .models import (
     HorarioLaboral,
     DetalleHorarioLaboral,
 )
+from apps.direccion.models import Empresa
 
 class TrabajadorForm(forms.ModelForm):
     class Meta:
@@ -38,12 +39,12 @@ class TrabajadorForm(forms.ModelForm):
             'estado_cartilla_militar',
             'numero_cartilla_militar',
             'area',
-            'puesto',            
+            'puesto',      
+            'empresa', 
             'horario_laboral',
             'id_biometrico',
             'fecha_baja',
             'fecha_ingreso',
-            'lugar_trabajo',
             'jornada_horas',
             'salario_diario',
             'estado_laboral',
@@ -75,6 +76,7 @@ class TrabajadorForm(forms.ModelForm):
         labels = {
             'horario_laboral': 'Horario laboral',
             'id_biometrico': 'ID biométrico',
+            'empresa': 'Empresa',
         }
 
     def __init__(self, *args, **kwargs):
@@ -96,6 +98,7 @@ class TrabajadorForm(forms.ModelForm):
             'estado_cartilla_militar',
             'area',
             'puesto',
+            'empresa',
             'horario_laboral',
             'estado_laboral',
         ]:
@@ -111,6 +114,13 @@ class TrabajadorForm(forms.ModelForm):
 
             self.fields['horario_laboral'].empty_label = 'Selecciona un horario laboral'
 
+        if 'empresa' in self.fields:
+            self.fields['empresa'].queryset = Empresa.objects.filter(
+                activa=True
+            ).order_by('nombre_comercial')
+
+            self.fields['empresa'].empty_label = 'Selecciona una empresa'
+        
         if self.instance and self.instance.pk:
             if self.instance.fecha_nacimiento:
                 self.fields['fecha_nacimiento'].initial = self.instance.fecha_nacimiento.strftime('%Y-%m-%d')

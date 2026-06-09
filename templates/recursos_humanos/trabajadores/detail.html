@@ -260,6 +260,11 @@
 
             <div class="rh-detail-list">
                 <div>
+                    <span>Empresa</span>
+                    <strong>{{ trabajador.empresa.nombre_comercial|default:"Sin empresa asignada" }}</strong>
+                </div>
+
+                <div>
                     <span>Área</span>
                     <strong>{{ trabajador.area.nombre }}</strong>
                 </div>
@@ -277,11 +282,6 @@
                 <div>
                     <span>Estado laboral</span>
                     <strong>{{ trabajador.get_estado_laboral_display }}</strong>
-                </div>
-
-                <div class="full">
-                    <span>Lugar de trabajo</span>
-                    <strong>{{ trabajador.lugar_trabajo|default:"N/A" }}</strong>
                 </div>
 
                 <div class="full">

@@ -186,6 +186,14 @@
                 </div>
             </div>
 
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">{{ form.empresa.label }}</label>
+                {{ form.empresa }}
+                {% for error in form.empresa.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+
             <div class="row g-3">
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.area.label }}</label>
@@ -229,12 +237,6 @@
                     {% for error in form.fecha_baja.errors %}
                         <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label fw-semibold">{{ form.lugar_trabajo.label }}</label>
-                    {{ form.lugar_trabajo }}
-                    {% for error in form.lugar_trabajo.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
                 </div>
 
                 <div class="col-md-6">

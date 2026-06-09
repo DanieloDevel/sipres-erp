@@ -98,6 +98,7 @@ def trabajador_update(request, pk):
 def trabajador_detail(request, pk):
     trabajador = get_object_or_404(
     Trabajador.objects.select_related(
+        'empresa',
         'area',
         'puesto',
         'horario_laboral',
@@ -114,6 +115,8 @@ def trabajador_detail(request, pk):
 @login_required
 def expedientes_index(request):
     trabajadores = Trabajador.objects.select_related(
+        'empresa',
+        'horario_laboral',
         'area',
         'puesto'
     ).prefetch_related(

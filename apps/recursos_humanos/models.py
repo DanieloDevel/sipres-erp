@@ -2,6 +2,7 @@ from django.db import models
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.conf import settings
+from apps.direccion.models import Empresa
 
 
 class Area(models.Model):
@@ -122,6 +123,14 @@ class Trabajador(models.Model):
     numero_cartilla_militar = models.CharField(max_length=80, blank=True, null=True)
 
     # Datos laborales
+    empresa = models.ForeignKey(
+        Empresa,
+        on_delete=models.PROTECT,
+        related_name='trabajadores',
+        blank=True,
+        null=True,
+        verbose_name='Empresa'
+    )
     area = models.ForeignKey(
         Area,
         on_delete=models.PROTECT,
