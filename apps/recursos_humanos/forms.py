@@ -121,6 +121,13 @@ class TrabajadorForm(forms.ModelForm):
 
             self.fields['empresa'].empty_label = 'Selecciona una empresa'
         
+        if 'puesto' in self.fields:
+            self.fields['puesto'].queryset = self.fields['puesto'].queryset.filter(
+                activo=True
+            ).order_by('nombre')
+
+            self.fields['puesto'].empty_label = 'Selecciona un puesto'
+        
         if self.instance and self.instance.pk:
             if self.instance.fecha_nacimiento:
                 self.fields['fecha_nacimiento'].initial = self.instance.fecha_nacimiento.strftime('%Y-%m-%d')

@@ -23,12 +23,7 @@ class Area(models.Model):
 
 
 class Puesto(models.Model):
-    area = models.ForeignKey(
-        Area,
-        on_delete=models.PROTECT,
-        related_name='puestos'
-    )
-    nombre = models.CharField(max_length=120)
+    nombre = models.CharField(max_length=120, unique=True)
     descripcion = models.TextField(blank=True, null=True)
     activo = models.BooleanField(default=True)
 
@@ -38,12 +33,10 @@ class Puesto(models.Model):
     class Meta:
         verbose_name = 'Puesto'
         verbose_name_plural = 'Puestos'
-        ordering = ['area__nombre', 'nombre']
-        unique_together = ('area', 'nombre')
+        ordering = ['nombre']
 
     def __str__(self):
-        return f'{self.nombre} - {self.area.nombre}'
-
+        return self.nombre
 
 class Trabajador(models.Model):
 
@@ -263,9 +256,6 @@ class Trabajador(models.Model):
             errores['numero_credito_infonavit'] = (
                 'Debe capturar el número de crédito INFONAVIT.'
             )
-
-        if self.puesto and self.area and self.puesto.area_id != self.area_id:
-            errores['puesto'] = 'El puesto seleccionado no pertenece al área indicada.'
 
         if errores:
             raise ValidationError(errores)

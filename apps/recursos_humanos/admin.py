@@ -25,9 +25,20 @@ class AreaAdmin(admin.ModelAdmin):
 
 @admin.register(Puesto)
 class PuestoAdmin(admin.ModelAdmin):
-    list_display = ('nombre', 'area', 'activo')
-    search_fields = ('nombre', 'area__nombre')
-    list_filter = ('area', 'activo')
+    list_display = (
+        'id',
+        'nombre',
+        'activo',
+    )
+
+    list_filter = (
+        'activo',
+    )
+
+    search_fields = (
+        'nombre',
+        'descripcion',
+    )
 
 
 @admin.register(Trabajador)

@@ -223,7 +223,9 @@
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.puesto.label }}</label>
                     {{ form.puesto }}
-                    {% for error in form.puesto.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                    {% for error in form.puesto.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
                 </div>
 
                 <div class="col-md-4">
