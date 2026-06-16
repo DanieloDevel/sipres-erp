@@ -59,4 +59,5 @@ urlpatterns = [
     path('horarios/<int:pk>/editar/', views.horario_update, name='horario_update'),
     path('horarios/<int:pk>/detalles/', views.horario_detalle_update, name='horario_detalle_update'),
     path('horarios/<int:pk>/toggle-activo/', views.horario_toggle_activo, name='horario_toggle_activo'),
+    path('asistencias/configuracion/', views.asistencias_configuracion, name='asistencias_configuracion'),
 ]

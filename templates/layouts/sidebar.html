@@ -265,6 +265,18 @@
                     <i class="bi bi-hospital"></i>
                     <span>Incapacidades</span>
                 </a>
+
+                <a href="{% url 'recursos_humanos:asistencias_configuracion' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="rh-asistencias-configuracion"
+                data-tab-title="RH - Config. asistencia"
+                data-tab-icon="bi-calendar-check"
+                data-tab-url="{% url 'recursos_humanos:asistencias_configuracion' %}?embed=1">
+                    <i class="bi bi-calendar-check"></i>
+                    <span>Config. asistencia</span>
+                </a>
+
                 <a href="{% url 'recursos_humanos:horarios' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"

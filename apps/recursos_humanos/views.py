@@ -1515,3 +1515,84 @@ def horario_toggle_activo(request, pk):
         horario.save(update_fields=['activo', 'actualizado_en'])
 
     return redirect(f'/recursos-humanos/horarios/{horario.id}/?embed=1')
+
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def asistencias_configuracion(request):
+    trabajadores = Trabajador.objects.select_related(
+        'empresa',
+        'area',
+        'puesto',
+        'horario_laboral',
+        'usuario',
+    ).filter(
+        activo=True
+    ).order_by(
+        'nombre',
+        'apellido_paterno',
+        'apellido_materno'
+    )
+
+    filas = []
+
+    total_trabajadores = 0
+    listos_asistencia = 0
+    pendientes_asistencia = 0
+    sin_empresa = 0
+    sin_horario = 0
+    sin_id_biometrico = 0
+    sin_usuario = 0
+
+    for trabajador in trabajadores:
+        total_trabajadores += 1
+
+        pendientes = []
+
+        if not trabajador.empresa_id:
+            pendientes.append('Sin empresa')
+            sin_empresa += 1
+
+        if not trabajador.area_id:
+            pendientes.append('Sin área')
+
+        if not trabajador.puesto_id:
+            pendientes.append('Sin puesto')
+
+        if not trabajador.horario_laboral_id:
+            pendientes.append('Sin horario')
+            sin_horario += 1
+
+        if not trabajador.id_biometrico:
+            pendientes.append('Sin ID biométrico')
+            sin_id_biometrico += 1
+
+        if not trabajador.usuario_id:
+            sin_usuario += 1
+
+        listo_para_asistencia = (
+            trabajador.horario_laboral_id
+            and trabajador.id_biometrico
+        )
+
+        if listo_para_asistencia:
+            listos_asistencia += 1
+        else:
+            pendientes_asistencia += 1
+
+        filas.append({
+            'trabajador': trabajador,
+            'pendientes': pendientes,
+            'listo_para_asistencia': listo_para_asistencia,
+            'tiene_usuario': bool(trabajador.usuario_id),
+        })
+
+    return render(request, 'recursos_humanos/asistencias/configuracion.html', {
+        'filas': filas,
+        'total_trabajadores': total_trabajadores,
+        'listos_asistencia': listos_asistencia,
+        'pendientes_asistencia': pendientes_asistencia,
+        'sin_empresa': sin_empresa,
+        'sin_horario': sin_horario,
+        'sin_id_biometrico': sin_id_biometrico,
+        'sin_usuario': sin_usuario,
+    })

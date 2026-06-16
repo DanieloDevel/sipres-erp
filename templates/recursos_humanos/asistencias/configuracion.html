@@ -1,0 +1,217 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Configuración de asistencia | RH{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-calendar-check"></i>
+                Configuración de asistencia
+            </h2>
+            <p>Validación de trabajadores activos antes de importar asistencias biométricas.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-people"></i>
+            Ver trabajadores
+        </a>
+    </div>
+
+    <div class="rh-dashboard-grid">
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-people"></i>
+            <div>
+                <span>Trabajadores activos</span>
+                <strong>{{ total_trabajadores }}</strong>
+                <small>Personal registrado en RH</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-check-circle"></i>
+            <div>
+                <span>Listos para asistencia</span>
+                <strong>{{ listos_asistencia }}</strong>
+                <small>Con horario e ID biométrico</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-exclamation-triangle"></i>
+            <div>
+                <span>Pendientes</span>
+                <strong>{{ pendientes_asistencia }}</strong>
+                <small>Falta horario o ID biométrico</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-person-x"></i>
+            <div>
+                <span>Sin usuario</span>
+                <strong>{{ sin_usuario }}</strong>
+                <small>Dato informativo, no bloquea asistencia</small>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="rh-card mt-3">
+
+        <div class="rh-toolbar">
+            <div class="rh-search">
+                <i class="bi bi-search"></i>
+                <input
+                    type="text"
+                    id="asistenciaConfigSearch"
+                    placeholder="Buscar trabajador, empresa, área, puesto, horario o ID biométrico"
+                    autocomplete="off"
+                >
+            </div>
+
+            <div class="d-flex gap-2 flex-wrap">
+                <span class="rh-badge muted">Sin empresa: {{ sin_empresa }}</span>
+                <span class="rh-badge muted">Sin horario: {{ sin_horario }}</span>
+                <span class="rh-badge muted">Sin ID: {{ sin_id_biometrico }}</span>
+            </div>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Trabajador</th>
+                        <th>Empresa</th>
+                        <th>Área</th>
+                        <th>Puesto</th>
+                        <th>Horario</th>
+                        <th>ID biométrico</th>
+                        <th>Usuario</th>
+                        <th>Estado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for fila in filas %}
+                    <tr data-search="
+                        {{ fila.trabajador.nombre_completo }}
+                        {{ fila.trabajador.empresa.nombre_comercial }}
+                        {{ fila.trabajador.area.nombre }}
+                        {{ fila.trabajador.puesto.nombre }}
+                        {{ fila.trabajador.horario_laboral.nombre }}
+                        {{ fila.trabajador.id_biometrico }}
+                        {{ fila.trabajador.usuario.username }}
+                    ">
+                        <td>
+                            <strong>{{ fila.trabajador.nombre_completo }}</strong>
+                            <small>{{ fila.trabajador.get_estado_laboral_display }}</small>
+                        </td>
+
+                        <td>
+                            {% if fila.trabajador.empresa %}
+                                {{ fila.trabajador.empresa.nombre_comercial }}
+                            {% else %}
+                                <span class="rh-badge danger">Sin empresa</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if fila.trabajador.area %}
+                                {{ fila.trabajador.area.nombre }}
+                            {% else %}
+                                <span class="rh-badge danger">Sin área</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if fila.trabajador.puesto %}
+                                {{ fila.trabajador.puesto.nombre }}
+                            {% else %}
+                                <span class="rh-badge danger">Sin puesto</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if fila.trabajador.horario_laboral %}
+                                {{ fila.trabajador.horario_laboral.nombre }}
+                            {% else %}
+                                <span class="rh-badge danger">Sin horario</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if fila.trabajador.id_biometrico %}
+                                <span class="rh-badge muted">{{ fila.trabajador.id_biometrico }}</span>
+                            {% else %}
+                                <span class="rh-badge danger">Sin ID</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if fila.tiene_usuario %}
+                                <span class="rh-badge success">{{ fila.trabajador.usuario.username }}</span>
+                            {% else %}
+                                <span class="rh-badge muted">Sin usuario</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if fila.listo_para_asistencia %}
+                                <span class="rh-badge success">Listo</span>
+                            {% else %}
+                                <span class="rh-badge danger">
+                                    Pendiente
+                                </span>
+
+                                {% if fila.pendientes %}
+                                <small>
+                                    {{ fila.pendientes|join:", " }}
+                                </small>
+                                {% endif %}
+                            {% endif %}
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'recursos_humanos:trabajador_detail' fila.trabajador.id %}?embed=1" title="Ver trabajador">
+                                    <i class="bi bi-person-badge"></i>
+                                </a>
+
+                                <a href="{% url 'recursos_humanos:trabajador_update' fila.trabajador.id %}?embed=1" title="Editar trabajador">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9">
+                            <div class="rh-empty">
+                                <i class="bi bi-calendar-x"></i>
+                                <h4>Sin trabajadores activos</h4>
+                                <p>No hay trabajadores activos para validar asistencia.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/asistencias/configuracion.js' %}"></script>
+
+{% endblock %}
