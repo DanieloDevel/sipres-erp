@@ -1,0 +1,68 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Importar Excel biométrico | RH{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-cloud-arrow-up"></i>
+                Importar Excel biométrico
+            </h2>
+            <p>Sube el archivo semanal exportado desde el biométrico.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-card mt-3">
+
+        <form method="post" enctype="multipart/form-data" class="row g-3">
+            {% csrf_token %}
+
+            <div class="col-md-12">
+                <label class="form-label fw-semibold">{{ form.archivo.label }}</label>
+                {{ form.archivo }}
+
+                {% for error in form.archivo.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+
+                <small class="text-muted d-block mt-2">
+                    El archivo debe contener las columnas: ID de Empleado, Fecha, Cantidad de Checadas y Hora.
+                </small>
+            </div>
+
+            <div class="col-md-12">
+                <div class="alert alert-info mb-0">
+                    <strong>Importante:</strong>
+                    el sistema ordenará las checadas automáticamente. La primera hora será tomada como entrada y la última como salida.
+                </div>
+            </div>
+
+            <div class="col-md-12 d-flex justify-content-end gap-2">
+                <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1" class="rh-btn-light">
+                    Cancelar
+                </a>
+
+                <button type="submit" class="rh-btn-primary">
+                    <i class="bi bi-cloud-arrow-up"></i>
+                    Procesar archivo
+                </button>
+            </div>
+        </form>
+
+    </div>
+
+</section>
+
+{% endblock %}

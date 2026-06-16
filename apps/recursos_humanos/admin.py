@@ -15,6 +15,7 @@ from .models import (
     DetalleHorarioLaboral,
 )
 from .models import Area, Puesto, Trabajador, PlantillaDocumento, ContratoTrabajador, DocumentoTrabajador, ResguardoTrabajador, DetalleResguardoTrabajador
+from .models import ImportacionAsistencia, AsistenciaDiaria
 
 @admin.register(Area)
 class AreaAdmin(admin.ModelAdmin):
@@ -426,4 +427,48 @@ class DetalleHorarioLaboralAdmin(admin.ModelAdmin):
         'horario',
         'dia_semana',
         'labora',
+    )
+
+@admin.register(ImportacionAsistencia)
+class ImportacionAsistenciaAdmin(admin.ModelAdmin):
+    list_display = (
+        'nombre_archivo_original',
+        'fecha_importacion',
+        'periodo_inicio',
+        'periodo_fin',
+        'total_registros',
+        'registros_procesados',
+        'registros_con_error',
+        'estado',
+    )
+    list_filter = ('estado', 'fecha_importacion')
+    search_fields = ('nombre_archivo_original', 'observaciones')
+    readonly_fields = (
+        'fecha_importacion',
+        'total_registros',
+        'registros_procesados',
+        'registros_con_error',
+        'registros_sin_trabajador',
+        'registros_incompletos',
+    )
+
+
+@admin.register(AsistenciaDiaria)
+class AsistenciaDiariaAdmin(admin.ModelAdmin):
+    list_display = (
+        'fecha',
+        'trabajador',
+        'id_biometrico',
+        'hora_entrada',
+        'hora_salida',
+        'cantidad_checadas',
+        'estado',
+    )
+    list_filter = ('estado', 'fecha', 'importacion')
+    search_fields = (
+        'trabajador__nombre',
+        'trabajador__apellido_paterno',
+        'trabajador__apellido_materno',
+        'id_biometrico',
+        'nombre_biometrico',
     )

@@ -287,6 +287,17 @@
                     <i class="bi bi-clock-history"></i>
                     <span>Horarios</span>
                 </a>
+                
+                <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="rh-asistencias-importaciones"
+                data-tab-title="RH - Importaciones"
+                data-tab-icon="bi-file-earmark-spreadsheet"
+                data-tab-url="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1">
+                    <i class="bi bi-file-earmark-spreadsheet"></i>
+                    <span>Importaciones biométricas</span>
+                </a>
 
                 <a href="{% url 'recursos_humanos:plantillas' %}?embed=1"
                 class="sidebar-sublink"

@@ -40,6 +40,14 @@ from .models import IncapacidadTrabajador
 from .forms import IncapacidadTrabajadorForm
 from django.utils import timezone
 
+from datetime import datetime, date, time
+from django.db import transaction
+from django.contrib import messages
+from openpyxl import load_workbook
+
+from .forms import ImportacionAsistenciaForm
+from .models import ImportacionAsistencia, AsistenciaDiaria
+
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {
         'title': title,
@@ -1595,4 +1603,363 @@ def asistencias_configuracion(request):
         'sin_horario': sin_horario,
         'sin_id_biometrico': sin_id_biometrico,
         'sin_usuario': sin_usuario,
+    })
+
+def normalizar_texto_excel(valor):
+    if valor is None:
+        return ''
+
+    return str(valor).strip()
+
+
+def convertir_fecha_excel(valor):
+    if valor is None:
+        return None
+
+    if isinstance(valor, datetime):
+        return valor.date()
+
+    if isinstance(valor, date):
+        return valor
+
+    texto = str(valor).strip()
+
+    formatos = [
+        '%Y-%m-%d',
+        '%d/%m/%Y',
+        '%d-%m-%Y',
+        '%m/%d/%Y',
+    ]
+
+    for formato in formatos:
+        try:
+            return datetime.strptime(texto, formato).date()
+        except ValueError:
+            continue
+
+    return None
+
+
+def convertir_hora_excel(valor):
+    if valor is None:
+        return None
+
+    if isinstance(valor, datetime):
+        return valor.time().replace(microsecond=0)
+
+    if isinstance(valor, time):
+        return valor.replace(microsecond=0)
+
+    texto = str(valor).strip()
+
+    formatos = [
+        '%H:%M:%S',
+        '%H:%M',
+    ]
+
+    for formato in formatos:
+        try:
+            return datetime.strptime(texto, formato).time()
+        except ValueError:
+            continue
+
+    return None
+
+
+def extraer_checadas(valor):
+    if valor is None:
+        return []
+
+    texto = str(valor).strip()
+
+    if not texto:
+        return []
+
+    partes = [parte.strip() for parte in texto.split(',') if parte.strip()]
+    checadas = []
+
+    for parte in partes:
+        hora = convertir_hora_excel(parte)
+
+        if hora:
+            checadas.append(hora)
+
+    checadas.sort()
+
+    return checadas
+
+
+def buscar_fila_encabezados(hoja):
+    for numero_fila, fila in enumerate(hoja.iter_rows(values_only=True), start=1):
+        valores = [normalizar_texto_excel(celda) for celda in fila]
+
+        if 'ID de Empleado' in valores and 'Fecha' in valores and 'Hora' in valores:
+            return numero_fila, valores
+
+    return None, []
+
+
+def procesar_excel_asistencia(importacion):
+    wb = load_workbook(importacion.archivo.path, data_only=True)
+    hoja = wb.active
+
+    fila_encabezado, encabezados = buscar_fila_encabezados(hoja)
+
+    if not fila_encabezado:
+        raise ValueError('No se encontró la fila de encabezados. El archivo debe contener ID de Empleado, Fecha y Hora.')
+
+    indices = {}
+
+    for indice, encabezado in enumerate(encabezados):
+        indices[encabezado] = indice
+
+    columnas_requeridas = [
+        'ID de Empleado',
+        'Nombre',
+        'Apellido',
+        'Departamento',
+        'Cargo',
+        'Fecha',
+        'Cantidad de Checadas',
+        'Hora',
+    ]
+
+    for columna in columnas_requeridas:
+        if columna not in indices:
+            raise ValueError(f'No se encontró la columna requerida: {columna}')
+
+    total_registros = 0
+    registros_procesados = 0
+    registros_con_error = 0
+    registros_sin_trabajador = 0
+    registros_incompletos = 0
+
+    fechas_detectadas = []
+
+    AsistenciaDiaria.objects.filter(importacion=importacion).delete()
+
+    for fila in hoja.iter_rows(min_row=fila_encabezado + 1, values_only=True):
+        id_biometrico = normalizar_texto_excel(fila[indices['ID de Empleado']])
+        nombre = normalizar_texto_excel(fila[indices['Nombre']])
+        apellido = normalizar_texto_excel(fila[indices['Apellido']])
+        departamento = normalizar_texto_excel(fila[indices['Departamento']])
+        cargo = normalizar_texto_excel(fila[indices['Cargo']])
+        fecha = convertir_fecha_excel(fila[indices['Fecha']])
+        cantidad_checadas_raw = fila[indices['Cantidad de Checadas']]
+        checadas_raw = normalizar_texto_excel(fila[indices['Hora']])
+
+        if not id_biometrico and not fecha and not checadas_raw:
+            continue
+
+        total_registros += 1
+
+        nombre_biometrico = f'{nombre} {apellido}'.strip()
+
+        if fecha:
+            fechas_detectadas.append(fecha)
+
+        try:
+            cantidad_checadas = int(cantidad_checadas_raw or 0)
+        except (TypeError, ValueError):
+            cantidad_checadas = 0
+
+        checadas = extraer_checadas(checadas_raw)
+
+        trabajador = None
+        estado = 'ERROR'
+        observaciones = ''
+
+        trabajadores_match = Trabajador.objects.filter(
+            id_biometrico=id_biometrico,
+            activo=True
+        )
+
+        if trabajadores_match.count() > 1:
+            estado = 'DUPLICADO'
+            observaciones = f'Hay más de un trabajador activo con el ID biométrico {id_biometrico}.'
+            registros_con_error += 1
+
+        elif not trabajadores_match.exists():
+            estado = 'SIN_TRABAJADOR'
+            observaciones = f'No se encontró trabajador activo con ID biométrico {id_biometrico}.'
+            registros_sin_trabajador += 1
+            registros_con_error += 1
+
+        else:
+            trabajador = trabajadores_match.first()
+
+            if not trabajador.horario_laboral_id:
+                estado = 'SIN_HORARIO'
+                observaciones = 'El trabajador no tiene horario laboral asignado.'
+                registros_con_error += 1
+
+            elif len(checadas) < 2:
+                estado = 'REGISTRO_INCOMPLETO'
+                observaciones = 'El registro tiene menos de dos checadas.'
+                registros_incompletos += 1
+
+            else:
+                estado = 'COMPLETA'
+                observaciones = 'Registro procesado correctamente.'
+                registros_procesados += 1
+
+        hora_entrada = checadas[0] if checadas else None
+        hora_salida = checadas[-1] if len(checadas) >= 2 else None
+
+        AsistenciaDiaria.objects.create(
+            importacion=importacion,
+            trabajador=trabajador,
+            id_biometrico=id_biometrico,
+            nombre_biometrico=nombre_biometrico,
+            departamento_biometrico=departamento,
+            cargo_biometrico=cargo,
+            fecha=fecha if fecha else date.today(),
+            cantidad_checadas=cantidad_checadas if cantidad_checadas else len(checadas),
+            checadas_raw=checadas_raw,
+            hora_entrada=hora_entrada,
+            hora_salida=hora_salida,
+            estado=estado,
+            observaciones=observaciones,
+        )
+
+    importacion.total_registros = total_registros
+    importacion.registros_procesados = registros_procesados
+    importacion.registros_con_error = registros_con_error
+    importacion.registros_sin_trabajador = registros_sin_trabajador
+    importacion.registros_incompletos = registros_incompletos
+
+    if fechas_detectadas:
+        importacion.periodo_inicio = min(fechas_detectadas)
+        importacion.periodo_fin = max(fechas_detectadas)
+
+    if registros_con_error > 0:
+        importacion.estado = 'CON_ERRORES'
+    else:
+        importacion.estado = 'PROCESADO'
+
+    importacion.save()
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def asistencias_importaciones(request):
+    importaciones = ImportacionAsistencia.objects.select_related(
+        'usuario_importo'
+    ).all()
+
+    return render(request, 'recursos_humanos/asistencias/importaciones.html', {
+        'importaciones': importaciones,
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'crear')
+def asistencias_importar_excel(request):
+    if request.method == 'POST':
+        form = ImportacionAsistenciaForm(request.POST, request.FILES)
+
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    importacion = form.save(commit=False)
+                    importacion.nombre_archivo_original = request.FILES['archivo'].name
+                    importacion.usuario_importo = request.user
+                    importacion.estado = 'PENDIENTE'
+                    importacion.save()
+
+                    procesar_excel_asistencia(importacion)
+
+                messages.success(request, 'El archivo de asistencia fue importado correctamente.')
+                return redirect('recursos_humanos:asistencias_importacion_detalle', importacion.id)
+
+            except Exception as error:
+                messages.error(request, f'No se pudo procesar el archivo: {error}')
+
+    else:
+        form = ImportacionAsistenciaForm()
+
+    return render(request, 'recursos_humanos/asistencias/importar_excel.html', {
+        'form': form,
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def asistencias_importacion_detalle(request, pk):
+    importacion = get_object_or_404(ImportacionAsistencia, pk=pk)
+
+    asistencias = importacion.asistencias.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+        'trabajador__puesto',
+        'trabajador__horario_laboral',
+    ).order_by(
+        'fecha',
+        'trabajador__nombre',
+        'trabajador__apellido_paterno',
+        'trabajador__apellido_materno',
+        'nombre_biometrico'
+    )
+
+    dias_semana = {
+        0: 'Lunes',
+        1: 'Martes',
+        2: 'Miércoles',
+        3: 'Jueves',
+        4: 'Viernes',
+        5: 'Sábado',
+        6: 'Domingo',
+    }
+
+    meses = {
+        1: 'enero',
+        2: 'febrero',
+        3: 'marzo',
+        4: 'abril',
+        5: 'mayo',
+        6: 'junio',
+        7: 'julio',
+        8: 'agosto',
+        9: 'septiembre',
+        10: 'octubre',
+        11: 'noviembre',
+        12: 'diciembre',
+    }
+
+    asistencias_por_dia = []
+
+    fecha_actual = None
+    grupo_actual = None
+
+    for asistencia in asistencias:
+        if asistencia.fecha != fecha_actual:
+            fecha_actual = asistencia.fecha
+
+            grupo_actual = {
+                'fecha': fecha_actual,
+                'fecha_larga': f'{dias_semana[fecha_actual.weekday()]} {fecha_actual.day} de {meses[fecha_actual.month]} de {fecha_actual.year}',
+                'fecha_corta': fecha_actual.strftime('%d/%m/%Y'),
+                'asistencias': [],
+                'total': 0,
+                'completas': 0,
+                'pendientes': 0,
+                'errores': 0,
+            }
+
+            asistencias_por_dia.append(grupo_actual)
+
+        grupo_actual['asistencias'].append(asistencia)
+        grupo_actual['total'] += 1
+
+        if asistencia.estado == 'COMPLETA':
+            grupo_actual['completas'] += 1
+        elif asistencia.estado in ['REGISTRO_INCOMPLETO', 'SIN_HORARIO']:
+            grupo_actual['pendientes'] += 1
+        else:
+            grupo_actual['errores'] += 1
+
+    return render(request, 'recursos_humanos/asistencias/importacion_detalle.html', {
+        'importacion': importacion,
+        'asistencias_por_dia': asistencias_por_dia,
     })

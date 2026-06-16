@@ -15,6 +15,7 @@ from .models import (
     DetalleHorarioLaboral,
 )
 from apps.direccion.models import Empresa
+from .models import ImportacionAsistencia
 
 class TrabajadorForm(forms.ModelForm):
     class Meta:
@@ -719,3 +720,30 @@ class DetalleHorarioLaboralForm(forms.ModelForm):
                 field.widget.attrs.update({'class': 'form-select'})
             else:
                 field.widget.attrs.update({'class': 'form-control'})
+                
+class ImportacionAsistenciaForm(forms.ModelForm):
+    class Meta:
+        model = ImportacionAsistencia
+        fields = ['archivo']
+
+        widgets = {
+            'archivo': forms.ClearableFileInput(attrs={
+                'class': 'form-control',
+                'accept': '.xlsx,.xls',
+            }),
+        }
+
+        labels = {
+            'archivo': 'Archivo Excel del biométrico',
+        }
+
+    def clean_archivo(self):
+        archivo = self.cleaned_data.get('archivo')
+
+        if archivo:
+            nombre = archivo.name.lower()
+
+            if not nombre.endswith(('.xlsx', '.xls')):
+                raise forms.ValidationError('Solo se permiten archivos Excel .xlsx o .xls.')
+
+        return archivo

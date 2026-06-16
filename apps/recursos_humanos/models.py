@@ -880,3 +880,113 @@ class DetalleHorarioLaboral(models.Model):
 
     def __str__(self):
         return f'{self.horario.nombre} - {self.get_dia_semana_display()}'
+    
+class ImportacionAsistencia(models.Model):
+    ESTADO_CHOICES = [
+        ('PENDIENTE', 'Pendiente'),
+        ('PROCESADO', 'Procesado'),
+        ('CON_ERRORES', 'Con errores'),
+        ('FALLIDO', 'Fallido'),
+    ]
+
+    archivo = models.FileField(upload_to='recursos_humanos/asistencias/importaciones/')
+    nombre_archivo_original = models.CharField(max_length=255)
+    fecha_importacion = models.DateTimeField(auto_now_add=True)
+
+    usuario_importo = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='importaciones_asistencia'
+    )
+
+    periodo_inicio = models.DateField(null=True, blank=True)
+    periodo_fin = models.DateField(null=True, blank=True)
+
+    total_registros = models.PositiveIntegerField(default=0)
+    registros_procesados = models.PositiveIntegerField(default=0)
+    registros_con_error = models.PositiveIntegerField(default=0)
+    registros_sin_trabajador = models.PositiveIntegerField(default=0)
+    registros_incompletos = models.PositiveIntegerField(default=0)
+
+    estado = models.CharField(
+        max_length=20,
+        choices=ESTADO_CHOICES,
+        default='PENDIENTE'
+    )
+
+    observaciones = models.TextField(blank=True, null=True)
+
+    class Meta:
+        verbose_name = 'Importación de asistencia'
+        verbose_name_plural = 'Importaciones de asistencia'
+        ordering = ['-fecha_importacion']
+
+    def __str__(self):
+        return f'{self.nombre_archivo_original} - {self.get_estado_display()}'
+
+
+class AsistenciaDiaria(models.Model):
+    ESTADO_CHOICES = [
+        ('COMPLETA', 'Completa'),
+        ('RETARDO', 'Retardo'),
+        ('SALIDA_ANTICIPADA', 'Salida anticipada'),
+        ('RETARDO_Y_SALIDA_ANTICIPADA', 'Retardo y salida anticipada'),
+        ('REGISTRO_INCOMPLETO', 'Registro incompleto'),
+        ('SIN_HORARIO', 'Sin horario'),
+        ('SIN_TRABAJADOR', 'Sin trabajador'),
+        ('DUPLICADO', 'Duplicado'),
+        ('ERROR', 'Error'),
+    ]
+
+    importacion = models.ForeignKey(
+        ImportacionAsistencia,
+        on_delete=models.CASCADE,
+        related_name='asistencias'
+    )
+
+    trabajador = models.ForeignKey(
+        Trabajador,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='asistencias_diarias'
+    )
+
+    id_biometrico = models.CharField(max_length=50)
+    nombre_biometrico = models.CharField(max_length=255, blank=True, null=True)
+    departamento_biometrico = models.CharField(max_length=150, blank=True, null=True)
+    cargo_biometrico = models.CharField(max_length=150, blank=True, null=True)
+
+    fecha = models.DateField()
+    cantidad_checadas = models.PositiveIntegerField(default=0)
+    checadas_raw = models.TextField(blank=True, null=True)
+
+    hora_entrada = models.TimeField(null=True, blank=True)
+    hora_salida = models.TimeField(null=True, blank=True)
+
+    estado = models.CharField(
+        max_length=35,
+        choices=ESTADO_CHOICES,
+        default='ERROR'
+    )
+
+    observaciones = models.TextField(blank=True, null=True)
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Asistencia diaria'
+        verbose_name_plural = 'Asistencias diarias'
+        ordering = ['-fecha', 'trabajador__nombre']
+        indexes = [
+            models.Index(fields=['fecha']),
+            models.Index(fields=['id_biometrico']),
+            models.Index(fields=['estado']),
+        ]
+
+    def __str__(self):
+        trabajador = self.trabajador.nombre_completo if self.trabajador else self.nombre_biometrico
+        return f'{trabajador} - {self.fecha} - {self.get_estado_display()}'
