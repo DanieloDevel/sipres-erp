@@ -18,10 +18,25 @@
             <p>{{ importacion.nombre_archivo_original }}</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1" class="rh-btn-light">
-            <i class="bi bi-arrow-left"></i>
-            Volver
-        </a>
+                <div class="d-flex gap-2 flex-wrap">
+
+            <form method="post"
+                action="{% url 'recursos_humanos:asistencias_reprocesar_importacion' importacion.id %}?embed=1"
+                onsubmit="return confirm('¿Seguro que deseas reprocesar esta importación? Se eliminarán y recalcularán sus asistencias.');">
+                {% csrf_token %}
+
+                <button type="submit" class="rh-btn-primary">
+                    <i class="bi bi-arrow-clockwise"></i>
+                    Reprocesar
+                </button>
+            </form>
+
+            <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+
+        </div>
     </div>
 
     <div class="rh-dashboard-grid">
@@ -157,8 +172,12 @@
                             <td>
                                 {% if asistencia.estado == 'COMPLETA' %}
                                     <span class="rh-badge success">{{ asistencia.get_estado_display }}</span>
+                                {% elif asistencia.estado == 'RETARDO' or asistencia.estado == 'SALIDA_ANTICIPADA' or asistencia.estado == 'RETARDO_Y_SALIDA_ANTICIPADA' %}
+                                    <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
                                 {% elif asistencia.estado == 'REGISTRO_INCOMPLETO' or asistencia.estado == 'SIN_HORARIO' %}
                                     <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+                                {% elif asistencia.estado == 'DESCANSO' %}
+                                    <span class="rh-badge muted">{{ asistencia.get_estado_display }}</span>
                                 {% else %}
                                     <span class="rh-badge danger">{{ asistencia.get_estado_display }}</span>
                                 {% endif %}

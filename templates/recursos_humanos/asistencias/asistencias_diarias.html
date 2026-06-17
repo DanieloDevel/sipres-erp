@@ -1,0 +1,324 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Asistencia diaria | RH{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-calendar-week"></i>
+                Asistencia diaria
+            </h2>
+            <p>Consulta general de asistencias procesadas desde las importaciones biométricas.</p>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-file-earmark-spreadsheet"></i>
+                Importaciones
+            </a>
+
+            <a href="{% url 'recursos_humanos:asistencias_importar_excel' %}?embed=1" class="rh-btn-primary">
+                <i class="bi bi-cloud-arrow-up"></i>
+                Importar Excel
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-dashboard-grid">
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-table"></i>
+            <div>
+                <span>Total registros</span>
+                <strong>{{ total_registros }}</strong>
+                <small>Asistencias encontradas</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-check-circle"></i>
+            <div>
+                <span>Completas</span>
+                <strong>{{ total_completas }}</strong>
+                <small>Entrada y salida detectadas</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-clock-history"></i>
+            <div>
+                <span>Retardos</span>
+                <strong>{{ total_retardos }}</strong>
+                <small>Llegadas después del horario asignado</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-person-x"></i>
+            <div>
+                <span>Sin trabajador</span>
+                <strong>{{ total_sin_trabajador }}</strong>
+                <small>ID biométrico no encontrado</small>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="rh-card mt-3">
+
+        <form method="get" class="row g-3">
+
+            <input type="hidden" name="embed" value="1">
+
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Fecha inicio</label>
+                <input type="date" name="fecha_inicio" value="{{ fecha_inicio }}" class="form-control">
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Fecha fin</label>
+                <input type="date" name="fecha_fin" value="{{ fecha_fin }}" class="form-control">
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Trabajador</label>
+                <select name="trabajador" class="form-select">
+                    <option value="">Todos</option>
+                    {% for trabajador in trabajadores %}
+                        <option value="{{ trabajador.id }}" {% if trabajador_id == trabajador.id|stringformat:"s" %}selected{% endif %}>
+                            {{ trabajador.nombre_completo }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Estado</label>
+                <select name="estado" class="form-select">
+                    <option value="">Todos</option>
+                    {% for valor, etiqueta in estado_choices %}
+                        <option value="{{ valor }}" {% if estado_actual == valor %}selected{% endif %}>
+                            {{ etiqueta }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Empresa</label>
+                <select name="empresa" class="form-select">
+                    <option value="">Todas</option>
+                    {% for empresa in empresas %}
+                        <option value="{{ empresa.id }}" {% if empresa_id == empresa.id|stringformat:"s" %}selected{% endif %}>
+                            {{ empresa.nombre_comercial }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Área</label>
+                <select name="area" class="form-select">
+                    <option value="">Todas</option>
+                    {% for area in areas %}
+                        <option value="{{ area.id }}" {% if area_id == area.id|stringformat:"s" %}selected{% endif %}>
+                            {{ area.nombre }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Buscar</label>
+                <input
+                    type="text"
+                    name="q"
+                    value="{{ busqueda }}"
+                    class="form-control"
+                    placeholder="Nombre, ID biométrico, departamento o cargo"
+                >
+            </div>
+
+            <div class="col-md-2 d-flex align-items-end gap-2">
+                <button type="submit" class="rh-btn-primary w-100">
+                    <i class="bi bi-funnel"></i>
+                    Filtrar
+                </button>
+            </div>
+
+            <div class="col-md-12 d-flex justify-content-end">
+                <a href="{% url 'recursos_humanos:asistencias_diarias' %}?embed=1" class="rh-btn-light">
+                    <i class="bi bi-x-circle"></i>
+                    Limpiar filtros
+                </a>
+            </div>
+
+        </form>
+
+    </div>
+
+    {% if asistencias_por_dia %}
+
+        {% for dia in asistencias_por_dia %}
+        <div class="rh-card mt-4">
+
+            <div class="rh-day-header">
+                <div>
+                    <h3>
+                        <i class="bi bi-calendar-event"></i>
+                        {{ dia.fecha_larga }}
+                    </h3>
+                    <p>{{ dia.fecha_corta }}</p>
+                </div>
+
+                <div class="rh-day-stats">
+                    <span class="rh-badge muted">Total: {{ dia.total }}</span>
+                    <span class="rh-badge success">Completas: {{ dia.completas }}</span>
+
+                    {% if dia.pendientes > 0 %}
+                        <span class="rh-badge warning">Pendientes: {{ dia.pendientes }}</span>
+                    {% endif %}
+
+                    {% if dia.errores > 0 %}
+                        <span class="rh-badge danger">Errores: {{ dia.errores }}</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="rh-table-wrap">
+                <table class="rh-table">
+                    <thead>
+                        <tr>
+                            <th>Trabajador</th>
+                            <th>ID biométrico</th>
+                            <th>Empresa / Área</th>
+                            <th>Entrada</th>
+                            <th>Salida</th>
+                            <th>Checadas</th>
+                            <th>Estado</th>
+                            <th>Importación</th>
+                            <th>Observaciones</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for asistencia in dia.asistencias %}
+                        <tr>
+                            <td>
+                                {% if asistencia.trabajador %}
+                                    <strong>{{ asistencia.trabajador.nombre_completo }}</strong>
+                                    <small>
+                                        {% if asistencia.trabajador.puesto %}
+                                            {{ asistencia.trabajador.puesto.nombre }}
+                                        {% else %}
+                                            Sin puesto
+                                        {% endif %}
+                                    </small>
+                                {% else %}
+                                    <strong>{{ asistencia.nombre_biometrico }}</strong>
+                                    <small>{{ asistencia.departamento_biometrico }} · {{ asistencia.cargo_biometrico }}</small>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                <span class="rh-badge muted">{{ asistencia.id_biometrico }}</span>
+                            </td>
+
+                            <td>
+                                {% if asistencia.trabajador %}
+                                    <strong>
+                                        {% if asistencia.trabajador.empresa %}
+                                            {{ asistencia.trabajador.empresa.nombre_comercial }}
+                                        {% else %}
+                                            Sin empresa
+                                        {% endif %}
+                                    </strong>
+                                    <small>
+                                        {% if asistencia.trabajador.area %}
+                                            {{ asistencia.trabajador.area.nombre }}
+                                        {% else %}
+                                            Sin área
+                                        {% endif %}
+                                    </small>
+                                {% else %}
+                                    <strong>Sin trabajador</strong>
+                                    <small>{{ asistencia.departamento_biometrico }}</small>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if asistencia.hora_entrada %}
+                                    {{ asistencia.hora_entrada|time:"H:i:s" }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if asistencia.hora_salida %}
+                                    {{ asistencia.hora_salida|time:"H:i:s" }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                <strong>{{ asistencia.cantidad_checadas }}</strong>
+                                <small>{{ asistencia.checadas_raw }}</small>
+                            </td>
+
+                            <td>
+                                {% if asistencia.estado == 'COMPLETA' %}
+                                    <span class="rh-badge success">{{ asistencia.get_estado_display }}</span>
+                                {% elif asistencia.estado == 'RETARDO' or asistencia.estado == 'SALIDA_ANTICIPADA' or asistencia.estado == 'RETARDO_Y_SALIDA_ANTICIPADA' %}
+                                    <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+                                {% elif asistencia.estado == 'REGISTRO_INCOMPLETO' or asistencia.estado == 'SIN_HORARIO' %}
+                                    <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+                                {% elif asistencia.estado == 'DESCANSO' %}
+                                    <span class="rh-badge muted">{{ asistencia.get_estado_display }}</span>
+                                {% else %}
+                                    <span class="rh-badge danger">{{ asistencia.get_estado_display }}</span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                <a href="{% url 'recursos_humanos:asistencias_importacion_detalle' asistencia.importacion.id %}?embed=1">
+                                    <small>{{ asistencia.importacion.nombre_archivo_original }}</small>
+                                </a>
+                            </td>
+
+                            <td>
+                                <small>{{ asistencia.observaciones }}</small>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
+        </div>
+        {% endfor %}
+
+    {% else %}
+
+        <div class="rh-card mt-4">
+            <div class="rh-empty">
+                <i class="bi bi-calendar-x"></i>
+                <h4>Sin asistencias</h4>
+                <p>No se encontraron registros con los filtros seleccionados.</p>
+            </div>
+        </div>
+
+    {% endif %}
+
+</section>
+
+{% endblock %}

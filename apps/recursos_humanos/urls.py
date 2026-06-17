@@ -63,4 +63,6 @@ urlpatterns = [
     path('asistencias/importaciones/', views.asistencias_importaciones, name='asistencias_importaciones'),
     path('asistencias/importaciones/nueva/', views.asistencias_importar_excel, name='asistencias_importar_excel'),
     path('asistencias/importaciones/<int:pk>/', views.asistencias_importacion_detalle, name='asistencias_importacion_detalle'),
+    path('asistencias/importaciones/<int:pk>/reprocesar/', views.asistencias_reprocesar_importacion, name='asistencias_reprocesar_importacion'),
+    path('asistencias/diarias/', views.asistencias_diarias, name='asistencias_diarias'),
 ]

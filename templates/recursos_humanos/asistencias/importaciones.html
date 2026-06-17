@@ -78,6 +78,17 @@
                                 <a href="{% url 'recursos_humanos:asistencias_importacion_detalle' importacion.id %}?embed=1" title="Ver detalle">
                                     <i class="bi bi-eye"></i>
                                 </a>
+
+                                <form method="post"
+                                    action="{% url 'recursos_humanos:asistencias_reprocesar_importacion' importacion.id %}?embed=1"
+                                    onsubmit="return confirm('¿Seguro que deseas reprocesar esta importación?');"
+                                    style="display:inline;">
+                                    {% csrf_token %}
+
+                                    <button type="submit" title="Reprocesar" style="border:0;background:transparent;padding:0;cursor:pointer;">
+                                        <i class="bi bi-arrow-clockwise"></i>
+                                    </button>
+                                </form>
                             </div>
                         </td>
                     </tr>

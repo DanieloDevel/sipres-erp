@@ -936,6 +936,7 @@ class AsistenciaDiaria(models.Model):
         ('REGISTRO_INCOMPLETO', 'Registro incompleto'),
         ('SIN_HORARIO', 'Sin horario'),
         ('SIN_TRABAJADOR', 'Sin trabajador'),
+        ('DESCANSO', 'Descanso'),
         ('DUPLICADO', 'Duplicado'),
         ('ERROR', 'Error'),
     ]

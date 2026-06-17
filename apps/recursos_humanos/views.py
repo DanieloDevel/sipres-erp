@@ -14,6 +14,7 @@ from .models import (
     HorarioLaboral,
     DetalleHorarioLaboral,
 )
+from .models import Area
 from .forms import (
     TrabajadorForm,
     PlantillaDocumentoForm,
@@ -47,6 +48,9 @@ from openpyxl import load_workbook
 
 from .forms import ImportacionAsistenciaForm
 from .models import ImportacionAsistencia, AsistenciaDiaria
+from django.db.models import Q
+from apps.direccion.models import Empresa
+from .models import DetalleHorarioLaboral
 
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {
@@ -1698,7 +1702,166 @@ def buscar_fila_encabezados(hoja):
 
     return None, []
 
+def obtener_numero_dia_semana(fecha):
+    """
+    Python maneja:
+    lunes = 0
+    martes = 1
+    miércoles = 2
+    jueves = 3
+    viernes = 4
+    sábado = 5
+    domingo = 6
+    """
+    return fecha.weekday()
 
+
+def obtener_detalle_horario_trabajador(trabajador, fecha):
+    if not trabajador or not trabajador.horario_laboral_id or not fecha:
+        return None
+
+    numero_dia = obtener_numero_dia_semana(fecha)
+
+    posibles_valores_dia = [
+        numero_dia,
+        numero_dia + 1,
+        str(numero_dia),
+        str(numero_dia + 1),
+    ]
+
+    nombres_dia = {
+        0: ['LUNES', 'Lunes', 'lunes'],
+        1: ['MARTES', 'Martes', 'martes'],
+        2: ['MIERCOLES', 'Miércoles', 'miércoles', 'MIÉRCOLES'],
+        3: ['JUEVES', 'Jueves', 'jueves'],
+        4: ['VIERNES', 'Viernes', 'viernes'],
+        5: ['SABADO', 'Sábado', 'sábado', 'SÁBADO'],
+        6: ['DOMINGO', 'Domingo', 'domingo'],
+    }
+
+    posibles_valores_dia.extend(nombres_dia.get(numero_dia, []))
+
+    detalles = DetalleHorarioLaboral.objects.filter(
+        horario=trabajador.horario_laboral
+    )
+
+    for detalle in detalles:
+        valor_dia = None
+
+        if hasattr(detalle, 'dia_semana'):
+            valor_dia = detalle.dia_semana
+        elif hasattr(detalle, 'dia'):
+            valor_dia = detalle.dia
+        elif hasattr(detalle, 'numero_dia'):
+            valor_dia = detalle.numero_dia
+
+        if valor_dia in posibles_valores_dia or str(valor_dia) in [str(v) for v in posibles_valores_dia]:
+            return detalle
+
+    return None
+
+def detalle_horario_es_laborable(detalle):
+    if not detalle:
+        return False
+
+    if hasattr(detalle, 'labora'):
+        return bool(detalle.labora)
+
+    if hasattr(detalle, 'es_laborable'):
+        return bool(detalle.es_laborable)
+
+    if hasattr(detalle, 'laborable'):
+        return bool(detalle.laborable)
+
+    if hasattr(detalle, 'activo'):
+        return bool(detalle.activo)
+
+    if hasattr(detalle, 'activa'):
+        return bool(detalle.activa)
+
+    return True
+
+def obtener_hora_entrada_detalle(detalle):
+    if not detalle:
+        return None
+
+    if hasattr(detalle, 'hora_entrada'):
+        return detalle.hora_entrada
+
+    if hasattr(detalle, 'entrada'):
+        return detalle.entrada
+
+    return None
+
+
+def obtener_hora_salida_detalle(detalle):
+    if not detalle:
+        return None
+
+    if hasattr(detalle, 'hora_salida'):
+        return detalle.hora_salida
+
+    if hasattr(detalle, 'salida'):
+        return detalle.salida
+
+    return None
+
+
+def clasificar_asistencia_por_horario(trabajador, fecha, checadas):
+    if not trabajador:
+        return 'SIN_TRABAJADOR', 'No se encontró trabajador activo con el ID biométrico.'
+
+    if not trabajador.horario_laboral_id:
+        return 'SIN_HORARIO', 'El trabajador no tiene horario laboral asignado.'
+
+    detalle = obtener_detalle_horario_trabajador(trabajador, fecha)
+
+    if not detalle:
+        return 'SIN_HORARIO', 'No se encontró detalle de horario para este día.'
+
+    if not detalle_horario_es_laborable(detalle):
+        return 'DESCANSO', 'El trabajador tiene descanso asignado para este día.'
+
+    hora_entrada_esperada = obtener_hora_entrada_detalle(detalle)
+    hora_salida_esperada = obtener_hora_salida_detalle(detalle)
+
+    if not hora_entrada_esperada or not hora_salida_esperada:
+        return 'SIN_HORARIO', 'El detalle del horario no tiene entrada o salida configurada.'
+
+    if len(checadas) < 2:
+        return 'REGISTRO_INCOMPLETO', 'El registro tiene menos de dos checadas.'
+
+    hora_entrada_real = checadas[0]
+    hora_salida_real = checadas[-1]
+
+    tiene_retardo = hora_entrada_real > hora_entrada_esperada
+    tiene_salida_anticipada = hora_salida_real < hora_salida_esperada
+
+    if tiene_retardo and tiene_salida_anticipada:
+        return (
+            'RETARDO_Y_SALIDA_ANTICIPADA',
+            f'Entrada esperada {hora_entrada_esperada.strftime("%H:%M:%S")}, entrada real {hora_entrada_real.strftime("%H:%M:%S")}. '
+            f'Salida esperada {hora_salida_esperada.strftime("%H:%M:%S")}, salida real {hora_salida_real.strftime("%H:%M:%S")}.'
+        )
+
+    if tiene_retardo:
+        return (
+            'RETARDO',
+            f'Entrada esperada {hora_entrada_esperada.strftime("%H:%M:%S")}, entrada real {hora_entrada_real.strftime("%H:%M:%S")}.'
+        )
+
+    if tiene_salida_anticipada:
+        return (
+            'SALIDA_ANTICIPADA',
+            f'Salida esperada {hora_salida_esperada.strftime("%H:%M:%S")}, salida real {hora_salida_real.strftime("%H:%M:%S")}.'
+        )
+
+    return (
+        'COMPLETA',
+        f'Registro completo. Horario esperado {hora_entrada_esperada.strftime("%H:%M:%S")} - {hora_salida_esperada.strftime("%H:%M:%S")}.'
+    )
+    
+    
 def procesar_excel_asistencia(importacion):
     wb = load_workbook(importacion.archivo.path, data_only=True)
     hoja = wb.active
@@ -1788,20 +1951,20 @@ def procesar_excel_asistencia(importacion):
         else:
             trabajador = trabajadores_match.first()
 
-            if not trabajador.horario_laboral_id:
-                estado = 'SIN_HORARIO'
-                observaciones = 'El trabajador no tiene horario laboral asignado.'
-                registros_con_error += 1
+            estado, observaciones = clasificar_asistencia_por_horario(
+                trabajador=trabajador,
+                fecha=fecha,
+                checadas=checadas
+            )
 
-            elif len(checadas) < 2:
-                estado = 'REGISTRO_INCOMPLETO'
-                observaciones = 'El registro tiene menos de dos checadas.'
+            if estado == 'REGISTRO_INCOMPLETO':
                 registros_incompletos += 1
 
-            else:
-                estado = 'COMPLETA'
-                observaciones = 'Registro procesado correctamente.'
-                registros_procesados += 1
+            elif estado in ['SIN_HORARIO', 'ERROR']:
+                registros_con_error += 1
+
+            elif estado in ['COMPLETA', 'RETARDO', 'SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA', 'DESCANSO']:
+                registros_procesados += 1        
 
         hora_entrada = checadas[0] if checadas else None
         hora_salida = checadas[-1] if len(checadas) >= 2 else None
@@ -1952,9 +2115,9 @@ def asistencias_importacion_detalle(request, pk):
         grupo_actual['asistencias'].append(asistencia)
         grupo_actual['total'] += 1
 
-        if asistencia.estado == 'COMPLETA':
+        if asistencia.estado in ['COMPLETA', 'DESCANSO']:
             grupo_actual['completas'] += 1
-        elif asistencia.estado in ['REGISTRO_INCOMPLETO', 'SIN_HORARIO']:
+        elif asistencia.estado in ['RETARDO', 'SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA', 'REGISTRO_INCOMPLETO', 'SIN_HORARIO']:
             grupo_actual['pendientes'] += 1
         else:
             grupo_actual['errores'] += 1
@@ -1963,3 +2126,205 @@ def asistencias_importacion_detalle(request, pk):
         'importacion': importacion,
         'asistencias_por_dia': asistencias_por_dia,
     })
+
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def asistencias_diarias(request):
+    fecha_inicio = request.GET.get('fecha_inicio', '').strip()
+    fecha_fin = request.GET.get('fecha_fin', '').strip()
+    trabajador_id = request.GET.get('trabajador', '').strip()
+    empresa_id = request.GET.get('empresa', '').strip()
+    area_id = request.GET.get('area', '').strip()
+    estado = request.GET.get('estado', '').strip()
+    busqueda = request.GET.get('q', '').strip()
+
+    asistencias = AsistenciaDiaria.objects.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+        'trabajador__puesto',
+        'trabajador__horario_laboral',
+        'importacion',
+    ).order_by(
+        'fecha',
+        'trabajador__nombre',
+        'trabajador__apellido_paterno',
+        'trabajador__apellido_materno',
+        'nombre_biometrico'
+    )
+
+    if fecha_inicio:
+        asistencias = asistencias.filter(fecha__gte=fecha_inicio)
+
+    if fecha_fin:
+        asistencias = asistencias.filter(fecha__lte=fecha_fin)
+
+    if trabajador_id:
+        asistencias = asistencias.filter(trabajador_id=trabajador_id)
+
+    if empresa_id:
+        asistencias = asistencias.filter(trabajador__empresa_id=empresa_id)
+
+    if area_id:
+        asistencias = asistencias.filter(trabajador__area_id=area_id)
+
+    if estado:
+        asistencias = asistencias.filter(estado=estado)
+
+    if busqueda:
+        asistencias = asistencias.filter(
+            Q(trabajador__nombre__icontains=busqueda) |
+            Q(trabajador__apellido_paterno__icontains=busqueda) |
+            Q(trabajador__apellido_materno__icontains=busqueda) |
+            Q(nombre_biometrico__icontains=busqueda) |
+            Q(id_biometrico__icontains=busqueda) |
+            Q(departamento_biometrico__icontains=busqueda) |
+            Q(cargo_biometrico__icontains=busqueda)
+        )
+
+    total_registros = asistencias.count()
+    total_completas = asistencias.filter(estado='COMPLETA').count()
+    total_incompletas = asistencias.filter(estado='REGISTRO_INCOMPLETO').count()
+    total_retardos = asistencias.filter(estado='RETARDO').count()
+    total_salidas_anticipadas = asistencias.filter(estado='SALIDA_ANTICIPADA').count()
+    total_retardo_salida = asistencias.filter(estado='RETARDO_Y_SALIDA_ANTICIPADA').count()
+    total_sin_trabajador = asistencias.filter(estado='SIN_TRABAJADOR').count()
+    total_sin_horario = asistencias.filter(estado='SIN_HORARIO').count()
+    total_errores = asistencias.exclude(
+        estado__in=['COMPLETA', 'REGISTRO_INCOMPLETO', 'SIN_HORARIO']
+    ).count()
+
+    dias_semana = {
+        0: 'Lunes',
+        1: 'Martes',
+        2: 'Miércoles',
+        3: 'Jueves',
+        4: 'Viernes',
+        5: 'Sábado',
+        6: 'Domingo',
+    }
+
+    meses = {
+        1: 'enero',
+        2: 'febrero',
+        3: 'marzo',
+        4: 'abril',
+        5: 'mayo',
+        6: 'junio',
+        7: 'julio',
+        8: 'agosto',
+        9: 'septiembre',
+        10: 'octubre',
+        11: 'noviembre',
+        12: 'diciembre',
+    }
+
+    asistencias_por_dia = []
+    fecha_actual = None
+    grupo_actual = None
+
+    for asistencia in asistencias:
+        if asistencia.fecha != fecha_actual:
+            fecha_actual = asistencia.fecha
+
+            grupo_actual = {
+                'fecha': fecha_actual,
+                'fecha_larga': f'{dias_semana[fecha_actual.weekday()]} {fecha_actual.day} de {meses[fecha_actual.month]} de {fecha_actual.year}',
+                'fecha_corta': fecha_actual.strftime('%d/%m/%Y'),
+                'asistencias': [],
+                'total': 0,
+                'completas': 0,
+                'pendientes': 0,
+                'errores': 0,
+            }
+
+            asistencias_por_dia.append(grupo_actual)
+
+        grupo_actual['asistencias'].append(asistencia)
+        grupo_actual['total'] += 1
+
+        if asistencia.estado in ['COMPLETA', 'DESCANSO']:
+            grupo_actual['completas'] += 1
+        elif asistencia.estado in ['RETARDO', 'SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA', 'REGISTRO_INCOMPLETO', 'SIN_HORARIO']:
+            grupo_actual['pendientes'] += 1
+        else:
+            grupo_actual['errores'] += 1
+
+    trabajadores = Trabajador.objects.filter(
+        activo=True
+    ).order_by(
+        'nombre',
+        'apellido_paterno',
+        'apellido_materno'
+    )
+
+    empresas = Empresa.objects.filter(
+        activa=True
+    ).order_by(
+        'nombre_comercial'
+    )
+
+    areas = Area.objects.filter(
+        activa=True
+    ).order_by(
+        'nombre'
+    )
+
+    return render(request, 'recursos_humanos/asistencias/asistencias_diarias.html', {
+        'asistencias_por_dia': asistencias_por_dia,
+
+        'trabajadores': trabajadores,
+        'empresas': empresas,
+        'areas': areas,
+        'estado_choices': AsistenciaDiaria.ESTADO_CHOICES,
+
+        'fecha_inicio': fecha_inicio,
+        'fecha_fin': fecha_fin,
+        'trabajador_id': trabajador_id,
+        'empresa_id': empresa_id,
+        'area_id': area_id,
+        'estado_actual': estado,
+        'busqueda': busqueda,
+
+        'total_registros': total_registros,
+        'total_completas': total_completas,
+        'total_incompletas': total_incompletas,
+        'total_sin_trabajador': total_sin_trabajador,
+        'total_sin_horario': total_sin_horario,
+        'total_errores': total_errores,
+        'total_retardos': total_retardos,
+        'total_salidas_anticipadas': total_salidas_anticipadas,
+        'total_retardo_salida': total_retardo_salida,
+    })
+
+@login_required
+@permiso_modulo_required('RRHH', 'crear')
+def asistencias_reprocesar_importacion(request, pk):
+    importacion = get_object_or_404(ImportacionAsistencia, pk=pk)
+
+    if request.method != 'POST':
+        messages.error(request, 'La importación solo se puede reprocesar desde el botón correspondiente.')
+        return redirect('recursos_humanos:asistencias_importacion_detalle', pk=importacion.id)
+
+    try:
+        with transaction.atomic():
+            importacion.estado = 'PENDIENTE'
+            importacion.total_registros = 0
+            importacion.registros_procesados = 0
+            importacion.registros_con_error = 0
+            importacion.registros_sin_trabajador = 0
+            importacion.registros_incompletos = 0
+            importacion.observaciones = ''
+            importacion.save()
+
+            procesar_excel_asistencia(importacion)
+
+        messages.success(request, 'La importación fue reprocesada correctamente.')
+    except Exception as error:
+        importacion.estado = 'FALLIDO'
+        importacion.observaciones = str(error)
+        importacion.save()
+
+        messages.error(request, f'No se pudo reprocesar la importación: {error}')
+
+    return redirect('recursos_humanos:asistencias_importacion_detalle', pk=importacion.id)

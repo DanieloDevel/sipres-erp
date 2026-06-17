@@ -178,6 +178,17 @@
 
             <div class="sidebar-submenu">
 
+                <a href="{% url 'recursos_humanos:asistencias_diarias' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="rh-asistencias-diarias"
+                data-tab-title="RH - Asistencia diaria"
+                data-tab-icon="bi-calendar-week"
+                data-tab-url="{% url 'recursos_humanos:asistencias_diarias' %}?embed=1">
+                    <i class="bi bi-calendar-week"></i>
+                    <span>Asistencia diaria</span>
+                </a>
+
                 <a href="{% url 'recursos_humanos:rh_dashboard' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -287,7 +298,7 @@
                     <i class="bi bi-clock-history"></i>
                     <span>Horarios</span>
                 </a>
-                
+
                 <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
