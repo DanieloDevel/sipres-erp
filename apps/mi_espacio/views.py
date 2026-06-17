@@ -10,10 +10,12 @@ from .forms import SolicitudVacacionesEmpleadoForm
 def mi_espacio_index(request):
     trabajador = getattr(request.user, 'trabajador_profile', None)
 
+    base_template = 'base/base_embed.html' if request.GET.get('embed') == '1' else 'base/base.html'
+
     return render(request, 'mi_espacio/index.html', {
         'trabajador': trabajador,
+        'base_template': base_template,
     })
-
 
 @login_required
 def mis_solicitudes_index(request):

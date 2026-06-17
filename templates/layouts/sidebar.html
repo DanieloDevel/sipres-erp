@@ -12,20 +12,6 @@
 
     <nav class="sidebar-nav">
 
-        <!-- Dashboard -->
-        {% if request.user|puede_ver_modulo:"DASHBOARD" %}
-        <a href="{% url 'dashboard:index' %}?embed=1"
-        class="sidebar-link"
-        data-open-tab="true"
-        data-tab-id="dashboard"
-        data-tab-title="Dashboard"
-        data-tab-icon="bi-grid-1x2-fill"
-        data-tab-url="{% url 'dashboard:index' %}?embed=1">
-            <i class="bi bi-grid-1x2-fill"></i>
-            <span>Dashboard</span>
-        </a>
-        {% endif %}
-
         <!-- Mi espacio -->
         {% if request.user|puede_ver_modulo:"MI_ESPACIO" %}
         <a href="{% url 'mi_espacio:index' %}?embed=1"
@@ -133,19 +119,18 @@
             </div>
         </div>
         {% endif %}
-
-        <!-- Compras y Proveedores -->
-        {% if request.user|puede_ver_modulo:"COMPRAS" %}
+        <!-- Almacén -->
+        {% if request.user|puede_ver_modulo:"ALMACEN" %}
         <div class="sidebar-group">
-            <button class="sidebar-link sidebar-toggle" type="button" title="Compras">
-                <i class="bi bi-cart-check"></i>
-                <span>Compras</span>
+            <button class="sidebar-link sidebar-toggle" type="button" title="Almacén">
+                <i class="bi bi-box-seam"></i>
+                <span>Almacén</span>
             </button>
 
             <div class="sidebar-submenu">
                 <a href="#" class="sidebar-sublink">
                     <i class="bi bi-speedometer2"></i>
-                    <span>Dashboard Compras</span>
+                    <span>Parque Vehicular</span>
                 </a>
             </div>
         </div>

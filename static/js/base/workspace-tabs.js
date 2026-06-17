@@ -40,7 +40,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function closeTab(tabId) {
-        if (tabId === "dashboard") return;
+        if (tabId === "mi-espacio") return;
 
         const tab = document.querySelector(`.workspace-tab[data-tab-id="${tabId}"]`);
         const panel = document.querySelector(`.workspace-panel[data-panel-id="${tabId}"]`);
@@ -54,7 +54,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (wasActive) {
             const lastTab = document.querySelector(".workspace-tab:last-child");
-            activateTab(lastTab?.dataset.tabId || "dashboard");
+            activateTab(lastTab?.dataset.tabId || "mi-espacio");
         }
     }
 

@@ -8,7 +8,7 @@ class SiPREsLoginView(LoginView):
     redirect_authenticated_user = True
 
     def get_success_url(self):
-        return reverse_lazy('dashboard:index')
+        return reverse_lazy('mi_espacio:index')
 
 
 class SiPREsLogoutView(LogoutView):
