@@ -52,6 +52,9 @@ from django.db.models import Q
 from apps.direccion.models import Empresa
 from .models import DetalleHorarioLaboral
 
+from datetime import timedelta
+from django.core.exceptions import FieldError
+
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {
         'title': title,
@@ -1517,6 +1520,211 @@ def horario_detalle_update(request, pk):
     })
 
 
+def queryset_tiene_campo(queryset, campo):
+    try:
+        queryset.model._meta.get_field(campo)
+        return True
+    except Exception:
+        return False
+
+
+def filtrar_por_estado_aprobado(queryset):
+    """
+    Intenta filtrar vacaciones/incapacidades aprobadas si el modelo tiene campo de estado.
+    Si no existe campo estado, regresa el queryset completo.
+    """
+    posibles_campos_estado = [
+        'estado',
+        'estatus',
+        'estado_solicitud',
+    ]
+
+    posibles_valores_aprobados = [
+        'APROBADA',
+        'APROBADO',
+        'AUTORIZADA',
+        'AUTORIZADO',
+        'VALIDADA',
+        'VALIDADO',
+    ]
+
+    for campo in posibles_campos_estado:
+        if queryset_tiene_campo(queryset, campo):
+            try:
+                return queryset.filter(**{f'{campo}__in': posibles_valores_aprobados})
+            except FieldError:
+                pass
+
+    return queryset
+
+
+def existe_registro_en_rango(queryset, fecha):
+    """
+    Revisa si existe un registro relacionado con el trabajador que cubra una fecha.
+    Sirve para vacaciones e incapacidades aunque el modelo use distintos nombres de campos.
+    """
+
+    combinaciones_rango = [
+        ('fecha_inicio', 'fecha_fin'),
+        ('fecha_inicial', 'fecha_final'),
+        ('inicio', 'fin'),
+        ('desde', 'hasta'),
+    ]
+
+    for campo_inicio, campo_fin in combinaciones_rango:
+        if queryset_tiene_campo(queryset, campo_inicio) and queryset_tiene_campo(queryset, campo_fin):
+            try:
+                return queryset.filter(
+                    **{
+                        f'{campo_inicio}__lte': fecha,
+                        f'{campo_fin}__gte': fecha,
+                    }
+                ).exists()
+            except FieldError:
+                pass
+
+    posibles_campos_fecha_unica = [
+        'fecha',
+        'dia',
+        'fecha_permiso',
+        'fecha_incapacidad',
+        'fecha_vacacion',
+    ]
+
+    for campo in posibles_campos_fecha_unica:
+        if queryset_tiene_campo(queryset, campo):
+            try:
+                return queryset.filter(**{campo: fecha}).exists()
+            except FieldError:
+                pass
+
+    return False
+
+
+def trabajador_en_vacaciones(trabajador, fecha):
+    """
+    Usa el related_name detectado en tu modelo:
+    trabajador.solicitudes_vacaciones
+    """
+    if not hasattr(trabajador, 'solicitudes_vacaciones'):
+        return False
+
+    queryset = trabajador.solicitudes_vacaciones.all()
+    queryset = filtrar_por_estado_aprobado(queryset)
+
+    return existe_registro_en_rango(queryset, fecha)
+
+
+def trabajador_con_incapacidad(trabajador, fecha):
+    """
+    Usa el related_name detectado en tu modelo:
+    trabajador.incapacidades
+    """
+    if not hasattr(trabajador, 'incapacidades'):
+        return False
+
+    queryset = trabajador.incapacidades.all()
+    queryset = filtrar_por_estado_aprobado(queryset)
+
+    return existe_registro_en_rango(queryset, fecha)
+
+
+def rango_fechas(fecha_inicio, fecha_fin):
+    fecha_actual = fecha_inicio
+
+    while fecha_actual <= fecha_fin:
+        yield fecha_actual
+        fecha_actual += timedelta(days=1)
+
+
+def generar_faltas_para_importacion(importacion):
+    if not importacion.periodo_inicio or not importacion.periodo_fin:
+        raise ValueError('La importación no tiene periodo detectado.')
+
+    trabajadores = Trabajador.objects.select_related(
+        'horario_laboral'
+    ).filter(
+        activo=True
+    ).exclude(
+        id_biometrico__isnull=True
+    ).exclude(
+        id_biometrico__exact=''
+    )
+
+    faltas_generadas = 0
+    vacaciones_generadas = 0
+    incapacidades_generadas = 0
+    omitidos_con_asistencia = 0
+    omitidos_descanso = 0
+    omitidos_sin_horario = 0
+
+    for trabajador in trabajadores:
+        for fecha in rango_fechas(importacion.periodo_inicio, importacion.periodo_fin):
+
+            ya_existe = AsistenciaDiaria.objects.filter(
+                trabajador=trabajador,
+                fecha=fecha,
+            ).exists()
+
+            if ya_existe:
+                omitidos_con_asistencia += 1
+                continue
+
+            if not trabajador.horario_laboral_id:
+                omitidos_sin_horario += 1
+                continue
+
+            detalle = obtener_detalle_horario_trabajador(trabajador, fecha)
+
+            if not detalle:
+                omitidos_sin_horario += 1
+                continue
+
+            if not detalle_horario_es_laborable(detalle):
+                omitidos_descanso += 1
+                continue
+
+            estado = 'FALTA'
+            observaciones = 'No se encontró registro biométrico para un día laborable.'
+
+            if trabajador_en_vacaciones(trabajador, fecha):
+                estado = 'VACACIONES'
+                observaciones = 'El trabajador cuenta con vacaciones registradas para esta fecha.'
+                vacaciones_generadas += 1
+
+            elif trabajador_con_incapacidad(trabajador, fecha):
+                estado = 'INCAPACIDAD'
+                observaciones = 'El trabajador cuenta con incapacidad registrada para esta fecha.'
+                incapacidades_generadas += 1
+
+            else:
+                faltas_generadas += 1
+
+            AsistenciaDiaria.objects.create(
+                importacion=importacion,
+                trabajador=trabajador,
+                id_biometrico=trabajador.id_biometrico,
+                nombre_biometrico=trabajador.nombre_completo,
+                departamento_biometrico=trabajador.area.nombre if trabajador.area else '',
+                cargo_biometrico=trabajador.puesto.nombre if trabajador.puesto else '',
+                fecha=fecha,
+                cantidad_checadas=0,
+                checadas_raw='',
+                hora_entrada=None,
+                hora_salida=None,
+                estado=estado,
+                observaciones=observaciones,
+            )
+
+    return {
+        'faltas_generadas': faltas_generadas,
+        'vacaciones_generadas': vacaciones_generadas,
+        'incapacidades_generadas': incapacidades_generadas,
+        'omitidos_con_asistencia': omitidos_con_asistencia,
+        'omitidos_descanso': omitidos_descanso,
+        'omitidos_sin_horario': omitidos_sin_horario,
+    }
+
 @login_required
 @permiso_modulo_required('RRHH', 'editar')
 def horario_toggle_activo(request, pk):
@@ -2031,8 +2239,9 @@ def asistencias_importar_excel(request):
                     importacion.save()
 
                     procesar_excel_asistencia(importacion)
+                    generar_faltas_para_importacion(importacion)
 
-                messages.success(request, 'El archivo de asistencia fue importado correctamente.')
+                messages.success(request, 'El archivo de asistencia fue importado y las faltas fueron generadas correctamente.')
                 return redirect('recursos_humanos:asistencias_importacion_detalle', importacion.id)
 
             except Exception as error:
@@ -2044,7 +2253,6 @@ def asistencias_importar_excel(request):
     return render(request, 'recursos_humanos/asistencias/importar_excel.html', {
         'form': form,
     })
-
 
 @login_required
 @permiso_modulo_required('RRHH', 'ver')
@@ -2318,6 +2526,7 @@ def asistencias_reprocesar_importacion(request, pk):
             importacion.save()
 
             procesar_excel_asistencia(importacion)
+            generar_faltas_para_importacion(importacion)
 
         messages.success(request, 'La importación fue reprocesada correctamente.')
     except Exception as error:
@@ -2326,5 +2535,36 @@ def asistencias_reprocesar_importacion(request, pk):
         importacion.save()
 
         messages.error(request, f'No se pudo reprocesar la importación: {error}')
+
+    return redirect('recursos_humanos:asistencias_importacion_detalle', pk=importacion.id)
+
+@login_required
+@permiso_modulo_required('RRHH', 'crear')
+def asistencias_generar_faltas_importacion(request, pk):
+    importacion = get_object_or_404(ImportacionAsistencia, pk=pk)
+
+    if request.method != 'POST':
+        messages.error(request, 'Las faltas solo se pueden generar desde el botón correspondiente.')
+        return redirect('recursos_humanos:asistencias_importacion_detalle', pk=importacion.id)
+
+    try:
+        with transaction.atomic():
+            AsistenciaDiaria.objects.filter(
+                importacion=importacion,
+                estado__in=['FALTA', 'VACACIONES', 'INCAPACIDAD']
+            ).delete()
+
+            resultado = generar_faltas_para_importacion(importacion)
+
+        messages.success(
+            request,
+            f"Proceso terminado. "
+            f"Faltas: {resultado['faltas_generadas']}, "
+            f"Vacaciones: {resultado['vacaciones_generadas']}, "
+            f"Incapacidades: {resultado['incapacidades_generadas']}."
+        )
+
+    except Exception as error:
+        messages.error(request, f'No se pudieron generar faltas: {error}')
 
     return redirect('recursos_humanos:asistencias_importacion_detalle', pk=importacion.id)

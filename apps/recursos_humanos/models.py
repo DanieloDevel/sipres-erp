@@ -937,6 +937,9 @@ class AsistenciaDiaria(models.Model):
         ('SIN_HORARIO', 'Sin horario'),
         ('SIN_TRABAJADOR', 'Sin trabajador'),
         ('DESCANSO', 'Descanso'),
+        ('FALTA', 'Falta'),
+        ('VACACIONES', 'Vacaciones'),
+        ('INCAPACIDAD', 'Incapacidad'),
         ('DUPLICADO', 'Duplicado'),
         ('ERROR', 'Error'),
     ]
