@@ -172,12 +172,16 @@
                             <td>
                                 {% if asistencia.estado == 'COMPLETA' %}
                                     <span class="rh-badge success">{{ asistencia.get_estado_display }}</span>
+                                {% elif asistencia.estado == 'VACACIONES' or asistencia.estado == 'INCAPACIDAD' or asistencia.estado == 'NO_LABORABLE' %}
+                                    <span class="rh-badge muted">{{ asistencia.get_estado_display }}</span>
                                 {% elif asistencia.estado == 'RETARDO' or asistencia.estado == 'SALIDA_ANTICIPADA' or asistencia.estado == 'RETARDO_Y_SALIDA_ANTICIPADA' %}
                                     <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
                                 {% elif asistencia.estado == 'REGISTRO_INCOMPLETO' or asistencia.estado == 'SIN_HORARIO' %}
                                     <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
                                 {% elif asistencia.estado == 'DESCANSO' %}
                                     <span class="rh-badge muted">{{ asistencia.get_estado_display }}</span>
+                                {% elif asistencia.estado == 'FALTA' %}
+                                    <span class="rh-badge danger">{{ asistencia.get_estado_display }}</span>
                                 {% else %}
                                     <span class="rh-badge danger">{{ asistencia.get_estado_display }}</span>
                                 {% endif %}

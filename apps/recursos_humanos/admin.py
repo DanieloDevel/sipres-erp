@@ -16,6 +16,7 @@ from .models import (
 )
 from .models import Area, Puesto, Trabajador, PlantillaDocumento, ContratoTrabajador, DocumentoTrabajador, ResguardoTrabajador, DetalleResguardoTrabajador
 from .models import ImportacionAsistencia, AsistenciaDiaria
+from .models import DiaNoLaborable
 
 @admin.register(Area)
 class AreaAdmin(admin.ModelAdmin):
@@ -472,3 +473,18 @@ class AsistenciaDiariaAdmin(admin.ModelAdmin):
         'id_biometrico',
         'nombre_biometrico',
     )
+
+@admin.register(DiaNoLaborable)
+class DiaNoLaborableAdmin(admin.ModelAdmin):
+    list_display = (
+        'nombre',
+        'tipo',
+        'fecha_inicio',
+        'fecha_fin',
+        'empresa',
+        'referencia',
+        'activo',
+    )
+    list_filter = ('tipo', 'activo', 'empresa')
+    search_fields = ('nombre', 'referencia', 'observaciones')
+    ordering = ('-fecha_inicio', 'nombre')

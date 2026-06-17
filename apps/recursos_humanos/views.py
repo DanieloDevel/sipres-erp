@@ -54,6 +54,9 @@ from .models import DetalleHorarioLaboral
 
 from datetime import timedelta
 from django.core.exceptions import FieldError
+from .forms import DiaNoLaborableForm
+from .models import DiaNoLaborable
+from django.db.models import Q
 
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {
@@ -1684,10 +1687,13 @@ def generar_faltas_para_importacion(importacion):
                 omitidos_descanso += 1
                 continue
 
-            estado = 'FALTA'
-            observaciones = 'No se encontró registro biométrico para un día laborable.'
+            dia_no_laborable = obtener_dia_no_laborable_trabajador(trabajador, fecha)
 
-            if trabajador_en_vacaciones(trabajador, fecha):
+            if dia_no_laborable:
+                estado = 'NO_LABORABLE'
+                observaciones = f'Día no laborable: {dia_no_laborable.nombre}.'
+
+            elif trabajador_en_vacaciones(trabajador, fecha):
                 estado = 'VACACIONES'
                 observaciones = 'El trabajador cuenta con vacaciones registradas para esta fecha.'
                 vacaciones_generadas += 1
@@ -1698,6 +1704,8 @@ def generar_faltas_para_importacion(importacion):
                 incapacidades_generadas += 1
 
             else:
+                estado = 'FALTA'
+                observaciones = 'No se encontró registro biométrico para un día laborable.'
                 faltas_generadas += 1
 
             AsistenciaDiaria.objects.create(
@@ -2323,7 +2331,7 @@ def asistencias_importacion_detalle(request, pk):
         grupo_actual['asistencias'].append(asistencia)
         grupo_actual['total'] += 1
 
-        if asistencia.estado in ['COMPLETA', 'DESCANSO']:
+        if asistencia.estado in ['COMPLETA', 'DESCANSO', 'VACACIONES', 'INCAPACIDAD', 'NO_LABORABLE']:
             grupo_actual['completas'] += 1
         elif asistencia.estado in ['RETARDO', 'SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA', 'REGISTRO_INCOMPLETO', 'SIN_HORARIO']:
             grupo_actual['pendientes'] += 1
@@ -2399,7 +2407,7 @@ def asistencias_diarias(request):
     total_sin_trabajador = asistencias.filter(estado='SIN_TRABAJADOR').count()
     total_sin_horario = asistencias.filter(estado='SIN_HORARIO').count()
     total_errores = asistencias.exclude(
-        estado__in=['COMPLETA', 'REGISTRO_INCOMPLETO', 'SIN_HORARIO']
+        estado__in=['COMPLETA', 'REGISTRO_INCOMPLETO', 'SIN_HORARIO', 'NO_LABORABLE']
     ).count()
 
     dias_semana = {
@@ -2451,7 +2459,7 @@ def asistencias_diarias(request):
         grupo_actual['asistencias'].append(asistencia)
         grupo_actual['total'] += 1
 
-        if asistencia.estado in ['COMPLETA', 'DESCANSO']:
+        if asistencia.estado in ['COMPLETA', 'DESCANSO', 'VACACIONES', 'INCAPACIDAD', 'NO_LABORABLE']:
             grupo_actual['completas'] += 1
         elif asistencia.estado in ['RETARDO', 'SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA', 'REGISTRO_INCOMPLETO', 'SIN_HORARIO']:
             grupo_actual['pendientes'] += 1
@@ -2568,3 +2576,168 @@ def asistencias_generar_faltas_importacion(request, pk):
         messages.error(request, f'No se pudieron generar faltas: {error}')
 
     return redirect('recursos_humanos:asistencias_importacion_detalle', pk=importacion.id)
+
+def obtener_dia_no_laborable_trabajador(trabajador, fecha):
+    if not trabajador or not fecha:
+        return None
+
+    dias = DiaNoLaborable.objects.filter(
+        activo=True,
+        fecha_inicio__lte=fecha,
+        fecha_fin__gte=fecha,
+    ).filter(
+        Q(empresa__isnull=True) |
+        Q(empresa=trabajador.empresa)
+    ).order_by(
+        'empresa',
+        'fecha_inicio'
+    )
+
+    return dias.first()
+
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def dias_no_laborables(request):
+    busqueda = request.GET.get('q', '').strip()
+    tipo = request.GET.get('tipo', '').strip()
+    empresa_id = request.GET.get('empresa', '').strip()
+    estado = request.GET.get('estado', '').strip()
+
+    dias = DiaNoLaborable.objects.select_related(
+        'empresa'
+    ).all()
+
+    if busqueda:
+        dias = dias.filter(
+            Q(nombre__icontains=busqueda) |
+            Q(referencia__icontains=busqueda) |
+            Q(observaciones__icontains=busqueda)
+        )
+
+    if tipo:
+        dias = dias.filter(tipo=tipo)
+
+    if empresa_id:
+        if empresa_id == 'TODAS':
+            dias = dias.filter(empresa__isnull=True)
+        else:
+            dias = dias.filter(empresa_id=empresa_id)
+
+    if estado == 'ACTIVO':
+        dias = dias.filter(activo=True)
+    elif estado == 'INACTIVO':
+        dias = dias.filter(activo=False)
+
+    total_dias = dias.count()
+    total_activos = dias.filter(activo=True).count()
+    total_memorandum = dias.filter(tipo='MEMORANDUM_INTERNO').count()
+    total_festivos = dias.filter(tipo='FESTIVO_OFICIAL').count()
+
+    empresas = Empresa.objects.filter(activa=True).order_by('nombre_comercial')
+
+    return render(request, 'recursos_humanos/asistencias/dias_no_laborables.html', {
+        'dias': dias,
+        'empresas': empresas,
+        'tipo_choices': DiaNoLaborable.TIPO_CHOICES,
+
+        'busqueda': busqueda,
+        'tipo_actual': tipo,
+        'empresa_id': empresa_id,
+        'estado_actual': estado,
+
+        'total_dias': total_dias,
+        'total_activos': total_activos,
+        'total_memorandum': total_memorandum,
+        'total_festivos': total_festivos,
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'crear')
+def dia_no_laborable_create(request):
+    if request.method == 'POST':
+        form = DiaNoLaborableForm(request.POST)
+
+        if form.is_valid():
+            dia = form.save()
+            messages.success(request, 'Día no laborable registrado correctamente.')
+            return redirect('recursos_humanos:dia_no_laborable_detail', pk=dia.id)
+    else:
+        form = DiaNoLaborableForm()
+
+    return render(request, 'recursos_humanos/asistencias/dia_no_laborable_form.html', {
+        'form': form,
+        'titulo': 'Nuevo día no laborable',
+        'modo': 'crear',
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def dia_no_laborable_detail(request, pk):
+    dia = get_object_or_404(
+        DiaNoLaborable.objects.select_related('empresa'),
+        pk=pk
+    )
+
+    asistencias_afectadas = AsistenciaDiaria.objects.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+    ).filter(
+        estado='NO_LABORABLE',
+        fecha__gte=dia.fecha_inicio,
+        fecha__lte=dia.fecha_fin,
+    )
+
+    if dia.empresa_id:
+        asistencias_afectadas = asistencias_afectadas.filter(
+            trabajador__empresa_id=dia.empresa_id
+        )
+
+    total_afectadas = asistencias_afectadas.count()
+
+    return render(request, 'recursos_humanos/asistencias/dia_no_laborable_detail.html', {
+        'dia': dia,
+        'asistencias_afectadas': asistencias_afectadas[:50],
+        'total_afectadas': total_afectadas,
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'editar')
+def dia_no_laborable_update(request, pk):
+    dia = get_object_or_404(DiaNoLaborable, pk=pk)
+
+    if request.method == 'POST':
+        form = DiaNoLaborableForm(request.POST, instance=dia)
+
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Día no laborable actualizado correctamente.')
+            return redirect('recursos_humanos:dia_no_laborable_detail', pk=dia.id)
+    else:
+        form = DiaNoLaborableForm(instance=dia)
+
+    return render(request, 'recursos_humanos/asistencias/dia_no_laborable_form.html', {
+        'form': form,
+        'titulo': 'Editar día no laborable',
+        'modo': 'editar',
+        'dia': dia,
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'editar')
+def dia_no_laborable_toggle(request, pk):
+    dia = get_object_or_404(DiaNoLaborable, pk=pk)
+
+    dia.activo = not dia.activo
+    dia.save(update_fields=['activo', 'actualizado_en'])
+
+    if dia.activo:
+        messages.success(request, 'Día no laborable activado correctamente.')
+    else:
+        messages.warning(request, 'Día no laborable desactivado correctamente.')
+
+    return redirect('recursos_humanos:dias_no_laborables')

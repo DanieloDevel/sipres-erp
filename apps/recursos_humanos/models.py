@@ -5,6 +5,7 @@ from django.conf import settings
 from apps.direccion.models import Empresa
 
 
+
 class Area(models.Model):
     nombre = models.CharField(max_length=120, unique=True)
     descripcion = models.TextField(blank=True, null=True)
@@ -940,6 +941,7 @@ class AsistenciaDiaria(models.Model):
         ('FALTA', 'Falta'),
         ('VACACIONES', 'Vacaciones'),
         ('INCAPACIDAD', 'Incapacidad'),
+        ('NO_LABORABLE', 'No laborable'),
         ('DUPLICADO', 'Duplicado'),
         ('ERROR', 'Error'),
     ]
@@ -994,3 +996,63 @@ class AsistenciaDiaria(models.Model):
     def __str__(self):
         trabajador = self.trabajador.nombre_completo if self.trabajador else self.nombre_biometrico
         return f'{trabajador} - {self.fecha} - {self.get_estado_display()}'
+    
+class DiaNoLaborable(models.Model):
+    TIPO_CHOICES = [
+        ('FESTIVO_OFICIAL', 'Festivo oficial'),
+        ('MEMORANDUM_INTERNO', 'Memorándum interno'),
+        ('NO_LABORABLE_EMPRESA', 'No laborable de empresa'),
+        ('SUSPENSION_GENERAL', 'Suspensión general'),
+    ]
+
+    nombre = models.CharField(max_length=150)
+    tipo = models.CharField(max_length=30, choices=TIPO_CHOICES)
+    fecha_inicio = models.DateField()
+    fecha_fin = models.DateField()
+
+    empresa = models.ForeignKey(
+        Empresa,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='dias_no_laborables'
+    )
+
+    referencia = models.CharField(
+        max_length=150,
+        blank=True,
+        null=True,
+        help_text='Ejemplo: Memorándum RH-004-2026'
+    )
+
+    observaciones = models.TextField(blank=True, null=True)
+    activo = models.BooleanField(default=True)
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Día no laborable'
+        verbose_name_plural = 'Días no laborables'
+        ordering = ['-fecha_inicio', 'nombre']
+        indexes = [
+            models.Index(fields=['fecha_inicio', 'fecha_fin']),
+            models.Index(fields=['tipo']),
+            models.Index(fields=['activo']),
+        ]
+
+    def __str__(self):
+        if self.fecha_inicio == self.fecha_fin:
+            periodo = self.fecha_inicio.strftime('%d/%m/%Y')
+        else:
+            periodo = f'{self.fecha_inicio.strftime("%d/%m/%Y")} - {self.fecha_fin.strftime("%d/%m/%Y")}'
+
+        empresa = self.empresa.nombre_comercial if self.empresa else 'Todas'
+        return f'{self.nombre} ({periodo}) - {empresa}'
+
+    @property
+    def periodo_texto(self):
+        if self.fecha_inicio == self.fecha_fin:
+            return self.fecha_inicio.strftime('%d/%m/%Y')
+
+        return f'{self.fecha_inicio.strftime("%d/%m/%Y")} - {self.fecha_fin.strftime("%d/%m/%Y")}'

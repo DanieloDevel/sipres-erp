@@ -1,0 +1,224 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Días no laborables | RH{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-calendar-x"></i>
+                Días no laborables
+            </h2>
+            <p>Festivos oficiales, memorándums internos y suspensiones que no deben generar faltas.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:dia_no_laborable_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Nuevo día
+        </a>
+    </div>
+
+    <div class="rh-dashboard-grid">
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-calendar3"></i>
+            <div>
+                <span>Total registrados</span>
+                <strong>{{ total_dias }}</strong>
+                <small>Días o periodos configurados</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-check-circle"></i>
+            <div>
+                <span>Activos</span>
+                <strong>{{ total_activos }}</strong>
+                <small>Aplican al generar faltas</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-file-earmark-text"></i>
+            <div>
+                <span>Memorándum</span>
+                <strong>{{ total_memorandum }}</strong>
+                <small>Días concedidos internamente</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-flag"></i>
+            <div>
+                <span>Festivos oficiales</span>
+                <strong>{{ total_festivos }}</strong>
+                <small>Días marcados como ley</small>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="rh-card mt-3">
+        <form method="get" class="row g-3">
+
+            <input type="hidden" name="embed" value="1">
+
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Buscar</label>
+                <input
+                    type="text"
+                    name="q"
+                    value="{{ busqueda }}"
+                    class="form-control"
+                    placeholder="Nombre, memorándum u observaciones"
+                >
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Tipo</label>
+                <select name="tipo" class="form-select">
+                    <option value="">Todos</option>
+                    {% for valor, etiqueta in tipo_choices %}
+                        <option value="{{ valor }}" {% if tipo_actual == valor %}selected{% endif %}>
+                            {{ etiqueta }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Empresa</label>
+                <select name="empresa" class="form-select">
+                    <option value="">Todas las opciones</option>
+                    <option value="TODAS" {% if empresa_id == 'TODAS' %}selected{% endif %}>Aplica a todas</option>
+                    {% for empresa in empresas %}
+                        <option value="{{ empresa.id }}" {% if empresa_id == empresa.id|stringformat:"s" %}selected{% endif %}>
+                            {{ empresa.nombre_comercial }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label fw-semibold">Estado</label>
+                <select name="estado" class="form-select">
+                    <option value="">Todos</option>
+                    <option value="ACTIVO" {% if estado_actual == 'ACTIVO' %}selected{% endif %}>Activo</option>
+                    <option value="INACTIVO" {% if estado_actual == 'INACTIVO' %}selected{% endif %}>Inactivo</option>
+                </select>
+            </div>
+
+            <div class="col-md-12 d-flex justify-content-end gap-2">
+                <a href="{% url 'recursos_humanos:dias_no_laborables' %}?embed=1" class="rh-btn-light">
+                    <i class="bi bi-x-circle"></i>
+                    Limpiar
+                </a>
+
+                <button type="submit" class="rh-btn-primary">
+                    <i class="bi bi-funnel"></i>
+                    Filtrar
+                </button>
+            </div>
+
+        </form>
+    </div>
+
+    <div class="rh-card mt-3">
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Periodo</th>
+                        <th>Nombre</th>
+                        <th>Tipo</th>
+                        <th>Empresa</th>
+                        <th>Referencia</th>
+                        <th>Estado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for dia in dias %}
+                    <tr>
+                        <td>
+                            <strong>{{ dia.periodo_texto }}</strong>
+                        </td>
+
+                        <td>
+                            <strong>{{ dia.nombre }}</strong>
+                            {% if dia.observaciones %}
+                                <small>{{ dia.observaciones|truncatechars:90 }}</small>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <span class="rh-badge muted">{{ dia.get_tipo_display }}</span>
+                        </td>
+
+                        <td>
+                            {% if dia.empresa %}
+                                {{ dia.empresa.nombre_comercial }}
+                            {% else %}
+                                <span class="rh-badge success">Todas</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if dia.referencia %}
+                                {{ dia.referencia }}
+                            {% else %}
+                                <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if dia.activo %}
+                                <span class="rh-badge success">Activo</span>
+                            {% else %}
+                                <span class="rh-badge danger">Inactivo</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'recursos_humanos:dia_no_laborable_detail' dia.id %}?embed=1" title="Ver">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                <a href="{% url 'recursos_humanos:dia_no_laborable_update' dia.id %}?embed=1" title="Editar">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+
+                                <a href="{% url 'recursos_humanos:dia_no_laborable_toggle' dia.id %}?embed=1" title="Activar / desactivar">
+                                    <i class="bi bi-power"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7">
+                            <div class="rh-empty">
+                                <i class="bi bi-calendar-x"></i>
+                                <h4>Sin días no laborables</h4>
+                                <p>Aún no se han registrado festivos, memorándums o suspensiones.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

@@ -1,0 +1,132 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | RH{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-calendar-plus"></i>
+                {{ titulo }}
+            </h2>
+            <p>Configura fechas que no deben generar faltas en asistencia.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:dias_no_laborables' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-card mt-3">
+
+        <form method="post" class="row g-3">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="col-md-12">
+                    <div class="alert alert-danger">
+                        {{ form.non_field_errors }}
+                    </div>
+                </div>
+            {% endif %}
+
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">{{ form.nombre.label }}</label>
+                {{ form.nombre }}
+                {% for error in form.nombre.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">{{ form.tipo.label }}</label>
+                {{ form.tipo }}
+                {% for error in form.tipo.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">{{ form.fecha_inicio.label }}</label>
+                {{ form.fecha_inicio }}
+                {% for error in form.fecha_inicio.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">{{ form.fecha_fin.label }}</label>
+                {{ form.fecha_fin }}
+                {% for error in form.fecha_fin.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">{{ form.empresa.label }}</label>
+                {{ form.empresa }}
+                <small class="text-muted d-block mt-1">
+                    Si lo dejas en “Todas las empresas”, aplica para GDS y OSFRA.
+                </small>
+                {% for error in form.empresa.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">{{ form.referencia.label }}</label>
+                {{ form.referencia }}
+                {% for error in form.referencia.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+
+            <div class="col-md-12">
+                <label class="form-label fw-semibold">{{ form.observaciones.label }}</label>
+                {{ form.observaciones }}
+                {% for error in form.observaciones.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+
+            <div class="col-md-12">
+                <div class="form-check">
+                    {{ form.activo }}
+                    <label class="form-check-label fw-semibold" for="{{ form.activo.id_for_label }}">
+                        {{ form.activo.label }}
+                    </label>
+                </div>
+            </div>
+
+            <div class="col-md-12">
+                <div class="alert alert-info mb-0">
+                    <strong>Nota:</strong>
+                    si registras un día no laborable después de haber importado asistencias,
+                    deberás reprocesar la importación correspondiente para actualizar faltas.
+                </div>
+            </div>
+
+            <div class="col-md-12 d-flex justify-content-end gap-2">
+                <a href="{% url 'recursos_humanos:dias_no_laborables' %}?embed=1" class="rh-btn-light">
+                    Cancelar
+                </a>
+
+                <button type="submit" class="rh-btn-primary">
+                    <i class="bi bi-save"></i>
+                    Guardar
+                </button>
+            </div>
+        </form>
+
+    </div>
+
+</section>
+
+{% endblock %}

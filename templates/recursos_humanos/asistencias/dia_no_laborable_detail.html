@@ -1,0 +1,185 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Día no laborable | RH{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-calendar-x"></i>
+                {{ dia.nombre }}
+            </h2>
+            <p>{{ dia.periodo_texto }}</p>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'recursos_humanos:dia_no_laborable_update' dia.id %}?embed=1" class="rh-btn-primary">
+                <i class="bi bi-pencil-square"></i>
+                Editar
+            </a>
+
+            <a href="{% url 'recursos_humanos:dias_no_laborables' %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-dashboard-grid">
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-calendar-event"></i>
+            <div>
+                <span>Periodo</span>
+                <strong>{{ dia.periodo_texto }}</strong>
+                <small>Rango configurado</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-building"></i>
+            <div>
+                <span>Empresa</span>
+                <strong>
+                    {% if dia.empresa %}
+                        {{ dia.empresa.nombre_comercial }}
+                    {% else %}
+                        Todas
+                    {% endif %}
+                </strong>
+                <small>Alcance del día no laborable</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-tag"></i>
+            <div>
+                <span>Tipo</span>
+                <strong>{{ dia.get_tipo_display }}</strong>
+                <small>Clasificación</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-people"></i>
+            <div>
+                <span>Asistencias afectadas</span>
+                <strong>{{ total_afectadas }}</strong>
+                <small>Registros NO_LABORABLE generados</small>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="rh-card mt-3">
+        <h4 class="mb-3">Información general</h4>
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <strong>Referencia / memorándum</strong>
+                <p class="mb-0">
+                    {% if dia.referencia %}
+                        {{ dia.referencia }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </p>
+            </div>
+
+            <div class="col-md-6">
+                <strong>Estado</strong>
+                <p class="mb-0">
+                    {% if dia.activo %}
+                        <span class="rh-badge success">Activo</span>
+                    {% else %}
+                        <span class="rh-badge danger">Inactivo</span>
+                    {% endif %}
+                </p>
+            </div>
+
+            <div class="col-md-12">
+                <strong>Observaciones</strong>
+                <p class="mb-0">
+                    {% if dia.observaciones %}
+                        {{ dia.observaciones }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-card mt-3">
+        <h4 class="mb-3">Registros de asistencia afectados</h4>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Trabajador</th>
+                        <th>Empresa</th>
+                        <th>Área</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for asistencia in asistencias_afectadas %}
+                    <tr>
+                        <td>{{ asistencia.fecha|date:"d/m/Y" }}</td>
+                        <td>
+                            <strong>{{ asistencia.trabajador.nombre_completo }}</strong>
+                            <small>ID biométrico: {{ asistencia.id_biometrico }}</small>
+                        </td>
+                        <td>
+                            {% if asistencia.trabajador.empresa %}
+                                {{ asistencia.trabajador.empresa.nombre_comercial }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if asistencia.trabajador.area %}
+                                {{ asistencia.trabajador.area.nombre }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="rh-badge muted">{{ asistencia.get_estado_display }}</span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5">
+                            <div class="rh-empty">
+                                <i class="bi bi-info-circle"></i>
+                                <h4>Sin asistencias afectadas</h4>
+                                <p>Aún no hay registros generados con estado NO_LABORABLE para este periodo.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+        {% if total_afectadas > 50 %}
+            <small class="text-muted d-block mt-2">
+                Mostrando solo los primeros 50 registros.
+            </small>
+        {% endif %}
+    </div>
+
+</section>
+
+{% endblock %}

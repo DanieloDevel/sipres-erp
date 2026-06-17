@@ -66,4 +66,9 @@ urlpatterns = [
     path('asistencias/importaciones/<int:pk>/reprocesar/', views.asistencias_reprocesar_importacion, name='asistencias_reprocesar_importacion'),
     path('asistencias/importaciones/<int:pk>/generar-faltas/', views.asistencias_generar_faltas_importacion, name='asistencias_generar_faltas_importacion'),
     path('asistencias/diarias/', views.asistencias_diarias, name='asistencias_diarias'),
+    path('asistencias/dias-no-laborables/', views.dias_no_laborables, name='dias_no_laborables'),
+    path('asistencias/dias-no-laborables/nuevo/', views.dia_no_laborable_create, name='dia_no_laborable_create'),
+    path('asistencias/dias-no-laborables/<int:pk>/', views.dia_no_laborable_detail, name='dia_no_laborable_detail'),
+    path('asistencias/dias-no-laborables/<int:pk>/editar/', views.dia_no_laborable_update, name='dia_no_laborable_update'),
+    path('asistencias/dias-no-laborables/<int:pk>/toggle/', views.dia_no_laborable_toggle, name='dia_no_laborable_toggle'),
 ]

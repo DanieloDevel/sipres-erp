@@ -16,6 +16,7 @@ from .models import (
 )
 from apps.direccion.models import Empresa
 from .models import ImportacionAsistencia
+from .models import DiaNoLaborable
 
 class TrabajadorForm(forms.ModelForm):
     class Meta:
@@ -747,3 +748,78 @@ class ImportacionAsistenciaForm(forms.ModelForm):
                 raise forms.ValidationError('Solo se permiten archivos Excel .xlsx o .xls.')
 
         return archivo
+
+class DiaNoLaborableForm(forms.ModelForm):
+    class Meta:
+        model = DiaNoLaborable
+        fields = [
+            'nombre',
+            'tipo',
+            'fecha_inicio',
+            'fecha_fin',
+            'empresa',
+            'referencia',
+            'observaciones',
+            'activo',
+        ]
+
+        widgets = {
+            'nombre': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Ejemplo: Semana Santa 2026'
+            }),
+            'tipo': forms.Select(attrs={
+                'class': 'form-select'
+            }),
+            'fecha_inicio': forms.DateInput(attrs={
+                'class': 'form-control',
+                'type': 'date'
+            }),
+            'fecha_fin': forms.DateInput(attrs={
+                'class': 'form-control',
+                'type': 'date'
+            }),
+            'empresa': forms.Select(attrs={
+                'class': 'form-select'
+            }),
+            'referencia': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Ejemplo: Memorándum RH-004-2026'
+            }),
+            'observaciones': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 3,
+                'placeholder': 'Notas adicionales del día no laborable'
+            }),
+            'activo': forms.CheckboxInput(attrs={
+                'class': 'form-check-input'
+            }),
+        }
+
+        labels = {
+            'nombre': 'Nombre',
+            'tipo': 'Tipo',
+            'fecha_inicio': 'Fecha inicio',
+            'fecha_fin': 'Fecha fin',
+            'empresa': 'Empresa',
+            'referencia': 'Referencia / memorándum',
+            'observaciones': 'Observaciones',
+            'activo': 'Activo',
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.fields['empresa'].required = False
+        self.fields['empresa'].empty_label = 'Todas las empresas'
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        fecha_inicio = cleaned_data.get('fecha_inicio')
+        fecha_fin = cleaned_data.get('fecha_fin')
+
+        if fecha_inicio and fecha_fin and fecha_fin < fecha_inicio:
+            raise forms.ValidationError('La fecha fin no puede ser menor que la fecha inicio.')
+
+        return cleaned_data
