@@ -1617,19 +1617,17 @@ def trabajador_en_vacaciones(trabajador, fecha):
 
     return existe_registro_en_rango(queryset, fecha)
 
-
 def trabajador_con_incapacidad(trabajador, fecha):
-    """
-    Usa el related_name detectado en tu modelo:
-    trabajador.incapacidades
-    """
-    if not hasattr(trabajador, 'incapacidades'):
-        return False
+    if not trabajador or not fecha:
+        return None
 
-    queryset = trabajador.incapacidades.all()
-    queryset = filtrar_por_estado_aprobado(queryset)
-
-    return existe_registro_en_rango(queryset, fecha)
+    return IncapacidadTrabajador.objects.filter(
+        trabajador=trabajador,
+        fecha_inicio__lte=fecha,
+        fecha_fin__gte=fecha,
+    ).exclude(
+        estado=IncapacidadTrabajador.Estado.CANCELADA
+    ).first()
 
 
 def rango_fechas(fecha_inicio, fecha_fin):
@@ -1698,15 +1696,17 @@ def generar_faltas_para_importacion(importacion):
                 observaciones = 'El trabajador cuenta con vacaciones registradas para esta fecha.'
                 vacaciones_generadas += 1
 
-            elif trabajador_con_incapacidad(trabajador, fecha):
-                estado = 'INCAPACIDAD'
-                observaciones = 'El trabajador cuenta con incapacidad registrada para esta fecha.'
-                incapacidades_generadas += 1
-
             else:
-                estado = 'FALTA'
-                observaciones = 'No se encontró registro biométrico para un día laborable.'
-                faltas_generadas += 1
+                incapacidad = trabajador_con_incapacidad(trabajador, fecha)
+
+                if incapacidad:
+                    estado = 'INCAPACIDAD'
+                    observaciones = f'El trabajador cuenta con incapacidad registrada del {incapacidad.fecha_inicio} al {incapacidad.fecha_fin}.'
+                    incapacidades_generadas += 1
+                else:
+                    estado = 'FALTA'
+                    observaciones = 'No se encontró registro biométrico para un día laborable.'
+                    faltas_generadas += 1
 
             AsistenciaDiaria.objects.create(
                 importacion=importacion,
@@ -2086,6 +2086,14 @@ def obtener_hora_salida_detalle(detalle):
 def clasificar_asistencia_por_horario(trabajador, fecha, checadas):
     if not trabajador:
         return 'SIN_TRABAJADOR', 'No se encontró trabajador activo con el ID biométrico.'
+    
+    incapacidad = trabajador_con_incapacidad(trabajador, fecha)
+
+    if incapacidad:
+        return {
+            'estado': 'INCAPACIDAD',
+            'observaciones': f'El trabajador cuenta con incapacidad registrada del {incapacidad.fecha_inicio} al {incapacidad.fecha_fin}.',
+        }
 
     if not trabajador.horario_laboral_id:
         return 'SIN_HORARIO', 'El trabajador no tiene horario laboral asignado.'
