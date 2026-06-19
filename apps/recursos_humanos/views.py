@@ -1930,48 +1930,108 @@ def obtener_numero_dia_semana(fecha):
     domingo = 6
     """
     return fecha.weekday()
+def normalizar_valor_dia_semana(valor, usa_base_uno=True):
+    if valor is None:
+        return None
+
+    texto = str(valor).strip().upper()
+
+    equivalencias = {
+        'LUNES': 0,
+        'LUN': 0,
+        'MONDAY': 0,
+        'MON': 0,
+
+        'MARTES': 1,
+        'MAR': 1,
+        'TUESDAY': 1,
+        'TUE': 1,
+
+        'MIERCOLES': 2,
+        'MIÉRCOLES': 2,
+        'MIE': 2,
+        'MIÉ': 2,
+        'WEDNESDAY': 2,
+        'WED': 2,
+
+        'JUEVES': 3,
+        'JUE': 3,
+        'THURSDAY': 3,
+        'THU': 3,
+
+        'VIERNES': 4,
+        'VIE': 4,
+        'FRIDAY': 4,
+        'FRI': 4,
+
+        'SABADO': 5,
+        'SÁBADO': 5,
+        'SAB': 5,
+        'SÁB': 5,
+        'SATURDAY': 5,
+        'SAT': 5,
+
+        'DOMINGO': 6,
+        'DOM': 6,
+        'SUNDAY': 6,
+        'SUN': 6,
+    }
+
+    if texto in equivalencias:
+        return equivalencias[texto]
+
+    try:
+        numero = int(texto)
+    except ValueError:
+        return None
+
+    # Si la base de datos guarda Lunes=1 ... Domingo=7
+    if usa_base_uno:
+        if 1 <= numero <= 7:
+            return numero - 1
+
+    # Si la base de datos guarda Lunes=0 ... Domingo=6
+    if 0 <= numero <= 6:
+        return numero
+
+    return None
 
 
 def obtener_detalle_horario_trabajador(trabajador, fecha):
     if not trabajador or not trabajador.horario_laboral_id or not fecha:
         return None
 
-    numero_dia = obtener_numero_dia_semana(fecha)
+    dia_objetivo = fecha.weekday()  # lunes=0, martes=1, ..., sábado=5, domingo=6
 
-    posibles_valores_dia = [
-        numero_dia,
-        numero_dia + 1,
-        str(numero_dia),
-        str(numero_dia + 1),
-    ]
-
-    nombres_dia = {
-        0: ['LUNES', 'Lunes', 'lunes'],
-        1: ['MARTES', 'Martes', 'martes'],
-        2: ['MIERCOLES', 'Miércoles', 'miércoles', 'MIÉRCOLES'],
-        3: ['JUEVES', 'Jueves', 'jueves'],
-        4: ['VIERNES', 'Viernes', 'viernes'],
-        5: ['SABADO', 'Sábado', 'sábado', 'SÁBADO'],
-        6: ['DOMINGO', 'Domingo', 'domingo'],
-    }
-
-    posibles_valores_dia.extend(nombres_dia.get(numero_dia, []))
-
-    detalles = DetalleHorarioLaboral.objects.filter(
-        horario=trabajador.horario_laboral
+    detalles = list(
+        DetalleHorarioLaboral.objects.filter(
+            horario=trabajador.horario_laboral
+        ).order_by('dia_semana')
     )
 
+    if not detalles:
+        return None
+
+    valores_numericos = []
+
     for detalle in detalles:
-        valor_dia = None
+        valor_dia = getattr(detalle, 'dia_semana', None)
 
-        if hasattr(detalle, 'dia_semana'):
-            valor_dia = detalle.dia_semana
-        elif hasattr(detalle, 'dia'):
-            valor_dia = detalle.dia
-        elif hasattr(detalle, 'numero_dia'):
-            valor_dia = detalle.numero_dia
+        try:
+            valores_numericos.append(int(valor_dia))
+        except (TypeError, ValueError):
+            pass
 
-        if valor_dia in posibles_valores_dia or str(valor_dia) in [str(v) for v in posibles_valores_dia]:
+    # Si no existe ningún 0, asumimos que la BD trabaja con Lunes=1 ... Domingo=7
+    usa_base_uno = True
+    if 0 in valores_numericos:
+        usa_base_uno = False
+
+    for detalle in detalles:
+        valor_dia = getattr(detalle, 'dia_semana', None)
+        dia_detalle = normalizar_valor_dia_semana(valor_dia, usa_base_uno=usa_base_uno)
+
+        if dia_detalle == dia_objetivo:
             return detalle
 
     return None
