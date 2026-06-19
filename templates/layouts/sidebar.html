@@ -40,6 +40,17 @@
                     <span>Dashboard Ejecutivo</span>
                 </a>
 
+                <a href="{% url 'direccion:asistencias_diarias' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="direccion-asistencias-diarias"
+                data-tab-title="Dirección - Asistencias"
+                data-tab-icon="bi-calendar-week"
+                data-tab-url="{% url 'direccion:asistencias_diarias' %}?embed=1">
+                    <i class="bi bi-calendar-week"></i>
+                    <span>Consulta de asistencias</span>
+                </a>
+
                 <a href="{% url 'direccion:autorizaciones' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
