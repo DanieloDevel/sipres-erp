@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="{% static 'css/base/workspace.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/dashboard.css' %}">
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
+    <link rel="stylesheet" href="{% static 'css/base/loader.css' %}">
 </head>
 
 <body>
@@ -67,6 +68,16 @@
     <script src="{% static 'js/base/workspace-tabs.js' %}"></script>
 
     {% block extra_js %}{% endblock %}
+
+    <div id="sipresGlobalLoader" class="sipres-loader-overlay d-none">
+        <div class="sipres-loader-card">
+            <img src="{% static 'img/loading_sipres.gif' %}" alt="Cargando" class="sipres-loader-gif">
+
+            <h5 id="sipresLoaderTitle">Procesando...</h5>
+            <p id="sipresLoaderText">Espere un momento por favor.</p>
+        </div>
+    </div>
+    <script src="{% static 'js/base/loader.js' %}"></script>
 </body>
 
 </html>

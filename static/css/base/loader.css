@@ -1,0 +1,44 @@
+.sipres-loader-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(248, 251, 255, 0.72);
+    backdrop-filter: blur(4px);
+}
+
+.sipres-loader-overlay.d-none {
+    display: none !important;
+}
+
+.sipres-loader-card {
+    width: min(90%, 390px);
+    padding: 34px 30px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(219, 231, 255, 0.95);
+    box-shadow: 0 28px 70px rgba(7, 31, 115, 0.17);
+    text-align: center;
+}
+
+.sipres-loader-gif {
+    width: 120px;
+    height: 120px;
+    object-fit: contain;
+    margin-bottom: 18px;
+}
+
+.sipres-loader-card h5 {
+    margin: 0;
+    color: #071f73;
+    font-size: 1.25rem;
+    font-weight: 800;
+}
+
+.sipres-loader-card p {
+    margin: 8px 0 0;
+    color: #667085;
+    font-size: 0.95rem;
+}

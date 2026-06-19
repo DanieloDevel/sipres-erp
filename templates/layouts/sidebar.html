@@ -130,22 +130,29 @@
             </div>
         </div>
         {% endif %}
-        <!-- Almacén -->
-        {% if request.user|puede_ver_modulo:"ALMACEN" %}
+        <!-- Centro de Reportes -->
         <div class="sidebar-group">
-            <button class="sidebar-link sidebar-toggle" type="button" title="Almacén">
-                <i class="bi bi-box-seam"></i>
-                <span>Almacén</span>
-            </button>
-
-            <div class="sidebar-submenu">
-                <a href="#" class="sidebar-sublink">
-                    <i class="bi bi-speedometer2"></i>
-                    <span>Parque Vehicular</span>
-                </a>
-            </div>
+            <a href=""
+            class="sidebar-link"
+            title="Centro de Reportes"
+            target="_blank"
+            rel="noopener noreferrer">
+                <i class="bi bi-clipboard-data"></i>
+                <span>Centro de Reportes</span>
+            </a>
         </div>
-        {% endif %}
+
+        <!-- Parque Vehicular -->
+        <div class="sidebar-group">
+            <a href=""
+            class="sidebar-link"
+            title="Parque Vehicular"
+            target="_blank"
+            rel="noopener noreferrer">
+                <i class="bi bi-truck"></i>
+                <span>Parque Vehicular</span>
+            </a>
+        </div>
 
         <!-- Finanzas -->
         {% if request.user|puede_ver_modulo:"FINANZAS" %}

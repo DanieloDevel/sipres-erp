@@ -12,6 +12,7 @@
 
     <link rel="stylesheet" href="{% static 'css/base/variables.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/embed.css' %}">
+    <link rel="stylesheet" href="{% static 'css/base/loader.css' %}">
 </head>
 
 <body class="embed-body">
@@ -22,6 +23,16 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     {% block extra_js %}{% endblock %}
+
+    <div id="sipresGlobalLoader" class="sipres-loader-overlay d-none">
+        <div class="sipres-loader-card">
+            <img src="{% static 'img/loading_sipres.gif' %}" alt="Cargando" class="sipres-loader-gif">
+
+            <h5 id="sipresLoaderTitle">Procesando...</h5>
+            <p id="sipresLoaderText">Espere un momento por favor.</p>
+        </div>
+    </div>
+    <script src="{% static 'js/base/loader.js' %}"></script>
 
 </body>
 

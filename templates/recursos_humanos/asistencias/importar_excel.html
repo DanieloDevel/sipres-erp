@@ -1,3 +1,4 @@
+<!-- File: /home/danielodev/Proyectos/sipres/templates/recursos_humanos/asistencias/importar_excel.html -->
 {% extends 'base/base_embed.html' %}
 {% load static %}
 
@@ -26,7 +27,12 @@
 
     <div class="rh-card mt-3">
 
-        <form method="post" enctype="multipart/form-data" class="row g-3">
+        <form method="post"
+            enctype="multipart/form-data"
+            class="row g-3"
+            data-loader="true"
+            data-loader-title="Procesando archivo..."
+            data-loader-text="El sistema está leyendo el Excel biométrico y generando asistencias. Esto puede tardar unos segundos.">
             {% csrf_token %}
 
             <div class="col-md-12">
