@@ -1,70 +1,59 @@
+from datetime import date, datetime, time, timedelta
+from io import BytesIO
+
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, get_object_or_404, redirect
+from django.core.exceptions import FieldError
+from django.db import transaction
 from django.db.models import Q
-from django.http import FileResponse, Http404
-from .models import (
-    Trabajador,
-    PlantillaDocumento,
-    ContratoTrabajador,
-    DocumentoTrabajador,
-    ResguardoTrabajador,
-    SolicitudVacaciones,
-    ConstanciaLaboral,
-    IncapacidadTrabajador,
-    HorarioLaboral,
-    DetalleHorarioLaboral,
-)
-from .models import Area
-from .forms import (
-    TrabajadorForm,
-    PlantillaDocumentoForm,
-    ContratoTrabajadorForm,
-    ContratoFirmadoForm,
-    DocumentoTrabajadorForm,
-    ResguardoTrabajadorForm,
-    DetalleResguardoFormSet,
-    ResguardoFirmadoForm,
-    SolicitudVacacionesForm,
-    ConstanciaLaboralForm,
-    ConstanciaLaboralFirmadaForm,
-    HorarioLaboralForm,
-    DetalleHorarioLaboralForm,
-)
-from .services.contratos_service import generar_contrato_docx
-from .services.resguardos_service import generar_resguardo_docx
-from .services.constancias_service import generar_constancia_docx
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, get_object_or_404, redirect
+from django.http import FileResponse, Http404, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+
+from apps.direccion.models import Empresa
 from apps.sistema.decorators import permiso_modulo_required
 
-from .models import IncapacidadTrabajador
-from .forms import IncapacidadTrabajadorForm
-from django.utils import timezone
-
-from datetime import datetime, date, time
-from django.db import transaction
-from django.contrib import messages
-from openpyxl import load_workbook
-
-from .forms import ImportacionAsistenciaForm
-from .models import ImportacionAsistencia, AsistenciaDiaria
-from django.db.models import Q
-from apps.direccion.models import Empresa
-from .models import DetalleHorarioLaboral
-
-from datetime import timedelta
-from django.core.exceptions import FieldError
-from .forms import DiaNoLaborableForm
-from .models import DiaNoLaborable
-from django.db.models import Q
-
-from io import BytesIO
-from django.http import HttpResponse
-from django.utils import timezone
-
-from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
-from openpyxl.utils import get_column_letter
+from .forms import (
+    ConstanciaLaboralFirmadaForm,
+    ConstanciaLaboralForm,
+    ContratoFirmadoForm,
+    ContratoTrabajadorForm,
+    DetalleHorarioLaboralForm,
+    DetalleResguardoFormSet,
+    DiaNoLaborableForm,
+    DocumentoTrabajadorForm,
+    HorarioLaboralForm,
+    ImportacionAsistenciaForm,
+    IncapacidadTrabajadorForm,
+    PlantillaDocumentoForm,
+    ResguardoFirmadoForm,
+    ResguardoTrabajadorForm,
+    SolicitudVacacionesForm,
+    TrabajadorForm,
+)
+from .models import (
+    Area,
+    AsistenciaDiaria,
+    ConstanciaLaboral,
+    ContratoTrabajador,
+    DetalleHorarioLaboral,
+    DiaNoLaborable,
+    DocumentoTrabajador,
+    HorarioLaboral,
+    ImportacionAsistencia,
+    IncapacidadTrabajador,
+    PlantillaDocumento,
+    ResguardoTrabajador,
+    SolicitudVacaciones,
+    Trabajador,
+)
+from .services.constancias_service import generar_constancia_docx
+from .services.contratos_service import generar_contrato_docx
+from .services.resguardos_service import generar_resguardo_docx
 
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {

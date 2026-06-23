@@ -1,23 +1,23 @@
 from django.contrib import admin
+
 from .models import (
     Area,
-    Puesto,
-    Trabajador,
-    PlantillaDocumento,
-    ContratoTrabajador,
-    DocumentoTrabajador,
-    SolicitudVacaciones,
-    ResguardoTrabajador,
-    DetalleResguardoTrabajador,
+    AsistenciaDiaria,
     ConstanciaLaboral,
-    IncapacidadTrabajador,
-    HorarioLaboral,
+    ContratoTrabajador,
     DetalleHorarioLaboral,
+    DetalleResguardoTrabajador,
+    DiaNoLaborable,
+    DocumentoTrabajador,
+    HorarioLaboral,
+    ImportacionAsistencia,
+    IncapacidadTrabajador,
+    PlantillaDocumento,
+    Puesto,
+    ResguardoTrabajador,
+    SolicitudVacaciones,
+    Trabajador,
 )
-from .models import Area, Puesto, Trabajador, PlantillaDocumento, ContratoTrabajador, DocumentoTrabajador, ResguardoTrabajador, DetalleResguardoTrabajador
-from .models import ImportacionAsistencia, AsistenciaDiaria
-from .models import DiaNoLaborable
-
 @admin.register(Area)
 class AreaAdmin(admin.ModelAdmin):
     list_display = ('nombre', 'activa', 'creado_en')

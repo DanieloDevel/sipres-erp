@@ -1,4 +1,5 @@
 document.addEventListener("DOMContentLoaded", () => {
+    const sidebar = document.querySelector(".app-sidebar");
     const groups = document.querySelectorAll(".sidebar-group");
     const sidebarLinks = document.querySelectorAll(".sidebar-link");
 
@@ -12,6 +13,99 @@ document.addEventListener("DOMContentLoaded", () => {
         sidebarLinks.forEach((link) => {
             link.classList.remove("active");
         });
+
+        document.querySelectorAll(".sidebar-toggle").forEach((toggle) => {
+            toggle.classList.remove("active");
+        });
+    }
+
+    function normalizarTexto(texto) {
+        return (texto || "")
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .trim();
+    }
+
+    function activarModuloSidebarPorNombre(nombreModulo) {
+        const moduloBuscado = normalizarTexto(nombreModulo);
+
+        clearSidebarActive();
+
+        document.querySelectorAll(".sidebar-link, .sidebar-toggle").forEach((item) => {
+            const texto = normalizarTexto(item.textContent);
+
+            if (texto === moduloBuscado) {
+                item.classList.add("active");
+            }
+        });
+    }
+
+    function detectarModuloDesdeTitulo(titulo) {
+        const texto = normalizarTexto(titulo);
+
+        if (texto.startsWith("direccion")) {
+            return "Dirección";
+        }
+
+        if (
+            texto.startsWith("rh") ||
+            texto.startsWith("rrhh") ||
+            texto.includes("asistencia diaria") ||
+            texto.includes("incapacidades") ||
+            texto.includes("vacaciones") ||
+            texto.includes("constancias") ||
+            texto.includes("horarios") ||
+            texto.includes("expedientes")
+        ) {
+            return "RRHH";
+        }
+
+        if (texto.startsWith("ventas")) {
+            return "Ventas";
+        }
+
+        if (texto.startsWith("proyectos")) {
+            return "Proyectos";
+        }
+
+        if (texto.startsWith("almacen")) {
+            return "Almacén";
+        }
+
+        if (texto.startsWith("finanzas")) {
+            return "Finanzas";
+        }
+
+        if (texto.startsWith("mesa")) {
+            return "Mesa";
+        }
+
+        if (texto.startsWith("sistema")) {
+            return "Sistema";
+        }
+
+        if (texto.startsWith("mi espacio")) {
+            return "Mi espacio";
+        }
+
+        return null;
+    }
+
+    function sincronizarSidebarConPestanaActiva() {
+        const pestanaActiva =
+            document.querySelector(".workspace-tab.active") ||
+            document.querySelector(".workspace-tabs .active") ||
+            document.querySelector("[data-tab-id].active");
+
+        if (!pestanaActiva) return;
+
+        const tituloPestana = pestanaActiva.textContent || "";
+        const modulo = detectarModuloDesdeTitulo(tituloPestana);
+
+        if (modulo) {
+            activarModuloSidebarPorNombre(modulo);
+        }
     }
 
     function positionSubmenu(toggle, submenu) {
@@ -36,6 +130,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!toggle || !submenu) return;
 
         toggle.addEventListener("click", (event) => {
+            event.preventDefault();
             event.stopPropagation();
 
             const isOpen = group.classList.contains("open");
@@ -75,15 +170,124 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    document.addEventListener("click", () => {
-        closeAllMenus();
+    /*
+     * Cerrar al dar clic fuera del sidebar.
+     */
+    document.addEventListener("click", (event) => {
+        if (!sidebar) {
+            closeAllMenus();
+            return;
+        }
+
+        const clickDentroSidebar = sidebar.contains(event.target);
+
+        if (!clickDentroSidebar) {
+            closeAllMenus();
+        }
     });
 
+    /*
+     * Cerrar al presionar Escape.
+     */
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            closeAllMenus();
+        }
+    });
+
+    /*
+     * Cerrar si se cambia tamaño, scroll o se toca una pestaña.
+     */
     window.addEventListener("resize", () => {
         closeAllMenus();
     });
 
-    document.querySelector(".app-sidebar")?.addEventListener("scroll", () => {
+    sidebar?.addEventListener("scroll", () => {
         closeAllMenus();
     });
+
+    document.querySelectorAll(".workspace-tab, .workspace-tabs, .workspace-panel, .app-main, .main-content").forEach((element) => {
+        element.addEventListener("click", () => {
+            closeAllMenus();
+        });
+    });
+
+    /*
+     * Cerrar submenús cuando el usuario interactúa con los iframes
+     * de las pestañas.
+     */
+    function bindIframeCloseEvents() {
+        document.querySelectorAll("iframe").forEach((iframe) => {
+            if (iframe.dataset.sidebarCloseBound === "true") return;
+
+            iframe.dataset.sidebarCloseBound = "true";
+
+            iframe.addEventListener("mouseenter", () => {
+                closeAllMenus();
+            });
+
+            iframe.addEventListener("focus", () => {
+                closeAllMenus();
+            });
+
+            iframe.addEventListener("load", () => {
+                closeAllMenus();
+            });
+        });
+    }
+
+    bindIframeCloseEvents();
+
+    const iframeObserver = new MutationObserver(() => {
+        bindIframeCloseEvents();
+    });
+
+    iframeObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+    });
+
+    /*
+ * Sincronizar sidebar cuando el usuario cambia de pestaña.
+ */
+    document.addEventListener("click", (event) => {
+        const tab = event.target.closest(".workspace-tab, .workspace-tabs button, [data-tab-id]");
+
+        if (!tab) return;
+
+        setTimeout(() => {
+            sincronizarSidebarConPestanaActiva();
+        }, 50);
+    });
+
+    /*
+     * Sincronizar también cuando se crean nuevas pestañas dinámicamente.
+     */
+    const tabsObserver = new MutationObserver(() => {
+        setTimeout(() => {
+            sincronizarSidebarConPestanaActiva();
+        }, 50);
+    });
+
+    const tabsContainer =
+        document.querySelector(".workspace-tabs") ||
+        document.querySelector(".tabs-container") ||
+        document.querySelector("[data-workspace-tabs]");
+
+    if (tabsContainer) {
+        tabsObserver.observe(tabsContainer, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["class"],
+        });
+    }
+
+    /*
+     * Sincronizar al cargar la página.
+     */
+    setTimeout(() => {
+        sincronizarSidebarConPestanaActiva();
+    }, 100);
 });
+

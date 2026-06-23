@@ -1,25 +1,29 @@
+from io import BytesIO
+
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.shortcuts import render, get_object_or_404, redirect
+from django.db.models import Q
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from apps.recursos_humanos.models import SolicitudVacaciones
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
-
-from django.shortcuts import render, get_object_or_404, redirect
-from django.contrib.auth.decorators import login_required
-
+from apps.recursos_humanos.models import (
+    Area,
+    AsistenciaDiaria,
+    SolicitudVacaciones,
+    Trabajador,
+)
+from apps.recursos_humanos.views import (
+    obtener_accion_sugerida_asistencia,
+    obtener_asistencias_filtradas,
+    obtener_nombre_dia,
+)
 from apps.sistema.decorators import permiso_modulo_required
 
-from .models import Empresa
 from .forms import EmpresaForm
-
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render
-from django.db.models import Q
-
-from apps.sistema.decorators import permiso_modulo_required
-from apps.recursos_humanos.models import AsistenciaDiaria, Trabajador, Area
-from apps.direccion.models import Empresa
+from .models import Empresa
 
 def es_usuario_direccion(user):
     """

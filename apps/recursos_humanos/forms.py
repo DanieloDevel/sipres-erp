@@ -1,23 +1,23 @@
 from django import forms
 from django.forms import inlineformset_factory
-from .models import Trabajador, PlantillaDocumento, ContratoTrabajador, DocumentoTrabajador, ResguardoTrabajador, DetalleResguardoTrabajador
+
+from apps.direccion.models import Empresa
+
 from .models import (
-    Trabajador,
-    PlantillaDocumento,
+    ConstanciaLaboral,
     ContratoTrabajador,
+    DetalleHorarioLaboral,
+    DetalleResguardoTrabajador,
+    DiaNoLaborable,
     DocumentoTrabajador,
+    HorarioLaboral,
+    ImportacionAsistencia,
+    IncapacidadTrabajador,
+    PlantillaDocumento,
     ResguardoTrabajador,
     SolicitudVacaciones,
-    DetalleResguardoTrabajador,
-    ConstanciaLaboral,
-    IncapacidadTrabajador,
-    HorarioLaboral,
-    DetalleHorarioLaboral,
+    Trabajador,
 )
-from apps.direccion.models import Empresa
-from .models import ImportacionAsistencia
-from .models import DiaNoLaborable
-
 class TrabajadorForm(forms.ModelForm):
     class Meta:
         model = Trabajador
