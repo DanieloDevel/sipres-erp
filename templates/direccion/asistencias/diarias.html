@@ -16,6 +16,12 @@
             </h2>
             <p>Vista de solo lectura para supervisión de asistencias diarias.</p>
         </div>
+
+        <a href="{% url 'direccion:asistencias_exportar_excel' %}?{{ request.GET.urlencode }}"
+        class="rh-btn-primary">
+            <i class="bi bi-file-earmark-excel"></i>
+            Exportar Excel
+        </a>
     </div>
 
     <div class="rh-dashboard-grid">
