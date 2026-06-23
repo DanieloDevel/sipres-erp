@@ -35,7 +35,13 @@
             </button>
 
             <div class="sidebar-submenu">
-                <a href="#" class="sidebar-sublink">
+                <a href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="direccion-dashboard-ejecutivo"
+                data-tab-title="Dirección - Dashboard"
+                data-tab-icon="bi-speedometer2"
+                data-tab-url="{% url 'direccion:dashboard_ejecutivo' %}?embed=1">
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard Ejecutivo</span>
                 </a>

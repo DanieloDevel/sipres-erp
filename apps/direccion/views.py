@@ -1,7 +1,7 @@
 from io import BytesIO
 
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -12,8 +12,10 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from apps.recursos_humanos.models import (
     Area,
     AsistenciaDiaria,
+    IncapacidadTrabajador,
     SolicitudVacaciones,
     Trabajador,
+    ImportacionAsistencia,
 )
 from apps.recursos_humanos.views import (
     obtener_accion_sugerida_asistencia,
@@ -24,6 +26,8 @@ from apps.sistema.decorators import permiso_modulo_required
 
 from .forms import EmpresaForm
 from .models import Empresa
+from datetime import date 
+
 
 def es_usuario_direccion(user):
     """
@@ -757,3 +761,266 @@ def asistencias_direccion_exportar_excel(request):
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
 
     return response
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'ver')
+def dashboard_ejecutivo(request):
+    hoy = timezone.localdate()
+
+    fecha_inicio = request.GET.get('fecha_inicio', '').strip()
+    fecha_fin = request.GET.get('fecha_fin', '').strip()
+    empresa_id = request.GET.get('empresa', '').strip()
+
+    ultima_importacion = ImportacionAsistencia.objects.filter(
+        periodo_inicio__isnull=False,
+        periodo_fin__isnull=False,
+    ).order_by(
+        '-periodo_fin',
+        '-fecha_importacion',
+    ).first()
+
+    usando_ultimo_periodo = False
+
+    if not fecha_inicio and not fecha_fin and ultima_importacion:
+        fecha_inicio = ultima_importacion.periodo_inicio.strftime('%Y-%m-%d')
+        fecha_fin = ultima_importacion.periodo_fin.strftime('%Y-%m-%d')
+        usando_ultimo_periodo = True
+    else:
+        if not fecha_inicio:
+            fecha_inicio = hoy.replace(day=1).strftime('%Y-%m-%d')
+
+        if not fecha_fin:
+            fecha_fin = hoy.strftime('%Y-%m-%d')
+
+    asistencias = AsistenciaDiaria.objects.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+        'trabajador__puesto',
+    ).filter(
+        fecha__gte=fecha_inicio,
+        fecha__lte=fecha_fin,
+    )
+
+    trabajadores = Trabajador.objects.select_related(
+        'empresa',
+        'area',
+        'puesto',
+    ).filter(
+        activo=True,
+    )
+
+    empresas = Empresa.objects.filter(
+        activa=True
+    ).order_by(
+        'nombre_comercial'
+    )
+
+    if empresa_id:
+        asistencias = asistencias.filter(trabajador__empresa_id=empresa_id)
+        trabajadores = trabajadores.filter(empresa_id=empresa_id)
+
+    estados_incidencia = [
+        'FALTA',
+        'RETARDO',
+        'SALIDA_ANTICIPADA',
+        'RETARDO_Y_SALIDA_ANTICIPADA',
+        'REGISTRO_INCOMPLETO',
+        'SIN_TRABAJADOR',
+        'SIN_HORARIO',
+        'ERROR',
+    ]
+
+    total_trabajadores = trabajadores.count()
+    total_registros = asistencias.count()
+    total_completas = asistencias.filter(estado='COMPLETA').count()
+    total_faltas = asistencias.filter(estado='FALTA').count()
+    total_retardos = asistencias.filter(
+        estado__in=['RETARDO', 'RETARDO_Y_SALIDA_ANTICIPADA']
+    ).count()
+    total_salidas_anticipadas = asistencias.filter(
+        estado__in=['SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA']
+    ).count()
+    total_incompletas = asistencias.filter(estado='REGISTRO_INCOMPLETO').count()
+    total_incapacidades = asistencias.filter(estado='INCAPACIDAD').count()
+    total_no_laborables = asistencias.filter(estado='NO_LABORABLE').count()
+    total_sin_trabajador = asistencias.filter(estado='SIN_TRABAJADOR').count()
+    total_sin_horario = asistencias.filter(estado='SIN_HORARIO').count()
+
+    total_incidencias = asistencias.filter(
+        estado__in=estados_incidencia
+    ).count()
+
+    resumen_empresas = []
+
+    for empresa in empresas:
+        trabajadores_empresa = Trabajador.objects.filter(
+            empresa=empresa,
+            activo=True,
+        )
+
+        asistencias_empresa = AsistenciaDiaria.objects.filter(
+            trabajador__empresa=empresa,
+            fecha__gte=fecha_inicio,
+            fecha__lte=fecha_fin,
+        )
+
+        if empresa_id and str(empresa.id) != str(empresa_id):
+            continue
+
+        incidencias_empresa = asistencias_empresa.filter(
+            estado__in=estados_incidencia
+        ).count()
+
+        resumen_empresas.append({
+            'empresa': empresa,
+            'trabajadores': trabajadores_empresa.count(),
+            'registros': asistencias_empresa.count(),
+            'completas': asistencias_empresa.filter(estado='COMPLETA').count(),
+            'faltas': asistencias_empresa.filter(estado='FALTA').count(),
+            'retardos': asistencias_empresa.filter(
+                estado__in=['RETARDO', 'RETARDO_Y_SALIDA_ANTICIPADA']
+            ).count(),
+            'salidas': asistencias_empresa.filter(
+                estado__in=['SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA']
+            ).count(),
+            'incompletas': asistencias_empresa.filter(estado='REGISTRO_INCOMPLETO').count(),
+            'incapacidades': asistencias_empresa.filter(estado='INCAPACIDAD').count(),
+            'incidencias': incidencias_empresa,
+        })
+
+    top_areas = []
+
+    areas_con_datos = Area.objects.filter(
+        trabajadores__isnull=False
+    ).distinct().order_by('nombre')
+
+    for area in areas_con_datos:
+        asistencias_area = asistencias.filter(
+            trabajador__area=area
+        )
+
+        faltas = asistencias_area.filter(estado='FALTA').count()
+        retardos = asistencias_area.filter(
+            estado__in=['RETARDO', 'RETARDO_Y_SALIDA_ANTICIPADA']
+        ).count()
+        salidas = asistencias_area.filter(
+            estado__in=['SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA']
+        ).count()
+        incompletas = asistencias_area.filter(estado='REGISTRO_INCOMPLETO').count()
+        sin_horario = asistencias_area.filter(estado='SIN_HORARIO').count()
+
+        total = faltas + retardos + salidas + incompletas + sin_horario
+
+        if total > 0:
+            top_areas.append({
+                'area': area,
+                'faltas': faltas,
+                'retardos': retardos,
+                'salidas': salidas,
+                'incompletas': incompletas,
+                'sin_horario': sin_horario,
+                'total': total,
+            })
+
+    top_areas = sorted(
+        top_areas,
+        key=lambda item: item['total'],
+        reverse=True
+    )[:8]
+
+    top_trabajadores = []
+
+    trabajadores_con_asistencia = trabajadores.filter(
+        asistencias_diarias__fecha__gte=fecha_inicio,
+        asistencias_diarias__fecha__lte=fecha_fin,
+    ).distinct()
+
+    for trabajador in trabajadores_con_asistencia:
+        asistencias_trabajador = asistencias.filter(
+            trabajador=trabajador
+        )
+
+        faltas = asistencias_trabajador.filter(estado='FALTA').count()
+        retardos = asistencias_trabajador.filter(
+            estado__in=['RETARDO', 'RETARDO_Y_SALIDA_ANTICIPADA']
+        ).count()
+        salidas = asistencias_trabajador.filter(
+            estado__in=['SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA']
+        ).count()
+        incompletas = asistencias_trabajador.filter(estado='REGISTRO_INCOMPLETO').count()
+
+        total = faltas + retardos + salidas + incompletas
+
+        if total > 0:
+            top_trabajadores.append({
+                'trabajador': trabajador,
+                'faltas': faltas,
+                'retardos': retardos,
+                'salidas': salidas,
+                'incompletas': incompletas,
+                'total': total,
+            })
+
+    top_trabajadores = sorted(
+        top_trabajadores,
+        key=lambda item: item['total'],
+        reverse=True
+    )[:10]
+
+    ultimas_incidencias = asistencias.filter(
+        estado__in=estados_incidencia
+    ).order_by(
+        '-fecha',
+        'trabajador__nombre',
+        'trabajador__apellido_paterno',
+    )[:12]
+
+    incapacidades_activas = IncapacidadTrabajador.objects.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+    ).exclude(
+        estado=IncapacidadTrabajador.Estado.CANCELADA
+    ).filter(
+        fecha_inicio__lte=fecha_fin,
+        fecha_fin__gte=fecha_inicio,
+    )
+
+    if empresa_id:
+        incapacidades_activas = incapacidades_activas.filter(
+            trabajador__empresa_id=empresa_id
+        )
+
+    total_incapacidades_activas = incapacidades_activas.count()
+
+    return render(request, 'direccion/dashboard/ejecutivo.html', {
+        'fecha_inicio': fecha_inicio,
+        'fecha_fin': fecha_fin,
+        'empresa_id': empresa_id,
+        
+        'ultima_importacion': ultima_importacion,
+        'usando_ultimo_periodo': usando_ultimo_periodo,
+
+        'empresas': empresas,
+
+        'total_trabajadores': total_trabajadores,
+        'total_registros': total_registros,
+        'total_completas': total_completas,
+        'total_faltas': total_faltas,
+        'total_retardos': total_retardos,
+        'total_salidas_anticipadas': total_salidas_anticipadas,
+        'total_incompletas': total_incompletas,
+        'total_incapacidades': total_incapacidades,
+        'total_no_laborables': total_no_laborables,
+        'total_sin_trabajador': total_sin_trabajador,
+        'total_sin_horario': total_sin_horario,
+        'total_incidencias': total_incidencias,
+        'total_incapacidades_activas': total_incapacidades_activas,
+
+        'resumen_empresas': resumen_empresas,
+        'top_areas': top_areas,
+        'top_trabajadores': top_trabajadores,
+        'ultimas_incidencias': ultimas_incidencias,
+        'incapacidades_activas': incapacidades_activas[:8],
+    })

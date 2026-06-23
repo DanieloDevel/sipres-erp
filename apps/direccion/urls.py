@@ -18,5 +18,6 @@ urlpatterns = [
     path('empresas/<int:pk>/editar/', views.empresa_update, name='empresa_update'),
     path('empresas/<int:pk>/toggle-activa/', views.empresa_toggle_activa, name='empresa_toggle_activa'),
     path('asistencias/', views.asistencias_diarias_direccion, name='asistencias_diarias'),
-    path('asistencias/exportar-excel/', views.asistencias_direccion_exportar_excel, name='asistencias_exportar_excel')
+    path('asistencias/exportar-excel/', views.asistencias_direccion_exportar_excel, name='asistencias_exportar_excel'),
+    path('dashboard-ejecutivo/', views.dashboard_ejecutivo, name='dashboard_ejecutivo'),
 ]
