@@ -1324,6 +1324,8 @@ def incapacidad_create(request):
             incapacidad = form.save(commit=False)
             incapacidad.registrado_por = request.user
             incapacidad.save()
+            
+            aplicar_incapacidad_a_asistencias(incapacidad)
 
             return redirect(f'/recursos-humanos/incapacidades/{incapacidad.id}/?embed=1')
     else:
@@ -1374,7 +1376,20 @@ def incapacidad_update(request, pk):
         )
 
         if form.is_valid():
-            form.save()
+            trabajador_anterior = incapacidad.trabajador
+            fecha_inicio_anterior = incapacidad.fecha_inicio
+            fecha_fin_anterior = incapacidad.fecha_fin
+
+            incapacidad = form.save()
+
+            recalcular_rango_asistencia_trabajador(
+                trabajador_anterior,
+                fecha_inicio_anterior,
+                fecha_fin_anterior
+            )
+
+            aplicar_incapacidad_a_asistencias(incapacidad)
+
             return redirect(f'/recursos-humanos/incapacidades/{incapacidad.id}/?embed=1')
     else:
         form = IncapacidadTrabajadorForm(instance=incapacidad)
@@ -1393,8 +1408,18 @@ def incapacidad_cancelar(request, pk):
     incapacidad = get_object_or_404(IncapacidadTrabajador, pk=pk)
 
     if request.method == 'POST':
+        trabajador = incapacidad.trabajador
+        fecha_inicio = incapacidad.fecha_inicio
+        fecha_fin = incapacidad.fecha_fin
+
         incapacidad.estado = IncapacidadTrabajador.Estado.CANCELADA
         incapacidad.save(update_fields=['estado', 'actualizado_en'])
+
+        recalcular_rango_asistencia_trabajador(
+            trabajador,
+            fecha_inicio,
+            fecha_fin
+        )
 
     return redirect(f'/recursos-humanos/incapacidades/{incapacidad.id}/?embed=1')
 
@@ -1739,6 +1764,258 @@ def generar_faltas_para_importacion(importacion):
         'omitidos_con_asistencia': omitidos_con_asistencia,
         'omitidos_descanso': omitidos_descanso,
         'omitidos_sin_horario': omitidos_sin_horario,
+    }
+
+def obtener_checadas_desde_asistencia(asistencia):
+    checadas = []
+
+    if asistencia.hora_entrada:
+        checadas.append(asistencia.hora_entrada)
+
+    if asistencia.hora_salida and asistencia.hora_salida != asistencia.hora_entrada:
+        checadas.append(asistencia.hora_salida)
+
+    return checadas
+
+
+def aplicar_incapacidad_a_asistencias(incapacidad):
+    """
+    Aplica una incapacidad activa a las asistencias del trabajador.
+    Si ya existe asistencia en el rango, la cambia a INCAPACIDAD.
+    Si no existe asistencia en un día laborable, crea el registro como INCAPACIDAD.
+    """
+
+    if not incapacidad or not incapacidad.trabajador:
+        return {
+            'actualizadas': 0,
+            'creadas': 0,
+            'omitidas': 0,
+        }
+
+    if incapacidad.estado == IncapacidadTrabajador.Estado.CANCELADA:
+        return {
+            'actualizadas': 0,
+            'creadas': 0,
+            'omitidas': 0,
+        }
+
+    trabajador = incapacidad.trabajador
+
+    actualizadas = 0
+    creadas = 0
+    omitidas = 0
+
+    for fecha in rango_fechas(incapacidad.fecha_inicio, incapacidad.fecha_fin):
+
+        if not trabajador.horario_laboral_id:
+            omitidas += 1
+            continue
+
+        detalle = obtener_detalle_horario_trabajador(trabajador, fecha)
+
+        if not detalle:
+            omitidas += 1
+            continue
+
+        if not detalle_horario_es_laborable(detalle):
+            omitidas += 1
+            continue
+
+        dia_no_laborable = obtener_dia_no_laborable_trabajador(trabajador, fecha)
+
+        if dia_no_laborable:
+            omitidas += 1
+            continue
+
+        asistencia = AsistenciaDiaria.objects.filter(
+            trabajador=trabajador,
+            fecha=fecha,
+        ).first()
+
+        observaciones = (
+            f'El trabajador cuenta con incapacidad registrada '
+            f'del {incapacidad.fecha_inicio.strftime("%d/%m/%Y")} '
+            f'al {incapacidad.fecha_fin.strftime("%d/%m/%Y")}.'
+        )
+
+        if asistencia:
+            asistencia.estado = 'INCAPACIDAD'
+            asistencia.observaciones = observaciones
+            asistencia.save(update_fields=[
+                'estado',
+                'observaciones',
+            ])
+
+            actualizadas += 1
+
+        else:
+            AsistenciaDiaria.objects.create(
+                importacion=None,
+                trabajador=trabajador,
+                id_biometrico=trabajador.id_biometrico,
+                nombre_biometrico=trabajador.nombre_completo,
+                departamento_biometrico=trabajador.area.nombre if trabajador.area else '',
+                cargo_biometrico=trabajador.puesto.nombre if trabajador.puesto else '',
+                fecha=fecha,
+                cantidad_checadas=0,
+                checadas_raw='',
+                hora_entrada=None,
+                hora_salida=None,
+                estado='INCAPACIDAD',
+                observaciones=observaciones,
+            )
+
+            creadas += 1
+
+    return {
+        'actualizadas': actualizadas,
+        'creadas': creadas,
+        'omitidas': omitidas,
+    }
+
+
+def recalcular_asistencia_trabajador_fecha(trabajador, fecha):
+    """
+    Recalcula una asistencia específica cuando se edita o cancela una incapacidad.
+    """
+
+    if not trabajador or not fecha:
+        return None
+
+    asistencia = AsistenciaDiaria.objects.filter(
+        trabajador=trabajador,
+        fecha=fecha,
+    ).first()
+
+    if not trabajador.horario_laboral_id:
+        if asistencia:
+            asistencia.estado = 'SIN_HORARIO'
+            asistencia.observaciones = 'El trabajador no tiene horario laboral asignado.'
+            asistencia.save(update_fields=['estado', 'observaciones'])
+        return asistencia
+
+    detalle = obtener_detalle_horario_trabajador(trabajador, fecha)
+
+    if not detalle:
+        if asistencia:
+            asistencia.estado = 'SIN_HORARIO'
+            asistencia.observaciones = 'No se encontró detalle de horario laboral para esta fecha.'
+            asistencia.save(update_fields=['estado', 'observaciones'])
+        return asistencia
+
+    if not detalle_horario_es_laborable(detalle):
+        if asistencia and asistencia.cantidad_checadas == 0:
+            asistencia.delete()
+            return None
+
+        return asistencia
+
+    dia_no_laborable = obtener_dia_no_laborable_trabajador(trabajador, fecha)
+
+    if dia_no_laborable:
+        if asistencia:
+            asistencia.estado = 'NO_LABORABLE'
+            asistencia.observaciones = f'Día no laborable: {dia_no_laborable.nombre}.'
+            asistencia.save(update_fields=['estado', 'observaciones'])
+        else:
+            asistencia = AsistenciaDiaria.objects.create(
+                importacion=None,
+                trabajador=trabajador,
+                id_biometrico=trabajador.id_biometrico,
+                nombre_biometrico=trabajador.nombre_completo,
+                departamento_biometrico=trabajador.area.nombre if trabajador.area else '',
+                cargo_biometrico=trabajador.puesto.nombre if trabajador.puesto else '',
+                fecha=fecha,
+                cantidad_checadas=0,
+                checadas_raw='',
+                hora_entrada=None,
+                hora_salida=None,
+                estado='NO_LABORABLE',
+                observaciones=f'Día no laborable: {dia_no_laborable.nombre}.',
+            )
+
+        return asistencia
+
+    if trabajador_en_vacaciones(trabajador, fecha):
+        estado = 'VACACIONES'
+        observaciones = 'El trabajador cuenta con vacaciones registradas para esta fecha.'
+
+    else:
+        incapacidad = trabajador_con_incapacidad(trabajador, fecha)
+
+        if incapacidad:
+            estado = 'INCAPACIDAD'
+            observaciones = (
+                f'El trabajador cuenta con incapacidad registrada '
+                f'del {incapacidad.fecha_inicio.strftime("%d/%m/%Y")} '
+                f'al {incapacidad.fecha_fin.strftime("%d/%m/%Y")}.'
+            )
+
+        elif asistencia and asistencia.cantidad_checadas > 0:
+            checadas = obtener_checadas_desde_asistencia(asistencia)
+            resultado = clasificar_asistencia_por_horario(
+                trabajador,
+                fecha,
+                checadas
+            )
+
+            if isinstance(resultado, dict):
+                estado = resultado.get('estado', 'ERROR')
+                observaciones = resultado.get('observaciones', '')
+            else:
+                estado = resultado[0] if len(resultado) > 0 else 'ERROR'
+                observaciones = resultado[1] if len(resultado) > 1 else ''
+
+        else:
+            estado = 'FALTA'
+            observaciones = 'No se encontró registro biométrico para un día laborable.'
+
+    if asistencia:
+        asistencia.estado = estado
+        asistencia.observaciones = observaciones
+        asistencia.save(update_fields=[
+            'estado',
+            'observaciones',
+        ])
+
+    else:
+        asistencia = AsistenciaDiaria.objects.create(
+            importacion=None,
+            trabajador=trabajador,
+            id_biometrico=trabajador.id_biometrico,
+            nombre_biometrico=trabajador.nombre_completo,
+            departamento_biometrico=trabajador.area.nombre if trabajador.area else '',
+            cargo_biometrico=trabajador.puesto.nombre if trabajador.puesto else '',
+            fecha=fecha,
+            cantidad_checadas=0,
+            checadas_raw='',
+            hora_entrada=None,
+            hora_salida=None,
+            estado=estado,
+            observaciones=observaciones,
+        )
+
+    return asistencia
+
+
+def recalcular_rango_asistencia_trabajador(trabajador, fecha_inicio, fecha_fin):
+    """
+    Recalcula un rango específico de asistencias para un trabajador.
+    """
+
+    if not trabajador or not fecha_inicio or not fecha_fin:
+        return {
+            'recalculadas': 0,
+        }
+
+    recalculadas = 0
+
+    for fecha in rango_fechas(fecha_inicio, fecha_fin):
+        recalcular_asistencia_trabajador_fecha(trabajador, fecha)
+        recalculadas += 1
+
+    return {
+        'recalculadas': recalculadas,
     }
 
 @login_required
