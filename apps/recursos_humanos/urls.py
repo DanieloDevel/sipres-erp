@@ -70,5 +70,6 @@ urlpatterns = [
     path('asistencias/dias-no-laborables/nuevo/', views.dia_no_laborable_create, name='dia_no_laborable_create'),
     path('asistencias/dias-no-laborables/<int:pk>/', views.dia_no_laborable_detail, name='dia_no_laborable_detail'),
     path('asistencias/dias-no-laborables/<int:pk>/editar/', views.dia_no_laborable_update, name='dia_no_laborable_update'),
+    path('asistencias/diarias/exportar-excel/', views.asistencias_diarias_exportar_excel, name='asistencias_diarias_exportar_excel'),
     path('asistencias/dias-no-laborables/<int:pk>/toggle/', views.dia_no_laborable_toggle, name='dia_no_laborable_toggle'),
 ]

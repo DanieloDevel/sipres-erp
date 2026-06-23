@@ -58,6 +58,14 @@ from .forms import DiaNoLaborableForm
 from .models import DiaNoLaborable
 from django.db.models import Q
 
+from io import BytesIO
+from django.http import HttpResponse
+from django.utils import timezone
+
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
+from openpyxl.utils import get_column_letter
+
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {
         'title': title,
@@ -2809,3 +2817,454 @@ def dia_no_laborable_toggle(request, pk):
         messages.warning(request, 'Día no laborable desactivado correctamente.')
 
     return redirect('recursos_humanos:dias_no_laborables')
+
+
+def obtener_nombre_dia(fecha):
+    dias = {
+        0: 'Lunes',
+        1: 'Martes',
+        2: 'Miércoles',
+        3: 'Jueves',
+        4: 'Viernes',
+        5: 'Sábado',
+        6: 'Domingo',
+    }
+
+    return dias.get(fecha.weekday(), '')
+
+
+def obtener_accion_sugerida_asistencia(asistencia):
+    acciones = {
+        'FALTA': 'Verificar justificante o ausencia.',
+        'RETARDO': 'Revisar tolerancia o justificar llegada.',
+        'SALIDA_ANTICIPADA': 'Confirmar autorización de salida.',
+        'RETARDO_Y_SALIDA_ANTICIPADA': 'Revisar llegada tarde y salida anticipada.',
+        'REGISTRO_INCOMPLETO': 'Revisar checada faltante.',
+        'SIN_TRABAJADOR': 'Vincular ID biométrico con trabajador.',
+        'SIN_HORARIO': 'Asignar horario laboral al trabajador.',
+        'ERROR': 'Revisar registro de importación.',
+    }
+
+    return acciones.get(asistencia.estado, '')
+
+
+def obtener_asistencias_filtradas(request):
+    fecha_inicio = request.GET.get('fecha_inicio', '').strip()
+    fecha_fin = request.GET.get('fecha_fin', '').strip()
+    trabajador_id = request.GET.get('trabajador', '').strip()
+    empresa_id = request.GET.get('empresa', '').strip()
+    area_id = request.GET.get('area', '').strip()
+    estado = request.GET.get('estado', '').strip()
+    busqueda = request.GET.get('q', '').strip()
+
+    asistencias = AsistenciaDiaria.objects.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+        'trabajador__puesto',
+        'trabajador__horario_laboral',
+        'importacion',
+    ).order_by(
+        'fecha',
+        'trabajador__empresa__nombre_comercial',
+        'trabajador__area__nombre',
+        'trabajador__nombre',
+        'trabajador__apellido_paterno',
+        'trabajador__apellido_materno',
+        'nombre_biometrico',
+    )
+
+    if fecha_inicio:
+        asistencias = asistencias.filter(fecha__gte=fecha_inicio)
+
+    if fecha_fin:
+        asistencias = asistencias.filter(fecha__lte=fecha_fin)
+
+    if trabajador_id:
+        asistencias = asistencias.filter(trabajador_id=trabajador_id)
+
+    if empresa_id:
+        asistencias = asistencias.filter(trabajador__empresa_id=empresa_id)
+
+    if area_id:
+        asistencias = asistencias.filter(trabajador__area_id=area_id)
+
+    if estado:
+        asistencias = asistencias.filter(estado=estado)
+
+    if busqueda:
+        asistencias = asistencias.filter(
+            Q(trabajador__nombre__icontains=busqueda) |
+            Q(trabajador__apellido_paterno__icontains=busqueda) |
+            Q(trabajador__apellido_materno__icontains=busqueda) |
+            Q(nombre_biometrico__icontains=busqueda) |
+            Q(id_biometrico__icontains=busqueda) |
+            Q(departamento_biometrico__icontains=busqueda) |
+            Q(cargo_biometrico__icontains=busqueda)
+        )
+
+    filtros = {
+        'fecha_inicio': fecha_inicio or 'Todas',
+        'fecha_fin': fecha_fin or 'Todas',
+        'trabajador_id': trabajador_id or 'Todos',
+        'empresa_id': empresa_id or 'Todas',
+        'area_id': area_id or 'Todas',
+        'estado': estado or 'Todos',
+        'busqueda': busqueda or 'Sin búsqueda',
+    }
+
+    return asistencias, filtros
+
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def asistencias_diarias_exportar_excel(request):
+    asistencias, filtros = obtener_asistencias_filtradas(request)
+
+    wb = Workbook()
+
+    ws_resumen = wb.active
+    ws_resumen.title = 'Resumen'
+
+    ws_detalle = wb.create_sheet('Detalle de asistencias')
+    ws_incidencias = wb.create_sheet('Incidencias')
+
+    azul = '071F73'
+    azul_medio = '1764FF'
+    azul_suave = 'EAF2FF'
+    gris_suave = 'F2F4F7'
+    gris_texto = '667085'
+    blanco = 'FFFFFF'
+    verde = 'D1FADF'
+    rojo = 'FEE4E2'
+    amarillo = 'FEF0C7'
+    naranja = 'FEDF89'
+    gris = 'EAECF0'
+    morado = 'E9D7FE'
+
+    thin = Side(style='thin', color='D0D5DD')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    header_fill = PatternFill('solid', fgColor=azul)
+    header_font = Font(color=blanco, bold=True)
+    title_font = Font(color=azul, bold=True, size=16)
+    subtitle_font = Font(color=gris_texto, size=11)
+
+    estado_colores = {
+        'COMPLETA': verde,
+        'FALTA': rojo,
+        'RETARDO': amarillo,
+        'SALIDA_ANTICIPADA': naranja,
+        'RETARDO_Y_SALIDA_ANTICIPADA': naranja,
+        'REGISTRO_INCOMPLETO': amarillo,
+        'INCAPACIDAD': gris,
+        'VACACIONES': azul_suave,
+        'NO_LABORABLE': gris,
+        'DESCANSO': gris,
+        'SIN_TRABAJADOR': morado,
+        'SIN_HORARIO': amarillo,
+        'ERROR': rojo,
+    }
+
+    # =========================
+    # HOJA 1: RESUMEN
+    # =========================
+    ws_resumen['A1'] = 'Reporte de asistencias'
+    ws_resumen['A1'].font = title_font
+
+    ws_resumen['A2'] = 'Sistema de Planeación de Recursos Empresariales'
+    ws_resumen['A2'].font = subtitle_font
+
+    generado = timezone.localtime()
+
+    datos_reporte = [
+        ('Generado por', request.user.get_full_name() or request.user.username),
+        ('Fecha de generación', generado.strftime('%d/%m/%Y %H:%M')),
+        ('Fecha inicio', filtros['fecha_inicio']),
+        ('Fecha fin', filtros['fecha_fin']),
+        ('Trabajador', filtros['trabajador_id']),
+        ('Empresa', filtros['empresa_id']),
+        ('Área', filtros['area_id']),
+        ('Estado', filtros['estado']),
+        ('Búsqueda', filtros['busqueda']),
+    ]
+
+    fila = 4
+    for etiqueta, valor in datos_reporte:
+        ws_resumen[f'A{fila}'] = etiqueta
+        ws_resumen[f'B{fila}'] = valor
+        ws_resumen[f'A{fila}'].font = Font(bold=True, color=azul)
+        fila += 1
+
+    total_registros = asistencias.count()
+
+    resumen_estados = [
+        ('Total registros', total_registros),
+        ('Completas', asistencias.filter(estado='COMPLETA').count()),
+        ('Faltas', asistencias.filter(estado='FALTA').count()),
+        ('Retardos', asistencias.filter(estado='RETARDO').count()),
+        ('Salidas anticipadas', asistencias.filter(estado='SALIDA_ANTICIPADA').count()),
+        ('Retardo + salida anticipada', asistencias.filter(estado='RETARDO_Y_SALIDA_ANTICIPADA').count()),
+        ('Registros incompletos', asistencias.filter(estado='REGISTRO_INCOMPLETO').count()),
+        ('Incapacidades', asistencias.filter(estado='INCAPACIDAD').count()),
+        ('Vacaciones', asistencias.filter(estado='VACACIONES').count()),
+        ('Días no laborables', asistencias.filter(estado='NO_LABORABLE').count()),
+        ('Sin trabajador', asistencias.filter(estado='SIN_TRABAJADOR').count()),
+        ('Sin horario', asistencias.filter(estado='SIN_HORARIO').count()),
+        ('Errores', asistencias.filter(estado='ERROR').count()),
+    ]
+
+    fila += 2
+    ws_resumen[f'A{fila}'] = 'Indicador'
+    ws_resumen[f'B{fila}'] = 'Total'
+
+    for cell in ws_resumen[fila]:
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.border = border
+        cell.alignment = Alignment(horizontal='center')
+
+    fila += 1
+
+    for indicador, total in resumen_estados:
+        ws_resumen[f'A{fila}'] = indicador
+        ws_resumen[f'B{fila}'] = total
+
+        ws_resumen[f'A{fila}'].border = border
+        ws_resumen[f'B{fila}'].border = border
+
+        ws_resumen[f'B{fila}'].alignment = Alignment(horizontal='center')
+
+        fila += 1
+
+    ws_resumen.column_dimensions['A'].width = 34
+    ws_resumen.column_dimensions['B'].width = 22
+
+    # =========================
+    # HOJA 2: DETALLE
+    # =========================
+    headers_detalle = [
+        'Fecha',
+        'Día',
+        'ID biométrico',
+        'Trabajador',
+        'Empresa',
+        'Área',
+        'Puesto',
+        'Horario laboral',
+        'Hora entrada',
+        'Hora salida',
+        'Cantidad checadas',
+        'Estado',
+        'Observaciones',
+        'Archivo importado',
+        'Fecha importación',
+    ]
+
+    ws_detalle.append(headers_detalle)
+
+    for col in range(1, len(headers_detalle) + 1):
+        cell = ws_detalle.cell(row=1, column=col)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.border = border
+        cell.alignment = Alignment(horizontal='center', vertical='center')
+
+    for asistencia in asistencias:
+        trabajador = asistencia.trabajador
+
+        empresa = ''
+        area = ''
+        puesto = ''
+        horario = ''
+
+        if trabajador:
+            empresa = trabajador.empresa.nombre_comercial if trabajador.empresa else ''
+            area = trabajador.area.nombre if trabajador.area else ''
+            puesto = trabajador.puesto.nombre if trabajador.puesto else ''
+            horario = trabajador.horario_laboral.nombre if trabajador.horario_laboral else ''
+
+        trabajador_nombre = trabajador.nombre_completo if trabajador else asistencia.nombre_biometrico
+
+        archivo = ''
+        fecha_importacion = ''
+
+        if asistencia.importacion:
+            archivo = asistencia.importacion.nombre_archivo_original
+            if asistencia.importacion.fecha_importacion:
+                fecha_importacion = timezone.localtime(asistencia.importacion.fecha_importacion).strftime('%d/%m/%Y %H:%M')
+
+        ws_detalle.append([
+            asistencia.fecha.strftime('%d/%m/%Y') if asistencia.fecha else '',
+            obtener_nombre_dia(asistencia.fecha) if asistencia.fecha else '',
+            asistencia.id_biometrico,
+            trabajador_nombre,
+            empresa,
+            area,
+            puesto,
+            horario,
+            asistencia.hora_entrada.strftime('%H:%M:%S') if asistencia.hora_entrada else '',
+            asistencia.hora_salida.strftime('%H:%M:%S') if asistencia.hora_salida else '',
+            asistencia.cantidad_checadas,
+            asistencia.get_estado_display(),
+            asistencia.observaciones or '',
+            archivo,
+            fecha_importacion,
+        ])
+
+        fila_actual = ws_detalle.max_row
+        estado_fill = PatternFill('solid', fgColor=estado_colores.get(asistencia.estado, gris_suave))
+
+        for col in range(1, len(headers_detalle) + 1):
+            cell = ws_detalle.cell(row=fila_actual, column=col)
+            cell.border = border
+            cell.alignment = Alignment(vertical='top', wrap_text=True)
+
+        ws_detalle.cell(row=fila_actual, column=12).fill = estado_fill
+        ws_detalle.cell(row=fila_actual, column=12).font = Font(bold=True, color=azul)
+
+    ws_detalle.freeze_panes = 'A2'
+    ws_detalle.auto_filter.ref = ws_detalle.dimensions
+
+    widths_detalle = {
+        'A': 14,
+        'B': 14,
+        'C': 14,
+        'D': 34,
+        'E': 18,
+        'F': 22,
+        'G': 24,
+        'H': 24,
+        'I': 14,
+        'J': 14,
+        'K': 18,
+        'L': 26,
+        'M': 48,
+        'N': 32,
+        'O': 20,
+    }
+
+    for col, width in widths_detalle.items():
+        ws_detalle.column_dimensions[col].width = width
+
+    # =========================
+    # HOJA 3: INCIDENCIAS
+    # =========================
+    estados_incidencia = [
+        'FALTA',
+        'RETARDO',
+        'SALIDA_ANTICIPADA',
+        'RETARDO_Y_SALIDA_ANTICIPADA',
+        'REGISTRO_INCOMPLETO',
+        'SIN_TRABAJADOR',
+        'SIN_HORARIO',
+        'ERROR',
+    ]
+
+    headers_incidencias = [
+        'Fecha',
+        'Día',
+        'ID biométrico',
+        'Trabajador',
+        'Empresa',
+        'Área',
+        'Estado',
+        'Entrada',
+        'Salida',
+        'Observaciones',
+        'Acción sugerida',
+    ]
+
+    ws_incidencias.append(headers_incidencias)
+
+    for col in range(1, len(headers_incidencias) + 1):
+        cell = ws_incidencias.cell(row=1, column=col)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.border = border
+        cell.alignment = Alignment(horizontal='center', vertical='center')
+
+    incidencias = asistencias.filter(estado__in=estados_incidencia)
+
+    for asistencia in incidencias:
+        trabajador = asistencia.trabajador
+
+        empresa = ''
+        area = ''
+
+        if trabajador:
+            empresa = trabajador.empresa.nombre_comercial if trabajador.empresa else ''
+            area = trabajador.area.nombre if trabajador.area else ''
+
+        trabajador_nombre = trabajador.nombre_completo if trabajador else asistencia.nombre_biometrico
+
+        ws_incidencias.append([
+            asistencia.fecha.strftime('%d/%m/%Y') if asistencia.fecha else '',
+            obtener_nombre_dia(asistencia.fecha) if asistencia.fecha else '',
+            asistencia.id_biometrico,
+            trabajador_nombre,
+            empresa,
+            area,
+            asistencia.get_estado_display(),
+            asistencia.hora_entrada.strftime('%H:%M:%S') if asistencia.hora_entrada else '',
+            asistencia.hora_salida.strftime('%H:%M:%S') if asistencia.hora_salida else '',
+            asistencia.observaciones or '',
+            obtener_accion_sugerida_asistencia(asistencia),
+        ])
+
+        fila_actual = ws_incidencias.max_row
+        estado_fill = PatternFill('solid', fgColor=estado_colores.get(asistencia.estado, gris_suave))
+
+        for col in range(1, len(headers_incidencias) + 1):
+            cell = ws_incidencias.cell(row=fila_actual, column=col)
+            cell.border = border
+            cell.alignment = Alignment(vertical='top', wrap_text=True)
+
+        ws_incidencias.cell(row=fila_actual, column=7).fill = estado_fill
+        ws_incidencias.cell(row=fila_actual, column=7).font = Font(bold=True, color=azul)
+
+    ws_incidencias.freeze_panes = 'A2'
+    ws_incidencias.auto_filter.ref = ws_incidencias.dimensions
+
+    widths_incidencias = {
+        'A': 14,
+        'B': 14,
+        'C': 14,
+        'D': 34,
+        'E': 18,
+        'F': 22,
+        'G': 28,
+        'H': 14,
+        'I': 14,
+        'J': 48,
+        'K': 42,
+    }
+
+    for col, width in widths_incidencias.items():
+        ws_incidencias.column_dimensions[col].width = width
+
+    # Ajustes generales
+    for ws in [ws_resumen, ws_detalle, ws_incidencias]:
+        for row in ws.iter_rows():
+            for cell in row:
+                cell.alignment = Alignment(
+                    vertical=cell.alignment.vertical or 'center',
+                    horizontal=cell.alignment.horizontal or 'left',
+                    wrap_text=cell.alignment.wrap_text,
+                )
+
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    fecha_inicio = request.GET.get('fecha_inicio') or timezone.localdate().strftime('%Y-%m-%d')
+    fecha_fin = request.GET.get('fecha_fin') or timezone.localdate().strftime('%Y-%m-%d')
+
+    filename = f'asistencias_RH_{fecha_inicio}_a_{fecha_fin}.xlsx'
+
+    response = HttpResponse(
+        output.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+
+    return response
