@@ -29,6 +29,7 @@ from .models import Empresa
 from datetime import date 
 
 
+
 def es_usuario_direccion(user):
     """
     Temporalmente permitimos staff o superusuario.
@@ -843,6 +844,24 @@ def dashboard_ejecutivo(request):
     ).count()
     total_incompletas = asistencias.filter(estado='REGISTRO_INCOMPLETO').count()
     total_incapacidades = asistencias.filter(estado='INCAPACIDAD').count()
+    grafica_estados = {
+        'labels': [
+            'Completas',
+            'Faltas',
+            'Retardos',
+            'Salidas anticipadas',
+            'Incompletas',
+            'Incapacidades',
+        ],
+        'values': [
+            total_completas,
+            total_faltas,
+            total_retardos,
+            total_salidas_anticipadas,
+            total_incompletas,
+            total_incapacidades,
+        ],
+    }
     total_no_laborables = asistencias.filter(estado='NO_LABORABLE').count()
     total_sin_trabajador = asistencias.filter(estado='SIN_TRABAJADOR').count()
     total_sin_horario = asistencias.filter(estado='SIN_HORARIO').count()
@@ -888,6 +907,15 @@ def dashboard_ejecutivo(request):
             'incapacidades': asistencias_empresa.filter(estado='INCAPACIDAD').count(),
             'incidencias': incidencias_empresa,
         })
+        
+    grafica_empresas = {
+        'labels': [
+            item['empresa'].nombre_comercial for item in resumen_empresas
+        ],
+        'values': [
+            item['incidencias'] for item in resumen_empresas
+        ],
+    }
 
     top_areas = []
 
@@ -993,6 +1021,36 @@ def dashboard_ejecutivo(request):
         )
 
     total_incapacidades_activas = incapacidades_activas.count()
+    
+    tendencia_por_fecha = {}
+
+    for asistencia in asistencias.order_by('fecha'):
+        if not asistencia.fecha:
+            continue
+
+        fecha_key = asistencia.fecha.strftime('%d/%m/%Y')
+
+        if fecha_key not in tendencia_por_fecha:
+            tendencia_por_fecha[fecha_key] = {
+                'completas': 0,
+                'incidencias': 0,
+            }
+
+        if asistencia.estado == 'COMPLETA':
+            tendencia_por_fecha[fecha_key]['completas'] += 1
+
+        if asistencia.estado in estados_incidencia:
+            tendencia_por_fecha[fecha_key]['incidencias'] += 1
+
+    grafica_tendencia = {
+        'labels': list(tendencia_por_fecha.keys()),
+        'completas': [
+            item['completas'] for item in tendencia_por_fecha.values()
+        ],
+        'incidencias': [
+            item['incidencias'] for item in tendencia_por_fecha.values()
+        ],
+    }
 
     return render(request, 'direccion/dashboard/ejecutivo.html', {
         'fecha_inicio': fecha_inicio,
@@ -1012,6 +1070,7 @@ def dashboard_ejecutivo(request):
         'total_salidas_anticipadas': total_salidas_anticipadas,
         'total_incompletas': total_incompletas,
         'total_incapacidades': total_incapacidades,
+        
         'total_no_laborables': total_no_laborables,
         'total_sin_trabajador': total_sin_trabajador,
         'total_sin_horario': total_sin_horario,
@@ -1023,4 +1082,8 @@ def dashboard_ejecutivo(request):
         'top_trabajadores': top_trabajadores,
         'ultimas_incidencias': ultimas_incidencias,
         'incapacidades_activas': incapacidades_activas[:8],
+        'grafica_estados_json': grafica_estados,
+        'grafica_empresas_json': grafica_empresas,
+        'grafica_tendencia_json': grafica_tendencia,
     })
+    

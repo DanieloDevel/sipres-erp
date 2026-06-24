@@ -34,11 +34,8 @@
     {% endif %}
 
     <div class="rh-card mt-3">
-        <form method="get"
-              class="row g-3"
-              data-loader="true"
-              data-loader-title="Cargando dashboard..."
-              data-loader-text="Consultando indicadores ejecutivos.">
+        <form method="get" class="row g-3" data-loader="true" data-loader-title="Cargando dashboard..."
+            data-loader-text="Consultando indicadores ejecutivos.">
 
             <input type="hidden" name="embed" value="1">
 
@@ -154,6 +151,64 @@
 
     </div>
 
+    <div class="row g-4 mt-1">
+
+        <div class="col-xl-4">
+            <div class="rh-card h-100">
+                <div class="rh-section-title">
+                    <div>
+                        <h3>
+                            <i class="bi bi-pie-chart"></i>
+                            Distribución por estado
+                        </h3>
+                        <p>Resumen general del periodo seleccionado.</p>
+                    </div>
+                </div>
+
+                <div style="height: 300px;">
+                    <canvas id="chartEstados"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="rh-card h-100">
+                <div class="rh-section-title">
+                    <div>
+                        <h3>
+                            <i class="bi bi-bar-chart"></i>
+                            Incidencias por empresa
+                        </h3>
+                        <p>Empresas con mayor número de incidencias.</p>
+                    </div>
+                </div>
+
+                <div style="height: 300px;">
+                    <canvas id="chartEmpresas"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="rh-card h-100">
+                <div class="rh-section-title">
+                    <div>
+                        <h3>
+                            <i class="bi bi-graph-up"></i>
+                            Tendencia diaria
+                        </h3>
+                        <p>Completas contra incidencias por fecha.</p>
+                    </div>
+                </div>
+
+                <div style="height: 300px;">
+                    <canvas id="chartTendencia"></canvas>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
     <div class="rh-card mt-4">
         <div class="rh-section-title">
             <div>
@@ -196,32 +251,32 @@
                         </td>
                         <td>
                             {% if item.faltas > 0 %}
-                                <span class="rh-badge danger">{{ item.faltas }}</span>
+                            <span class="rh-badge danger">{{ item.faltas }}</span>
                             {% else %}
-                                <span class="rh-badge muted">0</span>
+                            <span class="rh-badge muted">0</span>
                             {% endif %}
                         </td>
                         <td>
                             {% if item.retardos > 0 %}
-                                <span class="rh-badge warning">{{ item.retardos }}</span>
+                            <span class="rh-badge warning">{{ item.retardos }}</span>
                             {% else %}
-                                <span class="rh-badge muted">0</span>
+                            <span class="rh-badge muted">0</span>
                             {% endif %}
                         </td>
                         <td>
                             {% if item.salidas > 0 %}
-                                <span class="rh-badge warning">{{ item.salidas }}</span>
+                            <span class="rh-badge warning">{{ item.salidas }}</span>
                             {% else %}
-                                <span class="rh-badge muted">0</span>
+                            <span class="rh-badge muted">0</span>
                             {% endif %}
                         </td>
                         <td>{{ item.incompletas }}</td>
                         <td>{{ item.incapacidades }}</td>
                         <td>
                             {% if item.incidencias > 0 %}
-                                <span class="rh-badge danger">{{ item.incidencias }}</span>
+                            <span class="rh-badge danger">{{ item.incidencias }}</span>
                             {% else %}
-                                <span class="rh-badge success">0</span>
+                            <span class="rh-badge success">0</span>
                             {% endif %}
                         </td>
                     </tr>
@@ -333,16 +388,16 @@
                                 <td>
                                     <strong>
                                         {% if item.trabajador.empresa %}
-                                            {{ item.trabajador.empresa.nombre_comercial }}
+                                        {{ item.trabajador.empresa.nombre_comercial }}
                                         {% else %}
-                                            Sin empresa
+                                        Sin empresa
                                         {% endif %}
                                     </strong>
                                     <small>
                                         {% if item.trabajador.area %}
-                                            {{ item.trabajador.area.nombre }}
+                                        {{ item.trabajador.area.nombre }}
                                         {% else %}
-                                            Sin área
+                                        Sin área
                                         {% endif %}
                                     </small>
                                 </td>
@@ -403,24 +458,41 @@
                                 <td>{{ asistencia.fecha|date:"d/m/Y" }}</td>
                                 <td>
                                     {% if asistencia.trabajador %}
-                                        <strong>{{ asistencia.trabajador.nombre_completo }}</strong>
-                                        <small>
-                                            {% if asistencia.trabajador.area %}
-                                                {{ asistencia.trabajador.area.nombre }}
-                                            {% else %}
-                                                Sin área
-                                            {% endif %}
-                                        </small>
+                                    <strong>{{ asistencia.trabajador.nombre_completo }}</strong>
+                                    <small>
+                                        {% if asistencia.trabajador.area %}
+                                        {{ asistencia.trabajador.area.nombre }}
+                                        {% else %}
+                                        Sin área
+                                        {% endif %}
+                                    </small>
                                     {% else %}
-                                        <strong>{{ asistencia.nombre_biometrico }}</strong>
-                                        <small>ID biométrico: {{ asistencia.id_biometrico }}</small>
+                                    <strong>{{ asistencia.nombre_biometrico }}</strong>
+                                    <small>ID biométrico: {{ asistencia.id_biometrico }}</small>
                                     {% endif %}
                                 </td>
                                 <td>
                                     {% if asistencia.estado == 'FALTA' %}
                                         <span class="rh-badge danger">{{ asistencia.get_estado_display }}</span>
-                                    {% elif asistencia.estado == 'RETARDO' or asistencia.estado == 'SALIDA_ANTICIPADA' or asistencia.estado == 'RETARDO_Y_SALIDA_ANTICIPADA' or asistencia.estado == 'REGISTRO_INCOMPLETO' %}
+
+                                    {% elif asistencia.estado == 'RETARDO' %}
                                         <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+
+                                    {% elif asistencia.estado == 'SALIDA_ANTICIPADA' %}
+                                        <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+
+                                    {% elif asistencia.estado == 'RETARDO_Y_SALIDA_ANTICIPADA' %}
+                                        <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+
+                                    {% elif asistencia.estado == 'REGISTRO_INCOMPLETO' %}
+                                        <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+
+                                    {% elif asistencia.estado == 'SIN_TRABAJADOR' %}
+                                        <span class="rh-badge danger">{{ asistencia.get_estado_display }}</span>
+
+                                    {% elif asistencia.estado == 'SIN_HORARIO' %}
+                                        <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+
                                     {% else %}
                                         <span class="rh-badge muted">{{ asistencia.get_estado_display }}</span>
                                     {% endif %}
@@ -476,9 +548,9 @@
                                     <strong>{{ incapacidad.trabajador.nombre_completo }}</strong>
                                     <small>
                                         {% if incapacidad.trabajador.area %}
-                                            {{ incapacidad.trabajador.area.nombre }}
+                                        {{ incapacidad.trabajador.area.nombre }}
                                         {% else %}
-                                            Sin área
+                                        Sin área
                                         {% endif %}
                                     </small>
                                 </td>
@@ -489,9 +561,9 @@
                                 </td>
                                 <td>
                                     {% if incapacidad.trabajador.empresa %}
-                                        {{ incapacidad.trabajador.empresa.nombre_comercial }}
+                                    {{ incapacidad.trabajador.empresa.nombre_comercial }}
                                     {% else %}
-                                        Sin empresa
+                                    Sin empresa
                                     {% endif %}
                                 </td>
                             </tr>
@@ -516,5 +588,10 @@
     </div>
 
 </section>
+{{ grafica_estados_json|json_script:"grafica-estados-data" }}
+{{ grafica_empresas_json|json_script:"grafica-empresas-data" }}
+{{ grafica_tendencia_json|json_script:"grafica-tendencia-data" }}
 
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{% static 'js/modules/direccion/dashboard.js' %}"></script>
 {% endblock %}
