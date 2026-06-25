@@ -29,12 +29,26 @@
         <div class="rh-empty">
             <i class="bi bi-info-circle"></i>
             <h4>Permisos adicionales por usuario</h4>
-            <p>Estos permisos se suman al rol principal del usuario. Úsalos para casos donde una persona apoya en otro módulo sin cambiar su rol base.</p>
+            <p>
+                Los permisos heredados del rol aparecen marcados y bloqueados.
+                Los permisos adicionales se pueden activar aquí para usuarios que apoyan en otros módulos.
+            </p>
         </div>
     </div>
 
-    <form method="post" class="rh-card">
+    <form method="post"
+          class="rh-card"
+          data-loader="true"
+          data-loader-title="Guardando permisos..."
+          data-loader-text="Actualizando permisos adicionales del usuario.">
+
         {% csrf_token %}
+
+        <div class="alert alert-info mb-3">
+            <strong>Importante:</strong>
+            estos permisos se suman al rol principal del usuario.
+            Si una casilla aparece marcada y bloqueada, significa que viene del rol base.
+        </div>
 
         <div class="rh-table-wrap">
             <table class="rh-table">
@@ -50,34 +64,66 @@
                 </thead>
 
                 <tbody>
-                    {% for permiso in permisos %}
+                    {% for item in permisos %}
                     <tr>
                         <td>
                             <strong>
-                                <i class="{{ permiso.modulo.icono }}"></i>
-                                {{ permiso.modulo.nombre }}
+                                <i class="{{ item.permiso.modulo.icono }}"></i>
+                                {{ item.permiso.modulo.nombre }}
                             </strong>
-                            <small>{{ permiso.modulo.clave }}</small>
+                            <br>
+                            <small class="text-muted">{{ item.permiso.modulo.clave }}</small>
+
+                            {% if item.permiso_rol %}
+                                {% if item.rol_puede_ver or item.rol_puede_crear or item.rol_puede_editar or item.rol_puede_eliminar or item.rol_puede_autorizar %}
+                                    <br>
+                                    <span class="rh-badge muted">Permiso por rol</span>
+                                {% endif %}
+                            {% endif %}
                         </td>
 
                         <td>
-                            <input type="checkbox" name="permiso_{{ permiso.id }}_ver" class="form-check-input" {% if permiso.puede_ver %}checked{% endif %}>
+                            <input type="checkbox"
+                                   name="permiso_{{ item.permiso.id }}_ver"
+                                   class="form-check-input permiso-ver"
+                                   {% if item.permiso.puede_ver or item.rol_puede_ver %}checked{% endif %}
+                                   {% if item.rol_puede_ver %}disabled title="Este permiso viene del rol base"{% endif %}>
                         </td>
 
                         <td>
-                            <input type="checkbox" name="permiso_{{ permiso.id }}_crear" class="form-check-input" {% if permiso.puede_crear %}checked{% endif %}>
+                            <input type="checkbox"
+                                   name="permiso_{{ item.permiso.id }}_crear"
+                                   class="form-check-input permiso-extra"
+                                   data-ver-name="permiso_{{ item.permiso.id }}_ver"
+                                   {% if item.permiso.puede_crear or item.rol_puede_crear %}checked{% endif %}
+                                   {% if item.rol_puede_crear %}disabled title="Este permiso viene del rol base"{% endif %}>
                         </td>
 
                         <td>
-                            <input type="checkbox" name="permiso_{{ permiso.id }}_editar" class="form-check-input" {% if permiso.puede_editar %}checked{% endif %}>
+                            <input type="checkbox"
+                                   name="permiso_{{ item.permiso.id }}_editar"
+                                   class="form-check-input permiso-extra"
+                                   data-ver-name="permiso_{{ item.permiso.id }}_ver"
+                                   {% if item.permiso.puede_editar or item.rol_puede_editar %}checked{% endif %}
+                                   {% if item.rol_puede_editar %}disabled title="Este permiso viene del rol base"{% endif %}>
                         </td>
 
                         <td>
-                            <input type="checkbox" name="permiso_{{ permiso.id }}_eliminar" class="form-check-input" {% if permiso.puede_eliminar %}checked{% endif %}>
+                            <input type="checkbox"
+                                   name="permiso_{{ item.permiso.id }}_eliminar"
+                                   class="form-check-input permiso-extra"
+                                   data-ver-name="permiso_{{ item.permiso.id }}_ver"
+                                   {% if item.permiso.puede_eliminar or item.rol_puede_eliminar %}checked{% endif %}
+                                   {% if item.rol_puede_eliminar %}disabled title="Este permiso viene del rol base"{% endif %}>
                         </td>
 
                         <td>
-                            <input type="checkbox" name="permiso_{{ permiso.id }}_autorizar" class="form-check-input" {% if permiso.puede_autorizar %}checked{% endif %}>
+                            <input type="checkbox"
+                                   name="permiso_{{ item.permiso.id }}_autorizar"
+                                   class="form-check-input permiso-extra"
+                                   data-ver-name="permiso_{{ item.permiso.id }}_ver"
+                                   {% if item.permiso.puede_autorizar or item.rol_puede_autorizar %}checked{% endif %}
+                                   {% if item.rol_puede_autorizar %}disabled title="Este permiso viene del rol base"{% endif %}>
                         </td>
                     </tr>
                     {% empty %}
@@ -111,4 +157,8 @@
 
 </section>
 
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/sistema/permisos_usuario.js' %}"></script>
 {% endblock %}

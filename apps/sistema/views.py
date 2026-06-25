@@ -18,7 +18,7 @@ from apps.sistema.forms import (
     UsuarioSistemaPasswordForm,
 )
 User = get_user_model()
-
+from apps.sistema.services.permisos_service import obtener_accesos_efectivos_usuario
 
 @login_required
 @permiso_modulo_required('SISTEMA', 'ver')
@@ -169,10 +169,13 @@ def usuario_detail(request, pk):
             perfil=perfil
         ).order_by('modulo__orden', 'modulo__nombre')
 
+    accesos_efectivos = obtener_accesos_efectivos_usuario(usuario)
+
     return render(request, 'sistema/usuarios/detail.html', {
         'usuario_obj': usuario,
         'perfil': perfil,
         'permisos_individuales': permisos_individuales,
+        'accesos_efectivos': accesos_efectivos,
     })
 
 @login_required
@@ -253,28 +256,56 @@ def usuario_permisos_update(request, pk):
         activo=True
     ).order_by('orden', 'nombre')
 
-    permisos = []
+    permisos_individuales = []
 
     for modulo in modulos:
         permiso, creado_permiso = PermisoUsuarioModulo.objects.get_or_create(
             perfil=perfil,
             modulo=modulo
         )
-        permisos.append(permiso)
+        permisos_individuales.append(permiso)
 
     if request.method == 'POST':
-        for permiso in permisos:
+        for permiso in permisos_individuales:
             prefix = f'permiso_{permiso.id}'
 
-            permiso.puede_ver = request.POST.get(f'{prefix}_ver') == 'on'
             permiso.puede_crear = request.POST.get(f'{prefix}_crear') == 'on'
             permiso.puede_editar = request.POST.get(f'{prefix}_editar') == 'on'
             permiso.puede_eliminar = request.POST.get(f'{prefix}_eliminar') == 'on'
             permiso.puede_autorizar = request.POST.get(f'{prefix}_autorizar') == 'on'
 
+            permiso.puede_ver = (
+                request.POST.get(f'{prefix}_ver') == 'on'
+                or permiso.puede_crear
+                or permiso.puede_editar
+                or permiso.puede_eliminar
+                or permiso.puede_autorizar
+            )
+
             permiso.save()
 
         return redirect(f'/sistema/usuarios/{usuario.id}/?embed=1')
+
+    permisos = []
+
+    for permiso in permisos_individuales:
+        permiso_rol = None
+
+        if perfil.rol:
+            permiso_rol = PermisoRolModulo.objects.filter(
+                rol=perfil.rol,
+                modulo=permiso.modulo
+            ).first()
+
+        permisos.append({
+            'permiso': permiso,
+            'permiso_rol': permiso_rol,
+            'rol_puede_ver': permiso_rol.puede_ver if permiso_rol else False,
+            'rol_puede_crear': permiso_rol.puede_crear if permiso_rol else False,
+            'rol_puede_editar': permiso_rol.puede_editar if permiso_rol else False,
+            'rol_puede_eliminar': permiso_rol.puede_eliminar if permiso_rol else False,
+            'rol_puede_autorizar': permiso_rol.puede_autorizar if permiso_rol else False,
+        })
 
     return render(request, 'sistema/usuarios/permisos_form.html', {
         'usuario_obj': usuario,

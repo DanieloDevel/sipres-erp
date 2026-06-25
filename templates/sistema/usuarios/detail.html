@@ -262,6 +262,87 @@
             </div>
         </div>
 
+        <div class="rh-card mt-4">
+            <div class="rh-section-title">
+                <div>
+                    <h3>
+                        <i class="bi bi-unlock"></i>
+                        Accesos efectivos
+                    </h3>
+                    <p>Módulos que este usuario puede ver o administrar considerando rol y permisos individuales.</p>
+                </div>
+            </div>
+
+            <div class="rh-table-wrap">
+                <table class="rh-table">
+                    <thead>
+                        <tr>
+                            <th>Módulo</th>
+                            <th>Origen</th>
+                            <th>Permisos</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for acceso in accesos_efectivos %}
+                        <tr>
+                            <td>
+                                <strong>{{ acceso.modulo.nombre }}</strong>
+                                <br>
+                                <small class="text-muted">{{ acceso.modulo.clave }}</small>
+                            </td>
+
+                            <td>
+                                {% if acceso.origen == 'Usuario' %}
+                                    <span class="rh-badge warning">Usuario</span>
+                                {% elif acceso.origen == 'Rol + Usuario' %}
+                                    <span class="rh-badge success">Rol + Usuario</span>
+                                {% elif acceso.origen == 'Superusuario' %}
+                                    <span class="rh-badge danger">Superusuario</span>
+                                {% else %}
+                                    <span class="rh-badge muted">Rol</span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if acceso.puede_ver %}
+                                    <span class="rh-badge success">Ver</span>
+                                {% endif %}
+
+                                {% if acceso.puede_crear %}
+                                    <span class="rh-badge muted">Crear</span>
+                                {% endif %}
+
+                                {% if acceso.puede_editar %}
+                                    <span class="rh-badge muted">Editar</span>
+                                {% endif %}
+
+                                {% if acceso.puede_eliminar %}
+                                    <span class="rh-badge danger">Eliminar</span>
+                                {% endif %}
+
+                                {% if acceso.puede_autorizar %}
+                                    <span class="rh-badge warning">Autorizar</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="3">
+                                <div class="rh-empty">
+                                    <i class="bi bi-lock"></i>
+                                    <h4>Sin accesos activos</h4>
+                                    <p>Este usuario no tiene permisos activos por rol ni permisos individuales.</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+        </div>
+
     </div>
 
 </section>
