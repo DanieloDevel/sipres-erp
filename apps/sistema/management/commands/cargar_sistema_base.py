@@ -35,13 +35,21 @@ class Command(BaseCommand):
             ('LICITACIONES', 'JEFE_AREA'),
             ('LICITACIONES', 'OPERATIVO_AREA'),
             ('LICITACIONES', 'AUXILIAR_AREA'),
+            
+            ('TECNICOS', 'OPERATIVO_AREA'),
+            ('CHOFERES', 'OPERATIVO_AREA'),
         ]
 
         for area, jerarquia in roles_base:
-            area_label = dict(RolSistema.AreaSistema.choices).get(area, area)
-            jerarquia_label = dict(RolSistema.Jerarquia.choices).get(jerarquia, jerarquia)
+            area_label = RolSistema.AreaSistema(area).label
+            jerarquia_label = RolSistema.Jerarquia(jerarquia).label
 
-            nombre = f'{area_label} - {jerarquia_label}'
+            if area == 'TECNICOS':
+                nombre = 'Técnico'
+            elif area == 'CHOFERES':
+                nombre = 'Chofer'
+            else:
+                nombre = f'{area_label} - {jerarquia_label}'
 
             rol, creado = RolSistema.objects.get_or_create(
                 area=area,
@@ -260,5 +268,17 @@ class Command(BaseCommand):
                     # Se asignan de forma individual a técnicos y choferes desde Sistema → Usuarios → Permisos.
                     if modulo.clave in ['CENTRO_REPORTES', 'PARQUE_VEHICULAR']:
                         pass
+                    
+                # Técnicos.
+                if rol.area == RolSistema.AreaSistema.TECNICOS:
+                    if modulo.clave == 'CENTRO_REPORTES':
+                        permiso.puede_ver = True
+
+                # Choferes.
+                if rol.area == RolSistema.AreaSistema.CHOFERES:
+                    if modulo.clave == 'PARQUE_VEHICULAR':
+                        permiso.puede_ver = True
+
+
 
                 permiso.save()

@@ -11,6 +11,8 @@ class RolSistema(models.Model):
         MESA_AYUDA = 'MESA_AYUDA', 'Mesa de ayuda'
         DIRECCION = 'DIRECCION', 'Dirección'
         LICITACIONES = 'LICITACIONES', 'Licitaciones'
+        TECNICOS = 'TECNICOS', 'Técnicos'
+        CHOFERES = 'CHOFERES', 'Choferes'
 
     class Jerarquia(models.TextChoices):
         JEFE_AREA = 'JEFE_AREA', 'Jefe de área'
