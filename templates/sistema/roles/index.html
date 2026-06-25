@@ -66,9 +66,27 @@
 
                         <td class="rh-actions">
                             <div class="rh-actions-inner">
-                                <a href="{% url 'sistema:rol_detail' rol.id %}?embed=1" title="Ver permisos">
+
+                                <a href="{% url 'sistema:rol_detail' rol.id %}?embed=1"
+                                title="Ver permisos"
+                                data-open-tab="true"
+                                data-tab-id="sistema-rol-ver-{{ rol.id }}"
+                                data-tab-title="Ver rol - {{ rol.nombre }}"
+                                data-tab-icon="bi-eye"
+                                data-tab-url="{% url 'sistema:rol_detail' rol.id %}?embed=1">
                                     <i class="bi bi-eye"></i>
                                 </a>
+
+                                <a href="{% url 'sistema:rol_permisos_update' rol.id %}?embed=1"
+                                title="Editar permisos"
+                                data-open-tab="true"
+                                data-tab-id="sistema-rol-permisos-{{ rol.id }}"
+                                data-tab-title="Permisos - {{ rol.nombre }}"
+                                data-tab-icon="bi-pencil-square"
+                                data-tab-url="{% url 'sistema:rol_permisos_update' rol.id %}?embed=1">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+
                             </div>
                         </td>
                     </tr>

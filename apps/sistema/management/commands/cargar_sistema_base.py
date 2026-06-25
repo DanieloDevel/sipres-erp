@@ -104,6 +104,20 @@ class Command(BaseCommand):
                 'orden': 6,
             },
             {
+                'clave': 'CENTRO_REPORTES',
+                'nombre': 'Centro de Reportes',
+                'icono': 'bi bi-clipboard-data',
+                'url_name': '',
+                'orden': 55,
+            },
+            {
+                'clave': 'PARQUE_VEHICULAR',
+                'nombre': 'Parque Vehicular',
+                'icono': 'bi bi-truck',
+                'url_name': '',
+                'orden': 56,
+            },
+            {
                 'clave': 'COMPRAS',
                 'nombre': 'Compras',
                 'icono': 'bi bi-cart-check',
@@ -185,9 +199,10 @@ class Command(BaseCommand):
                     if modulo.clave == 'DIRECCION':
                         permiso.puede_autorizar = True
 
-                # Contaduría con RH y Finanzas.
+                # Contaduría solo con Finanzas por defecto.
+                # Si una contadora necesita acceso a RRHH, se asigna por permiso individual de usuario.
                 if rol.area == RolSistema.AreaSistema.CONTADURIA:
-                    if modulo.clave in ['FINANZAS']:
+                    if modulo.clave == 'FINANZAS':
                         permiso.puede_ver = True
                         permiso.puede_crear = True
                         permiso.puede_editar = True
@@ -238,5 +253,12 @@ class Command(BaseCommand):
                     permiso.puede_editar = True
                     permiso.puede_eliminar = True
                     permiso.puede_autorizar = True
+                    
+                    
+                    # Accesos externos.
+                    # Centro de Reportes y Parque Vehicular quedan apagados por defecto.
+                    # Se asignan de forma individual a técnicos y choferes desde Sistema → Usuarios → Permisos.
+                    if modulo.clave in ['CENTRO_REPORTES', 'PARQUE_VEHICULAR']:
+                        pass
 
                 permiso.save()

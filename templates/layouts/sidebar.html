@@ -137,6 +137,7 @@
         </div>
         {% endif %}
         <!-- Centro de Reportes -->
+        {% if request.user|puede_ver_modulo:"CENTRO_REPORTES" %}
         <div class="sidebar-group">
             <a href=""
             class="sidebar-link"
@@ -147,8 +148,10 @@
                 <span>Centro de Reportes</span>
             </a>
         </div>
+        {% endif %}
 
         <!-- Parque Vehicular -->
+        {% if request.user|puede_ver_modulo:"PARQUE_VEHICULAR" %}
         <div class="sidebar-group">
             <a href=""
             class="sidebar-link"
@@ -159,6 +162,7 @@
                 <span>Parque Vehicular</span>
             </a>
         </div>
+        {% endif %}
 
         <!-- Finanzas -->
         {% if request.user|puede_ver_modulo:"FINANZAS" %}

@@ -25,7 +25,13 @@
 
     {% if trabajador %}
     <div class="rh-quick-actions">
-        <a href="{% url 'mi_espacio:solicitudes' %}?embed=1" class="rh-action-card">
+        <a href="{% url 'mi_espacio:solicitudes' %}?embed=1"
+        class="rh-action-card"
+        data-open-tab="true"
+        data-tab-id="mi-espacio-solicitudes"
+        data-tab-title="Mi espacio - Solicitudes"
+        data-tab-icon="bi-calendar-check"
+        data-tab-url="{% url 'mi_espacio:solicitudes' %}?embed=1">
             <i class="bi bi-calendar-check"></i>
             <div>
                 <strong>Mis solicitudes</strong>
