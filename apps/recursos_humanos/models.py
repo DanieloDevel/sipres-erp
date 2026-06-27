@@ -601,9 +601,8 @@ class SolicitudVacaciones(models.Model):
 
     class EstadoSolicitud(models.TextChoices):
         SOLICITADA = 'SOLICITADA', 'Solicitada'
-        AUTORIZADA = 'AUTORIZADA', 'Autorizada'
+        APROBADA = 'APROBADA', 'Aprobada'
         RECHAZADA = 'RECHAZADA', 'Rechazada'
-        DISFRUTADA = 'DISFRUTADA', 'Disfrutada'
         CANCELADA = 'CANCELADA', 'Cancelada'
 
     trabajador = models.ForeignKey(
@@ -612,7 +611,7 @@ class SolicitudVacaciones(models.Model):
         related_name='solicitudes_vacaciones'
     )
 
-    fecha_solicitud = models.DateField()
+    fecha_solicitud = models.DateField(default=timezone.now)
     fecha_inicio = models.DateField()
     fecha_fin = models.DateField()
     fecha_reintegro = models.DateField(blank=True, null=True)
@@ -623,6 +622,36 @@ class SolicitudVacaciones(models.Model):
         default=1
     )
 
+    periodo_anual_inicio = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name='Inicio del periodo anual'
+    )
+
+    periodo_anual_fin = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name='Fin del periodo anual'
+    )
+
+    dias_disponibles_al_solicitar = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=0
+    )
+
+    dias_usados_al_solicitar = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=0
+    )
+
+    dias_restantes_al_solicitar = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=0
+    )
+
     motivo = models.TextField(blank=True, null=True)
 
     estado = models.CharField(
@@ -631,7 +660,14 @@ class SolicitudVacaciones(models.Model):
         default=EstadoSolicitud.SOLICITADA
     )
 
-    autorizado_por = models.CharField(max_length=180, blank=True, null=True)
+    autorizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='vacaciones_autorizadas'
+    )
+
     fecha_autorizacion = models.DateField(blank=True, null=True)
     observacion_direccion = models.TextField(blank=True, null=True)
 
@@ -659,6 +695,11 @@ class SolicitudVacaciones(models.Model):
         verbose_name = 'Solicitud de vacaciones'
         verbose_name_plural = 'Solicitudes de vacaciones'
         ordering = ['-fecha_solicitud', '-id']
+        indexes = [
+            models.Index(fields=['fecha_inicio', 'fecha_fin']),
+            models.Index(fields=['estado']),
+            models.Index(fields=['activo']),
+        ]
 
     def __str__(self):
         return f'{self.trabajador.nombre_completo} - {self.fecha_inicio}'
@@ -669,6 +710,25 @@ class SolicitudVacaciones(models.Model):
             return self.fecha_inicio.strftime('%d/%m/%Y')
 
         return f'{self.fecha_inicio.strftime("%d/%m/%Y")} al {self.fecha_fin.strftime("%d/%m/%Y")}'
+
+    def clean(self):
+        errores = {}
+
+        if self.fecha_inicio and self.fecha_fin:
+            if self.fecha_fin < self.fecha_inicio:
+                errores['fecha_fin'] = 'La fecha final no puede ser menor que la fecha inicial.'
+
+        if self.fecha_inicio:
+            hoy = timezone.now().date()
+            if self.fecha_inicio < hoy and self.estado == self.EstadoSolicitud.SOLICITADA:
+                errores['fecha_inicio'] = 'No se permiten solicitudes de vacaciones retroactivas.'
+
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
     
 class ConstanciaLaboral(models.Model):
 

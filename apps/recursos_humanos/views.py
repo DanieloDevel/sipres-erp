@@ -3,7 +3,7 @@ from io import BytesIO
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import FieldError
+from django.core.exceptions import FieldError, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse
@@ -54,6 +54,14 @@ from .models import (
 from .services.constancias_service import generar_constancia_docx
 from .services.contratos_service import generar_contrato_docx
 from .services.resguardos_service import generar_resguardo_docx
+from .services.asistencia_automaticos_service import aplicar_estados_automaticos_a_importacion
+from .services.vacaciones_service import (
+    preparar_solicitud_vacaciones,
+    aprobar_solicitud_vacaciones,
+    rechazar_solicitud_vacaciones,
+    cancelar_solicitud_vacaciones,
+)
+from .services.vacaciones_documentos_service import generar_documento_vacaciones_docx
 
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {
@@ -657,13 +665,29 @@ def vacaciones_index(request):
 
 
 @login_required
+@permiso_modulo_required('RRHH', 'crear')
 def vacaciones_create(request):
     if request.method == 'POST':
         form = SolicitudVacacionesForm(request.POST)
 
         if form.is_valid():
-            form.save()
-            return redirect('/recursos-humanos/vacaciones/?embed=1')
+            try:
+                solicitud = form.save(commit=False)
+                solicitud.estado = SolicitudVacaciones.EstadoSolicitud.SOLICITADA
+                solicitud.fecha_solicitud = timezone.now().date()
+
+                preparar_solicitud_vacaciones(solicitud)
+                solicitud.save()
+
+                messages.success(
+                    request,
+                    'Solicitud de vacaciones registrada correctamente.'
+                )
+
+                return redirect('/recursos-humanos/vacaciones/?embed=1')
+
+            except ValidationError as error:
+                form.add_error(None, error)
     else:
         form = SolicitudVacacionesForm()
 
@@ -673,13 +697,23 @@ def vacaciones_create(request):
         'modo': 'crear',
     })
 
-
 @login_required
+@permiso_modulo_required('RRHH', 'editar')
 def vacaciones_update(request, pk):
     solicitud = get_object_or_404(
         SolicitudVacaciones.objects.select_related('trabajador'),
         pk=pk
     )
+
+    if solicitud.estado not in [
+        SolicitudVacaciones.EstadoSolicitud.SOLICITADA,
+        SolicitudVacaciones.EstadoSolicitud.CANCELADA,
+    ]:
+        messages.error(
+            request,
+            'Solo se pueden editar solicitudes solicitadas o canceladas.'
+        )
+        return redirect(f'/recursos-humanos/vacaciones/{solicitud.id}/?embed=1')
 
     if request.method == 'POST':
         form = SolicitudVacacionesForm(
@@ -689,11 +723,22 @@ def vacaciones_update(request, pk):
         )
 
         if form.is_valid():
-            solicitud_actualizada = form.save(commit=False)
-            solicitud_actualizada.trabajador = solicitud.trabajador
-            solicitud_actualizada.save()
+            try:
+                solicitud_actualizada = form.save(commit=False)
+                solicitud_actualizada.trabajador = solicitud.trabajador
 
-            return redirect('/recursos-humanos/vacaciones/?embed=1')
+                preparar_solicitud_vacaciones(solicitud_actualizada)
+                solicitud_actualizada.save()
+
+                messages.success(
+                    request,
+                    'Solicitud de vacaciones actualizada correctamente.'
+                )
+
+                return redirect('/recursos-humanos/vacaciones/?embed=1')
+
+            except ValidationError as error:
+                form.add_error(None, error)
     else:
         form = SolicitudVacacionesForm(
             instance=solicitud,
@@ -723,6 +768,133 @@ def vacaciones_detail(request, pk):
     return render(request, 'recursos_humanos/vacaciones/detail.html', {
         'solicitud': solicitud,
     })
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'autorizar')
+def vacaciones_aprobar(request, pk):
+    solicitud = get_object_or_404(
+        SolicitudVacaciones.objects.select_related(
+            'trabajador',
+            'trabajador__area',
+            'trabajador__puesto',
+            'trabajador__horario_laboral',
+            'trabajador__empresa',
+        ),
+        pk=pk
+    )
+
+    if request.method == 'POST':
+        observacion = request.POST.get('observacion_direccion', '').strip()
+
+        try:
+            resultado = aprobar_solicitud_vacaciones(
+                solicitud=solicitud,
+                usuario_autoriza=request.user,
+                observacion=observacion
+            )
+
+            messages.success(
+                request,
+                f'Solicitud aprobada correctamente. '
+                f'Asistencias actualizadas: {resultado["asistencias_actualizadas"]}.'
+            )
+
+        except ValidationError as error:
+            messages.error(request, error)
+
+    return redirect(f'/recursos-humanos/vacaciones/{solicitud.id}/?embed=1')
+
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'autorizar')
+def vacaciones_rechazar(request, pk):
+    solicitud = get_object_or_404(
+        SolicitudVacaciones.objects.select_related(
+            'trabajador',
+            'trabajador__area',
+            'trabajador__puesto',
+        ),
+        pk=pk
+    )
+
+    if request.method == 'POST':
+        observacion = request.POST.get('observacion_direccion', '').strip()
+
+        if not observacion:
+            messages.error(request, 'Debes escribir el motivo del rechazo.')
+            return redirect(f'/recursos-humanos/vacaciones/{solicitud.id}/?embed=1')
+
+        try:
+            rechazar_solicitud_vacaciones(
+                solicitud=solicitud,
+                usuario_rechaza=request.user,
+                observacion=observacion
+            )
+
+            messages.success(request, 'Solicitud rechazada correctamente.')
+
+        except ValidationError as error:
+            messages.error(request, error)
+
+    return redirect(f'/recursos-humanos/vacaciones/{solicitud.id}/?embed=1')
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'editar')
+def vacaciones_cancelar(request, pk):
+    solicitud = get_object_or_404(
+        SolicitudVacaciones.objects.select_related(
+            'trabajador',
+            'trabajador__area',
+            'trabajador__puesto',
+        ),
+        pk=pk
+    )
+
+    if request.method == 'POST':
+        observacion = request.POST.get('observaciones_rh', '').strip()
+
+        try:
+            resultado = cancelar_solicitud_vacaciones(
+                solicitud=solicitud,
+                observacion=observacion
+            )
+
+            messages.success(
+                request,
+                f'Solicitud cancelada correctamente. '
+                f'Asistencias recalculadas: {resultado["asistencias_actualizadas"]}.'
+            )
+
+        except ValidationError as error:
+            messages.error(request, error)
+
+    return redirect(f'/recursos-humanos/vacaciones/{solicitud.id}/?embed=1')
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'editar')
+def vacaciones_generar_documento(request, pk):
+    solicitud = get_object_or_404(
+        SolicitudVacaciones.objects.select_related(
+            'trabajador',
+            'trabajador__area',
+            'trabajador__puesto',
+            'trabajador__empresa',
+            'autorizado_por',
+        ),
+        pk=pk
+    )
+
+    if request.method == 'POST':
+        try:
+            generar_documento_vacaciones_docx(solicitud)
+            messages.success(request, 'Documento de vacaciones generado correctamente.')
+
+        except Exception as error:
+            messages.error(request, f'No se pudo generar el documento: {error}')
+
+    return redirect(f'/recursos-humanos/vacaciones/{solicitud.id}/?embed=1')
 
 
 @login_required
@@ -1770,8 +1942,11 @@ def obtener_checadas_desde_asistencia(asistencia):
 def aplicar_incapacidad_a_asistencias(incapacidad):
     """
     Aplica una incapacidad activa a las asistencias del trabajador.
-    Si ya existe asistencia en el rango, la cambia a INCAPACIDAD.
-    Si no existe asistencia en un día laborable, crea el registro como INCAPACIDAD.
+
+    Regla definida:
+    - Incapacidades SÍ cuentan domingos.
+    - Incapacidades SÍ cuentan días festivos/no laborables.
+    - Tiene prioridad sobre vacaciones y faltas.
     """
 
     if not incapacidad or not incapacidad.trabajador:
@@ -1795,26 +1970,6 @@ def aplicar_incapacidad_a_asistencias(incapacidad):
     omitidas = 0
 
     for fecha in rango_fechas(incapacidad.fecha_inicio, incapacidad.fecha_fin):
-
-        if not trabajador.horario_laboral_id:
-            omitidas += 1
-            continue
-
-        detalle = obtener_detalle_horario_trabajador(trabajador, fecha)
-
-        if not detalle:
-            omitidas += 1
-            continue
-
-        if not detalle_horario_es_laborable(detalle):
-            omitidas += 1
-            continue
-
-        dia_no_laborable = obtener_dia_no_laborable_trabajador(trabajador, fecha)
-
-        if dia_no_laborable:
-            omitidas += 1
-            continue
 
         asistencia = AsistenciaDiaria.objects.filter(
             trabajador=trabajador,
@@ -1841,7 +1996,7 @@ def aplicar_incapacidad_a_asistencias(incapacidad):
             AsistenciaDiaria.objects.create(
                 importacion=None,
                 trabajador=trabajador,
-                id_biometrico=trabajador.id_biometrico,
+                id_biometrico=trabajador.id_biometrico or '',
                 nombre_biometrico=trabajador.nombre_completo,
                 departamento_biometrico=trabajador.area.nombre if trabajador.area else '',
                 cargo_biometrico=trabajador.puesto.nombre if trabajador.puesto else '',
@@ -1862,7 +2017,6 @@ def aplicar_incapacidad_a_asistencias(incapacidad):
         'omitidas': omitidas,
     }
 
-
 def recalcular_asistencia_trabajador_fecha(trabajador, fecha):
     """
     Recalcula una asistencia específica cuando se edita o cancela una incapacidad.
@@ -1870,6 +2024,43 @@ def recalcular_asistencia_trabajador_fecha(trabajador, fecha):
 
     if not trabajador or not fecha:
         return None
+    
+    incapacidad = trabajador_con_incapacidad(trabajador, fecha)
+
+    if incapacidad:
+        asistencia = AsistenciaDiaria.objects.filter(
+            trabajador=trabajador,
+            fecha=fecha,
+        ).first()
+
+        observaciones = (
+            f'El trabajador cuenta con incapacidad registrada '
+            f'del {incapacidad.fecha_inicio.strftime("%d/%m/%Y")} '
+            f'al {incapacidad.fecha_fin.strftime("%d/%m/%Y")}.'
+        )
+
+        if asistencia:
+            asistencia.estado = 'INCAPACIDAD'
+            asistencia.observaciones = observaciones
+            asistencia.save(update_fields=['estado', 'observaciones'])
+        else:
+            asistencia = AsistenciaDiaria.objects.create(
+                importacion=None,
+                trabajador=trabajador,
+                id_biometrico=trabajador.id_biometrico or '',
+                nombre_biometrico=trabajador.nombre_completo,
+                departamento_biometrico=trabajador.area.nombre if trabajador.area else '',
+                cargo_biometrico=trabajador.puesto.nombre if trabajador.puesto else '',
+                fecha=fecha,
+                cantidad_checadas=0,
+                checadas_raw='',
+                hora_entrada=None,
+                hora_salida=None,
+                estado='INCAPACIDAD',
+                observaciones=observaciones,
+            )
+
+        return asistencia
 
     asistencia = AsistenciaDiaria.objects.filter(
         trabajador=trabajador,
@@ -2572,7 +2763,6 @@ def asistencias_importaciones(request):
         'importaciones': importaciones,
     })
 
-
 @login_required
 @permiso_modulo_required('RRHH', 'crear')
 def asistencias_importar_excel(request):
@@ -2589,7 +2779,22 @@ def asistencias_importar_excel(request):
                     importacion.save()
 
                     procesar_excel_asistencia(importacion)
-                    generar_faltas_para_importacion(importacion)
+                    resultado_faltas = generar_faltas_para_importacion(importacion)
+                    resultado_automaticos = aplicar_estados_automaticos_a_importacion(importacion)
+
+                    observaciones_actuales = importacion.observaciones or ''
+
+                    importacion.observaciones = (
+                        f'{observaciones_actuales}\n'
+                        f'Faltas generadas: {resultado_faltas["faltas_generadas"]}. '
+                        f'Vacaciones generadas: {resultado_faltas["vacaciones_generadas"]}. '
+                        f'Incapacidades generadas: {resultado_faltas["incapacidades_generadas"]}. '
+                        f'Estados automáticos aplicados: '
+                        f'{resultado_automaticos["total_actualizadas"]} de '
+                        f'{resultado_automaticos["total_revisadas"]} asistencias revisadas.'
+                    ).strip()
+
+                    importacion.save(update_fields=['observaciones'])
 
                 messages.success(request, 'El archivo de asistencia fue importado y las faltas fueron generadas correctamente.')
                 return redirect('recursos_humanos:asistencias_importacion_detalle', importacion.id)
@@ -2876,7 +3081,22 @@ def asistencias_reprocesar_importacion(request, pk):
             importacion.save()
 
             procesar_excel_asistencia(importacion)
-            generar_faltas_para_importacion(importacion)
+            resultado_faltas = generar_faltas_para_importacion(importacion)
+            resultado_automaticos = aplicar_estados_automaticos_a_importacion(importacion)
+
+            observaciones_actuales = importacion.observaciones or ''
+
+            importacion.observaciones = (
+                f'{observaciones_actuales}\n'
+                f'Faltas generadas: {resultado_faltas["faltas_generadas"]}. '
+                f'Vacaciones generadas: {resultado_faltas["vacaciones_generadas"]}. '
+                f'Incapacidades generadas: {resultado_faltas["incapacidades_generadas"]}. '
+                f'Estados automáticos aplicados: '
+                f'{resultado_automaticos["total_actualizadas"]} de '
+                f'{resultado_automaticos["total_revisadas"]} asistencias revisadas.'
+            ).strip()
+
+            importacion.save(update_fields=['observaciones'])
 
         messages.success(request, 'La importación fue reprocesada correctamente.')
     except Exception as error:
@@ -2887,6 +3107,7 @@ def asistencias_reprocesar_importacion(request, pk):
         messages.error(request, f'No se pudo reprocesar la importación: {error}')
 
     return redirect('recursos_humanos:asistencias_importacion_detalle', pk=importacion.id)
+
 
 @login_required
 @permiso_modulo_required('RRHH', 'crear')
@@ -2905,13 +3126,17 @@ def asistencias_generar_faltas_importacion(request, pk):
             ).delete()
 
             resultado = generar_faltas_para_importacion(importacion)
+            resultado_automaticos = aplicar_estados_automaticos_a_importacion(importacion)
 
         messages.success(
             request,
             f"Proceso terminado. "
             f"Faltas: {resultado['faltas_generadas']}, "
             f"Vacaciones: {resultado['vacaciones_generadas']}, "
-            f"Incapacidades: {resultado['incapacidades_generadas']}."
+            f"Incapacidades: {resultado['incapacidades_generadas']}. "
+            f"Estados automáticos aplicados: "
+            f"{resultado_automaticos['total_actualizadas']} de "
+            f"{resultado_automaticos['total_revisadas']} revisadas."
         )
 
     except Exception as error:

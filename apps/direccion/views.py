@@ -1,6 +1,9 @@
+from datetime import date
 from io import BytesIO
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
+from django.core.exceptions import ValidationError
 from django.db.models import Q, Count
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -17,6 +20,10 @@ from apps.recursos_humanos.models import (
     Trabajador,
     ImportacionAsistencia,
 )
+from apps.recursos_humanos.services.vacaciones_service import (
+    aprobar_solicitud_vacaciones,
+    rechazar_solicitud_vacaciones,
+)
 from apps.recursos_humanos.views import (
     obtener_accion_sugerida_asistencia,
     obtener_asistencias_filtradas,
@@ -26,8 +33,6 @@ from apps.sistema.decorators import permiso_modulo_required
 
 from .forms import EmpresaForm
 from .models import Empresa
-from datetime import date 
-
 
 
 def es_usuario_direccion(user):
@@ -97,55 +102,72 @@ def vacaciones_detail(request, pk):
         'solicitud': solicitud,
     })
 
-
 @login_required
-@user_passes_test(es_usuario_direccion)
+@permiso_modulo_required('DIRECCION', 'autorizar')
 def vacaciones_autorizar(request, pk):
-    solicitud = get_object_or_404(SolicitudVacaciones, pk=pk)
+    solicitud = get_object_or_404(
+        SolicitudVacaciones.objects.select_related(
+            'trabajador',
+            'trabajador__area',
+            'trabajador__puesto',
+            'trabajador__horario_laboral',
+            'trabajador__empresa',
+        ),
+        pk=pk
+    )
 
-    if request.method == 'POST' and solicitud.estado == SolicitudVacaciones.EstadoSolicitud.SOLICITADA:
-        nombre_usuario = request.user.get_full_name() or request.user.username
+    if request.method == 'POST':
+        observacion = request.POST.get('observacion_direccion', '').strip()
 
-        solicitud.estado = SolicitudVacaciones.EstadoSolicitud.AUTORIZADA
-        solicitud.autorizado_por = nombre_usuario
-        solicitud.fecha_autorizacion = timezone.localdate()
-        solicitud.observacion_direccion = request.POST.get('observacion_direccion', '').strip()
+        try:
+            resultado = aprobar_solicitud_vacaciones(
+                solicitud=solicitud,
+                usuario_autoriza=request.user,
+                observacion=observacion
+            )
 
-        solicitud.save(update_fields=[
-            'estado',
-            'autorizado_por',
-            'fecha_autorizacion',
-            'observacion_direccion',
-            'actualizado_en',
-        ])
+            messages.success(
+                request,
+                f'Solicitud de vacaciones aprobada correctamente. '
+                f'Asistencias actualizadas: {resultado["asistencias_actualizadas"]}.'
+            )
 
-    return redirect('/direccion/autorizaciones/vacaciones/?embed=1')
+        except ValidationError as error:
+            messages.error(request, error)
 
-
+    return redirect(f'/direccion/autorizaciones/?embed=1')
 @login_required
-@user_passes_test(es_usuario_direccion)
+@permiso_modulo_required('DIRECCION', 'autorizar')
 def vacaciones_rechazar(request, pk):
-    solicitud = get_object_or_404(SolicitudVacaciones, pk=pk)
+    solicitud = get_object_or_404(
+        SolicitudVacaciones.objects.select_related(
+            'trabajador',
+            'trabajador__area',
+            'trabajador__puesto',
+        ),
+        pk=pk
+    )
 
-    if request.method == 'POST' and solicitud.estado == SolicitudVacaciones.EstadoSolicitud.SOLICITADA:
-        nombre_usuario = request.user.get_full_name() or request.user.username
+    if request.method == 'POST':
+        observacion = request.POST.get('observacion_direccion', '').strip()
 
-        solicitud.estado = SolicitudVacaciones.EstadoSolicitud.RECHAZADA
-        solicitud.autorizado_por = nombre_usuario
-        solicitud.fecha_autorizacion = timezone.localdate()
-        solicitud.observacion_direccion = request.POST.get('observacion_direccion', '').strip()
+        if not observacion:
+            messages.error(request, 'Debes escribir el motivo del rechazo.')
+            return redirect(f'/direccion/autorizaciones/?embed=1')
 
-        solicitud.save(update_fields=[
-            'estado',
-            'autorizado_por',
-            'fecha_autorizacion',
-            'observacion_direccion',
-            'actualizado_en',
-        ])
+        try:
+            rechazar_solicitud_vacaciones(
+                solicitud=solicitud,
+                usuario_rechaza=request.user,
+                observacion=observacion
+            )
 
-    return redirect('/direccion/autorizaciones/vacaciones/?embed=1')
+            messages.success(request, 'Solicitud de vacaciones rechazada correctamente.')
 
+        except ValidationError as error:
+            messages.error(request, error)
 
+    return redirect(f'/direccion/autorizaciones/?embed=1')
 @login_required
 @permiso_modulo_required('DIRECCION', 'ver')
 def empresas_index(request):

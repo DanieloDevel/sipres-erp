@@ -72,4 +72,8 @@ urlpatterns = [
     path('asistencias/dias-no-laborables/<int:pk>/editar/', views.dia_no_laborable_update, name='dia_no_laborable_update'),
     path('asistencias/diarias/exportar-excel/', views.asistencias_diarias_exportar_excel, name='asistencias_diarias_exportar_excel'),
     path('asistencias/dias-no-laborables/<int:pk>/toggle/', views.dia_no_laborable_toggle, name='dia_no_laborable_toggle'),
+    path('vacaciones/<int:pk>/aprobar/', views.vacaciones_aprobar, name='vacaciones_aprobar'),
+    path('vacaciones/<int:pk>/rechazar/', views.vacaciones_rechazar, name='vacaciones_rechazar'),
+    path('vacaciones/<int:pk>/cancelar/', views.vacaciones_cancelar, name='vacaciones_cancelar'),
+    path('vacaciones/<int:pk>/generar-documento/', views.vacaciones_generar_documento, name='vacaciones_generar_documento'),
 ]

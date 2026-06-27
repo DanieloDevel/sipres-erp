@@ -26,6 +26,17 @@
         </a>
         {% endif %}
 
+        <a href="{% url 'mi_espacio:index' %}?embed=1"
+        class="sidebar-link"
+        data-open-tab="true"
+        data-tab-id="mi-espacio"
+        data-tab-title="Mi espacio"
+        data-tab-icon="bi-person-circle"
+        data-tab-url="{% url 'mi_espacio:index' %}?embed=1">
+            <i class="bi bi-person-circle"></i>
+            <span>Reglamento</span>
+        </a>
+
         <!-- Dirección -->
         {% if request.user|puede_ver_modulo:"DIRECCION" %}
         <div class="sidebar-group">
