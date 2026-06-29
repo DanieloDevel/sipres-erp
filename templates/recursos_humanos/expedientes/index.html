@@ -6,17 +6,26 @@
 {% block content %}
 
 <link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/expedientes.css' %}">
 
 <section class="rh-page">
 
     <div class="rh-header">
         <div>
             <h2>
-                <i class="bi bi-folder2-open"></i>
+                <i class="bi bi-folder"></i>
                 Expedientes
             </h2>
             <p>Consulta documental de trabajadores, contratos y archivos laborales.</p>
         </div>
+
+        <button type="button"
+                class="rh-btn-primary"
+                data-bs-toggle="modal"
+                data-bs-target="#modalDocumentosFaltantes">
+            <i class="bi bi-file-earmark-excel"></i>
+            Reporte documentos faltantes
+        </button>
     </div>
 
     <div class="rh-card">
@@ -104,6 +113,162 @@
 
 </section>
 
+<div class="modal fade" id="modalDocumentosFaltantes" tabindex="-1" aria-labelledby="modalDocumentosFaltantesLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+
+            <form method="get"
+                  action="{% url 'recursos_humanos:expedientes_documentos_faltantes_exportar' %}"
+                  target"iframeDocumentosFaltantes"
+                  data-loader="true"
+                  data-loader-title="Generando reporte..."
+                  data-loader-text="Preparando archivo Excel de documentos faltantes."
+                  data-export-download="true">
+
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title" id="modalDocumentosFaltantesLabel">
+                            <i class="bi bi-file-earmark-excel"></i>
+                            Reporte de documentos faltantes
+                        </h5>
+                        <small class="text-muted">
+                            Selecciona los filtros y documentos que deseas revisar.
+                        </small>
+                    </div>
+
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="alert alert-info">
+                        <strong>Ejemplo:</strong>
+                        si seleccionas INE y Acta de nacimiento, el reporte puede exportar trabajadores a quienes les falte cualquiera de esos documentos,
+                        o solamente trabajadores a quienes les falten ambos documentos al mismo tiempo.
+                    </div>
+
+                    <div class="row g-3">
+
+                        <div class="col-md-4">
+                            <label class="form-label">Buscar trabajador</label>
+                            <input type="text"
+                                   name="q"
+                                   class="form-control"
+                                   placeholder="Nombre, CURP o RFC">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Estado laboral</label>
+                            <select name="estado_laboral" class="form-select">
+                                <option value="ACTIVO" selected>Solo activos</option>
+                                <option value="BAJA">Solo bajas</option>
+                                <option value="TODOS">Todos</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Modo de filtro</label>
+                            <select name="modo_filtro" class="form-select">
+                                <option value="cualquiera" selected>
+                                    Falta cualquiera de los seleccionados
+                                </option>
+                                <option value="todos">
+                                    Faltan todos los seleccionados
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Empresa</label>
+                            <select name="empresa" class="form-select">
+                                <option value="">Todas</option>
+                                {% for empresa in empresas %}
+                                    <option value="{{ empresa.id }}">{{ empresa.nombre_comercial }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Área</label>
+                            <select name="area" class="form-select">
+                                <option value="">Todas</option>
+                                {% for area in areas %}
+                                    <option value="{{ area.id }}">{{ area.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                    </div>
+
+                    <hr class="my-4">
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div>
+                            <h6 class="mb-0">Documentos a revisar</h6>
+                            <small class="text-muted">
+                                Si no seleccionas ninguno, se revisarán todos.
+                            </small>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="button"
+                                    class="rh-btn-light btn-sm"
+                                    id="btnSeleccionarTodosDocumentos">
+                                Seleccionar todos
+                            </button>
+
+                            <button type="button"
+                                    class="rh-btn-light btn-sm"
+                                    id="btnLimpiarDocumentos">
+                                Limpiar
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="row g-2">
+                        {% for documento in documentos_reporte %}
+                            <div class="col-md-4">
+                                <label class="documento-check-card">
+                                    <input type="checkbox"
+                                           name="documentos"
+                                           value="{{ documento.clave }}"
+                                           class="form-check-input documento-reporte-check">
+                                    <span>{{ documento.nombre }}</span>
+                                </label>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="alert alert-warning mt-4 mb-0">
+                        <strong>Nota:</strong>
+                        la cartilla militar no se toma como documento obligatorio en este reporte.
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button"
+                            class="rh-btn-light"
+                            data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+
+                    <button type="submit" class="rh-btn-primary">
+                        <i class="bi bi-download"></i>
+                        Exportar Excel
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
+<iframe name="iframeReporteDocumentosFaltantes"
+        id="iframeReporteDocumentosFaltantes"
+        style="display: none;"></iframe>
+        
+<script src="{% static 'js/modules/recursos_humanos/expedientes.js' %}"></script>
 <script src="{% static 'js/modules/recursos_humanos/expedientes.js' %}"></script>
 
 {% endblock %}

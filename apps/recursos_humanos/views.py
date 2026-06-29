@@ -70,6 +70,12 @@ from .services.bajas_service import (
     obtener_resguardos_pendientes_devolucion,
 )
 
+from .services.expedientes_service import (
+    DOCUMENTOS_REPORTE_EXPEDIENTE,
+    construir_reporte_documentos_faltantes,
+    obtener_nombre_documento_por_clave,
+)
+
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {
         'title': title,
@@ -157,7 +163,266 @@ def expedientes_index(request):
 
     return render(request, 'recursos_humanos/expedientes/index.html', {
         'trabajadores': trabajadores,
+        'empresas': Empresa.objects.filter(activa=True).order_by('nombre_comercial'),
+        'areas': Area.objects.filter(activa=True).order_by('nombre'),
+        'documentos_reporte': DOCUMENTOS_REPORTE_EXPEDIENTE,
     })
+    
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def expedientes_documentos_faltantes_exportar(request):
+    documentos_seleccionados = request.GET.getlist('documentos')
+    modo_filtro = request.GET.get('modo_filtro', 'cualquiera').strip()
+    estado_laboral = request.GET.get('estado_laboral', 'ACTIVO').strip()
+    empresa_id = request.GET.get('empresa', '').strip()
+    area_id = request.GET.get('area', '').strip()
+    busqueda = request.GET.get('q', '').strip()
+
+    if modo_filtro not in ['cualquiera', 'todos']:
+        modo_filtro = 'cualquiera'
+
+    trabajadores = Trabajador.objects.select_related(
+        'empresa',
+        'area',
+        'puesto',
+    ).prefetch_related(
+        'documentos'
+    ).order_by(
+        'nombre',
+        'apellido_paterno',
+        'apellido_materno'
+    )
+
+    if estado_laboral == 'ACTIVO':
+        trabajadores = trabajadores.filter(activo=True)
+    elif estado_laboral == 'BAJA':
+        trabajadores = trabajadores.filter(estado_laboral=Trabajador.EstadoLaboral.BAJA)
+    elif estado_laboral == 'TODOS':
+        pass
+    else:
+        trabajadores = trabajadores.filter(activo=True)
+
+    if empresa_id:
+        trabajadores = trabajadores.filter(empresa_id=empresa_id)
+
+    if area_id:
+        trabajadores = trabajadores.filter(area_id=area_id)
+
+    if busqueda:
+        trabajadores = trabajadores.filter(
+            Q(nombre__icontains=busqueda) |
+            Q(apellido_paterno__icontains=busqueda) |
+            Q(apellido_materno__icontains=busqueda) |
+            Q(curp__icontains=busqueda) |
+            Q(rfc__icontains=busqueda)
+        )
+
+    reporte = construir_reporte_documentos_faltantes(
+        trabajadores=trabajadores,
+        documentos_seleccionados=documentos_seleccionados,
+        modo_filtro=modo_filtro
+    )
+
+    wb = Workbook()
+
+    ws_resumen = wb.active
+    ws_resumen.title = 'Resumen'
+
+    ws_detalle = wb.create_sheet('Documentos faltantes')
+
+    azul = '071F73'
+    azul_suave = 'EAF2FF'
+    gris_suave = 'F2F4F7'
+    gris_texto = '667085'
+    blanco = 'FFFFFF'
+    rojo = 'FEE4E2'
+    verde = 'D1FADF'
+    amarillo = 'FEF0C7'
+
+    thin = Side(style='thin', color='D0D5DD')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    header_fill = PatternFill('solid', fgColor=azul)
+    header_font = Font(color=blanco, bold=True)
+    title_font = Font(color=azul, bold=True, size=16)
+    subtitle_font = Font(color=gris_texto, size=11)
+
+    # =========================
+    # HOJA RESUMEN
+    # =========================
+    ws_resumen['A1'] = 'Reporte de documentos faltantes'
+    ws_resumen['A1'].font = title_font
+
+    ws_resumen['A2'] = 'Sistema de Planeación de Recursos Empresariales'
+    ws_resumen['A2'].font = subtitle_font
+
+    documentos_texto = ', '.join(
+        obtener_nombre_documento_por_clave(clave)
+        for clave in reporte['documentos_requeridos']
+    )
+
+    filtros = [
+        ('Generado por', request.user.get_full_name() or request.user.username),
+        ('Fecha de generación', timezone.localtime().strftime('%d/%m/%Y %H:%M')),
+        ('Estado laboral', estado_laboral),
+        ('Empresa', empresa_id or 'Todas'),
+        ('Área', area_id or 'Todas'),
+        ('Búsqueda', busqueda or 'Sin búsqueda'),
+        ('Modo filtro', 'Falta cualquiera' if modo_filtro == 'cualquiera' else 'Faltan todos'),
+        ('Documentos revisados', documentos_texto),
+    ]
+
+    fila = 4
+
+    for etiqueta, valor in filtros:
+        ws_resumen[f'A{fila}'] = etiqueta
+        ws_resumen[f'B{fila}'] = valor
+        ws_resumen[f'A{fila}'].font = Font(bold=True, color=azul)
+        ws_resumen[f'A{fila}'].border = border
+        ws_resumen[f'B{fila}'].border = border
+        fila += 1
+
+    fila += 1
+
+    resumen = [
+        ('Trabajadores en reporte', reporte['total_trabajadores']),
+        ('Expedientes completos', reporte['total_completos']),
+        ('Expedientes incompletos', reporte['total_incompletos']),
+    ]
+
+    ws_resumen[f'A{fila}'] = 'Indicador'
+    ws_resumen[f'B{fila}'] = 'Total'
+
+    for cell in ws_resumen[fila]:
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.border = border
+        cell.alignment = Alignment(horizontal='center')
+
+    fila += 1
+
+    for indicador, total in resumen:
+        ws_resumen[f'A{fila}'] = indicador
+        ws_resumen[f'B{fila}'] = total
+        ws_resumen[f'A{fila}'].border = border
+        ws_resumen[f'B{fila}'].border = border
+        fila += 1
+
+    ws_resumen.column_dimensions['A'].width = 34
+    ws_resumen.column_dimensions['B'].width = 70
+
+    # =========================
+    # HOJA DETALLE
+    # =========================
+    headers = [
+        'Trabajador',
+        'CURP',
+        'RFC',
+        'Empresa',
+        'Área',
+        'Puesto',
+        'Estado laboral',
+        'Documentos cargados',
+        'Documentos faltantes',
+        'Estado expediente',
+    ]
+
+    for clave in reporte['documentos_requeridos']:
+        headers.append(obtener_nombre_documento_por_clave(clave))
+
+    ws_detalle.append(headers)
+
+    for col in range(1, len(headers) + 1):
+        cell = ws_detalle.cell(row=1, column=col)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.border = border
+        cell.alignment = Alignment(horizontal='center', vertical='center')
+
+    for fila_reporte in reporte['filas']:
+        trabajador = fila_reporte['trabajador']
+
+        documentos_cargados = ', '.join(fila_reporte['documentos_presentes']) or 'Ninguno'
+        documentos_faltantes = ', '.join(fila_reporte['documentos_faltantes']) or 'Ninguno'
+
+        row = [
+            trabajador.nombre_completo,
+            trabajador.curp,
+            trabajador.rfc,
+            trabajador.empresa.nombre_comercial if trabajador.empresa else '',
+            trabajador.area.nombre if trabajador.area else '',
+            trabajador.puesto.nombre if trabajador.puesto else '',
+            trabajador.get_estado_laboral_display(),
+            documentos_cargados,
+            documentos_faltantes,
+            'Completo' if fila_reporte['expediente_completo'] else 'Incompleto',
+        ]
+
+        for clave in reporte['documentos_requeridos']:
+            estado_doc = fila_reporte['estado_por_documento'].get(clave)
+            row.append(estado_doc['estado'] if estado_doc else 'No revisado')
+
+        ws_detalle.append(row)
+
+        fila_actual = ws_detalle.max_row
+
+        for col in range(1, len(headers) + 1):
+            cell = ws_detalle.cell(row=fila_actual, column=col)
+            cell.border = border
+            cell.alignment = Alignment(vertical='top', wrap_text=True)
+
+            if cell.value == 'Faltante' or cell.value == 'Incompleto':
+                cell.fill = PatternFill('solid', fgColor=rojo)
+
+            elif cell.value == 'Cargado' or cell.value == 'Completo':
+                cell.fill = PatternFill('solid', fgColor=verde)
+
+    ws_detalle.freeze_panes = 'A2'
+    ws_detalle.auto_filter.ref = ws_detalle.dimensions
+
+    widths = {
+        'A': 34,
+        'B': 24,
+        'C': 20,
+        'D': 28,
+        'E': 24,
+        'F': 26,
+        'G': 18,
+        'H': 48,
+        'I': 48,
+        'J': 20,
+    }
+
+    for col, width in widths.items():
+        ws_detalle.column_dimensions[col].width = width
+
+    for index in range(11, len(headers) + 1):
+        column_letter = get_column_letter(index)
+        ws_detalle.column_dimensions[column_letter].width = 24
+
+    for ws in [ws_resumen, ws_detalle]:
+        for row in ws.iter_rows():
+            for cell in row:
+                cell.alignment = Alignment(
+                    vertical=cell.alignment.vertical or 'center',
+                    horizontal=cell.alignment.horizontal or 'left',
+                    wrap_text=cell.alignment.wrap_text,
+                )
+
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    filename = f'documentos_faltantes_{timezone.localdate().strftime("%Y-%m-%d")}.xlsx'
+
+    response = HttpResponse(
+        output.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+
+    return response
+
 @login_required
 def expediente_detail(request, trabajador_id):
     trabajador = get_object_or_404(

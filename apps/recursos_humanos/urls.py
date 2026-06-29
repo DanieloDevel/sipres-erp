@@ -82,4 +82,5 @@ urlpatterns = [
     path('bajas/<int:pk>/confirmar/', views.baja_confirmar, name='baja_confirmar'),
     path('bajas/<int:pk>/cancelar/', views.baja_cancelar, name='baja_cancelar'),
     path('bajas/<int:pk>/documento/', views.baja_documento_download, name='baja_documento_download'),
+    path('expedientes/documentos-faltantes/exportar/', views.expedientes_documentos_faltantes_exportar,name='expedientes_documentos_faltantes_exportar'),
 ]
