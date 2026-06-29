@@ -24,8 +24,18 @@ class SolicitudVacacionesEmpleadoForm(forms.ModelForm):
                 format='%Y-%m-%d'
             ),
             'fecha_reintegro': forms.DateInput(
-                attrs={'type': 'date'},
+                attrs={
+                    'type': 'date',
+                    'readonly': 'readonly',
+                },
                 format='%Y-%m-%d'
+            ),
+            'dias_solicitados': forms.NumberInput(
+                attrs={
+                    'readonly': 'readonly',
+                    'min': '0',
+                    'step': '1',
+                }
             ),
             'motivo': forms.Textarea(attrs={'rows': 3}),
         }
@@ -36,17 +46,27 @@ class SolicitudVacacionesEmpleadoForm(forms.ModelForm):
         for field_name, field in self.fields.items():
             field.widget.attrs.update({'class': 'form-control'})
 
+        self.fields['fecha_reintegro'].required = False
+        self.fields['dias_solicitados'].required = False
+
+        self.fields['fecha_reintegro'].widget.attrs.update({
+            'readonly': 'readonly',
+        })
+
+        self.fields['dias_solicitados'].widget.attrs.update({
+            'readonly': 'readonly',
+        })
+
     def clean(self):
         cleaned_data = super().clean()
 
         fecha_inicio = cleaned_data.get('fecha_inicio')
         fecha_fin = cleaned_data.get('fecha_fin')
-        fecha_reintegro = cleaned_data.get('fecha_reintegro')
 
         if fecha_inicio and fecha_fin and fecha_fin < fecha_inicio:
-            self.add_error('fecha_fin', 'La fecha final no puede ser menor que la fecha inicial.')
+            self.add_error(
+                'fecha_fin',
+                'La fecha final no puede ser menor que la fecha inicial.'
+            )
 
-        if fecha_fin and fecha_reintegro and fecha_reintegro <= fecha_fin:
-            self.add_error('fecha_reintegro', 'La fecha de reintegro debe ser posterior al último día solicitado.')
-
-        return cleaned_data
+        return cleaned_data 

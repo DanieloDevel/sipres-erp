@@ -40,6 +40,7 @@
                     <tr>
                         <th>Trabajador</th>
                         <th>Tipo</th>
+                        <th>Vigencia</th>
                         <th>Plantilla</th>
                         <th>Estado</th>
                         <th>Generado</th>
@@ -50,13 +51,19 @@
                 <tbody>
                     {% for contrato in contratos %}
                     <tr
-                        data-search="{{ contrato.trabajador.nombre_completo }} {{ contrato.get_tipo_contrato_display }} {{ contrato.plantilla.nombre }} {{ contrato.get_estado_display }}">
+                        data-search="{{ contrato.trabajador.nombre_completo }} {{ contrato.tipo_contrato_flujo_display }} {{ contrato.vigencia_texto }} {{ contrato.plantilla.nombre }} {{ contrato.get_estado_display }}">
                         <td>
                             <strong>{{ contrato.trabajador.nombre_completo }}</strong>
                             <small>{{ contrato.trabajador.curp }}</small>
                         </td>
 
-                        <td>{{ contrato.get_tipo_contrato_display }}</td>
+                        <td>
+                            <strong>{{ contrato.tipo_contrato_flujo_display }}</strong>
+                        </td>
+
+                        <td>
+                            <strong>{{ contrato.vigencia_texto }}</strong>
+                        </td>
 
                         <td>{{ contrato.plantilla.nombre }}</td>
 
@@ -93,7 +100,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6">
+                        <td colspan="7">
                             <div class="rh-empty">
                                 <i class="bi bi-file-earmark-x"></i>
                                 <h4>Sin contratos generados</h4>

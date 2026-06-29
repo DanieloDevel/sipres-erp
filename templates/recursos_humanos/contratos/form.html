@@ -77,31 +77,6 @@
                     <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
                 </div>
-                <div class="col-md-12" id="confirmarSinPruebaBox">
-                    <div class="rh-warning-box">
-                        <div class="rh-warning-icon">
-                            <i class="bi bi-exclamation-triangle"></i>
-                        </div>
-
-                        <div class="rh-warning-content">
-                            <strong>Contrato de 1 año sin contrato de prueba previo</strong>
-                            <p>
-                                El flujo recomendado es generar primero el contrato de prueba de 30 días.
-                                Marca esta casilla solo si el trabajador ya estaba contratado previamente
-                                o si la contadora autoriza continuar.
-                            </p>
-
-                            <div class="rh-check-box mt-2">
-                                {{ form.confirmar_sin_prueba }}
-                                <label class="form-check-label fw-semibold"
-                                    for="{{ form.confirmar_sin_prueba.id_for_label }}">
-                                    {{ form.confirmar_sin_prueba.label }}
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
             </div>
         </div>
 
@@ -117,11 +92,20 @@
         </div>
 
     </form>
+    <div class="col-md-12">
+        <div class="alert alert-info mb-0">
+            <strong>
+                <i class="bi bi-info-circle"></i>
+                Flujo obligatorio de contratación
+            </strong>
+            <p class="mb-0 mt-1">
+                El trabajador debe tener 3 contratos de prueba de 30 días consecutivos.
+                Después del tercer contrato de prueba, el sistema permitirá generar el contrato anual.
+            </p>
+        </div>
+    </div>
 
 </section>
 
-{{ trabajadores_con_prueba_ids|json_script:"trabajadoresConPruebaData" }}
-
-<script src="{% static 'js/modules/recursos_humanos/contratos_form.js' %}"></script>
 
 {% endblock %}

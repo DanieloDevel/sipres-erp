@@ -1,3 +1,4 @@
+# apps/recursos_humanos/forms.py
 from django import forms
 from django.forms import inlineformset_factory
 
@@ -173,11 +174,6 @@ class PlantillaDocumentoForm(forms.ModelForm):
                 })
 
 class ContratoTrabajadorForm(forms.ModelForm):
-    confirmar_sin_prueba = forms.BooleanField(
-        required=False,
-        label='Confirmo generar contrato de 1 año sin contrato de prueba previo'
-    )
-
     class Meta:
         model = ContratoTrabajador
         fields = [
@@ -197,6 +193,14 @@ class ContratoTrabajadorForm(forms.ModelForm):
         self.fields['plantilla'].queryset = PlantillaDocumento.objects.filter(
             activa=True
         ).order_by('tipo_documento', 'nombre')
+
+        self.fields['trabajador'].queryset = Trabajador.objects.filter(
+            activo=True
+        ).order_by(
+            'nombre',
+            'apellido_paterno',
+            'apellido_materno'
+        )
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.Select):
@@ -218,21 +222,38 @@ class ContratoTrabajadorForm(forms.ModelForm):
         trabajador = cleaned_data.get('trabajador')
         tipo_contrato = cleaned_data.get('tipo_contrato')
         plantilla = cleaned_data.get('plantilla')
-        confirmar_sin_prueba = cleaned_data.get('confirmar_sin_prueba')
 
-        if trabajador and tipo_contrato == ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO:
-            tiene_prueba_previa = ContratoTrabajador.objects.filter(
-                trabajador=trabajador,
-                tipo_contrato=ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS
+        if trabajador and tipo_contrato:
+            contratos_validos = ContratoTrabajador.objects.filter(
+                trabajador=trabajador
             ).exclude(
                 estado=ContratoTrabajador.EstadoContrato.CANCELADO
+            )
+
+            total_pruebas = contratos_validos.filter(
+                tipo_contrato=ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS
+            ).count()
+
+            tiene_anual = contratos_validos.filter(
+                tipo_contrato=ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO
             ).exists()
 
-            if not tiene_prueba_previa and not confirmar_sin_prueba:
+            if tiene_anual:
                 raise forms.ValidationError(
-                    'Este trabajador no tiene contrato de prueba de 30 días registrado. '
-                    'Si deseas generar el contrato de 1 año de todos modos, marca la casilla de confirmación.'
+                    'Este trabajador ya tiene contrato anual registrado. No se puede generar otro contrato dentro del flujo inicial.'
                 )
+
+            if tipo_contrato == ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS:
+                if total_pruebas >= 3:
+                    raise forms.ValidationError(
+                        'Este trabajador ya tiene los 3 contratos de prueba de 30 días. El siguiente contrato debe ser anual.'
+                    )
+
+            if tipo_contrato == ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO:
+                if total_pruebas < 3:
+                    raise forms.ValidationError(
+                        f'No se puede generar el contrato anual. Primero deben existir los 3 contratos de prueba de 30 días. Actualmente tiene {total_pruebas}/3.'
+                    )
 
         if plantilla and tipo_contrato:
             tipo_plantilla = plantilla.tipo_documento

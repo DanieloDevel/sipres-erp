@@ -1,3 +1,4 @@
+#apps/recursos_humanos/models.py
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -352,6 +353,24 @@ class ContratoTrabajador(models.Model):
         max_length=30,
         choices=TipoContrato.choices
     )
+    numero_prueba = models.PositiveSmallIntegerField(
+        blank=True,
+        null=True,
+        verbose_name='Número de contrato de prueba',
+        help_text='Aplica solo para contratos de prueba: 1, 2 o 3.'
+    )
+
+    fecha_inicio = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name='Fecha de inicio del contrato'
+    )
+
+    fecha_fin = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name='Fecha de término del contrato'
+    )
 
     archivo_generado = models.FileField(
         upload_to='recursos_humanos/contratos/generados/',
@@ -403,6 +422,25 @@ class ContratoTrabajador(models.Model):
 
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
+    @property
+    def tipo_contrato_flujo_display(self):
+        if self.tipo_contrato == self.TipoContrato.PRUEBA_30_DIAS:
+            if self.numero_prueba:
+                return f'Prueba 30 días {self.numero_prueba}/3'
+            return 'Prueba 30 días'
+
+        if self.tipo_contrato == self.TipoContrato.CONTRATO_1_ANIO:
+            return 'Contrato anual'
+
+        return self.get_tipo_contrato_display()
+
+
+    @property
+    def vigencia_texto(self):
+        if self.fecha_inicio and self.fecha_fin:
+            return f'{self.fecha_inicio.strftime("%d/%m/%Y")} al {self.fecha_fin.strftime("%d/%m/%Y")}'
+
+        return 'Sin vigencia'
 
     class Meta:
         verbose_name = 'Contrato de trabajador'

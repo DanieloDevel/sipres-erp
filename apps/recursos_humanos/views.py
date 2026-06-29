@@ -1,3 +1,4 @@
+# apps/recursos_humanos/views.py
 from datetime import date, datetime, time, timedelta
 from io import BytesIO
 
@@ -79,6 +80,9 @@ from .services.expedientes_service import (
 from .services.expedientes_service import obtener_estado_expediente_completo
 from .constants import obtener_documentos_expediente
 from .services.vacaciones_service import obtener_resumen_vacaciones_trabajador
+from django.db.models import Case, When, Value, IntegerField
+
+from .services.contratos_flujo_service import preparar_contrato_flujo
 
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {
@@ -686,43 +690,51 @@ def contratos_index(request):
     return render(request, 'recursos_humanos/contratos/index.html', {
         'contratos': contratos,
     })
+    
+    
 @login_required
 def contrato_create(request):
     if request.method == 'POST':
         form = ContratoTrabajadorForm(request.POST)
 
         if form.is_valid():
-            contrato = form.save(commit=False)
-            contrato.estado = ContratoTrabajador.EstadoContrato.GENERADO
-            contrato.save()
+            try:
+                contrato = form.save(commit=False)
+                contrato.estado = ContratoTrabajador.EstadoContrato.GENERADO
 
-            trabajador = contrato.trabajador
-            if contrato.tipo_contrato == ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS:
-                trabajador.estado_laboral = Trabajador.EstadoLaboral.EN_PRUEBA
-            elif contrato.tipo_contrato == ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO:
-                trabajador.estado_laboral = Trabajador.EstadoLaboral.ACTIVO
-            trabajador.save(update_fields=['estado_laboral'])
+                preparar_contrato_flujo(contrato)
 
-            generar_contrato_docx(contrato)
+                contrato.save()
 
-            return redirect('/recursos-humanos/contratos/?embed=1')
+                trabajador = contrato.trabajador
+
+                if contrato.tipo_contrato == ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS:
+                    trabajador.estado_laboral = Trabajador.EstadoLaboral.EN_PRUEBA
+
+                elif contrato.tipo_contrato == ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO:
+                    trabajador.estado_laboral = Trabajador.EstadoLaboral.ACTIVO
+
+                trabajador.save(update_fields=['estado_laboral'])
+
+                generar_contrato_docx(contrato)
+
+                messages.success(
+                    request,
+                    f'{contrato.tipo_contrato_flujo_display} generado correctamente.'
+                )
+
+                return redirect('/recursos-humanos/contratos/?embed=1')
+
+            except ValidationError as error:
+                form.add_error(None, error)
+
     else:
         form = ContratoTrabajadorForm()
-
-    trabajadores_con_prueba_ids = list(
-        ContratoTrabajador.objects.filter(
-            tipo_contrato=ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS
-        ).exclude(
-            estado=ContratoTrabajador.EstadoContrato.CANCELADO
-        ).values_list('trabajador_id', flat=True).distinct()
-    )
 
     return render(request, 'recursos_humanos/contratos/form.html', {
         'form': form,
         'titulo': 'Generar contrato',
-        'trabajadores_con_prueba_ids': trabajadores_con_prueba_ids,
     })
-
 
 @login_required
 def contrato_download(request, pk):
@@ -1011,9 +1023,20 @@ def nomina_index(request):
 def vacaciones_index(request):
     solicitudes = SolicitudVacaciones.objects.select_related(
         'trabajador',
+        'trabajador__empresa',
         'trabajador__area',
         'trabajador__puesto'
-    ).all()
+    ).annotate(
+        prioridad_estado=Case(
+            When(estado=SolicitudVacaciones.EstadoSolicitud.SOLICITADA, then=Value(0)),
+            default=Value(1),
+            output_field=IntegerField()
+        )
+    ).order_by(
+        'prioridad_estado',
+        '-fecha_solicitud'
+    )
+
     trabajadores_resumen = Trabajador.objects.select_related(
         'empresa',
         'area',
@@ -1035,8 +1058,8 @@ def vacaciones_index(request):
         'solicitudes': solicitudes,
         'resumen_vacaciones_trabajadores': resumen_vacaciones_trabajadores,
     })
-
-
+    
+    
 @login_required
 @permiso_modulo_required('RRHH', 'crear')
 def vacaciones_create(request):

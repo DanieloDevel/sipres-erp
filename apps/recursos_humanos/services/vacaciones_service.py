@@ -311,6 +311,11 @@ def preparar_solicitud_vacaciones(solicitud):
     solicitud.dias_disponibles_al_solicitar = datos['resumen']['dias_disponibles']
     solicitud.dias_usados_al_solicitar = datos['resumen']['dias_usados']
     solicitud.dias_restantes_al_solicitar = datos['resumen']['dias_restantes']
+    
+    solicitud.fecha_reintegro = calcular_fecha_reintegro_vacaciones(
+        trabajador=solicitud.trabajador,
+        fecha_fin=solicitud.fecha_fin
+    )
 
     return solicitud
 
@@ -574,4 +579,56 @@ def obtener_resumen_vacaciones_trabajador(trabajador, fecha_referencia=None):
         'periodo_inicio': periodo['inicio'],
         'periodo_fin': periodo['fin'],
         'tiene_derecho': dias_correspondientes > 0,
+    }
+    
+def calcular_fecha_reintegro_vacaciones(trabajador, fecha_fin):
+    """
+    Calcula el siguiente día hábil/laborable después de la fecha fin.
+
+    Reglas:
+    - Debe ser un día que el trabajador labore según su horario.
+    - No debe ser día no laborable/festivo/memorándum.
+    - Si cae domingo, descanso o festivo, se recorre hasta el siguiente válido.
+    """
+
+    fecha_reintegro = fecha_fin + timedelta(days=1)
+
+    while True:
+        if trabajador_labora_en_fecha(trabajador, fecha_reintegro):
+            if not es_dia_no_laborable(trabajador, fecha_reintegro):
+                return fecha_reintegro
+
+        fecha_reintegro += timedelta(days=1)
+
+
+def calcular_preview_solicitud_vacaciones(trabajador, fecha_inicio, fecha_fin, solicitud_id=None):
+    """
+    Calcula datos previos para mostrar en el formulario antes de guardar:
+    - Días solicitados reales
+    - Fecha de reintegro
+    - Saldo de vacaciones
+    - Periodo anual
+    """
+
+    datos = validar_solicitud_vacaciones(
+        trabajador=trabajador,
+        fecha_inicio=fecha_inicio,
+        fecha_fin=fecha_fin,
+        solicitud_id=solicitud_id
+    )
+
+    fecha_reintegro = calcular_fecha_reintegro_vacaciones(
+        trabajador=trabajador,
+        fecha_fin=fecha_fin
+    )
+
+    return {
+        'dias_solicitados': datos['dias_solicitados'],
+        'fecha_reintegro': fecha_reintegro,
+        'periodo_anual_inicio': datos['resumen']['periodo_inicio'],
+        'periodo_anual_fin': datos['resumen']['periodo_fin'],
+        'dias_disponibles': datos['resumen']['dias_disponibles'],
+        'dias_usados': datos['resumen']['dias_usados'],
+        'dias_restantes': datos['resumen']['dias_restantes'],
+        'fechas_validas': datos['fechas_validas'],
     }

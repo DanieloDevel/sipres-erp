@@ -6,6 +6,7 @@
 {% block content %}
 
 <link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/vacaciones.css' %}">
 
 <section class="rh-page">
 
@@ -17,72 +18,94 @@
             </h2>
             <p>Control administrativo de solicitudes de vacaciones y permisos laborales.</p>
         </div>
-
-        <a href="{% url 'recursos_humanos:vacaciones_create' %}?embed=1" class="rh-btn-primary">
-            <i class="bi bi-plus-circle"></i>
-            Nueva solicitud
-        </a>
     </div>
 
     <div class="rh-card">
 
-        <div class="rh-toolbar">
-            <div class="rh-search">
-                <i class="bi bi-search"></i>
-                <input 
-                    type="text" 
-                    id="vacacionesSearch" 
-                    placeholder="Buscar por trabajador, estado, fechas o autorización"
-                    autocomplete="off"
-                >
+        <button class="rh-vacaciones-toggle"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#collapseSolicitudesVacaciones"
+                aria-expanded="true"
+                aria-controls="collapseSolicitudesVacaciones">
+            <div>
+                <h3>
+                    <i class="bi bi-inbox"></i>
+                    Solicitudes de vacaciones
+                </h3>
+                <p>Las solicitudes pendientes aparecen primero y se resaltan en verde.</p>
             </div>
-        </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
-                <thead>
-                    <tr>
-                        <th>Trabajador</th>
-                        <th>Periodo solicitado</th>
-                        <th>Días</th>
-                        <th>Estado</th>
-                        <th>Autorización</th>
-                        <th>Documento</th>
-                        <th></th>
-                    </tr>
-                </thead>
+            <i class="bi bi-chevron-down"></i>
+        </button>
 
-                <tbody>
-                    {% for solicitud in solicitudes %}
-                    <tr data-search="{{ solicitud.trabajador.nombre_completo }} {{ solicitud.get_estado_display }} {{ solicitud.autorizado_por }} {{ solicitud.rango_fechas }}">
-                        <td>
+        <div class="collapse show" id="collapseSolicitudesVacaciones">
+
+            <div class="rh-toolbar mt-3">
+                <div class="rh-search">
+                    <i class="bi bi-search"></i>
+                    <input 
+                        type="text" 
+                        id="vacacionesSearch" 
+                        placeholder="Buscar por trabajador, estado, fechas o autorización"
+                        autocomplete="off"
+                    >
+                </div>
+            </div>
+
+            <div class="rh-vacaciones-list">
+
+                {% for solicitud in solicitudes %}
+                <div class="rh-vacacion-row {% if solicitud.estado == 'SOLICITADA' %}is-pending{% else %}is-attended{% endif %}"
+                    data-search="{{ solicitud.trabajador.nombre_completo }} {{ solicitud.get_estado_display }} {{ solicitud.autorizado_por }} {{ solicitud.rango_fechas }}">
+
+                    <div class="rh-vacacion-main">
+
+                        <div class="rh-vacacion-worker">
                             <strong>{{ solicitud.trabajador.nombre_completo }}</strong>
-                            <small>{{ solicitud.trabajador.puesto.nombre }}</small>
-                        </td>
+                            <small>
+                                {{ solicitud.trabajador.puesto.nombre|default:"Sin puesto" }}
+                                {% if solicitud.trabajador.area %}
+                                    · {{ solicitud.trabajador.area.nombre }}
+                                {% endif %}
+                            </small>
+                        </div>
 
-                        <td>
+                        <div>
+                            <small>Periodo solicitado</small>
                             <strong>{{ solicitud.rango_fechas }}</strong>
                             <small>Solicitada: {{ solicitud.fecha_solicitud|date:"d/m/Y" }}</small>
-                        </td>
+                        </div>
 
-                        <td>{{ solicitud.dias_solicitados }}</td>
+                        <div>
+                            <small>Días</small>
+                            <strong>{{ solicitud.dias_solicitados }} día(s)</strong>
+                        </div>
 
-                        <td>
-                            {% if solicitud.estado == 'AUTORIZADA' or solicitud.estado == 'DISFRUTADA' %}
+                        <div>
+                            <small>Estado</small>
+
+                            {% if solicitud.estado == 'SOLICITADA' %}
+                                <span class="rh-badge success">Por atender</span>
+                            {% elif solicitud.estado == 'APROBADA' %}
+                                <span class="rh-badge success">{{ solicitud.get_estado_display }}</span>
+                            {% elif solicitud.estado == 'AUTORIZADA' or solicitud.estado == 'DISFRUTADA' %}
                                 <span class="rh-badge success">{{ solicitud.get_estado_display }}</span>
                             {% elif solicitud.estado == 'RECHAZADA' or solicitud.estado == 'CANCELADA' %}
                                 <span class="rh-badge danger">{{ solicitud.get_estado_display }}</span>
                             {% else %}
                                 <span class="rh-badge muted">{{ solicitud.get_estado_display }}</span>
                             {% endif %}
-                        </td>
+                        </div>
 
-                        <td>
+                        <div>
+                            <small>Autorización</small>
                             <strong>{{ solicitud.autorizado_por|default:"Pendiente" }}</strong>
                             <small>{{ solicitud.fecha_autorizacion|date:"d/m/Y"|default:"Sin fecha" }}</small>
-                        </td>
+                        </div>
 
-                        <td>
+                        <div>
+                            <small>Documento</small>
                             {% if solicitud.documento_firmado %}
                                 <span class="rh-badge success">Firmado</span>
                             {% elif solicitud.documento_generado %}
@@ -90,34 +113,37 @@
                             {% else %}
                                 <span class="rh-badge muted">Pendiente</span>
                             {% endif %}
-                        </td>
+                        </div>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
-                                <a href="{% url 'recursos_humanos:vacaciones_detail' solicitud.id %}?embed=1" title="Ver solicitud">
-                                    <i class="bi bi-eye"></i>
-                                </a>
+                    </div>
 
-                                <a href="{% url 'recursos_humanos:vacaciones_update' solicitud.id %}?embed=1" title="Editar solicitud">
-                                    <i class="bi bi-pencil-square"></i>
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="7">
-                            <div class="rh-empty">
-                                <i class="bi bi-calendar-x"></i>
-                                <h4>Sin solicitudes registradas</h4>
-                                <p>Registra la primera solicitud de vacaciones o permiso laboral.</p>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
+                    <div class="rh-vacacion-actions">
+                        <a href="{% url 'recursos_humanos:vacaciones_detail' solicitud.id %}?embed=1"
+                        class="rh-btn-light"
+                        title="Ver solicitud">
+                            <i class="bi bi-eye"></i>
+                            Ver
+                        </a>
 
-            </table>
+                        <a href="{% url 'recursos_humanos:vacaciones_update' solicitud.id %}?embed=1"
+                        class="rh-btn-light"
+                        title="Editar solicitud">
+                            <i class="bi bi-pencil-square"></i>
+                            Editar
+                        </a>
+                    </div>
+
+                </div>
+                {% empty %}
+                <div class="rh-empty">
+                    <i class="bi bi-calendar-x"></i>
+                    <h4>Sin solicitudes registradas</h4>
+                    <p>No hay solicitudes de vacaciones registradas.</p>
+                </div>
+                {% endfor %}
+
+            </div>
+
         </div>
 
     </div>

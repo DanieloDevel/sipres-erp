@@ -40,13 +40,13 @@
                 <i class="bi bi-calendar-range"></i>
                 <div>
                     <h3>Periodo solicitado</h3>
-                    <p>Captura las fechas que deseas solicitar.</p>
+                    <p>Selecciona únicamente la fecha de inicio y la fecha final. El sistema calculará automáticamente los días solicitados y la fecha de reintegro.</p>
                 </div>
             </div>
 
             <div class="row g-3">
 
-                <div class="col-md-3">
+                <div class="col-md-6">
                     <label class="form-label fw-semibold">{{ form.fecha_inicio.label }}</label>
                     {{ form.fecha_inicio }}
                     {% for error in form.fecha_inicio.errors %}
@@ -54,7 +54,7 @@
                     {% endfor %}
                 </div>
 
-                <div class="col-md-3">
+                <div class="col-md-6">
                     <label class="form-label fw-semibold">{{ form.fecha_fin.label }}</label>
                     {{ form.fecha_fin }}
                     {% for error in form.fecha_fin.errors %}
@@ -62,20 +62,74 @@
                     {% endfor %}
                 </div>
 
-                <div class="col-md-3">
+                <div class="col-md-6">
                     <label class="form-label fw-semibold">{{ form.fecha_reintegro.label }}</label>
                     {{ form.fecha_reintegro }}
+                    <small class="text-muted d-block mt-1">
+                        Se calcula con el siguiente día hábil después de tus vacaciones.
+                    </small>
                     {% for error in form.fecha_reintegro.errors %}
                         <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
                 </div>
 
-                <div class="col-md-3">
+                <div class="col-md-6">
                     <label class="form-label fw-semibold">{{ form.dias_solicitados.label }}</label>
                     {{ form.dias_solicitados }}
+                    <small class="text-muted d-block mt-1">
+                        Se calcula automáticamente según tu horario y días no laborables.
+                    </small>
                     {% for error in form.dias_solicitados.errors %}
                         <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <div class="alert alert-info mt-2" id="vacacionesPreviewBox" style="display: none;">
+                        <strong>
+                            <i class="bi bi-info-circle"></i>
+                            Resumen automático de vacaciones
+                        </strong>
+
+                        <div class="row g-2 mt-2">
+                            <div class="col-md-4">
+                                <small class="text-muted d-block">Días asignados al año</small>
+                                <strong id="previewDiasAsignados">0</strong>
+                            </div>
+
+                            <div class="col-md-4">
+                                <small class="text-muted d-block">Días usados</small>
+                                <strong id="previewDiasUsados">0</strong>
+                            </div>
+
+                            <div class="col-md-4">
+                                <small class="text-muted d-block">Días disponibles actuales</small>
+                                <strong id="previewDiasDisponibles">0</strong>
+                            </div>
+
+                            <div class="col-md-4">
+                                <small class="text-muted d-block">Días de esta solicitud</small>
+                                <strong id="previewDiasSolicitud">0</strong>
+                            </div>
+
+                            <div class="col-md-4">
+                                <small class="text-muted d-block">Días restantes si envías</small>
+                                <strong id="previewDiasRestantesSiEnvia">0</strong>
+                            </div>
+
+                            <div class="col-md-4">
+                                <small class="text-muted d-block">Fecha de reintegro</small>
+                                <strong id="previewFechaReintegro">N/A</strong>
+                            </div>
+
+                            <div class="col-md-12">
+                                <small class="text-muted d-block">Periodo anual</small>
+                                <strong id="previewPeriodo">N/A</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-danger mt-2" id="vacacionesPreviewError" style="display: none;"></div>
                 </div>
 
                 <div class="col-md-12">
@@ -103,5 +157,7 @@
     </form>
 
 </section>
+
+<script src="{% static 'js/modules/mi_espacio/vacaciones.js' %}"></script>
 
 {% endblock %}
