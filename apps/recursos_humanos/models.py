@@ -426,6 +426,7 @@ class DocumentoTrabajador(models.Model):
         LICENCIA_CONDUCIR = 'LICENCIA_CONDUCIR', 'Licencia de conducir'
         INFONAVIT = 'INFONAVIT', 'Documento INFONAVIT'
         IMSS = 'IMSS', 'Documento IMSS'
+        EXAMEN_MEDICO = 'EXAMEN_MEDICO', 'Examen médico'
         OTRO = 'OTRO', 'Otro'
 
     trabajador = models.ForeignKey(

@@ -1,0 +1,230 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Administrar documentos | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/expedientes.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-folder-plus"></i>
+                Administrar documentos
+            </h2>
+            <p>{{ trabajador.nombre_completo }} · {{ trabajador.puesto.nombre }} · {{ trabajador.area.nombre }}</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver al expediente
+        </a>
+    </div>
+
+    <div class="rh-detail-card rh-detail-card-wide">
+        <div class="rh-detail-title">
+            <i class="bi bi-card-checklist"></i>
+            <h3>Resumen documental</h3>
+        </div>
+
+        <div class="rh-expediente-summary">
+            <div>
+                {% if estado_expediente.completo %}
+                    <span class="rh-badge success">
+                        <i class="bi bi-check-circle"></i>
+                        Expediente completo
+                    </span>
+                {% else %}
+                    <span class="rh-badge warning">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        Expediente incompleto
+                    </span>
+                {% endif %}
+
+                <p>
+                    {{ estado_expediente.total_obligatorios_cargados }}
+                    de
+                    {{ estado_expediente.total_obligatorios }}
+                    documentos obligatorios cargados.
+                </p>
+            </div>
+
+            {% if estado_expediente.faltantes %}
+            <div class="rh-expediente-faltantes">
+                <strong>Faltantes:</strong>
+                {% for faltante in estado_expediente.faltantes %}
+                    <span class="rh-badge danger">{{ faltante }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="rh-detail-card rh-detail-card-wide">
+        <div class="rh-detail-title">
+            <i class="bi bi-paperclip"></i>
+            <h3>Documentos obligatorios</h3>
+        </div>
+
+        <div class="rh-doc-manage-list">
+            {% for item in estado_expediente.documentos_obligatorios %}
+            <div class="rh-doc-manage-item {% if item.cargado %}is-loaded{% else %}is-missing{% endif %}">
+
+                <div class="rh-doc-manage-main">
+                    <div class="rh-doc-manage-icon">
+                        {% if item.cargado %}
+                            <i class="bi bi-check-circle-fill"></i>
+                        {% else %}
+                            <i class="bi bi-exclamation-circle-fill"></i>
+                        {% endif %}
+                    </div>
+
+                    <div class="rh-doc-manage-info">
+                        <h4>{{ item.nombre }}</h4>
+                        <p>{{ item.descripcion }}</p>
+
+                        <div class="rh-doc-manage-badges">
+                            {% if item.cargado %}
+                                <span class="rh-badge success">Cargado</span>
+                            {% else %}
+                                <span class="rh-badge danger">Faltante</span>
+                            {% endif %}
+                            <span class="rh-badge muted">Obligatorio</span>
+                        </div>
+
+                        {% if item.documento %}
+                            <small class="rh-doc-file-name">
+                                Archivo actual: {{ item.documento.nombre }}
+                            </small>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="rh-doc-manage-actions">
+                    {% if item.documento %}
+                        <a href="{% url 'recursos_humanos:documento_trabajador_download' item.documento.id %}"
+                           class="rh-btn-light">
+                            <i class="bi bi-download"></i>
+                            Descargar
+                        </a>
+                    {% endif %}
+
+                    <form method="post"
+                          enctype="multipart/form-data"
+                          action="{% url 'recursos_humanos:expediente_documento_tipo_upload' trabajador.id item.clave %}"
+                          class="rh-doc-inline-form"
+                          data-loader="true"
+                          data-loader-title="Guardando documento..."
+                          data-loader-text="Actualizando expediente del trabajador.">
+
+                        {% csrf_token %}
+
+                        <input type="file"
+                               name="archivo"
+                               class="form-control"
+                               accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                               required>
+
+                        <button type="submit" class="rh-btn-primary">
+                            <i class="bi bi-upload"></i>
+                            {% if item.cargado %}
+                                Reemplazar
+                            {% else %}
+                                Guardar
+                            {% endif %}
+                        </button>
+                    </form>
+                </div>
+
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="rh-detail-card rh-detail-card-wide">
+        <div class="rh-detail-title">
+            <i class="bi bi-folder-plus"></i>
+            <h3>Documentos opcionales / adicionales</h3>
+        </div>
+
+        <div class="rh-doc-manage-list">
+            {% for item in estado_expediente.documentos_opcionales %}
+            <div class="rh-doc-manage-item {% if item.cargado %}is-loaded{% else %}is-optional{% endif %}">
+
+                <div class="rh-doc-manage-main">
+                    <div class="rh-doc-manage-icon">
+                        {% if item.cargado %}
+                            <i class="bi bi-check-circle-fill"></i>
+                        {% else %}
+                            <i class="bi bi-plus-circle-fill"></i>
+                        {% endif %}
+                    </div>
+
+                    <div class="rh-doc-manage-info">
+                        <h4>{{ item.nombre }}</h4>
+                        <p>{{ item.descripcion }}</p>
+
+                        <div class="rh-doc-manage-badges">
+                            {% if item.cargado %}
+                                <span class="rh-badge success">Cargado</span>
+                            {% else %}
+                                <span class="rh-badge muted">Opcional</span>
+                            {% endif %}
+                        </div>
+
+                        {% if item.documento %}
+                            <small class="rh-doc-file-name">
+                                Archivo actual: {{ item.documento.nombre }}
+                            </small>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="rh-doc-manage-actions">
+                    {% if item.documento %}
+                        <a href="{% url 'recursos_humanos:documento_trabajador_download' item.documento.id %}"
+                           class="rh-btn-light">
+                            <i class="bi bi-download"></i>
+                            Descargar
+                        </a>
+                    {% endif %}
+
+                    <form method="post"
+                          enctype="multipart/form-data"
+                          action="{% url 'recursos_humanos:expediente_documento_tipo_upload' trabajador.id item.clave %}"
+                          class="rh-doc-inline-form"
+                          data-loader="true"
+                          data-loader-title="Guardando documento..."
+                          data-loader-text="Actualizando expediente del trabajador.">
+
+                        {% csrf_token %}
+
+                        <input type="file"
+                               name="archivo"
+                               class="form-control"
+                               accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                               required>
+
+                        <button type="submit" class="rh-btn-light">
+                            <i class="bi bi-upload"></i>
+                            {% if item.cargado %}
+                                Reemplazar
+                            {% else %}
+                                Guardar
+                            {% endif %}
+                        </button>
+                    </form>
+                </div>
+
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

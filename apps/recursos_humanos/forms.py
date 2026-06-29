@@ -886,3 +886,44 @@ class BajaTrabajadorForm(forms.ModelForm):
 
         self.fields['documento_baja'].required = False
         self.fields['observaciones'].required = False
+        
+class DocumentoExpedienteTipoForm(forms.ModelForm):
+    class Meta:
+        model = DocumentoTrabajador
+        fields = [
+            'nombre',
+            'archivo',
+            'fecha_vencimiento',
+            'observaciones',
+        ]
+        widgets = {
+            'nombre': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Nombre del documento',
+            }),
+            'archivo': forms.FileInput(attrs={
+                'class': 'form-control',
+                'accept': '.pdf,.doc,.docx,.jpg,.jpeg,.png',
+            }),
+            'fecha_vencimiento': forms.DateInput(attrs={
+                'class': 'form-control',
+                'type': 'date',
+            }),
+            'observaciones': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 2,
+                'placeholder': 'Observaciones del documento',
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        tipo_documento = kwargs.pop('tipo_documento', None)
+        super().__init__(*args, **kwargs)
+
+        self.fields['archivo'].required = True
+        self.fields['nombre'].required = False
+        self.fields['fecha_vencimiento'].required = False
+        self.fields['observaciones'].required = False
+
+        if tipo_documento and not self.initial.get('nombre'):
+            self.fields['nombre'].widget.attrs['placeholder'] = f'Nombre para {tipo_documento}'

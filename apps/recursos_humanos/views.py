@@ -35,6 +35,7 @@ from .forms import (
     SolicitudVacacionesForm,
     TrabajadorForm,
     BajaTrabajadorForm,
+    DocumentoExpedienteTipoForm,
 )
 from .models import (
     Area,
@@ -75,6 +76,8 @@ from .services.expedientes_service import (
     construir_reporte_documentos_faltantes,
     obtener_nombre_documento_por_clave,
 )
+from .services.expedientes_service import obtener_estado_expediente_completo
+from .constants import obtener_documentos_expediente
 
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {
@@ -147,6 +150,60 @@ def trabajador_detail(request, pk):
     return render(request, 'recursos_humanos/trabajadores/detail.html', {
         'trabajador': trabajador,
     })
+
+@login_required
+@permiso_modulo_required('RRHH', 'editar')
+def expediente_documento_tipo_upload(request, trabajador_id, tipo_documento):
+    trabajador = get_object_or_404(Trabajador, pk=trabajador_id)
+
+    documentos_validos = [
+        documento['clave']
+        for documento in obtener_documentos_expediente()
+    ]
+
+    if tipo_documento not in documentos_validos:
+        messages.error(request, 'Tipo de documento no válido.')
+        return redirect(f'/recursos-humanos/expedientes/{trabajador.id}/?embed=1')
+
+    if request.method != 'POST':
+        messages.error(request, 'El documento solo se puede subir desde el formulario correspondiente.')
+        return redirect(f'/recursos-humanos/expedientes/{trabajador.id}/?embed=1')
+
+    form = DocumentoExpedienteTipoForm(
+        request.POST,
+        request.FILES,
+        tipo_documento=tipo_documento
+    )
+
+    if form.is_valid():
+        documento = form.save(commit=False)
+        documento.trabajador = trabajador
+        documento.tipo_documento = tipo_documento
+
+        if not documento.nombre:
+            documento.nombre = obtener_nombre_documento_por_clave(tipo_documento)
+
+        documento.activo = True
+
+        # Para documentos base del expediente, solo debe quedar uno activo por tipo.
+        # Si se reemplaza, el anterior queda histórico/inactivo.
+        if tipo_documento != DocumentoTrabajador.TipoDocumento.OTRO:
+            DocumentoTrabajador.objects.filter(
+                trabajador=trabajador,
+                tipo_documento=tipo_documento,
+                activo=True
+            ).update(activo=False)
+
+        documento.save()
+
+        messages.success(
+            request,
+            f'Documento "{obtener_nombre_documento_por_clave(tipo_documento)}" guardado correctamente.'
+        )
+    else:
+        messages.error(request, 'No se pudo guardar el documento. Revisa el archivo y los datos capturados.')
+
+    return redirect(f'/recursos-humanos/expedientes/{trabajador.id}/?embed=1')
 
 @login_required
 def expedientes_index(request):
@@ -424,6 +481,28 @@ def expedientes_documentos_faltantes_exportar(request):
     return response
 
 @login_required
+@permiso_modulo_required('RRHH', 'ver')
+def expediente_documentos_manage(request, trabajador_id):
+    trabajador = get_object_or_404(
+        Trabajador.objects.select_related(
+            'empresa',
+            'area',
+            'puesto',
+            'horario_laboral',
+        ).prefetch_related(
+            'documentos',
+        ),
+        pk=trabajador_id
+    )
+
+    estado_expediente = obtener_estado_expediente_completo(trabajador)
+
+    return render(request, 'recursos_humanos/expedientes/documentos_manage.html', {
+        'trabajador': trabajador,
+        'estado_expediente': estado_expediente,
+    })
+
+@login_required
 def expediente_detail(request, trabajador_id):
     trabajador = get_object_or_404(
         Trabajador.objects.select_related('area', 'puesto').prefetch_related(
@@ -434,6 +513,8 @@ def expediente_detail(request, trabajador_id):
         ),
         pk=trabajador_id
     )
+    estado_expediente = obtener_estado_expediente_completo(trabajador)
+    documentos_catalogo = obtener_documentos_expediente()
 
     contratos = trabajador.contratos.select_related('plantilla').all()
     documentos = trabajador.documentos.all()
@@ -488,6 +569,8 @@ def expediente_detail(request, trabajador_id):
         'trabajador': trabajador,
         'contratos': contratos,
         'documentos': documentos,
+        'estado_expediente': estado_expediente,
+        'documentos_catalogo': documentos_catalogo,
         'documentos_requeridos': documentos_requeridos,
         'resguardos': resguardos,
         'constancias': constancias,

@@ -1,48 +1,11 @@
-from apps.recursos_humanos.models import DocumentoTrabajador
+from apps.recursos_humanos.constants import (
+    DOCUMENTOS_EXPEDIENTE,
+    obtener_documentos_obligatorios_expediente,
+    obtener_nombre_documento,
+)
 
 
-DOCUMENTOS_REPORTE_EXPEDIENTE = [
-    {
-        'clave': DocumentoTrabajador.TipoDocumento.INE,
-        'nombre': 'INE',
-    },
-    {
-        'clave': DocumentoTrabajador.TipoDocumento.CURP,
-        'nombre': 'CURP',
-    },
-    {
-        'clave': DocumentoTrabajador.TipoDocumento.RFC,
-        'nombre': 'RFC',
-    },
-    {
-        'clave': DocumentoTrabajador.TipoDocumento.NSS,
-        'nombre': 'NSS',
-    },
-    {
-        'clave': DocumentoTrabajador.TipoDocumento.COMPROBANTE_DOMICILIO,
-        'nombre': 'Comprobante de domicilio',
-    },
-    {
-        'clave': DocumentoTrabajador.TipoDocumento.ACTA_NACIMIENTO,
-        'nombre': 'Acta de nacimiento',
-    },
-    {
-        'clave': DocumentoTrabajador.TipoDocumento.COMPROBANTE_ESTUDIOS,
-        'nombre': 'Comprobante de estudios',
-    },
-    {
-        'clave': DocumentoTrabajador.TipoDocumento.LICENCIA_CONDUCIR,
-        'nombre': 'Licencia de conducir',
-    },
-    {
-        'clave': DocumentoTrabajador.TipoDocumento.IMSS,
-        'nombre': 'IMSS',
-    },
-    {
-        'clave': DocumentoTrabajador.TipoDocumento.INFONAVIT,
-        'nombre': 'INFONAVIT',
-    },
-]
+DOCUMENTOS_REPORTE_EXPEDIENTE = obtener_documentos_obligatorios_expediente()
 
 
 def obtener_claves_documentos_reporte():
@@ -50,16 +13,13 @@ def obtener_claves_documentos_reporte():
 
 
 def obtener_nombre_documento_por_clave(clave):
-    for item in DOCUMENTOS_REPORTE_EXPEDIENTE:
-        if item['clave'] == clave:
-            return item['nombre']
-
-    return clave
+    return obtener_nombre_documento(clave)
 
 
 def normalizar_documentos_seleccionados(documentos_seleccionados):
     """
-    Si no seleccionan documentos, se revisan todos los documentos del reporte.
+    Si no seleccionan documentos, se revisan todos los documentos obligatorios.
+    Cartilla militar y Otro no se toman como obligatorios.
     """
 
     documentos_validos = obtener_claves_documentos_reporte()
@@ -122,6 +82,68 @@ def obtener_estado_documental_trabajador(trabajador, documentos_requeridos=None)
         'total_cargados': total_cargados,
         'total_faltantes': total_faltantes,
         'expediente_completo': total_faltantes == 0,
+    }
+
+
+def obtener_estado_expediente_completo(trabajador):
+    """
+    Estado documental completo usando todos los documentos del catálogo.
+    Incluye obligatorios y opcionales visualmente, pero solo los requeridos
+    afectan expediente completo/incompleto.
+    """
+
+    documentos_trabajador = trabajador.documentos.filter(
+        activo=True
+    ).order_by(
+        '-creado_en'
+    )
+
+    documentos_por_tipo = {}
+
+    for documento in documentos_trabajador:
+        if documento.tipo_documento not in documentos_por_tipo:
+            documentos_por_tipo[documento.tipo_documento] = documento
+
+    documentos_obligatorios = []
+    documentos_opcionales = []
+
+    total_obligatorios = 0
+    total_obligatorios_cargados = 0
+    faltantes = []
+
+    for item in DOCUMENTOS_EXPEDIENTE:
+        documento_cargado = documentos_por_tipo.get(item['clave'])
+
+        item_estado = {
+            'clave': item['clave'],
+            'nombre': item['nombre'],
+            'descripcion': item.get('descripcion', ''),
+            'requerido': item['requerido'],
+            'grupo': item.get('grupo', 'obligatorio'),
+            'documento': documento_cargado,
+            'cargado': documento_cargado is not None,
+        }
+
+        if item['requerido']:
+            total_obligatorios += 1
+
+            if documento_cargado:
+                total_obligatorios_cargados += 1
+            else:
+                faltantes.append(item['nombre'])
+
+            documentos_obligatorios.append(item_estado)
+        else:
+            documentos_opcionales.append(item_estado)
+
+    return {
+        'documentos_obligatorios': documentos_obligatorios,
+        'documentos_opcionales': documentos_opcionales,
+        'total_obligatorios': total_obligatorios,
+        'total_obligatorios_cargados': total_obligatorios_cargados,
+        'total_obligatorios_faltantes': total_obligatorios - total_obligatorios_cargados,
+        'faltantes': faltantes,
+        'completo': total_obligatorios == total_obligatorios_cargados,
     }
 
 
