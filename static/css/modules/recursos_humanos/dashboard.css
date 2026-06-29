@@ -1,0 +1,160 @@
+/* =========================
+   DASHBOARD RH COMPACTO
+========================= */
+
+.rh-kpi-grid-compact {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.rh-kpi-grid-compact .rh-kpi-card {
+    min-height: 82px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    gap: 10px;
+}
+
+.rh-kpi-grid-compact .rh-kpi-card > i {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    font-size: 1.1rem;
+    border-radius: 12px;
+}
+
+.rh-kpi-grid-compact .rh-kpi-card div {
+    gap: 1px;
+}
+
+.rh-kpi-grid-compact .rh-kpi-card span {
+    font-size: 0.76rem;
+    line-height: 1.1;
+}
+
+.rh-kpi-grid-compact .rh-kpi-card strong {
+    font-size: 1.35rem;
+    line-height: 1.05;
+}
+
+.rh-kpi-grid-compact .rh-kpi-card small {
+    font-size: 0.68rem;
+    line-height: 1.15;
+    white-space: normal;
+}
+
+/* =========================
+   ALERTAS COMPACTAS
+========================= */
+
+.rh-alert-card-compact {
+    padding: 16px;
+}
+
+.rh-alert-card-compact .rh-detail-title {
+    margin-bottom: 10px;
+}
+
+.rh-alert-card-compact .rh-detail-title h3 {
+    font-size: 1rem;
+}
+
+.rh-alert-card-compact .rh-alert-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 8px;
+}
+
+.rh-alert-card-compact .rh-alert-item {
+    padding: 10px 12px;
+    border-radius: 14px;
+    gap: 10px;
+    min-height: 62px;
+}
+
+.rh-alert-card-compact .rh-alert-item > i {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    font-size: 1rem;
+    border-radius: 10px;
+}
+
+.rh-alert-card-compact .rh-alert-item strong {
+    font-size: 0.82rem;
+    line-height: 1.15;
+}
+
+.rh-alert-card-compact .rh-alert-item span {
+    font-size: 0.72rem;
+    line-height: 1.2;
+}
+
+.rh-alert-card-compact .rh-empty {
+    grid-column: 1 / -1;
+    padding: 16px;
+}
+
+/* =========================
+   MINI LISTAS MÁS COMPACTAS
+========================= */
+
+.rh-dashboard-grid .rh-detail-card {
+    padding: 16px;
+}
+
+.rh-dashboard-grid .rh-detail-title {
+    margin-bottom: 10px;
+}
+
+.rh-dashboard-grid .rh-detail-title h3 {
+    font-size: 1rem;
+}
+
+.rh-dashboard-grid .rh-mini-list {
+    gap: 7px;
+}
+
+.rh-dashboard-grid .rh-mini-item {
+    padding: 9px 11px;
+    border-radius: 12px;
+}
+
+.rh-dashboard-grid .rh-mini-item strong {
+    font-size: 0.82rem;
+    line-height: 1.15;
+}
+
+.rh-dashboard-grid .rh-mini-item span {
+    font-size: 0.72rem;
+    line-height: 1.2;
+}
+
+/* =========================
+   RESPONSIVE
+========================= */
+
+@media (max-width: 768px) {
+    .rh-kpi-grid-compact {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .rh-kpi-grid-compact .rh-kpi-card {
+        padding: 10px;
+    }
+
+    .rh-kpi-grid-compact .rh-kpi-card strong {
+        font-size: 1.15rem;
+    }
+
+    .rh-alert-card-compact .rh-alert-list {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 480px) {
+    .rh-kpi-grid-compact {
+        grid-template-columns: 1fr;
+    }
+}

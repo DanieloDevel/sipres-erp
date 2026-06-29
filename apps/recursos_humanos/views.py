@@ -1721,23 +1721,41 @@ def constancia_download_file(request, pk, campo):
         as_attachment=True,
         filename=archivo.name.split('/')[-1]
     )
-
 @login_required
+@permiso_modulo_required('RRHH', 'ver')
 def rh_dashboard(request):
+    hoy = timezone.localdate()
+    hace_30_dias = hoy - timedelta(days=30)
+
+    # =========================
+    # TRABAJADORES
+    # =========================
     trabajadores_total = Trabajador.objects.count()
-    trabajadores_activos = Trabajador.objects.filter(activo=True).count()
+
+    trabajadores_activos = Trabajador.objects.filter(
+        activo=True
+    ).count()
 
     trabajadores_baja = Trabajador.objects.filter(
-        estado_laboral='BAJA'
+        estado_laboral=Trabajador.EstadoLaboral.BAJA
     ).count()
 
     trabajadores_prueba = Trabajador.objects.filter(
-        estado_laboral='PERIODO_PRUEBA'
+        estado_laboral=Trabajador.EstadoLaboral.EN_PRUEBA
     ).count()
 
+    ultimos_trabajadores = Trabajador.objects.select_related(
+        'area',
+        'puesto'
+    ).order_by('-id')[:6]
+
+    # =========================
+    # CONTRATOS
+    # =========================
     contratos_total = ContratoTrabajador.objects.count()
+
     contratos_firmados = ContratoTrabajador.objects.filter(
-    archivo_firmado__isnull=False
+        archivo_firmado__isnull=False
     ).count()
 
     contratos_pendientes_firma = ContratoTrabajador.objects.filter(
@@ -1745,10 +1763,27 @@ def rh_dashboard(request):
         archivo_firmado__isnull=True
     ).count()
 
+    contratos_pendientes = ContratoTrabajador.objects.select_related(
+        'trabajador',
+        'plantilla'
+    ).filter(
+        archivo_generado__isnull=False,
+        archivo_firmado__isnull=True
+    ).order_by('-creado_en')[:8]
+
+    trabajadores_sin_contrato_firmado = Trabajador.objects.filter(
+        activo=True
+    ).exclude(
+        contratos__archivo_firmado__isnull=False
+    ).distinct()[:8]
+
+    # =========================
+    # RESGUARDOS
+    # =========================
     resguardos_activos = ResguardoTrabajador.objects.filter(
         activo=True
     ).exclude(
-        estado='DEVUELTO'
+        estado=ResguardoTrabajador.EstadoResguardo.DEVUELTO
     ).count()
 
     resguardos_pendientes_firma = ResguardoTrabajador.objects.filter(
@@ -1756,45 +1791,28 @@ def rh_dashboard(request):
         documento_firmado__isnull=True
     ).count()
 
+    resguardos_pendientes = ResguardoTrabajador.objects.select_related(
+        'trabajador',
+        'trabajador__area',
+        'trabajador__puesto'
+    ).filter(
+        documento_generado__isnull=False,
+        documento_firmado__isnull=True
+    ).order_by('-creado_en')[:8]
+
+    ultimos_resguardos = ResguardoTrabajador.objects.select_related(
+        'trabajador'
+    ).order_by('-creado_en')[:6]
+
+    # =========================
+    # CONSTANCIAS
+    # =========================
     constancias_total = ConstanciaLaboral.objects.count()
+
     constancias_pendientes_entrega = ConstanciaLaboral.objects.filter(
         documento_generado__isnull=False,
         documento_firmado__isnull=True
     ).count()
-
-    vacaciones_solicitadas = SolicitudVacaciones.objects.filter(
-        estado=SolicitudVacaciones.EstadoSolicitud.SOLICITADA
-    ).count()
-
-    vacaciones_autorizadas = SolicitudVacaciones.objects.filter(
-        estado=SolicitudVacaciones.EstadoSolicitud.AUTORIZADA
-    ).count()
-
-    vacaciones_sin_firmado = SolicitudVacaciones.objects.filter(
-        estado=SolicitudVacaciones.EstadoSolicitud.AUTORIZADA,
-        documento_firmado__isnull=True
-    ).count()
-
-    trabajadores_sin_contrato_firmado = Trabajador.objects.filter(
-    activo=True
-    ).exclude(
-        contratos__archivo_firmado__isnull=False
-    ).distinct()[:8]
-
-    contratos_pendientes = ContratoTrabajador.objects.select_related(
-    'trabajador',
-    'plantilla'
-    ).filter(
-        archivo_generado__isnull=False,
-        archivo_firmado__isnull=True
-    ).order_by('-creado_en')[:8]
-
-    resguardos_pendientes = ResguardoTrabajador.objects.select_related(
-        'trabajador'
-    ).filter(
-        documento_generado__isnull=False,
-        documento_firmado__isnull=True
-    ).order_by('-creado_en')[:8]
 
     constancias_pendientes = ConstanciaLaboral.objects.select_related(
         'trabajador'
@@ -1802,6 +1820,26 @@ def rh_dashboard(request):
         documento_generado__isnull=False,
         documento_firmado__isnull=True
     ).order_by('-creado_en')[:8]
+
+    ultimas_constancias = ConstanciaLaboral.objects.select_related(
+        'trabajador'
+    ).order_by('-creado_en')[:6]
+
+    # =========================
+    # VACACIONES
+    # =========================
+    vacaciones_solicitadas = SolicitudVacaciones.objects.filter(
+        estado=SolicitudVacaciones.EstadoSolicitud.SOLICITADA
+    ).count()
+
+    vacaciones_aprobadas = SolicitudVacaciones.objects.filter(
+        estado=SolicitudVacaciones.EstadoSolicitud.APROBADA
+    ).count()
+
+    vacaciones_sin_firmado = SolicitudVacaciones.objects.filter(
+        estado=SolicitudVacaciones.EstadoSolicitud.APROBADA,
+        documento_firmado__isnull=True
+    ).count()
 
     vacaciones_pendientes = SolicitudVacaciones.objects.select_related(
         'trabajador',
@@ -1811,24 +1849,13 @@ def rh_dashboard(request):
         estado=SolicitudVacaciones.EstadoSolicitud.SOLICITADA
     ).order_by('-fecha_solicitud')[:8]
 
-    ultimos_trabajadores = Trabajador.objects.select_related(
-        'area',
-        'puesto'
-    ).order_by('-id')[:6]
-
-    ultimas_constancias = ConstanciaLaboral.objects.select_related(
-        'trabajador'
-    ).order_by('-creado_en')[:6]
-
-    ultimos_resguardos = ResguardoTrabajador.objects.select_related(
-        'trabajador'
-    ).order_by('-creado_en')[:6]
-
     ultimas_vacaciones = SolicitudVacaciones.objects.select_related(
         'trabajador'
     ).order_by('-creado_en')[:6]
-    hoy = timezone.localdate()
 
+    # =========================
+    # INCAPACIDADES
+    # =========================
     total_incapacidades = IncapacidadTrabajador.objects.count()
 
     incapacidades_registradas = IncapacidadTrabajador.objects.filter(
@@ -1851,42 +1878,141 @@ def rh_dashboard(request):
         'trabajador__puesto'
     ).order_by('-creado_en')[:5]
 
+    lista_incapacidades_activas = IncapacidadTrabajador.objects.select_related(
+        'trabajador',
+        'trabajador__area',
+        'trabajador__puesto'
+    ).filter(
+        estado=IncapacidadTrabajador.Estado.REGISTRADA,
+        fecha_inicio__lte=hoy,
+        fecha_fin__gte=hoy
+    ).order_by('fecha_fin')[:8]
+
+    # =========================
+    # BAJAS LABORALES
+    # =========================
+    bajas_recientes = BajaTrabajador.objects.select_related(
+        'trabajador',
+        'trabajador__area',
+        'trabajador__puesto'
+    ).filter(
+        estado=BajaTrabajador.EstadoBaja.CONFIRMADA,
+        fecha_baja__gte=hace_30_dias
+    ).order_by('-fecha_baja')[:8]
+
+    total_bajas_recientes = BajaTrabajador.objects.filter(
+        estado=BajaTrabajador.EstadoBaja.CONFIRMADA,
+        fecha_baja__gte=hace_30_dias
+    ).count()
+
+    bajas_pendientes_confirmar = BajaTrabajador.objects.select_related(
+        'trabajador',
+        'trabajador__area',
+        'trabajador__puesto'
+    ).filter(
+        estado=BajaTrabajador.EstadoBaja.REGISTRADA,
+        activo=True
+    ).order_by('-creado_en')[:8]
+
+    total_bajas_pendientes_confirmar = BajaTrabajador.objects.filter(
+        estado=BajaTrabajador.EstadoBaja.REGISTRADA,
+        activo=True
+    ).count()
+
+    # =========================
+    # EXPEDIENTES INCOMPLETOS
+    # =========================
+    trabajadores_expediente = Trabajador.objects.select_related(
+        'empresa',
+        'area',
+        'puesto'
+    ).prefetch_related(
+        'documentos'
+    ).filter(
+        activo=True
+    ).order_by(
+        'nombre',
+        'apellido_paterno',
+        'apellido_materno'
+    )
+
+    reporte_expedientes = construir_reporte_documentos_faltantes(
+        trabajadores=trabajadores_expediente,
+        documentos_seleccionados=None,
+        modo_filtro='cualquiera'
+    )
+
+    expedientes_incompletos = reporte_expedientes['total_incompletos']
+    lista_expedientes_incompletos = reporte_expedientes['filas'][:8]
+
+    # =========================
+    # TOTAL ALERTAS
+    # =========================
+    total_alertas_rh = (
+        expedientes_incompletos
+        + vacaciones_solicitadas
+        + incapacidades_activas
+        + total_bajas_pendientes_confirmar
+        + resguardos_pendientes_firma
+        + contratos_pendientes_firma
+    )
+
     return render(request, 'recursos_humanos/dashboard/index.html', {
+        # Trabajadores
         'trabajadores_total': trabajadores_total,
         'trabajadores_activos': trabajadores_activos,
         'trabajadores_baja': trabajadores_baja,
         'trabajadores_prueba': trabajadores_prueba,
+        'ultimos_trabajadores': ultimos_trabajadores,
 
+        # Contratos
         'contratos_total': contratos_total,
         'contratos_firmados': contratos_firmados,
         'contratos_pendientes_firma': contratos_pendientes_firma,
+        'contratos_pendientes': contratos_pendientes,
+        'trabajadores_sin_contrato_firmado': trabajadores_sin_contrato_firmado,
 
+        # Resguardos
         'resguardos_activos': resguardos_activos,
         'resguardos_pendientes_firma': resguardos_pendientes_firma,
+        'resguardos_pendientes': resguardos_pendientes,
+        'ultimos_resguardos': ultimos_resguardos,
 
+        # Constancias
         'constancias_total': constancias_total,
         'constancias_pendientes_entrega': constancias_pendientes_entrega,
-
-        'vacaciones_solicitadas': vacaciones_solicitadas,
-        'vacaciones_autorizadas': vacaciones_autorizadas,
-        'vacaciones_sin_firmado': vacaciones_sin_firmado,
-
-        'trabajadores_sin_contrato_firmado': trabajadores_sin_contrato_firmado,
-        'contratos_pendientes': contratos_pendientes,
-        'resguardos_pendientes': resguardos_pendientes,
         'constancias_pendientes': constancias_pendientes,
-        'vacaciones_pendientes': vacaciones_pendientes,
-
-        'ultimos_trabajadores': ultimos_trabajadores,
         'ultimas_constancias': ultimas_constancias,
-        'ultimos_resguardos': ultimos_resguardos,
+
+        # Vacaciones
+        'vacaciones_solicitadas': vacaciones_solicitadas,
+        'vacaciones_autorizadas': vacaciones_aprobadas,
+        'vacaciones_aprobadas': vacaciones_aprobadas,
+        'vacaciones_sin_firmado': vacaciones_sin_firmado,
+        'vacaciones_pendientes': vacaciones_pendientes,
         'ultimas_vacaciones': ultimas_vacaciones,
-        
+
+        # Incapacidades
         'total_incapacidades': total_incapacidades,
+        'incapacidades_total': total_incapacidades,
         'incapacidades_registradas': incapacidades_registradas,
         'incapacidades_canceladas': incapacidades_canceladas,
         'incapacidades_activas': incapacidades_activas,
         'ultimas_incapacidades': ultimas_incapacidades,
+        'lista_incapacidades_activas': lista_incapacidades_activas,
+
+        # Bajas
+        'bajas_recientes': bajas_recientes,
+        'total_bajas_recientes': total_bajas_recientes,
+        'bajas_pendientes_confirmar': bajas_pendientes_confirmar,
+        'total_bajas_pendientes_confirmar': total_bajas_pendientes_confirmar,
+
+        # Expedientes
+        'expedientes_incompletos': expedientes_incompletos,
+        'lista_expedientes_incompletos': lista_expedientes_incompletos,
+
+        # Alertas
+        'total_alertas_rh': total_alertas_rh,
     })
 
 @login_required

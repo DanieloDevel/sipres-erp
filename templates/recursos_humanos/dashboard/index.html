@@ -6,6 +6,7 @@
 {% block content %}
 
 <link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/dashboard.css' %}">
 
 <section class="rh-page">
 
@@ -19,9 +20,15 @@
         </div>
     </div>
 
-    <div class="rh-kpi-grid">
+   <div class="rh-kpi-grid rh-kpi-grid-compact">
 
-        <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="rh-kpi-card">
+        <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1"
+        class="rh-kpi-card"
+        data-open-tab="true"
+        data-tab-id="rh-trabajadores"
+        data-tab-title="RH - Trabajadores"
+        data-tab-icon="bi-people"
+        data-tab-url="{% url 'recursos_humanos:trabajadores' %}?embed=1">
             <i class="bi bi-people"></i>
             <div>
                 <span>Trabajadores</span>
@@ -30,34 +37,73 @@
             </div>
         </a>
 
-        <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="rh-kpi-card">
-            <i class="bi bi-person-check"></i>
+        <a href="{% url 'recursos_humanos:expedientes' %}?embed=1"
+        class="rh-kpi-card"
+        data-open-tab="true"
+        data-tab-id="rh-expedientes-incompletos"
+        data-tab-title="RH - Expedientes"
+        data-tab-icon="bi-folder-x"
+        data-tab-url="{% url 'recursos_humanos:expedientes' %}?embed=1">
+            <i class="bi bi-folder-x"></i>
             <div>
-                <span>Periodo de prueba</span>
-                <strong>{{ trabajadores_prueba }}</strong>
-                <small>Trabajadores en seguimiento</small>
+                <span>Expedientes incompletos</span>
+                <strong>{{ expedientes_incompletos }}</strong>
+                <small>Documentos faltantes</small>
             </div>
         </a>
 
-        <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="rh-kpi-card">
-            <i class="bi bi-person-dash"></i>
+        <a href="{% url 'recursos_humanos:vacaciones' %}?estado=SOLICITADA&embed=1"
+        class="rh-kpi-card"
+        data-open-tab="true"
+        data-tab-id="rh-vacaciones-pendientes"
+        data-tab-title="RH - Vacaciones pendientes"
+        data-tab-icon="bi-calendar-check"
+        data-tab-url="{% url 'recursos_humanos:vacaciones' %}?estado=SOLICITADA&embed=1">
+            <i class="bi bi-calendar-check"></i>
             <div>
-                <span>Bajas</span>
-                <strong>{{ trabajadores_baja }}</strong>
-                <small>Trabajadores dados de baja</small>
+                <span>Vacaciones pendientes</span>
+                <strong>{{ vacaciones_solicitadas }}</strong>
+                <small>{{ vacaciones_aprobadas }} aprobada(s)</small>
             </div>
         </a>
 
-        <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="rh-kpi-card">
-            <i class="bi bi-file-earmark-text"></i>
+        <a href="{% url 'recursos_humanos:incapacidades' %}?embed=1"
+        class="rh-kpi-card"
+        data-open-tab="true"
+        data-tab-id="rh-incapacidades"
+        data-tab-title="RH - Incapacidades"
+        data-tab-icon="bi-hospital"
+        data-tab-url="{% url 'recursos_humanos:incapacidades' %}?embed=1">
+            <i class="bi bi-hospital"></i>
             <div>
-                <span>Contratos</span>
-                <strong>{{ contratos_total }}</strong>
-                <small>{{ contratos_pendientes_firma }} pendiente(s) de firma</small>
+                <span>Incapacidades activas</span>
+                <strong>{{ incapacidades_activas }}</strong>
+                <small>{{ incapacidades_registradas }} registrada(s)</small>
             </div>
         </a>
 
-        <a href="{% url 'recursos_humanos:resguardos' %}?embed=1" class="rh-kpi-card">
+        <a href="{% url 'recursos_humanos:bajas' %}?estado=REGISTRADA&embed=1"
+        class="rh-kpi-card"
+        data-open-tab="true"
+        data-tab-id="rh-bajas-pendientes"
+        data-tab-title="RH - Bajas pendientes"
+        data-tab-icon="bi-person-x"
+        data-tab-url="{% url 'recursos_humanos:bajas' %}?estado=REGISTRADA&embed=1">
+            <i class="bi bi-person-x"></i>
+            <div>
+                <span>Bajas pendientes</span>
+                <strong>{{ total_bajas_pendientes_confirmar }}</strong>
+                <small>{{ total_bajas_recientes }} baja(s) reciente(s)</small>
+            </div>
+        </a>
+
+        <a href="{% url 'recursos_humanos:resguardos' %}?embed=1"
+        class="rh-kpi-card"
+        data-open-tab="true"
+        data-tab-id="rh-resguardos"
+        data-tab-title="RH - Resguardos"
+        data-tab-icon="bi-clipboard-check"
+        data-tab-url="{% url 'recursos_humanos:resguardos' %}?embed=1">
             <i class="bi bi-clipboard-check"></i>
             <div>
                 <span>Resguardos activos</span>
@@ -66,38 +112,48 @@
             </div>
         </a>
 
-        <a href="{% url 'recursos_humanos:constancias' %}?embed=1" class="rh-kpi-card">
+        <a href="{% url 'recursos_humanos:contratos' %}?embed=1"
+        class="rh-kpi-card"
+        data-open-tab="true"
+        data-tab-id="rh-contratos"
+        data-tab-title="RH - Contratos"
+        data-tab-icon="bi-file-earmark-text"
+        data-tab-url="{% url 'recursos_humanos:contratos' %}?embed=1">
+            <i class="bi bi-file-earmark-text"></i>
+            <div>
+                <span>Contratos</span>
+                <strong>{{ contratos_total }}</strong>
+                <small>{{ contratos_pendientes_firma }} pendiente(s) de firma</small>
+            </div>
+        </a>
+
+        <a href="{% url 'recursos_humanos:constancias' %}?embed=1"
+        class="rh-kpi-card"
+        data-open-tab="true"
+        data-tab-id="rh-constancias"
+        data-tab-title="RH - Constancias"
+        data-tab-icon="bi-file-earmark-person"
+        data-tab-url="{% url 'recursos_humanos:constancias' %}?embed=1">
             <i class="bi bi-file-earmark-person"></i>
             <div>
                 <span>Constancias</span>
                 <strong>{{ constancias_total }}</strong>
-                <small>{{ constancias_pendientes_entrega }} pendiente(s) de entrega</small>
+                <small>{{ constancias_pendientes_entrega }} pendiente(s)</small>
             </div>
         </a>
 
-        <a href="{% url 'recursos_humanos:vacaciones' %}?embed=1" class="rh-kpi-card">
-            <i class="bi bi-calendar-check"></i>
-            <div>
-                <span>Vacaciones solicitadas</span>
-                <strong>{{ vacaciones_solicitadas }}</strong>
-                <small>{{ vacaciones_autorizadas }} autorizada(s)</small>
-            </div>
-        </a>
-
-        <a href="{% url 'recursos_humanos:vacaciones' %}?embed=1" class="rh-kpi-card">
+        <a href="{% url 'recursos_humanos:vacaciones' %}?embed=1"
+        class="rh-kpi-card"
+        data-open-tab="true"
+        data-tab-id="rh-vacaciones-sin-firma"
+        data-tab-title="RH - Vacaciones sin firmado"
+        data-tab-icon="bi-file-earmark-excel"
+        data-tab-url="{% url 'recursos_humanos:vacaciones' %}?embed=1">
             <i class="bi bi-file-earmark-excel"></i>
             <div>
                 <span>Vacaciones sin firmado</span>
                 <strong>{{ vacaciones_sin_firmado }}</strong>
-                <small>Autorizadas sin archivo firmado</small>
-            </div>
-        </a>
-        <a href="{% url 'recursos_humanos:incapacidades' %}?embed=1" class="rh-kpi-card">
-            <i class="bi bi-hospital"></i>
-            <div>
-                <span>Incapacidades</span>
-                <strong>{{ incapacidades_total }}</strong>
-                <small>{{ incapacidades_registradas }} registrada(s), {{ incapacidades_activas }} activa(s) hoy</small>
+                <small>Aprobadas sin archivo firmado</small>
             </div>
         </a>
 
@@ -105,21 +161,106 @@
 
     <div class="rh-dashboard-grid">
 
-        <div class="rh-detail-card rh-detail-card-wide">
+        <div class="rh-detail-card rh-detail-card-wide rh-alert-card-compact">
             <div class="rh-detail-title">
                 <i class="bi bi-exclamation-triangle"></i>
                 <h3>Alertas RH</h3>
             </div>
 
             <div class="rh-alert-list">
-
-                {% if trabajadores_sin_contrato_firmado %}
-                    {% for trabajador in trabajadores_sin_contrato_firmado %}
-                    <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="rh-alert-item">
-                        <i class="bi bi-file-earmark-exclamation"></i>
+                {% if lista_expedientes_incompletos %}
+                    {% for item in lista_expedientes_incompletos %}
+                    <a href="{% url 'recursos_humanos:expediente_detail' item.trabajador.id %}?embed=1"
+                    class="rh-alert-item"
+                    data-open-tab="true"
+                    data-tab-id="rh-expediente-{{ item.trabajador.id }}"
+                    data-tab-title="Expediente - {{ item.trabajador.nombre_completo }}"
+                    data-tab-icon="bi-folder"
+                    data-tab-url="{% url 'recursos_humanos:expediente_detail' item.trabajador.id %}?embed=1">
+                        <i class="bi bi-folder-x"></i>
                         <div>
-                            <strong>{{ trabajador.nombre_completo }}</strong>
-                            <span>Trabajador activo sin contrato firmado registrado.</span>
+                            <strong>{{ item.trabajador.nombre_completo }}</strong>
+                            <span>
+                                Expediente incompleto:
+                                {% for documento in item.documentos_faltantes %}
+                                    {{ documento }}{% if not forloop.last %}, {% endif %}
+                                {% endfor %}
+                            </span>
+                        </div>
+                    </a>
+                    {% endfor %}
+                {% endif %}
+
+                {% if vacaciones_pendientes %}
+                    {% for solicitud in vacaciones_pendientes %}
+                    <a href="{% url 'recursos_humanos:vacaciones_detail' solicitud.id %}?embed=1"
+                    class="rh-alert-item"
+                    data-open-tab="true"
+                    data-tab-id="rh-vacacion-{{ solicitud.id }}"
+                    data-tab-title="Vacaciones - {{ solicitud.trabajador.nombre_completo }}"
+                    data-tab-icon="bi-calendar-check"
+                    data-tab-url="{% url 'recursos_humanos:vacaciones_detail' solicitud.id %}?embed=1">
+                        <i class="bi bi-calendar-event"></i>
+                        <div>
+                            <strong>{{ solicitud.trabajador.nombre_completo }}</strong>
+                            <span>Vacaciones pendientes de autorización: {{ solicitud.rango_fechas }}.</span>
+                        </div>
+                    </a>
+                    {% endfor %}
+                {% endif %}
+
+                {% if lista_incapacidades_activas %}
+                    {% for incapacidad in lista_incapacidades_activas %}
+                    <a href="{% url 'recursos_humanos:incapacidad_detail' incapacidad.id %}?embed=1"
+                    class="rh-alert-item"
+                    data-open-tab="true"
+                    data-tab-id="rh-incapacidad-{{ incapacidad.id }}"
+                    data-tab-title="Incapacidad - {{ incapacidad.trabajador.nombre_completo }}"
+                    data-tab-icon="bi-hospital"
+                    data-tab-url="{% url 'recursos_humanos:incapacidad_detail' incapacidad.id %}?embed=1">
+                        <i class="bi bi-hospital"></i>
+                        <div>
+                            <strong>{{ incapacidad.trabajador.nombre_completo }}</strong>
+                            <span>
+                                Incapacidad activa del {{ incapacidad.fecha_inicio|date:"d/m/Y" }}
+                                al {{ incapacidad.fecha_fin|date:"d/m/Y" }}.
+                            </span>
+                        </div>
+                    </a>
+                    {% endfor %}
+                {% endif %}
+
+                {% if bajas_pendientes_confirmar %}
+                    {% for baja in bajas_pendientes_confirmar %}
+                    <a href="{% url 'recursos_humanos:baja_detail' baja.id %}?embed=1"
+                    class="rh-alert-item"
+                    data-open-tab="true"
+                    data-tab-id="rh-baja-{{ baja.id }}"
+                    data-tab-title="Baja - {{ baja.trabajador.nombre_completo }}"
+                    data-tab-icon="bi-person-x"
+                    data-tab-url="{% url 'recursos_humanos:baja_detail' baja.id %}?embed=1">
+                        <i class="bi bi-person-x"></i>
+                        <div>
+                            <strong>{{ baja.trabajador.nombre_completo }}</strong>
+                            <span>Baja laboral registrada pendiente de confirmar.</span>
+                        </div>
+                    </a>
+                    {% endfor %}
+                {% endif %}
+
+                {% if bajas_recientes %}
+                    {% for baja in bajas_recientes %}
+                    <a href="{% url 'recursos_humanos:baja_detail' baja.id %}?embed=1"
+                    class="rh-alert-item"
+                    data-open-tab="true"
+                    data-tab-id="rh-baja-reciente-{{ baja.id }}"
+                    data-tab-title="Baja reciente - {{ baja.trabajador.nombre_completo }}"
+                    data-tab-icon="bi-person-dash"
+                    data-tab-url="{% url 'recursos_humanos:baja_detail' baja.id %}?embed=1">
+                        <i class="bi bi-person-dash"></i>
+                        <div>
+                            <strong>{{ baja.trabajador.nombre_completo }}</strong>
+                            <span>Baja confirmada el {{ baja.fecha_baja|date:"d/m/Y" }}.</span>
                         </div>
                     </a>
                     {% endfor %}
@@ -127,7 +268,13 @@
 
                 {% if contratos_pendientes %}
                     {% for contrato in contratos_pendientes %}
-                    <a href="{% url 'recursos_humanos:contrato_detail' contrato.id %}?embed=1" class="rh-alert-item">
+                    <a href="{% url 'recursos_humanos:contrato_detail' contrato.id %}?embed=1"
+                    class="rh-alert-item"
+                    data-open-tab="true"
+                    data-tab-id="rh-contrato-{{ contrato.id }}"
+                    data-tab-title="Contrato - {{ contrato.trabajador.nombre_completo }}"
+                    data-tab-icon="bi-file-earmark-text"
+                    data-tab-url="{% url 'recursos_humanos:contrato_detail' contrato.id %}?embed=1">
                         <i class="bi bi-file-earmark-text"></i>
                         <div>
                             <strong>{{ contrato.trabajador.nombre_completo }}</strong>
@@ -139,7 +286,13 @@
 
                 {% if resguardos_pendientes %}
                     {% for resguardo in resguardos_pendientes %}
-                    <a href="{% url 'recursos_humanos:resguardo_detail' resguardo.id %}?embed=1" class="rh-alert-item">
+                    <a href="{% url 'recursos_humanos:resguardo_detail' resguardo.id %}?embed=1"
+                    class="rh-alert-item"
+                    data-open-tab="true"
+                    data-tab-id="rh-resguardo-{{ resguardo.id }}"
+                    data-tab-title="Resguardo - {{ resguardo.trabajador.nombre_completo }}"
+                    data-tab-icon="bi-clipboard-x"
+                    data-tab-url="{% url 'recursos_humanos:resguardo_detail' resguardo.id %}?embed=1">
                         <i class="bi bi-clipboard-x"></i>
                         <div>
                             <strong>{{ resguardo.trabajador.nombre_completo }}</strong>
@@ -151,7 +304,13 @@
 
                 {% if constancias_pendientes %}
                     {% for constancia in constancias_pendientes %}
-                    <a href="{% url 'recursos_humanos:constancia_detail' constancia.id %}?embed=1" class="rh-alert-item">
+                    <a href="{% url 'recursos_humanos:constancia_detail' constancia.id %}?embed=1"
+                    class="rh-alert-item"
+                    data-open-tab="true"
+                    data-tab-id="rh-constancia-{{ constancia.id }}"
+                    data-tab-title="Constancia - {{ constancia.trabajador.nombre_completo }}"
+                    data-tab-icon="bi-file-earmark-person"
+                    data-tab-url="{% url 'recursos_humanos:constancia_detail' constancia.id %}?embed=1">
                         <i class="bi bi-file-earmark-person"></i>
                         <div>
                             <strong>{{ constancia.trabajador.nombre_completo }}</strong>
@@ -161,29 +320,7 @@
                     {% endfor %}
                 {% endif %}
 
-                {% if vacaciones_pendientes %}
-                    {% for solicitud in vacaciones_pendientes %}
-                    <a href="{% url 'recursos_humanos:vacaciones_detail' solicitud.id %}?embed=1" class="rh-alert-item">
-                        <i class="bi bi-calendar-event"></i>
-                        <div>
-                            <strong>{{ solicitud.trabajador.nombre_completo }}</strong>
-                            <span>Solicitud de vacaciones pendiente de autorización.</span>
-                        </div>
-                    </a>
-                    {% endfor %}
-                {% endif %}
-
-                {% if incapacidades_activas > 0 %}
-                <a href="{% url 'recursos_humanos:incapacidades' %}?embed=1" class="rh-alert-item">
-                    <i class="bi bi-hospital"></i>
-                    <div>
-                        <strong>Incapacidades activas</strong>
-                        <span>Actualmente hay {{ incapacidades_activas }} incapacidad(es) activa(s).</span>
-                    </div>
-                </a>
-                {% endif %}
-
-                {% if not trabajadores_sin_contrato_firmado and not contratos_pendientes and not resguardos_pendientes and not constancias_pendientes and not vacaciones_pendientes and incapacidades_activas == 0 %}
+                {% if total_alertas_rh == 0 %}
                 <div class="rh-empty">
                     <i class="bi bi-check-circle"></i>
                     <h4>Sin alertas pendientes</h4>
@@ -270,6 +407,30 @@
                 </a>
                 {% empty %}
                 <p class="rh-muted">Sin incapacidades registradas.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-person-dash"></i>
+                <h3>Bajas recientes</h3>
+            </div>
+
+            <div class="rh-mini-list">
+                {% for baja in bajas_recientes %}
+                <a href="{% url 'recursos_humanos:baja_detail' baja.id %}?embed=1"
+                class="rh-mini-item"
+                data-open-tab="true"
+                data-tab-id="rh-baja-reciente-mini-{{ baja.id }}"
+                data-tab-title="Baja - {{ baja.trabajador.nombre_completo }}"
+                data-tab-icon="bi-person-dash"
+                data-tab-url="{% url 'recursos_humanos:baja_detail' baja.id %}?embed=1">
+                    <strong>{{ baja.trabajador.nombre_completo }}</strong>
+                    <span>{{ baja.get_tipo_baja_display }} · {{ baja.fecha_baja|date:"d/m/Y" }}</span>
+                </a>
+                {% empty %}
+                <p class="rh-muted">Sin bajas recientes.</p>
                 {% endfor %}
             </div>
         </div>
