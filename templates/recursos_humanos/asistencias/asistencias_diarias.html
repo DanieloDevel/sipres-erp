@@ -6,6 +6,7 @@
 {% block content %}
 
 <link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/asistencias.css' %}">
 
 <section class="rh-page">
 
@@ -19,6 +20,14 @@
         </div>
 
         <div class="d-flex gap-2 flex-wrap">
+            <button type="button"
+                    class="rh-btn-light"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalFiltrosAsistencia">
+                <i class="bi bi-funnel"></i>
+                Filtrar
+            </button>
+
             <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1" class="rh-btn-light">
                 <i class="bi bi-file-earmark-spreadsheet"></i>
                 Importaciones
@@ -28,6 +37,7 @@
                 <i class="bi bi-cloud-arrow-up"></i>
                 Importar Excel
             </a>
+
             <a href="{% url 'recursos_humanos:asistencias_diarias_exportar_excel' %}?{{ request.GET.urlencode }}"
             class="rh-btn-primary">
                 <i class="bi bi-file-earmark-excel"></i>
@@ -73,103 +83,6 @@
                 <small>ID biométrico no encontrado</small>
             </div>
         </div>
-
-    </div>
-
-    <div class="rh-card mt-3">
-
-        <form method="get"
-            class="row g-3"
-            data-loader="true"
-            data-loader-title="Cargando asistencias..."
-            data-loader-text="Consultando registros de asistencia.">
-
-            <input type="hidden" name="embed" value="1">
-
-            <div class="col-md-3">
-                <label class="form-label fw-semibold">Fecha inicio</label>
-                <input type="date" name="fecha_inicio" value="{{ fecha_inicio }}" class="form-control">
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label fw-semibold">Fecha fin</label>
-                <input type="date" name="fecha_fin" value="{{ fecha_fin }}" class="form-control">
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label fw-semibold">Trabajador</label>
-                <select name="trabajador" class="form-select">
-                    <option value="">Todos</option>
-                    {% for trabajador in trabajadores %}
-                        <option value="{{ trabajador.id }}" {% if trabajador_id == trabajador.id|stringformat:"s" %}selected{% endif %}>
-                            {{ trabajador.nombre_completo }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label fw-semibold">Estado</label>
-                <select name="estado" class="form-select">
-                    <option value="">Todos</option>
-                    {% for valor, etiqueta in estado_choices %}
-                        <option value="{{ valor }}" {% if estado_actual == valor %}selected{% endif %}>
-                            {{ etiqueta }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label fw-semibold">Empresa</label>
-                <select name="empresa" class="form-select">
-                    <option value="">Todas</option>
-                    {% for empresa in empresas %}
-                        <option value="{{ empresa.id }}" {% if empresa_id == empresa.id|stringformat:"s" %}selected{% endif %}>
-                            {{ empresa.nombre_comercial }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label fw-semibold">Área</label>
-                <select name="area" class="form-select">
-                    <option value="">Todas</option>
-                    {% for area in areas %}
-                        <option value="{{ area.id }}" {% if area_id == area.id|stringformat:"s" %}selected{% endif %}>
-                            {{ area.nombre }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="col-md-4">
-                <label class="form-label fw-semibold">Buscar</label>
-                <input
-                    type="text"
-                    name="q"
-                    value="{{ busqueda }}"
-                    class="form-control"
-                    placeholder="Nombre, ID biométrico, departamento o cargo"
-                >
-            </div>
-
-            <div class="col-md-2 d-flex align-items-end gap-2">
-                <button type="submit" class="rh-btn-primary w-100">
-                    <i class="bi bi-funnel"></i>
-                    Filtrar
-                </button>
-            </div>
-
-            <div class="col-md-12 d-flex justify-content-end">
-                <a href="{% url 'recursos_humanos:asistencias_diarias' %}?embed=1" class="rh-btn-light">
-                    <i class="bi bi-x-circle"></i>
-                    Limpiar filtros
-                </a>
-            </div>
-
-        </form>
 
     </div>
 
@@ -302,9 +215,13 @@
                             </td>
 
                             <td>
-                                <a href="{% url 'recursos_humanos:asistencias_importacion_detalle' asistencia.importacion.id %}?embed=1">
-                                    <small>{{ asistencia.importacion.nombre_archivo_original }}</small>
-                                </a>
+                                {% if asistencia.importacion %}
+                                    <a href="{% url 'recursos_humanos:asistencias_importacion_detalle' asistencia.importacion.id %}?embed=1">
+                                        <small>{{ asistencia.importacion.nombre_archivo_original }}</small>
+                                    </a>
+                                {% else %}
+                                    <small class="text-muted">Registro automático SiPREs</small>
+                                {% endif %}
                             </td>
 
                             <td>
@@ -331,7 +248,166 @@
         </div>
 
     {% endif %}
+<div class="modal fade" id="modalFiltrosAsistencia" tabindex="-1" aria-labelledby="modalFiltrosAsistenciaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+
+            <form method="get"
+                  action="{% url 'recursos_humanos:asistencias_diarias' %}"
+                  data-loader="true"
+                  data-loader-title="Cargando asistencias..."
+                  data-loader-text="Consultando registros de asistencia.">
+
+                <input type="hidden" name="embed" value="1">
+
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title" id="modalFiltrosAsistenciaLabel">
+                            <i class="bi bi-funnel"></i>
+                            Filtrar asistencia diaria
+                        </h5>
+                        <small class="text-muted">
+                            Selecciona uno o varios filtros para consultar asistencias.
+                        </small>
+                    </div>
+
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="row g-3">
+
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Fecha inicio</label>
+                            <input type="date" name="fecha_inicio" value="{{ fecha_inicio }}" class="form-control">
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Fecha fin</label>
+                            <input type="date" name="fecha_fin" value="{{ fecha_fin }}" class="form-control">
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Trabajador</label>
+                            <select name="trabajador" class="form-select">
+                                <option value="">Todos</option>
+                                {% for trabajador in trabajadores %}
+                                    <option value="{{ trabajador.id }}" {% if trabajador_id == trabajador.id|stringformat:"s" %}selected{% endif %}>
+                                        {{ trabajador.nombre_completo }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Empresa</label>
+                            <select name="empresa" class="form-select">
+                                <option value="">Todas</option>
+                                {% for empresa in empresas %}
+                                    <option value="{{ empresa.id }}" {% if empresa_id == empresa.id|stringformat:"s" %}selected{% endif %}>
+                                        {{ empresa.nombre_comercial }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Área</label>
+                            <select name="area" class="form-select">
+                                <option value="">Todas</option>
+                                {% for area in areas %}
+                                    <option value="{{ area.id }}" {% if area_id == area.id|stringformat:"s" %}selected{% endif %}>
+                                        {{ area.nombre }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-9">
+                            <label class="form-label fw-semibold">Buscar</label>
+                            <input type="text"
+                                   name="q"
+                                   value="{{ busqueda }}"
+                                   class="form-control"
+                                   placeholder="Nombre, ID biométrico, departamento o cargo">
+                        </div>
+
+                    </div>
+
+                    <hr class="my-4">
+
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <div>
+                            <h6 class="mb-0">Estados</h6>
+                            <small class="text-muted">
+                                Puedes seleccionar varios estados al mismo tiempo.
+                            </small>
+                        </div>
+
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button type="button" class="rh-btn-light btn-sm" id="btnEstadosNomina">
+                                Incidencias de nómina
+                            </button>
+
+                            <button type="button" class="rh-btn-light btn-sm" id="btnEstadosTodos">
+                                Seleccionar todos
+                            </button>
+
+                            <button type="button" class="rh-btn-light btn-sm" id="btnEstadosLimpiar">
+                                Limpiar estados
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="row g-2">
+                        {% for valor, etiqueta in estado_choices %}
+                            <div class="col-md-3">
+                                <label class="documento-check-card">
+                                    <input type="checkbox"
+                                           name="estado"
+                                           value="{{ valor }}"
+                                           class="form-check-input asistencia-estado-check"
+                                           data-nomina="{% if valor in estados_incidencia_nomina %}true{% else %}false{% endif %}"
+                                           {% if valor in estados_actuales %}checked{% endif %}>
+                                    <span>{{ etiqueta }}</span>
+                                </label>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="alert alert-info mt-4 mb-0">
+                        <strong>Tip:</strong>
+                        usa “Incidencias de nómina” para marcar automáticamente faltas, retardos,
+                        salidas anticipadas, registros incompletos, incapacidades y vacaciones.
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <a href="{% url 'recursos_humanos:asistencias_diarias' %}?embed=1" class="rh-btn-light">
+                        <i class="bi bi-x-circle"></i>
+                        Limpiar filtros
+                    </a>
+
+                    <button type="button" class="rh-btn-light" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+
+                    <button type="submit" class="rh-btn-primary">
+                        <i class="bi bi-funnel"></i>
+                        Aplicar filtros
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
 
 </section>
+
+<script src="{% static 'js/modules/recursos_humanos/asistencias.js' %}"></script>
 
 {% endblock %}

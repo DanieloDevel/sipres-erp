@@ -1,0 +1,29 @@
+.documento-check-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--border-color, #dde0e6);
+    border-radius: 14px;
+    background: #ffffff;
+    cursor: pointer;
+    font-weight: 600;
+    color: #20272a;
+    transition: all 0.2s ease;
+}
+
+.documento-check-card:hover {
+    border-color: #0f61ff;
+    background: #f6f9ff;
+}
+
+.documento-check-card input {
+    margin: 0;
+}
+
+.documento-check-card:has(input:checked) {
+    border-color: #0f61ff;
+    background: #eaf2ff;
+    color: #001d6c;
+}

@@ -3319,6 +3319,16 @@ def asistencias_importacion_detalle(request, pk):
         'asistencias_por_dia': asistencias_por_dia,
     })
 
+ESTADOS_INCIDENCIA_NOMINA = [
+    'FALTA',
+    'RETARDO',
+    'SALIDA_ANTICIPADA',
+    'RETARDO_Y_SALIDA_ANTICIPADA',
+    'REGISTRO_INCOMPLETO',
+    'INCAPACIDAD',
+    'VACACIONES',
+]
+
 @login_required
 @permiso_modulo_required('RRHH', 'ver')
 def asistencias_diarias(request):
@@ -3327,7 +3337,8 @@ def asistencias_diarias(request):
     trabajador_id = request.GET.get('trabajador', '').strip()
     empresa_id = request.GET.get('empresa', '').strip()
     area_id = request.GET.get('area', '').strip()
-    estado = request.GET.get('estado', '').strip()
+    estados = request.GET.getlist('estado')
+    estados = [estado.strip() for estado in estados if estado.strip()]
     busqueda = request.GET.get('q', '').strip()
 
     asistencias = AsistenciaDiaria.objects.select_related(
@@ -3360,8 +3371,8 @@ def asistencias_diarias(request):
     if area_id:
         asistencias = asistencias.filter(trabajador__area_id=area_id)
 
-    if estado:
-        asistencias = asistencias.filter(estado=estado)
+    if estados:
+        asistencias = asistencias.filter(estado__in=estados)
 
     if busqueda:
         asistencias = asistencias.filter(
@@ -3475,7 +3486,8 @@ def asistencias_diarias(request):
         'trabajador_id': trabajador_id,
         'empresa_id': empresa_id,
         'area_id': area_id,
-        'estado_actual': estado,
+        'estados_actuales': estados,
+        'estados_incidencia_nomina': ESTADOS_INCIDENCIA_NOMINA,
         'busqueda': busqueda,
 
         'total_registros': total_registros,
@@ -3774,7 +3786,8 @@ def obtener_asistencias_filtradas(request):
     trabajador_id = request.GET.get('trabajador', '').strip()
     empresa_id = request.GET.get('empresa', '').strip()
     area_id = request.GET.get('area', '').strip()
-    estado = request.GET.get('estado', '').strip()
+    estados = request.GET.getlist('estado')
+    estados = [estado.strip() for estado in estados if estado.strip()]
     busqueda = request.GET.get('q', '').strip()
 
     asistencias = AsistenciaDiaria.objects.select_related(
@@ -3809,9 +3822,9 @@ def obtener_asistencias_filtradas(request):
     if area_id:
         asistencias = asistencias.filter(trabajador__area_id=area_id)
 
-    if estado:
-        asistencias = asistencias.filter(estado=estado)
-
+    if estados:
+        asistencias = asistencias.filter(estado__in=estados)
+        
     if busqueda:
         asistencias = asistencias.filter(
             Q(trabajador__nombre__icontains=busqueda) |
@@ -3829,7 +3842,7 @@ def obtener_asistencias_filtradas(request):
         'trabajador_id': trabajador_id or 'Todos',
         'empresa_id': empresa_id or 'Todas',
         'area_id': area_id or 'Todas',
-        'estado': estado or 'Todos',
+        'estado': ', '.join(estados) if estados else 'Todos',
         'busqueda': busqueda or 'Sin búsqueda',
     }
 
@@ -4069,16 +4082,7 @@ def asistencias_diarias_exportar_excel(request):
     # =========================
     # HOJA 3: INCIDENCIAS
     # =========================
-    estados_incidencia = [
-        'FALTA',
-        'RETARDO',
-        'SALIDA_ANTICIPADA',
-        'RETARDO_Y_SALIDA_ANTICIPADA',
-        'REGISTRO_INCOMPLETO',
-        'SIN_TRABAJADOR',
-        'SIN_HORARIO',
-        'ERROR',
-    ]
+    estados_incidencia = ESTADOS_INCIDENCIA_NOMINA
 
     headers_incidencias = [
         'Fecha',
