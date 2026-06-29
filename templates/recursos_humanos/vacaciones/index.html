@@ -121,6 +121,121 @@
         </div>
 
     </div>
+    <div class="rh-card mt-4">
+        <div class="rh-detail-title">
+            <i class="bi bi-calendar2-check"></i>
+            <h3>Resumen de vacaciones por trabajador</h3>
+        </div>
+
+        <p class="rh-observations">
+            Consulta la antigüedad, días correspondientes, días utilizados y días restantes de cada trabajador activo.
+        </p>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Trabajador</th>
+                        <th>Empresa</th>
+                        <th>Fecha ingreso</th>
+                        <th>Antigüedad</th>
+                        <th>Periodo actual</th>
+                        <th>Días correspondientes</th>
+                        <th>Días utilizados</th>
+                        <th>Días restantes</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for item in resumen_vacaciones_trabajadores %}
+                    <tr>
+                        <td>
+                            <strong>{{ item.trabajador.nombre_completo }}</strong>
+                            <small>
+                                {{ item.trabajador.puesto.nombre|default:"Sin puesto" }}
+                                ·
+                                {{ item.trabajador.area.nombre|default:"Sin área" }}
+                            </small>
+                        </td>
+
+                        <td>
+                            {% if item.trabajador.empresa %}
+                                {{ item.trabajador.empresa.nombre_comercial }}
+                            {% else %}
+                                <span class="text-muted">Sin empresa</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {{ item.trabajador.fecha_ingreso|date:"d/m/Y" }}
+                        </td>
+
+                        <td>
+                            <strong>{{ item.antiguedad_anios }} año(s)</strong>
+                            <small>
+                                {{ item.antiguedad_meses }} mes(es),
+                                {{ item.antiguedad_dias }} día(s)
+                            </small>
+                        </td>
+
+                        <td>
+                            {% if item.periodo_inicio and item.periodo_fin %}
+                                <strong>{{ item.periodo_inicio|date:"d/m/Y" }}</strong>
+                                <small>al {{ item.periodo_fin|date:"d/m/Y" }}</small>
+                            {% else %}
+                                <span class="text-muted">Aún sin periodo</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <span class="rh-badge muted">
+                                {{ item.dias_correspondientes }} día(s)
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="rh-badge warning">
+                                {{ item.dias_utilizados }} usado(s)
+                            </span>
+                        </td>
+
+                        <td>
+                            {% if item.dias_restantes > 0 %}
+                                <span class="rh-badge success">
+                                    {{ item.dias_restantes }} restante(s)
+                                </span>
+                            {% else %}
+                                <span class="rh-badge danger">
+                                    {{ item.dias_restantes }} restante(s)
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if item.tiene_derecho %}
+                                <span class="rh-badge success">Con derecho</span>
+                            {% else %}
+                                <span class="rh-badge muted">Aún no cumple año</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9">
+                            <div class="rh-empty">
+                                <i class="bi bi-calendar-x"></i>
+                                <h4>Sin trabajadores</h4>
+                                <p>No hay trabajadores activos para calcular vacaciones.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+    </div>
 
 </section>
 

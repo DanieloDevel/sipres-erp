@@ -4,12 +4,17 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.db import models
 
 from apps.recursos_humanos.models import (
     SolicitudVacaciones,
     AsistenciaDiaria,
     DiaNoLaborable,
 )
+from dateutil.relativedelta import relativedelta
+from django.utils import timezone
+
+from apps.recursos_humanos.models import SolicitudVacaciones
 
 
 def obtener_dias_vacaciones_por_ley(anios_cumplidos):
@@ -431,4 +436,142 @@ def cancelar_solicitud_vacaciones(solicitud, observacion=None):
     return {
         'solicitud': solicitud,
         'asistencias_actualizadas': asistencias_actualizadas,
+    }
+    
+
+def obtener_dias_vacaciones_por_antiguedad(anios):
+    """
+    Tabla de vacaciones conforme a la ley mexicana vigente.
+
+    1 año  = 12 días
+    2 años = 14 días
+    3 años = 16 días
+    4 años = 18 días
+    5 años = 20 días
+    6 a 10 años = 22 días
+    11 a 15 años = 24 días
+    16 a 20 años = 26 días
+    Y así sucesivamente.
+    """
+
+    if anios < 1:
+        return 0
+
+    if anios == 1:
+        return 12
+
+    if anios == 2:
+        return 14
+
+    if anios == 3:
+        return 16
+
+    if anios == 4:
+        return 18
+
+    if anios == 5:
+        return 20
+
+    bloque = ((anios - 6) // 5) + 1
+    return 20 + (bloque * 2)
+
+
+def obtener_periodo_vacacional_actual(trabajador, fecha_referencia=None):
+    """
+    Devuelve el periodo anual vigente del trabajador.
+
+    Si aún no cumple un año, devuelve None.
+    """
+
+    if not trabajador or not trabajador.fecha_ingreso:
+        return None
+
+    fecha_referencia = fecha_referencia or timezone.localdate()
+
+    if fecha_referencia < trabajador.fecha_ingreso:
+        return None
+
+    antiguedad = relativedelta(fecha_referencia, trabajador.fecha_ingreso)
+
+    if antiguedad.years < 1:
+        return None
+
+    periodo_inicio = trabajador.fecha_ingreso.replace(
+        year=trabajador.fecha_ingreso.year + antiguedad.years
+    )
+
+    if periodo_inicio > fecha_referencia:
+        periodo_inicio = trabajador.fecha_ingreso.replace(
+            year=trabajador.fecha_ingreso.year + antiguedad.years - 1
+        )
+
+    periodo_fin = periodo_inicio.replace(year=periodo_inicio.year + 1)
+
+    return {
+        'inicio': periodo_inicio,
+        'fin': periodo_fin,
+        'anios_cumplidos': relativedelta(periodo_inicio, trabajador.fecha_ingreso).years,
+    }
+
+
+def obtener_resumen_vacaciones_trabajador(trabajador, fecha_referencia=None):
+    fecha_referencia = fecha_referencia or timezone.localdate()
+
+    if not trabajador.fecha_ingreso:
+        return {
+            'trabajador': trabajador,
+            'antiguedad_anios': 0,
+            'antiguedad_meses': 0,
+            'antiguedad_dias': 0,
+            'dias_correspondientes': 0,
+            'dias_utilizados': 0,
+            'dias_restantes': 0,
+            'periodo_inicio': None,
+            'periodo_fin': None,
+            'tiene_derecho': False,
+        }
+
+    antiguedad = relativedelta(fecha_referencia, trabajador.fecha_ingreso)
+    periodo = obtener_periodo_vacacional_actual(trabajador, fecha_referencia)
+
+    if not periodo:
+        return {
+            'trabajador': trabajador,
+            'antiguedad_anios': antiguedad.years,
+            'antiguedad_meses': antiguedad.months,
+            'antiguedad_dias': antiguedad.days,
+            'dias_correspondientes': 0,
+            'dias_utilizados': 0,
+            'dias_restantes': 0,
+            'periodo_inicio': None,
+            'periodo_fin': None,
+            'tiene_derecho': False,
+        }
+
+    dias_correspondientes = obtener_dias_vacaciones_por_antiguedad(
+        periodo['anios_cumplidos']
+    )
+
+    dias_utilizados = SolicitudVacaciones.objects.filter(
+        trabajador=trabajador,
+        estado=SolicitudVacaciones.EstadoSolicitud.APROBADA,
+        fecha_inicio__gte=periodo['inicio'],
+        fecha_inicio__lt=periodo['fin'],
+    ).aggregate(
+        total=models.Sum('dias_solicitados')
+    )['total'] or 0
+
+    dias_restantes = max(dias_correspondientes - dias_utilizados, 0)
+
+    return {
+        'trabajador': trabajador,
+        'antiguedad_anios': antiguedad.years,
+        'antiguedad_meses': antiguedad.months,
+        'antiguedad_dias': antiguedad.days,
+        'dias_correspondientes': dias_correspondientes,
+        'dias_utilizados': dias_utilizados,
+        'dias_restantes': dias_restantes,
+        'periodo_inicio': periodo['inicio'],
+        'periodo_fin': periodo['fin'],
+        'tiene_derecho': dias_correspondientes > 0,
     }

@@ -78,6 +78,7 @@ from .services.expedientes_service import (
 )
 from .services.expedientes_service import obtener_estado_expediente_completo
 from .constants import obtener_documentos_expediente
+from .services.vacaciones_service import obtener_resumen_vacaciones_trabajador
 
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {
@@ -1013,9 +1014,26 @@ def vacaciones_index(request):
         'trabajador__area',
         'trabajador__puesto'
     ).all()
+    trabajadores_resumen = Trabajador.objects.select_related(
+        'empresa',
+        'area',
+        'puesto',
+    ).filter(
+        activo=True
+    ).order_by(
+        'nombre',
+        'apellido_paterno',
+        'apellido_materno'
+    )
+
+    resumen_vacaciones_trabajadores = [
+        obtener_resumen_vacaciones_trabajador(trabajador)
+        for trabajador in trabajadores_resumen
+    ]
 
     return render(request, 'recursos_humanos/vacaciones/index.html', {
         'solicitudes': solicitudes,
+        'resumen_vacaciones_trabajadores': resumen_vacaciones_trabajadores,
     })
 
 
