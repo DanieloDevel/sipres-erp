@@ -76,4 +76,10 @@ urlpatterns = [
     path('vacaciones/<int:pk>/rechazar/', views.vacaciones_rechazar, name='vacaciones_rechazar'),
     path('vacaciones/<int:pk>/cancelar/', views.vacaciones_cancelar, name='vacaciones_cancelar'),
     path('vacaciones/<int:pk>/generar-documento/', views.vacaciones_generar_documento, name='vacaciones_generar_documento'),
+    path('bajas/', views.bajas_index, name='bajas'),
+    path('bajas/nueva/', views.baja_create, name='baja_create'),
+    path('bajas/<int:pk>/', views.baja_detail, name='baja_detail'),
+    path('bajas/<int:pk>/confirmar/', views.baja_confirmar, name='baja_confirmar'),
+    path('bajas/<int:pk>/cancelar/', views.baja_cancelar, name='baja_cancelar'),
+    path('bajas/<int:pk>/documento/', views.baja_documento_download, name='baja_documento_download'),
 ]

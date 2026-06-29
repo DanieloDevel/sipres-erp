@@ -1,0 +1,157 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Bajas laborales | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-person-x"></i>
+                Bajas laborales
+            </h2>
+            <p>Registro, validación y confirmación de bajas de trabajadores.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:baja_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Registrar baja
+        </a>
+    </div>
+
+    <form method="get" class="rh-card mb-3">
+        <div class="row g-3 align-items-end">
+
+            <div class="col-md-4">
+                <label class="form-label">Buscar</label>
+                <input type="text"
+                       name="q"
+                       value="{{ busqueda }}"
+                       class="form-control"
+                       placeholder="Nombre, apellido o motivo">
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Estado</label>
+                <select name="estado" class="form-select">
+                    <option value="">Todos</option>
+                    {% for value, label in estado_choices %}
+                        <option value="{{ value }}" {% if estado_actual == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Tipo de baja</label>
+                <select name="tipo_baja" class="form-select">
+                    <option value="">Todos</option>
+                    {% for value, label in tipo_baja_choices %}
+                        <option value="{{ value }}" {% if tipo_baja_actual == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="rh-btn-primary w-100">
+                    <i class="bi bi-search"></i>
+                    Filtrar
+                </button>
+            </div>
+
+        </div>
+    </form>
+
+    <div class="rh-card">
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Trabajador</th>
+                        <th>Tipo</th>
+                        <th>Fecha baja</th>
+                        <th>Estado</th>
+                        <th>Documento</th>
+                        <th>Registró</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for baja in bajas %}
+                    <tr>
+                        <td>
+                            <strong>{{ baja.trabajador.nombre_completo }}</strong>
+                            <br>
+                            <small class="text-muted">
+                                {{ baja.trabajador.puesto.nombre }} · {{ baja.trabajador.area.nombre }}
+                            </small>
+                        </td>
+
+                        <td>{{ baja.get_tipo_baja_display }}</td>
+
+                        <td>{{ baja.fecha_baja|date:"d/m/Y" }}</td>
+
+                        <td>
+                            {% if baja.estado == 'CONFIRMADA' %}
+                                <span class="rh-badge success">{{ baja.get_estado_display }}</span>
+                            {% elif baja.estado == 'CANCELADA' %}
+                                <span class="rh-badge danger">{{ baja.get_estado_display }}</span>
+                            {% else %}
+                                <span class="rh-badge muted">{{ baja.get_estado_display }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if baja.documento_baja %}
+                                <span class="rh-badge success">Adjunto</span>
+                            {% else %}
+                                <span class="rh-badge muted">Sin documento</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if baja.registrado_por %}
+                                {{ baja.registrado_por.get_full_name|default:baja.registrado_por.username }}
+                            {% else %}
+                                N/A
+                            {% endif %}
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'recursos_humanos:baja_detail' baja.id %}?embed=1"
+                                   title="Ver baja">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7">
+                            <div class="rh-empty">
+                                <i class="bi bi-person-x"></i>
+                                <h4>Sin bajas registradas</h4>
+                                <p>No se encontraron bajas laborales con los filtros seleccionados.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

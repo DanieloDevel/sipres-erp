@@ -34,6 +34,7 @@ from .forms import (
     ResguardoTrabajadorForm,
     SolicitudVacacionesForm,
     TrabajadorForm,
+    BajaTrabajadorForm,
 )
 from .models import (
     Area,
@@ -50,6 +51,7 @@ from .models import (
     ResguardoTrabajador,
     SolicitudVacaciones,
     Trabajador,
+    BajaTrabajador,
 )
 from .services.constancias_service import generar_constancia_docx
 from .services.contratos_service import generar_contrato_docx
@@ -62,6 +64,11 @@ from .services.vacaciones_service import (
     cancelar_solicitud_vacaciones,
 )
 from .services.vacaciones_documentos_service import generar_documento_vacaciones_docx
+from .services.bajas_service import (
+    confirmar_baja_trabajador,
+    cancelar_baja_trabajador,
+    obtener_resguardos_pendientes_devolucion,
+)
 
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {
@@ -906,7 +913,164 @@ def imss_infonavit_index(request):
         'bi-hospital'
     )
 
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def bajas_index(request):
+    busqueda = request.GET.get('q', '').strip()
+    estado = request.GET.get('estado', '').strip()
+    tipo_baja = request.GET.get('tipo_baja', '').strip()
 
+    bajas = BajaTrabajador.objects.select_related(
+        'trabajador',
+        'trabajador__area',
+        'trabajador__puesto',
+        'registrado_por',
+        'confirmado_por',
+        'cancelado_por',
+    ).all()
+
+    if busqueda:
+        bajas = bajas.filter(
+            Q(trabajador__nombre__icontains=busqueda) |
+            Q(trabajador__apellido_paterno__icontains=busqueda) |
+            Q(trabajador__apellido_materno__icontains=busqueda) |
+            Q(motivo__icontains=busqueda)
+        )
+
+    if estado:
+        bajas = bajas.filter(estado=estado)
+
+    if tipo_baja:
+        bajas = bajas.filter(tipo_baja=tipo_baja)
+
+    return render(request, 'recursos_humanos/bajas/index.html', {
+        'bajas': bajas,
+        'busqueda': busqueda,
+        'estado_actual': estado,
+        'tipo_baja_actual': tipo_baja,
+        'estado_choices': BajaTrabajador.EstadoBaja.choices,
+        'tipo_baja_choices': BajaTrabajador.TipoBaja.choices,
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'crear')
+def baja_create(request):
+    if request.method == 'POST':
+        form = BajaTrabajadorForm(request.POST, request.FILES)
+
+        if form.is_valid():
+            baja = form.save(commit=False)
+            baja.registrado_por = request.user
+            baja.estado = BajaTrabajador.EstadoBaja.REGISTRADA
+            baja.save()
+
+            messages.success(request, 'Baja laboral registrada correctamente.')
+            return redirect(f'/recursos-humanos/bajas/{baja.id}/?embed=1')
+    else:
+        form = BajaTrabajadorForm()
+
+    return render(request, 'recursos_humanos/bajas/form.html', {
+        'form': form,
+        'titulo': 'Registrar baja laboral',
+        'modo': 'crear',
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def baja_detail(request, pk):
+    baja = get_object_or_404(
+        BajaTrabajador.objects.select_related(
+            'trabajador',
+            'trabajador__area',
+            'trabajador__puesto',
+            'trabajador__empresa',
+            'registrado_por',
+            'confirmado_por',
+            'cancelado_por',
+        ),
+        pk=pk
+    )
+
+    resguardos_pendientes = obtener_resguardos_pendientes_devolucion(
+        baja.trabajador
+    ).select_related(
+        'trabajador'
+    ).prefetch_related(
+        'detalles'
+    )
+
+    return render(request, 'recursos_humanos/bajas/detail.html', {
+        'baja': baja,
+        'resguardos_pendientes': resguardos_pendientes,
+        'total_resguardos_pendientes': resguardos_pendientes.count(),
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'editar')
+def baja_confirmar(request, pk):
+    baja = get_object_or_404(
+        BajaTrabajador.objects.select_related(
+            'trabajador',
+            'trabajador__usuario',
+        ),
+        pk=pk
+    )
+
+    if request.method == 'POST':
+        try:
+            confirmar_baja_trabajador(
+                baja=baja,
+                usuario_confirma=request.user
+            )
+
+            messages.success(
+                request,
+                'Baja confirmada correctamente. El trabajador y su usuario fueron desactivados.'
+            )
+
+        except ValidationError as error:
+            messages.error(request, error)
+
+    return redirect(f'/recursos-humanos/bajas/{baja.id}/?embed=1')
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'editar')
+def baja_cancelar(request, pk):
+    baja = get_object_or_404(BajaTrabajador, pk=pk)
+
+    if request.method == 'POST':
+        try:
+            cancelar_baja_trabajador(
+                baja=baja,
+                usuario_cancela=request.user
+            )
+
+            messages.success(request, 'Baja laboral cancelada correctamente.')
+
+        except ValidationError as error:
+            messages.error(request, error)
+
+    return redirect(f'/recursos-humanos/bajas/{baja.id}/?embed=1')
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def baja_documento_download(request, pk):
+    baja = get_object_or_404(BajaTrabajador, pk=pk)
+
+    if not baja.documento_baja:
+        raise Http404('La baja no tiene documento adjunto.')
+
+    return FileResponse(
+        baja.documento_baja.open('rb'),
+        as_attachment=True,
+        filename=baja.documento_baja.name.split('/')[-1]
+    )
+    
 @login_required
 def finiquitos_index(request):
     return render_rh_page(

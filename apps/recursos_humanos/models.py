@@ -729,6 +729,142 @@ class SolicitudVacaciones(models.Model):
     def save(self, *args, **kwargs):
         self.full_clean()
         super().save(*args, **kwargs)
+        
+        
+class BajaTrabajador(models.Model):
+
+    class TipoBaja(models.TextChoices):
+        RENUNCIA_VOLUNTARIA = 'RENUNCIA_VOLUNTARIA', 'Renuncia voluntaria'
+        DESPIDO = 'DESPIDO', 'Despido'
+        TERMINO_CONTRATO = 'TERMINO_CONTRATO', 'Término de contrato'
+
+    class EstadoBaja(models.TextChoices):
+        REGISTRADA = 'REGISTRADA', 'Registrada'
+        CONFIRMADA = 'CONFIRMADA', 'Confirmada'
+        CANCELADA = 'CANCELADA', 'Cancelada'
+
+    trabajador = models.ForeignKey(
+        Trabajador,
+        on_delete=models.PROTECT,
+        related_name='bajas_laborales'
+    )
+
+    tipo_baja = models.CharField(
+        max_length=40,
+        choices=TipoBaja.choices
+    )
+
+    fecha_baja = models.DateField(
+        verbose_name='Fecha de baja'
+    )
+
+    motivo = models.TextField(
+        verbose_name='Motivo de baja'
+    )
+
+    documento_baja = models.FileField(
+        upload_to='recursos_humanos/bajas/documentos/',
+        verbose_name='Documento de baja / finiquito / renuncia',
+        blank=True,
+        null=True
+    )
+
+    estado = models.CharField(
+        max_length=30,
+        choices=EstadoBaja.choices,
+        default=EstadoBaja.REGISTRADA
+    )
+
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='bajas_registradas'
+    )
+
+    confirmado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='bajas_confirmadas'
+    )
+
+    fecha_confirmacion = models.DateTimeField(
+        blank=True,
+        null=True
+    )
+
+    cancelado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='bajas_canceladas'
+    )
+
+    fecha_cancelacion = models.DateTimeField(
+        blank=True,
+        null=True
+    )
+
+    observaciones = models.TextField(
+        blank=True,
+        null=True
+    )
+
+    activo = models.BooleanField(default=True)
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Baja laboral'
+        verbose_name_plural = 'Bajas laborales'
+        ordering = ['-fecha_baja', '-id']
+        indexes = [
+            models.Index(fields=['fecha_baja']),
+            models.Index(fields=['estado']),
+            models.Index(fields=['tipo_baja']),
+            models.Index(fields=['activo']),
+        ]
+
+    def __str__(self):
+        return f'{self.trabajador.nombre_completo} - {self.get_tipo_baja_display()}'
+
+    def clean(self):
+        errores = {}
+
+        if self.fecha_baja:
+            hoy = timezone.now().date()
+
+            if self.fecha_baja > hoy:
+                errores['fecha_baja'] = 'La fecha de baja no puede ser futura.'
+
+        if self.trabajador_id:
+            baja_existente = BajaTrabajador.objects.filter(
+                trabajador=self.trabajador,
+                estado__in=[
+                    self.EstadoBaja.REGISTRADA,
+                    self.EstadoBaja.CONFIRMADA,
+                ],
+                activo=True
+            )
+
+            if self.pk:
+                baja_existente = baja_existente.exclude(pk=self.pk)
+
+            if baja_existente.exists():
+                errores['trabajador'] = 'Este trabajador ya tiene una baja registrada o confirmada.'
+
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+        
     
 class ConstanciaLaboral(models.Model):
 

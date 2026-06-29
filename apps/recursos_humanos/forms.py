@@ -17,6 +17,7 @@ from .models import (
     ResguardoTrabajador,
     SolicitudVacaciones,
     Trabajador,
+    BajaTrabajador,
 )
 class TrabajadorForm(forms.ModelForm):
     class Meta:
@@ -823,3 +824,65 @@ class DiaNoLaborableForm(forms.ModelForm):
             raise forms.ValidationError('La fecha fin no puede ser menor que la fecha inicio.')
 
         return cleaned_data
+    
+
+class BajaTrabajadorForm(forms.ModelForm):
+    class Meta:
+        model = BajaTrabajador
+        fields = [
+            'trabajador',
+            'tipo_baja',
+            'fecha_baja',
+            'motivo',
+            'documento_baja',
+            'observaciones',
+        ]
+        widgets = {
+            'trabajador': forms.Select(attrs={
+                'class': 'form-select',
+            }),
+            'tipo_baja': forms.Select(attrs={
+                'class': 'form-select',
+            }),
+            'fecha_baja': forms.DateInput(attrs={
+                'class': 'form-control',
+                'type': 'date',
+            }),
+            'motivo': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 4,
+                'placeholder': 'Describe el motivo de la baja laboral.',
+            }),
+            'documento_baja': forms.FileInput(attrs={
+                'class': 'form-control',
+                'accept': '.pdf,.doc,.docx,.jpg,.jpeg,.png',
+            }),
+            'observaciones': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 3,
+                'placeholder': 'Observaciones internas de Recursos Humanos.',
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.fields['trabajador'].queryset = Trabajador.objects.filter(
+            activo=True
+        ).select_related(
+            'area',
+            'puesto'
+        ).order_by(
+            'nombre',
+            'apellido_paterno',
+            'apellido_materno'
+        )
+
+        self.fields['trabajador'].empty_label = 'Selecciona un trabajador'
+        self.fields['tipo_baja'].empty_label = 'Selecciona el tipo de baja'
+
+        for field in self.fields.values():
+            field.required = True
+
+        self.fields['documento_baja'].required = False
+        self.fields['observaciones'].required = False

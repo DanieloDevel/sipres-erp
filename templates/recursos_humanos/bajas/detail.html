@@ -1,0 +1,320 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Baja laboral | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-person-x"></i>
+                Baja laboral
+            </h2>
+            <p>{{ baja.trabajador.nombre_completo }} · {{ baja.get_tipo_baja_display }}</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:bajas' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-person-x"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ baja.trabajador.nombre_completo }}</h3>
+            <p>{{ baja.trabajador.puesto.nombre }} · {{ baja.trabajador.area.nombre }}</p>
+
+            <div class="rh-profile-badges">
+                {% if baja.estado == 'CONFIRMADA' %}
+                    <span class="rh-badge success">{{ baja.get_estado_display }}</span>
+                {% elif baja.estado == 'CANCELADA' %}
+                    <span class="rh-badge danger">{{ baja.get_estado_display }}</span>
+                {% else %}
+                    <span class="rh-badge muted">{{ baja.get_estado_display }}</span>
+                {% endif %}
+
+                <span class="rh-badge muted">{{ baja.get_tipo_baja_display }}</span>
+
+                {% if baja.documento_baja %}
+                    <span class="rh-badge success">Documento adjunto</span>
+                {% else %}
+                    <span class="rh-badge muted">Sin documento</span>
+                {% endif %}
+            </div>
+
+            {% if baja.documento_baja %}
+            <div class="d-flex gap-2 flex-wrap mt-3">
+                <a href="{% url 'recursos_humanos:baja_documento_download' baja.id %}"
+                   class="rh-btn-light">
+                    <i class="bi bi-download"></i>
+                    Descargar documento
+                </a>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="rh-profile-meta">
+            <div>
+                <small>Fecha baja</small>
+                <strong>{{ baja.fecha_baja|date:"d/m/Y" }}</strong>
+            </div>
+
+            <div>
+                <small>Ingreso</small>
+                <strong>{{ baja.trabajador.fecha_ingreso|date:"d/m/Y" }}</strong>
+            </div>
+
+            <div>
+                <small>Estado trabajador</small>
+                <strong>{{ baja.trabajador.get_estado_laboral_display }}</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-detail-grid">
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-person"></i>
+                <h3>Trabajador</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div class="full">
+                    <span>Nombre</span>
+                    <strong>{{ baja.trabajador.nombre_completo }}</strong>
+                </div>
+
+                <div>
+                    <span>Empresa</span>
+                    <strong>{{ baja.trabajador.empresa.nombre_comercial|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Área</span>
+                    <strong>{{ baja.trabajador.area.nombre }}</strong>
+                </div>
+
+                <div>
+                    <span>Puesto</span>
+                    <strong>{{ baja.trabajador.puesto.nombre }}</strong>
+                </div>
+
+                <div>
+                    <span>Usuario activo</span>
+                    <strong>
+                        {% if baja.trabajador.usuario %}
+                            {% if baja.trabajador.usuario.is_active %}
+                                Sí
+                            {% else %}
+                                No
+                            {% endif %}
+                        {% else %}
+                            Sin usuario
+                        {% endif %}
+                    </strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-clipboard-x"></i>
+                <h3>Datos de baja</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Tipo de baja</span>
+                    <strong>{{ baja.get_tipo_baja_display }}</strong>
+                </div>
+
+                <div>
+                    <span>Fecha de baja</span>
+                    <strong>{{ baja.fecha_baja|date:"d/m/Y" }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Motivo</span>
+                    <strong>{{ baja.motivo }}</strong>
+                </div>
+
+                <div class="full">
+                    <span>Observaciones</span>
+                    <strong>{{ baja.observaciones|default:"Sin observaciones." }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-detail-card">
+            <div class="rh-detail-title">
+                <i class="bi bi-person-check"></i>
+                <h3>Registro y confirmación</h3>
+            </div>
+
+            <div class="rh-detail-list">
+                <div>
+                    <span>Registrado por</span>
+                    <strong>
+                        {% if baja.registrado_por %}
+                            {{ baja.registrado_por.get_full_name|default:baja.registrado_por.username }}
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </strong>
+                </div>
+
+                <div>
+                    <span>Fecha registro</span>
+                    <strong>{{ baja.creado_en|date:"d/m/Y H:i" }}</strong>
+                </div>
+
+                <div>
+                    <span>Confirmado por</span>
+                    <strong>
+                        {% if baja.confirmado_por %}
+                            {{ baja.confirmado_por.get_full_name|default:baja.confirmado_por.username }}
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </strong>
+                </div>
+
+                <div>
+                    <span>Fecha confirmación</span>
+                    <strong>{{ baja.fecha_confirmacion|date:"d/m/Y H:i"|default:"N/A" }}</strong>
+                </div>
+
+                <div>
+                    <span>Cancelado por</span>
+                    <strong>
+                        {% if baja.cancelado_por %}
+                            {{ baja.cancelado_por.get_full_name|default:baja.cancelado_por.username }}
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </strong>
+                </div>
+
+                <div>
+                    <span>Fecha cancelación</span>
+                    <strong>{{ baja.fecha_cancelacion|date:"d/m/Y H:i"|default:"N/A" }}</strong>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    {% if baja.estado == 'REGISTRADA' %}
+
+    <div class="rh-card mt-3">
+        <div class="rh-detail-title">
+            <i class="bi bi-box-seam"></i>
+            <h3>Validación de resguardos</h3>
+        </div>
+
+        {% if total_resguardos_pendientes > 0 %}
+            <div class="alert alert-danger">
+                <strong>No se puede confirmar la baja.</strong>
+                El trabajador tiene {{ total_resguardos_pendientes }} resguardo(s) activo(s) pendiente(s) de devolución.
+            </div>
+
+            <div class="rh-table-wrap mt-3">
+                <table class="rh-table">
+                    <thead>
+                        <tr>
+                            <th>Resguardo</th>
+                            <th>Fecha entrega</th>
+                            <th>Estado</th>
+                            <th>Artículos</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for resguardo in resguardos_pendientes %}
+                        <tr>
+                            <td>
+                                <strong>#{{ resguardo.id }}</strong>
+                            </td>
+                            <td>{{ resguardo.fecha_entrega|date:"d/m/Y" }}</td>
+                            <td>{{ resguardo.get_estado_display }}</td>
+                            <td>
+                                {% for detalle in resguardo.detalles.all %}
+                                    <span class="rh-badge muted">{{ detalle.nombre_articulo }}</span>
+                                {% empty %}
+                                    <span class="text-muted">Sin artículos</span>
+                                {% endfor %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        {% else %}
+            <div class="alert alert-success">
+                <strong>Validación correcta.</strong>
+                El trabajador no tiene resguardos activos pendientes de devolución.
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="rh-card mt-3">
+        <div class="rh-detail-title">
+            <i class="bi bi-check-circle"></i>
+            <h3>Acciones de baja</h3>
+        </div>
+
+        <p class="rh-observations">
+            Al confirmar la baja, el trabajador será desactivado, su estado laboral cambiará a BAJA y su usuario del sistema será desactivado.
+        </p>
+
+        <div class="d-flex gap-2 flex-wrap">
+
+            <form method="post"
+                  action="{% url 'recursos_humanos:baja_confirmar' baja.id %}"
+                  data-loader="true"
+                  data-loader-title="Confirmando baja..."
+                  data-loader-text="Desactivando trabajador y usuario.">
+
+                {% csrf_token %}
+
+                <button type="submit"
+                        class="rh-btn-primary"
+                        {% if total_resguardos_pendientes > 0 %}disabled{% endif %}>
+                    <i class="bi bi-check-circle"></i>
+                    Confirmar baja
+                </button>
+            </form>
+
+            <form method="post"
+                  action="{% url 'recursos_humanos:baja_cancelar' baja.id %}"
+                  data-loader="true"
+                  data-loader-title="Cancelando baja..."
+                  data-loader-text="Actualizando estado de baja.">
+
+                {% csrf_token %}
+
+                <button type="submit" class="rh-btn-light">
+                    <i class="bi bi-x-circle"></i>
+                    Cancelar baja
+                </button>
+            </form>
+
+        </div>
+    </div>
+
+    {% endif %}
+
+</section>
+
+{% endblock %}

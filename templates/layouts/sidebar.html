@@ -301,6 +301,17 @@
                     <span>Incapacidades</span>
                 </a>
 
+                <a href="{% url 'recursos_humanos:bajas' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="rh-bajas"
+                data-tab-title="RH - Bajas laborales"
+                data-tab-icon="bi-person-x"
+                data-tab-url="{% url 'recursos_humanos:bajas' %}?embed=1">
+                    <i class="bi bi-person-x"></i>
+                    <span>Bajas laborales</span>
+                </a>
+
                 <a href="{% url 'recursos_humanos:asistencias_configuracion' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
