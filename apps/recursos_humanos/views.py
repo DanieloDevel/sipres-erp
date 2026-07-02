@@ -16,7 +16,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from apps.direccion.models import Empresa
-from apps.sistema.decorators import permiso_modulo_required
+from apps.sistema.decorators import permiso_modulo_required, permiso_cualquier_modulo_required
 
 from .forms import (
     ConstanciaLaboralFirmadaForm,
@@ -37,6 +37,12 @@ from .forms import (
     TrabajadorForm,
     BajaTrabajadorForm,
     DocumentoExpedienteTipoForm,
+    ActaAdministrativaFirmadaForm, 
+    ActaAdministrativaForm,
+    MemorandumForm,
+    MemorandumFirmadoForm,
+    CartaRecomendacionForm,
+    CartaRecomendacionFirmadaForm,
 )
 from .models import (
     Area,
@@ -54,6 +60,9 @@ from .models import (
     SolicitudVacaciones,
     Trabajador,
     BajaTrabajador,
+    ActaAdministrativa,
+    Memorandum,
+    CartaRecomendacion,
 )
 from .services.constancias_service import generar_constancia_docx
 from .services.contratos_service import generar_contrato_docx
@@ -83,6 +92,9 @@ from .services.vacaciones_service import obtener_resumen_vacaciones_trabajador
 from django.db.models import Case, When, Value, IntegerField
 
 from .services.contratos_flujo_service import preparar_contrato_flujo
+from .services.actas_service import generar_acta_administrativa_docx
+from .services.memorandums_service import generar_memorandum_docx
+from .services.cartas_recomendacion_service import generar_carta_recomendacion_docx
 
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {
@@ -526,6 +538,7 @@ def expediente_detail(request, trabajador_id):
     resguardos = trabajador.resguardos.prefetch_related('detalles').all()
     constancias = trabajador.constancias_laborales.select_related('plantilla').all()
     incapacidades = trabajador.incapacidades.all()
+    actas_administrativas = trabajador.actas_administrativas.all()
 
     documentos_requeridos = [
         {
@@ -580,6 +593,7 @@ def expediente_detail(request, trabajador_id):
         'resguardos': resguardos,
         'constancias': constancias,
         'incapacidades': incapacidades,
+        'actas_administrativas': actas_administrativas,
     })
 
 
@@ -1303,6 +1317,465 @@ def imss_infonavit_index(request):
     )
 
 @login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def memorandums_index(request):
+    memorandums = Memorandum.objects.select_related(
+        'empresa',
+        'area',
+        'trabajador',
+        'trabajador__puesto',
+        'plantilla',
+        'registrado_por',
+    ).all()
+
+    return render(request, 'recursos_humanos/memorandums/index.html', {
+        'memorandums': memorandums,
+    })
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def memorandum_create(request):
+    if request.method == 'POST':
+        form = MemorandumForm(request.POST)
+
+        if form.is_valid():
+            memorandum = form.save(commit=False)
+            memorandum.registrado_por = request.user
+            memorandum.estado = Memorandum.EstadoMemorandum.BORRADOR
+            memorandum.save()
+
+            messages.success(request, 'Memorándum registrado correctamente.')
+            return redirect(f'/recursos-humanos/memorandums/{memorandum.id}/?embed=1')
+    else:
+        form = MemorandumForm()
+
+    return render(request, 'recursos_humanos/memorandums/form.html', {
+        'form': form,
+        'titulo': 'Nuevo memorándum',
+        'modo': 'crear',
+    })
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def memorandum_update(request, pk):
+    memorandum = get_object_or_404(
+        Memorandum.objects.select_related(
+            'empresa',
+            'area',
+            'trabajador',
+        ),
+        pk=pk
+    )
+
+    if memorandum.estado == Memorandum.EstadoMemorandum.FIRMADO:
+        messages.error(request, 'No se puede editar un memorándum firmado.')
+        return redirect(f'/recursos-humanos/memorandums/{memorandum.id}/?embed=1')
+
+    if request.method == 'POST':
+        form = MemorandumForm(request.POST, instance=memorandum)
+
+        if form.is_valid():
+            memorandum = form.save(commit=False)
+
+            if memorandum.documento_generado:
+                memorandum.estado = Memorandum.EstadoMemorandum.BORRADOR
+                memorandum.documento_generado = None
+
+            memorandum.save()
+
+            messages.success(request, 'Memorándum actualizado correctamente.')
+            return redirect(f'/recursos-humanos/memorandums/{memorandum.id}/?embed=1')
+    else:
+        form = MemorandumForm(instance=memorandum)
+
+    return render(request, 'recursos_humanos/memorandums/form.html', {
+        'form': form,
+        'memorandum': memorandum,
+        'titulo': 'Editar memorándum',
+        'modo': 'editar',
+    })
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def memorandum_detail(request, pk):
+    memorandum = get_object_or_404(
+        Memorandum.objects.select_related(
+            'empresa',
+            'area',
+            'trabajador',
+            'trabajador__puesto',
+            'plantilla',
+            'registrado_por',
+        ),
+        pk=pk
+    )
+
+    return render(request, 'recursos_humanos/memorandums/detail.html', {
+        'memorandum': memorandum,
+    })
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def memorandum_generar_documento(request, pk):
+    memorandum = get_object_or_404(
+        Memorandum.objects.select_related(
+            'empresa',
+            'area',
+            'trabajador',
+            'plantilla',
+        ),
+        pk=pk
+    )
+
+    if request.method == 'POST':
+        try:
+            generar_memorandum_docx(memorandum)
+            messages.success(request, 'Memorándum generado correctamente.')
+
+        except Exception as error:
+            messages.error(request, f'No se pudo generar el memorándum: {error}')
+
+    return redirect(f'/recursos-humanos/memorandums/{memorandum.id}/?embed=1')
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def memorandum_download_generado(request, pk):
+    memorandum = get_object_or_404(Memorandum, pk=pk)
+
+    if not memorandum.documento_generado:
+        raise Http404('El memorándum no tiene documento generado.')
+
+    return FileResponse(
+        memorandum.documento_generado.open('rb'),
+        as_attachment=True,
+        filename=memorandum.documento_generado.name.split('/')[-1]
+    )
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def memorandum_download_firmado(request, pk):
+    memorandum = get_object_or_404(Memorandum, pk=pk)
+
+    if not memorandum.documento_firmado:
+        raise Http404('El memorándum no tiene documento firmado.')
+
+    return FileResponse(
+        memorandum.documento_firmado.open('rb'),
+        as_attachment=True,
+        filename=memorandum.documento_firmado.name.split('/')[-1]
+    )
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def memorandum_subir_firmado(request, pk):
+    memorandum = get_object_or_404(
+        Memorandum.objects.select_related(
+            'empresa',
+            'area',
+            'trabajador',
+        ),
+        pk=pk
+    )
+
+    if request.method == 'POST':
+        form = MemorandumFirmadoForm(
+            request.POST,
+            request.FILES,
+            instance=memorandum
+        )
+
+        if form.is_valid():
+            memorandum = form.save(commit=False)
+            memorandum.estado = Memorandum.EstadoMemorandum.FIRMADO
+            memorandum.save()
+
+            messages.success(request, 'Memorándum firmado guardado correctamente.')
+            return redirect(f'/recursos-humanos/memorandums/{memorandum.id}/?embed=1')
+    else:
+        form = MemorandumFirmadoForm(instance=memorandum)
+
+    return render(request, 'recursos_humanos/memorandums/subir_firmado.html', {
+        'form': form,
+        'memorandum': memorandum,
+        'titulo': 'Subir memorándum firmado',
+    })
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def memorandum_cancelar(request, pk):
+    memorandum = get_object_or_404(Memorandum, pk=pk)
+
+    if request.method == 'POST':
+        memorandum.estado = Memorandum.EstadoMemorandum.CANCELADO
+        memorandum.save(update_fields=['estado', 'actualizado_en'])
+
+        messages.success(request, 'Memorándum cancelado correctamente.')
+
+    return redirect(f'/recursos-humanos/memorandums/{memorandum.id}/?embed=1')
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def cartas_recomendacion_index(request):
+    cartas = CartaRecomendacion.objects.select_related(
+        'empresa',
+        'trabajador',
+        'trabajador__puesto',
+        'plantilla',
+        'registrado_por',
+    ).all()
+
+    return render(request, 'recursos_humanos/cartas_recomendacion/index.html', {
+        'cartas': cartas,
+    })
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def carta_recomendacion_create(request):
+    if request.method == 'POST':
+        form = CartaRecomendacionForm(request.POST)
+
+        if form.is_valid():
+            carta = form.save(commit=False)
+            carta.registrado_por = request.user
+            carta.estado = CartaRecomendacion.EstadoCarta.BORRADOR
+            carta.save()
+
+            messages.success(request, 'Carta de recomendación registrada correctamente.')
+            return redirect(f'/recursos-humanos/cartas-recomendacion/{carta.id}/?embed=1')
+    else:
+        form = CartaRecomendacionForm()
+
+    return render(request, 'recursos_humanos/cartas_recomendacion/form.html', {
+        'form': form,
+        'titulo': 'Nueva carta de recomendación',
+        'modo': 'crear',
+    })
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def carta_recomendacion_update(request, pk):
+    carta = get_object_or_404(
+        CartaRecomendacion.objects.select_related(
+            'empresa',
+            'trabajador',
+        ),
+        pk=pk
+    )
+
+    if carta.estado == CartaRecomendacion.EstadoCarta.FIRMADA:
+        messages.error(request, 'No se puede editar una carta firmada.')
+        return redirect(f'/recursos-humanos/cartas-recomendacion/{carta.id}/?embed=1')
+
+    if request.method == 'POST':
+        form = CartaRecomendacionForm(request.POST, instance=carta)
+
+        if form.is_valid():
+            carta = form.save(commit=False)
+
+            if carta.documento_generado:
+                carta.estado = CartaRecomendacion.EstadoCarta.BORRADOR
+                carta.documento_generado = None
+
+            carta.save()
+
+            messages.success(request, 'Carta de recomendación actualizada correctamente.')
+            return redirect(f'/recursos-humanos/cartas-recomendacion/{carta.id}/?embed=1')
+    else:
+        form = CartaRecomendacionForm(instance=carta)
+
+    return render(request, 'recursos_humanos/cartas_recomendacion/form.html', {
+        'form': form,
+        'carta': carta,
+        'titulo': 'Editar carta de recomendación',
+        'modo': 'editar',
+    })
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def carta_recomendacion_detail(request, pk):
+    carta = get_object_or_404(
+        CartaRecomendacion.objects.select_related(
+            'empresa',
+            'trabajador',
+            'trabajador__puesto',
+            'plantilla',
+            'registrado_por',
+        ),
+        pk=pk
+    )
+
+    return render(request, 'recursos_humanos/cartas_recomendacion/detail.html', {
+        'carta': carta,
+    })
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def carta_recomendacion_generar_documento(request, pk):
+    carta = get_object_or_404(
+        CartaRecomendacion.objects.select_related(
+            'empresa',
+            'trabajador',
+            'plantilla',
+        ),
+        pk=pk
+    )
+
+    if request.method == 'POST':
+        try:
+            generar_carta_recomendacion_docx(carta)
+            messages.success(request, 'Carta de recomendación generada correctamente.')
+
+        except Exception as error:
+            messages.error(request, f'No se pudo generar la carta de recomendación: {error}')
+
+    return redirect(f'/recursos-humanos/cartas-recomendacion/{carta.id}/?embed=1')
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def carta_recomendacion_download_generada(request, pk):
+    carta = get_object_or_404(CartaRecomendacion, pk=pk)
+
+    if not carta.documento_generado:
+        raise Http404('La carta de recomendación no tiene documento generado.')
+
+    return FileResponse(
+        carta.documento_generado.open('rb'),
+        as_attachment=True,
+        filename=carta.documento_generado.name.split('/')[-1]
+    )
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def carta_recomendacion_download_firmada(request, pk):
+    carta = get_object_or_404(CartaRecomendacion, pk=pk)
+
+    if not carta.documento_firmado:
+        raise Http404('La carta de recomendación no tiene documento firmado.')
+
+    return FileResponse(
+        carta.documento_firmado.open('rb'),
+        as_attachment=True,
+        filename=carta.documento_firmado.name.split('/')[-1]
+    )
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def carta_recomendacion_subir_firmada(request, pk):
+    carta = get_object_or_404(
+        CartaRecomendacion.objects.select_related(
+            'empresa',
+            'trabajador',
+        ),
+        pk=pk
+    )
+
+    if request.method == 'POST':
+        form = CartaRecomendacionFirmadaForm(
+            request.POST,
+            request.FILES,
+            instance=carta
+        )
+
+        if form.is_valid():
+            carta = form.save(commit=False)
+            carta.estado = CartaRecomendacion.EstadoCarta.FIRMADA
+            carta.save()
+
+            messages.success(request, 'Carta firmada guardada correctamente.')
+            return redirect(f'/recursos-humanos/cartas-recomendacion/{carta.id}/?embed=1')
+    else:
+        form = CartaRecomendacionFirmadaForm(instance=carta)
+
+    return render(request, 'recursos_humanos/cartas_recomendacion/subir_firmada.html', {
+        'form': form,
+        'carta': carta,
+        'titulo': 'Subir carta firmada',
+    })
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def carta_recomendacion_cancelar(request, pk):
+    carta = get_object_or_404(CartaRecomendacion, pk=pk)
+
+    if request.method == 'POST':
+        carta.estado = CartaRecomendacion.EstadoCarta.CANCELADA
+        carta.save(update_fields=['estado', 'actualizado_en'])
+
+        messages.success(request, 'Carta de recomendación cancelada correctamente.')
+
+    return redirect(f'/recursos-humanos/cartas-recomendacion/{carta.id}/?embed=1')
+
+@login_required
 @permiso_modulo_required('RRHH', 'ver')
 def bajas_index(request):
     busqueda = request.GET.get('q', '').strip()
@@ -1459,7 +1932,210 @@ def baja_documento_download(request, pk):
         as_attachment=True,
         filename=baja.documento_baja.name.split('/')[-1]
     )
-    
+   
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def actas_index(request):
+    actas = ActaAdministrativa.objects.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+        'trabajador__puesto',
+        'plantilla',
+        'registrado_por',
+    ).all()
+
+    return render(request, 'recursos_humanos/actas/index.html', {
+        'actas': actas,
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'crear')
+def acta_create(request):
+    if request.method == 'POST':
+        form = ActaAdministrativaForm(request.POST)
+
+        if form.is_valid():
+            acta = form.save(commit=False)
+            acta.registrado_por = request.user
+            acta.estado = ActaAdministrativa.EstadoActa.BORRADOR
+            acta.save()
+
+            messages.success(request, 'Acta administrativa registrada correctamente.')
+            return redirect(f'/recursos-humanos/actas/{acta.id}/?embed=1')
+    else:
+        form = ActaAdministrativaForm()
+
+    return render(request, 'recursos_humanos/actas/form.html', {
+        'form': form,
+        'titulo': 'Nueva acta administrativa',
+        'modo': 'crear',
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'editar')
+def acta_update(request, pk):
+    acta = get_object_or_404(
+        ActaAdministrativa.objects.select_related('trabajador'),
+        pk=pk
+    )
+
+    if acta.estado == ActaAdministrativa.EstadoActa.FIRMADA:
+        messages.error(request, 'No se puede editar un acta administrativa firmada.')
+        return redirect(f'/recursos-humanos/actas/{acta.id}/?embed=1')
+
+    if request.method == 'POST':
+        form = ActaAdministrativaForm(request.POST, instance=acta)
+
+        if form.is_valid():
+            acta = form.save(commit=False)
+
+            if acta.documento_generado:
+                acta.estado = ActaAdministrativa.EstadoActa.BORRADOR
+                acta.documento_generado = None
+
+            acta.save()
+
+            messages.success(request, 'Acta administrativa actualizada correctamente.')
+            return redirect(f'/recursos-humanos/actas/{acta.id}/?embed=1')
+    else:
+        form = ActaAdministrativaForm(instance=acta)
+
+    return render(request, 'recursos_humanos/actas/form.html', {
+        'form': form,
+        'acta': acta,
+        'titulo': 'Editar acta administrativa',
+        'modo': 'editar',
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def acta_detail(request, pk):
+    acta = get_object_or_404(
+        ActaAdministrativa.objects.select_related(
+            'trabajador',
+            'trabajador__empresa',
+            'trabajador__area',
+            'trabajador__puesto',
+            'plantilla',
+            'registrado_por',
+        ),
+        pk=pk
+    )
+
+    return render(request, 'recursos_humanos/actas/detail.html', {
+        'acta': acta,
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'editar')
+def acta_generar_documento(request, pk):
+    acta = get_object_or_404(
+        ActaAdministrativa.objects.select_related(
+            'trabajador',
+            'trabajador__empresa',
+            'trabajador__area',
+            'trabajador__puesto',
+            'plantilla',
+        ),
+        pk=pk
+    )
+
+    if request.method == 'POST':
+        try:
+            generar_acta_administrativa_docx(acta)
+            messages.success(request, 'Acta administrativa generada correctamente.')
+
+        except Exception as error:
+            messages.error(request, f'No se pudo generar el acta administrativa: {error}')
+
+    return redirect(f'/recursos-humanos/actas/{acta.id}/?embed=1')
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def acta_download_generada(request, pk):
+    acta = get_object_or_404(ActaAdministrativa, pk=pk)
+
+    if not acta.documento_generado:
+        raise Http404('El acta administrativa no tiene documento generado.')
+
+    return FileResponse(
+        acta.documento_generado.open('rb'),
+        as_attachment=True,
+        filename=acta.documento_generado.name.split('/')[-1]
+    )
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'ver')
+def acta_download_firmada(request, pk):
+    acta = get_object_or_404(ActaAdministrativa, pk=pk)
+
+    if not acta.documento_firmado:
+        raise Http404('El acta administrativa no tiene documento firmado.')
+
+    return FileResponse(
+        acta.documento_firmado.open('rb'),
+        as_attachment=True,
+        filename=acta.documento_firmado.name.split('/')[-1]
+    )
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'editar')
+def acta_subir_firmada(request, pk):
+    acta = get_object_or_404(
+        ActaAdministrativa.objects.select_related(
+            'trabajador',
+            'trabajador__area',
+            'trabajador__puesto',
+            'plantilla',
+        ),
+        pk=pk
+    )
+
+    if request.method == 'POST':
+        form = ActaAdministrativaFirmadaForm(
+            request.POST,
+            request.FILES,
+            instance=acta
+        )
+
+        if form.is_valid():
+            acta = form.save(commit=False)
+            acta.estado = ActaAdministrativa.EstadoActa.FIRMADA
+            acta.save()
+
+            messages.success(request, 'Acta administrativa firmada guardada correctamente.')
+            return redirect(f'/recursos-humanos/actas/{acta.id}/?embed=1')
+    else:
+        form = ActaAdministrativaFirmadaForm(instance=acta)
+
+    return render(request, 'recursos_humanos/actas/subir_firmada.html', {
+        'form': form,
+        'acta': acta,
+        'titulo': 'Subir acta firmada',
+    })
+
+
+@login_required
+@permiso_modulo_required('RRHH', 'editar')
+def acta_cancelar(request, pk):
+    acta = get_object_or_404(ActaAdministrativa, pk=pk)
+
+    if request.method == 'POST':
+        acta.estado = ActaAdministrativa.EstadoActa.CANCELADA
+        acta.save(update_fields=['estado', 'actualizado_en'])
+
+        messages.success(request, 'Acta administrativa cancelada correctamente.')
+
+    return redirect(f'/recursos-humanos/actas/{acta.id}/?embed=1')
+ 
 @login_required
 def finiquitos_index(request):
     return render_rh_page(

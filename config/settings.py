@@ -31,6 +31,7 @@ ALLOWED_HOSTS = [
     'localhost',
     '127.0.0.1',
     '192.168.1.85',  # IP local de desarrollo
+    '10.91.33.81'
 ]
 
 X_FRAME_OPTIONS = 'SAMEORIGIN'

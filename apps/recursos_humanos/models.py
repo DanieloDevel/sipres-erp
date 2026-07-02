@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.conf import settings
 from apps.direccion.models import Empresa
-
+from datetime import time 
 
 
 class Area(models.Model):
@@ -275,6 +275,9 @@ class PlantillaDocumento(models.Model):
         FINIQUITO = 'FINIQUITO', 'Finiquito'
         CARTA_VACACIONES = 'CARTA_VACACIONES', 'Carta de vacaciones'
         CONSTANCIA_LABORAL = 'CONSTANCIA_LABORAL', 'Constancia laboral'
+        ACTA_ADMINISTRATIVA = 'ACTA_ADMINISTRATIVA', 'Acta administrativa'
+        MEMORANDUM = 'MEMORANDUM', 'Memorándum'
+        CARTA_RECOMENDACION = 'CARTA_RECOMENDACION', 'Carta de recomendación'
         OTRO = 'OTRO', 'Otro'
 
     nombre = models.CharField(max_length=160)
@@ -449,6 +452,671 @@ class ContratoTrabajador(models.Model):
 
     def __str__(self):
         return f'{self.get_tipo_contrato_display()} - {self.trabajador.nombre_completo}'
+
+class ActaAdministrativa(models.Model):
+
+    class TipoActa(models.TextChoices):
+        FALTA_LABORAL = 'FALTA_LABORAL', 'Falta laboral'
+        RETARDO = 'RETARDO', 'Retardo'
+        ABANDONO_PUESTO = 'ABANDONO_PUESTO', 'Abandono de puesto'
+        INCUMPLIMIENTO_ACTIVIDADES = 'INCUMPLIMIENTO_ACTIVIDADES', 'Incumplimiento de actividades'
+        CONDUCTA_INAPROPIADA = 'CONDUCTA_INAPROPIADA', 'Conducta inapropiada'
+        DANO_EQUIPO = 'DANO_EQUIPO', 'Daño o mal uso de equipo'
+        OTRO = 'OTRO', 'Otro'
+
+    class EstadoActa(models.TextChoices):
+        BORRADOR = 'BORRADOR', 'Borrador'
+        GENERADA = 'GENERADA', 'Generada'
+        FIRMADA = 'FIRMADA', 'Firmada'
+        CANCELADA = 'CANCELADA', 'Cancelada'
+
+    trabajador = models.ForeignKey(
+        Trabajador,
+        on_delete=models.PROTECT,
+        related_name='actas_administrativas'
+    )
+
+    plantilla = models.ForeignKey(
+        PlantillaDocumento,
+        on_delete=models.PROTECT,
+        related_name='actas_administrativas_generadas',
+        blank=True,
+        null=True
+    )
+
+    tipo_acta = models.CharField(
+        max_length=40,
+        choices=TipoActa.choices,
+        default=TipoActa.FALTA_LABORAL,
+        verbose_name='Tipo de acta'
+    )
+
+    fecha_acta = models.DateField(
+        default=timezone.now,
+        verbose_name='Fecha del acta'
+    )
+
+    hora_acta = models.TimeField(
+        default=time(10, 0),
+        verbose_name='Hora del acta'
+    )
+
+    fecha_hechos = models.DateField(
+        verbose_name='Fecha de los hechos'
+    )
+
+    descripcion_hechos = models.TextField(
+        verbose_name='Descripción de los hechos'
+    )
+
+    testigo_1 = models.CharField(
+        max_length=180,
+        verbose_name='Testigo 1',
+        blank=True,
+        null=True
+    )
+
+    testigo_2 = models.CharField(
+        max_length=180,
+        verbose_name='Testigo 2',
+        blank=True,
+        null=True
+    )
+
+    representante_nombre = models.CharField(
+        max_length=180,
+        default='JAIME ANTONIO SÁNCHEZ ANDRADE',
+        verbose_name='Representante'
+    )
+
+    representante_cargo = models.CharField(
+        max_length=120,
+        default='DIRECTOR DE LA EMPRESA',
+        verbose_name='Cargo del representante'
+    )
+
+    empresa_nombre = models.CharField(
+        max_length=220,
+        blank=True,
+        null=True,
+        verbose_name='Empresa'
+    )
+
+    empresa_domicilio = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name='Domicilio de la empresa'
+    )
+
+    lugar_cierre = models.CharField(
+        max_length=120,
+        default='XALAPA, VER.',
+        verbose_name='Lugar de cierre'
+    )
+
+    documento_generado = models.FileField(
+        upload_to='recursos_humanos/actas/generadas/',
+        blank=True,
+        null=True
+    )
+
+    documento_firmado = models.FileField(
+        upload_to='recursos_humanos/actas/firmadas/',
+        blank=True,
+        null=True
+    )
+
+    fecha_firma = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name='Fecha de firma'
+    )
+
+    observaciones_internas = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name='Observaciones internas'
+    )
+
+    estado = models.CharField(
+        max_length=30,
+        choices=EstadoActa.choices,
+        default=EstadoActa.BORRADOR
+    )
+
+    activo = models.BooleanField(default=True)
+
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='actas_administrativas_registradas'
+    )
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Acta administrativa'
+        verbose_name_plural = 'Actas administrativas'
+        ordering = ['-fecha_acta', '-id']
+        indexes = [
+            models.Index(fields=['fecha_acta']),
+            models.Index(fields=['fecha_hechos']),
+            models.Index(fields=['tipo_acta']),
+            models.Index(fields=['estado']),
+            models.Index(fields=['activo']),
+        ]
+
+    def __str__(self):
+        return f'{self.get_tipo_acta_display()} - {self.trabajador.nombre_completo}'
+
+    @property
+    def fecha_acta_texto(self):
+        return self.fecha_acta.strftime('%d/%m/%Y') if self.fecha_acta else ''
+
+    @property
+    def fecha_hechos_texto(self):
+        return self.fecha_hechos.strftime('%d/%m/%Y') if self.fecha_hechos else ''
+
+    @property
+    def hora_acta_texto(self):
+        if self.hora_acta:
+            return self.hora_acta.strftime('%I:%M %p')
+        return ''
+
+    def clean(self):
+        errores = {}
+
+        if self.fecha_hechos and self.fecha_acta:
+            if self.fecha_hechos > self.fecha_acta:
+                errores['fecha_hechos'] = 'La fecha de los hechos no puede ser posterior a la fecha del acta.'
+
+        if not self.descripcion_hechos:
+            errores['descripcion_hechos'] = 'Debes capturar la descripción de los hechos.'
+
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        if self.trabajador_id and self.trabajador:
+            empresa = self.trabajador.empresa
+
+            if empresa:
+                self.empresa_nombre = (
+                    getattr(empresa, 'razon_social', None)
+                    or getattr(empresa, 'nombre_comercial', None)
+                    or str(empresa)
+                )
+
+                self.empresa_domicilio = (
+                    getattr(empresa, 'domicilio_fiscal', None)
+                    or ''
+                )
+
+                self.lugar_cierre = (
+                    getattr(empresa, 'lugar_firma', None)
+                    or self.lugar_cierre
+                    or 'XALAPA, VER.'
+                )
+
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+class Memorandum(models.Model):
+
+    class DestinatarioTipo(models.TextChoices):
+        TODO_PERSONAL = 'TODO_PERSONAL', 'Todo el personal'
+        EMPRESA = 'EMPRESA', 'Empresa'
+        AREA = 'AREA', 'Área'
+        TRABAJADOR = 'TRABAJADOR', 'Trabajador específico'
+
+    class EstadoMemorandum(models.TextChoices):
+        BORRADOR = 'BORRADOR', 'Borrador'
+        GENERADO = 'GENERADO', 'Generado'
+        FIRMADO = 'FIRMADO', 'Firmado'
+        CANCELADO = 'CANCELADO', 'Cancelado'
+
+    empresa = models.ForeignKey(
+        'direccion.Empresa',
+        on_delete=models.PROTECT,
+        related_name='memorandums',
+        blank=True,
+        null=True,
+        verbose_name='Empresa'
+    )
+
+    area = models.ForeignKey(
+        Area,
+        on_delete=models.PROTECT,
+        related_name='memorandums',
+        blank=True,
+        null=True,
+        verbose_name='Área'
+    )
+
+    trabajador = models.ForeignKey(
+        Trabajador,
+        on_delete=models.PROTECT,
+        related_name='memorandums',
+        blank=True,
+        null=True,
+        verbose_name='Trabajador'
+    )
+
+    tipo_destinatario = models.CharField(
+        max_length=30,
+        choices=DestinatarioTipo.choices,
+        default=DestinatarioTipo.TODO_PERSONAL,
+        verbose_name='Dirigido a'
+    )
+
+    fecha_emision = models.DateField(
+        default=timezone.now,
+        verbose_name='Fecha de emisión'
+    )
+
+    asunto = models.CharField(
+        max_length=220,
+        verbose_name='Asunto'
+    )
+
+    contenido = models.TextField(
+        verbose_name='Contenido del memorándum'
+    )
+
+    fecha_relacionada = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name='Fecha relacionada'
+    )
+    
+    fecha_fin_periodo = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name='Fecha fin del periodo'
+    )
+
+    fecha_reincorporacion = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name='Fecha de reincorporación'
+    )
+
+    representante_nombre = models.CharField(
+        max_length=180,
+        default='JAIME ANTONIO SÁNCHEZ ANDRADE',
+        verbose_name='Representante'
+    )
+
+    representante_cargo = models.CharField(
+        max_length=120,
+        default='DIRECCIÓN GENERAL',
+        verbose_name='Cargo del representante'
+    )
+
+    empresa_nombre = models.CharField(
+        max_length=220,
+        blank=True,
+        null=True,
+        verbose_name='Nombre de empresa'
+    )
+
+    empresa_domicilio = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name='Domicilio de empresa'
+    )
+
+    empresa_correo = models.CharField(
+        max_length=160,
+        blank=True,
+        null=True,
+        verbose_name='Correo de empresa'
+    )
+
+    empresa_telefono = models.CharField(
+        max_length=80,
+        blank=True,
+        null=True,
+        verbose_name='Teléfono de empresa'
+    )
+
+    empresa_web = models.CharField(
+        max_length=160,
+        blank=True,
+        null=True,
+        verbose_name='Sitio web'
+    )
+
+    lugar_firma = models.CharField(
+        max_length=160,
+        blank=True,
+        null=True,
+        verbose_name='Lugar de firma'
+    )
+
+    plantilla = models.ForeignKey(
+        PlantillaDocumento,
+        on_delete=models.PROTECT,
+        related_name='memorandums_generados',
+        blank=True,
+        null=True
+    )
+
+    documento_generado = models.FileField(
+        upload_to='recursos_humanos/memorandums/generados/',
+        blank=True,
+        null=True
+    )
+
+    documento_firmado = models.FileField(
+        upload_to='recursos_humanos/memorandums/firmados/',
+        blank=True,
+        null=True
+    )
+
+    fecha_firma = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name='Fecha de firma'
+    )
+
+    estado = models.CharField(
+        max_length=30,
+        choices=EstadoMemorandum.choices,
+        default=EstadoMemorandum.BORRADOR
+    )
+
+    observaciones = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name='Observaciones internas'
+    )
+
+    activo = models.BooleanField(default=True)
+
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='memorandums_registrados'
+    )
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Memorándum'
+        verbose_name_plural = 'Memorándums'
+        ordering = ['-fecha_emision', '-id']
+
+    def __str__(self):
+        return f'{self.asunto} - {self.fecha_emision}'
+
+    @property
+    def destinatario_texto(self):
+        if self.tipo_destinatario == self.DestinatarioTipo.TODO_PERSONAL:
+            return 'A TODO EL PERSONAL DE LA EMPRESA'
+
+        if self.tipo_destinatario == self.DestinatarioTipo.EMPRESA and self.empresa:
+            return f'A TODO EL PERSONAL DE {self.empresa_nombre or self.empresa}'
+
+        if self.tipo_destinatario == self.DestinatarioTipo.AREA and self.area:
+            return f'AL ÁREA DE {self.area.nombre.upper()}'
+
+        if self.tipo_destinatario == self.DestinatarioTipo.TRABAJADOR and self.trabajador:
+            return self.trabajador.nombre_completo.upper()
+
+        return 'A TODO EL PERSONAL DE LA EMPRESA'
+
+    def save(self, *args, **kwargs):
+        empresa_base = self.empresa
+
+        if not empresa_base and self.trabajador_id and self.trabajador and self.trabajador.empresa:
+            empresa_base = self.trabajador.empresa
+
+        if empresa_base:
+            self.empresa_nombre = (
+                getattr(empresa_base, 'razon_social', None)
+                or getattr(empresa_base, 'nombre_comercial', None)
+                or str(empresa_base)
+            )
+
+            self.empresa_domicilio = (
+                getattr(empresa_base, 'domicilio_fiscal', None)
+                or ''
+            )
+
+            self.lugar_firma = (
+                getattr(empresa_base, 'lugar_firma', None)
+                or self.lugar_firma
+                or 'Xalapa, Ver.'
+            )
+
+            self.empresa_correo = getattr(empresa_base, 'correo', None) or self.empresa_correo or ''
+            self.empresa_telefono = getattr(empresa_base, 'telefono', None) or self.empresa_telefono or ''
+            self.empresa_web = getattr(empresa_base, 'sitio_web', None) or self.empresa_web or ''
+
+        self.full_clean()
+        super().save(*args, **kwargs)
+    
+class CartaRecomendacion(models.Model):
+
+    class TipoPersona(models.TextChoices):
+        TRABAJADOR = 'TRABAJADOR', 'Trabajador registrado'
+        EXTERNO = 'EXTERNO', 'Persona externa'
+
+    class EstadoCarta(models.TextChoices):
+        BORRADOR = 'BORRADOR', 'Borrador'
+        GENERADA = 'GENERADA', 'Generada'
+        FIRMADA = 'FIRMADA', 'Firmada'
+        CANCELADA = 'CANCELADA', 'Cancelada'
+
+    empresa = models.ForeignKey(
+        'direccion.Empresa',
+        on_delete=models.PROTECT,
+        related_name='cartas_recomendacion',
+        blank=True,
+        null=True,
+        verbose_name='Empresa'
+    )
+
+    trabajador = models.ForeignKey(
+        Trabajador,
+        on_delete=models.PROTECT,
+        related_name='cartas_recomendacion',
+        blank=True,
+        null=True,
+        verbose_name='Trabajador'
+    )
+
+    tipo_persona = models.CharField(
+        max_length=30,
+        choices=TipoPersona.choices,
+        default=TipoPersona.TRABAJADOR,
+        verbose_name='Tipo de persona'
+    )
+
+    persona_recomendada = models.CharField(
+        max_length=220,
+        verbose_name='Persona recomendada'
+    )
+
+    fecha_emision = models.DateField(
+        default=timezone.now,
+        verbose_name='Fecha de emisión'
+    )
+
+    destinatario = models.CharField(
+        max_length=180,
+        default='A QUIEN CORRESPONDA',
+        verbose_name='Destinatario'
+    )
+
+    asunto = models.CharField(
+        max_length=180,
+        default='Carta de recomendación',
+        verbose_name='Asunto'
+    )
+
+    anios_conocer = models.PositiveSmallIntegerField(
+        default=1,
+        verbose_name='Años de conocer a la persona'
+    )
+
+    descripcion_recomendacion = models.TextField(
+        verbose_name='Descripción de la recomendación'
+    )
+
+    representante_nombre = models.CharField(
+        max_length=180,
+        default='JAIME ANTONIO SÁNCHEZ ANDRADE',
+        verbose_name='Representante'
+    )
+
+    representante_cargo = models.CharField(
+        max_length=120,
+        default='DIRECTOR GENERAL',
+        verbose_name='Cargo del representante'
+    )
+
+    empresa_nombre = models.CharField(
+        max_length=220,
+        blank=True,
+        null=True,
+        verbose_name='Nombre de empresa'
+    )
+
+    empresa_domicilio = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name='Domicilio de empresa'
+    )
+
+    empresa_correo = models.CharField(
+        max_length=160,
+        blank=True,
+        null=True,
+        verbose_name='Correo de empresa'
+    )
+
+    empresa_telefono = models.CharField(
+        max_length=80,
+        blank=True,
+        null=True,
+        verbose_name='Teléfono de empresa'
+    )
+
+    empresa_web = models.CharField(
+        max_length=160,
+        blank=True,
+        null=True,
+        verbose_name='Sitio web'
+    )
+
+    lugar_firma = models.CharField(
+        max_length=160,
+        blank=True,
+        null=True,
+        verbose_name='Lugar de firma'
+    )
+
+    plantilla = models.ForeignKey(
+        PlantillaDocumento,
+        on_delete=models.PROTECT,
+        related_name='cartas_recomendacion_generadas',
+        blank=True,
+        null=True
+    )
+
+    documento_generado = models.FileField(
+        upload_to='recursos_humanos/cartas_recomendacion/generadas/',
+        blank=True,
+        null=True
+    )
+
+    documento_firmado = models.FileField(
+        upload_to='recursos_humanos/cartas_recomendacion/firmadas/',
+        blank=True,
+        null=True
+    )
+
+    fecha_firma = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name='Fecha de firma'
+    )
+
+    estado = models.CharField(
+        max_length=30,
+        choices=EstadoCarta.choices,
+        default=EstadoCarta.BORRADOR
+    )
+
+    observaciones = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name='Observaciones internas'
+    )
+
+    activo = models.BooleanField(default=True)
+
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='cartas_recomendacion_registradas'
+    )
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Carta de recomendación'
+        verbose_name_plural = 'Cartas de recomendación'
+        ordering = ['-fecha_emision', '-id']
+
+    def __str__(self):
+        return f'{self.persona_recomendada} - {self.fecha_emision}'
+
+    def save(self, *args, **kwargs):
+        if self.trabajador_id and self.trabajador:
+            if not self.persona_recomendada:
+                self.persona_recomendada = self.trabajador.nombre_completo
+
+            if not self.empresa and self.trabajador.empresa:
+                self.empresa = self.trabajador.empresa
+
+        empresa_base = self.empresa
+
+        if empresa_base:
+            self.empresa_nombre = (
+                getattr(empresa_base, 'razon_social', None)
+                or getattr(empresa_base, 'nombre_comercial', None)
+                or str(empresa_base)
+            )
+
+            self.empresa_domicilio = (
+                getattr(empresa_base, 'domicilio_fiscal', None)
+                or ''
+            )
+
+            self.lugar_firma = (
+                getattr(empresa_base, 'lugar_firma', None)
+                or self.lugar_firma
+                or 'Xalapa, Ver.'
+            )
+
+            self.empresa_correo = getattr(empresa_base, 'correo', None) or self.empresa_correo or ''
+            self.empresa_telefono = getattr(empresa_base, 'telefono', None) or self.empresa_telefono or ''
+            self.empresa_web = getattr(empresa_base, 'sitio_web', None) or self.empresa_web or ''
+
+        self.full_clean()
+        super().save(*args, **kwargs)
 
 class DocumentoTrabajador(models.Model):
 

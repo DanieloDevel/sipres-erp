@@ -1,0 +1,196 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-person"></i>
+                {{ titulo }}
+            </h2>
+            <p>Captura los datos de la carta. La plantilla Word se tomará automáticamente desde el módulo de Plantillas.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:cartas_recomendacion' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <form method="post" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-person-badge"></i>
+                <div>
+                    <h3>Persona recomendada</h3>
+                    <p>Selecciona si la carta será para un trabajador registrado o para una persona externa.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.tipo_persona.label }}</label>
+                    {{ form.tipo_persona }}
+                    {% for error in form.tipo_persona.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.empresa.label }}</label>
+                    {{ form.empresa }}
+                    <small class="text-muted d-block mt-1">
+                        Para trabajadores registrados, puede tomarse desde la empresa asignada al trabajador.
+                    </small>
+                    {% for error in form.empresa.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6" id="cartaTrabajadorBox">
+                    <label class="form-label fw-semibold">{{ form.trabajador.label }}</label>
+                    {{ form.trabajador }}
+                    {% for error in form.trabajador.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6" id="cartaPersonaExternaBox">
+                    <label class="form-label fw-semibold">{{ form.persona_recomendada.label }}</label>
+                    {{ form.persona_recomendada }}
+                    <small class="text-muted d-block mt-1">
+                        Escribe el nombre completo si no está registrado como trabajador.
+                    </small>
+                    {% for error in form.persona_recomendada.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <div class="alert alert-info mb-0">
+                        <strong>
+                            <i class="bi bi-info-circle"></i>
+                            Plantilla automática
+                        </strong>
+                        <p class="mb-0 mt-1">
+                            El sistema usará automáticamente la plantilla activa de tipo
+                            <strong>Carta de recomendación</strong> registrada en el módulo de Plantillas.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-calendar-event"></i>
+                <div>
+                    <h3>Datos de emisión</h3>
+                    <p>Indica fecha, asunto, destinatario y años de conocimiento.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.fecha_emision.label }}</label>
+                    {{ form.fecha_emision }}
+                    {% for error in form.fecha_emision.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.destinatario.label }}</label>
+                    {{ form.destinatario }}
+                    {% for error in form.destinatario.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.anios_conocer.label }}</label>
+                    {{ form.anios_conocer }}
+                    {% for error in form.anios_conocer.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.asunto.label }}</label>
+                    {{ form.asunto }}
+                    {% for error in form.asunto.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-card-text"></i>
+                <div>
+                    <h3>Recomendación</h3>
+                    <p>Describe de forma breve la recomendación que aparecerá en la carta.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.descripcion_recomendacion.label }}</label>
+                    {{ form.descripcion_recomendacion }}
+                    {% for error in form.descripcion_recomendacion.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.observaciones.label }}</label>
+                    {{ form.observaciones }}
+                    {% for error in form.observaciones.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'recursos_humanos:cartas_recomendacion' %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar carta
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/cartas_recomendacion_form.js' %}"></script>
+
+{% endblock %}

@@ -1,0 +1,149 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Actas administrativas | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-ruled"></i>
+                Actas administrativas
+            </h2>
+            <p>Registro, generación y archivo de actas administrativas del personal.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:acta_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Nueva acta
+        </a>
+    </div>
+
+    <div class="rh-card">
+
+        <div class="rh-toolbar">
+            <div class="rh-search">
+                <i class="bi bi-search"></i>
+                <input 
+                    type="text" 
+                    id="actasSearch" 
+                    placeholder="Buscar por trabajador, tipo, empresa o estado"
+                    autocomplete="off"
+                >
+            </div>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Trabajador</th>
+                        <th>Tipo</th>
+                        <th>Fecha acta</th>
+                        <th>Fecha hechos</th>
+                        <th>Empresa</th>
+                        <th>Estado</th>
+                        <th>Documentos</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for acta in actas %}
+                    <tr data-search="{{ acta.trabajador.nombre_completo }} {{ acta.get_tipo_acta_display }} {{ acta.empresa_nombre }} {{ acta.get_estado_display }}">
+                        <td>
+                            <strong>{{ acta.trabajador.nombre_completo }}</strong>
+                            <small>{{ acta.trabajador.puesto.nombre|default:"Sin puesto" }}</small>
+                        </td>
+
+                        <td>{{ acta.get_tipo_acta_display }}</td>
+
+                        <td>
+                            <strong>{{ acta.fecha_acta|date:"d/m/Y" }}</strong>
+                            <small>{{ acta.hora_acta|time:"H:i" }}</small>
+                        </td>
+
+                        <td>{{ acta.fecha_hechos|date:"d/m/Y" }}</td>
+
+                        <td>{{ acta.empresa_nombre|default:"Sin empresa" }}</td>
+
+                        <td>
+                            {% if acta.estado == 'FIRMADA' %}
+                                <span class="rh-badge success">{{ acta.get_estado_display }}</span>
+                            {% elif acta.estado == 'CANCELADA' %}
+                                <span class="rh-badge danger">{{ acta.get_estado_display }}</span>
+                            {% elif acta.estado == 'GENERADA' %}
+                                <span class="rh-badge warning">{{ acta.get_estado_display }}</span>
+                            {% else %}
+                                <span class="rh-badge muted">{{ acta.get_estado_display }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if acta.documento_firmado %}
+                                <span class="rh-badge success">Firmada</span>
+                            {% elif acta.documento_generado %}
+                                <span class="rh-badge warning">Generada</span>
+                            {% else %}
+                                <span class="rh-badge muted">Pendiente</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'recursos_humanos:acta_detail' acta.id %}?embed=1" title="Ver acta">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                <a href="{% url 'recursos_humanos:acta_update' acta.id %}?embed=1"
+                                title="Editar acta"
+                                data-open-tab="true"
+                                data-tab-id="rh-acta-editar-{{ acta.id }}"
+                                data-tab-title="Editar acta"
+                                data-tab-icon="bi-pencil-square"
+                                data-tab-url="{% url 'recursos_humanos:acta_update' acta.id %}?embed=1">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+
+                                {% if acta.documento_generado %}
+                                <a href="{% url 'recursos_humanos:acta_download_generada' acta.id %}" title="Descargar acta generada">
+                                    <i class="bi bi-file-earmark-word"></i>
+                                </a>
+                                {% endif %}
+
+                                {% if acta.documento_firmado %}
+                                <a href="{% url 'recursos_humanos:acta_download_firmada' acta.id %}" title="Descargar acta firmada">
+                                    <i class="bi bi-file-earmark-check"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8">
+                            <div class="rh-empty">
+                                <i class="bi bi-file-earmark-x"></i>
+                                <h4>Sin actas administrativas</h4>
+                                <p>Registra la primera acta administrativa del personal.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/actas.js' %}"></script>
+
+{% endblock %}

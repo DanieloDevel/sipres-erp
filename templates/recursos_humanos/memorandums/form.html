@@ -1,0 +1,205 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-megaphone"></i>
+                {{ titulo }}
+            </h2>
+            <p>Captura la información del memorándum. La plantilla Word se tomará automáticamente desde el módulo de Plantillas.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:memorandums' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <form method="post" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-building"></i>
+                <div>
+                    <h3>Datos generales</h3>
+                    <p>Selecciona la empresa y el tipo de destinatario del comunicado.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.empresa.label }}</label>
+                    {{ form.empresa }}
+                    {% for error in form.empresa.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.tipo_destinatario.label }}</label>
+                    {{ form.tipo_destinatario }}
+                    {% for error in form.tipo_destinatario.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.area.label }}</label>
+                    {{ form.area }}
+                    <small class="text-muted d-block mt-1">
+                        Solo aplica cuando el memorándum va dirigido a un área.
+                    </small>
+                    {% for error in form.area.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.trabajador.label }}</label>
+                    {{ form.trabajador }}
+                    <small class="text-muted d-block mt-1">
+                        Solo aplica cuando el memorándum va dirigido a un trabajador específico.
+                    </small>
+                    {% for error in form.trabajador.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <div class="alert alert-info mb-0">
+                        <strong>
+                            <i class="bi bi-info-circle"></i>
+                            Plantilla automática
+                        </strong>
+                        <p class="mb-0 mt-1">
+                            El sistema usará automáticamente la plantilla activa de tipo
+                            <strong>Memorándum</strong> registrada en el módulo de Plantillas.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-calendar-event"></i>
+                <div>
+                    <h3>Fecha y asunto</h3>
+                    <p>Indica la fecha de emisión y el asunto del memorándum.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">{{ form.fecha_emision.label }}</label>
+                    {{ form.fecha_emision }}
+                    {% for error in form.fecha_emision.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">{{ form.fecha_relacionada.label }}</label>
+                    {{ form.fecha_relacionada }}
+                    {% for error in form.fecha_relacionada.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">{{ form.fecha_fin_periodo.label }}</label>
+                    {{ form.fecha_fin_periodo }}
+                    {% for error in form.fecha_fin_periodo.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">{{ form.fecha_reincorporacion.label }}</label>
+                    {{ form.fecha_reincorporacion }}
+                    <small class="text-muted d-block mt-1">
+                        Se calcula automáticamente al guardar.
+                    </small>
+                    {% for error in form.fecha_reincorporacion.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.asunto.label }}</label>
+                    {{ form.asunto }}
+                    {% for error in form.asunto.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-card-text"></i>
+                <div>
+                    <h3>Contenido</h3>
+                    <p>Escribe el cuerpo principal del memorándum.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.contenido.label }}</label>
+                    {{ form.contenido }}
+                    {% for error in form.contenido.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.observaciones.label }}</label>
+                    {{ form.observaciones }}
+                    {% for error in form.observaciones.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'recursos_humanos:memorandums' %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar memorándum
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}

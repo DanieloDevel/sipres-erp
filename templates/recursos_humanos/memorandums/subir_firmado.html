@@ -1,0 +1,98 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-check"></i>
+                {{ titulo }}
+            </h2>
+            <p>Sube el memorándum firmado o escaneado.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:memorandum_detail' memorandum.id %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-megaphone"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ memorandum.asunto }}</h3>
+            <p>{{ memorandum.empresa_nombre|default:"Sin empresa" }} · {{ memorandum.fecha_emision|date:"d/m/Y" }}</p>
+
+            <div class="rh-profile-badges">
+                <span class="rh-badge">{{ memorandum.get_estado_display }}</span>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="rh-card rh-form-card mt-4" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-upload"></i>
+                <div>
+                    <h3>Documento firmado</h3>
+                    <p>Se recomienda subir el memorándum escaneado en PDF.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.fecha_firma.label }}</label>
+                    {{ form.fecha_firma }}
+                    {% for error in form.fecha_firma.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.documento_firmado.label }}</label>
+                    {{ form.documento_firmado }}
+                    {% for error in form.documento_firmado.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'recursos_humanos:memorandum_detail' memorandum.id %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar firmado
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}

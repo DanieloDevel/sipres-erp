@@ -241,31 +241,75 @@
 
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.evidencia_fotografica_1.label }}</label>
-                    {{ form.evidencia_fotografica_1 }}
+
+                    <div class="rh-camera-input">
+                        {{ form.evidencia_fotografica_1 }}
+
+                        <button type="button"
+                                class="rh-camera-btn"
+                                data-camera-target="{{ form.evidencia_fotografica_1.id_for_label }}"
+                                title="Tomar foto">
+                            <i class="bi bi-camera"></i>
+                        </button>
+                    </div>
+
+                    <small class="text-muted d-block mt-1">
+                        Puedes tomar la foto directamente desde celular o tablet.
+                    </small>
+
                     {% for error in form.evidencia_fotografica_1.errors %}
-                    <div class="text-danger small mt-1">{{ error }}</div>
+                        <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
                 </div>
 
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.evidencia_fotografica_2.label }}</label>
-                    {{ form.evidencia_fotografica_2 }}
+
+                    <div class="rh-camera-input">
+                        {{ form.evidencia_fotografica_2 }}
+
+                        <button type="button"
+                                class="rh-camera-btn"
+                                data-camera-target="{{ form.evidencia_fotografica_2.id_for_label }}"
+                                title="Tomar foto">
+                            <i class="bi bi-camera"></i>
+                        </button>
+                    </div>
+
+                    <small class="text-muted d-block mt-1">
+                        Puedes tomar la foto directamente desde celular o tablet.
+                    </small>
+
                     {% for error in form.evidencia_fotografica_2.errors %}
-                    <div class="text-danger small mt-1">{{ error }}</div>
+                        <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
                 </div>
 
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.evidencia_fotografica_3.label }}</label>
-                    {{ form.evidencia_fotografica_3 }}
+
+                    <div class="rh-camera-input">
+                        {{ form.evidencia_fotografica_3 }}
+
+                        <button type="button"
+                                class="rh-camera-btn"
+                                data-camera-target="{{ form.evidencia_fotografica_3.id_for_label }}"
+                                title="Tomar foto">
+                            <i class="bi bi-camera"></i>
+                        </button>
+                    </div>
+
+                    <small class="text-muted d-block mt-1">
+                        Puedes tomar la foto directamente desde celular o tablet.
+                    </small>
+
                     {% for error in form.evidencia_fotografica_3.errors %}
-                    <div class="text-danger small mt-1">{{ error }}</div>
+                        <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
                 </div>
 
             </div>
         </div>
-
         <div class="rh-form-section">
             <div class="rh-section-title">
                 <i class="bi bi-chat-left-text"></i>
@@ -320,5 +364,7 @@
     </form>
 
 </section>
+
+<script src="{% static 'js/modules/recursos_humanos/resguardos_form.js' %}"></script>
 
 {% endblock %}

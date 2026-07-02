@@ -1,0 +1,146 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Cartas de recomendación | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-person"></i>
+                Cartas de recomendación
+            </h2>
+            <p>Registro, generación y control de cartas de recomendación emitidas por la empresa.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:carta_recomendacion_create' %}?embed=1" class="rh-btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Nueva carta
+        </a>
+    </div>
+
+    <div class="rh-card">
+
+        <div class="rh-toolbar">
+            <div class="rh-search">
+                <i class="bi bi-search"></i>
+                <input 
+                    type="text" 
+                    id="cartasRecomendacionSearch" 
+                    placeholder="Buscar por persona, empresa, destinatario o estado"
+                    autocomplete="off"
+                >
+            </div>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Persona recomendada</th>
+                        <th>Empresa</th>
+                        <th>Destinatario</th>
+                        <th>Fecha</th>
+                        <th>Estado</th>
+                        <th>Documento</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for carta in cartas %}
+                    <tr data-search="{{ carta.persona_recomendada }} {{ carta.empresa_nombre }} {{ carta.destinatario }} {{ carta.get_estado_display }} {{ carta.get_tipo_persona_display }}">
+                        <td>
+                            <strong>{{ carta.persona_recomendada }}</strong>
+                            <small>{{ carta.get_tipo_persona_display }}</small>
+                        </td>
+
+                        <td>{{ carta.empresa_nombre|default:"Sin empresa" }}</td>
+
+                        <td>
+                            <strong>{{ carta.destinatario }}</strong>
+                            <small>{{ carta.asunto }}</small>
+                        </td>
+
+                        <td>{{ carta.fecha_emision|date:"d/m/Y" }}</td>
+
+                        <td>
+                            {% if carta.estado == 'FIRMADA' %}
+                                <span class="rh-badge success">{{ carta.get_estado_display }}</span>
+                            {% elif carta.estado == 'CANCELADA' %}
+                                <span class="rh-badge danger">{{ carta.get_estado_display }}</span>
+                            {% elif carta.estado == 'GENERADA' %}
+                                <span class="rh-badge warning">{{ carta.get_estado_display }}</span>
+                            {% else %}
+                                <span class="rh-badge muted">{{ carta.get_estado_display }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if carta.documento_firmado %}
+                                <span class="rh-badge success">Firmada</span>
+                            {% elif carta.documento_generado %}
+                                <span class="rh-badge warning">Generada</span>
+                            {% else %}
+                                <span class="rh-badge muted">Pendiente</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="rh-actions">
+                            <div class="rh-actions-inner">
+                                <a href="{% url 'recursos_humanos:carta_recomendacion_detail' carta.id %}?embed=1"
+                                   title="Ver carta">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                {% if carta.estado != 'FIRMADA' %}
+                                <a href="{% url 'recursos_humanos:carta_recomendacion_update' carta.id %}?embed=1"
+                                   title="Editar carta">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                                {% endif %}
+
+                                {% if carta.documento_generado %}
+                                <a href="{% url 'recursos_humanos:carta_recomendacion_download_generada' carta.id %}"
+                                   title="Descargar carta generada">
+                                    <i class="bi bi-file-earmark-word"></i>
+                                </a>
+                                {% endif %}
+
+                                {% if carta.documento_firmado %}
+                                <a href="{% url 'recursos_humanos:carta_recomendacion_download_firmada' carta.id %}"
+                                   title="Descargar carta firmada">
+                                    <i class="bi bi-file-earmark-check"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7">
+                            <div class="rh-empty">
+                                <i class="bi bi-file-earmark-person"></i>
+                                <h4>Sin cartas de recomendación</h4>
+                                <p>Registra la primera carta de recomendación.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+<script src="{% static 'js/modules/recursos_humanos/cartas_recomendacion.js' %}"></script>
+
+{% endblock %}

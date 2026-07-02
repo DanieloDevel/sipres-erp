@@ -1,0 +1,164 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Carta de recomendación | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-person"></i>
+                Carta de recomendación
+            </h2>
+            <p>{{ carta.persona_recomendada }}</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:cartas_recomendacion' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-file-earmark-person"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ carta.persona_recomendada }}</h3>
+            <p>{{ carta.empresa_nombre|default:"Sin empresa" }} · {{ carta.destinatario }}</p>
+
+            <div class="rh-profile-badges">
+                {% if carta.estado == 'FIRMADA' %}
+                    <span class="rh-badge success">{{ carta.get_estado_display }}</span>
+                {% elif carta.estado == 'CANCELADA' %}
+                    <span class="rh-badge danger">{{ carta.get_estado_display }}</span>
+                {% elif carta.estado == 'GENERADA' %}
+                    <span class="rh-badge warning">{{ carta.get_estado_display }}</span>
+                {% else %}
+                    <span class="rh-badge muted">{{ carta.get_estado_display }}</span>
+                {% endif %}
+
+                <span class="rh-badge muted">{{ carta.get_tipo_persona_display }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-card mt-4">
+        <div class="rh-detail-title">
+            <i class="bi bi-info-circle"></i>
+            <h3>Información de la carta</h3>
+        </div>
+
+        <div class="rh-detail-grid">
+            <div>
+                <small>Persona recomendada</small>
+                <strong>{{ carta.persona_recomendada }}</strong>
+            </div>
+
+            <div>
+                <small>Tipo de persona</small>
+                <strong>{{ carta.get_tipo_persona_display }}</strong>
+            </div>
+
+            <div>
+                <small>Empresa</small>
+                <strong>{{ carta.empresa_nombre|default:"Sin empresa" }}</strong>
+            </div>
+
+            <div>
+                <small>Fecha de emisión</small>
+                <strong>{{ carta.fecha_emision|date:"d/m/Y" }}</strong>
+            </div>
+
+            <div>
+                <small>Destinatario</small>
+                <strong>{{ carta.destinatario }}</strong>
+            </div>
+
+            <div>
+                <small>Años de conocerlo</small>
+                <strong>{{ carta.anios_conocer }} año(s)</strong>
+            </div>
+
+            <div>
+                <small>Representante</small>
+                <strong>{{ carta.representante_nombre }}</strong>
+            </div>
+
+            <div>
+                <small>Cargo</small>
+                <strong>{{ carta.representante_cargo }}</strong>
+            </div>
+        </div>
+
+        <div class="rh-observations mt-3">
+            <strong>Descripción de la recomendación</strong>
+            <p>{{ carta.descripcion_recomendacion|linebreaksbr }}</p>
+        </div>
+
+        {% if carta.observaciones %}
+        <div class="rh-observations mt-3">
+            <strong>Observaciones internas</strong>
+            <p>{{ carta.observaciones|linebreaksbr }}</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="rh-card mt-4">
+        <div class="rh-detail-title">
+            <i class="bi bi-file-earmark-word"></i>
+            <h3>Documentos</h3>
+        </div>
+
+        <div class="rh-form-actions">
+
+            {% if carta.estado != 'FIRMADA' %}
+            <form method="post" action="{% url 'recursos_humanos:carta_recomendacion_generar_documento' carta.id %}">
+                {% csrf_token %}
+                <button type="submit" class="rh-btn-primary">
+                    <i class="bi bi-file-earmark-arrow-down"></i>
+                    Generar Word
+                </button>
+            </form>
+            {% endif %}
+
+            {% if carta.documento_generado %}
+            <a href="{% url 'recursos_humanos:carta_recomendacion_download_generada' carta.id %}" class="rh-btn-light">
+                <i class="bi bi-file-earmark-word"></i>
+                Descargar generada
+            </a>
+            {% endif %}
+
+            {% if carta.estado != 'FIRMADA' %}
+            <a href="{% url 'recursos_humanos:carta_recomendacion_subir_firmada' carta.id %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-upload"></i>
+                Subir firmada
+            </a>
+            {% endif %}
+
+            {% if carta.documento_firmado %}
+            <a href="{% url 'recursos_humanos:carta_recomendacion_download_firmada' carta.id %}" class="rh-btn-light">
+                <i class="bi bi-file-earmark-check"></i>
+                Descargar firmada
+            </a>
+            {% endif %}
+
+            {% if carta.estado != 'FIRMADA' %}
+            <a href="{% url 'recursos_humanos:carta_recomendacion_update' carta.id %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-pencil-square"></i>
+                Editar
+            </a>
+            {% endif %}
+
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

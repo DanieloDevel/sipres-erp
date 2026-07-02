@@ -1,0 +1,154 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Memorándum | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-megaphone"></i>
+                Memorándum
+            </h2>
+            <p>{{ memorandum.asunto }}</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:memorandums' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-megaphone"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ memorandum.asunto }}</h3>
+            <p>{{ memorandum.empresa_nombre|default:"Sin empresa" }} · {{ memorandum.destinatario_texto }}</p>
+
+            <div class="rh-profile-badges">
+                {% if memorandum.estado == 'FIRMADO' %}
+                    <span class="rh-badge success">{{ memorandum.get_estado_display }}</span>
+                {% elif memorandum.estado == 'CANCELADO' %}
+                    <span class="rh-badge danger">{{ memorandum.get_estado_display }}</span>
+                {% elif memorandum.estado == 'GENERADO' %}
+                    <span class="rh-badge warning">{{ memorandum.get_estado_display }}</span>
+                {% else %}
+                    <span class="rh-badge muted">{{ memorandum.get_estado_display }}</span>
+                {% endif %}
+
+                <span class="rh-badge muted">{{ memorandum.get_tipo_destinatario_display }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-card mt-4">
+        <div class="rh-detail-title">
+            <i class="bi bi-info-circle"></i>
+            <h3>Información del memorándum</h3>
+        </div>
+
+        <div class="rh-detail-grid">
+            <div>
+                <small>Empresa</small>
+                <strong>{{ memorandum.empresa_nombre|default:"Sin empresa" }}</strong>
+            </div>
+
+            <div>
+                <small>Dirigido a</small>
+                <strong>{{ memorandum.destinatario_texto }}</strong>
+            </div>
+
+            <div>
+                <small>Fecha de emisión</small>
+                <strong>{{ memorandum.fecha_emision|date:"d/m/Y" }}</strong>
+            </div>
+
+            <div>
+                <small>Fecha relacionada</small>
+                <strong>{{ memorandum.fecha_relacionada|date:"d/m/Y"|default:"No aplica" }}</strong>
+            </div>
+
+            <div>
+                <small>Fecha de reincorporación</small>
+                <strong>{{ memorandum.fecha_reincorporacion|date:"d/m/Y"|default:"No aplica" }}</strong>
+            </div>
+
+            <div>
+                <small>Representante</small>
+                <strong>{{ memorandum.representante_nombre }}</strong>
+            </div>
+        </div>
+
+        <div class="rh-observations mt-3">
+            <strong>Contenido</strong>
+            <p>{{ memorandum.contenido|linebreaksbr }}</p>
+        </div>
+
+        {% if memorandum.observaciones %}
+        <div class="rh-observations mt-3">
+            <strong>Observaciones internas</strong>
+            <p>{{ memorandum.observaciones|linebreaksbr }}</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="rh-card mt-4">
+        <div class="rh-detail-title">
+            <i class="bi bi-file-earmark-word"></i>
+            <h3>Documentos</h3>
+        </div>
+
+        <div class="rh-form-actions">
+
+            {% if memorandum.estado != 'FIRMADO' %}
+            <form method="post" action="{% url 'recursos_humanos:memorandum_generar_documento' memorandum.id %}">
+                {% csrf_token %}
+                <button type="submit" class="rh-btn-primary">
+                    <i class="bi bi-file-earmark-arrow-down"></i>
+                    Generar Word
+                </button>
+            </form>
+            {% endif %}
+
+            {% if memorandum.documento_generado %}
+            <a href="{% url 'recursos_humanos:memorandum_download_generado' memorandum.id %}" class="rh-btn-light">
+                <i class="bi bi-file-earmark-word"></i>
+                Descargar generado
+            </a>
+            {% endif %}
+
+            {% if memorandum.estado != 'FIRMADO' %}
+            <a href="{% url 'recursos_humanos:memorandum_subir_firmado' memorandum.id %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-upload"></i>
+                Subir firmado
+            </a>
+            {% endif %}
+
+            {% if memorandum.documento_firmado %}
+            <a href="{% url 'recursos_humanos:memorandum_download_firmado' memorandum.id %}" class="rh-btn-light">
+                <i class="bi bi-file-earmark-check"></i>
+                Descargar firmado
+            </a>
+            {% endif %}
+
+            {% if memorandum.estado != 'FIRMADO' %}
+            <a href="{% url 'recursos_humanos:memorandum_update' memorandum.id %}?embed=1" class="rh-btn-light">
+                <i class="bi bi-pencil-square"></i>
+                Editar
+            </a>
+            {% endif %}
+
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

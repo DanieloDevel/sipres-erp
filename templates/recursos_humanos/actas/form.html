@@ -1,0 +1,186 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-ruled"></i>
+                {{ titulo }}
+            </h2>
+            <p>Captura los datos del acta administrativa para generar el documento Word.</p>
+        </div>
+
+        <a href="{% url 'recursos_humanos:actas' %}?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <form method="post" class="rh-card rh-form-card" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-person-vcard"></i>
+                <div>
+                    <h3>Datos generales</h3>
+                    <p>El sistema tomará la empresa y el puesto desde el trabajador seleccionado.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.trabajador.label }}</label>
+                    {{ form.trabajador }}
+                    {% for error in form.trabajador.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.tipo_acta.label }}</label>
+                    {{ form.tipo_acta }}
+                    {% for error in form.tipo_acta.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <div class="alert alert-info mb-0">
+                        <strong>
+                            <i class="bi bi-info-circle"></i>
+                            Plantilla automática
+                        </strong>
+                        <p class="mb-0 mt-1">
+                            El sistema usará automáticamente la plantilla activa de tipo
+                            <strong>Acta administrativa</strong> registrada en el módulo de Plantillas.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-calendar-event"></i>
+                <div>
+                    <h3>Fecha y hora</h3>
+                    <p>Indica cuándo se levanta el acta y cuándo ocurrieron los hechos.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.fecha_acta.label }}</label>
+                    {{ form.fecha_acta }}
+                    {% for error in form.fecha_acta.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.hora_acta.label }}</label>
+                    {{ form.hora_acta }}
+                    {% for error in form.hora_acta.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.fecha_hechos.label }}</label>
+                    {{ form.fecha_hechos }}
+                    {% for error in form.fecha_hechos.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-card-text"></i>
+                <div>
+                    <h3>Hechos y testigos</h3>
+                    <p>Describe el hecho principal que se integrará al acta administrativa.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.descripcion_hechos.label }}</label>
+                    {{ form.descripcion_hechos }}
+                    {% for error in form.descripcion_hechos.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.testigo_1_trabajador.label }}</label>
+                    {{ form.testigo_1_trabajador }}
+                    <small class="text-muted d-block mt-1">
+                        Solo aparecen trabajadores con puesto de jefe.
+                    </small>
+                    {% for error in form.testigo_1_trabajador.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.testigo_2_trabajador.label }}</label>
+                    {{ form.testigo_2_trabajador }}
+                    <small class="text-muted d-block mt-1">
+                        No puede ser la misma persona seleccionada como testigo 1.
+                    </small>
+                    {% for error in form.testigo_2_trabajador.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.observaciones_internas.label }}</label>
+                    {{ form.observaciones_internas }}
+                    {% for error in form.observaciones_internas.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'recursos_humanos:actas' %}?embed=1" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar acta
+            </button>
+        </div>
+
+    </form>
+
+</section>
+<script src="{% static 'js/modules/recursos_humanos/actas_form.js' %}"></script>
+{% endblock %}
