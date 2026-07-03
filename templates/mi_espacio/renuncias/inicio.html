@@ -1,0 +1,106 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Renuncia voluntaria | Mi espacio{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-text"></i>
+                Renuncia voluntaria
+            </h2>
+            <p>Este apartado permite generar una carta de renuncia voluntaria a tu nombre.</p>
+        </div>
+
+        <a href="/mi-espacio/?embed=1" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-card">
+
+        <div class="alert alert-warning mb-4">
+            <strong>
+                <i class="bi bi-exclamation-triangle"></i>
+                Aviso importante
+            </strong>
+
+            <p class="mb-2 mt-2">
+                Al ingresar a este apartado, Recursos Humanos puede recibir una alerta de seguimiento.
+                Esto no significa que ya hayas renunciado.
+            </p>
+
+            <p class="mb-0">
+                La renuncia solo será formal cuando decidas continuar, llenes el formulario y generes el documento.
+            </p>
+        </div>
+
+        <div class="rh-detail-title">
+            <i class="bi bi-person-badge"></i>
+            <h3>Datos del trabajador</h3>
+        </div>
+
+        <div class="rh-detail-grid">
+            <div>
+                <small>Trabajador</small>
+                <strong>{{ trabajador.nombre_completo }}</strong>
+            </div>
+
+            <div>
+                <small>Empresa</small>
+                <strong>{{ trabajador.empresa|default:"Sin empresa asignada" }}</strong>
+            </div>
+
+            <div>
+                <small>Área</small>
+                <strong>{{ trabajador.area|default:"Sin área asignada" }}</strong>
+            </div>
+
+            <div>
+                <small>Puesto</small>
+                <strong>{{ trabajador.puesto|default:"Sin puesto asignado" }}</strong>
+            </div>
+        </div>
+
+        {% if renuncia_existente %}
+            <div class="alert alert-info mt-4">
+                <strong>
+                    <i class="bi bi-info-circle"></i>
+                    Ya tienes una renuncia registrada
+                </strong>
+                <p class="mb-0 mt-2">
+                    Puedes consultar y descargar el documento generado.
+                </p>
+            </div>
+
+            <div class="rh-form-actions">
+                <a href="{% url 'mi_espacio:renuncia_detail' renuncia_existente.id %}" class="rh-btn-primary">
+                    <i class="bi bi-eye"></i>
+                    Ver mi renuncia
+                </a>
+            </div>
+        {% else %}
+            <div class="rh-form-actions">
+                <a href="/mi-espacio/?embed=1" class="rh-btn-light">
+                    Cancelar
+                </a>
+
+                <a href="{% url 'mi_espacio:renuncia_create' %}" class="rh-btn-primary">
+                    <i class="bi bi-arrow-right-circle"></i>
+                    Continuar con renuncia
+                </a>
+            </div>
+        {% endif %}
+
+    </div>
+
+</section>
+
+{% endblock %}

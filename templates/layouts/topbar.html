@@ -12,10 +12,34 @@
             <i class="bi bi-search"></i>
         </button>
 
-        <button class="topbar-icon-btn" type="button" title="Notificaciones">
-            <i class="bi bi-bell"></i>
-            <span class="topbar-dot"></span>
-        </button>
+        <div class="topbar-notification-wrapper">
+
+            <button class="topbar-icon-btn topbar-notification-btn"
+                    type="button"
+                    title="Notificaciones"
+                    id="topbarNotificationBtn"
+                    data-notificaciones-url="{% url 'sistema:notificaciones_sistema' %}"
+                    data-marcar-vista-base-url="/sistema/notificaciones/">
+                <i class="bi bi-bell"></i>
+                <span class="topbar-dot topbar-notification-dot" id="topbarNotificationDot"></span>
+                <span class="topbar-notification-count" id="topbarNotificationCount">0</span>
+            </button>
+
+            <div class="topbar-notification-panel" id="topbarNotificationPanel">
+                <div class="topbar-notification-header">
+                    <strong>Notificaciones</strong>
+                    <small id="topbarNotificationSummary">Sin pendientes</small>
+                </div>
+
+                <div class="topbar-notification-list" id="topbarNotificationList">
+                    <div class="topbar-notification-empty">
+                        <i class="bi bi-bell-slash"></i>
+                        <span>No hay notificaciones pendientes.</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
 
         <div class="topbar-user">
             <div class="topbar-user-avatar">

@@ -1,0 +1,168 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Generar renuncia voluntaria | Mi espacio{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-text"></i>
+                Generar renuncia voluntaria
+            </h2>
+            <p>La renuncia se generará únicamente a nombre del trabajador autenticado.</p>
+        </div>
+
+        <a href="{% url 'mi_espacio:renuncia_inicio' %}" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-person"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ trabajador.nombre_completo }}</h3>
+            <p>
+                {{ trabajador.empresa|default:"Sin empresa" }}
+                ·
+                {{ trabajador.puesto|default:"Sin puesto" }}
+            </p>
+
+            <div class="rh-profile-badges">
+                <span class="rh-badge warning">Proceso sensible</span>
+                <span class="rh-badge muted">Mi espacio</span>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" class="rh-card rh-form-card mt-4" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="alert alert-warning">
+            <strong>
+                <i class="bi bi-exclamation-triangle"></i>
+                Confirmación
+            </strong>
+            <p class="mb-0 mt-2">
+                Al guardar este formulario, el sistema generará una carta de renuncia voluntaria con tus datos laborales.
+                Revisa cuidadosamente la información antes de continuar.
+            </p>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-calendar-event"></i>
+                <div>
+                    <h3>Fechas de renuncia</h3>
+                    <p>Indica la fecha de emisión y la fecha efectiva de baja.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.fecha_renuncia.label }}</label>
+                    {{ form.fecha_renuncia }}
+                    {% for error in form.fecha_renuncia.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.fecha_baja.label }}</label>
+                    {{ form.fecha_baja }}
+                    {% for error in form.fecha_baja.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-card-text"></i>
+                <div>
+                    <h3>Motivo</h3>
+                    <p>Escribe el motivo que aparecerá en la carta.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">{{ form.motivo.label }}</label>
+                    {{ form.motivo }}
+                    {% for error in form.motivo.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-people"></i>
+                <div>
+                    <h3>Testigos</h3>
+                    <p>Selecciona dos testigos diferentes. No puedes seleccionarte a ti mismo.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.testigo_1_trabajador.label }}</label>
+                    {{ form.testigo_1_trabajador }}
+                    {% for error in form.testigo_1_trabajador.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">{{ form.testigo_2_trabajador.label }}</label>
+                    {{ form.testigo_2_trabajador }}
+                    {% for error in form.testigo_2_trabajador.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-actions">
+            <a href="{% url 'mi_espacio:renuncia_inicio' %}" class="rh-btn-light">
+                Cancelar
+            </a>
+
+            <button type="submit" class="rh-btn-primary">
+                <i class="bi bi-file-earmark-arrow-down"></i>
+                Generar renuncia
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+<script src="{% static 'js/modules/mi_espacio/renuncias_form.js' %}"></script>
+
+{% endblock %}

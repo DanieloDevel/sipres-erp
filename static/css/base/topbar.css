@@ -102,3 +102,127 @@
 .topbar-logout-form {
     margin: 0;
 }
+.topbar-notification-wrapper {
+    position: relative;
+}
+
+.topbar-notification-panel {
+    display: none;
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+    width: 360px;
+    max-width: calc(100vw - 32px);
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    box-shadow: 0 18px 45px rgba(15, 23, 42, 0.16);
+    z-index: 9999;
+    overflow: hidden;
+}
+
+.topbar-notification-panel.show {
+    display: block;
+}
+
+.topbar-notification-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid #eef0f4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.topbar-notification-header strong {
+    font-size: 14px;
+    color: #111827;
+}
+
+.topbar-notification-header small {
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.topbar-notification-list {
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.topbar-notification-item {
+    width: 100%;
+    border: 0;
+    background: #ffffff;
+    padding: 12px 16px;
+    text-align: left;
+    display: flex;
+    gap: 12px;
+    cursor: pointer;
+    border-bottom: 1px solid #f1f3f6;
+}
+
+.topbar-notification-item:hover {
+    background: #f8fafc;
+}
+
+.topbar-notification-item-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: #fff3cd;
+    color: #b7791f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.topbar-notification-item-body strong {
+    display: block;
+    font-size: 13px;
+    color: #111827;
+    margin-bottom: 2px;
+}
+
+.topbar-notification-item-body span {
+    display: block;
+    font-size: 12px;
+    color: #4b5563;
+    line-height: 1.35;
+}
+
+.topbar-notification-item-body small {
+    display: block;
+    font-size: 11px;
+    color: #9ca3af;
+    margin-top: 4px;
+}
+
+.topbar-notification-empty {
+    padding: 24px 16px;
+    text-align: center;
+    color: #6b7280;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.topbar-notification-empty i {
+    font-size: 24px;
+}
+
+.topbar-notification-footer {
+    width: 100%;
+    border: 0;
+    background: #f8fafc;
+    color: #001d6c;
+    padding: 12px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    border-top: 1px solid #eef0f4;
+    cursor: pointer;
+}
+
+.topbar-notification-footer:hover {
+    background: #eef4ff;
+}

@@ -9,4 +9,12 @@ urlpatterns = [
     path('solicitudes/vacaciones/nueva/', views.mis_solicitudes_vacaciones_create, name='vacaciones_create'),
     path('solicitudes/vacaciones/<int:pk>/cancelar/', views.mis_solicitudes_vacaciones_cancelar, name='vacaciones_cancelar'),
     path('vacaciones/preview/', views.vacaciones_preview, name='vacaciones_preview'),
+    
+    # =========================
+    # RENUNCIA VOLUNTARIA
+    # =========================
+    path('renuncia/', views.renuncia_inicio, name='renuncia_inicio'),
+    path('renuncia/nueva/', views.renuncia_create, name='renuncia_create'),
+    path('renuncia/<int:pk>/', views.renuncia_detail, name='renuncia_detail'),
+    path('renuncia/<int:pk>/descargar/', views.renuncia_download, name='renuncia_download'),
 ]

@@ -1,0 +1,216 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Renuncias voluntarias | Recursos Humanos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-text"></i>
+                Renuncias voluntarias
+            </h2>
+            <p>Seguimiento de trabajadores que ingresaron al apartado de renuncia y renuncias generadas.</p>
+        </div>
+    </div>
+
+    <details class="rh-card rh-collapse-card mb-4">
+        <summary class="rh-collapse-summary">
+            <div>
+                <h3>
+                    <i class="bi bi-bell"></i>
+                    Intenciones de renuncia
+                </h3>
+                <p>Ver trabajadores que ingresaron al apartado de renuncia voluntaria.</p>
+            </div>
+
+            <span class="rh-badge warning">
+                {{ intenciones|length }} pendientes / registradas
+            </span>
+        </summary>
+
+        <div class="rh-collapse-content">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Trabajador</th>
+                            <th>Empresa</th>
+                            <th>Área / Puesto</th>
+                            <th>Fecha de ingreso</th>
+                            <th>Estado</th>
+                            <th>Atendido por</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for intencion in intenciones %}
+                        <tr>
+                            <td>
+                                <strong>{{ intencion.trabajador.nombre_completo }}</strong>
+                            </td>
+
+                            <td>
+                                {{ intencion.trabajador.empresa|default:"Sin empresa" }}
+                            </td>
+
+                            <td>
+                                {{ intencion.trabajador.area|default:"Sin área" }}
+                                <br>
+                                <small class="text-muted">
+                                    {{ intencion.trabajador.puesto|default:"Sin puesto" }}
+                                </small>
+                            </td>
+
+                            <td>
+                                {{ intencion.fecha_ingreso|date:"d/m/Y H:i" }}
+                            </td>
+
+                            <td>
+                                {% if intencion.estado == 'PENDIENTE' %}
+                                    <span class="rh-badge warning">{{ intencion.get_estado_display }}</span>
+                                {% elif intencion.estado == 'CONTACTADO' %}
+                                    <span class="rh-badge info">{{ intencion.get_estado_display }}</span>
+                                {% elif intencion.estado == 'CONVERTIDO_RENUNCIA' %}
+                                    <span class="rh-badge success">{{ intencion.get_estado_display }}</span>
+                                {% elif intencion.estado == 'DESCARTADO' %}
+                                    <span class="rh-badge muted">{{ intencion.get_estado_display }}</span>
+                                {% else %}
+                                    <span class="rh-badge muted">{{ intencion.get_estado_display }}</span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if intencion.atendido_por %}
+                                    {{ intencion.atendido_por.get_full_name|default:intencion.atendido_por.username }}
+                                {% else %}
+                                    <span class="text-muted">Sin atender</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                No hay intenciones de renuncia registradas.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </details>
+
+    <div class="rh-card">
+        <div class="rh-detail-title">
+            <i class="bi bi-file-earmark-word"></i>
+            <h3>Renuncias generadas</h3>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Trabajador</th>
+                        <th>Empresa</th>
+                        <th>Fecha renuncia</th>
+                        <th>Fecha baja</th>
+                        <th>Estado</th>
+                        <th>Documento</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for renuncia in renuncias %}
+                    <tr>
+                        <td>
+                            <strong>{{ renuncia.trabajador_nombre }}</strong>
+                            <small>{{ renuncia.trabajador_puesto|default:"Sin puesto" }}</small>
+                        </td>
+
+                        <td>
+                            {{ renuncia.empresa_nombre|default:"Sin empresa" }}
+                        </td>
+
+                        <td>
+                            {{ renuncia.fecha_renuncia|date:"d/m/Y" }}
+                        </td>
+
+                        <td>
+                            {{ renuncia.fecha_baja|date:"d/m/Y" }}
+                        </td>
+
+                        <td>
+                            {% if renuncia.estado == 'GENERADA' %}
+                                <span class="rh-badge warning">{{ renuncia.get_estado_display }}</span>
+                            {% elif renuncia.estado == 'FIRMADA' %}
+                                <span class="rh-badge success">{{ renuncia.get_estado_display }}</span>
+                            {% elif renuncia.estado == 'CANCELADA' %}
+                                <span class="rh-badge danger">{{ renuncia.get_estado_display }}</span>
+                            {% else %}
+                                <span class="rh-badge muted">{{ renuncia.get_estado_display }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <div class="d-flex flex-wrap gap-2">
+
+                                {% if renuncia.documento_generado %}
+                                    <a href="{% url 'recursos_humanos:renuncia_download_generada' renuncia.id %}"
+                                    class="rh-btn-light btn-sm">
+                                        <i class="bi bi-download"></i>
+                                        Generada
+                                    </a>
+                                {% else %}
+                                    <span class="rh-badge muted">Sin generada</span>
+                                {% endif %}
+
+                                {% if renuncia.documento_firmado %}
+                                    <a href="{% url 'recursos_humanos:renuncia_download_firmada' renuncia.id %}"
+                                    class="rh-btn-light btn-sm">
+                                        <i class="bi bi-file-earmark-check"></i>
+                                        Firmada
+                                    </a>
+                                {% else %}
+                                    <span class="rh-badge warning">Sin firmar</span>
+                                {% endif %}
+
+                                <a href="{% url 'recursos_humanos:renuncia_subir_firmada' renuncia.id %}?embed=1"
+                                class="rh-btn-primary btn-sm"
+                                data-open-tab="true"
+                                data-tab-id="rh-subir-renuncia-firmada-{{ renuncia.id }}"
+                                data-tab-title="Subir renuncia firmada"
+                                data-tab-icon="bi-file-earmark-check"
+                                data-tab-url="{% url 'recursos_humanos:renuncia_subir_firmada' renuncia.id %}?embed=1">
+                                    <i class="bi bi-upload"></i>
+                                    Subir firmada
+                                </a>
+
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="rh-empty">
+                                <i class="bi bi-file-earmark"></i>
+                                <h4>Sin renuncias generadas</h4>
+                                <p>Aún no se ha generado ninguna carta de renuncia voluntaria.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

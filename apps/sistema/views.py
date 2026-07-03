@@ -20,6 +20,15 @@ from apps.sistema.forms import (
 User = get_user_model()
 from apps.sistema.services.permisos_service import obtener_accesos_efectivos_usuario
 
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.utils import timezone
+
+from .models import NotificacionSistema
+
+from django.shortcuts import get_object_or_404
+from django.views.decorators.http import require_POST
+
 @login_required
 @permiso_modulo_required('SISTEMA', 'ver')
 def sistema_dashboard(request):
@@ -311,4 +320,108 @@ def usuario_permisos_update(request, pk):
         'usuario_obj': usuario,
         'perfil': perfil,
         'permisos': permisos,
+    })
+    
+@login_required
+def notificaciones_sistema(request):
+    usuario = request.user
+
+    if usuario.is_superuser:
+        notificaciones_queryset = NotificacionSistema.objects.filter(
+            activo=True,
+            leida=False
+        )
+    else:
+        perfil = getattr(usuario, 'perfil_sistema', None)
+
+        modulo_destino = None
+
+        if perfil:
+            modulo_texto = str(
+                getattr(perfil, 'modulo', '')
+                or getattr(perfil, 'area', '')
+                or getattr(perfil, 'rol', '')
+                or ''
+            ).upper()
+
+            if 'DIRECCION' in modulo_texto or 'DIRECCIÓN' in modulo_texto:
+                modulo_destino = NotificacionSistema.ModuloDestino.DIRECCION
+            elif 'RRHH' in modulo_texto or 'RECURSOS HUMANOS' in modulo_texto:
+                modulo_destino = NotificacionSistema.ModuloDestino.RRHH
+            elif 'VENTAS' in modulo_texto:
+                modulo_destino = NotificacionSistema.ModuloDestino.VENTAS
+            elif 'ALMACEN' in modulo_texto or 'ALMACÉN' in modulo_texto:
+                modulo_destino = NotificacionSistema.ModuloDestino.ALMACEN
+            elif 'COMPRAS' in modulo_texto:
+                modulo_destino = NotificacionSistema.ModuloDestino.COMPRAS
+            elif 'PROYECTOS' in modulo_texto:
+                modulo_destino = NotificacionSistema.ModuloDestino.PROYECTOS
+            elif 'FINANZAS' in modulo_texto:
+                modulo_destino = NotificacionSistema.ModuloDestino.FINANZAS
+
+        notificaciones_queryset = NotificacionSistema.objects.filter(
+            activo=True,
+            leida=False
+        ).filter(
+            usuario_destino=usuario
+        )
+
+        if modulo_destino:
+            notificaciones_queryset = NotificacionSistema.objects.filter(
+                activo=True,
+                leida=False
+            ).filter(
+                usuario_destino=usuario
+            ) | NotificacionSistema.objects.filter(
+                activo=True,
+                leida=False,
+                usuario_destino__isnull=True,
+                modulo_destino=modulo_destino
+            )
+
+    notificaciones_queryset = notificaciones_queryset.order_by(
+        '-creado_en',
+        '-id'
+    ).distinct()
+
+    total_pendientes = notificaciones_queryset.count()
+
+    notificaciones = []
+
+    for notificacion in notificaciones_queryset[:8]:
+        notificaciones.append({
+            'id': notificacion.id,
+            'titulo': notificacion.titulo,
+            'mensaje': notificacion.mensaje,
+            'tipo': notificacion.tipo,
+            'modulo_origen': notificacion.modulo_origen or '',
+            'modulo_destino': notificacion.modulo_destino,
+            'fecha': timezone.localtime(notificacion.creado_en).strftime('%d/%m/%Y %H:%M'),
+            'url_destino': notificacion.url_destino or '',
+            'tab_id': notificacion.tab_id or '',
+            'tab_title': notificacion.tab_title or '',
+            'tab_icon': notificacion.tab_icon or '',
+        })
+
+    return JsonResponse({
+        'total_pendientes': total_pendientes,
+        'hay_pendientes': total_pendientes > 0,
+        'notificaciones': notificaciones,
+    })
+    
+@login_required
+@require_POST
+def notificacion_marcar_vista(request, pk):
+    notificacion = get_object_or_404(
+        NotificacionSistema,
+        pk=pk,
+        activo=True,
+        leida=False
+    )
+
+    notificacion.marcar_como_leida()
+
+    return JsonResponse({
+        'ok': True,
+        'mensaje': 'Notificación marcada como vista.'
     })

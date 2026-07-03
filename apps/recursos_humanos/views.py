@@ -1,7 +1,7 @@
 # apps/recursos_humanos/views.py
 from datetime import date, datetime, time, timedelta
 from io import BytesIO
-
+from django.http import JsonResponse
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import FieldError, ValidationError
@@ -43,6 +43,7 @@ from .forms import (
     MemorandumFirmadoForm,
     CartaRecomendacionForm,
     CartaRecomendacionFirmadaForm,
+    RenunciaVoluntariaFirmadaForm,
 )
 from .models import (
     Area,
@@ -63,6 +64,8 @@ from .models import (
     ActaAdministrativa,
     Memorandum,
     CartaRecomendacion,
+    IntencionRenuncia,
+    RenunciaVoluntaria,
 )
 from .services.constancias_service import generar_constancia_docx
 from .services.contratos_service import generar_contrato_docx
@@ -95,6 +98,172 @@ from .services.contratos_flujo_service import preparar_contrato_flujo
 from .services.actas_service import generar_acta_administrativa_docx
 from .services.memorandums_service import generar_memorandum_docx
 from .services.cartas_recomendacion_service import generar_carta_recomendacion_docx
+
+
+@login_required
+def renuncias_notificaciones(request):
+    total_pendientes = IntencionRenuncia.objects.filter(
+        activo=True,
+        estado=IntencionRenuncia.EstadoIntencion.PENDIENTE
+    ).count()
+
+    ultimas_intenciones = IntencionRenuncia.objects.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+        'trabajador__puesto',
+    ).filter(
+        activo=True,
+        estado=IntencionRenuncia.EstadoIntencion.PENDIENTE
+    ).order_by(
+        '-fecha_ingreso',
+        '-id'
+    )[:5]
+
+    notificaciones = []
+
+    for intencion in ultimas_intenciones:
+        notificaciones.append({
+            'id': intencion.id,
+            'trabajador': intencion.trabajador.nombre_completo,
+            'empresa': str(intencion.trabajador.empresa) if intencion.trabajador.empresa else 'Sin empresa',
+            'area': str(intencion.trabajador.area) if intencion.trabajador.area else 'Sin área',
+            'puesto': str(intencion.trabajador.puesto) if intencion.trabajador.puesto else 'Sin puesto',
+            'fecha': intencion.fecha_ingreso.strftime('%d/%m/%Y %H:%M'),
+            'mensaje': f'{intencion.trabajador.nombre_completo} ingresó al apartado de renuncia voluntaria.'
+        })
+
+    return JsonResponse({
+        'total_pendientes': total_pendientes,
+        'hay_pendientes': total_pendientes > 0,
+        'notificaciones': notificaciones,
+        'url_renuncias': '/recursos-humanos/renuncias/?embed=1'
+    })
+    
+    
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def renuncia_download_generada(request, pk):
+    renuncia = get_object_or_404(
+        RenunciaVoluntaria,
+        pk=pk,
+        activo=True
+    )
+
+    if not renuncia.documento_generado:
+        raise Http404('La renuncia no tiene documento generado.')
+
+    return FileResponse(
+        renuncia.documento_generado.open('rb'),
+        as_attachment=True,
+        filename=renuncia.documento_generado.name.split('/')[-1]
+    )
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def renuncia_download_firmada(request, pk):
+    renuncia = get_object_or_404(
+        RenunciaVoluntaria,
+        pk=pk,
+        activo=True
+    )
+
+    if not renuncia.documento_firmado:
+        raise Http404('La renuncia no tiene documento firmado.')
+
+    return FileResponse(
+        renuncia.documento_firmado.open('rb'),
+        as_attachment=True,
+        filename=renuncia.documento_firmado.name.split('/')[-1]
+    )
+
+
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'editar'),
+])
+def renuncia_subir_firmada(request, pk):
+    renuncia = get_object_or_404(
+        RenunciaVoluntaria.objects.select_related(
+            'trabajador',
+            'trabajador__empresa',
+            'trabajador__area',
+            'trabajador__puesto',
+        ),
+        pk=pk,
+        activo=True
+    )
+
+    if request.method == 'POST':
+        form = RenunciaVoluntariaFirmadaForm(
+            request.POST,
+            request.FILES,
+            instance=renuncia
+        )
+
+        if form.is_valid():
+            renuncia = form.save(commit=False)
+            renuncia.estado = RenunciaVoluntaria.EstadoRenuncia.FIRMADA
+            renuncia.save()
+
+            messages.success(request, 'Renuncia firmada guardada correctamente.')
+            return redirect(f'/recursos-humanos/renuncias/?embed=1')
+    else:
+        form = RenunciaVoluntariaFirmadaForm(instance=renuncia)
+
+    return render(request, 'recursos_humanos/renuncias/subir_firmada.html', {
+        'form': form,
+        'renuncia': renuncia,
+        'titulo': 'Subir renuncia firmada',
+    })
+    
+@login_required
+@permiso_cualquier_modulo_required([
+    ('RRHH', 'ver'),
+    ('DIRECCION', 'ver'),
+])
+def renuncias_index(request):
+    intenciones = IntencionRenuncia.objects.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+        'trabajador__puesto',
+        'usuario',
+        'atendido_por',
+    ).filter(
+        activo=True
+    ).order_by(
+        '-fecha_ingreso',
+        '-id'
+    )
+
+    renuncias = RenunciaVoluntaria.objects.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+        'trabajador__puesto',
+        'plantilla',
+        'intencion_renuncia',
+        'registrado_por',
+    ).filter(
+        activo=True
+    ).order_by(
+        '-fecha_renuncia',
+        '-id'
+    )
+
+    return render(request, 'recursos_humanos/renuncias/index.html', {
+        'intenciones': intenciones,
+        'renuncias': renuncias,
+    })
 
 def render_rh_page(request, title, subtitle, icon):
     return render(request, 'recursos_humanos/base_rh_page.html', {

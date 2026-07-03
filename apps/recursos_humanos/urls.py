@@ -100,6 +100,15 @@ urlpatterns = [
     path('cartas-recomendacion/<int:pk>/subir-firmada/', views.carta_recomendacion_subir_firmada, name='carta_recomendacion_subir_firmada'),
     path('cartas-recomendacion/<int:pk>/cancelar/', views.carta_recomendacion_cancelar, name='carta_recomendacion_cancelar'),
     path('cartas-recomendacion/<int:pk>/', views.carta_recomendacion_detail, name='carta_recomendacion_detail'),
+    
+    # =========================
+    # RENUNCIAS VOLUNTARIAS
+    # =========================
+    path('renuncias/', views.renuncias_index, name='renuncias'),
+    path('renuncias/notificaciones/', views.renuncias_notificaciones, name='renuncias_notificaciones'),
+    path('renuncias/<int:pk>/descargar/', views.renuncia_download_generada, name='renuncia_download_generada'),
+    path('renuncias/<int:pk>/descargar-firmada/', views.renuncia_download_firmada, name='renuncia_download_firmada'),
+    path('renuncias/<int:pk>/subir-firmada/', views.renuncia_subir_firmada, name='renuncia_subir_firmada'),
 
     # =========================
     # RESGUARDOS

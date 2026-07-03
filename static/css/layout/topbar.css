@@ -1,0 +1,40 @@
+.topbar-notification-btn {
+    position: relative;
+}
+
+.topbar-notification-dot {
+    display: none;
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 9px;
+    height: 9px;
+    background: #dc3545;
+    border: 2px solid #ffffff;
+    border-radius: 999px;
+}
+
+.topbar-notification-count {
+    display: none;
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #dc3545;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+}
+
+.topbar-notification-btn.has-notifications .topbar-notification-dot {
+    display: block;
+}
+
+.topbar-notification-btn.has-notifications .topbar-notification-count {
+    display: inline-block;
+}

@@ -24,6 +24,8 @@ from .models import (
     ActaAdministrativa,
     Memorandum,
     CartaRecomendacion,
+    IntencionRenuncia,
+    RenunciaVoluntaria,
 )
 class TrabajadorForm(forms.ModelForm):
     class Meta:
@@ -1080,6 +1082,179 @@ class ResguardoFirmadoForm(forms.ModelForm):
             self.fields['fecha_firma'].initial = self.instance.fecha_firma.strftime('%Y-%m-%d')
 
         for field_name, field in self.fields.items():
+            field.widget.attrs.update({'class': 'form-control'})
+            
+            
+class RenunciaVoluntariaEmpleadoForm(forms.ModelForm):
+    testigo_1_trabajador = forms.ModelChoiceField(
+        queryset=Trabajador.objects.none(),
+        required=False,
+        label='Testigo 1',
+        empty_label='Selecciona un testigo'
+    )
+
+    testigo_2_trabajador = forms.ModelChoiceField(
+        queryset=Trabajador.objects.none(),
+        required=False,
+        label='Testigo 2',
+        empty_label='Selecciona un testigo'
+    )
+
+    class Meta:
+        model = RenunciaVoluntaria
+        fields = [
+            'fecha_renuncia',
+            'fecha_baja',
+            'motivo',
+        ]
+
+        widgets = {
+            'fecha_renuncia': forms.DateInput(
+                attrs={'type': 'date'},
+                format='%Y-%m-%d'
+            ),
+            'fecha_baja': forms.DateInput(
+                attrs={'type': 'date'},
+                format='%Y-%m-%d'
+            ),
+            'motivo': forms.Textarea(attrs={
+                'rows': 4,
+                'placeholder': 'Ejemplo: motivos personales y así convenir a mis intereses'
+            }),
+        }
+
+        labels = {
+            'fecha_renuncia': 'Fecha de renuncia',
+            'fecha_baja': 'Fecha efectiva de baja',
+            'motivo': 'Motivo de la renuncia',
+        }
+
+    def __init__(self, *args, **kwargs):
+        self.trabajador = kwargs.pop('trabajador', None)
+        super().__init__(*args, **kwargs)
+
+        trabajadores_activos = Trabajador.objects.filter(
+            activo=True
+        ).select_related(
+            'empresa',
+            'area',
+            'puesto'
+        ).order_by(
+            'nombre',
+            'apellido_paterno',
+            'apellido_materno'
+        )
+
+        if self.trabajador:
+            trabajadores_activos = trabajadores_activos.exclude(
+                id=self.trabajador.id
+            )
+
+        self.fields['testigo_1_trabajador'].queryset = trabajadores_activos
+        self.fields['testigo_2_trabajador'].queryset = trabajadores_activos
+
+        if self.instance and self.instance.pk:
+            if self.instance.fecha_renuncia:
+                self.fields['fecha_renuncia'].initial = self.instance.fecha_renuncia.strftime('%Y-%m-%d')
+
+            if self.instance.fecha_baja:
+                self.fields['fecha_baja'].initial = self.instance.fecha_baja.strftime('%Y-%m-%d')
+
+        for field_name, field in self.fields.items():
+            if isinstance(field.widget, forms.Select):
+                field.widget.attrs.update({'class': 'form-select'})
+            else:
+                field.widget.attrs.update({'class': 'form-control'})
+
+        self.fields['testigo_1_trabajador'].widget.attrs.update({
+            'data-renuncia-testigo-1': 'true'
+        })
+
+        self.fields['testigo_2_trabajador'].widget.attrs.update({
+            'data-renuncia-testigo-2': 'true'
+        })
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        fecha_renuncia = cleaned_data.get('fecha_renuncia')
+        fecha_baja = cleaned_data.get('fecha_baja')
+        testigo_1 = cleaned_data.get('testigo_1_trabajador')
+        testigo_2 = cleaned_data.get('testigo_2_trabajador')
+
+        if fecha_renuncia and fecha_baja:
+            if fecha_baja < fecha_renuncia:
+                self.add_error(
+                    'fecha_baja',
+                    'La fecha efectiva de baja no puede ser menor que la fecha de renuncia.'
+                )
+
+        if testigo_1 and testigo_2 and testigo_1 == testigo_2:
+            self.add_error(
+                'testigo_2_trabajador',
+                'El testigo 2 no puede ser el mismo que el testigo 1.'
+            )
+
+        return cleaned_data
+
+    def save(self, commit=True):
+        renuncia = super().save(commit=False)
+
+        testigo_1 = self.cleaned_data.get('testigo_1_trabajador')
+        testigo_2 = self.cleaned_data.get('testigo_2_trabajador')
+
+        if testigo_1:
+            renuncia.testigo_1 = testigo_1.nombre_completo
+
+        if testigo_2:
+            renuncia.testigo_2 = testigo_2.nombre_completo
+
+        if self.trabajador:
+            renuncia.trabajador = self.trabajador
+
+        if commit:
+            renuncia.save()
+
+        return renuncia
+    
+class RenunciaVoluntariaFirmadaForm(forms.ModelForm):
+    class Meta:
+        model = RenunciaVoluntaria
+        fields = [
+            'documento_firmado',
+            'fecha_firma',
+            'observaciones_rh',
+        ]
+
+        widgets = {
+            'fecha_firma': forms.DateInput(
+                attrs={'type': 'date'},
+                format='%Y-%m-%d'
+            ),
+            'documento_firmado': forms.FileInput(attrs={
+                'accept': '.pdf,.doc,.docx,.jpg,.jpeg,.png'
+            }),
+            'observaciones_rh': forms.Textarea(attrs={
+                'rows': 3,
+                'placeholder': 'Observaciones internas de RH, si aplica.'
+            }),
+        }
+
+        labels = {
+            'documento_firmado': 'Renuncia firmada',
+            'fecha_firma': 'Fecha de firma',
+            'observaciones_rh': 'Observaciones RH',
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        if self.instance and self.instance.pk and self.instance.fecha_firma:
+            self.fields['fecha_firma'].initial = self.instance.fecha_firma.strftime('%Y-%m-%d')
+
+        self.fields['observaciones_rh'].required = False
+
+        for field in self.fields.values():
             field.widget.attrs.update({'class': 'form-control'})
 
 class SolicitudVacacionesForm(forms.ModelForm):

@@ -278,6 +278,7 @@ class PlantillaDocumento(models.Model):
         ACTA_ADMINISTRATIVA = 'ACTA_ADMINISTRATIVA', 'Acta administrativa'
         MEMORANDUM = 'MEMORANDUM', 'Memorándum'
         CARTA_RECOMENDACION = 'CARTA_RECOMENDACION', 'Carta de recomendación'
+        RENUNCIA_VOLUNTARIA = 'RENUNCIA_VOLUNTARIA', 'Renuncia voluntaria'
         OTRO = 'OTRO', 'Otro'
 
     nombre = models.CharField(max_length=160)
@@ -1114,6 +1115,316 @@ class CartaRecomendacion(models.Model):
             self.empresa_correo = getattr(empresa_base, 'correo', None) or self.empresa_correo or ''
             self.empresa_telefono = getattr(empresa_base, 'telefono', None) or self.empresa_telefono or ''
             self.empresa_web = getattr(empresa_base, 'sitio_web', None) or self.empresa_web or ''
+
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+class IntencionRenuncia(models.Model):
+
+    class EstadoIntencion(models.TextChoices):
+        PENDIENTE = 'PENDIENTE', 'Pendiente'
+        CONTACTADO = 'CONTACTADO', 'Contactado'
+        DESCARTADO = 'DESCARTADO', 'Descartado'
+        CONVERTIDO_RENUNCIA = 'CONVERTIDO_RENUNCIA', 'Convertido en renuncia'
+
+    trabajador = models.ForeignKey(
+        Trabajador,
+        on_delete=models.PROTECT,
+        related_name='intenciones_renuncia',
+        verbose_name='Trabajador'
+    )
+
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='intenciones_renuncia',
+        verbose_name='Usuario'
+    )
+
+    fecha_ingreso = models.DateTimeField(
+        default=timezone.now,
+        verbose_name='Fecha y hora de ingreso'
+    )
+
+    estado = models.CharField(
+        max_length=30,
+        choices=EstadoIntencion.choices,
+        default=EstadoIntencion.PENDIENTE,
+        verbose_name='Estado'
+    )
+
+    observaciones_rh = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name='Observaciones de RH'
+    )
+
+    atendido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='intenciones_renuncia_atendidas',
+        verbose_name='Atendido por'
+    )
+
+    fecha_atencion = models.DateTimeField(
+        blank=True,
+        null=True,
+        verbose_name='Fecha de atención'
+    )
+
+    activo = models.BooleanField(default=True)
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Intención de renuncia'
+        verbose_name_plural = 'Intenciones de renuncia'
+        ordering = ['-fecha_ingreso', '-id']
+
+    def __str__(self):
+        return f'{self.trabajador} - {self.get_estado_display()}'
+
+    @property
+    def esta_pendiente(self):
+        return self.estado == self.EstadoIntencion.PENDIENTE
+
+class RenunciaVoluntaria(models.Model):
+
+    class EstadoRenuncia(models.TextChoices):
+        BORRADOR = 'BORRADOR', 'Borrador'
+        GENERADA = 'GENERADA', 'Generada'
+        FIRMADA = 'FIRMADA', 'Firmada'
+        RECIBIDA_RH = 'RECIBIDA_RH', 'Recibida por RH'
+        CANCELADA = 'CANCELADA', 'Cancelada'
+
+    trabajador = models.ForeignKey(
+        Trabajador,
+        on_delete=models.PROTECT,
+        related_name='renuncias_voluntarias',
+        verbose_name='Trabajador'
+    )
+
+    intencion_renuncia = models.ForeignKey(
+        IntencionRenuncia,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='renuncias_voluntarias',
+        verbose_name='Intención de renuncia'
+    )
+
+    plantilla = models.ForeignKey(
+        PlantillaDocumento,
+        on_delete=models.PROTECT,
+        related_name='renuncias_voluntarias_generadas',
+        blank=True,
+        null=True,
+        verbose_name='Plantilla'
+    )
+
+    fecha_renuncia = models.DateField(
+        default=timezone.now,
+        verbose_name='Fecha de renuncia'
+    )
+
+    fecha_baja = models.DateField(
+        verbose_name='Fecha efectiva de baja'
+    )
+
+    motivo = models.TextField(
+        default='motivos personales y así convenir a mis intereses',
+        verbose_name='Motivo de la renuncia'
+    )
+
+    testigo_1 = models.CharField(
+        max_length=220,
+        blank=True,
+        null=True,
+        verbose_name='Testigo 1'
+    )
+
+    testigo_2 = models.CharField(
+        max_length=220,
+        blank=True,
+        null=True,
+        verbose_name='Testigo 2'
+    )
+
+    empresa_nombre = models.CharField(
+        max_length=220,
+        blank=True,
+        null=True,
+        verbose_name='Nombre de empresa'
+    )
+
+    empresa_domicilio = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name='Domicilio de empresa'
+    )
+
+    empresa_rfc = models.CharField(
+        max_length=30,
+        blank=True,
+        null=True,
+        verbose_name='RFC de empresa'
+    )
+
+    lugar_firma = models.CharField(
+        max_length=160,
+        blank=True,
+        null=True,
+        verbose_name='Lugar de firma'
+    )
+
+    representante_nombre = models.CharField(
+        max_length=180,
+        default='JAIME ANTONIO SÁNCHEZ ANDRADE',
+        verbose_name='Representante'
+    )
+
+    representante_cargo = models.CharField(
+        max_length=120,
+        default='DIRECTOR GENERAL',
+        verbose_name='Cargo del representante'
+    )
+
+    trabajador_nombre = models.CharField(
+        max_length=220,
+        blank=True,
+        null=True,
+        verbose_name='Nombre del trabajador'
+    )
+
+    trabajador_curp = models.CharField(
+        max_length=30,
+        blank=True,
+        null=True,
+        verbose_name='CURP del trabajador'
+    )
+
+    trabajador_puesto = models.CharField(
+        max_length=160,
+        blank=True,
+        null=True,
+        verbose_name='Puesto del trabajador'
+    )
+
+    trabajador_area = models.CharField(
+        max_length=160,
+        blank=True,
+        null=True,
+        verbose_name='Área del trabajador'
+    )
+
+    documento_generado = models.FileField(
+        upload_to='recursos_humanos/renuncias_voluntarias/generadas/',
+        blank=True,
+        null=True,
+        verbose_name='Documento generado'
+    )
+
+    documento_firmado = models.FileField(
+        upload_to='recursos_humanos/renuncias_voluntarias/firmadas/',
+        blank=True,
+        null=True,
+        verbose_name='Documento firmado'
+    )
+
+    fecha_firma = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name='Fecha de firma'
+    )
+
+    estado = models.CharField(
+        max_length=30,
+        choices=EstadoRenuncia.choices,
+        default=EstadoRenuncia.BORRADOR,
+        verbose_name='Estado'
+    )
+
+    observaciones_rh = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name='Observaciones de RH'
+    )
+
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='renuncias_voluntarias_registradas',
+        verbose_name='Registrado por'
+    )
+
+    activo = models.BooleanField(default=True)
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Renuncia voluntaria'
+        verbose_name_plural = 'Renuncias voluntarias'
+        ordering = ['-fecha_renuncia', '-id']
+
+    def __str__(self):
+        return f'{self.trabajador_nombre or self.trabajador} - {self.fecha_renuncia}'
+
+    def clean(self):
+        super().clean()
+
+        if self.fecha_baja and self.fecha_renuncia:
+            if self.fecha_baja < self.fecha_renuncia:
+                raise ValidationError({
+                    'fecha_baja': 'La fecha efectiva de baja no puede ser menor que la fecha de renuncia.'
+                })
+
+    def save(self, *args, **kwargs):
+        if self.trabajador_id and self.trabajador:
+            self.trabajador_nombre = self.trabajador.nombre_completo
+
+            self.trabajador_curp = (
+                getattr(self.trabajador, 'curp', None)
+                or ''
+            )
+
+            if self.trabajador.puesto:
+                self.trabajador_puesto = self.trabajador.puesto.nombre
+
+            if self.trabajador.area:
+                self.trabajador_area = self.trabajador.area.nombre
+
+            empresa = self.trabajador.empresa
+
+            if empresa:
+                self.empresa_nombre = (
+                    getattr(empresa, 'razon_social', None)
+                    or getattr(empresa, 'nombre_comercial', None)
+                    or str(empresa)
+                )
+
+                self.empresa_domicilio = (
+                    getattr(empresa, 'domicilio_fiscal', None)
+                    or ''
+                )
+
+                self.empresa_rfc = (
+                    getattr(empresa, 'rfc', None)
+                    or ''
+                )
+
+                self.lugar_firma = (
+                    getattr(empresa, 'lugar_firma', None)
+                    or self.lugar_firma
+                    or 'Xalapa, Ver.'
+                )
 
         self.full_clean()
         super().save(*args, **kwargs)

@@ -103,6 +103,17 @@
                     <i class="bi bi-megaphone"></i>
                     <span>Memorándums</span>
                 </a>
+                
+                <a href="{% url 'recursos_humanos:renuncias' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="direccion-renuncias-voluntarias"
+                data-tab-title="Dirección - Renuncias voluntarias"
+                data-tab-icon="bi-file-earmark-text"
+                data-tab-url="{% url 'recursos_humanos:renuncias' %}?embed=1">
+                    <i class="bi bi-file-earmark-text"></i>
+                    <span>Renuncias voluntarias</span>
+                </a>
 
                 <a href="{% url 'recursos_humanos:cartas_recomendacion' %}?embed=1"
                 class="sidebar-sublink"
@@ -353,6 +364,17 @@
                 data-tab-url="{% url 'recursos_humanos:cartas_recomendacion' %}?embed=1">
                     <i class="bi bi-file-earmark-person"></i>
                     <span>Cartas de recomendación</span>
+                </a>
+
+                <a href="{% url 'recursos_humanos:renuncias' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="rh-renuncias-voluntarias"
+                data-tab-title="RH - Renuncias voluntarias"
+                data-tab-icon="bi-file-earmark-text"
+                data-tab-url="{% url 'recursos_humanos:renuncias' %}?embed=1">
+                    <i class="bi bi-file-earmark-text"></i>
+                    <span>Renuncias voluntarias</span>
                 </a>
 
                 <a href="{% url 'recursos_humanos:bajas' %}?embed=1"

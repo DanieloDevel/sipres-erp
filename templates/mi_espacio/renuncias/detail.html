@@ -1,0 +1,128 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Mi renuncia voluntaria | Mi espacio{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-file-earmark-text"></i>
+                Mi renuncia voluntaria
+            </h2>
+            <p>Consulta y descarga el documento generado.</p>
+        </div>
+
+        <a href="{% url 'mi_espacio:renuncia_inicio' %}" class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-file-earmark-text"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ renuncia.trabajador_nombre }}</h3>
+            <p>
+                {{ renuncia.empresa_nombre|default:"Sin empresa" }}
+                ·
+                {{ renuncia.trabajador_puesto|default:"Sin puesto" }}
+            </p>
+
+            <div class="rh-profile-badges">
+                {% if renuncia.estado == 'GENERADA' %}
+                    <span class="rh-badge warning">{{ renuncia.get_estado_display }}</span>
+                {% elif renuncia.estado == 'FIRMADA' %}
+                    <span class="rh-badge success">{{ renuncia.get_estado_display }}</span>
+                {% elif renuncia.estado == 'CANCELADA' %}
+                    <span class="rh-badge danger">{{ renuncia.get_estado_display }}</span>
+                {% else %}
+                    <span class="rh-badge muted">{{ renuncia.get_estado_display }}</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-card mt-4">
+        <div class="rh-detail-title">
+            <i class="bi bi-info-circle"></i>
+            <h3>Información de la renuncia</h3>
+        </div>
+
+        <div class="rh-detail-grid">
+            <div>
+                <small>Fecha de renuncia</small>
+                <strong>{{ renuncia.fecha_renuncia|date:"d/m/Y" }}</strong>
+            </div>
+
+            <div>
+                <small>Fecha efectiva de baja</small>
+                <strong>{{ renuncia.fecha_baja|date:"d/m/Y" }}</strong>
+            </div>
+
+            <div>
+                <small>Empresa</small>
+                <strong>{{ renuncia.empresa_nombre|default:"Sin empresa" }}</strong>
+            </div>
+
+            <div>
+                <small>Área</small>
+                <strong>{{ renuncia.trabajador_area|default:"Sin área" }}</strong>
+            </div>
+
+            <div>
+                <small>Puesto</small>
+                <strong>{{ renuncia.trabajador_puesto|default:"Sin puesto" }}</strong>
+            </div>
+
+            <div>
+                <small>CURP</small>
+                <strong>{{ renuncia.trabajador_curp|default:"Sin CURP" }}</strong>
+            </div>
+
+            <div>
+                <small>Testigo 1</small>
+                <strong>{{ renuncia.testigo_1|default:"Sin testigo" }}</strong>
+            </div>
+
+            <div>
+                <small>Testigo 2</small>
+                <strong>{{ renuncia.testigo_2|default:"Sin testigo" }}</strong>
+            </div>
+        </div>
+
+        <div class="rh-observations mt-3">
+            <strong>Motivo</strong>
+            <p>{{ renuncia.motivo|linebreaksbr }}</p>
+        </div>
+    </div>
+
+    <div class="rh-card mt-4">
+        <div class="rh-detail-title">
+            <i class="bi bi-file-earmark-word"></i>
+            <h3>Documento</h3>
+        </div>
+
+        <div class="rh-form-actions">
+            {% if renuncia.documento_generado %}
+            <a href="{% url 'mi_espacio:renuncia_download' renuncia.id %}" class="rh-btn-primary">
+                <i class="bi bi-download"></i>
+                Descargar renuncia
+            </a>
+            {% else %}
+            <span class="rh-badge muted">Documento pendiente</span>
+            {% endif %}
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

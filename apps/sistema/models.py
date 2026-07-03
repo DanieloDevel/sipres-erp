@@ -1,3 +1,5 @@
+from time import timezone
+
 from django.conf import settings
 from django.db import models
 
@@ -153,3 +155,138 @@ class PermisoUsuarioModulo(models.Model):
 
     def __str__(self):
         return f'{self.perfil.usuario.username} → {self.modulo.nombre}'
+    
+
+class NotificacionSistema(models.Model):
+
+    class TipoNotificacion(models.TextChoices):
+        INFO = 'INFO', 'Información'
+        ALERTA = 'ALERTA', 'Alerta'
+        ADVERTENCIA = 'ADVERTENCIA', 'Advertencia'
+        EXITO = 'EXITO', 'Éxito'
+
+    class ModuloDestino(models.TextChoices):
+        DIRECCION = 'DIRECCION', 'Dirección'
+        RRHH = 'RRHH', 'Recursos Humanos'
+        VENTAS = 'VENTAS', 'Ventas'
+        ALMACEN = 'ALMACEN', 'Almacén'
+        COMPRAS = 'COMPRAS', 'Compras'
+        PROYECTOS = 'PROYECTOS', 'Proyectos'
+        FINANZAS = 'FINANZAS', 'Finanzas'
+        GENERAL = 'GENERAL', 'General'
+
+    titulo = models.CharField(
+        max_length=180,
+        verbose_name='Título'
+    )
+
+    mensaje = models.TextField(
+        verbose_name='Mensaje'
+    )
+
+    tipo = models.CharField(
+        max_length=20,
+        choices=TipoNotificacion.choices,
+        default=TipoNotificacion.INFO,
+        verbose_name='Tipo'
+    )
+
+    modulo_origen = models.CharField(
+        max_length=80,
+        blank=True,
+        null=True,
+        verbose_name='Módulo origen'
+    )
+
+    modulo_destino = models.CharField(
+        max_length=80,
+        choices=ModuloDestino.choices,
+        default=ModuloDestino.GENERAL,
+        verbose_name='Módulo destino'
+    )
+
+    usuario_destino = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        blank=True,
+        null=True,
+        related_name='notificaciones_sistema',
+        verbose_name='Usuario destino'
+    )
+
+    url_destino = models.CharField(
+        max_length=300,
+        blank=True,
+        null=True,
+        verbose_name='URL destino'
+    )
+
+    tab_id = models.CharField(
+        max_length=120,
+        blank=True,
+        null=True,
+        verbose_name='ID de pestaña'
+    )
+
+    tab_title = models.CharField(
+        max_length=160,
+        blank=True,
+        null=True,
+        verbose_name='Título de pestaña'
+    )
+
+    tab_icon = models.CharField(
+        max_length=80,
+        blank=True,
+        null=True,
+        verbose_name='Icono de pestaña'
+    )
+
+    referencia_modelo = models.CharField(
+        max_length=120,
+        blank=True,
+        null=True,
+        verbose_name='Modelo de referencia'
+    )
+
+    referencia_id = models.PositiveIntegerField(
+        blank=True,
+        null=True,
+        verbose_name='ID de referencia'
+    )
+
+    leida = models.BooleanField(
+        default=False,
+        verbose_name='Leída'
+    )
+
+    fecha_leida = models.DateTimeField(
+        blank=True,
+        null=True,
+        verbose_name='Fecha de lectura'
+    )
+
+    activo = models.BooleanField(default=True)
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Notificación del sistema'
+        verbose_name_plural = 'Notificaciones del sistema'
+        ordering = ['-creado_en', '-id']
+
+    def __str__(self):
+        return f'{self.titulo} - {self.get_modulo_destino_display()}'
+
+    def marcar_como_leida(self):
+        if not self.leida:
+            from django.utils import timezone as django_timezone
+
+            self.leida = True
+            self.fecha_leida = django_timezone.now()
+            self.save(update_fields=[
+                'leida',
+                'fecha_leida',
+                'actualizado_en',
+            ])
