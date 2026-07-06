@@ -1,0 +1,151 @@
+.topbar-message-slot {
+    flex: 1;
+    min-width: 220px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0 16px;
+    overflow: hidden;
+}
+
+.sipres-global-messages {
+    width: min(620px, 100%);
+    min-height: 40px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.sipres-global-messages--floating {
+    position: fixed;
+    top: 18px;
+    left: 50%;
+    z-index: 999999;
+    transform: translateX(-50%);
+    width: min(620px, calc(100% - 32px));
+}
+
+.sipres-global-message {
+    width: 100%;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    animation: sipresMessageIn 0.22s ease-out;
+}
+
+.sipres-global-message__icon {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    font-size: 14px;
+}
+
+.sipres-global-message__content {
+    min-width: 0;
+    flex: 1;
+    color: inherit;
+    font-size: 13px;
+    font-weight: 750;
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sipres-global-message__close {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.72;
+    cursor: pointer;
+}
+
+.sipres-global-message__close:hover {
+    opacity: 1;
+    background: rgba(15, 23, 42, 0.08);
+}
+
+.sipres-global-message--success {
+    color: #05603a;
+    background: #d1fadf;
+    border-color: #75e0a7;
+}
+
+.sipres-global-message--success .sipres-global-message__icon {
+    background: #a6f4c5;
+}
+
+.sipres-global-message--error {
+    color: #912018;
+    background: #fee4e2;
+    border-color: #fda29b;
+}
+
+.sipres-global-message--error .sipres-global-message__icon {
+    background: #fecdca;
+}
+
+.sipres-global-message--warning {
+    color: #93370d;
+    background: #fef0c7;
+    border-color: #fdb022;
+}
+
+.sipres-global-message--warning .sipres-global-message__icon {
+    background: #fedf89;
+}
+
+.sipres-global-message--info {
+    color: #00359e;
+    background: #dbeafe;
+    border-color: #93c5fd;
+}
+
+.sipres-global-message--info .sipres-global-message__icon {
+    background: #bfdbfe;
+}
+
+@keyframes sipresMessageIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (max-width: 1100px) {
+    .topbar-message-slot {
+        max-width: 360px;
+        padding: 0 8px;
+    }
+
+    .sipres-global-message__content {
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 850px) {
+    .topbar-message-slot {
+        display: none;
+    }
+}

@@ -12,6 +12,7 @@
 
     <link rel="stylesheet" href="{% static 'css/base/variables.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/embed.css' %}">
+    <link rel="stylesheet" href="{% static 'css/base/global_messages.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/loader.css' %}">
     <link rel="icon" type="image/png" href="{% static 'img/sipres_fav.png' %}">
     <link rel="shortcut icon" type="image/png" href="{% static 'img/sipres_fav.png' %}">
@@ -23,8 +24,19 @@
     <main class="embed-main">
         {% block content %}{% endblock %}
     </main>
+    <div id="sipresDjangoMessages" class="d-none" aria-hidden="true">
+        {% if messages %}
+            {% for message in messages %}
+                <div data-sipres-message="true"
+                    data-message-level="{{ message.tags|default:'info' }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{% static 'js/base/global_messages.js' %}"></script>
     {% block extra_js %}{% endblock %}
 
     <div id="sipresGlobalLoader" class="sipres-loader-overlay d-none">

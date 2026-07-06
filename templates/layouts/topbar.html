@@ -7,6 +7,14 @@
         </div>
     </div>
 
+    <div class="topbar-message-slot">
+        <div id="sipresGlobalMessages"
+             class="sipres-global-messages"
+             aria-live="polite"
+             aria-atomic="true">
+        </div>
+    </div>
+
     <div class="topbar-right">
         <button class="topbar-icon-btn" type="button" title="Buscar">
             <i class="bi bi-search"></i>
@@ -58,6 +66,7 @@
                 </small>
             </div>
         </div>
+
         <form method="post" action="{% url 'accounts:logout' %}" class="topbar-logout-form">
             {% csrf_token %}
             <button class="topbar-icon-btn" type="submit" title="Cerrar sesión">
