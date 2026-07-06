@@ -7,6 +7,7 @@
 
 <link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/asistencias.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/asistencias_loader.css' %}">
 
 <section class="rh-page">
 
@@ -28,18 +29,29 @@
                 Filtrar
             </button>
 
-            <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1"
+            class="rh-btn-light"
+            data-sipres-page-loader="true"
+            data-loader-title="Cargando importaciones..."
+            data-loader-text="Consultando importaciones biométricas.">
                 <i class="bi bi-file-earmark-spreadsheet"></i>
                 Importaciones
             </a>
 
-            <a href="{% url 'recursos_humanos:asistencias_importar_excel' %}?embed=1" class="rh-btn-primary">
+            <a href="{% url 'recursos_humanos:asistencias_importar_excel' %}?embed=1"
+            class="rh-btn-primary"
+            data-sipres-page-loader="true"
+            data-loader-title="Cargando importador..."
+            data-loader-text="Preparando pantalla para importar archivo Excel.">
                 <i class="bi bi-cloud-arrow-up"></i>
                 Importar Excel
             </a>
 
             <a href="{% url 'recursos_humanos:asistencias_diarias_exportar_excel' %}?{{ request.GET.urlencode }}"
-            class="rh-btn-primary">
+            class="rh-btn-primary"
+            data-sipres-excel-download="true"
+            data-loader-title="Generando Excel..."
+            data-loader-text="Procesando asistencias. El archivo se descargará automáticamente.">
                 <i class="bi bi-file-earmark-excel"></i>
                 Exportar Excel
             </a>
@@ -216,7 +228,10 @@
 
                             <td>
                                 {% if asistencia.importacion %}
-                                    <a href="{% url 'recursos_humanos:asistencias_importacion_detalle' asistencia.importacion.id %}?embed=1">
+                                    <a href="{% url 'recursos_humanos:asistencias_importacion_detalle' asistencia.importacion.id %}?embed=1"
+                                    data-sipres-page-loader="true"
+                                    data-loader-title="Cargando importación..."
+                                    data-loader-text="Consultando detalle de la importación biométrica.">
                                         <small>{{ asistencia.importacion.nombre_archivo_original }}</small>
                                     </a>
                                 {% else %}
@@ -253,10 +268,10 @@
         <div class="modal-content">
 
             <form method="get"
-                  action="{% url 'recursos_humanos:asistencias_diarias' %}"
-                  data-loader="true"
-                  data-loader-title="Cargando asistencias..."
-                  data-loader-text="Consultando registros de asistencia.">
+                action="{% url 'recursos_humanos:asistencias_diarias' %}"
+                data-sipres-loader="true"
+                data-loader-title="Cargando asistencias..."
+                data-loader-text="Consultando registros de asistencia.">
 
                 <input type="hidden" name="embed" value="1">
 
@@ -385,7 +400,11 @@
                 </div>
 
                 <div class="modal-footer">
-                    <a href="{% url 'recursos_humanos:asistencias_diarias' %}?embed=1" class="rh-btn-light">
+                    <a href="{% url 'recursos_humanos:asistencias_diarias' %}?embed=1"
+                    class="rh-btn-light"
+                    data-sipres-page-loader="true"
+                    data-loader-title="Limpiando filtros..."
+                    data-loader-text="Cargando asistencia diaria sin filtros.">
                         <i class="bi bi-x-circle"></i>
                         Limpiar filtros
                     </a>
@@ -409,5 +428,6 @@
 </section>
 
 <script src="{% static 'js/modules/recursos_humanos/asistencias.js' %}"></script>
+<script src="{% static 'js/modules/recursos_humanos/asistencias_loader.js' %}"></script>
 
 {% endblock %}

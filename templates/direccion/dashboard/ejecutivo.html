@@ -297,295 +297,244 @@
         </div>
     </div>
 
-    <div class="row g-4 mt-1">
-
-        <div class="col-xl-6">
-            <div class="rh-card h-100">
-                <div class="rh-section-title">
-                    <div>
-                        <h3>
-                            <i class="bi bi-diagram-3"></i>
-                            Áreas con más incidencias
-                        </h3>
-                        <p>Ranking por faltas, retardos, salidas e incompletos.</p>
-                    </div>
-                </div>
-
-                <div class="rh-table-wrap">
-                    <table class="rh-table">
-                        <thead>
-                            <tr>
-                                <th>Área</th>
-                                <th>Faltas</th>
-                                <th>Retardos</th>
-                                <th>Salidas</th>
-                                <th>Total</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            {% for item in top_areas %}
-                            <tr>
-                                <td>
-                                    <strong>{{ item.area.nombre }}</strong>
-                                </td>
-                                <td>{{ item.faltas }}</td>
-                                <td>{{ item.retardos }}</td>
-                                <td>{{ item.salidas }}</td>
-                                <td>
-                                    <span class="rh-badge danger">{{ item.total }}</span>
-                                </td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="5">
-                                    <div class="rh-empty">
-                                        <i class="bi bi-check-circle"></i>
-                                        <h4>Sin incidencias por área</h4>
-                                        <p>No se encontraron incidencias en el periodo.</p>
-                                    </div>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-
-                    </table>
-                </div>
+    {% if top_trabajadores %}
+    <details class="rh-card mt-4">
+        <summary class="rh-section-title" style="cursor: pointer;">
+            <div>
+                <h3>
+                    <i class="bi bi-person-lines-fill"></i>
+                    Trabajadores con incidencias
+                </h3>
+                <p>Ver trabajadores que requieren revisión durante el periodo seleccionado.</p>
             </div>
-        </div>
+        </summary>
 
-        <div class="col-xl-6">
-            <div class="rh-card h-100">
-                <div class="rh-section-title">
-                    <div>
-                        <h3>
-                            <i class="bi bi-person-lines-fill"></i>
-                            Trabajadores con más incidencias
-                        </h3>
-                        <p>Top de trabajadores que requieren revisión.</p>
-                    </div>
-                </div>
+        <div class="rh-table-wrap mt-2">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Trabajador</th>
+                        <th>Empresa / Área</th>
+                        <th>Faltas</th>
+                        <th>Retardos</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
 
-                <div class="rh-table-wrap">
-                    <table class="rh-table">
-                        <thead>
-                            <tr>
-                                <th>Trabajador</th>
-                                <th>Empresa / Área</th>
-                                <th>Faltas</th>
-                                <th>Retardos</th>
-                                <th>Total</th>
-                            </tr>
-                        </thead>
+                <tbody>
+                    {% for item in top_trabajadores %}
+                    <tr>
+                        <td>
+                            <strong>{{ item.trabajador.nombre_completo }}</strong>
+                            <small>
+                                {% if item.trabajador.puesto %}
+                                    {{ item.trabajador.puesto.nombre }}
+                                {% else %}
+                                    Sin puesto
+                                {% endif %}
+                            </small>
+                        </td>
 
-                        <tbody>
-                            {% for item in top_trabajadores %}
-                            <tr>
-                                <td>
-                                    <strong>{{ item.trabajador.nombre_completo }}</strong>
-                                    <small>{{ item.trabajador.puesto.nombre }}</small>
-                                </td>
-                                <td>
-                                    <strong>
-                                        {% if item.trabajador.empresa %}
-                                        {{ item.trabajador.empresa.nombre_comercial }}
-                                        {% else %}
-                                        Sin empresa
-                                        {% endif %}
-                                    </strong>
-                                    <small>
-                                        {% if item.trabajador.area %}
-                                        {{ item.trabajador.area.nombre }}
-                                        {% else %}
-                                        Sin área
-                                        {% endif %}
-                                    </small>
-                                </td>
-                                <td>{{ item.faltas }}</td>
-                                <td>{{ item.retardos }}</td>
-                                <td>
-                                    <span class="rh-badge danger">{{ item.total }}</span>
-                                </td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="5">
-                                    <div class="rh-empty">
-                                        <i class="bi bi-check-circle"></i>
-                                        <h4>Sin trabajadores con incidencias</h4>
-                                        <p>No se encontraron incidencias en el periodo.</p>
-                                    </div>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-
-                    </table>
-                </div>
-            </div>
-        </div>
-
-    </div>
-
-    <div class="row g-4 mt-1">
-
-        <div class="col-xl-7">
-            <div class="rh-card h-100">
-                <div class="rh-section-title">
-                    <div>
-                        <h3>
-                            <i class="bi bi-exclamation-circle"></i>
-                            Últimas incidencias
-                        </h3>
-                        <p>Registros más recientes que requieren revisión.</p>
-                    </div>
-                </div>
-
-                <div class="rh-table-wrap">
-                    <table class="rh-table">
-                        <thead>
-                            <tr>
-                                <th>Fecha</th>
-                                <th>Trabajador</th>
-                                <th>Estado</th>
-                                <th>Observación</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            {% for asistencia in ultimas_incidencias %}
-                            <tr>
-                                <td>{{ asistencia.fecha|date:"d/m/Y" }}</td>
-                                <td>
-                                    {% if asistencia.trabajador %}
-                                    <strong>{{ asistencia.trabajador.nombre_completo }}</strong>
-                                    <small>
-                                        {% if asistencia.trabajador.area %}
-                                        {{ asistencia.trabajador.area.nombre }}
-                                        {% else %}
-                                        Sin área
-                                        {% endif %}
-                                    </small>
-                                    {% else %}
-                                    <strong>{{ asistencia.nombre_biometrico }}</strong>
-                                    <small>ID biométrico: {{ asistencia.id_biometrico }}</small>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {% if asistencia.estado == 'FALTA' %}
-                                        <span class="rh-badge danger">{{ asistencia.get_estado_display }}</span>
-
-                                    {% elif asistencia.estado == 'RETARDO' %}
-                                        <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
-
-                                    {% elif asistencia.estado == 'SALIDA_ANTICIPADA' %}
-                                        <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
-
-                                    {% elif asistencia.estado == 'RETARDO_Y_SALIDA_ANTICIPADA' %}
-                                        <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
-
-                                    {% elif asistencia.estado == 'REGISTRO_INCOMPLETO' %}
-                                        <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
-
-                                    {% elif asistencia.estado == 'SIN_TRABAJADOR' %}
-                                        <span class="rh-badge danger">{{ asistencia.get_estado_display }}</span>
-
-                                    {% elif asistencia.estado == 'SIN_HORARIO' %}
-                                        <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
-
-                                    {% else %}
-                                        <span class="rh-badge muted">{{ asistencia.get_estado_display }}</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <small>{{ asistencia.observaciones }}</small>
-                                </td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="4">
-                                    <div class="rh-empty">
-                                        <i class="bi bi-check-circle"></i>
-                                        <h4>Sin incidencias recientes</h4>
-                                        <p>No se encontraron incidencias en el periodo.</p>
-                                    </div>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-5">
-            <div class="rh-card h-100">
-                <div class="rh-section-title">
-                    <div>
-                        <h3>
-                            <i class="bi bi-heart-pulse"></i>
-                            Incapacidades activas
-                        </h3>
-                        <p>Incapacidades vigentes dentro del periodo consultado.</p>
-                    </div>
-                </div>
-
-                <div class="rh-table-wrap">
-                    <table class="rh-table">
-                        <thead>
-                            <tr>
-                                <th>Trabajador</th>
-                                <th>Periodo</th>
-                                <th>Empresa</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            {% for incapacidad in incapacidades_activas %}
-                            <tr>
-                                <td>
-                                    <strong>{{ incapacidad.trabajador.nombre_completo }}</strong>
-                                    <small>
-                                        {% if incapacidad.trabajador.area %}
-                                        {{ incapacidad.trabajador.area.nombre }}
-                                        {% else %}
-                                        Sin área
-                                        {% endif %}
-                                    </small>
-                                </td>
-                                <td>
-                                    {{ incapacidad.fecha_inicio|date:"d/m/Y" }}
-                                    -
-                                    {{ incapacidad.fecha_fin|date:"d/m/Y" }}
-                                </td>
-                                <td>
-                                    {% if incapacidad.trabajador.empresa %}
-                                    {{ incapacidad.trabajador.empresa.nombre_comercial }}
-                                    {% else %}
+                        <td>
+                            <strong>
+                                {% if item.trabajador.empresa %}
+                                    {{ item.trabajador.empresa.nombre_comercial }}
+                                {% else %}
                                     Sin empresa
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="3">
-                                    <div class="rh-empty">
-                                        <i class="bi bi-check-circle"></i>
-                                        <h4>Sin incapacidades activas</h4>
-                                        <p>No hay incapacidades activas en el periodo.</p>
-                                    </div>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
+                                {% endif %}
+                            </strong>
+                            <small>
+                                {% if item.trabajador.area %}
+                                    {{ item.trabajador.area.nombre }}
+                                {% else %}
+                                    Sin área
+                                {% endif %}
+                            </small>
+                        </td>
 
-                    </table>
+                        <td>{{ item.faltas }}</td>
+                        <td>{{ item.retardos }}</td>
+                        <td>
+                            <span class="rh-badge danger">{{ item.total }}</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+    </details>
+    {% endif %}
+
+    <details class="rh-card mt-4">
+        <summary class="rh-section-title" style="cursor: pointer;">
+            <div>
+                <h3>
+                    <i class="bi bi-exclamation-circle"></i>
+                    Seguimiento operativo
+                </h3>
+                <p>Ver últimas incidencias e incapacidades activas del periodo seleccionado.</p>
+            </div>
+        </summary>
+
+        <div class="row g-4 mt-2">
+
+            <div class="col-xl-7">
+                <div class="rh-card h-100">
+                    <div class="rh-section-title">
+                        <div>
+                            <h3>
+                                <i class="bi bi-exclamation-circle"></i>
+                                Últimas incidencias
+                            </h3>
+                            <p>Registros más recientes que requieren revisión.</p>
+                        </div>
+                    </div>
+
+                    <div class="rh-table-wrap">
+                        <table class="rh-table">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Trabajador</th>
+                                    <th>Estado</th>
+                                    <th>Observación</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {% for asistencia in ultimas_incidencias %}
+                                <tr>
+                                    <td>{{ asistencia.fecha|date:"d/m/Y" }}</td>
+
+                                    <td>
+                                        {% if asistencia.trabajador %}
+                                            <strong>{{ asistencia.trabajador.nombre_completo }}</strong>
+                                            <small>
+                                                {% if asistencia.trabajador.area %}
+                                                    {{ asistencia.trabajador.area.nombre }}
+                                                {% else %}
+                                                    Sin área
+                                                {% endif %}
+                                            </small>
+                                        {% else %}
+                                            <strong>{{ asistencia.nombre_biometrico }}</strong>
+                                            <small>ID biométrico: {{ asistencia.id_biometrico }}</small>
+                                        {% endif %}
+                                    </td>
+
+                                    <td>
+                                        {% if asistencia.estado == 'FALTA' %}
+                                            <span class="rh-badge danger">{{ asistencia.get_estado_display }}</span>
+                                        {% elif asistencia.estado == 'RETARDO' %}
+                                            <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+                                        {% elif asistencia.estado == 'SALIDA_ANTICIPADA' %}
+                                            <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+                                        {% elif asistencia.estado == 'RETARDO_Y_SALIDA_ANTICIPADA' %}
+                                            <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+                                        {% elif asistencia.estado == 'REGISTRO_INCOMPLETO' %}
+                                            <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+                                        {% elif asistencia.estado == 'SIN_TRABAJADOR' %}
+                                            <span class="rh-badge danger">{{ asistencia.get_estado_display }}</span>
+                                        {% elif asistencia.estado == 'SIN_HORARIO' %}
+                                            <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+                                        {% else %}
+                                            <span class="rh-badge muted">{{ asistencia.get_estado_display }}</span>
+                                        {% endif %}
+                                    </td>
+
+                                    <td>
+                                        <small>{{ asistencia.observaciones|default:"Sin observaciones" }}</small>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4">
+                                        <div class="rh-empty">
+                                            <i class="bi bi-check-circle"></i>
+                                            <h4>Sin incidencias recientes</h4>
+                                            <p>No se encontraron incidencias en el periodo.</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+
+                        </table>
+                    </div>
                 </div>
             </div>
-        </div>
 
-    </div>
+            <div class="col-xl-5">
+                <div class="rh-card h-100">
+                    <div class="rh-section-title">
+                        <div>
+                            <h3>
+                                <i class="bi bi-heart-pulse"></i>
+                                Incapacidades activas
+                            </h3>
+                            <p>Incapacidades vigentes dentro del periodo consultado.</p>
+                        </div>
+                    </div>
+
+                    <div class="rh-table-wrap">
+                        <table class="rh-table">
+                            <thead>
+                                <tr>
+                                    <th>Trabajador</th>
+                                    <th>Periodo</th>
+                                    <th>Empresa</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {% for incapacidad in incapacidades_activas %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ incapacidad.trabajador.nombre_completo }}</strong>
+                                        <small>
+                                            {% if incapacidad.trabajador.area %}
+                                                {{ incapacidad.trabajador.area.nombre }}
+                                            {% else %}
+                                                Sin área
+                                            {% endif %}
+                                        </small>
+                                    </td>
+
+                                    <td>
+                                        {{ incapacidad.fecha_inicio|date:"d/m/Y" }}
+                                        -
+                                        {{ incapacidad.fecha_fin|date:"d/m/Y" }}
+                                    </td>
+
+                                    <td>
+                                        {% if incapacidad.trabajador.empresa %}
+                                            {{ incapacidad.trabajador.empresa.nombre_comercial }}
+                                        {% else %}
+                                            Sin empresa
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="3">
+                                        <div class="rh-empty">
+                                            <i class="bi bi-check-circle"></i>
+                                            <h4>Sin incapacidades activas</h4>
+                                            <p>No hay incapacidades activas en el periodo.</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </details>
 
 </section>
 {{ grafica_estados_json|json_script:"grafica-estados-data" }}

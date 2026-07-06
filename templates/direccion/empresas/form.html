@@ -12,10 +12,19 @@
     <div class="rh-header">
         <div>
             <h2>
-                <i class="bi bi-buildings"></i>
+                {% if modo == 'crear' %}
+                    <i class="bi bi-building-add"></i>
+                {% else %}
+                    <i class="bi bi-pencil-square"></i>
+                {% endif %}
                 {{ titulo }}
             </h2>
-            <p>Captura los datos fiscales y administrativos de la empresa.</p>
+
+            {% if modo == 'crear' %}
+                <p>Registra una nueva empresa o razón social para uso administrativo, fiscal y documental.</p>
+            {% else %}
+                <p>Actualiza los datos fiscales y administrativos de la empresa seleccionada.</p>
+            {% endif %}
         </div>
 
         <a href="{% url 'direccion:empresas' %}?embed=1" class="rh-btn-light">
@@ -24,7 +33,48 @@
         </a>
     </div>
 
-    <form method="post" class="rh-card rh-form-card" novalidate>
+    {% if modo == 'editar' and empresa %}
+    <div class="rh-profile-card">
+        <div class="rh-profile-avatar">
+            <i class="bi bi-building"></i>
+        </div>
+
+        <div class="rh-profile-info">
+            <h3>{{ empresa.nombre_comercial }}</h3>
+            <p>{{ empresa.razon_social }}</p>
+
+            <div class="rh-profile-badges">
+                {% if empresa.activa %}
+                    <span class="rh-badge success">Activa</span>
+                {% else %}
+                    <span class="rh-badge danger">Inactiva</span>
+                {% endif %}
+
+                <span class="rh-badge muted">{{ empresa.rfc|default:"Sin RFC" }}</span>
+            </div>
+        </div>
+
+        <div class="rh-profile-meta">
+            <div>
+                <small>Creada</small>
+                <strong>{{ empresa.creado_en|date:"d/m/Y H:i" }}</strong>
+            </div>
+
+            <div>
+                <small>Actualizada</small>
+                <strong>{{ empresa.actualizado_en|date:"d/m/Y H:i" }}</strong>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <form method="post"
+          class="rh-card rh-form-card mt-3"
+          novalidate
+          data-loader="true"
+          data-loader-title="Guardando empresa..."
+          data-loader-text="Validando y registrando la información.">
+
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -39,59 +89,115 @@
             <div class="rh-section-title">
                 <i class="bi bi-building"></i>
                 <div>
-                    <h3>Datos de la empresa</h3>
-                    <p>Información principal de la razón social.</p>
+                    <h3>Datos principales</h3>
+                    <p>Información de identificación de la empresa dentro de SiPREs.</p>
                 </div>
             </div>
 
             <div class="row g-3">
 
                 <div class="col-md-4">
-                    <label class="form-label fw-semibold">{{ form.nombre_comercial.label }}</label>
+                    <label class="form-label fw-semibold" for="{{ form.nombre_comercial.id_for_label }}">
+                        {{ form.nombre_comercial.label }}
+                    </label>
                     {{ form.nombre_comercial }}
+
                     {% for error in form.nombre_comercial.errors %}
                         <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
+
+                    <small class="text-muted">Ejemplo: GDS, Matriz, Sucursal Córdoba.</small>
                 </div>
 
                 <div class="col-md-8">
-                    <label class="form-label fw-semibold">{{ form.razon_social.label }}</label>
+                    <label class="form-label fw-semibold" for="{{ form.razon_social.id_for_label }}">
+                        {{ form.razon_social.label }}
+                    </label>
                     {{ form.razon_social }}
+
                     {% for error in form.razon_social.errors %}
                         <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
+
+                    <small class="text-muted">Nombre legal completo de la empresa.</small>
                 </div>
 
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-card-text"></i>
+                <div>
+                    <h3>Datos fiscales</h3>
+                    <p>Información usada para documentos, contratos, reportes y procesos administrativos.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
                 <div class="col-md-4">
-                    <label class="form-label fw-semibold">{{ form.rfc.label }}</label>
+                    <label class="form-label fw-semibold" for="{{ form.rfc.id_for_label }}">
+                        {{ form.rfc.label }}
+                    </label>
                     {{ form.rfc }}
+
                     {% for error in form.rfc.errors %}
                         <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
+
+                    <small class="text-muted">Se convertirá automáticamente a mayúsculas.</small>
                 </div>
 
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">{{ form.representante_legal.label }}</label>
-                    {{ form.representante_legal }}
-                    {% for error in form.representante_legal.errors %}
-                        <div class="text-danger small mt-1">{{ error }}</div>
-                    {% endfor %}
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">{{ form.lugar_firma.label }}</label>
-                    {{ form.lugar_firma }}
-                    {% for error in form.lugar_firma.errors %}
-                        <div class="text-danger small mt-1">{{ error }}</div>
-                    {% endfor %}
-                </div>
-
-                <div class="col-md-12">
-                    <label class="form-label fw-semibold">{{ form.domicilio_fiscal.label }}</label>
+                <div class="col-md-8">
+                    <label class="form-label fw-semibold" for="{{ form.domicilio_fiscal.id_for_label }}">
+                        {{ form.domicilio_fiscal.label }}
+                    </label>
                     {{ form.domicilio_fiscal }}
+
                     {% for error in form.domicilio_fiscal.errors %}
                         <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rh-form-section">
+            <div class="rh-section-title">
+                <i class="bi bi-person-badge"></i>
+                <div>
+                    <h3>Datos administrativos</h3>
+                    <p>Información para firmas, documentos laborales y representación de la empresa.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="{{ form.representante_legal.id_for_label }}">
+                        {{ form.representante_legal.label }}
+                    </label>
+                    {{ form.representante_legal }}
+
+                    {% for error in form.representante_legal.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+
+                    <small class="text-muted">Nombre de quien firma documentos por parte de la empresa.</small>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="{{ form.lugar_firma.id_for_label }}">
+                        {{ form.lugar_firma.label }}
+                    </label>
+                    {{ form.lugar_firma }}
+
+                    {% for error in form.lugar_firma.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+
+                    <small class="text-muted">Ejemplo: Perote, Veracruz.</small>
                 </div>
 
                 <div class="col-md-12">
@@ -101,6 +207,10 @@
                             Empresa activa
                         </label>
                     </div>
+
+                    <small class="text-muted">
+                        Una empresa inactiva puede conservarse en histórico, pero no se recomienda usarla para nuevos registros.
+                    </small>
 
                     {% for error in form.activa.errors %}
                         <div class="text-danger small mt-1">{{ error }}</div>
@@ -124,5 +234,7 @@
     </form>
 
 </section>
+
+<script src="{% static 'js/modules/direccion/empresas/form.js' %}"></script>
 
 {% endblock %}

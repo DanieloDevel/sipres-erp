@@ -26,16 +26,27 @@
         </a>
         {% endif %}
 
-        <a href="{% url 'mi_espacio:index' %}?embed=1"
-        class="sidebar-link"
-        data-open-tab="true"
-        data-tab-id="mi-espacio"
-        data-tab-title="Mi espacio"
-        data-tab-icon="bi-person-circle"
-        data-tab-url="{% url 'mi_espacio:index' %}?embed=1">
-            <i class="bi bi-person-circle"></i>
-            <span>Reglamento</span>
-        </a>
+        <!-- Reglamento -->
+        {% if request.user|puede_ver_modulo:"REGLAMENTO" %}
+        <div class="sidebar-group">
+            <button class="sidebar-link sidebar-toggle" type="button" title="Reglamento">
+                <i class="bi bi-journal-bookmark"></i>
+                <span>Reglamento</span>
+            </button>
+
+            <div class="sidebar-submenu">
+                <a href="#" class="sidebar-sublink">
+                    <i class="bi bi-clipboard-check"></i>
+                    <span>Checklist de inducción</span>
+                </a>
+
+                <a href="#" class="sidebar-sublink">
+                    <i class="bi bi-file-earmark-ruled"></i>
+                    <span>Reglamento interno</span>
+                </a>
+            </div>
+        </div>
+        {% endif %}
 
         <!-- Dirección -->
         {% if request.user|puede_ver_modulo:"DIRECCION" %}
@@ -79,7 +90,13 @@
                     <span>Autorizaciones</span>
                 </a>
 
-                <a href="#" class="sidebar-sublink">
+                <a href="{% url 'direccion:reportes_ejecutivos' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="direccion-reportes-ejecutivos"
+                data-tab-title="Dirección - Reportes Ejecutivos"
+                data-tab-icon="bi-file-earmark-bar-graph"
+                data-tab-url="{% url 'direccion:reportes_ejecutivos' %}?embed=1">
                     <i class="bi bi-file-earmark-bar-graph"></i>
                     <span>Reportes Ejecutivos</span>
                 </a>

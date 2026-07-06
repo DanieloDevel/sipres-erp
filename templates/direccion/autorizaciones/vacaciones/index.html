@@ -24,15 +24,75 @@
         </a>
     </div>
 
-    <div class="rh-card">
+    <div class="rh-dashboard-grid mt-3">
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-hourglass-split"></i>
+            <div>
+                <span>Solicitudes pendientes</span>
+                <strong>{{ solicitudes|length }}</strong>
+                <small>Esperando revisión</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-building-check"></i>
+            <div>
+                <span>Responsable</span>
+                <strong>Dirección</strong>
+                <small>Autorización ejecutiva</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-calendar-range"></i>
+            <div>
+                <span>Tipo de solicitud</span>
+                <strong>Vacaciones</strong>
+                <small>Recursos Humanos</small>
+            </div>
+        </div>
+
+        <div class="rh-kpi-card">
+            <i class="bi bi-check2-square"></i>
+            <div>
+                <span>Acción requerida</span>
+                <strong>Revisar</strong>
+                <small>Autorizar o rechazar</small>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="rh-card mt-4">
+        <div class="rh-section-title">
+            <div>
+                <h3>
+                    <i class="bi bi-list-check"></i>
+                    Solicitudes por revisar
+                </h3>
+                <p>Consulta las solicitudes pendientes y revisa el detalle antes de autorizar.</p>
+            </div>
+        </div>
+
+        <div class="rh-toolbar">
+            <div class="rh-search-box">
+                <i class="bi bi-search"></i>
+                <input type="text"
+                       id="buscarVacacionesPendientes"
+                       placeholder="Buscar por trabajador, puesto, área, fecha o motivo...">
+            </div>
+        </div>
+
         <div class="rh-table-wrap">
-            <table class="rh-table">
+            <table class="rh-table" id="tablaVacacionesPendientes">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
                         <th>Periodo solicitado</th>
                         <th>Días</th>
                         <th>Solicitud</th>
+                        <th>Estado</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -42,7 +102,19 @@
                     <tr>
                         <td>
                             <strong>{{ solicitud.trabajador.nombre_completo }}</strong>
-                            <small>{{ solicitud.trabajador.puesto.nombre }} · {{ solicitud.trabajador.area.nombre }}</small>
+                            <small>
+                                {% if solicitud.trabajador.puesto %}
+                                    {{ solicitud.trabajador.puesto.nombre }}
+                                {% else %}
+                                    Sin puesto
+                                {% endif %}
+                                ·
+                                {% if solicitud.trabajador.area %}
+                                    {{ solicitud.trabajador.area.nombre }}
+                                {% else %}
+                                    Sin área
+                                {% endif %}
+                            </small>
                         </td>
 
                         <td>
@@ -50,16 +122,27 @@
                             <small>Reintegro: {{ solicitud.fecha_reintegro|date:"d/m/Y"|default:"N/A" }}</small>
                         </td>
 
-                        <td>{{ solicitud.dias_solicitados }}</td>
+                        <td>
+                            <span class="rh-badge muted">
+                                {{ solicitud.dias_solicitados }} día(s)
+                            </span>
+                        </td>
 
                         <td>
                             <strong>{{ solicitud.fecha_solicitud|date:"d/m/Y" }}</strong>
                             <small>{{ solicitud.motivo|default:"Sin motivo registrado" }}</small>
                         </td>
 
+                        <td>
+                            <span class="rh-badge warning">
+                                {{ solicitud.get_estado_display }}
+                            </span>
+                        </td>
+
                         <td class="rh-actions">
                             <div class="rh-actions-inner">
-                                <a href="{% url 'direccion:autorizaciones_vacaciones_detail' solicitud.id %}?embed=1" title="Revisar solicitud">
+                                <a href="{% url 'direccion:autorizaciones_vacaciones_detail' solicitud.id %}?embed=1"
+                                   title="Revisar solicitud">
                                     <i class="bi bi-eye"></i>
                                 </a>
                             </div>
@@ -67,7 +150,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="5">
+                        <td colspan="6">
                             <div class="rh-empty">
                                 <i class="bi bi-calendar-check"></i>
                                 <h4>Sin solicitudes pendientes</h4>
@@ -83,5 +166,32 @@
     </div>
 
 </section>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const input = document.getElementById('buscarVacacionesPendientes');
+    const tabla = document.getElementById('tablaVacacionesPendientes');
+
+    if (!input || !tabla) {
+        return;
+    }
+
+    const filas = tabla.querySelectorAll('tbody tr');
+
+    input.addEventListener('input', function () {
+        const texto = input.value.toLowerCase().trim();
+
+        filas.forEach(function (fila) {
+            const contenido = fila.textContent.toLowerCase();
+
+            if (contenido.includes(texto)) {
+                fila.style.display = '';
+            } else {
+                fila.style.display = 'none';
+            }
+        });
+    });
+});
+</script>
 
 {% endblock %}

@@ -1,0 +1,43 @@
+.excel-download-loader {
+    position: fixed;
+    inset: 0;
+    z-index: 999999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(4px);
+}
+
+.excel-download-loader.is-active {
+    display: flex;
+}
+
+.excel-download-loader__box {
+    width: min(420px, 100%);
+    padding: 32px 28px;
+    border-radius: 24px;
+    background: #ffffff;
+    box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
+    text-align: center;
+}
+
+.excel-download-loader__gif {
+    width: 120px;
+    max-width: 100%;
+    margin-bottom: 18px;
+}
+
+.excel-download-loader__box h4 {
+    margin: 0 0 8px;
+    color: #001d6c;
+    font-size: 20px;
+    font-weight: 800;
+}
+
+.excel-download-loader__box p {
+    margin: 0;
+    color: #667085;
+    font-size: 14px;
+}

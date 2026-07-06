@@ -1,3 +1,5 @@
+# apps/direccion/forms.py
+
 from datetime import date
 from io import BytesIO
 
@@ -168,13 +170,29 @@ def vacaciones_rechazar(request, pk):
             messages.error(request, error)
 
     return redirect(f'/direccion/autorizaciones/?embed=1')
+
+
 @login_required
 @permiso_modulo_required('DIRECCION', 'ver')
 def empresas_index(request):
-    empresas = Empresa.objects.all().order_by('nombre_comercial')
+    empresas = Empresa.objects.annotate(
+        total_trabajadores=Count('trabajadores')
+    ).order_by(
+        '-activa',
+        'nombre_comercial'
+    )
+
+    total_empresas = empresas.count()
+    total_activas = empresas.filter(activa=True).count()
+    total_inactivas = empresas.filter(activa=False).count()
+    total_trabajadores = sum(empresa.total_trabajadores for empresa in empresas)
 
     return render(request, 'direccion/empresas/index.html', {
         'empresas': empresas,
+        'total_empresas': total_empresas,
+        'total_activas': total_activas,
+        'total_inactivas': total_inactivas,
+        'total_trabajadores': total_trabajadores,
     })
 
 
@@ -206,6 +224,7 @@ def empresa_detail(request, pk):
     )
 
     trabajadores = empresa.trabajadores.select_related(
+        'empresa',
         'area',
         'puesto',
         'horario_laboral',
@@ -215,11 +234,19 @@ def empresa_detail(request, pk):
         'apellido_materno',
     )
 
+    total_trabajadores = trabajadores.count()
+    total_activos = trabajadores.filter(estado_laboral='ACTIVO').count()
+    total_bajas = trabajadores.filter(estado_laboral='BAJA').count()
+    total_sin_horario = trabajadores.filter(horario_laboral__isnull=True).count()
+
     return render(request, 'direccion/empresas/detail.html', {
         'empresa': empresa,
         'trabajadores': trabajadores,
+        'total_trabajadores': total_trabajadores,
+        'total_activos': total_activos,
+        'total_bajas': total_bajas,
+        'total_sin_horario': total_sin_horario,
     })
-
 
 @login_required
 @permiso_modulo_required('DIRECCION', 'editar')
@@ -939,46 +966,6 @@ def dashboard_ejecutivo(request):
         ],
     }
 
-    top_areas = []
-
-    areas_con_datos = Area.objects.filter(
-        trabajadores__isnull=False
-    ).distinct().order_by('nombre')
-
-    for area in areas_con_datos:
-        asistencias_area = asistencias.filter(
-            trabajador__area=area
-        )
-
-        faltas = asistencias_area.filter(estado='FALTA').count()
-        retardos = asistencias_area.filter(
-            estado__in=['RETARDO', 'RETARDO_Y_SALIDA_ANTICIPADA']
-        ).count()
-        salidas = asistencias_area.filter(
-            estado__in=['SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA']
-        ).count()
-        incompletas = asistencias_area.filter(estado='REGISTRO_INCOMPLETO').count()
-        sin_horario = asistencias_area.filter(estado='SIN_HORARIO').count()
-
-        total = faltas + retardos + salidas + incompletas + sin_horario
-
-        if total > 0:
-            top_areas.append({
-                'area': area,
-                'faltas': faltas,
-                'retardos': retardos,
-                'salidas': salidas,
-                'incompletas': incompletas,
-                'sin_horario': sin_horario,
-                'total': total,
-            })
-
-    top_areas = sorted(
-        top_areas,
-        key=lambda item: item['total'],
-        reverse=True
-    )[:8]
-
     top_trabajadores = []
 
     trabajadores_con_asistencia = trabajadores.filter(
@@ -1100,7 +1087,6 @@ def dashboard_ejecutivo(request):
         'total_incapacidades_activas': total_incapacidades_activas,
 
         'resumen_empresas': resumen_empresas,
-        'top_areas': top_areas,
         'top_trabajadores': top_trabajadores,
         'ultimas_incidencias': ultimas_incidencias,
         'incapacidades_activas': incapacidades_activas[:8],
@@ -1109,3 +1095,156 @@ def dashboard_ejecutivo(request):
         'grafica_tendencia_json': grafica_tendencia,
     })
     
+@login_required
+@permiso_modulo_required('DIRECCION', 'ver')
+def reportes_ejecutivos(request):
+    hoy = timezone.localdate()
+
+    fecha_inicio = request.GET.get('fecha_inicio', '').strip()
+    fecha_fin = request.GET.get('fecha_fin', '').strip()
+    empresa_id = request.GET.get('empresa', '').strip()
+
+    if not fecha_inicio:
+        fecha_inicio = hoy.replace(day=1).strftime('%Y-%m-%d')
+
+    if not fecha_fin:
+        fecha_fin = hoy.strftime('%Y-%m-%d')
+
+    empresas = Empresa.objects.filter(
+        activa=True
+    ).order_by(
+        'nombre_comercial'
+    )
+
+    trabajadores = Trabajador.objects.select_related(
+        'empresa',
+        'area',
+        'puesto',
+    ).filter(
+        activo=True
+    )
+
+    asistencias = AsistenciaDiaria.objects.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+        'trabajador__puesto',
+    ).filter(
+        fecha__gte=fecha_inicio,
+        fecha__lte=fecha_fin,
+    )
+
+    if empresa_id:
+        trabajadores = trabajadores.filter(empresa_id=empresa_id)
+        asistencias = asistencias.filter(trabajador__empresa_id=empresa_id)
+
+    estados_incidencia = [
+        'FALTA',
+        'RETARDO',
+        'SALIDA_ANTICIPADA',
+        'RETARDO_Y_SALIDA_ANTICIPADA',
+        'REGISTRO_INCOMPLETO',
+        'SIN_TRABAJADOR',
+        'SIN_HORARIO',
+        'ERROR',
+    ]
+
+    total_trabajadores = trabajadores.count()
+    total_empresas = empresas.count()
+    total_registros = asistencias.count()
+    total_completas = asistencias.filter(estado='COMPLETA').count()
+    total_faltas = asistencias.filter(estado='FALTA').count()
+    total_retardos = asistencias.filter(
+        estado__in=['RETARDO', 'RETARDO_Y_SALIDA_ANTICIPADA']
+    ).count()
+    total_salidas_anticipadas = asistencias.filter(
+        estado__in=['SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA']
+    ).count()
+    total_incompletas = asistencias.filter(estado='REGISTRO_INCOMPLETO').count()
+    total_incidencias = asistencias.filter(estado__in=estados_incidencia).count()
+
+    vacaciones_pendientes = SolicitudVacaciones.objects.filter(
+        estado=SolicitudVacaciones.EstadoSolicitud.SOLICITADA,
+        activo=True
+    ).count()
+
+    incapacidades_activas = IncapacidadTrabajador.objects.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+    ).exclude(
+        estado=IncapacidadTrabajador.Estado.CANCELADA
+    ).filter(
+        fecha_inicio__lte=fecha_fin,
+        fecha_fin__gte=fecha_inicio,
+    )
+
+    if empresa_id:
+        incapacidades_activas = incapacidades_activas.filter(
+            trabajador__empresa_id=empresa_id
+        )
+
+    total_incapacidades_activas = incapacidades_activas.count()
+
+    resumen_empresas = []
+
+    for empresa in empresas:
+        if empresa_id and str(empresa.id) != str(empresa_id):
+            continue
+
+        trabajadores_empresa = Trabajador.objects.filter(
+            empresa=empresa,
+            activo=True
+        )
+
+        asistencias_empresa = AsistenciaDiaria.objects.filter(
+            trabajador__empresa=empresa,
+            fecha__gte=fecha_inicio,
+            fecha__lte=fecha_fin,
+        )
+
+        resumen_empresas.append({
+            'empresa': empresa,
+            'trabajadores': trabajadores_empresa.count(),
+            'registros': asistencias_empresa.count(),
+            'completas': asistencias_empresa.filter(estado='COMPLETA').count(),
+            'faltas': asistencias_empresa.filter(estado='FALTA').count(),
+            'retardos': asistencias_empresa.filter(
+                estado__in=['RETARDO', 'RETARDO_Y_SALIDA_ANTICIPADA']
+            ).count(),
+            'salidas': asistencias_empresa.filter(
+                estado__in=['SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA']
+            ).count(),
+            'incompletas': asistencias_empresa.filter(estado='REGISTRO_INCOMPLETO').count(),
+            'incidencias': asistencias_empresa.filter(estado__in=estados_incidencia).count(),
+        })
+
+    top_incidencias = asistencias.filter(
+        estado__in=estados_incidencia
+    ).order_by(
+        '-fecha',
+        'trabajador__nombre',
+        'trabajador__apellido_paterno'
+    )[:10]
+
+    return render(request, 'direccion/reportes/ejecutivos.html', {
+        'fecha_inicio': fecha_inicio,
+        'fecha_fin': fecha_fin,
+        'empresa_id': empresa_id,
+        'empresas': empresas,
+
+        'total_empresas': total_empresas,
+        'total_trabajadores': total_trabajadores,
+        'total_registros': total_registros,
+        'total_completas': total_completas,
+        'total_faltas': total_faltas,
+        'total_retardos': total_retardos,
+        'total_salidas_anticipadas': total_salidas_anticipadas,
+        'total_incompletas': total_incompletas,
+        'total_incidencias': total_incidencias,
+        'total_incapacidades_activas': total_incapacidades_activas,
+        'vacaciones_pendientes': vacaciones_pendientes,
+
+        'resumen_empresas': resumen_empresas,
+        'top_incidencias': top_incidencias,
+    })
