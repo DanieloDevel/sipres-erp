@@ -1,3 +1,4 @@
+#apps sistema views.py
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, get_object_or_404, redirect
 
@@ -23,6 +24,7 @@ from apps.sistema.services.permisos_service import obtener_accesos_efectivos_usu
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.utils import timezone
+from django.db.models import Q
 
 from .models import NotificacionSistema
 
@@ -322,64 +324,150 @@ def usuario_permisos_update(request, pk):
         'permisos': permisos,
     })
     
-@login_required
-def notificaciones_sistema(request):
-    usuario = request.user
+def normalizar_texto_notificaciones(texto):
+    texto = str(texto or '').upper().strip()
+
+    reemplazos = {
+        'Á': 'A',
+        'É': 'E',
+        'Í': 'I',
+        'Ó': 'O',
+        'Ú': 'U',
+        'Ñ': 'N',
+    }
+
+    for original, reemplazo in reemplazos.items():
+        texto = texto.replace(original, reemplazo)
+
+    return texto
+
+def obtener_texto_modulo_notificacion(modulo):
+    if not modulo:
+        return ''
+
+    partes = []
+
+    for campo in ['codigo', 'clave', 'nombre', 'slug']:
+        if hasattr(modulo, campo):
+            valor = getattr(modulo, campo)
+
+            if valor:
+                partes.append(str(valor))
+
+    partes.append(str(modulo))
+
+    return normalizar_texto_notificaciones(' '.join(partes))
+
+def convertir_modulo_sistema_a_destino(modulo):
+    texto = obtener_texto_modulo_notificacion(modulo)
+
+    if 'DIRECCION' in texto:
+        return NotificacionSistema.ModuloDestino.DIRECCION
+
+    if 'RRHH' in texto or 'RECURSOS HUMANOS' in texto:
+        return NotificacionSistema.ModuloDestino.RRHH
+
+    if 'VENTAS' in texto:
+        return NotificacionSistema.ModuloDestino.VENTAS
+
+    if 'ALMACEN' in texto:
+        return NotificacionSistema.ModuloDestino.ALMACEN
+
+    if 'COMPRAS' in texto:
+        return NotificacionSistema.ModuloDestino.COMPRAS
+
+    if 'PROYECTOS' in texto:
+        return NotificacionSistema.ModuloDestino.PROYECTOS
+
+    if 'FINANZAS' in texto:
+        return NotificacionSistema.ModuloDestino.FINANZAS
+
+    return None
+
+def obtener_modulos_destino_usuario(usuario):
+    destinos = set()
+
+    if not usuario or not usuario.is_authenticated:
+        return destinos
 
     if usuario.is_superuser:
-        notificaciones_queryset = NotificacionSistema.objects.filter(
-            activo=True,
-            leida=False
-        )
-    else:
-        perfil = getattr(usuario, 'perfil_sistema', None)
+        return {
+            NotificacionSistema.ModuloDestino.DIRECCION,
+            NotificacionSistema.ModuloDestino.RRHH,
+            NotificacionSistema.ModuloDestino.VENTAS,
+            NotificacionSistema.ModuloDestino.ALMACEN,
+            NotificacionSistema.ModuloDestino.COMPRAS,
+            NotificacionSistema.ModuloDestino.PROYECTOS,
+            NotificacionSistema.ModuloDestino.FINANZAS,
+            NotificacionSistema.ModuloDestino.GENERAL,
+        }
 
-        modulo_destino = None
+    perfil = getattr(usuario, 'perfil_sistema', None)
 
-        if perfil:
-            modulo_texto = str(
-                getattr(perfil, 'modulo', '')
-                or getattr(perfil, 'area', '')
-                or getattr(perfil, 'rol', '')
-                or ''
-            ).upper()
+    if not perfil or not perfil.activo:
+        return destinos
 
-            if 'DIRECCION' in modulo_texto or 'DIRECCIÓN' in modulo_texto:
-                modulo_destino = NotificacionSistema.ModuloDestino.DIRECCION
-            elif 'RRHH' in modulo_texto or 'RECURSOS HUMANOS' in modulo_texto:
-                modulo_destino = NotificacionSistema.ModuloDestino.RRHH
-            elif 'VENTAS' in modulo_texto:
-                modulo_destino = NotificacionSistema.ModuloDestino.VENTAS
-            elif 'ALMACEN' in modulo_texto or 'ALMACÉN' in modulo_texto:
-                modulo_destino = NotificacionSistema.ModuloDestino.ALMACEN
-            elif 'COMPRAS' in modulo_texto:
-                modulo_destino = NotificacionSistema.ModuloDestino.COMPRAS
-            elif 'PROYECTOS' in modulo_texto:
-                modulo_destino = NotificacionSistema.ModuloDestino.PROYECTOS
-            elif 'FINANZAS' in modulo_texto:
-                modulo_destino = NotificacionSistema.ModuloDestino.FINANZAS
+    permisos_rol = PermisoRolModulo.objects.none()
 
-        notificaciones_queryset = NotificacionSistema.objects.filter(
-            activo=True,
-            leida=False
+    if perfil.rol_id:
+        permisos_rol = PermisoRolModulo.objects.select_related(
+            'modulo'
         ).filter(
-            usuario_destino=usuario
+            rol=perfil.rol
+        ).filter(
+            Q(puede_ver=True) |
+            Q(puede_crear=True) |
+            Q(puede_editar=True) |
+            Q(puede_eliminar=True) |
+            Q(puede_autorizar=True)
         )
 
-        if modulo_destino:
-            notificaciones_queryset = NotificacionSistema.objects.filter(
-                activo=True,
-                leida=False
-            ).filter(
-                usuario_destino=usuario
-            ) | NotificacionSistema.objects.filter(
-                activo=True,
-                leida=False,
-                usuario_destino__isnull=True,
-                modulo_destino=modulo_destino
-            )
+    permisos_usuario = PermisoUsuarioModulo.objects.select_related(
+        'modulo'
+    ).filter(
+        perfil=perfil
+    ).filter(
+        Q(puede_ver=True) |
+        Q(puede_crear=True) |
+        Q(puede_editar=True) |
+        Q(puede_eliminar=True) |
+        Q(puede_autorizar=True)
+    )
 
-    notificaciones_queryset = notificaciones_queryset.order_by(
+    for permiso in list(permisos_rol) + list(permisos_usuario):
+        destino = convertir_modulo_sistema_a_destino(permiso.modulo)
+
+        if destino:
+            destinos.add(destino)
+
+    destinos.add(NotificacionSistema.ModuloDestino.GENERAL)
+
+    return destinos
+
+def obtener_notificaciones_visibles_usuario(usuario):
+    base = NotificacionSistema.objects.filter(
+        activo=True,
+        leida=False
+    )
+
+    if usuario.is_superuser:
+        return base
+
+    modulos_destino = obtener_modulos_destino_usuario(usuario)
+
+    return base.filter(
+        Q(usuario_destino=usuario) |
+        Q(
+            usuario_destino__isnull=True,
+            modulo_destino__in=modulos_destino
+        )
+    )
+
+@login_required
+def notificaciones_sistema(request):
+    notificaciones_queryset = obtener_notificaciones_visibles_usuario(
+        request.user
+    ).order_by(
         '-creado_en',
         '-id'
     ).distinct()
@@ -413,10 +501,8 @@ def notificaciones_sistema(request):
 @require_POST
 def notificacion_marcar_vista(request, pk):
     notificacion = get_object_or_404(
-        NotificacionSistema,
+        obtener_notificaciones_visibles_usuario(request.user),
         pk=pk,
-        activo=True,
-        leida=False
     )
 
     notificacion.marcar_como_leida()

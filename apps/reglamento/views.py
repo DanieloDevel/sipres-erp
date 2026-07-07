@@ -1,0 +1,294 @@
+import uuid
+from pathlib import Path
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.files.base import ContentFile
+from django.db import transaction
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.text import slugify
+
+from apps.sistema.decorators import permiso_modulo_required
+
+from .forms import ChecklistInduccionCreateForm, ChecklistInduccionFirmadoForm
+from .models import ChecklistInduccion
+from .services.checklist_induccion_docx_service import generar_checklist_induccion_docx
+from .services.checklist_induccion_service import crear_checklist_induccion
+
+
+@transaction.atomic
+def guardar_documento_generado_checklist(checklist):
+    nombre_archivo, contenido_docx = generar_checklist_induccion_docx(checklist)
+
+    checklist.documento_generado.save(
+        nombre_archivo,
+        ContentFile(contenido_docx),
+        save=False
+    )
+
+    checklist.estado = ChecklistInduccion.EstadoChecklist.LISTO_PARA_FIRMA
+    checklist.fecha_generacion_documento = timezone.now()
+    checklist.save(update_fields=[
+        'documento_generado',
+        'estado',
+        'fecha_generacion_documento',
+        'actualizado_en',
+    ])
+
+    return checklist.documento_generado
+
+
+@login_required
+@permiso_modulo_required('REGLAMENTO', 'ver')
+def checklist_induccion_index(request):
+    if request.method == 'POST':
+        form = ChecklistInduccionCreateForm(request.POST)
+
+        if form.is_valid():
+            checklist = crear_checklist_induccion(
+                nombre_persona=form.cleaned_data['nombre_persona'],
+                empresa_texto=form.cleaned_data['empresa_texto'],
+                area_texto=form.cleaned_data.get('area_texto', ''),
+                puesto_texto=form.cleaned_data.get('puesto_texto', ''),
+                fecha_induccion=form.cleaned_data['fecha_induccion'],
+                usuario=request.user,
+                observaciones=form.cleaned_data.get('observaciones', '')
+            )
+
+            messages.success(
+                request,
+                'Checklist de inducción creado correctamente. Marca todos los puntos para generar el documento Word de firma física.'
+            )
+
+            return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+        messages.error(request, 'Revisa los datos del formulario para crear el checklist.')
+    else:
+        form = ChecklistInduccionCreateForm()
+
+    checklists = ChecklistInduccion.objects.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+        'trabajador__puesto',
+        'registrado_por',
+        'documento_expediente',
+    ).prefetch_related(
+        'detalles'
+    ).filter(
+        activo=True
+    ).order_by(
+        '-fecha_induccion',
+        '-id'
+    )
+
+    return render(request, 'reglamento/checklist_induccion/index.html', {
+        'form': form,
+        'checklists': checklists,
+    })
+
+
+@login_required
+@permiso_modulo_required('REGLAMENTO', 'ver')
+def checklist_induccion_detail(request, pk):
+    checklist = get_object_or_404(
+        ChecklistInduccion.objects.select_related(
+            'trabajador',
+            'trabajador__empresa',
+            'trabajador__area',
+            'trabajador__puesto',
+            'registrado_por',
+            'documento_expediente',
+        ).prefetch_related(
+            'detalles'
+        ),
+        pk=pk,
+        activo=True
+    )
+
+    detalles = checklist.detalles.all().order_by('orden', 'id')
+    firmado_form = ChecklistInduccionFirmadoForm(instance=checklist)
+
+    return render(request, 'reglamento/checklist_induccion/detail.html', {
+        'checklist': checklist,
+        'detalles': detalles,
+        'firmado_form': firmado_form,
+    })
+
+
+@login_required
+@permiso_modulo_required('REGLAMENTO', 'editar')
+def checklist_induccion_actualizar(request, pk):
+    checklist = get_object_or_404(
+        ChecklistInduccion.objects.prefetch_related('detalles'),
+        pk=pk,
+        activo=True
+    )
+
+    if checklist.esta_firmado:
+        messages.error(request, 'No se puede modificar un checklist de inducción firmado físicamente.')
+        return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+    if request.method != 'POST':
+        return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+    detalles_marcados = set(request.POST.getlist('detalles'))
+
+    for detalle in checklist.detalles.all():
+        detalle.marcado = str(detalle.id) in detalles_marcados
+        detalle.save(update_fields=['marcado', 'marcado_en'])
+
+    if checklist.esta_completo:
+        messages.success(
+            request,
+            'Checklist completo. Ya puedes generar el documento Word para firma física.'
+        )
+    else:
+        faltantes = checklist.total_items - checklist.total_marcados
+
+        messages.warning(
+            request,
+            f'Avance guardado. Faltan {faltantes} puntos por marcar.'
+        )
+
+    return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+
+@login_required
+@permiso_modulo_required('REGLAMENTO', 'editar')
+def checklist_induccion_generar_documento(request, pk):
+    checklist = get_object_or_404(
+        ChecklistInduccion.objects.select_related(
+            'trabajador',
+            'trabajador__empresa',
+            'trabajador__area',
+            'trabajador__puesto',
+        ).prefetch_related(
+            'detalles'
+        ),
+        pk=pk,
+        activo=True
+    )
+
+    if request.method != 'POST':
+        return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+    if checklist.esta_firmado:
+        messages.error(request, 'No se puede regenerar un checklist que ya fue firmado físicamente.')
+        return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+    if not checklist.esta_completo:
+        messages.error(
+            request,
+            'No puedes generar el documento hasta marcar todos los puntos del checklist.'
+        )
+        return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+    guardar_documento_generado_checklist(checklist)
+
+    messages.success(
+        request,
+        'Documento Word generado correctamente. Descárgalo, imprímelo y solicita la firma física.'
+    )
+
+    return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+
+@login_required
+@permiso_modulo_required('REGLAMENTO', 'ver')
+def checklist_induccion_descargar_documento(request, pk):
+    checklist = get_object_or_404(
+        ChecklistInduccion,
+        pk=pk,
+        activo=True
+    )
+
+    if not checklist.documento_generado:
+        messages.error(request, 'Este checklist todavía no tiene documento generado.')
+        return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+    checklist.documento_generado.open('rb')
+    contenido = checklist.documento_generado.read()
+    checklist.documento_generado.close()
+
+    nombre_archivo = Path(checklist.documento_generado.name).name
+
+    response = HttpResponse(
+        contenido,
+        content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    )
+
+    response['Content-Disposition'] = f'attachment; filename="{nombre_archivo}"'
+
+    return response
+
+
+@login_required
+@permiso_modulo_required('REGLAMENTO', 'editar')
+def checklist_induccion_subir_firmado(request, pk):
+    checklist = get_object_or_404(
+        ChecklistInduccion,
+        pk=pk,
+        activo=True
+    )
+
+    if checklist.esta_firmado:
+        messages.error(request, 'Este checklist ya tiene documento firmado registrado.')
+        return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+    if not checklist.puede_subir_firmado:
+        messages.error(
+            request,
+            'Primero debes generar el documento Word para firma física antes de subir el firmado.'
+        )
+        return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+    if request.method != 'POST':
+        return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+    form = ChecklistInduccionFirmadoForm(
+        request.POST,
+        request.FILES,
+        instance=checklist
+    )
+
+    if not form.is_valid():
+        for errores in form.errors.values():
+            for error in errores:
+                messages.error(request, error)
+
+        return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+    archivo = form.cleaned_data['documento_firmado']
+    extension = Path(archivo.name).suffix.lower() or '.pdf'
+
+    nombre_base = slugify(
+        f'checklist-induccion-firmado-{checklist.nombre_mostrado}-{checklist.id}'
+    )
+
+    nombre_archivo = f'{nombre_base or "checklist-induccion-firmado"}-{uuid.uuid4().hex}{extension}'
+    archivo_contenido = archivo.read()
+
+    checklist.documento_firmado.save(
+        nombre_archivo,
+        ContentFile(archivo_contenido),
+        save=False
+    )
+
+    checklist.estado = ChecklistInduccion.EstadoChecklist.FIRMADO_FISICO
+    checklist.fecha_subida_firmado = timezone.now()
+    checklist.save(update_fields=[
+        'documento_firmado',
+        'estado',
+        'fecha_subida_firmado',
+        'actualizado_en',
+    ])
+
+    messages.success(
+        request,
+        'Documento firmado subido correctamente y guardado en el módulo Reglamento.'
+    )
+
+    return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')

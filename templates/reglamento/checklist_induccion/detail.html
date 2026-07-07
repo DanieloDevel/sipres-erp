@@ -1,0 +1,293 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}Detalle checklist de inducción{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/reglamento/checklist_induccion.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-kicker">Reglamento</span>
+            <h1>Checklist de inducción</h1>
+            <p>
+                {{ checklist.nombre_mostrado }}
+                · {{ checklist.fecha_induccion|date:"d/m/Y" }}
+            </p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'reglamento:checklist_induccion' %}?embed=1"
+               class="btn btn-light"
+               data-sipres-page-loader="true">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+
+            {% if checklist.documento_generado %}
+                <a href="{% url 'reglamento:checklist_induccion_descargar_documento' checklist.id %}"
+                class="btn btn-primary">
+                    <i class="bi bi-file-earmark-word"></i>
+                    Descargar Word
+                </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <section class="rh-card">
+        <div class="rh-card-header">
+            <div>
+                <h2>Información de la persona</h2>
+                <p>Datos capturados para la inducción inicial.</p>
+            </div>
+
+            <div>
+                {% if checklist.estado == 'EN_PROCESO' %}
+                    <span class="badge bg-warning text-dark">En proceso</span>
+                {% elif checklist.estado == 'LISTO_PARA_FIRMA' %}
+                    <span class="badge bg-primary">Listo para firma física</span>
+                {% elif checklist.estado == 'FIRMADO_FISICO' %}
+                    <span class="badge bg-success">Firmado físico</span>
+                {% elif checklist.estado == 'CANCELADO' %}
+                    <span class="badge bg-secondary">Cancelado</span>
+                {% else %}
+                    <span class="badge bg-light text-dark">{{ checklist.get_estado_display }}</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="rh-detail-grid">
+            <div>
+                <span class="rh-label">Nombre completo</span>
+                <strong>{{ checklist.nombre_mostrado }}</strong>
+            </div>
+
+            <div>
+                <span class="rh-label">Empresa</span>
+                <strong>{{ checklist.empresa_mostrada }}</strong>
+            </div>
+
+            <div>
+                <span class="rh-label">Área</span>
+                <strong>{{ checklist.area_mostrada }}</strong>
+            </div>
+
+            <div>
+                <span class="rh-label">Puesto</span>
+                <strong>{{ checklist.puesto_mostrado }}</strong>
+            </div>
+
+            <div>
+                <span class="rh-label">Fecha de inducción</span>
+                <strong>{{ checklist.fecha_induccion|date:"d/m/Y" }}</strong>
+            </div>
+
+            <div>
+                <span class="rh-label">Avance</span>
+                <strong>{{ checklist.total_marcados }}/{{ checklist.total_items }} puntos</strong>
+            </div>
+
+            <div>
+                <span class="rh-label">Porcentaje</span>
+                <strong>{{ checklist.porcentaje_avance }}%</strong>
+            </div>
+
+            <div>
+                <span class="rh-label">Registrado por</span>
+                <strong>
+                    {% if checklist.registrado_por %}
+                        {{ checklist.registrado_por.get_full_name|default:checklist.registrado_por.username }}
+                    {% else %}
+                        Sin usuario
+                    {% endif %}
+                </strong>
+            </div>
+        </div>
+    </section>
+
+    {% if checklist.observaciones %}
+        <section class="rh-card">
+            <div class="rh-card-header">
+                <div>
+                    <h2>Observaciones</h2>
+                    <p>Notas internas registradas al crear el checklist.</p>
+                </div>
+            </div>
+
+            <p>{{ checklist.observaciones }}</p>
+        </section>
+    {% endif %}
+
+    <section class="rh-card">
+        <div class="rh-card-header">
+            <div>
+                <h2>Puntos de inducción</h2>
+                <p>Marca cada punto cuando haya sido explicado a la persona.</p>
+            </div>
+        </div>
+
+        <form method="post"
+              action="{% url 'reglamento:checklist_induccion_actualizar' checklist.id %}?embed=1"
+              data-sipres-page-loader="true">
+            {% csrf_token %}
+
+            <div class="rh-table-responsive">
+                <table class="rh-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 70px;">Listo</th>
+                            <th style="width: 80px;">No.</th>
+                            <th>Sección</th>
+                            <th>Tema</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for detalle in detalles %}
+                            <tr>
+                                <td>
+                                    <input type="checkbox"
+                                           name="detalles"
+                                           value="{{ detalle.id }}"
+                                           {% if detalle.marcado %}checked{% endif %}
+                                           {% if checklist.esta_firmado %}disabled{% endif %}>
+                                </td>
+
+                                <td>{{ detalle.orden }}</td>
+
+                                <td>
+                                    <strong>{{ detalle.seccion }}</strong>
+                                </td>
+
+                                <td>{{ detalle.descripcion }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center rh-muted">
+                                    Este checklist no tiene puntos cargados.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if not checklist.esta_firmado %}
+                <div class="rh-actions mt-3">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save"></i>
+                        Guardar avance
+                    </button>
+                </div>
+            {% endif %}
+        </form>
+    </section>
+
+    <section class="rh-card">
+        <div class="rh-card-header">
+            <div>
+                <h2>Documento Word para firma física</h2>
+                <p>Genera el archivo Word, imprímelo y sube el archivo firmado como evidencia.</p>
+            </div>
+        </div>
+
+        <div class="rh-grid rh-grid-2">
+
+            <div class="rh-panel">
+                <h3>1. Generar Word</h3>
+
+                {% if checklist.esta_completo %}
+                    <p class="rh-muted">
+                        El checklist está completo. Puedes generar el archivo Word
+                        con las casillas marcadas y la línea de firma física.
+                    </p>
+                {% else %}
+                    <p class="rh-muted">
+                        Primero debes marcar todos los puntos del checklist.
+                    </p>
+                {% endif %}
+
+                {% if not checklist.esta_firmado %}
+                    <form method="post"
+                          action="{% url 'reglamento:checklist_induccion_generar_documento' checklist.id %}?embed=1"
+                          data-sipres-page-loader="true">
+                        {% csrf_token %}
+
+                        <button type="submit"
+                                class="btn btn-primary"
+                                {% if not checklist.esta_completo %}disabled{% endif %}>
+                            <i class="bi bi-file-earmark-text"></i>
+                            Generar Word
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if checklist.documento_generado %}
+                    <div class="mt-3">
+                        <a href="{% url 'reglamento:checklist_induccion_descargar_documento' checklist.id %}"
+                        class="btn btn-light">
+                            <i class="bi bi-download"></i>
+                            Descargar Word para imprimir
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="rh-panel">
+                <h3>2. Subir firmado</h3>
+
+                {% if checklist.esta_firmado %}
+                    <p class="rh-muted">
+                        Este checklist ya tiene documento firmado registrado.
+                    </p>
+
+                    {% if checklist.documento_firmado %}
+                        <p>
+                            <strong>Archivo:</strong>
+                            Documento firmado guardado correctamente en Reglamento.
+                        </p>
+                    {% endif %}
+                {% else %}
+                    <p class="rh-muted">
+                        Sube el PDF, foto o escaneo del documento firmado físicamente.
+                    </p>
+
+                    <form method="post"
+                          enctype="multipart/form-data"
+                          action="{% url 'reglamento:checklist_induccion_subir_firmado' checklist.id %}?embed=1"
+                          data-sipres-page-loader="true">
+                        {% csrf_token %}
+
+                        <div class="rh-form-group">
+                            <label for="{{ firmado_form.documento_firmado.id_for_label }}">
+                                Documento firmado
+                            </label>
+
+                            {{ firmado_form.documento_firmado }}
+
+                            {% if firmado_form.documento_firmado.errors %}
+                                <div class="rh-field-error">
+                                    {{ firmado_form.documento_firmado.errors.0 }}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <button type="submit"
+                                class="btn btn-success"
+                                {% if not checklist.puede_subir_firmado %}disabled{% endif %}>
+                            <i class="bi bi-upload"></i>
+                            Subir firmado
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+
+        </div>
+    </section>
+
+</div>
+{% endblock %}

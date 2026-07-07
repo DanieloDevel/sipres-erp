@@ -57,8 +57,9 @@ INSTALLED_APPS = [
     'apps.catalogos.apps.CatalogosConfig',
     'apps.recursos_humanos.apps.RecursosHumanosConfig',
     'apps.mi_espacio.apps.MiEspacioConfig',
-    'apps.direccion.apps.DireccionConfig',    
+    'apps.direccion.apps.DireccionConfig',
     'apps.sistema.apps.SistemaConfig',
+    'apps.reglamento.apps.ReglamentoConfig',
 ]
 
 MIDDLEWARE = [

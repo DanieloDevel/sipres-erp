@@ -1,5 +1,6 @@
-{% extends 'base/base_embed.html' %}
+{% extends "base/base_embed.html" %}
 {% load static %}
+{% load asistencias_filters %}
 
 {% block title %}Asistencia diaria | RH{% endblock %}
 
@@ -205,7 +206,7 @@
 
                             <td>
                                 <strong>{{ asistencia.cantidad_checadas }}</strong>
-                                <small>{{ asistencia.checadas_raw }}</small>
+                                <small>{{ asistencia.checadas_raw|ordenar_horas_biometrico }}</small>
                             </td>
 
                             <td>

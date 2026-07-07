@@ -1,11 +1,19 @@
+# apps/mi_espacio/views.py
+
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 
-from apps.recursos_humanos.models import Trabajador, SolicitudVacaciones
+from apps.recursos_humanos.models import (
+    Trabajador,
+    SolicitudVacaciones,
+    DiaNoLaborable,
+    DetalleHorarioLaboral,
+)
+
 from .forms import SolicitudVacacionesEmpleadoForm
 
-from datetime import datetime
+from datetime import datetime, date, timedelta
 
 from django.http import JsonResponse
 from django.core.exceptions import ValidationError
@@ -34,6 +42,8 @@ from apps.sistema.services.notificaciones_service import crear_notificacion_sist
 
 from apps.sistema.models import NotificacionSistema
 from apps.sistema.services.notificaciones_service import crear_notificacion_sistema
+
+from django.db.models import Q
 
 def obtener_trabajador_usuario(usuario):
     trabajador = getattr(usuario, 'trabajador', None)
@@ -378,7 +388,7 @@ def generar_renuncia_voluntaria_docx(renuncia):
     return renuncia
 @login_required
 def mi_espacio_index(request):
-    trabajador = getattr(request.user, 'trabajador_profile', None)
+    trabajador = obtener_trabajador_usuario(request.user)
 
     base_template = 'base/base_embed.html' if request.GET.get('embed') == '1' else 'base/base.html'
 
@@ -510,3 +520,229 @@ def vacaciones_preview(request):
             'ok': False,
             'error': f'No se pudo calcular la solicitud: {error}'
         }, status=400)
+        
+def parse_fecha_calendario(valor, default):
+    if not valor:
+        return default
+
+    try:
+        return date.fromisoformat(valor[:10])
+    except Exception:
+        return default
+
+
+def rango_fechas_calendario(fecha_inicio, fecha_fin):
+    actual = fecha_inicio
+
+    while actual <= fecha_fin:
+        yield actual
+        actual += timedelta(days=1)
+
+
+def evento_calendario(
+    titulo,
+    inicio,
+    fin=None,
+    color='#0f61ff',
+    texto='#ffffff',
+    display=None,
+    descripcion=''
+):
+    evento = {
+        'title': titulo,
+        'start': inicio.isoformat(),
+        'allDay': True,
+        'backgroundColor': color,
+        'borderColor': color,
+        'textColor': texto,
+        'extendedProps': {
+            'descripcion': descripcion,
+        },
+    }
+
+    if fin:
+        evento['end'] = fin.isoformat()
+
+    if display:
+        evento['display'] = display
+
+    return evento
+
+
+def normalizar_dia_semana_mi_espacio(valor):
+    try:
+        numero = int(valor)
+    except Exception:
+        return None
+
+    # Si viene lunes=1 ... domingo=7
+    if 1 <= numero <= 7:
+        return numero - 1
+
+    # Si viene lunes=0 ... domingo=6
+    if 0 <= numero <= 6:
+        return numero
+
+    return None
+
+
+def obtener_detalle_horario_mi_espacio(trabajador, fecha):
+    if not trabajador or not trabajador.horario_laboral_id:
+        return None
+
+    detalles = list(
+        DetalleHorarioLaboral.objects.filter(
+            horario=trabajador.horario_laboral
+        ).order_by('dia_semana')
+    )
+
+    if not detalles:
+        return None
+
+    dia_objetivo = fecha.weekday()
+
+    for detalle in detalles:
+        dia_detalle = normalizar_dia_semana_mi_espacio(detalle.dia_semana)
+
+        if dia_detalle == dia_objetivo:
+            return detalle
+
+    return None
+
+
+def detalle_laborable_mi_espacio(detalle):
+    if not detalle:
+        return False
+
+    if hasattr(detalle, 'labora'):
+        return bool(detalle.labora)
+
+    return True
+
+
+def trabajador_vigente_mi_espacio(trabajador, fecha):
+    if not trabajador:
+        return False
+
+    if trabajador.fecha_ingreso and fecha < trabajador.fecha_ingreso:
+        return False
+
+    if trabajador.fecha_baja and fecha > trabajador.fecha_baja:
+        return False
+
+    return True
+
+
+@login_required
+def mi_espacio_calendario_eventos(request):
+    hoy = timezone.localdate()
+
+    fecha_inicio = parse_fecha_calendario(
+        request.GET.get('start'),
+        hoy.replace(day=1)
+    )
+
+    fecha_fin = parse_fecha_calendario(
+        request.GET.get('end'),
+        hoy + timedelta(days=60)
+    )
+
+    # FullCalendar manda end como fecha exclusiva.
+    fecha_fin = fecha_fin - timedelta(days=1)
+
+    trabajador = obtener_trabajador_usuario(request.user)
+    eventos = []
+
+    if not trabajador:
+        return JsonResponse(eventos, safe=False)
+
+    # =========================
+    # DÍAS NO LABORABLES
+    # =========================
+    dias_no_laborables = DiaNoLaborable.objects.filter(
+        activo=True,
+        fecha_inicio__lte=fecha_fin,
+        fecha_fin__gte=fecha_inicio,
+    ).filter(
+        Q(empresa__isnull=True) |
+        Q(empresa=trabajador.empresa)
+    ).order_by('fecha_inicio')
+
+    fechas_no_laborables = set()
+
+    for dia in dias_no_laborables:
+        inicio = max(dia.fecha_inicio, fecha_inicio)
+        fin = min(dia.fecha_fin, fecha_fin)
+
+        for fecha in rango_fechas_calendario(inicio, fin):
+            fechas_no_laborables.add(fecha)
+
+        eventos.append(
+            evento_calendario(
+                titulo=dia.nombre or 'Día no laborable',
+                inicio=inicio,
+                fin=fin + timedelta(days=1),
+                color='#dc3545',
+                descripcion=getattr(dia, 'observaciones', '') or 'Día no laborable.'
+            )
+        )
+
+    # =========================
+    # DÍAS LABORABLES EN VERDE
+    # =========================
+    for fecha in rango_fechas_calendario(fecha_inicio, fecha_fin):
+        if not trabajador_vigente_mi_espacio(trabajador, fecha):
+            continue
+
+        if fecha in fechas_no_laborables:
+            continue
+
+        detalle = obtener_detalle_horario_mi_espacio(trabajador, fecha)
+
+        if detalle and detalle_laborable_mi_espacio(detalle):
+            eventos.append(
+                evento_calendario(
+                    titulo='Día laborable',
+                    inicio=fecha,
+                    fin=fecha + timedelta(days=1),
+                    color='rgba(25, 135, 84, 0.18)',
+                    texto='#198754',
+                    display='background',
+                    descripcion='Día laborable según tu horario asignado.'
+                )
+            )
+
+    # =========================
+    # VACACIONES APROBADAS
+    # =========================
+    
+    estados_vacaciones_validos = [
+        'APROBADA',
+        'APROBADO',
+        'AUTORIZADA',
+        'AUTORIZADO',
+    ]
+
+    vacaciones = SolicitudVacaciones.objects.filter(
+        trabajador=trabajador,
+        activo=True,
+        estado__in=estados_vacaciones_validos,
+        fecha_inicio__lte=fecha_fin,
+        fecha_fin__gte=fecha_inicio,
+    ).order_by('fecha_inicio')
+
+    for solicitud in vacaciones:
+        inicio = max(solicitud.fecha_inicio, fecha_inicio)
+        fin = min(solicitud.fecha_fin, fecha_fin)
+
+        eventos.append(
+            evento_calendario(
+                titulo='Vacaciones',
+                inicio=inicio,
+                fin=fin + timedelta(days=1),
+                color='#0f61ff',
+                descripcion=f'Vacaciones aprobadas del {solicitud.fecha_inicio.strftime("%d/%m/%Y")} al {solicitud.fecha_fin.strftime("%d/%m/%Y")}.'
+            )
+        )
+
+    return JsonResponse(eventos, safe=False)

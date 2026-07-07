@@ -20,6 +20,7 @@ urlpatterns = [
     path('recursos-humanos/', include('apps.recursos_humanos.urls')),
     path('direccion/', include('apps.direccion.urls')),
     path('sistema/', include('apps.sistema.urls')),
+    path('reglamento/', include('apps.reglamento.urls')),
 
     # Se conserva por si después quieres entrar manualmente al dashboard,
     # pero ya no será la pantalla inicial.

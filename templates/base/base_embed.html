@@ -14,6 +14,9 @@
     <link rel="stylesheet" href="{% static 'css/base/embed.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/global_messages.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/loader.css' %}">
+
+    {% block extra_css %}{% endblock %}
+
     <link rel="icon" type="image/png" href="{% static 'img/sipres_fav.png' %}">
     <link rel="shortcut icon" type="image/png" href="{% static 'img/sipres_fav.png' %}">
     <link rel="apple-touch-icon" href="{% static 'img/sipres_fav.png' %}">

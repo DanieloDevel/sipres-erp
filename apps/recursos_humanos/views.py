@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import FieldError, ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, F
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -3354,6 +3354,25 @@ def rango_fechas(fecha_inicio, fecha_fin):
     while fecha_actual <= fecha_fin:
         yield fecha_actual
         fecha_actual += timedelta(days=1)
+        
+def trabajador_vigente_en_fecha(trabajador, fecha):
+    """
+    Valida si un trabajador debe considerarse en asistencias para una fecha.
+
+    Regla:
+    - No debe generar ni mostrar falta antes de fecha_ingreso.
+    - No debe generar ni mostrar asistencia después de fecha_baja.
+    """
+    if not trabajador or not fecha:
+        return False
+
+    if trabajador.fecha_ingreso and fecha < trabajador.fecha_ingreso:
+        return False
+
+    if trabajador.fecha_baja and fecha > trabajador.fecha_baja:
+        return False
+
+    return True
 
 
 def generar_faltas_para_importacion(importacion):
@@ -3376,9 +3395,14 @@ def generar_faltas_para_importacion(importacion):
     omitidos_con_asistencia = 0
     omitidos_descanso = 0
     omitidos_sin_horario = 0
+    omitidos_fuera_vigencia = 0
 
     for trabajador in trabajadores:
         for fecha in rango_fechas(importacion.periodo_inicio, importacion.periodo_fin):
+            
+            if not trabajador_vigente_en_fecha(trabajador,fecha):
+                omitidos_fuera_vigencia += 1
+                continue
 
             ya_existe = AsistenciaDiaria.objects.filter(
                 trabajador=trabajador,
@@ -3449,6 +3473,7 @@ def generar_faltas_para_importacion(importacion):
         'omitidos_con_asistencia': omitidos_con_asistencia,
         'omitidos_descanso': omitidos_descanso,
         'omitidos_sin_horario': omitidos_sin_horario,
+        'omitidos_fuera_vigencia': omitidos_fuera_vigencia,
     }
 
 def obtener_checadas_desde_asistencia(asistencia):
@@ -4224,20 +4249,31 @@ def procesar_excel_asistencia(importacion):
         else:
             trabajador = trabajadores_match.first()
 
-            estado, observaciones = clasificar_asistencia_por_horario(
-                trabajador=trabajador,
-                fecha=fecha,
-                checadas=checadas
-            )
-
-            if estado == 'REGISTRO_INCOMPLETO':
-                registros_incompletos += 1
-
-            elif estado in ['SIN_HORARIO', 'ERROR']:
+            if not trabajador_vigente_en_fecha(trabajador, fecha):
+                estado = 'SIN_TRABAJADOR'
+                observaciones = (
+                    f'El ID biométrico pertenece a {trabajador.nombre_completo}, '
+                    f'pero la fecha {fecha.strftime("%d/%m/%Y")} está fuera de su vigencia laboral.'
+                )
+                trabajador = None
+                registros_sin_trabajador += 1
                 registros_con_error += 1
 
-            elif estado in ['COMPLETA', 'RETARDO', 'SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA', 'DESCANSO']:
-                registros_procesados += 1        
+            else:
+                estado, observaciones = clasificar_asistencia_por_horario(
+                    trabajador=trabajador,
+                    fecha=fecha,
+                    checadas=checadas
+                )
+
+                if estado == 'REGISTRO_INCOMPLETO':
+                    registros_incompletos += 1
+
+                elif estado in ['SIN_HORARIO', 'ERROR']:
+                    registros_con_error += 1
+
+                elif estado in ['COMPLETA', 'RETARDO', 'SALIDA_ANTICIPADA', 'RETARDO_Y_SALIDA_ANTICIPADA', 'DESCANSO']:
+                    registros_procesados += 1
 
         hora_entrada = checadas[0] if checadas else None
         hora_salida = checadas[-1] if len(checadas) >= 2 else None
@@ -4449,6 +4485,13 @@ def asistencias_diarias(request):
         'trabajador__apellido_paterno',
         'trabajador__apellido_materno',
         'nombre_biometrico'
+    )
+    asistencias = asistencias.filter(
+        Q(trabajador__isnull=True) |
+        (
+            (Q(trabajador__fecha_ingreso__isnull=True) | Q(fecha__gte=F('trabajador__fecha_ingreso'))) &
+            (Q(trabajador__fecha_baja__isnull=True) | Q(fecha__lte=F('trabajador__fecha_baja')))
+        )
     )
 
     if fecha_inicio:
@@ -4900,6 +4943,13 @@ def obtener_asistencias_filtradas(request):
         'trabajador__apellido_paterno',
         'trabajador__apellido_materno',
         'nombre_biometrico',
+    )
+    asistencias = asistencias.filter(
+        Q(trabajador__isnull=True) |
+        (
+            (Q(trabajador__fecha_ingreso__isnull=True) | Q(fecha__gte=F('trabajador__fecha_ingreso'))) &
+            (Q(trabajador__fecha_baja__isnull=True) | Q(fecha__lte=F('trabajador__fecha_baja')))
+        )
     )
 
     if fecha_inicio:
