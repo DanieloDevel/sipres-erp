@@ -744,5 +744,44 @@ def mi_espacio_calendario_eventos(request):
                 descripcion=f'Vacaciones aprobadas del {solicitud.fecha_inicio.strftime("%d/%m/%Y")} al {solicitud.fecha_fin.strftime("%d/%m/%Y")}.'
             )
         )
+        
+    # =========================
+    # CUMPLEAÑOS DE TRABAJADORES
+    # =========================
+    trabajadores_cumple = Trabajador.objects.filter(
+        activo=True,
+        fecha_nacimiento__isnull=False
+    ).order_by(
+        'nombre',
+        'apellido_paterno',
+        'apellido_materno'
+    )
+
+    anios_rango = range(fecha_inicio.year, fecha_fin.year + 1)
+
+    for trabajador_cumple in trabajadores_cumple:
+        for anio in anios_rango:
+            try:
+                fecha_cumple = date(
+                    anio,
+                    trabajador_cumple.fecha_nacimiento.month,
+                    trabajador_cumple.fecha_nacimiento.day
+                )
+            except ValueError:
+                continue
+
+            if fecha_inicio <= fecha_cumple <= fecha_fin:
+                eventos.append({
+                    'title': f'🎂 Cumpleaños de {trabajador_cumple.nombre_completo}',
+                    'start': fecha_cumple.isoformat(),
+                    'allDay': True,
+                    'backgroundColor': '#f59e0b',
+                    'borderColor': '#d97706',
+                    'textColor': '#ffffff',
+                    'extendedProps': {
+                        'tipo': 'cumpleanos',
+                        'trabajador_id': trabajador_cumple.id,
+                    }
+                })
 
     return JsonResponse(eventos, safe=False)

@@ -4132,7 +4132,10 @@ def clasificar_asistencia_por_horario(trabajador, fecha, checadas):
     hora_entrada_real = checadas[0]
     hora_salida_real = checadas[-1]
 
-    tiene_retardo = hora_entrada_real > hora_entrada_esperada
+    hora_entrada_real_minuto = hora_entrada_real.replace(second=0, microsecond=0)
+    hora_entrada_esperada_minuto = hora_entrada_esperada.replace(second=0, microsecond=0)
+
+    tiene_retardo = hora_entrada_real_minuto > hora_entrada_esperada_minuto
     tiene_salida_anticipada = hora_salida_real < hora_salida_esperada
 
     if tiene_retardo and tiene_salida_anticipada:
