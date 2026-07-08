@@ -254,3 +254,137 @@ body {
     color: var(--primary);
     line-height: 1;
 }
+
+/* =========================
+   LOGIN RESPONSIVE MÓVIL
+========================= */
+
+@media (max-width: 768px) {
+    body {
+        min-height: 100dvh;
+        overflow-x: hidden;
+        background: #001d6c;
+    }
+
+    .auth-page {
+        position: relative;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 16px;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at top left, rgba(208, 225, 255, 0.28), transparent 34%),
+            radial-gradient(circle at bottom right, rgba(15, 97, 255, 0.38), transparent 38%),
+            linear-gradient(135deg, #001d6c 0%, #0f2f8f 45%, #121518 100%);
+    }
+
+    .auth-page::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+            linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+        background-size: 34px 34px;
+        opacity: 0.55;
+        pointer-events: none;
+    }
+
+    .auth-page::after {
+        content: "SiPREs";
+        position: absolute;
+        right: -18px;
+        bottom: 44px;
+        font-size: 4.8rem;
+        font-weight: 900;
+        letter-spacing: -0.08em;
+        color: rgba(255, 255, 255, 0.07);
+        transform: rotate(-90deg);
+        pointer-events: none;
+    }
+
+    .auth-brand-panel {
+        display: none !important;
+    }
+
+    .auth-form-panel {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        max-width: 420px;
+        min-height: auto;
+        padding: 0;
+        background: transparent !important;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .auth-card {
+        width: 100%;
+        max-width: 390px;
+        border-radius: 28px;
+        background: rgba(255, 255, 255, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.38);
+        box-shadow: 0 28px 70px rgba(0, 0, 0, 0.32);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+    }
+}
+
+@media (max-width: 420px) {
+    .auth-page {
+        padding: 18px 14px;
+    }
+
+    .auth-card {
+        max-width: 100%;
+        border-radius: 24px;
+    }
+
+    .auth-page::after {
+        font-size: 4rem;
+        right: -24px;
+        bottom: 38px;
+    }
+}
+
+/* =========================
+   LOGO MÓVIL LOGIN
+========================= */
+
+.auth-mobile-logo {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .auth-form-panel {
+        flex-direction: column;
+        gap: 18px;
+    }
+
+    .auth-mobile-logo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        position: relative;
+        z-index: 2;
+    }
+
+    .auth-mobile-logo img {
+        width: 280px;
+        max-width: 70%;
+        height: auto;
+        object-fit: contain;
+        filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.28));
+    }
+}
+
+@media (max-width: 420px) {
+    .auth-mobile-logo img {
+        width: 155px;
+    }
+}
