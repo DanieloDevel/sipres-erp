@@ -5,11 +5,10 @@
 
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css">
-<link rel="stylesheet" href="{% static 'css/modules/mi_espacio/calendario.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/mi_espacio/calendario.css' %}?v=10">
 
-<section class="rh-page mi-espacio-page">
+<section class="mi-espacio-page">
 
     {% if trabajador %}
 
@@ -55,7 +54,7 @@
             <div class="mi-actions-list">
 
                 <a href="{% url 'mi_espacio:solicitudes' %}?embed=1"
-                   class="rh-action-card mi-action-card"
+                   class="mi-action-card"
                    data-open-tab="true"
                    data-tab-id="mi-espacio-solicitudes"
                    data-tab-title="Mi espacio - Solicitudes"
@@ -69,12 +68,12 @@
                 </a>
 
                 <a href="{% url 'mi_espacio:reglamento_interno' %}?embed=1"
-                class="rh-action-card mi-action-card"
-                data-open-tab="true"
-                data-tab-id="mi-espacio-reglamento-interno"
-                data-tab-title="Mi espacio - Reglamento interno"
-                data-tab-icon="bi-file-earmark-ruled"
-                data-tab-url="{% url 'mi_espacio:reglamento_interno' %}?embed=1">
+                   class="mi-action-card"
+                   data-open-tab="true"
+                   data-tab-id="mi-espacio-reglamento-interno"
+                   data-tab-title="Mi espacio - Reglamento interno"
+                   data-tab-icon="bi-file-earmark-ruled"
+                   data-tab-url="{% url 'mi_espacio:reglamento_interno' %}?embed=1">
                     <i class="bi bi-file-earmark-ruled"></i>
                     <div>
                         <strong>Reglamento interno</strong>
@@ -83,7 +82,7 @@
                 </a>
 
                 <a href="{% url 'mi_espacio:renuncia_inicio' %}?embed=1"
-                   class="rh-action-card mi-action-card"
+                   class="mi-action-card"
                    data-open-tab="true"
                    data-tab-id="mi-espacio-renuncia"
                    data-tab-title="Mi espacio - Renuncia voluntaria"
@@ -116,9 +115,8 @@
                     </div>
                 </div>
 
-                <div
-                    id="miEspacioCalendar"
-                    data-events-url="{% url 'mi_espacio:calendario_eventos' %}">
+                <div id="miEspacioCalendar"
+                     data-events-url="{% url 'mi_espacio:calendario_eventos' %}">
                 </div>
 
             </div>
@@ -152,8 +150,8 @@
 
     </div>
 
-    <div class="rh-card">
-        <div class="rh-empty">
+    <div class="mi-empty-card">
+        <div class="mi-empty-state">
             <i class="bi bi-person-gear"></i>
             <h4>Funciones laborales no aplicables</h4>
             <p>
@@ -170,6 +168,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/locales/es.global.min.js"></script>
-<script src="{% static 'js/modules/mi_espacio/calendario.js' %}"></script>
+<script src="{% static 'js/modules/mi_espacio/calendario.js' %}?v=10"></script>
 
 {% endblock %}

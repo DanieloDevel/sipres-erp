@@ -223,3 +223,20 @@
         border-radius: 14px !important;
     }
 }
+
+/* =========================
+   FIX IFRAME / WORKSPACE MÓVIL
+========================= */
+
+@media (max-width: 768px) {
+
+    .workspace,
+    .workspace-body,
+    .workspace-panel {
+        overflow: visible !important;
+    }
+
+    .workspace-panel iframe {
+        overflow: auto !important;
+    }
+}

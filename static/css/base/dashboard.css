@@ -253,3 +253,40 @@
         min-width: 0 !important;
     }
 }
+
+/* =========================
+   FIX SCROLL MÓVIL GENERAL
+========================= */
+
+@media (max-width: 768px) {
+
+    html,
+    body {
+        height: auto !important;
+        min-height: 100dvh !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+    }
+
+    .app-shell {
+        height: auto !important;
+        min-height: 100dvh !important;
+        overflow: visible !important;
+    }
+
+    .app-main {
+        height: auto !important;
+        min-height: calc(100dvh - var(--topbar-height)) !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+
+    .main-content,
+    .content-wrapper,
+    .page-content {
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+    }
+}
