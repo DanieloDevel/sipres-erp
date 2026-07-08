@@ -258,12 +258,18 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     sidebar?.addEventListener("scroll", () => {
-        closeAllMenus();
+        if (!isMobileSidebarMode()) {
+            closeAllMenus();
+        }
     });
 
     document.querySelectorAll(".workspace-tab, .workspace-tabs, .workspace-panel, .app-main, .main-content").forEach((element) => {
         element.addEventListener("click", () => {
             closeAllMenus();
+
+            if (isMobileSidebarMode()) {
+                closeMobileSidebar();
+            }
         });
     });
 
