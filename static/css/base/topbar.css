@@ -309,6 +309,10 @@
         width: auto;
         max-width: none;
     }
+
+    .topbar-logout-form {
+        display: none !important;
+    }
 }
 
 @media (max-width: 480px) {

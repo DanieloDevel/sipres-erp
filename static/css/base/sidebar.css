@@ -403,3 +403,45 @@
         width: 270px !important;
     }
 }
+
+/* =========================
+   LOGOUT EN SIDEBAR MÓVIL
+========================= */
+
+.sidebar-mobile-logout-form {
+    display: none;
+    margin: 0;
+}
+
+.sidebar-mobile-logout-btn {
+    width: 38px;
+    height: 38px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--color-white);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.sidebar-mobile-logout-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.sidebar-mobile-logout-btn i {
+    font-size: 1.15rem;
+}
+
+@media (max-width: 768px) {
+    .sidebar-brand {
+        justify-content: space-between !important;
+        gap: 12px !important;
+    }
+
+    .sidebar-mobile-logout-form {
+        display: block !important;
+        margin-left: auto !important;
+    }
+}
