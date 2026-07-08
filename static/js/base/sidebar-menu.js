@@ -2,6 +2,48 @@ document.addEventListener("DOMContentLoaded", () => {
     const sidebar = document.querySelector(".app-sidebar");
     const groups = document.querySelectorAll(".sidebar-group");
     const sidebarLinks = document.querySelectorAll(".sidebar-link");
+    const mobileSidebarToggle = document.getElementById("mobileSidebarToggle");
+
+    let mobileOverlay = document.querySelector(".sidebar-mobile-overlay");
+
+    if (!mobileOverlay) {
+        mobileOverlay = document.createElement("div");
+        mobileOverlay.className = "sidebar-mobile-overlay";
+        document.body.appendChild(mobileOverlay);
+    }
+
+    function isMobileSidebarMode() {
+        return window.matchMedia("(max-width: 768px)").matches;
+    }
+
+    function openMobileSidebar() {
+        if (!isMobileSidebarMode()) return;
+
+        document.body.classList.add("mobile-sidebar-open");
+    }
+
+    function closeMobileSidebar() {
+        document.body.classList.remove("mobile-sidebar-open");
+        closeAllMenus();
+    }
+
+    function toggleMobileSidebar() {
+        if (document.body.classList.contains("mobile-sidebar-open")) {
+            closeMobileSidebar();
+        } else {
+            openMobileSidebar();
+        }
+    }
+
+    mobileSidebarToggle?.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleMobileSidebar();
+    });
+
+    mobileOverlay?.addEventListener("click", () => {
+        closeMobileSidebar();
+    });
 
     function closeAllMenus() {
         groups.forEach((group) => {
@@ -158,6 +200,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 clearSidebarActive();
                 toggle.classList.add("active");
                 closeAllMenus();
+
+                if (isMobileSidebarMode()) {
+                    closeMobileSidebar();
+                }
             });
         });
     });
@@ -167,6 +213,10 @@ document.addEventListener("DOMContentLoaded", () => {
             clearSidebarActive();
             link.classList.add("active");
             closeAllMenus();
+
+            if (isMobileSidebarMode()) {
+                closeMobileSidebar();
+            }
         });
     });
 
@@ -192,6 +242,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
             closeAllMenus();
+            closeMobileSidebar();
         }
     });
 
@@ -200,6 +251,10 @@ document.addEventListener("DOMContentLoaded", () => {
      */
     window.addEventListener("resize", () => {
         closeAllMenus();
+
+        if (!isMobileSidebarMode()) {
+            closeMobileSidebar();
+        }
     });
 
     sidebar?.addEventListener("scroll", () => {

@@ -210,3 +210,46 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* =========================
+   FIX RESPONSIVE SHELL MÓVIL
+========================= */
+
+@media (max-width: 768px) {
+    .app-shell {
+        grid-template-columns: 1fr !important;
+        grid-template-rows: var(--topbar-height) 1fr !important;
+    }
+
+    .app-topbar {
+        grid-column: 1 / -1 !important;
+        grid-row: 1 !important;
+    }
+
+    .app-main {
+        grid-column: 1 / -1 !important;
+        grid-row: 2 !important;
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    .workspace {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    .workspace-body {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    .workspace-panel {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    .workspace-panel iframe {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+}

@@ -213,3 +213,193 @@
 .sidebar-submenu::-webkit-scrollbar-thumb:hover {
     background: var(--color-gray-real);
 }
+
+/* =========================
+   SIDEBAR RESPONSIVE / MÓVIL
+========================= */
+
+.sidebar-mobile-overlay {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .app-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 86px;
+        height: 100dvh;
+        max-height: 100dvh;
+        grid-column: auto;
+        grid-row: auto;
+        transform: translateX(-110%);
+        transition: transform 0.25s ease;
+        z-index: 10050;
+        box-shadow: 18px 0 45px rgba(15, 23, 42, 0.26);
+    }
+
+    body.mobile-sidebar-open .app-sidebar {
+        transform: translateX(0);
+    }
+
+    .sidebar-mobile-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.48);
+        backdrop-filter: blur(2px);
+        z-index: 10040;
+    }
+
+    body.mobile-sidebar-open .sidebar-mobile-overlay {
+        display: block;
+    }
+
+    body.mobile-sidebar-open {
+        overflow: hidden;
+    }
+
+    .sidebar-submenu {
+        left: 92px !important;
+        max-width: calc(100vw - 110px);
+        min-width: 230px;
+        z-index: 10060;
+    }
+
+    .sidebar-group.open .sidebar-submenu {
+        display: flex;
+    }
+}
+
+@media (max-width: 480px) {
+    .app-sidebar {
+        width: 82px;
+        padding: 5px 8px;
+    }
+
+    .sidebar-logo,
+    .sidebar-logo img {
+        width: 50px;
+        height: 50px;
+    }
+
+    .sidebar-link {
+        min-height: 52px;
+    }
+
+    .sidebar-link span {
+        font-size: 0.56rem;
+    }
+
+    .sidebar-submenu {
+        left: 88px !important;
+        min-width: 215px;
+        max-width: calc(100vw - 100px);
+    }
+}
+
+/* =========================
+   SUBMENÚS EN MÓVIL
+========================= */
+
+@media (max-width: 768px) {
+    .app-sidebar {
+        width: 280px !important;
+        align-items: stretch !important;
+        padding: 10px 12px !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+    }
+
+    .sidebar-brand {
+        justify-content: flex-start !important;
+        padding: 0 4px 12px !important;
+    }
+
+    .sidebar-logo,
+    .sidebar-logo img {
+        width: 48px !important;
+        height: 48px !important;
+    }
+
+    .sidebar-nav {
+        gap: 6px !important;
+    }
+
+    .sidebar-link {
+        min-height: 46px !important;
+        flex-direction: row !important;
+        justify-content: flex-start !important;
+        align-items: center !important;
+        gap: 12px !important;
+        padding: 8px 12px !important;
+        border-radius: 12px !important;
+    }
+
+    .sidebar-link i {
+        width: 22px !important;
+        font-size: 1.1rem !important;
+        text-align: center !important;
+        flex-shrink: 0 !important;
+    }
+
+    .sidebar-link span {
+        font-size: 0.86rem !important;
+        font-weight: 700 !important;
+        text-align: left !important;
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: initial !important;
+    }
+
+    .sidebar-link.active::before {
+        left: -12px !important;
+    }
+
+    .sidebar-submenu {
+        position: static !important;
+        left: auto !important;
+        top: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        width: 100% !important;
+        max-height: none !important;
+        margin: 4px 0 8px !important;
+        padding: 6px !important;
+        border-radius: 12px !important;
+        box-shadow: none !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        background: rgba(255, 255, 255, 0.06) !important;
+        overflow: visible !important;
+    }
+
+    .sidebar-group.open .sidebar-submenu {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 4px !important;
+    }
+
+    .sidebar-sublink {
+        min-height: 38px !important;
+        padding: 8px 10px 8px 42px !important;
+        border-radius: 10px !important;
+        color: var(--color-gray-light) !important;
+        white-space: normal !important;
+        font-size: 0.8rem !important;
+    }
+
+    .sidebar-sublink i {
+        color: #d0e1ff !important;
+    }
+
+    .sidebar-sublink:hover {
+        background: rgba(15, 97, 255, 0.18) !important;
+        color: #ffffff !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .app-sidebar {
+        width: 270px !important;
+    }
+}

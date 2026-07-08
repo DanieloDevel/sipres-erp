@@ -99,9 +99,11 @@
     font-size: 0.72rem;
     color: var(--text-secondary);
 }
+
 .topbar-logout-form {
     margin: 0;
 }
+
 .topbar-notification-wrapper {
     position: relative;
 }
@@ -225,4 +227,100 @@
 
 .topbar-notification-footer:hover {
     background: #eef4ff;
+}
+
+/* =========================
+   TOPBAR RESPONSIVE / MÓVIL
+========================= */
+
+.topbar-mobile-menu-btn {
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--border-color);
+    background: var(--color-white);
+    color: var(--text-primary);
+    border-radius: 12px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.topbar-mobile-menu-btn:hover {
+    background: var(--color-gray-bone);
+}
+
+.topbar-mobile-menu-btn i {
+    font-size: 1.35rem;
+}
+
+@media (max-width: 768px) {
+    .app-topbar {
+        grid-column: 1 / -1;
+        padding: 0 12px;
+        gap: 10px;
+    }
+
+    .topbar-mobile-menu-btn {
+        display: flex;
+        flex-shrink: 0;
+    }
+
+    .topbar-left {
+        min-width: 0;
+        gap: 10px;
+    }
+
+    .topbar-title {
+        font-size: 0.9rem;
+        max-width: 170px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .topbar-message-slot {
+        display: none;
+    }
+
+    .topbar-right {
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    .topbar-right>.topbar-icon-btn[title="Buscar"] {
+        display: none;
+    }
+
+    .topbar-user {
+        padding-left: 0;
+        border-left: none;
+    }
+
+    .topbar-user-info {
+        display: none;
+    }
+
+    .topbar-notification-panel {
+        position: fixed;
+        top: calc(var(--topbar-height) + 8px);
+        right: 10px;
+        left: 10px;
+        width: auto;
+        max-width: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .topbar-title {
+        max-width: 135px;
+        font-size: 0.82rem;
+    }
+
+    .topbar-icon-btn,
+    .topbar-mobile-menu-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 11px;
+    }
 }
