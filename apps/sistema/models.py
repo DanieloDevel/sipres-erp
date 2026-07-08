@@ -120,6 +120,43 @@ class PerfilUsuarioSistema(models.Model):
     class Meta:
         verbose_name = 'Perfil de usuario del sistema'
         verbose_name_plural = 'Perfiles de usuario del sistema'
+        
+    def tiene_permiso(self, modulo_clave, permiso='ver'):
+        if not self.activo:
+            return False
+
+        if not modulo_clave:
+            return False
+
+        campo_permiso = {
+            'ver': 'puede_ver',
+            'crear': 'puede_crear',
+            'editar': 'puede_editar',
+            'eliminar': 'puede_eliminar',
+            'autorizar': 'puede_autorizar',
+        }.get(permiso)
+
+        if not campo_permiso:
+            return False
+
+        permiso_usuario = PermisoUsuarioModulo.objects.filter(
+            perfil=self,
+            modulo__clave=modulo_clave,
+        ).first()
+
+        if permiso_usuario and getattr(permiso_usuario, campo_permiso, False):
+            return True
+
+        if self.rol:
+            permiso_rol = PermisoRolModulo.objects.filter(
+                rol=self.rol,
+                modulo__clave=modulo_clave,
+            ).first()
+
+            if permiso_rol and getattr(permiso_rol, campo_permiso, False):
+                return True
+
+        return False
 
     def __str__(self):
         return self.usuario.username

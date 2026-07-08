@@ -11,30 +11,27 @@
 
 <section class="rh-page mi-espacio-page">
 
-    <div class="mi-hero">
+    {% if trabajador %}
 
-        <div class="mi-hero-info">
+    <div class="mi-top-strip">
+
+        <div class="mi-summary-card">
             <span class="mi-eyebrow">
                 <i class="bi bi-person-workspace"></i>
                 Mi espacio
             </span>
 
-            {% if trabajador %}
-                <h1>Hola, {{ trabajador.nombre }}</h1>
+            <h1>Hola, {{ trabajador.nombre }}</h1>
 
-                <p>
-                    {{ trabajador.nombre_completo }}
-                    {% if trabajador.puesto %}
-                        · {{ trabajador.puesto.nombre }}
-                    {% endif %}
-                    {% if trabajador.area %}
-                        · {{ trabajador.area.nombre }}
-                    {% endif %}
-                </p>
-            {% else %}
-                <h1>Mi espacio</h1>
-                <p>Tu usuario todavía no está vinculado a un trabajador.</p>
-            {% endif %}
+            <p>
+                {{ trabajador.nombre_completo }}
+                {% if trabajador.puesto %}
+                    · {{ trabajador.puesto.nombre }}
+                {% endif %}
+                {% if trabajador.area %}
+                    · {{ trabajador.area.nombre }}
+                {% endif %}
+            </p>
         </div>
 
         <div class="mi-clock-card">
@@ -44,69 +41,126 @@
 
     </div>
 
-    {% if trabajador %}
+    <div class="mi-main-layout">
 
-    <div class="rh-quick-actions mi-actions-top">
-
-        <a href="{% url 'mi_espacio:solicitudes' %}?embed=1"
-        class="rh-action-card"
-        data-open-tab="true"
-        data-tab-id="mi-espacio-solicitudes"
-        data-tab-title="Mi espacio - Solicitudes"
-        data-tab-icon="bi-calendar-check"
-        data-tab-url="{% url 'mi_espacio:solicitudes' %}?embed=1">
-            <i class="bi bi-calendar-check"></i>
-            <div>
-                <strong>Mis solicitudes</strong>
-                <span>Vacaciones y permisos laborales</span>
-            </div>
-        </a>
-
-        <a href="{% url 'mi_espacio:renuncia_inicio' %}?embed=1"
-        class="rh-action-card"
-        data-open-tab="true"
-        data-tab-id="mi-espacio-renuncia"
-        data-tab-title="Mi espacio - Renuncia voluntaria"
-        data-tab-icon="bi-file-earmark-text"
-        data-tab-url="{% url 'mi_espacio:renuncia_inicio' %}?embed=1">
-            <i class="bi bi-file-earmark-text"></i>
-            <div>
-                <strong>Renuncia voluntaria</strong>
-                <span>Generar carta de renuncia voluntaria</span>
-            </div>
-        </a>
-
-    </div>
-
-    <div class="mi-card mi-calendar-card">
-
-        <div class="mi-card-header">
-            <div>
+        <aside class="mi-actions-panel">
+            <div class="mi-panel-head">
                 <h2>
-                    <i class="bi bi-calendar3"></i>
-                    Mi calendario
+                    <i class="bi bi-lightning-charge"></i>
+                    Accesos rápidos
                 </h2>
-                <p>
-                    Consulta tus días laborales, vacaciones, días no laborables,
-                    memorándums y próximos eventos.
-                </p>
+                <p>Consulta y gestiona tus procesos personales.</p>
             </div>
-        </div>
 
-        <div
-            id="miEspacioCalendar"
-            data-events-url="{% url 'mi_espacio:calendario_eventos' %}">
+            <div class="mi-actions-list">
+
+                <a href="{% url 'mi_espacio:solicitudes' %}?embed=1"
+                   class="rh-action-card mi-action-card"
+                   data-open-tab="true"
+                   data-tab-id="mi-espacio-solicitudes"
+                   data-tab-title="Mi espacio - Solicitudes"
+                   data-tab-icon="bi-calendar-check"
+                   data-tab-url="{% url 'mi_espacio:solicitudes' %}?embed=1">
+                    <i class="bi bi-calendar-check"></i>
+                    <div>
+                        <strong>Mis solicitudes</strong>
+                        <span>Vacaciones y permisos laborales</span>
+                    </div>
+                </a>
+
+                <a href="{% url 'mi_espacio:reglamento_interno' %}?embed=1"
+                class="rh-action-card mi-action-card"
+                data-open-tab="true"
+                data-tab-id="mi-espacio-reglamento-interno"
+                data-tab-title="Mi espacio - Reglamento interno"
+                data-tab-icon="bi-file-earmark-ruled"
+                data-tab-url="{% url 'mi_espacio:reglamento_interno' %}?embed=1">
+                    <i class="bi bi-file-earmark-ruled"></i>
+                    <div>
+                        <strong>Reglamento interno</strong>
+                        <span>Consultar el reglamento vigente de la empresa</span>
+                    </div>
+                </a>
+
+                <a href="{% url 'mi_espacio:renuncia_inicio' %}?embed=1"
+                   class="rh-action-card mi-action-card"
+                   data-open-tab="true"
+                   data-tab-id="mi-espacio-renuncia"
+                   data-tab-title="Mi espacio - Renuncia voluntaria"
+                   data-tab-icon="bi-file-earmark-text"
+                   data-tab-url="{% url 'mi_espacio:renuncia_inicio' %}?embed=1">
+                    <i class="bi bi-file-earmark-text"></i>
+                    <div>
+                        <strong>Renuncia voluntaria</strong>
+                        <span>Generar carta de renuncia voluntaria</span>
+                    </div>
+                </a>
+
+            </div>
+        </aside>
+
+        <div class="mi-content-column">
+
+            <div class="mi-card mi-calendar-card">
+
+                <div class="mi-card-header">
+                    <div>
+                        <h2>
+                            <i class="bi bi-calendar3"></i>
+                            Mi calendario
+                        </h2>
+                        <p>
+                            Consulta tus días laborables, vacaciones, días no laborables,
+                            memorándums y próximos eventos.
+                        </p>
+                    </div>
+                </div>
+
+                <div
+                    id="miEspacioCalendar"
+                    data-events-url="{% url 'mi_espacio:calendario_eventos' %}">
+                </div>
+
+            </div>
+
         </div>
 
     </div>
 
     {% else %}
 
+    <div class="mi-top-strip">
+
+        <div class="mi-summary-card">
+            <span class="mi-eyebrow">
+                <i class="bi bi-shield-lock"></i>
+                Cuenta administrativa
+            </span>
+
+            <h1>Hola, {{ request.user.get_full_name|default:request.user.username }}</h1>
+
+            <p>
+                Esta cuenta tiene acceso administrativo al sistema, pero no está vinculada
+                a un trabajador operativo.
+            </p>
+        </div>
+
+        <div class="mi-clock-card">
+            <div id="miEspacioHora" class="mi-clock">--:--:--</div>
+            <div id="miEspacioFecha" class="mi-date">Cargando fecha...</div>
+        </div>
+
+    </div>
+
     <div class="rh-card">
         <div class="rh-empty">
-            <i class="bi bi-person-exclamation"></i>
-            <h4>Usuario sin trabajador vinculado</h4>
-            <p>Solicita a RH que vincule tu cuenta de usuario con tu registro de trabajador.</p>
+            <i class="bi bi-person-gear"></i>
+            <h4>Funciones laborales no aplicables</h4>
+            <p>
+                Las opciones de vacaciones, renuncia voluntaria, calendario laboral personal
+                y expediente de trabajador solo están disponibles para usuarios vinculados
+                a un registro de trabajador.
+            </p>
         </div>
     </div>
 

@@ -39,10 +39,15 @@
             locale: 'es',
             initialView: 'dayGridMonth',
             firstDay: 1,
+
             height: 'auto',
+            contentHeight: 'auto',
+            fixedWeekCount: false,
+            showNonCurrentDates: false,
+
             nowIndicator: true,
             navLinks: true,
-            dayMaxEvents: 3,
+            dayMaxEvents: 2,
             eventDisplay: 'block',
 
             headerToolbar: {
@@ -61,6 +66,10 @@
         });
 
         calendar.render();
+
+        setTimeout(function () {
+            calendar.updateSize();
+        }, 300);
     }
 
     document.addEventListener('DOMContentLoaded', function () {

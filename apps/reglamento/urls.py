@@ -40,4 +40,34 @@ urlpatterns = [
         views.checklist_induccion_subir_firmado,
         name='checklist_induccion_subir_firmado'
     ),
+        # REGLAMENTO INTERNO
+    path(
+        'reglamento-interno/',
+        views.reglamento_interno_index,
+        name='reglamento_interno'
+    ),
+
+    path(
+        'reglamento-interno/nuevo/',
+        views.reglamento_interno_create,
+        name='reglamento_interno_create'
+    ),
+
+    path(
+        'reglamento-interno/<int:pk>/',
+        views.reglamento_interno_detail,
+        name='reglamento_interno_detail'
+    ),
+
+    path(
+        'reglamento-interno/<int:pk>/archivo/',
+        views.reglamento_interno_archivo,
+        name='reglamento_interno_archivo'
+    ),
+
+    path(
+        'reglamento-interno/vigente/archivo/',
+        views.reglamento_interno_vigente_archivo,
+        name='reglamento_interno_vigente_archivo'
+    ),
 ]

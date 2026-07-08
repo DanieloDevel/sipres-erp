@@ -1,7 +1,7 @@
 from django import forms
 from django.utils import timezone
 
-from .models import ChecklistInduccion
+from .models import ChecklistInduccion, ReglamentoInterno
 
 
 class ChecklistInduccionCreateForm(forms.Form):
@@ -155,3 +155,56 @@ class ChecklistInduccionFirmadoForm(forms.ModelForm):
             )
 
         return archivo
+    
+class ReglamentoInternoForm(forms.ModelForm):
+    class Meta:
+        model = ReglamentoInterno
+        fields = [
+            'titulo',
+            'version',
+            'descripcion',
+            'archivo',
+            'estado',
+            'fecha_vigencia',
+            'activo',
+        ]
+
+        labels = {
+            'titulo': 'Título',
+            'version': 'Versión',
+            'descripcion': 'Descripción',
+            'archivo': 'Archivo del reglamento',
+            'estado': 'Estado',
+            'fecha_vigencia': 'Fecha de vigencia',
+            'activo': 'Activo',
+        }
+
+        widgets = {
+            'titulo': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Ej. Reglamento Interno de Trabajo'
+            }),
+            'version': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Ej. 2026, V1, Enero 2026'
+            }),
+            'descripcion': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 4,
+                'placeholder': 'Descripción breve del reglamento interno.'
+            }),
+            'archivo': forms.FileInput(attrs={
+                'class': 'form-control',
+                'accept': '.pdf,.doc,.docx'
+            }),
+            'estado': forms.Select(attrs={
+                'class': 'form-select'
+            }),
+            'fecha_vigencia': forms.DateInput(attrs={
+                'class': 'form-control',
+                'type': 'date'
+            }),
+            'activo': forms.CheckboxInput(attrs={
+                'class': 'form-check-input'
+            }),
+        }

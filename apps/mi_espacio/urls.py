@@ -20,4 +20,7 @@ urlpatterns = [
     path('renuncia/nueva/', views.renuncia_create, name='renuncia_create'),
     path('renuncia/<int:pk>/', views.renuncia_detail, name='renuncia_detail'),
     path('renuncia/<int:pk>/descargar/', views.renuncia_download, name='renuncia_download'),
+        # REGLAMENTO INTERNO PARA TRABAJADOR
+    path('reglamento-interno/',views.mi_espacio_reglamento_interno,name='reglamento_interno'),
+    path('reglamento-interno/archivo/',views.mi_espacio_reglamento_interno_archivo,name='reglamento_interno_archivo'),
 ]

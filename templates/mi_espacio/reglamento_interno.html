@@ -1,0 +1,159 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}Reglamento interno{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-file-earmark-ruled"></i>
+                Mi espacio
+            </span>
+            <h1>Reglamento interno</h1>
+            <p>
+                Consulta el reglamento interno vigente de la empresa.
+            </p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'mi_espacio:index' %}?embed=1"
+               class="rh-btn rh-btn-secondary"
+               data-open-tab="true"
+               data-tab-id="mi-espacio"
+               data-tab-title="Mi espacio"
+               data-tab-icon="bi-person-workspace"
+               data-tab-url="{% url 'mi_espacio:index' %}?embed=1">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+
+            {% if reglamento and reglamento.archivo %}
+                <a href="{% url 'mi_espacio:reglamento_interno_archivo' %}"
+                   class="rh-btn rh-btn-primary"
+                   target="_blank">
+                    <i class="bi bi-box-arrow-up-right"></i>
+                    Abrir archivo
+                </a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if reglamento %}
+
+        <div class="rh-card" style="margin-bottom: 18px;">
+            <div class="rh-card-header">
+                <div>
+                    <h3>
+                        <i class="bi bi-info-circle"></i>
+                        Información del reglamento vigente
+                    </h3>
+                    <p>Documento oficial disponible para consulta del trabajador.</p>
+                </div>
+            </div>
+
+            <div class="rh-detail-grid">
+                <div class="rh-detail-item">
+                    <span>Título</span>
+                    <strong>{{ reglamento.titulo }}</strong>
+                </div>
+
+                <div class="rh-detail-item">
+                    <span>Versión</span>
+                    <strong>{{ reglamento.version|default:"Sin versión" }}</strong>
+                </div>
+
+                <div class="rh-detail-item">
+                    <span>Fecha de vigencia</span>
+                    <strong>{{ reglamento.fecha_vigencia|date:"d/m/Y"|default:"Sin fecha definida" }}</strong>
+                </div>
+
+                <div class="rh-detail-item">
+                    <span>Estado</span>
+                    <strong>{{ reglamento.get_estado_display }}</strong>
+                </div>
+            </div>
+
+            {% if reglamento.descripcion %}
+                <div style="margin-top: 18px;">
+                    <span class="rh-label">Descripción</span>
+                    <p style="margin: 6px 0 0; color: #4d5257; line-height: 1.6;">
+                        {{ reglamento.descripcion }}
+                    </p>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="rh-card">
+            <div class="rh-card-header">
+                <div>
+                    <h3>
+                        <i class="bi bi-file-earmark-text"></i>
+                        Documento
+                    </h3>
+                    <p>
+                        {% if reglamento.es_pdf %}
+                            Visualización del reglamento interno vigente.
+                        {% else %}
+                            El archivo está disponible para descarga.
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+
+            {% if reglamento.archivo %}
+                {% if reglamento.es_pdf %}
+                    <div style="height: 720px; border: 1px solid #dde0e6; border-radius: 18px; overflow: hidden; background: #f1f4f8;">
+                        <iframe
+                            src="{% url 'mi_espacio:reglamento_interno_archivo' %}"
+                            style="width: 100%; height: 100%; border: none;"
+                            title="Reglamento interno">
+                        </iframe>
+                    </div>
+                {% else %}
+                    <div class="rh-empty">
+                        <i class="bi bi-file-earmark-word"></i>
+                        <h4>Archivo disponible</h4>
+                        <p>
+                            Este reglamento fue cargado como documento Word, por lo que debe abrirse o descargarse.
+                        </p>
+
+                        <a href="{% url 'mi_espacio:reglamento_interno_archivo' %}"
+                           class="rh-btn rh-btn-primary"
+                           target="_blank">
+                            <i class="bi bi-download"></i>
+                            Descargar archivo
+                        </a>
+                    </div>
+                {% endif %}
+            {% else %}
+                <div class="rh-empty">
+                    <i class="bi bi-file-earmark-x"></i>
+                    <h4>Sin archivo</h4>
+                    <p>El reglamento vigente no tiene archivo cargado.</p>
+                </div>
+            {% endif %}
+        </div>
+
+    {% else %}
+
+        <div class="rh-card">
+            <div class="rh-empty">
+                <i class="bi bi-journal-x"></i>
+                <h4>No hay reglamento interno vigente</h4>
+                <p>
+                    Por el momento RH no ha publicado un reglamento interno vigente.
+                </p>
+            </div>
+        </div>
+
+    {% endif %}
+
+</section>
+
+{% endblock %}

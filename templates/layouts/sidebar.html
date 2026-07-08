@@ -46,7 +46,13 @@
                     <span>Checklist de inducción</span>
                 </a>
 
-                <a href="#" class="sidebar-sublink">
+                <a href="{% url 'reglamento:reglamento_interno' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="reglamento-interno"
+                data-tab-title="Reglamento interno"
+                data-tab-icon="bi-file-earmark-ruled"
+                data-tab-url="{% url 'reglamento:reglamento_interno' %}?embed=1">
                     <i class="bi bi-file-earmark-ruled"></i>
                     <span>Reglamento interno</span>
                 </a>

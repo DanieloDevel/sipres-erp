@@ -1,0 +1,179 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}Reglamento interno{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-journal-text"></i>
+                Reglamento
+            </span>
+            <h1>Reglamento interno</h1>
+            <p>
+                Importa, consulta y administra el reglamento interno vigente de la empresa.
+            </p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'reglamento:reglamento_interno_create' %}?embed=1"
+               class="rh-btn rh-btn-primary"
+               data-open-tab="true"
+               data-tab-id="reglamento-interno-nuevo"
+               data-tab-title="Importar reglamento interno"
+               data-tab-icon="bi-upload"
+               data-tab-url="{% url 'reglamento:reglamento_interno_create' %}?embed=1">
+                <i class="bi bi-upload"></i>
+                Importar reglamento
+            </a>
+        </div>
+    </div>
+
+    {% if reglamento_vigente %}
+        <div class="rh-card" style="margin-bottom: 18px;">
+            <div class="rh-card-header">
+                <div>
+                    <h3>
+                        <i class="bi bi-check-circle"></i>
+                        Reglamento vigente
+                    </h3>
+                    <p>Documento actualmente visible para los trabajadores en Mi espacio.</p>
+                </div>
+            </div>
+
+            <div class="rh-detail-grid">
+                <div class="rh-detail-item">
+                    <span>Título</span>
+                    <strong>{{ reglamento_vigente.titulo }}</strong>
+                </div>
+
+                <div class="rh-detail-item">
+                    <span>Versión</span>
+                    <strong>{{ reglamento_vigente.version|default:"Sin versión" }}</strong>
+                </div>
+
+                <div class="rh-detail-item">
+                    <span>Fecha de vigencia</span>
+                    <strong>{{ reglamento_vigente.fecha_vigencia|date:"d/m/Y" }}</strong>
+                </div>
+
+                <div class="rh-detail-item">
+                    <span>Estado</span>
+                    <strong>{{ reglamento_vigente.get_estado_display }}</strong>
+                </div>
+            </div>
+
+            <div class="rh-actions-row" style="margin-top: 16px;">
+                <a href="{% url 'reglamento:reglamento_interno_detail' reglamento_vigente.id %}?embed=1"
+                   class="rh-btn rh-btn-secondary"
+                   data-open-tab="true"
+                   data-tab-id="reglamento-interno-{{ reglamento_vigente.id }}"
+                   data-tab-title="Reglamento interno"
+                   data-tab-icon="bi-journal-text"
+                   data-tab-url="{% url 'reglamento:reglamento_interno_detail' reglamento_vigente.id %}?embed=1">
+                    <i class="bi bi-eye"></i>
+                    Ver detalle
+                </a>
+
+                <a href="{% url 'reglamento:reglamento_interno_archivo' reglamento_vigente.id %}"
+                   class="rh-btn rh-btn-primary"
+                   target="_blank">
+                    <i class="bi bi-file-earmark-text"></i>
+                    Abrir archivo
+                </a>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="rh-card">
+        <div class="rh-card-header">
+            <div>
+                <h3>
+                    <i class="bi bi-folder2-open"></i>
+                    Reglamentos importados
+                </h3>
+                <p>Historial de documentos cargados en el sistema.</p>
+            </div>
+        </div>
+
+        {% if reglamentos %}
+            <div class="rh-table-responsive">
+                <table class="rh-table">
+                    <thead>
+                        <tr>
+                            <th>Título</th>
+                            <th>Versión</th>
+                            <th>Vigencia</th>
+                            <th>Estado</th>
+                            <th>Archivo</th>
+                            <th style="width: 170px;">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for reglamento in reglamentos %}
+                            <tr>
+                                <td>
+                                    <strong>{{ reglamento.titulo }}</strong>
+                                    {% if reglamento.descripcion %}
+                                        <br>
+                                        <small>{{ reglamento.descripcion|truncatechars:80 }}</small>
+                                    {% endif %}
+                                </td>
+                                <td>{{ reglamento.version|default:"-" }}</td>
+                                <td>{{ reglamento.fecha_vigencia|date:"d/m/Y"|default:"Sin fecha definida" }}</td>
+                                <td>
+                                    <span class="rh-badge">
+                                        {{ reglamento.get_estado_display }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if reglamento.archivo %}
+                                        {{ reglamento.extension_archivo|upper }}
+                                    {% else %}
+                                        Sin archivo
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="rh-table-actions">
+                                        <a href="{% url 'reglamento:reglamento_interno_detail' reglamento.id %}?embed=1"
+                                           class="rh-icon-btn"
+                                           title="Ver detalle"
+                                           data-open-tab="true"
+                                           data-tab-id="reglamento-interno-{{ reglamento.id }}"
+                                           data-tab-title="Reglamento interno"
+                                           data-tab-icon="bi-journal-text"
+                                           data-tab-url="{% url 'reglamento:reglamento_interno_detail' reglamento.id %}?embed=1">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+
+                                        <a href="{% url 'reglamento:reglamento_interno_archivo' reglamento.id %}"
+                                           class="rh-icon-btn"
+                                           title="Abrir archivo"
+                                           target="_blank">
+                                            <i class="bi bi-box-arrow-up-right"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="rh-empty">
+                <i class="bi bi-journal-x"></i>
+                <h4>No hay reglamentos importados</h4>
+                <p>Importa el reglamento interno oficial para que pueda visualizarse en Mi espacio.</p>
+            </div>
+        {% endif %}
+    </div>
+
+</section>
+
+{% endblock %}

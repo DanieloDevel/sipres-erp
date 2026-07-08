@@ -45,6 +45,8 @@ from apps.sistema.services.notificaciones_service import crear_notificacion_sist
 
 from django.db.models import Q
 
+from apps.reglamento.models import ReglamentoInterno
+
 def obtener_trabajador_usuario(usuario):
     trabajador = getattr(usuario, 'trabajador', None)
 
@@ -785,3 +787,57 @@ def mi_espacio_calendario_eventos(request):
                 })
 
     return JsonResponse(eventos, safe=False)
+
+@login_required
+def mi_espacio_reglamento_interno(request):
+    reglamento = ReglamentoInterno.objects.filter(
+        activo=True,
+        estado=ReglamentoInterno.EstadoReglamento.VIGENTE
+    ).order_by(
+        '-fecha_vigencia',
+        '-id'
+    ).first()
+
+    return render(request, 'mi_espacio/reglamento_interno.html', {
+        'reglamento': reglamento,
+    })
+
+
+@login_required
+def mi_espacio_reglamento_interno_archivo(request):
+    reglamento = ReglamentoInterno.objects.filter(
+        activo=True,
+        estado=ReglamentoInterno.EstadoReglamento.VIGENTE
+    ).order_by(
+        '-fecha_vigencia',
+        '-id'
+    ).first()
+
+    if not reglamento:
+        raise Http404('No hay reglamento interno vigente.')
+
+    if not reglamento.archivo:
+        raise Http404('El reglamento vigente no tiene archivo.')
+
+    try:
+        archivo = reglamento.archivo.open('rb')
+    except FileNotFoundError:
+        raise Http404('No se encontró el archivo del reglamento.')
+
+    if reglamento.es_pdf:
+        response = FileResponse(
+            archivo,
+            content_type='application/pdf'
+        )
+        response['Content-Disposition'] = (
+            f'inline; filename="{reglamento.archivo.name.split("/")[-1]}"'
+        )
+        return response
+
+    response = FileResponse(
+        archivo,
+        as_attachment=True,
+        filename=reglamento.archivo.name.split('/')[-1]
+    )
+
+    return response

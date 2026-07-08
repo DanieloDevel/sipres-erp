@@ -17,6 +17,12 @@ from .models import ChecklistInduccion
 from .services.checklist_induccion_docx_service import generar_checklist_induccion_docx
 from .services.checklist_induccion_service import crear_checklist_induccion
 
+from django.http import FileResponse, Http404
+
+
+from .forms import ReglamentoInternoForm
+from .models import ReglamentoInterno
+
 
 @transaction.atomic
 def guardar_documento_generado_checklist(checklist):
@@ -292,3 +298,142 @@ def checklist_induccion_subir_firmado(request, pk):
     )
 
     return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+@login_required
+@permiso_modulo_required('REGLAMENTO', 'ver')
+def reglamento_interno_index(request):
+    reglamentos = ReglamentoInterno.objects.filter(
+        activo=True
+    ).order_by(
+        '-fecha_vigencia',
+        '-id'
+    )
+
+    reglamento_vigente = reglamentos.filter(
+        estado=ReglamentoInterno.EstadoReglamento.VIGENTE
+    ).first()
+
+    return render(request, 'reglamento/reglamento_interno/index.html', {
+        'reglamentos': reglamentos,
+        'reglamento_vigente': reglamento_vigente,
+    })
+
+
+@login_required
+@permiso_modulo_required('REGLAMENTO', 'crear')
+def reglamento_interno_create(request):
+    if request.method == 'POST':
+        form = ReglamentoInternoForm(request.POST, request.FILES)
+
+        if form.is_valid():
+            reglamento = form.save(commit=False)
+            reglamento.publicado_por = request.user
+            reglamento.save()
+
+            messages.success(
+                request,
+                'Reglamento interno importado correctamente.'
+            )
+
+            return redirect(
+                f'/reglamento/reglamento-interno/{reglamento.id}/?embed=1'
+            )
+    else:
+        form = ReglamentoInternoForm()
+
+    return render(request, 'reglamento/reglamento_interno/form.html', {
+        'form': form,
+        'titulo': 'Importar reglamento interno',
+        'modo': 'crear',
+    })
+
+
+@login_required
+@permiso_modulo_required('REGLAMENTO', 'ver')
+def reglamento_interno_detail(request, pk):
+    reglamento = get_object_or_404(
+        ReglamentoInterno,
+        pk=pk,
+        activo=True
+    )
+
+    return render(request, 'reglamento/reglamento_interno/detail.html', {
+        'reglamento': reglamento,
+    })
+
+
+@login_required
+@permiso_modulo_required('REGLAMENTO', 'ver')
+def reglamento_interno_archivo(request, pk):
+    reglamento = get_object_or_404(
+        ReglamentoInterno,
+        pk=pk,
+        activo=True
+    )
+
+    if not reglamento.archivo:
+        raise Http404('El reglamento no tiene archivo.')
+
+    try:
+        archivo = reglamento.archivo.open('rb')
+    except FileNotFoundError:
+        raise Http404('No se encontró el archivo del reglamento.')
+
+    if reglamento.es_pdf:
+        response = FileResponse(
+            archivo,
+            content_type='application/pdf'
+        )
+        response['Content-Disposition'] = (
+            f'inline; filename="{reglamento.archivo.name.split("/")[-1]}"'
+        )
+        return response
+
+    response = FileResponse(
+        archivo,
+        as_attachment=True,
+        filename=reglamento.archivo.name.split('/')[-1]
+    )
+
+    return response
+
+
+@login_required
+@permiso_modulo_required('REGLAMENTO', 'ver')
+def reglamento_interno_vigente_archivo(request):
+    reglamento = ReglamentoInterno.objects.filter(
+        activo=True,
+        estado=ReglamentoInterno.EstadoReglamento.VIGENTE
+    ).order_by(
+        '-fecha_vigencia',
+        '-id'
+    ).first()
+
+    if not reglamento:
+        raise Http404('No hay reglamento interno vigente.')
+
+    if not reglamento.archivo:
+        raise Http404('El reglamento vigente no tiene archivo.')
+
+    try:
+        archivo = reglamento.archivo.open('rb')
+    except FileNotFoundError:
+        raise Http404('No se encontró el archivo del reglamento.')
+
+    if reglamento.es_pdf:
+        response = FileResponse(
+            archivo,
+            content_type='application/pdf'
+        )
+        response['Content-Disposition'] = (
+            f'inline; filename="{reglamento.archivo.name.split("/")[-1]}"'
+        )
+        return response
+
+    response = FileResponse(
+        archivo,
+        as_attachment=True,
+        filename=reglamento.archivo.name.split('/')[-1]
+    )
+
+    return response

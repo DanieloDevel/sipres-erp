@@ -53,3 +53,47 @@ body.embed-body {
     color: var(--text-secondary);
     text-align: center;
 }
+
+@media (max-width: 900px) {
+    .embed-main {
+        padding: 12px;
+    }
+
+    .embed-page {
+        gap: 12px;
+    }
+
+    .embed-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .embed-card {
+        padding: 14px;
+    }
+}
+
+@media (max-width: 600px) {
+    .embed-main {
+        padding: 10px;
+    }
+
+    .embed-header h2 {
+        font-size: 1.05rem;
+    }
+
+    .embed-header p {
+        font-size: 0.85rem;
+    }
+
+    .embed-card {
+        padding: 12px;
+        border-radius: 12px;
+    }
+
+    .embed-empty {
+        min-height: 180px;
+        padding: 8px;
+    }
+}

@@ -267,3 +267,124 @@ class ChecklistInduccionDetalle(models.Model):
             self.marcado_en = None
 
         super().save(*args, **kwargs)
+        
+class ReglamentoInterno(models.Model):
+
+    class EstadoReglamento(models.TextChoices):
+        BORRADOR = 'BORRADOR', 'Borrador'
+        VIGENTE = 'VIGENTE', 'Vigente'
+        INACTIVO = 'INACTIVO', 'Inactivo'
+
+    titulo = models.CharField(
+        max_length=180,
+        default='Reglamento Interno de Trabajo',
+        verbose_name='Título'
+    )
+
+    version = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        verbose_name='Versión'
+    )
+
+    descripcion = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name='Descripción'
+    )
+
+    archivo = models.FileField(
+        upload_to='reglamento/reglamento_interno/',
+        verbose_name='Archivo del reglamento'
+    )
+
+    estado = models.CharField(
+        max_length=20,
+        choices=EstadoReglamento.choices,
+        default=EstadoReglamento.VIGENTE,
+        verbose_name='Estado'
+    )
+
+    fecha_vigencia = models.DateField(
+        blank=True,
+        null=True,
+        verbose_name='Fecha de vigencia'
+    )
+
+    publicado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='reglamentos_internos_publicados',
+        verbose_name='Publicado por'
+    )
+
+    activo = models.BooleanField(default=True)
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Reglamento interno'
+        verbose_name_plural = 'Reglamentos internos'
+        ordering = ['-fecha_vigencia', '-id']
+        indexes = [
+            models.Index(fields=['estado']),
+            models.Index(fields=['activo']),
+            models.Index(fields=['fecha_vigencia']),
+        ]
+
+    def __str__(self):
+        version = f' - {self.version}' if self.version else ''
+        return f'{self.titulo}{version}'
+
+    @property
+    def es_vigente(self):
+        return self.activo and self.estado == self.EstadoReglamento.VIGENTE
+
+    @property
+    def extension_archivo(self):
+        if not self.archivo:
+            return ''
+
+        nombre = str(self.archivo.name or '').lower()
+
+        if '.' not in nombre:
+            return ''
+
+        return nombre.split('.')[-1]
+
+    @property
+    def es_pdf(self):
+        return self.extension_archivo == 'pdf'
+
+    def clean(self):
+        errores = {}
+
+        if self.archivo:
+            extension = self.extension_archivo
+
+            extensiones_permitidas = ['pdf', 'doc', 'docx']
+
+            if extension not in extensiones_permitidas:
+                errores['archivo'] = 'Solo se permiten archivos PDF, DOC o DOCX.'
+
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+
+        if self.estado == self.EstadoReglamento.VIGENTE and self.activo:
+            ReglamentoInterno.objects.filter(
+                activo=True,
+                estado=self.EstadoReglamento.VIGENTE
+            ).exclude(
+                pk=self.pk
+            ).update(
+                estado=self.EstadoReglamento.INACTIVO
+            )
+
+        super().save(*args, **kwargs)

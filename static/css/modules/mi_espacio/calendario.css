@@ -1,21 +1,22 @@
+html,
+body {
+    height: auto !important;
+    min-height: 100% !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+}
+
 .mi-espacio-page {
-    padding-bottom: 24px;
-    overflow-y: auto;
+    padding-bottom: 36px;
 }
 
 /* =========================
-   HERO / RELOJ
+   BLOQUES GENERALES
 ========================= */
 
-.mi-hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
-    gap: 14px;
-    margin-bottom: 14px;
-}
-
-.mi-hero-info,
+.mi-summary-card,
 .mi-clock-card,
+.mi-actions-panel,
 .mi-card {
     background: #ffffff;
     border: 1px solid #dde0e6;
@@ -23,19 +24,31 @@
     box-shadow: 0 18px 45px rgba(18, 21, 24, 0.08);
 }
 
-.mi-hero-info {
-    padding: 18px 22px;
+/* =========================
+   FRANJA SUPERIOR
+========================= */
+
+.mi-top-strip {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 16px;
+    align-items: stretch;
+    margin-bottom: 16px;
+}
+
+.mi-summary-card {
+    padding: 22px 24px;
     position: relative;
     overflow: hidden;
 }
 
-.mi-hero-info::after {
+.mi-summary-card::after {
     content: "";
     position: absolute;
-    right: -90px;
     top: -90px;
-    width: 230px;
-    height: 230px;
+    right: -90px;
+    width: 210px;
+    height: 210px;
     border-radius: 999px;
     background: rgba(15, 97, 255, 0.10);
 }
@@ -48,31 +61,30 @@
     border-radius: 999px;
     background: #d0e1ff;
     color: #001d6c;
-    font-weight: 800;
     font-size: 0.82rem;
-    margin-bottom: 16px;
+    font-weight: 800;
+    margin-bottom: 14px;
 }
 
-.mi-hero-info h1 {
-    font-size: clamp(1.5rem, 2.5vw, 2.1rem);
-    margin: 0 0 6px;
-    color: #001d6c;
+.mi-summary-card h1 {
+    margin: 0 0 8px;
+    font-size: clamp(1.7rem, 2.3vw, 2.3rem);
     font-weight: 900;
+    color: #001d6c;
     letter-spacing: -0.03em;
 }
 
-.mi-hero-info p {
-    max-width: 760px;
+.mi-summary-card p {
     margin: 0;
     color: #696f77;
     font-size: 1rem;
-    line-height: 1.6;
+    line-height: 1.55;
 }
 
 .mi-clock-card {
-    padding: 18px;
+    padding: 20px;
     background:
-        radial-gradient(circle at top right, rgba(208, 225, 255, 0.28), transparent 35%),
+        radial-gradient(circle at top right, rgba(208, 225, 255, 0.24), transparent 35%),
         linear-gradient(135deg, #001d6c 0%, #0f61ff 100%);
     color: #ffffff;
     display: flex;
@@ -81,18 +93,75 @@
 }
 
 .mi-clock {
-    font-size: clamp(1.9rem, 3vw, 2.7rem);
+    font-size: clamp(1.9rem, 2.8vw, 2.7rem);
     font-weight: 900;
-    letter-spacing: -0.05em;
     line-height: 1;
+    letter-spacing: -0.04em;
 }
 
 .mi-date {
     margin-top: 10px;
-    font-size: 1.05rem;
-    font-weight: 700;
     color: #d0e1ff;
+    font-size: 1rem;
+    font-weight: 700;
     text-transform: capitalize;
+    line-height: 1.45;
+}
+
+/* =========================
+   GRID PRINCIPAL
+========================= */
+
+.mi-main-layout {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.mi-actions-panel {
+    padding: 18px;
+}
+
+.mi-panel-head {
+    margin-bottom: 14px;
+}
+
+.mi-panel-head h2 {
+    margin: 0 0 6px;
+    color: #001d6c;
+    font-size: 1.1rem;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mi-panel-head p {
+    margin: 0;
+    color: #696f77;
+    font-size: 0.92rem;
+    line-height: 1.5;
+}
+
+.mi-actions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.mi-action-card {
+    min-height: 92px;
+    width: 100%;
+    margin: 0;
+}
+
+.mi-action-card i {
+    font-size: 1.1rem;
+}
+
+.mi-content-column {
+    min-width: 0;
 }
 
 /* =========================
@@ -100,12 +169,11 @@
 ========================= */
 
 .mi-card {
-    padding: 20px;
+    padding: 18px;
 }
 
 .mi-calendar-card {
-    min-width: 0;
-    margin-top: 6px;
+    margin: 0;
 }
 
 .mi-card-header {
@@ -113,7 +181,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
 }
 
 .mi-card-header h2 {
@@ -127,13 +195,17 @@
     margin: 5px 0 0;
     color: #696f77;
     font-size: 0.92rem;
+    line-height: 1.5;
 }
 
 #miEspacioCalendar {
-    min-height: 460px;
+    width: 100%;
+    min-width: 0;
 }
 
-/* FullCalendar */
+/* =========================
+   FULLCALENDAR
+========================= */
 
 .fc {
     --fc-border-color: #dde0e6;
@@ -149,6 +221,7 @@
     color: #001d6c;
     font-weight: 900;
     text-transform: capitalize;
+    font-size: 1.55rem;
 }
 
 .fc .fc-button-primary {
@@ -174,131 +247,297 @@
     color: #20272a;
     font-weight: 800;
     text-decoration: none;
+    font-size: 0.94rem;
 }
 
 .fc .fc-col-header-cell-cushion {
     color: #001d6c;
     text-decoration: none;
     font-weight: 900;
-}
-
-.fc-event {
-    border-radius: 10px;
-    padding: 2px 4px;
-    font-weight: 800;
-    font-size: 0.78rem;
+    font-size: 0.9rem;
 }
 
 .fc .fc-daygrid-day.fc-day-today {
     background: rgba(15, 97, 255, 0.08);
 }
 
+.fc-event {
+    border-radius: 10px;
+    padding: 2px 5px;
+    font-weight: 800;
+    font-size: 0.75rem;
+    line-height: 1.2;
+}
+
+#miEspacioCalendar .fc-scrollgrid {
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+#miEspacioCalendar .fc-toolbar.fc-header-toolbar {
+    margin-bottom: 12px;
+}
+
+#miEspacioCalendar .fc-daygrid-day-frame {
+    min-height: 92px;
+    padding: 4px 5px;
+}
+
+#miEspacioCalendar .fc-daygrid-day-events {
+    margin-top: 3px;
+}
+
+#miEspacioCalendar .fc-daygrid-day-top {
+    margin-bottom: 2px;
+}
+
 /* =========================
    RESPONSIVE
 ========================= */
 
-@media (max-width: 1100px) {
-    .mi-hero {
+@media (max-width: 1200px) {
+    .mi-main-layout {
+        grid-template-columns: 280px minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 1024px) {
+    .mi-top-strip {
         grid-template-columns: 1fr;
     }
 
-    #miEspacioCalendar {
-        min-height: 620px;
+    .mi-main-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .mi-actions-panel {
+        order: 1;
+    }
+
+    .mi-content-column {
+        order: 2;
     }
 }
 
 @media (max-width: 720px) {
 
-    .mi-hero-info,
+    .mi-summary-card,
     .mi-clock-card,
+    .mi-actions-panel,
     .mi-card {
         border-radius: 18px;
         padding: 16px;
     }
 
+    .mi-summary-card h1 {
+        font-size: 1.7rem;
+    }
+
     .fc .fc-toolbar {
         flex-direction: column;
+        align-items: stretch;
     }
 
-    #miEspacioCalendar {
-        min-height: 560px;
+    .fc .fc-toolbar-title {
+        font-size: 1.2rem;
+        text-align: center;
     }
-}
 
-.fc .fc-daygrid-day-frame {
-    min-height: 58px;
-}
-
-.fc .fc-daygrid-day-events {
-    margin-bottom: 2px;
-}
-
-.rh-quick-actions {
-    margin-bottom: 24px;
-}
-
-.mi-actions-top {
-    margin-bottom: 16px;
-}
-
-.mi-actions-top .rh-action-card {
-    min-height: 88px;
-}
-
-.mi-calendar-card {
-    margin-bottom: 28px;
+    #miEspacioCalendar .fc-daygrid-day-frame {
+        min-height: 78px;
+    }
 }
 
 /* =========================
-   FIX SCROLL EN IFRAME
+   FIX FINAL LAYOUT MI ESPACIO
 ========================= */
 
-html,
-body {
-    height: auto !important;
-    min-height: 100% !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
+.mi-espacio-page {
+    padding-bottom: 120px !important;
+    overflow: visible !important;
 }
 
-.mi-espacio-page {
-    min-height: auto !important;
+.mi-main-layout {
+    grid-template-columns: 300px minmax(0, 1fr) !important;
+    align-items: start !important;
+}
+
+.mi-actions-panel {
+    position: sticky;
+    top: 12px;
+}
+
+.mi-calendar-card {
+    margin-bottom: 120px !important;
+    overflow: visible !important;
+}
+
+#miEspacioCalendar {
+    width: 100% !important;
+    min-height: 0 !important;
     height: auto !important;
     overflow: visible !important;
-    padding-bottom: 60px;
 }
 
-.mi-calendar-card {
-    margin-bottom: 28px;
+#miEspacioCalendar .fc {
+    height: auto !important;
+}
+
+#miEspacioCalendar .fc-view-harness,
+#miEspacioCalendar .fc-view-harness-active {
+    height: auto !important;
+    min-height: 0 !important;
+}
+
+#miEspacioCalendar .fc-daygrid-body,
+#miEspacioCalendar .fc-scrollgrid-sync-table {
+    height: auto !important;
+}
+
+#miEspacioCalendar .fc-daygrid-day-frame {
+    min-height: 76px !important;
+    padding: 4px 5px !important;
+}
+
+#miEspacioCalendar .fc-event {
+    font-size: 0.68rem !important;
+    line-height: 1.1 !important;
+    padding: 2px 4px !important;
+}
+
+#miEspacioCalendar .fc-toolbar.fc-header-toolbar {
+    margin-bottom: 10px !important;
+}
+
+#miEspacioCalendar .fc-toolbar-title {
+    font-size: 1.35rem !important;
 }
 
 /* =========================
-   SCROLL SOLO EN MI ESPACIO
+   FIX DEFINITIVO: CALENDARIO SIN CORTE
 ========================= */
 
 .mi-espacio-page {
-    height: 100vh !important;
-    max-height: 100vh !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    padding-bottom: 80px !important;
-    box-sizing: border-box;
+    padding-bottom: 24px !important;
+    overflow: visible !important;
 }
 
-.mi-espacio-page::-webkit-scrollbar {
-    width: 10px;
+.mi-top-strip {
+    margin-bottom: 12px !important;
 }
 
-.mi-espacio-page::-webkit-scrollbar-track {
-    background: #f1f4f8;
-    border-radius: 999px;
+.mi-summary-card {
+    padding: 18px 22px !important;
 }
 
-.mi-espacio-page::-webkit-scrollbar-thumb {
-    background: #a1a9af;
-    border-radius: 999px;
+.mi-summary-card h1 {
+    font-size: 1.8rem !important;
+    margin-bottom: 4px !important;
 }
 
-.mi-espacio-page::-webkit-scrollbar-thumb:hover {
-    background: #696f77;
+.mi-summary-card p {
+    font-size: 0.92rem !important;
+}
+
+.mi-clock-card {
+    padding: 16px !important;
+}
+
+.mi-clock {
+    font-size: 2rem !important;
+}
+
+.mi-date {
+    font-size: 0.82rem !important;
+}
+
+.mi-main-layout {
+    grid-template-columns: 300px minmax(0, 1fr) !important;
+    gap: 14px !important;
+}
+
+.mi-actions-panel {
+    padding: 16px !important;
+}
+
+.mi-panel-head {
+    margin-bottom: 12px !important;
+}
+
+.mi-panel-head h2 {
+    font-size: 1rem !important;
+}
+
+.mi-panel-head p {
+    font-size: 0.82rem !important;
+}
+
+.mi-action-card {
+    min-height: 78px !important;
+}
+
+.mi-card {
+    padding: 14px !important;
+}
+
+.mi-card-header {
+    margin-bottom: 8px !important;
+}
+
+.mi-card-header h2 {
+    font-size: 1rem !important;
+}
+
+.mi-card-header p {
+    font-size: 0.82rem !important;
+    line-height: 1.35 !important;
+}
+
+#miEspacioCalendar .fc-toolbar.fc-header-toolbar {
+    margin-bottom: 8px !important;
+}
+
+#miEspacioCalendar .fc-toolbar-title {
+    font-size: 1.28rem !important;
+}
+
+#miEspacioCalendar .fc-button-primary {
+    padding: 5px 10px !important;
+    border-radius: 10px !important;
+    font-size: 0.82rem !important;
+}
+
+#miEspacioCalendar .fc-col-header-cell {
+    padding: 3px 0 !important;
+}
+
+#miEspacioCalendar .fc-col-header-cell-cushion {
+    font-size: 0.78rem !important;
+}
+
+#miEspacioCalendar .fc-daygrid-day-frame {
+    min-height: 60px !important;
+    height: 60px !important;
+    padding: 3px 5px !important;
+}
+
+#miEspacioCalendar .fc-daygrid-day-number {
+    font-size: 0.78rem !important;
+}
+
+#miEspacioCalendar .fc-daygrid-day-events {
+    margin-top: 1px !important;
+    max-height: 24px !important;
+    overflow: hidden !important;
+}
+
+#miEspacioCalendar .fc-event {
+    font-size: 0.62rem !important;
+    line-height: 1.05 !important;
+    padding: 1px 4px !important;
+    border-radius: 6px !important;
+}
+
+#miEspacioCalendar .fc-bg-event .fc-event-title {
+    font-size: 0.58rem !important;
 }
