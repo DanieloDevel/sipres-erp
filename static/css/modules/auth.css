@@ -388,3 +388,165 @@ body {
         width: 155px;
     }
 }
+
+/* =========================
+   LOGOS EMPRESA LOGIN
+========================= */
+
+.auth-form-panel {
+    position: relative;
+}
+
+.auth-corner-logo {
+    position: absolute;
+    top: 28px;
+    height: 62px;
+    max-width: 180px;
+    object-fit: contain;
+    z-index: 10;
+}
+
+.auth-corner-logo-left {
+    left: 34px;
+}
+
+.auth-corner-logo-right {
+    right: 34px;
+}
+
+@media (max-width: 992px) {
+    .auth-corner-logo {
+        height: 48px;
+        top: 22px;
+        max-width: 140px;
+    }
+
+    .auth-corner-logo-left {
+        left: 22px;
+    }
+
+    .auth-corner-logo-right {
+        right: 22px;
+    }
+}
+
+@media (max-width: 768px) {
+    .auth-corner-logo {
+        display: none;
+    }
+}
+
+.auth-corner-logo-link {
+    position: absolute;
+    top: 28px;
+    left: 34px;
+    z-index: 10;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.auth-corner-logo-link .auth-corner-logo {
+    position: static;
+    height: 62px;
+    max-width: 180px;
+    object-fit: contain;
+    cursor: pointer;
+}
+
+/* =========================
+   FOOTER LOGIN
+========================= */
+
+.auth-login-footer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 22px;
+    text-align: center;
+    color: #7a8390;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0 24px;
+    z-index: 5;
+}
+
+.auth-login-footer span {
+    display: inline-block;
+}
+
+@media (max-width: 768px) {
+    .auth-login-footer {
+        position: static;
+        margin-top: 24px;
+        padding-bottom: 18px;
+    }
+}
+
+/* =========================
+   FONDO BITS SOLO EN LOGIN
+========================= */
+
+.auth-form-panel {
+    position: relative;
+    overflow: hidden;
+}
+
+.auth-form-panel .auth-bits-background {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.auth-form-panel .auth-bits-image {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    height: 100px;
+    width: auto;
+    max-width: none;
+    opacity: 0;
+    object-fit: contain;
+    filter: grayscale(1);
+    transform: translate3d(180px, -50%, 0);
+    animation: authBitsEnter 1.6s ease-out forwards;
+}
+
+.auth-form-panel .auth-card {
+    position: relative;
+    z-index: 3;
+}
+
+.auth-form-panel .auth-corner-logo,
+.auth-form-panel .auth-corner-logo-link,
+.auth-form-panel .auth-mobile-logo,
+.auth-form-panel .auth-login-footer {
+    z-index: 5;
+}
+
+@keyframes authBitsEnter {
+    from {
+        opacity: 0;
+        transform: translate3d(180px, -50%, 0);
+    }
+
+    to {
+        opacity: 0.20;
+        transform: translate3d(0, -50%, 0);
+    }
+}
+
+@media (max-width: 992px) {
+    .auth-form-panel .auth-bits-image {
+        height: 280px;
+    }
+}
+
+@media (max-width: 768px) {
+    .auth-form-panel .auth-bits-background {
+        display: none;
+    }
+}

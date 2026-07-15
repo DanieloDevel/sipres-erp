@@ -1,3 +1,4 @@
+# apps/reglamento/views.py
 from django.urls import path
 
 from . import views
@@ -9,6 +10,12 @@ urlpatterns = [
         'checklist-induccion/',
         views.checklist_induccion_index,
         name='checklist_induccion'
+    ),
+    
+    path(
+        'checklist-induccion/crear/',
+        views.checklist_induccion_create,
+        name='checklist_induccion_create'
     ),
 
     path(

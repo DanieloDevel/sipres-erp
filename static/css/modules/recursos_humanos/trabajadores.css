@@ -948,3 +948,130 @@
     border-top: 1px solid rgba(148, 163, 184, 0.25);
     padding: 0;
 }
+
+/* =========================
+   DETAIL TRABAJADOR MÓVIL COMPACTO
+========================= */
+
+@media (max-width: 768px) {
+    .rh-detail-card {
+        padding: 14px !important;
+        border-radius: 18px !important;
+    }
+
+    .rh-detail-title {
+        gap: 8px !important;
+        padding-bottom: 9px !important;
+        margin-bottom: 10px !important;
+    }
+
+    .rh-detail-title i {
+        width: 32px !important;
+        height: 32px !important;
+        border-radius: 11px !important;
+        font-size: 0.95rem !important;
+    }
+
+    .rh-detail-title h3 {
+        font-size: 0.95rem !important;
+    }
+
+    .rh-detail-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px 12px !important;
+    }
+
+    .rh-detail-list div.full {
+        grid-column: 1 / -1 !important;
+    }
+
+    .rh-detail-list span {
+        font-size: 0.66rem !important;
+        margin-bottom: 2px !important;
+        line-height: 1.15 !important;
+    }
+
+    .rh-detail-list strong {
+        font-size: 0.82rem !important;
+        line-height: 1.25 !important;
+    }
+
+    .rh-observations {
+        font-size: 0.82rem !important;
+        line-height: 1.4 !important;
+    }
+}
+
+@media (max-width: 430px) {
+    .rh-detail-card {
+        padding: 12px !important;
+        border-radius: 16px !important;
+    }
+
+    .rh-detail-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 9px 10px !important;
+    }
+
+    .rh-detail-list span {
+        font-size: 0.62rem !important;
+    }
+
+    .rh-detail-list strong {
+        font-size: 0.78rem !important;
+    }
+}
+
+/* =========================
+   DETAIL TRABAJADOR MÓVIL - FIX ANCHO
+========================= */
+
+@media (max-width: 768px) {
+    .rh-page {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        overflow-x: hidden !important;
+        box-sizing: border-box !important;
+    }
+
+    .rh-detail-grid {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        grid-template-columns: 1fr !important;
+        overflow-x: hidden !important;
+    }
+
+    .rh-detail-card {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+    }
+
+    .rh-detail-list {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    .rh-detail-list div {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        overflow: hidden !important;
+    }
+
+    .rh-detail-list strong {
+        max-width: 100% !important;
+        overflow-wrap: anywhere !important;
+        word-break: break-word !important;
+    }
+}
+
+@media (max-width: 430px) {
+    .rh-detail-list {
+        grid-template-columns: 1fr !important;
+    }
+}

@@ -73,9 +73,13 @@
             </div>
         </div>
 
-        <form method="post" action="{% url 'accounts:logout' %}" class="topbar-logout-form">
+        <form method="post"
+            action="{% url 'accounts:logout' %}"
+            class="topbar-logout-form js-sipres-logout-form">
             {% csrf_token %}
-            <button class="topbar-icon-btn" type="submit" title="Cerrar sesión">
+            <button class="topbar-icon-btn js-sipres-logout-btn"
+                    type="submit"
+                    title="Cerrar sesión">
                 <i class="bi bi-box-arrow-right"></i>
             </button>
         </form>

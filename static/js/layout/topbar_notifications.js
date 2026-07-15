@@ -12,6 +12,10 @@ document.addEventListener("DOMContentLoaded", function () {
     const notificacionesUrl = btn.dataset.notificacionesUrl;
     const marcarVistaBaseUrl = btn.dataset.marcarVistaBaseUrl || "/sistema/notificaciones/";
 
+    const STORAGE_NOTIFICACIONES_CHROME = "sipres_notificaciones_chrome_mostradas";
+
+    let primeraCargaNotificaciones = true;
+
     if (!notificacionesUrl) {
         return;
     }
@@ -26,6 +30,56 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         return decodeURIComponent(cookie.split("=")[1]);
+    }
+
+    function navegadorSoportaNotificaciones() {
+        return "Notification" in window;
+    }
+
+    async function solicitarPermisoNotificacionesChrome() {
+        if (!navegadorSoportaNotificaciones()) {
+            return "unsupported";
+        }
+
+        if (Notification.permission === "granted") {
+            return "granted";
+        }
+
+        if (Notification.permission === "denied") {
+            return "denied";
+        }
+
+        try {
+            return await Notification.requestPermission();
+        } catch (error) {
+            console.error("No se pudo solicitar permiso de notificaciones:", error);
+            return "denied";
+        }
+    }
+
+    function obtenerIdsNotificacionesChromeMostradas() {
+        try {
+            const datos = localStorage.getItem(STORAGE_NOTIFICACIONES_CHROME);
+
+            if (!datos) {
+                return new Set();
+            }
+
+            const ids = JSON.parse(datos);
+
+            if (!Array.isArray(ids)) {
+                return new Set();
+            }
+
+            return new Set(ids.map(String));
+        } catch (error) {
+            return new Set();
+        }
+    }
+
+    function guardarIdsNotificacionesChromeMostradas(idsSet) {
+        const ids = Array.from(idsSet).slice(-200);
+        localStorage.setItem(STORAGE_NOTIFICACIONES_CHROME, JSON.stringify(ids));
     }
 
     async function marcarVista(notificacionId) {
@@ -87,6 +141,66 @@ document.addEventListener("DOMContentLoaded", function () {
         document.body.appendChild(linkTemporal);
         linkTemporal.click();
         document.body.removeChild(linkTemporal);
+    }
+
+    function mostrarNotificacionChrome(notificacion) {
+        if (!navegadorSoportaNotificaciones()) {
+            return;
+        }
+
+        if (Notification.permission !== "granted") {
+            return;
+        }
+
+        const titulo = notificacion.titulo || "Notificación SiPREs";
+        const mensaje = notificacion.mensaje || "Tienes una nueva notificación pendiente.";
+
+        const notificacionChrome = new Notification(titulo, {
+            body: mensaje,
+            tag: `sipres-notificacion-${notificacion.id}`,
+            renotify: false,
+            silent: false
+        });
+
+        notificacionChrome.onclick = function () {
+            window.focus();
+
+            marcarVista(notificacion.id).then(function () {
+                cargarNotificaciones();
+            });
+
+            abrirPestanaNotificacion(notificacion);
+            notificacionChrome.close();
+        };
+    }
+
+    function procesarNotificacionesChrome(notificaciones) {
+        if (!Array.isArray(notificaciones)) {
+            return;
+        }
+
+        const idsMostradas = obtenerIdsNotificacionesChromeMostradas();
+
+        notificaciones.forEach(function (notificacion) {
+            const id = String(notificacion.id);
+
+            if (!id || idsMostradas.has(id)) {
+                return;
+            }
+
+            /*
+             * En la primera carga solo registramos las notificaciones existentes.
+             * Así evitamos que al abrir SiPREs aparezcan de golpe todas las pendientes antiguas.
+             */
+            if (!primeraCargaNotificaciones) {
+                mostrarNotificacionChrome(notificacion);
+            }
+
+            idsMostradas.add(id);
+        });
+
+        guardarIdsNotificacionesChromeMostradas(idsMostradas);
+        primeraCargaNotificaciones = false;
     }
 
     function renderizarNotificaciones(data) {
@@ -165,6 +279,8 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             const data = await response.json();
+
+            procesarNotificacionesChrome(data.notificaciones || []);
             renderizarNotificaciones(data);
 
         } catch (error) {
@@ -174,8 +290,11 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    btn.addEventListener("click", function (event) {
+    btn.addEventListener("click", async function (event) {
         event.stopPropagation();
+
+        await solicitarPermisoNotificacionesChrome();
+
         panel.classList.toggle("show");
         cargarNotificaciones();
     });

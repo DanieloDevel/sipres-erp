@@ -1,3 +1,4 @@
+# apps/reglamento/views.py
 import uuid
 from pathlib import Path
 
@@ -49,30 +50,61 @@ def guardar_documento_generado_checklist(checklist):
 @login_required
 @permiso_modulo_required('REGLAMENTO', 'ver')
 def checklist_induccion_index(request):
-    if request.method == 'POST':
-        form = ChecklistInduccionCreateForm(request.POST)
+    form = ChecklistInduccionCreateForm()
 
-        if form.is_valid():
-            checklist = crear_checklist_induccion(
-                nombre_persona=form.cleaned_data['nombre_persona'],
-                empresa_texto=form.cleaned_data['empresa_texto'],
-                area_texto=form.cleaned_data.get('area_texto', ''),
-                puesto_texto=form.cleaned_data.get('puesto_texto', ''),
-                fecha_induccion=form.cleaned_data['fecha_induccion'],
-                usuario=request.user,
-                observaciones=form.cleaned_data.get('observaciones', '')
-            )
+    checklists = ChecklistInduccion.objects.select_related(
+        'trabajador',
+        'trabajador__empresa',
+        'trabajador__area',
+        'trabajador__puesto',
+        'registrado_por',
+        'documento_expediente',
+    ).prefetch_related(
+        'detalles'
+    ).filter(
+        activo=True
+    ).order_by(
+        '-fecha_induccion',
+        '-id'
+    )
 
-            messages.success(
-                request,
-                'Checklist de inducción creado correctamente. Marca todos los puntos para generar el documento Word de firma física.'
-            )
+    return render(request, 'reglamento/checklist_induccion/index.html', {
+        'form': form,
+        'checklists': checklists,
+        'puede_crear_checklist': request.user.is_superuser or (
+            hasattr(request.user, 'perfil_sistema')
+            and request.user.perfil_sistema.tiene_permiso('REGLAMENTO', 'crear')
+        ),
+    })
 
-            return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
 
-        messages.error(request, 'Revisa los datos del formulario para crear el checklist.')
-    else:
-        form = ChecklistInduccionCreateForm()
+@login_required
+@permiso_modulo_required('REGLAMENTO', 'crear')
+def checklist_induccion_create(request):
+    if request.method != 'POST':
+        return redirect('/reglamento/checklist-induccion/?embed=1')
+
+    form = ChecklistInduccionCreateForm(request.POST)
+
+    if form.is_valid():
+        checklist = crear_checklist_induccion(
+            nombre_persona=form.cleaned_data['nombre_persona'],
+            empresa_texto=form.cleaned_data['empresa_texto'],
+            area_texto=form.cleaned_data.get('area_texto', ''),
+            puesto_texto=form.cleaned_data.get('puesto_texto', ''),
+            fecha_induccion=form.cleaned_data['fecha_induccion'],
+            usuario=request.user,
+            observaciones=form.cleaned_data.get('observaciones', '')
+        )
+
+        messages.success(
+            request,
+            'Checklist de inducción creado correctamente. Marca todos los puntos para generar el documento Word de firma física.'
+        )
+
+        return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
+
+    messages.error(request, 'Revisa los datos del formulario para crear el checklist.')
 
     checklists = ChecklistInduccion.objects.select_related(
         'trabajador',
@@ -94,7 +126,6 @@ def checklist_induccion_index(request):
         'form': form,
         'checklists': checklists,
     })
-
 
 @login_required
 @permiso_modulo_required('REGLAMENTO', 'ver')

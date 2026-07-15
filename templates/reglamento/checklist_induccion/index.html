@@ -32,6 +32,7 @@
 
     <div class="rh-grid rh-grid-2">
 
+            {% if puede_crear_checklist %}
         <section class="rh-card">
             <div class="rh-card-header">
                 <div>
@@ -40,7 +41,10 @@
                 </div>
             </div>
 
-            <form method="post" class="rh-form" data-sipres-page-loader="true">
+            <form method="post"
+                action="{% url 'reglamento:checklist_induccion_create' %}?embed=1"
+                class="rh-form"
+                data-sipres-page-loader="true">
                 {% csrf_token %}
 
                 <div class="rh-form-group">
@@ -117,6 +121,21 @@
                 </div>
             </form>
         </section>
+        {% else %}
+        <section class="rh-card">
+            <div class="rh-card-header">
+                <div>
+                    <h2>Nuevo checklist</h2>
+                    <p>No tienes permiso para crear checklists de inducción.</p>
+                </div>
+            </div>
+
+            <div class="rh-info-item">
+                <i class="bi bi-lock"></i>
+                <span>Tu usuario solo puede consultar la información del módulo Reglamento.</span>
+            </div>
+        </section>
+        {% endif %}
 
         <section class="rh-card">
             <div class="rh-card-header">
