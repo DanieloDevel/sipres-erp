@@ -1,0 +1,224 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}{{ expediente.folio }}{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<div class="rh-page ventas-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-folder2-open"></i>
+                Expediente de servicio
+            </span>
+            <h1>{{ expediente.folio }}</h1>
+            <p>{{ expediente.cliente.nombre_comercial }}</p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:expediente_update' expediente.pk %}?embed=1"
+               class="btn btn-primary">
+                <i class="bi bi-pencil-square"></i>
+                Editar
+            </a>
+
+            <a href="{% url 'ventas:expedientes' %}?embed=1"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-kpi-grid">
+        <div class="rh-kpi-card">
+            <span>Estado</span>
+            <strong>{{ expediente.get_estado_display }}</strong>
+            <i class="bi bi-flag"></i>
+        </div>
+
+        <div class="rh-kpi-card">
+            <span>Origen</span>
+            <strong>{{ expediente.get_origen_solicitud_display }}</strong>
+            <i class="bi bi-inbox"></i>
+        </div>
+
+        <div class="rh-kpi-card">
+            <span>Site Survey</span>
+            <strong>
+                {% if expediente.requiere_site_survey %}
+                    Sí
+                {% else %}
+                    No
+                {% endif %}
+            </strong>
+            <i class="bi bi-clipboard-data"></i>
+        </div>
+
+        <div class="rh-kpi-card">
+            <span>Cotizaciones</span>
+            <strong>{{ cotizaciones|length }}</strong>
+            <i class="bi bi-receipt"></i>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-section-header">
+            <div>
+                <h2>Datos del cliente</h2>
+                <p>Información comercial relacionada con este expediente.</p>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-12 col-lg-4">
+                <span class="text-muted small">Cliente</span>
+                <div><strong>{{ expediente.cliente.nombre_comercial }}</strong></div>
+            </div>
+
+            <div class="col-12 col-lg-4">
+                <span class="text-muted small">Contacto</span>
+                <div><strong>{{ expediente.contacto.nombre|default:"Sin contacto" }}</strong></div>
+            </div>
+
+            <div class="col-12 col-lg-4">
+                <span class="text-muted small">Responsable ventas</span>
+                <div>
+                    <strong>
+                        {{ expediente.responsable_ventas.get_full_name|default:expediente.responsable_ventas.username|default:"Sin responsable" }}
+                    </strong>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-4">
+                <span class="text-muted small">Teléfono</span>
+                <div>{{ expediente.telefono_contacto|default:"Sin teléfono" }}</div>
+            </div>
+
+            <div class="col-12 col-lg-4">
+                <span class="text-muted small">Correo</span>
+                <div>{{ expediente.correo_contacto|default:"Sin correo" }}</div>
+            </div>
+
+            <div class="col-12 col-lg-4">
+                <span class="text-muted small">Fecha de registro</span>
+                <div>{{ expediente.creado_en|date:"d/m/Y H:i" }}</div>
+            </div>
+
+            <div class="col-12">
+                <span class="text-muted small">Dirección de servicio</span>
+                <div>
+                    {% if expediente.direccion_servicio %}
+                        {{ expediente.direccion_servicio.direccion }}
+                    {% else %}
+                        Sin dirección seleccionada
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-section-header">
+            <div>
+                <h2>Solicitud</h2>
+                <p>Descripción recibida por ventas.</p>
+            </div>
+        </div>
+
+        <p>{{ expediente.descripcion_solicitud }}</p>
+
+        {% if expediente.documento_requerimientos %}
+            <a href="{{ expediente.documento_requerimientos.url }}"
+               target="_blank"
+               class="btn btn-outline-primary">
+                <i class="bi bi-file-earmark-text"></i>
+                Ver documento de requerimientos
+            </a>
+        {% endif %}
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-section-header">
+            <div>
+                <h2>Site Survey validado</h2>
+                <p>Referencia del levantamiento técnico utilizado para elaborar la cotización.</p>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-12 col-lg-6">
+                <span class="text-muted small">Folio / ID Site Survey</span>
+                <div><strong>{{ expediente.site_survey_externo_id|default:"Sin referencia capturada" }}</strong></div>
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <span class="text-muted small">Estado</span>
+                <div>
+                    <span class="badge bg-success-subtle text-success">
+                        Validado por Proyectos
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-section-header">
+            <div>
+                <h2>Cotizaciones</h2>
+                <p>Cotizaciones generadas desde este expediente.</p>
+            </div>
+
+            <a href="{% url 'ventas:cotizacion_create' expediente.pk %}?embed=1"
+            class="btn btn-sm btn-primary"
+            data-open-tab="true"
+            data-tab-id="ventas-cotizacion-nueva-exp-{{ expediente.pk }}"
+            data-tab-title="Nueva cotización - {{ expediente.folio }}"
+            data-tab-icon="bi-receipt-cutoff"
+            data-tab-url="{% url 'ventas:cotizacion_create' expediente.pk %}?embed=1">
+                <i class="bi bi-plus-circle"></i>
+                Nueva cotización
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table rh-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Folio</th>
+                        <th>Formato</th>
+                        <th>Estado</th>
+                        <th>Total</th>
+                        <th>Fecha</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for cotizacion in cotizaciones %}
+                    <tr>
+                        <td><strong>{{ cotizacion.folio }}</strong></td>
+                        <td>{{ cotizacion.get_tipo_formato_display }}</td>
+                        <td>{{ cotizacion.get_estado_display }}</td>
+                        <td>${{ cotizacion.total }}</td>
+                        <td>{{ cotizacion.creado_en|date:"d/m/Y" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-muted">
+                            Todavía no hay cotizaciones para este expediente.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

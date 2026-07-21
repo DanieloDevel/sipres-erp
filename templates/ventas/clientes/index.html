@@ -1,0 +1,166 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+{% block title %}Clientes{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<div class="rh-page ventas-page">
+    
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-building"></i>
+                Ventas
+            </span>
+            <h1>Clientes</h1>
+            <p>
+                Registro y consulta de clientes comerciales para solicitudes, expedientes y cotizaciones.
+            </p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:cliente_create' %}?embed=1"
+               class="btn btn-primary"
+               data-open-tab="true"
+               data-tab-id="ventas-cliente-nuevo"
+               data-tab-title="Ventas - Nuevo cliente"
+               data-tab-icon="bi-building-add"
+               data-tab-url="{% url 'ventas:cliente_create' %}?embed=1">
+                <i class="bi bi-plus-circle"></i>
+                Nuevo cliente
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-card">
+
+        <form method="get" class="rh-filters-form js-ventas-clientes-filtros">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-lg-5">
+                    <label class="form-label">Buscar</label>
+                    <input type="search"
+                           name="q"
+                           value="{{ q }}"
+                           class="form-control js-ventas-auto-submit"
+                           placeholder="Nombre, RFC, razón social, teléfono o correo">
+                </div>
+
+                <div class="col-12 col-lg-3">
+                    <label class="form-label">Tipo de cliente</label>
+                    <select name="tipo" class="form-select js-ventas-auto-submit">
+                        <option value="">Todos</option>
+                        {% for value, label in tipos_cliente %}
+                            <option value="{{ value }}" {% if tipo == value %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-12 col-lg-2">
+                    <label class="form-label">Estado</label>
+                    <select name="estado" class="form-select js-auto-submit">
+                        <option value="">Todos</option>
+                        <option value="activos" {% if estado == "activos" %}selected{% endif %}>Activos</option>
+                        <option value="inactivos" {% if estado == "inactivos" %}selected{% endif %}>Inactivos</option>
+                    </select>
+                </div>
+
+                <div class="col-12 col-lg-2">
+                    <a href="{% url 'ventas:clientes' %}?embed=1" class="btn btn-outline-secondary w-100">
+                        <i class="bi bi-x-circle"></i>
+                        Limpiar
+                    </a>
+                </div>
+            </div>
+        </form>
+
+        <div class="table-responsive mt-3">
+            <table class="table rh-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Cliente</th>
+                        <th>Tipo</th>
+                        <th>Teléfono</th>
+                        <th>Correo</th>
+                        <th>Fiscal</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for cliente in clientes %}
+                    <tr>
+                        <td>
+                            <strong>{{ cliente.nombre_comercial }}</strong>
+                            <div class="text-muted small">
+                                Registrado: {{ cliente.creado_en|date:"d/m/Y" }}
+                            </div>
+                        </td>
+
+                        <td>
+                            <span class="badge bg-light text-dark">
+                                {{ cliente.get_tipo_cliente_display }}
+                            </span>
+                        </td>
+
+                        <td>{{ cliente.telefono|default:"Sin teléfono" }}</td>
+
+                        <td>{{ cliente.correo|default:"Sin correo" }}</td>
+
+                        <td>
+                            {% if cliente.datos_fiscales %}
+                                <span class="badge bg-success-subtle text-success">
+                                    Con datos fiscales
+                                </span>
+                            {% else %}
+                                <span class="badge bg-warning-subtle text-warning">
+                                    Pendiente
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if cliente.activo %}
+                                <span class="badge bg-success-subtle text-success">Activo</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Inactivo</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="text-end">
+                            <a href="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1"
+                               class="btn btn-sm btn-outline-primary"
+                               data-open-tab="true"
+                               data-tab-id="ventas-cliente-{{ cliente.pk }}"
+                               data-tab-title="Cliente - {{ cliente.nombre_comercial }}"
+                               data-tab-icon="bi-building"
+                               data-tab-url="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1">
+                                Ver
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7">
+                            <div class="rh-empty">
+                                <i class="bi bi-building"></i>
+                                <h4>No hay clientes registrados</h4>
+                                <p>Registra el primer cliente comercial para comenzar.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+</div>
+
+<script src="{% static 'js/modules/ventas/clientes_index.js' %}"></script>
+
+{% endblock %}

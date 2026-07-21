@@ -1,0 +1,107 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<div class="rh-page ventas-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-receipt-cutoff"></i>
+                Ventas
+            </span>
+            <h1>{{ titulo }}</h1>
+            <p>
+                Expediente {{ expediente.folio }} · {{ expediente.cliente.nombre_comercial }}
+            </p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <form method="post" novalidate>
+            {% csrf_token %}
+
+            <div class="row g-3">
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">Tipo de formato</label>
+                    {{ form.tipo_formato }}
+                    {{ form.tipo_formato.errors }}
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">Condición de pago</label>
+                    {{ form.condicion_pago }}
+                    {{ form.condicion_pago.errors }}
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">Fecha</label>
+                    {{ form.fecha }}
+                    {{ form.fecha.errors }}
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Asunto</label>
+                    {{ form.asunto }}
+                    {{ form.asunto.errors }}
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">Ganancia predeterminada (%)</label>
+                    {{ form.porcentaje_ganancia }}
+                    {{ form.porcentaje_ganancia.errors }}
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">Vigencia en días hábiles</label>
+                    {{ form.vigencia_dias_habiles }}
+                    {{ form.vigencia_dias_habiles.errors }}
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">Tiempo de entrega</label>
+                    {{ form.tiempo_entrega }}
+                    {{ form.tiempo_entrega.errors }}
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Condiciones comerciales</label>
+                    {{ form.condiciones_comerciales }}
+                    {{ form.condiciones_comerciales.errors }}
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Observaciones internas</label>
+                    {{ form.observaciones_internas }}
+                    {{ form.observaciones_internas.errors }}
+                </div>
+            </div>
+
+            <div class="rh-form-actions mt-4">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save"></i>
+                    Crear cotización
+                </button>
+
+                <a href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1" class="btn btn-outline-secondary">
+                    Cancelar
+                </a>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+{% endblock %}

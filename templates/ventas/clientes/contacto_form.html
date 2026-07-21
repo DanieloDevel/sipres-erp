@@ -1,0 +1,93 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<div class="rh-page ventas-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-person-lines-fill"></i>
+                Ventas
+            </span>
+            <h1>{{ titulo }}</h1>
+            <p>{{ cliente.nombre_comercial }}</p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <form method="post" novalidate>
+            {% csrf_token %}
+
+            <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                    <label class="form-label">Nombre</label>
+                    {{ form.nombre }}
+                    {{ form.nombre.errors }}
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <label class="form-label">Puesto</label>
+                    {{ form.puesto }}
+                    {{ form.puesto.errors }}
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <label class="form-label">Teléfono</label>
+                    {{ form.telefono }}
+                    {{ form.telefono.errors }}
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <label class="form-label">Correo</label>
+                    {{ form.correo }}
+                    {{ form.correo.errors }}
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <div class="form-check">
+                        {{ form.principal }}
+                        <label class="form-check-label" for="{{ form.principal.id_for_label }}">
+                            Contacto principal
+                        </label>
+                    </div>
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <div class="form-check">
+                        {{ form.activo }}
+                        <label class="form-check-label" for="{{ form.activo.id_for_label }}">
+                            Activo
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rh-form-actions mt-4">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save"></i>
+                    Guardar contacto
+                </button>
+
+                <a href="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1" class="btn btn-outline-secondary">
+                    Cancelar
+                </a>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+{% endblock %}

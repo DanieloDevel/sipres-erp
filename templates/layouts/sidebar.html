@@ -179,9 +179,56 @@
             </button>
 
             <div class="sidebar-submenu">
-                <a href="#" class="sidebar-sublink">
+                <a href="{% url 'ventas:index' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-dashboard"
+                data-tab-title="Ventas - Dashboard"
+                data-tab-icon="bi-cash-coin"
+                data-tab-url="{% url 'ventas:index' %}?embed=1">
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard Ventas</span>
+                </a>
+
+                <a href="{% url 'ventas:clientes' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-clientes"
+                data-tab-title="Ventas - Clientes"
+                data-tab-icon="bi-building"
+                data-tab-url="{% url 'ventas:clientes' %}?embed=1">
+                    <i class="bi bi-building"></i>
+                    <span>Clientes</span>
+                </a>
+                <a href="{% url 'ventas:expedientes' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-expedientes"
+                data-tab-title="Ventas - Expedientes"
+                data-tab-icon="bi-folder2-open"
+                data-tab-url="{% url 'ventas:expedientes' %}?embed=1">
+                    <i class="bi bi-folder2-open"></i>
+                    <span>Expedientes</span>
+                </a>
+                <a href="{% url 'ventas:catalogo' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-catalogo"
+                data-tab-title="Ventas - Catálogo"
+                data-tab-icon="bi-box-seam"
+                data-tab-url="{% url 'ventas:catalogo' %}?embed=1">
+                    <i class="bi bi-box-seam"></i>
+                    <span>Catálogo</span>
+                </a>
+                <a href="{% url 'ventas:cotizaciones' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-cotizaciones"
+                data-tab-title="Ventas - Cotizaciones"
+                data-tab-icon="bi-receipt-cutoff"
+                data-tab-url="{% url 'ventas:cotizaciones' %}?embed=1">
+                    <i class="bi bi-receipt-cutoff"></i>
+                    <span>Cotizaciones</span>
                 </a>
             </div>
         </div>

@@ -1,0 +1,218 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}Catálogo comercial{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<div class="rh-page ventas-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-box-seam"></i>
+                Ventas
+            </span>
+            <h1>Catálogo comercial</h1>
+            <p>
+                Productos, materiales, equipos y servicios disponibles para cotización.
+            </p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:producto_create' %}?embed=1"
+               class="btn btn-primary"
+               data-open-tab="true"
+               data-tab-id="ventas-producto-nuevo"
+               data-tab-title="Ventas - Nuevo producto"
+               data-tab-icon="bi-box-seam"
+               data-tab-url="{% url 'ventas:producto_create' %}?embed=1">
+                <i class="bi bi-plus-circle"></i>
+                Nuevo producto/servicio
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-card">
+
+        <form method="get" class="rh-filters-form js-ventas-catalogo-filtros">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-lg-5">
+                    <label class="form-label">Buscar</label>
+                    <input type="search"
+                           name="q"
+                           value="{{ q }}"
+                           class="form-control js-ventas-catalogo-auto-submit"
+                           placeholder="Nombre, descripción, marca, modelo o clave SAT">
+                </div>
+
+                <div class="col-12 col-lg-3">
+                    <label class="form-label">Tipo</label>
+                    <select name="tipo" class="form-select js-ventas-catalogo-auto-submit">
+                        <option value="">Todos</option>
+                        {% for value, label in tipos_producto %}
+                            <option value="{{ value }}" {% if tipo == value %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-12 col-lg-2">
+                    <label class="form-label">Estado</label>
+                    <select name="estado" class="form-select js-ventas-catalogo-auto-submit">
+                        <option value="">Todos</option>
+                        <option value="activos" {% if estado == "activos" %}selected{% endif %}>Activos</option>
+                        <option value="inactivos" {% if estado == "inactivos" %}selected{% endif %}>Inactivos</option>
+                        <option value="precio_pendiente" {% if estado == "precio_pendiente" %}selected{% endif %}>Precio pendiente</option>
+                    </select>
+                </div>
+
+                <div class="col-12 col-lg-2">
+                    <a href="{% url 'ventas:catalogo' %}?embed=1" class="btn btn-outline-secondary w-100">
+                        <i class="bi bi-x-circle"></i>
+                        Limpiar
+                    </a>
+                </div>
+            </div>
+        </form>
+
+        <div class="table-responsive mt-3">
+            <table class="table rh-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Producto / servicio</th>
+                        <th>Tipo</th>
+                        <th>Unidad</th>
+                        <th>Clave SAT</th>
+                        <th>Unidad SAT</th>
+                        <th>Costo</th>
+                        <th>Precio</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for producto in productos %}
+                    <tr>
+                        <td>
+                            <div class="ventas-product-cell">
+                                {% if producto.imagen %}
+                                    <img src="{{ producto.imagen.url }}"
+                                         alt="{{ producto.nombre }}"
+                                         class="ventas-product-thumb">
+                                {% else %}
+                                    <div class="ventas-product-thumb ventas-product-thumb-empty">
+                                        <i class="bi bi-image"></i>
+                                    </div>
+                                {% endif %}
+
+                                <div>
+                                    <strong>{{ producto.nombre }}</strong>
+                                    <div class="text-muted small">
+                                        {{ producto.codigo_interno|default:"Sin código" }}
+                                        {% if producto.marca %} · {{ producto.marca }}{% endif %}
+                                        {% if producto.modelo %} · {{ producto.modelo }}{% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+
+                        <td>
+                            <span class="badge bg-light text-dark">
+                                {{ producto.get_tipo_display }}
+                            </span>
+                        </td>
+
+                        <td>{{ producto.unidad_cotizacion }}</td>
+
+                        <td>
+                            {% if producto.clave_sat %}
+                                <div class="ventas-copy-group">
+                                    <span>{{ producto.clave_sat.clave }}</span>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary js-copy-to-clipboard"
+                                            data-copy-text="{{ producto.clave_sat.clave }}"
+                                            title="Copiar clave SAT">
+                                        <i class="bi bi-clipboard"></i>
+                                    </button>
+                                </div>
+                            {% else %}
+                                <span class="text-muted">Sin clave</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if producto.unidad_sat %}
+                                <div class="ventas-copy-group">
+                                    <span>{{ producto.unidad_sat.clave }}</span>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary js-copy-to-clipboard"
+                                            data-copy-text="{{ producto.unidad_sat.clave }}"
+                                            title="Copiar unidad SAT">
+                                        <i class="bi bi-clipboard"></i>
+                                    </button>
+                                </div>
+                            {% else %}
+                                <span class="text-muted">Sin unidad</span>
+                            {% endif %}
+                        </td>
+
+                        <td>${{ producto.costo_vigente|floatformat:2 }}</td>
+                        <td><strong>${{ producto.precio_unitario_vigente|floatformat:2 }}</strong></td>
+
+                        <td>
+                            {% if producto.activo %}
+                                {% if producto.requiere_actualizacion_precio %}
+                                    <span class="badge bg-warning-subtle text-warning">
+                                        Revisar precio
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-success-subtle text-success">
+                                        Activo
+                                    </span>
+                                {% endif %}
+                            {% else %}
+                                <span class="badge bg-secondary">
+                                    Inactivo
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <td class="text-end">
+                            <a href="{% url 'ventas:producto_detail' producto.pk %}?embed=1"
+                               class="btn btn-sm btn-outline-primary"
+                               data-open-tab="true"
+                               data-tab-id="ventas-producto-{{ producto.pk }}"
+                               data-tab-title="{{ producto.nombre }}"
+                               data-tab-icon="bi-box-seam"
+                               data-tab-url="{% url 'ventas:producto_detail' producto.pk %}?embed=1">
+                                Ver
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9">
+                            <div class="rh-empty">
+                                <i class="bi bi-box-seam"></i>
+                                <h4>No hay productos o servicios registrados</h4>
+                                <p>Registra el primer concepto cotizable para empezar a construir cotizaciones.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+</div>
+
+<script src="{% static 'js/modules/ventas/catalogo_index.js' %}"></script>
+
+{% endblock %}

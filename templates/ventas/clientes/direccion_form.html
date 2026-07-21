@@ -1,0 +1,105 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<div class="rh-page ventas-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-geo-alt"></i>
+                Ventas
+            </span>
+            <h1>{{ titulo }}</h1>
+            <p>{{ cliente.nombre_comercial }}</p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <form method="post" novalidate>
+            {% csrf_token %}
+
+            <div class="row g-3">
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">Tipo</label>
+                    {{ form.tipo }}
+                    {{ form.tipo.errors }}
+                </div>
+
+                <div class="col-12 col-lg-8">
+                    <label class="form-label">Referencia</label>
+                    {{ form.nombre_referencia }}
+                    {{ form.nombre_referencia.errors }}
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Dirección</label>
+                    {{ form.direccion }}
+                    {{ form.direccion.errors }}
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">Ciudad</label>
+                    {{ form.ciudad }}
+                    {{ form.ciudad.errors }}
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">Estado</label>
+                    {{ form.estado }}
+                    {{ form.estado.errors }}
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">Código postal</label>
+                    {{ form.codigo_postal }}
+                    {{ form.codigo_postal.errors }}
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <div class="form-check">
+                        {{ form.principal }}
+                        <label class="form-check-label" for="{{ form.principal.id_for_label }}">
+                            Dirección principal
+                        </label>
+                    </div>
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <div class="form-check">
+                        {{ form.activo }}
+                        <label class="form-check-label" for="{{ form.activo.id_for_label }}">
+                            Activa
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rh-form-actions mt-4">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save"></i>
+                    Guardar dirección
+                </button>
+
+                <a href="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1" class="btn btn-outline-secondary">
+                    Cancelar
+                </a>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+{% endblock %}

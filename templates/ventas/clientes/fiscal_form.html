@@ -1,0 +1,102 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<div class="rh-page ventas-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-file-earmark-text"></i>
+                Ventas
+            </span>
+            <h1>{{ titulo }}</h1>
+            <p>{{ cliente.nombre_comercial }}</p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <form method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+
+            <div class="row g-3">
+                <div class="col-12 col-lg-3">
+                    <label class="form-label">RFC</label>
+                    {{ form.rfc }}
+                    {{ form.rfc.errors }}
+                </div>
+
+                <div class="col-12 col-lg-5">
+                    <label class="form-label">Razón social</label>
+                    {{ form.razon_social }}
+                    {{ form.razon_social.errors }}
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">Régimen fiscal</label>
+                    {{ form.regimen_fiscal }}
+                    {{ form.regimen_fiscal.errors }}
+                </div>
+
+                <div class="col-12 col-lg-3">
+                    <label class="form-label">Código postal fiscal</label>
+                    {{ form.codigo_postal_fiscal }}
+                    {{ form.codigo_postal_fiscal.errors }}
+                </div>
+
+                <div class="col-12 col-lg-5">
+                    <label class="form-label">Correo de facturación</label>
+                    {{ form.correo_facturacion }}
+                    {{ form.correo_facturacion.errors }}
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">Constancia de situación fiscal</label>
+                    {{ form.constancia_situacion_fiscal }}
+                    {{ form.constancia_situacion_fiscal.errors }}
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Domicilio fiscal</label>
+                    {{ form.domicilio_fiscal }}
+                    {{ form.domicilio_fiscal.errors }}
+                </div>
+
+                <div class="col-12">
+                    <div class="form-check">
+                        {{ form.activo }}
+                        <label class="form-check-label" for="{{ form.activo.id_for_label }}">
+                            Activo
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rh-form-actions mt-4">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save"></i>
+                    Guardar datos fiscales
+                </button>
+
+                <a href="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1" class="btn btn-outline-secondary">
+                    Cancelar
+                </a>
+            </div>
+        </form>
+    </div>
+
+</div>
+
+{% endblock %}

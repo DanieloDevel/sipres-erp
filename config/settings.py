@@ -35,6 +35,7 @@ ALLOWED_HOSTS = [
     '10.34.162.81',
     '10.141.85.81',
     '10.176.19.81',
+    '192.168.0.194',
 ]
 
 X_FRAME_OPTIONS = 'SAMEORIGIN'
@@ -62,6 +63,7 @@ INSTALLED_APPS = [
     'apps.direccion.apps.DireccionConfig',
     'apps.sistema.apps.SistemaConfig',
     'apps.reglamento.apps.ReglamentoConfig',
+    'apps.ventas.apps.VentasConfig',
 ]
 
 MIDDLEWARE = [

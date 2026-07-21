@@ -1,0 +1,1090 @@
+from decimal import Decimal
+
+from django.conf import settings
+from django.core.validators import MinValueValidator
+from django.db import models
+from django.db.models import Max
+from django.utils import timezone
+
+
+class Cliente(models.Model):
+
+    class TipoCliente(models.TextChoices):
+        NUEVO = 'NUEVO', 'Cliente nuevo'
+        FRECUENTE = 'FRECUENTE', 'Cliente frecuente'
+        GOBIERNO = 'GOBIERNO', 'Gobierno'
+
+    nombre_comercial = models.CharField(max_length=180)
+    tipo_cliente = models.CharField(
+        max_length=20,
+        choices=TipoCliente.choices,
+        default=TipoCliente.NUEVO
+    )
+
+    telefono = models.CharField(max_length=30, blank=True, null=True)
+    correo = models.EmailField(blank=True, null=True)
+
+    observaciones = models.TextField(blank=True, null=True)
+
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Cliente'
+        verbose_name_plural = 'Clientes'
+        ordering = ['nombre_comercial']
+        indexes = [
+            models.Index(fields=['nombre_comercial']),
+            models.Index(fields=['tipo_cliente']),
+            models.Index(fields=['activo']),
+        ]
+
+    def __str__(self):
+        return self.nombre_comercial
+
+    @property
+    def es_gobierno(self):
+        return self.tipo_cliente == self.TipoCliente.GOBIERNO
+
+    @property
+    def es_frecuente(self):
+        return self.tipo_cliente == self.TipoCliente.FRECUENTE
+
+    @property
+    def requiere_anticipo_predeterminado(self):
+        return self.tipo_cliente == self.TipoCliente.NUEVO
+
+
+class ContactoCliente(models.Model):
+    cliente = models.ForeignKey(
+        Cliente,
+        on_delete=models.CASCADE,
+        related_name='contactos'
+    )
+
+    nombre = models.CharField(max_length=150)
+    puesto = models.CharField(max_length=120, blank=True, null=True)
+    telefono = models.CharField(max_length=30, blank=True, null=True)
+    correo = models.EmailField(blank=True, null=True)
+
+    principal = models.BooleanField(default=False)
+    activo = models.BooleanField(default=True)
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Contacto de cliente'
+        verbose_name_plural = 'Contactos de cliente'
+        ordering = ['cliente__nombre_comercial', '-principal', 'nombre']
+        indexes = [
+            models.Index(fields=['principal']),
+            models.Index(fields=['activo']),
+        ]
+
+    def __str__(self):
+        return f'{self.nombre} - {self.cliente.nombre_comercial}'
+
+
+class DireccionCliente(models.Model):
+
+    class TipoDireccion(models.TextChoices):
+        SERVICIO = 'SERVICIO', 'Dirección de servicio'
+        FISCAL = 'FISCAL', 'Dirección fiscal'
+        OFICINA = 'OFICINA', 'Oficina'
+        OTRO = 'OTRO', 'Otro'
+
+    cliente = models.ForeignKey(
+        Cliente,
+        on_delete=models.CASCADE,
+        related_name='direcciones'
+    )
+
+    tipo = models.CharField(
+        max_length=20,
+        choices=TipoDireccion.choices,
+        default=TipoDireccion.SERVICIO
+    )
+
+    nombre_referencia = models.CharField(
+        max_length=120,
+        blank=True,
+        null=True,
+        help_text='Ej. Matriz, Sucursal Xalapa, Planta 1'
+    )
+
+    direccion = models.TextField()
+    ciudad = models.CharField(max_length=100, blank=True, null=True)
+    estado = models.CharField(max_length=100, blank=True, null=True)
+    codigo_postal = models.CharField(max_length=10, blank=True, null=True)
+
+    principal = models.BooleanField(default=False)
+    activo = models.BooleanField(default=True)
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Dirección de cliente'
+        verbose_name_plural = 'Direcciones de cliente'
+        ordering = ['cliente__nombre_comercial', '-principal', 'tipo']
+        indexes = [
+            models.Index(fields=['tipo']),
+            models.Index(fields=['principal']),
+            models.Index(fields=['activo']),
+        ]
+
+    def __str__(self):
+        referencia = self.nombre_referencia or self.get_tipo_display()
+        return f'{referencia} - {self.cliente.nombre_comercial}'
+
+
+class ClienteFiscal(models.Model):
+
+    class RegimenFiscal(models.TextChoices):
+        REGIMEN_GENERAL_PM = '601', '601 - Régimen General de Ley Personas Morales'
+        PERSONAS_MORALES_NO_LUCRATIVAS = '603', '603 - Personas Morales con Fines no Lucrativos'
+        SUELDOS_SALARIOS = '605', '605 - Sueldos y Salarios e Ingresos Asimilados a Salarios'
+        ARRENDAMIENTO = '606', '606 - Arrendamiento'
+        ENAJENACION_BIENES = '607', '607 - Régimen de Enajenación o Adquisición de Bienes'
+        DEMAS_INGRESOS = '608', '608 - Demás ingresos'
+        RESIDENTES_EXTRANJERO = '610', '610 - Residentes en el Extranjero sin Establecimiento Permanente en México'
+        DIVIDENDOS = '611', '611 - Ingresos por Dividendos'
+        ACTIVIDADES_EMPRESARIALES = '612', '612 - Personas Físicas con Actividades Empresariales y Profesionales'
+        INTERESES = '614', '614 - Ingresos por intereses'
+        PREMIOS = '615', '615 - Ingresos por obtención de premios'
+        SIN_OBLIGACIONES = '616', '616 - Sin obligaciones fiscales'
+        COOPERATIVAS = '620', '620 - Sociedades Cooperativas de Producción que optan por diferir sus ingresos'
+        INCORPORACION_FISCAL = '621', '621 - Incorporación Fiscal'
+        AGRICOLAS_GANADERAS = '622', '622 - Actividades Agrícolas, Ganaderas, Silvícolas y Pesqueras'
+        GRUPOS_SOCIEDADES = '623', '623 - Opcional para Grupos de Sociedades'
+        COORDINADOS = '624', '624 - Coordinados'
+        PLATAFORMAS_TECNOLOGICAS = '625', '625 - Actividades Empresariales con ingresos a través de Plataformas Tecnológicas'
+        RESICO = '626', '626 - Régimen Simplificado de Confianza'
+        
+    cliente = models.OneToOneField(
+        Cliente,
+        on_delete=models.CASCADE,
+        related_name='datos_fiscales'
+    )
+
+    rfc = models.CharField(max_length=13)
+    razon_social = models.CharField(max_length=220)
+    regimen_fiscal = models.CharField(
+    max_length=120,
+    choices=RegimenFiscal.choices
+    )
+    codigo_postal_fiscal = models.CharField(max_length=10)
+
+    domicilio_fiscal = models.TextField(blank=True, null=True)
+    correo_facturacion = models.EmailField(blank=True, null=True)
+
+    constancia_situacion_fiscal = models.FileField(
+        upload_to='ventas/clientes/constancias/',
+        blank=True,
+        null=True
+    )
+
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Dato fiscal de cliente'
+        verbose_name_plural = 'Datos fiscales de clientes'
+        ordering = ['razon_social']
+        indexes = [
+            models.Index(fields=['rfc']),
+            models.Index(fields=['activo']),
+        ]
+
+    def __str__(self):
+        return f'{self.razon_social} - {self.rfc}'
+
+    def save(self, *args, **kwargs):
+        if self.rfc:
+            self.rfc = self.rfc.upper().strip()
+
+        super().save(*args, **kwargs)
+
+class ClaveSAT(models.Model):
+    clave = models.CharField(max_length=20, unique=True)
+    descripcion = models.TextField()
+
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Clave SAT'
+        verbose_name_plural = 'Claves SAT'
+        ordering = ['clave']
+        indexes = [
+            models.Index(fields=['clave']),
+            models.Index(fields=['activo']),
+        ]
+
+    def __str__(self):
+        return f'{self.clave} - {self.descripcion}'
+
+    def save(self, *args, **kwargs):
+        if self.clave:
+            self.clave = self.clave.strip()
+
+        super().save(*args, **kwargs)
+
+
+class UnidadSAT(models.Model):
+    clave = models.CharField(max_length=20, unique=True)
+    descripcion = models.CharField(max_length=180)
+
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Unidad SAT'
+        verbose_name_plural = 'Unidades SAT'
+        ordering = ['clave']
+        indexes = [
+            models.Index(fields=['clave']),
+            models.Index(fields=['activo']),
+        ]
+
+    def __str__(self):
+        return f'{self.clave} - {self.descripcion}'
+
+    def save(self, *args, **kwargs):
+        if self.clave:
+            self.clave = self.clave.upper().strip()
+
+        super().save(*args, **kwargs)
+
+
+class ProductoCotizable(models.Model):
+
+    class TipoConcepto(models.TextChoices):
+        PRODUCTO = 'PRODUCTO', 'Producto'
+        MATERIAL = 'MATERIAL', 'Material'
+        EQUIPO = 'EQUIPO', 'Equipo'
+        SERVICIO = 'SERVICIO', 'Servicio'
+        MANO_OBRA = 'MANO_OBRA', 'Mano de obra'
+        PAQUETE = 'PAQUETE', 'Paquete'
+        MISCELANEO = 'MISCELANEO', 'Misceláneo'
+        OTRO = 'OTRO', 'Otro'
+
+    codigo_interno = models.CharField(
+        max_length=50,
+        unique=True,
+        blank=True,
+        null=True,
+        help_text='Código interno para búsqueda rápida.'
+    )
+
+    nombre = models.CharField(
+        max_length=180,
+        help_text='Nombre corto del producto o servicio.'
+    )
+
+    descripcion_cotizacion = models.TextField(
+        help_text='Descripción formal que aparecerá en la cotización.'
+    )
+
+    descripcion_interna = models.TextField(
+        blank=True,
+        null=True,
+        help_text='Notas internas para ventas o dirección. No aparece al cliente.'
+    )
+
+    tipo = models.CharField(
+        max_length=20,
+        choices=TipoConcepto.choices,
+        default=TipoConcepto.MATERIAL
+    )
+
+    unidad_cotizacion = models.CharField(
+        max_length=30,
+        default='PZA',
+        help_text='Unidad visible en cotización: PZA, MTS, SERV, LOTE, ML, etc.'
+    )
+
+    clave_sat = models.ForeignKey(
+        ClaveSAT,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='productos'
+    )
+
+    unidad_sat = models.ForeignKey(
+        UnidadSAT,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='productos'
+    )
+
+    marca = models.CharField(max_length=120, blank=True, null=True)
+    modelo = models.CharField(max_length=120, blank=True, null=True)
+    medida = models.CharField(max_length=120, blank=True, null=True)
+    peso = models.CharField(max_length=80, blank=True, null=True)
+
+    especificaciones = models.TextField(
+        blank=True,
+        null=True,
+        help_text='Características técnicas, capacidad, color, material, etc.'
+    )
+
+    imagen = models.ImageField(
+        upload_to='ventas/catalogo/productos/',
+        blank=True,
+        null=True
+    )
+
+    mostrar_imagen_cotizacion = models.BooleanField(
+        default=True,
+        help_text='Permite mostrar la imagen en cotizaciones internas o para cliente.'
+    )
+
+    margen_predeterminado = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal('35.00'),
+        validators=[MinValueValidator(Decimal('0.00'))]
+    )
+
+    requiere_actualizacion_precio = models.BooleanField(
+        default=False,
+        help_text='Marcar cuando el precio deba revisarse antes de cotizar.'
+    )
+
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Producto o servicio cotizable'
+        verbose_name_plural = 'Productos y servicios cotizables'
+        ordering = ['nombre']
+        indexes = [
+            models.Index(fields=['nombre']),
+            models.Index(fields=['codigo_interno']),
+            models.Index(fields=['tipo']),
+            models.Index(fields=['unidad_cotizacion']),
+            models.Index(fields=['activo']),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def es_servicio(self):
+        return self.tipo in [
+            self.TipoConcepto.SERVICIO,
+            self.TipoConcepto.MANO_OBRA,
+        ]
+
+    @property
+    def precio_vigente(self):
+        return self.precios.filter(
+            activo=True,
+            vigente=True
+        ).order_by('-fecha_vigencia', '-creado_en').first()
+
+    @property
+    def costo_vigente(self):
+        precio = self.precio_vigente
+
+        if precio:
+            return precio.costo
+
+        return Decimal('0.00')
+
+    @property
+    def precio_unitario_vigente(self):
+        precio = self.precio_vigente
+
+        if precio:
+            return precio.precio_unitario
+
+        return Decimal('0.00')
+
+    @property
+    def moneda_vigente(self):
+        precio = self.precio_vigente
+
+        if precio:
+            return precio.moneda
+
+        return 'MXN'
+
+    @property
+    def clave_sat_texto(self):
+        if self.clave_sat:
+            return self.clave_sat.clave
+
+        return ''
+
+    @property
+    def unidad_sat_texto(self):
+        if self.unidad_sat:
+            return self.unidad_sat.clave
+
+        return ''
+
+
+class PrecioProductoCotizable(models.Model):
+
+    class Moneda(models.TextChoices):
+        MXN = 'MXN', 'MXN - Peso mexicano'
+        USD = 'USD', 'USD - Dólar estadounidense'
+
+    producto = models.ForeignKey(
+        ProductoCotizable,
+        on_delete=models.CASCADE,
+        related_name='precios'
+    )
+
+    costo = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
+        help_text='Costo interno estimado o costo de compra.'
+    )
+
+    precio_unitario = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
+        help_text='Precio unitario de venta para cotización.'
+    )
+
+    moneda = models.CharField(
+        max_length=5,
+        choices=Moneda.choices,
+        default=Moneda.MXN
+    )
+
+    proveedor_referencia = models.CharField(
+        max_length=180,
+        blank=True,
+        null=True,
+        help_text='Proveedor, marca, tienda o referencia de compra.'
+    )
+
+    url_referencia = models.URLField(
+        blank=True,
+        null=True,
+        help_text='Liga de referencia del producto o proveedor.'
+    )
+
+    fecha_vigencia = models.DateField(
+        default=timezone.localdate,
+        help_text='Fecha desde la cual se considera vigente este precio.'
+    )
+
+    vigente = models.BooleanField(default=True)
+
+    observaciones = models.TextField(blank=True, null=True)
+
+    actualizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='precios_productos_actualizados'
+    )
+
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Precio de producto cotizable'
+        verbose_name_plural = 'Precios de productos cotizables'
+        ordering = ['producto__nombre', '-fecha_vigencia', '-creado_en']
+        indexes = [
+            models.Index(fields=['vigente']),
+            models.Index(fields=['activo']),
+            models.Index(fields=['fecha_vigencia']),
+            models.Index(fields=['moneda']),
+        ]
+
+    def __str__(self):
+        return f'{self.producto.nombre} - {self.moneda} ${self.precio_unitario}'
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+
+        if self.vigente:
+            PrecioProductoCotizable.objects.filter(
+                producto=self.producto,
+                vigente=True
+            ).exclude(
+                pk=self.pk
+            ).update(vigente=False)
+
+class ExpedienteServicio(models.Model):
+
+    class OrigenSolicitud(models.TextChoices):
+        CORREO = 'CORREO', 'Correo'
+        WHATSAPP = 'WHATSAPP', 'WhatsApp'
+        LLAMADA = 'LLAMADA', 'Llamada'
+        DOCUMENTO_FORMAL = 'DOCUMENTO_FORMAL', 'Documento formal'
+        VISITA = 'VISITA', 'Visita'
+        OTRO = 'OTRO', 'Otro'
+
+    class EstadoExpediente(models.TextChoices):
+        SOLICITUD_RECIBIDA = 'SOLICITUD_RECIBIDA', 'Solicitud recibida'
+        REQUIERE_SITE_SURVEY = 'REQUIERE_SITE_SURVEY', 'Requiere Site Survey'
+        SITE_SURVEY_EN_PROCESO = 'SITE_SURVEY_EN_PROCESO', 'Site Survey en proceso'
+        SITE_SURVEY_VALIDADO = 'SITE_SURVEY_VALIDADO', 'Site Survey validado'
+        LISTO_PARA_COTIZAR = 'LISTO_PARA_COTIZAR', 'Listo para cotizar'
+        COTIZADO = 'COTIZADO', 'Cotizado'
+        COTIZACION_ACEPTADA = 'COTIZACION_ACEPTADA', 'Cotización aceptada'
+        CANCELADO = 'CANCELADO', 'Cancelado'
+        CERRADO = 'CERRADO', 'Cerrado'
+
+    folio = models.CharField(
+        max_length=40,
+        unique=True,
+        blank=True,
+        null=True
+    )
+
+    consecutivo = models.PositiveIntegerField(
+        unique=True,
+        blank=True,
+        null=True
+    )
+
+    cliente = models.ForeignKey(
+        Cliente,
+        on_delete=models.PROTECT,
+        related_name='expedientes'
+    )
+
+    contacto = models.ForeignKey(
+        ContactoCliente,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='expedientes'
+    )
+
+    direccion_servicio = models.ForeignKey(
+        DireccionCliente,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='expedientes'
+    )
+
+    telefono_contacto = models.CharField(max_length=30, blank=True, null=True)
+    correo_contacto = models.EmailField(blank=True, null=True)
+
+    origen_solicitud = models.CharField(
+        max_length=30,
+        choices=OrigenSolicitud.choices,
+        default=OrigenSolicitud.WHATSAPP
+    )
+
+    descripcion_solicitud = models.TextField()
+
+    documento_requerimientos = models.FileField(
+        upload_to='ventas/expedientes/requerimientos/',
+        blank=True,
+        null=True
+    )
+
+    requiere_site_survey = models.BooleanField(default=True)
+
+    site_survey_externo_id = models.CharField(
+        max_length=80,
+        blank=True,
+        null=True,
+        help_text='ID del Site Survey generado en el sistema externo.'
+    )
+
+    site_survey_estado = models.CharField(
+        max_length=80,
+        blank=True,
+        null=True
+    )
+
+    estado = models.CharField(
+        max_length=40,
+        choices=EstadoExpediente.choices,
+        default=EstadoExpediente.SOLICITUD_RECIBIDA
+    )
+
+    responsable_ventas = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='expedientes_ventas_responsable'
+    )
+
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='expedientes_ventas_creados'
+    )
+
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Expediente de servicio'
+        verbose_name_plural = 'Expedientes de servicio'
+        ordering = ['-creado_en', '-id']
+        indexes = [
+            models.Index(fields=['folio']),
+            models.Index(fields=['estado']),
+            models.Index(fields=['activo']),
+            models.Index(fields=['creado_en']),
+        ]
+
+    def __str__(self):
+        return f'{self.folio} - {self.cliente.nombre_comercial}'
+
+    @classmethod
+    def obtener_siguiente_consecutivo(cls):
+        maximo = cls.objects.aggregate(
+            max_consecutivo=Max('consecutivo')
+        )['max_consecutivo'] or 0
+
+        return maximo + 1
+
+    def generar_folio(self):
+        anio = timezone.now().year
+        return f'EXP-{anio}-{self.consecutivo:05d}'
+
+    def save(self, *args, **kwargs):
+        if not self.consecutivo:
+            self.consecutivo = self.obtener_siguiente_consecutivo()
+
+        if not self.folio:
+            self.folio = self.generar_folio()
+
+        super().save(*args, **kwargs)
+
+
+class Cotizacion(models.Model):
+
+    CONSECUTIVO_INICIAL = 9472
+
+    class TipoFormato(models.TextChoices):
+        PUBLICO_GENERAL = 'PUBLICO_GENERAL', 'Público general'
+        PUBLICO_GENERAL_NOTA = 'PUBLICO_GENERAL_NOTA', 'Público general - Nota'
+        GOBIERNO = 'GOBIERNO', 'Gobierno'
+        GOBIERNO_NOTA = 'GOBIERNO_NOTA', 'Gobierno - Nota'
+
+    class EstadoCotizacion(models.TextChoices):
+        BORRADOR = 'BORRADOR', 'Borrador'
+        EN_REVISION_DIRECCION = 'EN_REVISION_DIRECCION', 'En revisión de Dirección'
+        CORRECCION_SOLICITADA = 'CORRECCION_SOLICITADA', 'Corrección solicitada'
+        APROBADA = 'APROBADA', 'Aprobada'
+        ENVIADA_CLIENTE = 'ENVIADA_CLIENTE', 'Enviada al cliente'
+        ACEPTADA = 'ACEPTADA', 'Aceptada'
+        RECHAZADA = 'RECHAZADA', 'Rechazada'
+        CANCELADA = 'CANCELADA', 'Cancelada'
+
+    class CondicionPago(models.TextChoices):
+        ANTICIPO_70 = 'ANTICIPO_70', '70% anticipo y resto al finalizar'
+        CONTADO = 'CONTADO', 'Contado'
+        CREDITO_30_DIAS = 'CREDITO_30_DIAS', 'Crédito 30 días'
+        OTRO = 'OTRO', 'Otro'
+
+    folio = models.CharField(
+        max_length=60,
+        unique=True,
+        blank=True,
+        null=True
+    )
+
+    consecutivo = models.PositiveIntegerField(
+        blank=True,
+        null=True
+    )
+
+    version = models.PositiveIntegerField(default=1)
+
+    expediente = models.ForeignKey(
+        ExpedienteServicio,
+        on_delete=models.PROTECT,
+        related_name='cotizaciones'
+    )
+
+    cliente = models.ForeignKey(
+        Cliente,
+        on_delete=models.PROTECT,
+        related_name='cotizaciones'
+    )
+
+    tipo_formato = models.CharField(
+        max_length=30,
+        choices=TipoFormato.choices,
+        default=TipoFormato.PUBLICO_GENERAL
+    )
+
+    condicion_pago = models.CharField(
+        max_length=30,
+        choices=CondicionPago.choices,
+        default=CondicionPago.ANTICIPO_70
+    )
+
+    asunto = models.CharField(max_length=250)
+    fecha = models.DateField(default=timezone.now)
+
+    porcentaje_ganancia = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal('35.00'),
+        validators=[MinValueValidator(Decimal('0.00'))]
+    )
+
+    iva_porcentaje = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal('16.00'),
+        validators=[MinValueValidator(Decimal('0.00'))]
+    )
+
+    costo_total = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal('0.00')
+    )
+
+    subtotal = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal('0.00')
+    )
+
+    iva = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal('0.00')
+    )
+
+    total = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal('0.00')
+    )
+
+    ganancia_total = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal('0.00')
+    )
+
+    vigencia_dias_habiles = models.PositiveIntegerField(default=10)
+    tiempo_entrega = models.CharField(max_length=150, blank=True, null=True)
+
+    condiciones_comerciales = models.TextField(blank=True, null=True)
+    observaciones_internas = models.TextField(blank=True, null=True)
+    observaciones_direccion = models.TextField(blank=True, null=True)
+
+    estado = models.CharField(
+        max_length=40,
+        choices=EstadoCotizacion.choices,
+        default=EstadoCotizacion.BORRADOR
+    )
+
+    creada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='cotizaciones_creadas'
+    )
+
+    aprobada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='cotizaciones_aprobadas'
+    )
+
+    fecha_aprobacion = models.DateTimeField(blank=True, null=True)
+
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Cotización'
+        verbose_name_plural = 'Cotizaciones'
+        ordering = ['-creado_en', '-id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['consecutivo', 'version'],
+                name='unique_cotizacion_consecutivo_version'
+            )
+        ]
+        indexes = [
+            models.Index(fields=['folio']),
+            models.Index(fields=['estado']),
+            models.Index(fields=['tipo_formato']),
+            models.Index(fields=['activo']),
+            models.Index(fields=['creado_en']),
+        ]
+
+    def __str__(self):
+        return self.folio or f'Cotización {self.id}'
+
+    @classmethod
+    def obtener_siguiente_consecutivo(cls):
+        maximo = cls.objects.aggregate(
+            max_consecutivo=Max('consecutivo')
+        )['max_consecutivo']
+
+        if not maximo:
+            return cls.CONSECUTIVO_INICIAL + 1
+
+        return maximo + 1
+
+    def generar_folio(self):
+        folio_base = f'GDS/XAL-{self.consecutivo:05d}'
+
+        if self.version and self.version > 1:
+            return f'{folio_base}-V{self.version}'
+
+        return folio_base
+
+    @property
+    def folio_base(self):
+        if not self.consecutivo:
+            return ''
+
+        return f'GDS/XAL-{self.consecutivo:05d}'
+
+    @property
+    def incluye_instalacion(self):
+        return self.tipo_formato in [
+            self.TipoFormato.PUBLICO_GENERAL,
+            self.TipoFormato.GOBIERNO,
+        ]
+
+    @property
+    def es_gobierno(self):
+        return self.tipo_formato in [
+            self.TipoFormato.GOBIERNO,
+            self.TipoFormato.GOBIERNO_NOTA,
+        ]
+
+    @property
+    def es_nota(self):
+        return self.tipo_formato in [
+            self.TipoFormato.PUBLICO_GENERAL_NOTA,
+            self.TipoFormato.GOBIERNO_NOTA,
+        ]
+
+    def recalcular_totales(self, guardar=True):
+        detalles = self.detalles.filter(activo=True)
+
+        costo_total = Decimal('0.00')
+        subtotal = Decimal('0.00')
+
+        for detalle in detalles:
+            costo_total += detalle.cantidad * detalle.costo_unitario
+            subtotal += detalle.importe
+
+        iva = subtotal * (self.iva_porcentaje / Decimal('100.00'))
+        total = subtotal + iva
+        ganancia_total = subtotal - costo_total
+
+        self.costo_total = costo_total
+        self.subtotal = subtotal
+        self.iva = iva
+        self.total = total
+        self.ganancia_total = ganancia_total
+
+        if guardar:
+            self.save(update_fields=[
+                'costo_total',
+                'subtotal',
+                'iva',
+                'total',
+                'ganancia_total',
+                'actualizado_en',
+            ])
+
+    def save(self, *args, **kwargs):
+        if not self.consecutivo:
+            self.consecutivo = self.obtener_siguiente_consecutivo()
+
+        if not self.version:
+            self.version = 1
+
+        self.folio = self.generar_folio()
+
+        if self.cliente and self.cliente.es_gobierno:
+            self.condicion_pago = self.CondicionPago.CREDITO_30_DIAS
+
+        super().save(*args, **kwargs)
+
+
+class CotizacionDetalle(models.Model):
+
+    class TipoConcepto(models.TextChoices):
+        MATERIAL = 'MATERIAL', 'Material'
+        EQUIPO = 'EQUIPO', 'Equipo'
+        SERVICIO = 'SERVICIO', 'Servicio'
+        MANO_OBRA = 'MANO_OBRA', 'Mano de obra'
+        OTRO = 'OTRO', 'Otro'
+
+    cotizacion = models.ForeignKey(
+        Cotizacion,
+        on_delete=models.CASCADE,
+        related_name='detalles'
+    )
+    producto_cotizable = models.ForeignKey(
+        ProductoCotizable,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='detalles_cotizacion'
+    )
+
+    descripcion_original_site_survey = models.TextField(
+        blank=True,
+        null=True,
+        help_text='Texto original detectado desde el Site Survey.'
+    )
+
+    clave_sat = models.CharField(
+        max_length=20,
+        blank=True,
+        null=True
+    )
+
+    unidad_sat = models.CharField(
+        max_length=20,
+        blank=True,
+        null=True
+    )
+
+    mostrar_imagen = models.BooleanField(default=True)
+
+    partida = models.PositiveIntegerField(default=1)
+
+    tipo = models.CharField(
+        max_length=20,
+        choices=TipoConcepto.choices,
+        default=TipoConcepto.MATERIAL
+    )
+
+    cantidad = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal('1.00'),
+        validators=[MinValueValidator(Decimal('0.01'))]
+    )
+
+    descripcion = models.TextField()
+    unidad = models.CharField(max_length=30, default='PZA')
+
+    costo_unitario = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))]
+    )
+
+    porcentaje_ganancia = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(Decimal('0.00'))]
+    )
+
+    precio_unitario = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))]
+    )
+
+    importe = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal('0.00')
+    )
+
+    observaciones = models.TextField(blank=True, null=True)
+
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Detalle de cotización'
+        verbose_name_plural = 'Detalles de cotización'
+        ordering = ['cotizacion', 'partida', 'id']
+        indexes = [
+            models.Index(fields=['partida']),
+            models.Index(fields=['tipo']),
+            models.Index(fields=['activo']),
+        ]
+
+    def __str__(self):
+        return f'{self.cotizacion.folio} - Partida {self.partida}'
+    
+    @property
+    def importe_base(self):
+        cantidad = self.cantidad or Decimal('0.00')
+        costo = self.costo_unitario or Decimal('0.00')
+        return cantidad * costo
+
+    def calcular_precio_unitario(self):
+        costo = self.costo_unitario or Decimal('0.00')
+        porcentaje = self.porcentaje_ganancia or Decimal('0.00')
+
+        ganancia = costo * (porcentaje / Decimal('100.00'))
+
+        return costo + ganancia
+
+    def save(self, *args, **kwargs):
+        if self.producto_cotizable:
+            if not self.descripcion:
+                self.descripcion = self.producto_cotizable.descripcion_cotizacion
+
+            if not self.unidad:
+                self.unidad = self.producto_cotizable.unidad_cotizacion
+
+            if not self.clave_sat and self.producto_cotizable.clave_sat:
+                self.clave_sat = self.producto_cotizable.clave_sat.clave
+
+            if not self.unidad_sat and self.producto_cotizable.unidad_sat:
+                self.unidad_sat = self.producto_cotizable.unidad_sat.clave
+
+            if not self.costo_unitario or self.costo_unitario == Decimal('0.00'):
+                self.costo_unitario = self.producto_cotizable.costo_vigente
+
+            self.mostrar_imagen = self.producto_cotizable.mostrar_imagen_cotizacion
+
+        self.precio_unitario = self.calcular_precio_unitario()
+        self.importe = self.cantidad * self.precio_unitario
+
+        super().save(*args, **kwargs)
+
+        self.cotizacion.recalcular_totales()
+        
+    def delete(self, *args, **kwargs):
+        cotizacion = self.cotizacion
+        resultado = super().delete(*args, **kwargs)
+        cotizacion.recalcular_totales()
+        return resultado

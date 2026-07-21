@@ -1,0 +1,277 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}{{ producto.nombre }}{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<div class="rh-page ventas-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-box-seam"></i>
+                Producto / servicio cotizable
+            </span>
+            <h1>{{ producto.nombre }}</h1>
+            <p>{{ producto.codigo_interno|default:"Sin código interno" }}</p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:producto_update' producto.pk %}?embed=1"
+               class="btn btn-primary">
+                <i class="bi bi-pencil-square"></i>
+                Editar
+            </a>
+
+            <a href="{% url 'ventas:precio_producto_create' producto.pk %}?embed=1"
+               class="btn btn-outline-primary">
+                <i class="bi bi-currency-dollar"></i>
+                Nuevo precio
+            </a>
+
+            <a href="{% url 'ventas:catalogo' %}?embed=1"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-kpi-grid">
+        <div class="rh-kpi-card">
+            <span>Tipo</span>
+            <strong>{{ producto.get_tipo_display }}</strong>
+            <i class="bi bi-tag"></i>
+        </div>
+
+        <div class="rh-kpi-card">
+            <span>Costo vigente</span>
+            <strong>${{ producto.costo_vigente|floatformat:2 }}</strong>
+            <i class="bi bi-cash"></i>
+        </div>
+
+        <div class="rh-kpi-card">
+            <span>Precio vigente</span>
+            <strong>${{ producto.precio_unitario_vigente|floatformat:2 }}</strong>
+            <i class="bi bi-currency-dollar"></i>
+        </div>
+
+        <div class="rh-kpi-card">
+            <span>Margen</span>
+            <strong>{{ producto.margen_predeterminado|floatformat:2 }}%</strong>
+            <i class="bi bi-graph-up-arrow"></i>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="row g-4">
+            <div class="col-12 col-lg-4">
+                {% if producto.imagen %}
+                    <img src="{{ producto.imagen.url }}"
+                         alt="{{ producto.nombre }}"
+                         class="ventas-product-image-detail">
+                {% else %}
+                    <div class="ventas-product-image-empty">
+                        <i class="bi bi-image"></i>
+                        <span>Sin imagen</span>
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-lg-8">
+                <div class="rh-section-header">
+                    <div>
+                        <h2>Descripción para cotización</h2>
+                        <p>Este texto será usado como base al agregar el producto a una cotización.</p>
+                    </div>
+                </div>
+
+                <p>{{ producto.descripcion_cotizacion }}</p>
+
+                {% if producto.descripcion_interna %}
+                    <hr>
+                    <span class="text-muted small">Notas internas</span>
+                    <p>{{ producto.descripcion_interna }}</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-section-header">
+            <div>
+                <h2>Datos SAT</h2>
+                <p>Claves fiscales asociadas al producto o servicio.</p>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-12 col-lg-6">
+                <span class="text-muted small">Clave SAT</span>
+                {% if producto.clave_sat %}
+                    <div class="ventas-copy-group mt-1">
+                        <strong>{{ producto.clave_sat.clave }} - {{ producto.clave_sat.descripcion }}</strong>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary js-copy-to-clipboard"
+                                data-copy-text="{{ producto.clave_sat.clave }}">
+                            <i class="bi bi-clipboard"></i>
+                            Copiar
+                        </button>
+                    </div>
+                {% else %}
+                    <div class="text-muted">Sin clave SAT asignada</div>
+                {% endif %}
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <span class="text-muted small">Unidad SAT</span>
+                {% if producto.unidad_sat %}
+                    <div class="ventas-copy-group mt-1">
+                        <strong>{{ producto.unidad_sat.clave }} - {{ producto.unidad_sat.descripcion }}</strong>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary js-copy-to-clipboard"
+                                data-copy-text="{{ producto.unidad_sat.clave }}">
+                            <i class="bi bi-clipboard"></i>
+                            Copiar
+                        </button>
+                    </div>
+                {% else %}
+                    <div class="text-muted">Sin unidad SAT asignada</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-section-header">
+            <div>
+                <h2>Características</h2>
+                <p>Información técnica del producto o servicio.</p>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-12 col-lg-3">
+                <span class="text-muted small">Unidad cotización</span>
+                <div><strong>{{ producto.unidad_cotizacion }}</strong></div>
+            </div>
+
+            <div class="col-12 col-lg-3">
+                <span class="text-muted small">Marca</span>
+                <div>{{ producto.marca|default:"-" }}</div>
+            </div>
+
+            <div class="col-12 col-lg-3">
+                <span class="text-muted small">Modelo</span>
+                <div>{{ producto.modelo|default:"-" }}</div>
+            </div>
+
+            <div class="col-12 col-lg-3">
+                <span class="text-muted small">Medida</span>
+                <div>{{ producto.medida|default:"-" }}</div>
+            </div>
+
+            <div class="col-12 col-lg-3">
+                <span class="text-muted small">Peso</span>
+                <div>{{ producto.peso|default:"-" }}</div>
+            </div>
+
+            <div class="col-12 col-lg-3">
+                <span class="text-muted small">Estado</span>
+                <div>
+                    {% if producto.activo %}
+                        <span class="badge bg-success-subtle text-success">Activo</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Inactivo</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-3">
+                <span class="text-muted small">Revisión precio</span>
+                <div>
+                    {% if producto.requiere_actualizacion_precio %}
+                        <span class="badge bg-warning-subtle text-warning">Requiere revisión</span>
+                    {% else %}
+                        <span class="badge bg-success-subtle text-success">Precio normal</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-12">
+                <span class="text-muted small">Especificaciones</span>
+                <div>{{ producto.especificaciones|default:"Sin especificaciones capturadas" }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-section-header">
+            <div>
+                <h2>Historial de precios</h2>
+                <p>Precios registrados para este producto o servicio.</p>
+            </div>
+
+            <a href="{% url 'ventas:precio_producto_create' producto.pk %}?embed=1"
+               class="btn btn-sm btn-primary">
+                <i class="bi bi-plus-circle"></i>
+                Nuevo precio
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table rh-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Costo</th>
+                        <th>Precio unitario</th>
+                        <th>Moneda</th>
+                        <th>Proveedor</th>
+                        <th>Vigencia</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for precio in precios %}
+                    <tr>
+                        <td>${{ precio.costo|floatformat:2 }}</td>
+                        <td><strong>${{ precio.precio_unitario|floatformat:2 }}</strong></td>
+                        <td>{{ precio.moneda }}</td>
+                        <td>{{ precio.proveedor_referencia|default:"-" }}</td>
+                        <td>{{ precio.fecha_vigencia|date:"d/m/Y" }}</td>
+                        <td>
+                            {% if precio.vigente %}
+                                <span class="badge bg-success-subtle text-success">Vigente</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Histórico</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'ventas:precio_producto_update' precio.pk %}?embed=1"
+                               class="btn btn-sm btn-outline-primary">
+                                Editar
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-muted">
+                            No hay precios registrados para este producto.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script src="{% static 'js/modules/ventas/catalogo_index.js' %}"></script>
+
+{% endblock %}

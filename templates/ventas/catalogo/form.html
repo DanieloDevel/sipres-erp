@@ -1,0 +1,208 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<div class="rh-page ventas-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-box-seam"></i>
+                Ventas
+            </span>
+            <h1>{{ titulo }}</h1>
+            <p>
+                Captura la información comercial, técnica, SAT e imagen del producto o servicio.
+            </p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:catalogo' %}?embed=1" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+
+        <div class="rh-card">
+            <div class="rh-section-header">
+                <div>
+                    <h2>Datos principales</h2>
+                    <p>Información base que se usará para localizar y cotizar el concepto.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">{{ form.codigo_interno.label }}</label>
+                    {{ form.codigo_interno }}
+                    {{ form.codigo_interno.errors }}
+                </div>
+
+                <div class="col-12 col-lg-5">
+                    <label class="form-label">{{ form.nombre.label }}</label>
+                    {{ form.nombre }}
+                    {{ form.nombre.errors }}
+                </div>
+
+                <div class="col-12 col-lg-3">
+                    <label class="form-label">{{ form.tipo.label }}</label>
+                    {{ form.tipo }}
+                    {{ form.tipo.errors }}
+                </div>
+
+                <div class="col-12 col-lg-3">
+                    <label class="form-label">{{ form.unidad_cotizacion.label }}</label>
+                    {{ form.unidad_cotizacion }}
+                    {{ form.unidad_cotizacion.errors }}
+                </div>
+
+                <div class="col-12 col-lg-9">
+                    <label class="form-label">{{ form.descripcion_cotizacion.label }}</label>
+                    {{ form.descripcion_cotizacion }}
+                    {{ form.descripcion_cotizacion.errors }}
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">{{ form.descripcion_interna.label }}</label>
+                    {{ form.descripcion_interna }}
+                    {{ form.descripcion_interna.errors }}
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-card">
+            <div class="rh-section-header">
+                <div>
+                    <h2>Datos SAT</h2>
+                    <p>Claves necesarias para facturación y referencia fiscal.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                    <label class="form-label">{{ form.clave_sat.label }}</label>
+                    {{ form.clave_sat }}
+                    {{ form.clave_sat.errors }}
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <label class="form-label">{{ form.unidad_sat.label }}</label>
+                    {{ form.unidad_sat }}
+                    {{ form.unidad_sat.errors }}
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-card">
+            <div class="rh-section-header">
+                <div>
+                    <h2>Características</h2>
+                    <p>Datos técnicos y visuales para identificar lo que se está vendiendo.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-12 col-lg-3">
+                    <label class="form-label">{{ form.marca.label }}</label>
+                    {{ form.marca }}
+                    {{ form.marca.errors }}
+                </div>
+
+                <div class="col-12 col-lg-3">
+                    <label class="form-label">{{ form.modelo.label }}</label>
+                    {{ form.modelo }}
+                    {{ form.modelo.errors }}
+                </div>
+
+                <div class="col-12 col-lg-3">
+                    <label class="form-label">{{ form.medida.label }}</label>
+                    {{ form.medida }}
+                    {{ form.medida.errors }}
+                </div>
+
+                <div class="col-12 col-lg-3">
+                    <label class="form-label">{{ form.peso.label }}</label>
+                    {{ form.peso }}
+                    {{ form.peso.errors }}
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">{{ form.especificaciones.label }}</label>
+                    {{ form.especificaciones }}
+                    {{ form.especificaciones.errors }}
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <label class="form-label">{{ form.imagen.label }}</label>
+                    {{ form.imagen }}
+                    {{ form.imagen.errors }}
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <div class="form-check mt-4">
+                        {{ form.mostrar_imagen_cotizacion }}
+                        <label class="form-check-label" for="{{ form.mostrar_imagen_cotizacion.id_for_label }}">
+                            {{ form.mostrar_imagen_cotizacion.label }}
+                        </label>
+                    </div>
+                    {{ form.mostrar_imagen_cotizacion.errors }}
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-card">
+            <div class="rh-section-header">
+                <div>
+                    <h2>Control comercial</h2>
+                    <p>Margen y estado del concepto cotizable.</p>
+                </div>
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-12 col-lg-4">
+                    <div class="form-check mt-4">
+                        {{ form.requiere_actualizacion_precio }}
+                        <label class="form-check-label" for="{{ form.requiere_actualizacion_precio.id_for_label }}">
+                            {{ form.requiere_actualizacion_precio.label }}
+                        </label>
+                    </div>
+                    {{ form.requiere_actualizacion_precio.errors }}
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <div class="form-check mt-4">
+                        {{ form.activo }}
+                        <label class="form-check-label" for="{{ form.activo.id_for_label }}">
+                            {{ form.activo.label }}
+                        </label>
+                    </div>
+                    {{ form.activo.errors }}
+                </div>
+            </div>
+        </div>
+
+        <div class="rh-form-actions mb-4">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar producto/servicio
+            </button>
+
+            <a href="{% url 'ventas:catalogo' %}?embed=1" class="btn btn-outline-secondary">
+                Cancelar
+            </a>
+        </div>
+    </form>
+
+</div>
+
+{% endblock %}

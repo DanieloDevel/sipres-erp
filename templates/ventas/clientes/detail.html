@@ -1,0 +1,289 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}{{ cliente.nombre_comercial }}{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<div class="rh-page ventas-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-building"></i>
+                Cliente
+            </span>
+            <h1>{{ cliente.nombre_comercial }}</h1>
+            <p>
+                Información comercial, fiscal y seguimiento del cliente.
+            </p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:cliente_update' cliente.pk %}?embed=1"
+               class="btn btn-primary"
+               data-open-tab="true"
+               data-tab-id="ventas-cliente-editar-{{ cliente.pk }}"
+               data-tab-title="Editar - {{ cliente.nombre_comercial }}"
+               data-tab-icon="bi-pencil-square"
+               data-tab-url="{% url 'ventas:cliente_update' cliente.pk %}?embed=1">
+                <i class="bi bi-pencil-square"></i>
+                Editar
+            </a>
+
+            <a href="{% url 'ventas:clientes' %}?embed=1"
+               class="btn btn-outline-secondary"
+               data-open-tab="true"
+               data-tab-id="ventas-clientes"
+               data-tab-title="Ventas - Clientes"
+               data-tab-icon="bi-building"
+               data-tab-url="{% url 'ventas:clientes' %}?embed=1">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-kpi-grid">
+        <div class="rh-kpi-card">
+            <span>Tipo de cliente</span>
+            <strong>{{ cliente.get_tipo_cliente_display }}</strong>
+            <i class="bi bi-person-vcard"></i>
+        </div>
+
+        <div class="rh-kpi-card">
+            <span>Contactos</span>
+            <strong>{{ contactos|length }}</strong>
+            <i class="bi bi-person-lines-fill"></i>
+        </div>
+
+        <div class="rh-kpi-card">
+            <span>Expedientes</span>
+            <strong>{{ cliente.expedientes.count }}</strong>
+            <i class="bi bi-folder2-open"></i>
+        </div>
+
+        <div class="rh-kpi-card">
+            <span>Cotizaciones</span>
+            <strong>{{ cliente.cotizaciones.count }}</strong>
+            <i class="bi bi-receipt"></i>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-section-header">
+            <div>
+                <h2>Datos generales</h2>
+                <p>Información principal del cliente.</p>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-12 col-lg-4">
+                <span class="text-muted small">Teléfono</span>
+                <div><strong>{{ cliente.telefono|default:"Sin teléfono" }}</strong></div>
+            </div>
+
+            <div class="col-12 col-lg-4">
+                <span class="text-muted small">Correo</span>
+                <div><strong>{{ cliente.correo|default:"Sin correo" }}</strong></div>
+            </div>
+
+            <div class="col-12 col-lg-4">
+                <span class="text-muted small">Estado</span>
+                <div>
+                    {% if cliente.activo %}
+                        <span class="badge bg-success-subtle text-success">Activo</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Inactivo</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-12">
+                <span class="text-muted small">Observaciones</span>
+                <div>{{ cliente.observaciones|default:"Sin observaciones" }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-section-header">
+            <div>
+                <h2>Datos fiscales</h2>
+                <p>Información tomada de la Constancia de Situación Fiscal.</p>
+            </div>
+
+            <a href="{% url 'ventas:cliente_fiscal_update' cliente.pk %}?embed=1"
+               class="btn btn-sm btn-primary">
+                <i class="bi bi-pencil-square"></i>
+                Capturar / editar
+            </a>
+        </div>
+
+        {% if cliente.datos_fiscales %}
+            <div class="row g-3">
+                <div class="col-12 col-lg-3">
+                    <span class="text-muted small">RFC</span>
+                    <div><strong>{{ cliente.datos_fiscales.rfc }}</strong></div>
+                </div>
+
+                <div class="col-12 col-lg-5">
+                    <span class="text-muted small">Razón social</span>
+                    <div><strong>{{ cliente.datos_fiscales.razon_social }}</strong></div>
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <span class="text-muted small">Régimen fiscal</span>
+                    <div><strong>{{ cliente.datos_fiscales.get_regimen_fiscal_display }}</strong></div>
+                </div>
+
+                <div class="col-12 col-lg-3">
+                    <span class="text-muted small">CP fiscal</span>
+                    <div><strong>{{ cliente.datos_fiscales.codigo_postal_fiscal }}</strong></div>
+                </div>
+
+                <div class="col-12 col-lg-5">
+                    <span class="text-muted small">Correo de facturación</span>
+                    <div><strong>{{ cliente.datos_fiscales.correo_facturacion|default:"Sin correo" }}</strong></div>
+                </div>
+
+                <div class="col-12">
+                    <span class="text-muted small">Domicilio fiscal</span>
+                    <div>{{ cliente.datos_fiscales.domicilio_fiscal|default:"Sin domicilio capturado" }}</div>
+                </div>
+            </div>
+        {% else %}
+            <div class="rh-empty">
+                <i class="bi bi-file-earmark-text"></i>
+                <h4>Datos fiscales pendientes</h4>
+                <p>Captura la información fiscal tomada de la Constancia de Situación Fiscal.</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-section-header">
+            <div>
+                <h2>Contactos</h2>
+                <p>Personas relacionadas con este cliente.</p>
+            </div>
+
+            <a href="{% url 'ventas:contacto_create' cliente.pk %}?embed=1"
+               class="btn btn-sm btn-primary">
+                <i class="bi bi-plus-circle"></i>
+                Nuevo contacto
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table rh-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Puesto</th>
+                        <th>Teléfono</th>
+                        <th>Correo</th>
+                        <th>Principal</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for contacto in contactos %}
+                    <tr>
+                        <td><strong>{{ contacto.nombre }}</strong></td>
+                        <td>{{ contacto.puesto|default:"-" }}</td>
+                        <td>{{ contacto.telefono|default:"-" }}</td>
+                        <td>{{ contacto.correo|default:"-" }}</td>
+                        <td>
+                            {% if contacto.principal %}
+                                <span class="badge bg-primary">Principal</span>
+                            {% else %}
+                                <span class="text-muted">No</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'ventas:contacto_update' contacto.pk %}?embed=1"
+                               class="btn btn-sm btn-outline-primary">
+                                Editar
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-muted">
+                            Sin contactos registrados.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-section-header">
+            <div>
+                <h2>Direcciones</h2>
+                <p>Direcciones fiscales, de oficina o de servicio relacionadas con el cliente.</p>
+            </div>
+
+            <a href="{% url 'ventas:direccion_create' cliente.pk %}?embed=1"
+               class="btn btn-sm btn-primary">
+                <i class="bi bi-plus-circle"></i>
+                Nueva dirección
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table rh-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Tipo</th>
+                        <th>Referencia</th>
+                        <th>Dirección</th>
+                        <th>Ciudad</th>
+                        <th>Principal</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for direccion in direcciones %}
+                    <tr>
+                        <td>{{ direccion.get_tipo_display }}</td>
+                        <td>{{ direccion.nombre_referencia|default:"-" }}</td>
+                        <td>{{ direccion.direccion }}</td>
+                        <td>{{ direccion.ciudad|default:"-" }}</td>
+                        <td>
+                            {% if direccion.principal %}
+                                <span class="badge bg-primary">Principal</span>
+                            {% else %}
+                                <span class="text-muted">No</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'ventas:direccion_update' direccion.pk %}?embed=1"
+                               class="btn btn-sm btn-outline-primary">
+                                Editar
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-muted">
+                            Sin direcciones registradas.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

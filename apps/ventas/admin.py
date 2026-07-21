@@ -1,0 +1,608 @@
+from django.contrib import admin
+
+from .models import (
+    Cliente,
+    ContactoCliente,
+    DireccionCliente,
+    ClienteFiscal,
+    ExpedienteServicio,
+    Cotizacion,
+    CotizacionDetalle,
+    ClaveSAT,
+    UnidadSAT,
+    ProductoCotizable,
+    PrecioProductoCotizable,
+)
+
+
+class ContactoClienteInline(admin.TabularInline):
+    model = ContactoCliente
+    extra = 0
+    fields = (
+        'nombre',
+        'puesto',
+        'telefono',
+        'correo',
+        'principal',
+        'activo',
+    )
+
+
+class DireccionClienteInline(admin.TabularInline):
+    model = DireccionCliente
+    extra = 0
+    fields = (
+        'tipo',
+        'nombre_referencia',
+        'direccion',
+        'ciudad',
+        'estado',
+        'codigo_postal',
+        'principal',
+        'activo',
+    )
+
+
+class ClienteFiscalInline(admin.StackedInline):
+    model = ClienteFiscal
+    extra = 0
+    fields = (
+        'rfc',
+        'razon_social',
+        'regimen_fiscal',
+        'codigo_postal_fiscal',
+        'domicilio_fiscal',
+        'correo_facturacion',
+        'constancia_situacion_fiscal',
+        'activo',
+    )
+
+
+@admin.register(Cliente)
+class ClienteAdmin(admin.ModelAdmin):
+    list_display = (
+        'nombre_comercial',
+        'tipo_cliente',
+        'telefono',
+        'correo',
+        'activo',
+        'creado_en',
+    )
+
+    list_filter = (
+        'tipo_cliente',
+        'activo',
+        'creado_en',
+    )
+
+    search_fields = (
+        'nombre_comercial',
+        'telefono',
+        'correo',
+        'datos_fiscales__rfc',
+        'datos_fiscales__razon_social',
+    )
+
+    inlines = [
+        ContactoClienteInline,
+        DireccionClienteInline,
+        ClienteFiscalInline,
+    ]
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )
+
+
+@admin.register(ContactoCliente)
+class ContactoClienteAdmin(admin.ModelAdmin):
+    list_display = (
+        'nombre',
+        'cliente',
+        'puesto',
+        'telefono',
+        'correo',
+        'principal',
+        'activo',
+    )
+
+    list_filter = (
+        'principal',
+        'activo',
+    )
+
+    search_fields = (
+        'nombre',
+        'cliente__nombre_comercial',
+        'telefono',
+        'correo',
+    )
+
+
+@admin.register(DireccionCliente)
+class DireccionClienteAdmin(admin.ModelAdmin):
+    list_display = (
+        'cliente',
+        'tipo',
+        'nombre_referencia',
+        'ciudad',
+        'estado',
+        'codigo_postal',
+        'principal',
+        'activo',
+    )
+
+    list_filter = (
+        'tipo',
+        'principal',
+        'activo',
+    )
+
+    search_fields = (
+        'cliente__nombre_comercial',
+        'nombre_referencia',
+        'direccion',
+        'ciudad',
+        'estado',
+        'codigo_postal',
+    )
+
+
+@admin.register(ClienteFiscal)
+class ClienteFiscalAdmin(admin.ModelAdmin):
+    list_display = (
+        'razon_social',
+        'rfc',
+        'cliente',
+        'regimen_fiscal',
+        'codigo_postal_fiscal',
+        'activo',
+    )
+
+    list_filter = (
+        'activo',
+    )
+
+    search_fields = (
+        'rfc',
+        'razon_social',
+        'cliente__nombre_comercial',
+    )
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )
+
+
+class CotizacionDetalleInline(admin.TabularInline):
+    model = CotizacionDetalle
+    extra = 1
+    fields = (
+        'partida',
+        'producto_cotizable',
+        'tipo',
+        'cantidad',
+        'descripcion',
+        'unidad',
+        'clave_sat',
+        'unidad_sat',
+        'costo_unitario',
+        'porcentaje_ganancia',
+        'precio_unitario',
+        'importe',
+        'mostrar_imagen',
+        'activo',
+    )
+
+    readonly_fields = (
+        'importe',
+    )
+
+@admin.register(ClaveSAT)
+class ClaveSATAdmin(admin.ModelAdmin):
+    list_display = (
+        'clave',
+        'descripcion',
+        'activo',
+    )
+
+    list_filter = (
+        'activo',
+    )
+
+    search_fields = (
+        'clave',
+        'descripcion',
+    )
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )
+
+
+@admin.register(UnidadSAT)
+class UnidadSATAdmin(admin.ModelAdmin):
+    list_display = (
+        'clave',
+        'descripcion',
+        'activo',
+    )
+
+    list_filter = (
+        'activo',
+    )
+
+    search_fields = (
+        'clave',
+        'descripcion',
+    )
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )
+
+
+class PrecioProductoCotizableInline(admin.TabularInline):
+    model = PrecioProductoCotizable
+    extra = 1
+
+    fields = (
+        'costo',
+        'precio_unitario',
+        'moneda',
+        'proveedor_referencia',
+        'url_referencia',
+        'fecha_vigencia',
+        'vigente',
+        'actualizado_por',
+        'activo',
+    )
+
+
+@admin.register(ProductoCotizable)
+class ProductoCotizableAdmin(admin.ModelAdmin):
+    list_display = (
+        'codigo_interno',
+        'nombre',
+        'tipo',
+        'unidad_cotizacion',
+        'clave_sat',
+        'unidad_sat',
+        'precio_actual',
+        'costo_actual',
+        'margen_predeterminado',
+        'requiere_actualizacion_precio',
+        'activo',
+    )
+
+    list_filter = (
+        'tipo',
+        'unidad_cotizacion',
+        'requiere_actualizacion_precio',
+        'activo',
+        'creado_en',
+    )
+
+    search_fields = (
+        'codigo_interno',
+        'nombre',
+        'descripcion_cotizacion',
+        'marca',
+        'modelo',
+        'clave_sat__clave',
+        'clave_sat__descripcion',
+        'unidad_sat__clave',
+        'unidad_sat__descripcion',
+    )
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )
+
+    inlines = [
+        PrecioProductoCotizableInline,
+    ]
+
+    fieldsets = (
+        ('Datos principales', {
+            'fields': (
+                'codigo_interno',
+                'nombre',
+                'tipo',
+                'unidad_cotizacion',
+                'descripcion_cotizacion',
+                'descripcion_interna',
+            )
+        }),
+        ('Datos SAT', {
+            'fields': (
+                'clave_sat',
+                'unidad_sat',
+            )
+        }),
+        ('Características del producto', {
+            'fields': (
+                'marca',
+                'modelo',
+                'medida',
+                'peso',
+                'especificaciones',
+                'imagen',
+                'mostrar_imagen_cotizacion',
+            )
+        }),
+        ('Control comercial', {
+            'fields': (
+                'margen_predeterminado',
+                'requiere_actualizacion_precio',
+                'activo',
+            )
+        }),
+        ('Fechas', {
+            'fields': (
+                'creado_en',
+                'actualizado_en',
+            )
+        }),
+    )
+
+    def precio_actual(self, obj):
+        return obj.precio_unitario_vigente
+
+    precio_actual.short_description = 'Precio vigente'
+
+    def costo_actual(self, obj):
+        return obj.costo_vigente
+
+    costo_actual.short_description = 'Costo vigente'
+
+
+@admin.register(PrecioProductoCotizable)
+class PrecioProductoCotizableAdmin(admin.ModelAdmin):
+    list_display = (
+        'producto',
+        'costo',
+        'precio_unitario',
+        'moneda',
+        'proveedor_referencia',
+        'fecha_vigencia',
+        'vigente',
+        'activo',
+    )
+
+    list_filter = (
+        'moneda',
+        'vigente',
+        'activo',
+        'fecha_vigencia',
+    )
+
+    search_fields = (
+        'producto__nombre',
+        'producto__codigo_interno',
+        'proveedor_referencia',
+        'observaciones',
+    )
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )
+    
+@admin.register(ExpedienteServicio)
+class ExpedienteServicioAdmin(admin.ModelAdmin):
+    list_display = (
+        'folio',
+        'cliente',
+        'contacto',
+        'origen_solicitud',
+        'requiere_site_survey',
+        'site_survey_estado',
+        'estado',
+        'responsable_ventas',
+        'creado_en',
+    )
+
+    list_filter = (
+        'origen_solicitud',
+        'requiere_site_survey',
+        'estado',
+        'activo',
+        'creado_en',
+    )
+
+    search_fields = (
+        'folio',
+        'cliente__nombre_comercial',
+        'contacto__nombre',
+        'descripcion_solicitud',
+        'site_survey_externo_id',
+    )
+
+    readonly_fields = (
+        'folio',
+        'consecutivo',
+        'creado_en',
+        'actualizado_en',
+    )
+
+    fieldsets = (
+        ('Datos generales', {
+            'fields': (
+                'folio',
+                'consecutivo',
+                'cliente',
+                'contacto',
+                'direccion_servicio',
+                'telefono_contacto',
+                'correo_contacto',
+                'origen_solicitud',
+                'descripcion_solicitud',
+                'documento_requerimientos',
+            )
+        }),
+        ('Site Survey', {
+            'fields': (
+                'requiere_site_survey',
+                'site_survey_externo_id',
+                'site_survey_estado',
+            )
+        }),
+        ('Control interno', {
+            'fields': (
+                'estado',
+                'responsable_ventas',
+                'creado_por',
+                'activo',
+            )
+        }),
+        ('Fechas', {
+            'fields': (
+                'creado_en',
+                'actualizado_en',
+            )
+        }),
+    )
+
+
+@admin.register(Cotizacion)
+class CotizacionAdmin(admin.ModelAdmin):
+    list_display = (
+        'folio',
+        'cliente',
+        'tipo_formato',
+        'version',
+        'condicion_pago',
+        'subtotal',
+        'iva',
+        'total',
+        'ganancia_total',
+        'estado',
+        'creada_por',
+        'creado_en',
+    )
+
+    list_filter = (
+        'tipo_formato',
+        'condicion_pago',
+        'estado',
+        'activo',
+        'creado_en',
+    )
+
+    search_fields = (
+        'folio',
+        'cliente__nombre_comercial',
+        'expediente__folio',
+        'asunto',
+    )
+
+    readonly_fields = (
+        'folio',
+        'consecutivo',
+        'costo_total',
+        'subtotal',
+        'iva',
+        'total',
+        'ganancia_total',
+        'fecha_aprobacion',
+        'creado_en',
+        'actualizado_en',
+    )
+
+    inlines = [
+        CotizacionDetalleInline,
+    ]
+
+    fieldsets = (
+        ('Datos generales', {
+            'fields': (
+                'folio',
+                'consecutivo',
+                'version',
+                'expediente',
+                'cliente',
+                'tipo_formato',
+                'condicion_pago',
+                'asunto',
+                'fecha',
+            )
+        }),
+        ('Cálculos', {
+            'fields': (
+                'porcentaje_ganancia',
+                'iva_porcentaje',
+                'costo_total',
+                'subtotal',
+                'iva',
+                'total',
+                'ganancia_total',
+            )
+        }),
+        ('Condiciones comerciales', {
+            'fields': (
+                'vigencia_dias_habiles',
+                'tiempo_entrega',
+                'condiciones_comerciales',
+            )
+        }),
+        ('Revisión interna', {
+            'fields': (
+                'estado',
+                'observaciones_internas',
+                'observaciones_direccion',
+                'creada_por',
+                'aprobada_por',
+                'fecha_aprobacion',
+                'activo',
+            )
+        }),
+        ('Fechas', {
+            'fields': (
+                'creado_en',
+                'actualizado_en',
+            )
+        }),
+    )
+
+
+@admin.register(CotizacionDetalle)
+class CotizacionDetalleAdmin(admin.ModelAdmin):
+    list_display = (
+        'cotizacion',
+        'partida',
+        'producto_cotizable',
+        'tipo',
+        'cantidad',
+        'unidad',
+        'clave_sat',
+        'unidad_sat',
+        'costo_unitario',
+        'precio_unitario',
+        'importe',
+        'activo',
+    )
+
+    list_filter = (
+        'tipo',
+        'activo',
+    )
+
+    search_fields = (
+        'cotizacion__folio',
+        'descripcion',
+        'producto_cotizable__nombre',
+        'clave_sat',
+        'unidad_sat',
+    )
+
+    readonly_fields = (
+        'importe',
+        'creado_en',
+        'actualizado_en',
+    )

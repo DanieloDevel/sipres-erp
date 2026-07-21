@@ -1,0 +1,112 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+{% block title %}Ventas{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<div class="rh-page ventas-page">
+    
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-cash-coin"></i>
+                Módulo comercial
+            </span>
+            <h1>Ventas</h1>
+            <p>
+                Gestión de clientes, expedientes de servicio, cotizaciones y seguimiento comercial.
+            </p>
+        </div>
+    </div>
+
+    <div class="rh-kpi-grid">
+        <div class="rh-kpi-card">
+            <span>Clientes activos</span>
+            <strong>{{ total_clientes }}</strong>
+            <i class="bi bi-building"></i>
+        </div>
+
+        <div class="rh-kpi-card">
+            <span>Expedientes</span>
+            <strong>{{ total_expedientes }}</strong>
+            <i class="bi bi-folder2-open"></i>
+        </div>
+
+        <div class="rh-kpi-card">
+            <span>Cotizaciones</span>
+            <strong>{{ total_cotizaciones }}</strong>
+            <i class="bi bi-receipt"></i>
+        </div>
+
+        <div class="rh-kpi-card">
+            <span>Pendientes</span>
+            <strong>{{ cotizaciones_pendientes }}</strong>
+            <i class="bi bi-hourglass-split"></i>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="rh-section-header">
+            <div>
+                <h2>Accesos de Ventas</h2>
+                <p>Primer bloque operativo del módulo comercial.</p>
+            </div>
+        </div>
+
+        <div class="rh-actions-grid">
+
+            <a href="{% url 'ventas:clientes' %}?embed=1"
+               class="rh-action-card"
+               data-open-tab="true"
+               data-tab-id="ventas-clientes"
+               data-tab-title="Ventas - Clientes"
+               data-tab-icon="bi-building"
+               data-tab-url="{% url 'ventas:clientes' %}?embed=1">
+                <i class="bi bi-building"></i>
+                <strong>Clientes</strong>
+                <span>Alta, consulta y seguimiento de clientes comerciales.</span>
+            </a>
+
+            <a href="{% url 'ventas:expedientes' %}?embed=1"
+                class="rh-action-card"
+                data-open-tab="true"
+                data-tab-id="ventas-expedientes"
+                data-tab-title="Ventas - Expedientes"
+                data-tab-icon="bi-folder2-open"
+                data-tab-url="{% url 'ventas:expedientes' %}?embed=1">
+                <i class="bi bi-folder2-open"></i>
+                <strong>Expedientes</strong>
+                <span>Solicitudes comerciales y relación con Site Survey.</span>
+            </a>
+
+            <a href="{% url 'ventas:catalogo' %}?embed=1"
+            class="rh-action-card"
+            data-open-tab="true"
+            data-tab-id="ventas-catalogo"
+            data-tab-title="Ventas - Catálogo"
+            data-tab-icon="bi-box-seam"
+            data-tab-url="{% url 'ventas:catalogo' %}?embed=1">
+                <i class="bi bi-box-seam"></i>
+                <strong>Catálogo comercial</strong>
+                <span>Productos, materiales, equipos y servicios para cotización.</span>
+            </a>
+
+            <a href="{% url 'ventas:cotizaciones' %}?embed=1"
+            class="rh-action-card"
+            data-open-tab="true"
+            data-tab-id="ventas-cotizaciones"
+            data-tab-title="Ventas - Cotizaciones"
+            data-tab-icon="bi-receipt-cutoff"
+            data-tab-url="{% url 'ventas:cotizaciones' %}?embed=1">
+                <i class="bi bi-receipt-cutoff"></i>
+                <strong>Cotizaciones</strong>
+                <span>Cotizador manual basado en catálogo comercial.</span>
+            </a>
+
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,172 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}Expedientes de servicio{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<div class="rh-page ventas-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-folder2-open"></i>
+                Ventas
+            </span>
+            <h1>Expedientes de servicio</h1>
+            <p>
+                Solicitudes comerciales recibidas por correo, WhatsApp, llamada o documento formal.
+            </p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:expediente_create' %}?embed=1"
+               class="btn btn-primary"
+               data-open-tab="true"
+               data-tab-id="ventas-expediente-nuevo"
+               data-tab-title="Ventas - Nuevo expediente"
+               data-tab-icon="bi-folder-plus"
+               data-tab-url="{% url 'ventas:expediente_create' %}?embed=1">
+                <i class="bi bi-plus-circle"></i>
+                Nuevo expediente
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-card">
+
+        <form method="get" class="rh-filters-form js-ventas-expedientes-filtros">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-lg-5">
+                    <label class="form-label">Buscar</label>
+                    <input type="search"
+                           name="q"
+                           value="{{ q }}"
+                           class="form-control js-ventas-expedientes-auto-submit"
+                           placeholder="Folio, cliente, contacto, descripción o Site Survey">
+                </div>
+
+                <div class="col-12 col-lg-3">
+                    <label class="form-label">Estado</label>
+                    <select name="estado" class="form-select js-ventas-expedientes-auto-submit">
+                        <option value="">Todos</option>
+                        {% for value, label in estados_expediente %}
+                            <option value="{{ value }}" {% if estado == value %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-12 col-lg-2">
+                    <label class="form-label">Origen</label>
+                    <select name="origen" class="form-select js-ventas-expedientes-auto-submit">
+                        <option value="">Todos</option>
+                        {% for value, label in origenes_solicitud %}
+                            <option value="{{ value }}" {% if origen == value %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-12 col-lg-2">
+                    <a href="{% url 'ventas:expedientes' %}?embed=1" class="btn btn-outline-secondary w-100">
+                        <i class="bi bi-x-circle"></i>
+                        Limpiar
+                    </a>
+                </div>
+            </div>
+        </form>
+
+        <div class="table-responsive mt-3">
+            <table class="table rh-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Folio</th>
+                        <th>Cliente</th>
+                        <th>Origen</th>
+                        <th>Site Survey</th>
+                        <th>Estado</th>
+                        <th>Responsable</th>
+                        <th>Fecha</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for expediente in expedientes %}
+                    <tr>
+                        <td>
+                            <strong>{{ expediente.folio }}</strong>
+                        </td>
+
+                        <td>
+                            <strong>{{ expediente.cliente.nombre_comercial }}</strong>
+                            <div class="text-muted small">
+                                {{ expediente.contacto.nombre|default:"Sin contacto" }}
+                            </div>
+                        </td>
+
+                        <td>{{ expediente.get_origen_solicitud_display }}</td>
+
+                        <td>
+                            {% if expediente.site_survey_externo_id %}
+                                <span class="badge bg-success-subtle text-success">
+                                    {{ expediente.site_survey_externo_id }}
+                                </span>
+                            {% else %}
+                                <span class="badge bg-secondary">
+                                    Sin referencia
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <span class="badge bg-light text-dark">
+                                {{ expediente.get_estado_display }}
+                            </span>
+                        </td>
+
+                        <td>
+                            {{ expediente.responsable_ventas.get_full_name|default:expediente.responsable_ventas.username|default:"Sin responsable" }}
+                        </td>
+
+                        <td>{{ expediente.creado_en|date:"d/m/Y" }}</td>
+
+                        <td class="text-end">
+                            <a href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1"
+                               class="btn btn-sm btn-outline-primary"
+                               data-open-tab="true"
+                               data-tab-id="ventas-expediente-{{ expediente.pk }}"
+                               data-tab-title="{{ expediente.folio }}"
+                               data-tab-icon="bi-folder2-open"
+                               data-tab-url="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1">
+                                Ver
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8">
+                            <div class="rh-empty">
+                                <i class="bi bi-folder2-open"></i>
+                                <h4>No hay expedientes registrados</h4>
+                                <p>Crea el primer expediente de servicio para comenzar el flujo comercial.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+</div>
+
+<script src="{% static 'js/modules/ventas/expedientes_index.js' %}"></script>
+
+{% endblock %}

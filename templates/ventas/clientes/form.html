@@ -1,0 +1,106 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<div class="rh-page ventas-page">
+    
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-building-add"></i>
+                Ventas
+            </span>
+            <h1>{{ titulo }}</h1>
+            <p>
+                Registra la información comercial básica del cliente.
+            </p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:clientes' %}?embed=1"
+               class="btn btn-outline-secondary"
+               data-open-tab="true"
+               data-tab-id="ventas-clientes"
+               data-tab-title="Ventas - Clientes"
+               data-tab-icon="bi-building"
+               data-tab-url="{% url 'ventas:clientes' %}?embed=1">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-card">
+
+        <form method="post" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            <div class="row g-3">
+                <div class="col-12 col-lg-8">
+                    <label class="form-label">{{ form.nombre_comercial.label }}</label>
+                    {{ form.nombre_comercial }}
+                    {{ form.nombre_comercial.errors }}
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">{{ form.tipo_cliente.label }}</label>
+                    {{ form.tipo_cliente }}
+                    {{ form.tipo_cliente.errors }}
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <label class="form-label">{{ form.telefono.label }}</label>
+                    {{ form.telefono }}
+                    {{ form.telefono.errors }}
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <label class="form-label">{{ form.correo.label }}</label>
+                    {{ form.correo }}
+                    {{ form.correo.errors }}
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">{{ form.observaciones.label }}</label>
+                    {{ form.observaciones }}
+                    {{ form.observaciones.errors }}
+                </div>
+
+                <div class="col-12">
+                    <div class="form-check">
+                        {{ form.activo }}
+                        <label class="form-check-label" for="{{ form.activo.id_for_label }}">
+                            {{ form.activo.label }}
+                        </label>
+                    </div>
+                    {{ form.activo.errors }}
+                </div>
+            </div>
+
+            <div class="rh-form-actions mt-4">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save"></i>
+                    Guardar cliente
+                </button>
+
+                <a href="{% url 'ventas:clientes' %}?embed=1" class="btn btn-outline-secondary">
+                    Cancelar
+                </a>
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,7 +1,7 @@
 .rh-page {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 5px;
 }
 
 .rh-header {
@@ -28,7 +28,7 @@
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-soft);
-    padding: 16px;
+    padding: 1px;
 }
 
 .rh-toolbar {
