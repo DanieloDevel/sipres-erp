@@ -1,5 +1,5 @@
 {% extends "base/base_embed.html" %}
-{% load static l10n %}
+{% load static l10n humanize %}
 
 {% block title %}{{ cotizacion.folio }}{% endblock %}
 
@@ -25,19 +25,19 @@
         <div class="rh-kpi-grid cotizador-kpi-grid">
             <div class="rh-kpi-card">
                 <span>Subtotal</span>
-                <strong>${{ cotizacion.subtotal|floatformat:2 }}</strong>
+                <strong>${{ cotizacion.subtotal|floatformat:2|intcomma }}</strong>
                 <i class="bi bi-calculator"></i>
             </div>
 
             <div class="rh-kpi-card">
                 <span>IVA 16%</span>
-                <strong>${{ cotizacion.iva|floatformat:2 }}</strong>
+                <strong>${{ cotizacion.iva|floatformat:2|intcomma }}</strong>
                 <i class="bi bi-percent"></i>
             </div>
 
             <div class="rh-kpi-card">
                 <span>Total</span>
-                <strong>${{ cotizacion.total|floatformat:2 }}</strong>
+                <strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong>
                 <i class="bi bi-cash-stack"></i>
             </div>
 
@@ -49,6 +49,16 @@
         </div>
 
         <div class="rh-header-actions">
+            <a href="{% url 'ventas:cotizacion_preview' cotizacion.pk %}?embed=1"
+            class="btn btn-primary"
+            data-open-tab="true"
+            data-tab-id="ventas-cotizacion-preview-{{ cotizacion.pk }}"
+            data-tab-title="Vista previa - {{ cotizacion.folio }}"
+            data-tab-icon="bi-eye"
+            data-tab-url="{% url 'ventas:cotizacion_preview' cotizacion.pk %}?embed=1">
+                <i class="bi bi-eye"></i>
+                Vista previa
+            </a>
             <a href="{% url 'ventas:expediente_detail' cotizacion.expediente.pk %}?embed=1"
                class="btn btn-outline-secondary">
                 <i class="bi bi-folder2-open"></i>
@@ -163,11 +173,11 @@
                                 </td>
 
                                 <td>
-                                    <strong>${{ detalle.precio_unitario|floatformat:2 }}</strong>
+                                    <strong>${{ detalle.precio_unitario|floatformat:2|intcomma }}</strong>
                                 </td>
 
                                 <td>
-                                    <strong>${{ detalle.importe|floatformat:2 }}</strong>
+                                    <strong>${{ detalle.importe|floatformat:2|intcomma }}</strong>
                                 </td>
 
                                 <td class="text-end">
@@ -198,6 +208,22 @@
                         </tbody>
                     </table>
                 </div>
+                    <div class="cotizador-resumen cotizador-resumen-cliente">
+                        <div class="cotizador-resumen-row">
+                            <span>Subtotal</span>
+                            <strong>${{ cotizacion.subtotal|floatformat:2|intcomma }}</strong>
+                        </div>
+
+                        <div class="cotizador-resumen-row">
+                            <span>16% IVA</span>
+                            <strong>${{ cotizacion.iva|floatformat:2|intcomma }}</strong>
+                        </div>
+
+                        <div class="cotizador-resumen-row cotizador-resumen-total">
+                            <span>Total</span>
+                            <strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong>
+                        </div>
+                    </div>
             </div>
 
         </div>
@@ -240,7 +266,7 @@
                                 </td>
 
                                 <td>
-                                    <strong>${{ detalle.importe_base|floatformat:2 }}</strong>
+                                    <strong>${{ detalle.importe_base|floatformat:2|intcomma }}</strong>
                                 </td>
 
                                 <td>
@@ -272,6 +298,27 @@
                         </tbody>
                     </table>
                 </div>
+                    <div class="cotizador-resumen cotizador-resumen-costos">
+                        <div class="cotizador-resumen-row">
+                            <span>Subtotal</span>
+                            <strong>${{ cotizacion.costo_total|floatformat:2|intcomma }}</strong>
+                        </div>
+
+                        <div class="cotizador-resumen-row">
+                            <span>16% IVA</span>
+                            <strong>${{ cotizacion.iva_costo_total|floatformat:2|intcomma }}</strong>
+                        </div>
+
+                        <div class="cotizador-resumen-row cotizador-resumen-total">
+                            <span>Total</span>
+                            <strong>${{ cotizacion.total_costo_con_iva|floatformat:2|intcomma }}</strong>
+                        </div>
+
+                        <div class="cotizador-resumen-row cotizador-resumen-ganancia">
+                            <span>Ganancia</span>
+                            <strong>${{ cotizacion.ganancia_total_con_iva|floatformat:2|intcomma }}</strong>
+                        </div>
+                    </div>
             </div>
 
         </aside>

@@ -1,0 +1,278 @@
+{% extends "base/base_embed.html" %}
+{% load static humanize %}
+
+{% block title %}Vista previa {{ cotizacion.folio }}{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/preview.css' %}">
+
+<div class="rh-page ventas-page cotizacion-preview-page">
+
+    <div class="rh-header no-print">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-eye"></i>
+                Vista previa de cotización
+            </span>
+            <h1>{{ cotizacion.folio }}</h1>
+            <p>{{ cotizacion.cliente.nombre_comercial }} · {{ cotizacion.get_tipo_formato_display }}</p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1" class="btn btn-outline-secondary">
+                <i class="bi bi-pencil-square"></i>
+                Volver a editar
+            </a>
+
+            <button type="button" class="btn btn-outline-primary" onclick="window.print();">
+                <i class="bi bi-printer"></i>
+                Imprimir
+            </button>
+        </div>
+    </div>
+
+    <div class="cotizacion-carta">
+
+        <table class="cotizacion-print-layout">
+            <thead>
+                <tr>
+                    <td>
+                        <div class="cotizacion-carta-logos">
+                            <img src="{% static 'img/logo/logo_gds.png' %}"
+                                alt="GDS"
+                                class="cotizacion-logo-gds">
+
+                            <div class="cotizacion-logos-derecha">
+                                <img src="{% static 'img/logo/logo_bits.png' %}"
+                                    alt="BITS"
+                                    class="cotizacion-logo-bits">
+
+                                <img src="{% static 'img/logo/logo_sipres_negro.png' %}"
+                                    alt="SiPREs"
+                                    class="cotizacion-logo-sipres">
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            </thead>
+
+            <tbody>
+                <tr>
+                    <td>
+
+                        <div class="cotizacion-carta-encabezado">
+
+                            <div class="cotizacion-datos-cliente">
+                                <div class="cotizacion-info-row">
+                                    <strong>Cliente:</strong>
+                                    <span>{{ cotizacion.cliente.nombre_comercial }}</span>
+                                </div>
+
+                                <div class="cotizacion-info-row">
+                                    <strong>Dirección:</strong>
+                                    <span>
+                                        {% if cotizacion.expediente.direccion_servicio %}
+                                        {{ cotizacion.expediente.direccion_servicio.direccion }}
+                                        {% if cotizacion.expediente.direccion_servicio.ciudad %}, {{ cotizacion.expediente.direccion_servicio.ciudad }}{% endif %}
+                                        {% if cotizacion.expediente.direccion_servicio.estado %}, {{ cotizacion.expediente.direccion_servicio.estado }}{% endif %}
+                                        {% if cotizacion.expediente.direccion_servicio.codigo_postal %}, C.P. {{ cotizacion.expediente.direccion_servicio.codigo_postal }}{% endif %}
+                                        {% else %}
+                                        Sin dirección capturada
+                                        {% endif %}
+                                    </span>
+                                </div>
+
+                                <div class="cotizacion-info-row">
+                                    <strong>Teléfono:</strong>
+                                    <span>{{ cotizacion.cliente.telefono|default:"-" }}</span>
+                                </div>
+
+                                <div class="cotizacion-info-row">
+                                    <strong>Contacto:</strong>
+                                    <span>
+                                        {% if cotizacion.cliente.contactos.exists %}
+                                        {{ cotizacion.cliente.contactos.first.nombre }}
+                                        {% else %}
+                                        {{ cotizacion.cliente.nombre_comercial }}
+                                        {% endif %}
+                                    </span>
+                                </div>
+
+                                <div class="cotizacion-info-row">
+                                    <strong>Asunto:</strong>
+                                    <span>{{ cotizacion.asunto|default:"Cotización de suministro de equipo y/o servicio" }}</span>
+                                </div>
+                            </div>
+
+                            <div class="cotizacion-datos-folio">
+                                <div class="cotizacion-doc-title">COTIZACIÓN</div>
+
+                                <div class="cotizacion-doc-row">
+                                    <strong>Fecha:</strong>
+                                    <span>{{ cotizacion.fecha|date:"j \\d\\e F \\d\\e Y" }}</span>
+                                </div>
+
+                                <div class="cotizacion-doc-row">
+                                    <strong>Cotización no.</strong>
+                                    <span>{{ cotizacion.folio }}</span>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <div class="cotizacion-separador"></div>
+
+                        <p class="cotizacion-intro-texto">
+                            Por medio del presente, Grupo Desarrollador de Sistemas en Redes de Voz y Datos S.A. de C.V.
+                            pone a su consideración la siguiente cotización de equipo para su autorización, misma que a
+                            continuación se describe:
+                        </p>
+                        <table class="cotizacion-tabla-formal">
+                            <thead>
+                                <tr>
+                                    <th>PARTIDA</th>
+                                    <th>CANTIDAD</th>
+                                    <th>DESCRIPCIÓN</th>
+                                    <th>UNIDAD</th>
+                                    <th>TIPO DE<br>CAMBIO</th>
+                                    <th>PRECIO<br>UNITARIO</th>
+                                    <th>IMPORTE</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {% for detalle in detalles %}
+                                <tr>
+                                    <td class="text-center">{{ detalle.partida }}</td>
+                                    <td class="text-center">{{ detalle.cantidad|floatformat:0 }}</td>
+
+                                    <td class="cotizacion-descripcion-formal">
+                                        <strong>{{ detalle.descripcion }}</strong>
+
+                                        {% if detalle.producto_cotizable %}
+                                        {% if detalle.producto_cotizable.especificaciones %}
+                                        <div>
+                                            {{ detalle.producto_cotizable.especificaciones }}
+                                        </div>
+                                        {% endif %}
+
+                                        {% if detalle.producto_cotizable.marca or detalle.producto_cotizable.modelo %}
+                                        <div class="cotizacion-marca-modelo">
+                                            {% if detalle.producto_cotizable.marca %}
+                                            MARCA: {{ detalle.producto_cotizable.marca }}
+                                            {% endif %}
+                                            {% if detalle.producto_cotizable.modelo %}
+                                            MODELO: {{ detalle.producto_cotizable.modelo }}
+                                            {% endif %}
+                                        </div>
+                                        {% endif %}
+
+                                        {% if detalle.producto_cotizable.imagen and detalle.mostrar_imagen %}
+                                        <div class="cotizacion-imagen-producto-box">
+                                            <img src="{{ detalle.producto_cotizable.imagen.url }}"
+                                                alt="{{ detalle.descripcion }}" class="cotizacion-imagen-producto">
+                                        </div>
+                                        {% endif %}
+                                        {% endif %}
+                                    </td>
+
+                                    <td class="text-center">{{ detalle.unidad }}</td>
+                                    <td class="text-center">M.N.</td>
+
+                                    <td class="cotizacion-money">
+                                        ${{ detalle.precio_unitario|floatformat:2|intcomma }}
+                                    </td>
+
+                                    <td class="cotizacion-money">
+                                        ${{ detalle.importe|floatformat:2|intcomma }}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="7" class="text-center">
+                                        Sin partidas registradas.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+
+                        <div class="cotizacion-bloque-final">
+                            <div class="cotizacion-condiciones">
+                                <h3>CONDICIONES COMERCIALES</h3>
+
+                                <p>Los precios anteriores son expresados en M.N.</p>
+                                <p>Los precios anteriores pueden variar sin previo aviso.</p>
+                                <p>Vigencia de cotización {{ cotizacion.vigencia_dias_habiles }} días hábiles.</p>
+                                <p>{{ cotizacion.get_condicion_pago_display }}</p>
+
+                                {% if cotizacion.condiciones_comerciales %}
+                                <div>
+                                    {{ cotizacion.condiciones_comerciales|linebreaksbr }}
+                                </div>
+                                {% endif %}
+
+                                <p>
+                                    <strong>Cotizó:</strong>
+                                    {% if cotizacion.creada_por.get_full_name %}
+                                    {{ cotizacion.creada_por.get_full_name }}
+                                    {% else %}
+                                    {{ cotizacion.creada_por.username }}
+                                    {% endif %}
+                                </p>
+
+                                <p>
+                                    <strong>Tiempo de entrega de equipo / material:</strong>
+                                    {{ cotizacion.tiempo_entrega|default:"Por definir" }}
+                                </p>
+                            </div>
+
+                            <div class="cotizacion-totales-formales">
+                                <div class="cotizacion-total-formal">
+                                    <span>SUBTOTAL</span>
+                                    <strong>${{ cotizacion.subtotal|floatformat:2|intcomma }}</strong>
+                                </div>
+
+                                <div>
+                                    <span>16% IVA</span>
+                                    <strong>${{ cotizacion.iva|floatformat:2|intcomma }}</strong>
+                                </div>
+
+                                <div>
+                                    <span>TOTAL</span>
+                                    <strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong>
+                                </div>
+                            </div>
+
+                        </div>
+                        
+
+                        <footer class="cotizacion-footer-formal">
+                            <div class="cotizacion-footer-servicios">
+                                <div>
+                                    CONMUTADORES | CABLEADO ESTRUCTURADO | REDES INALÁMBRICAS | CORREO DE VOZ | ESCANEO
+                                    DE REDES
+                                </div>
+                                <div>
+                                    BIOMÉTRICOS | TARIFICADORES | CCTV-IP | FIBRA ÓPTICA | VOZ IP | VPN | SEGURIDAD DE
+                                    REDES
+                                </div>
+                            </div>
+
+                            <div class="cotizacion-footer-datos">
+                                GDS | Grupo Desarrollador de Sistemas en Redes de Voz y Datos S.A. de C.V. |
+                                ventas@gdsmx.com | Tel. 2288 196 417 |
+                                Pípila no. 231-A, El mirador | Xalapa, Veracruz, C.P. 91170
+                                www.gdsmx.com
+                            </div>
+                        </footer>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+    </div>
+
+    {% endblock %}

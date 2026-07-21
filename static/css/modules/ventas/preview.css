@@ -1,0 +1,697 @@
+/* =========================================================
+   PREVIEW.CSS - LIMPIO
+   Vista previa / impresión de cotización GDS
+   Usar en: static/css/modules/ventas/preview.css
+========================================================= */
+
+/* =========================================================
+   01. BASE DE VISTA PREVIA
+========================================================= */
+
+.cotizacion-preview-page {
+    padding: 22px;
+    background: #2f2f2f;
+}
+
+.cotizacion-preview-page .rh-header.no-print {
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid #dbe4ef;
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-bottom: 18px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+}
+
+.cotizacion-preview-page .rh-header.no-print .rh-eyebrow {
+    color: #001d6c;
+}
+
+.cotizacion-preview-page .rh-header.no-print h1 {
+    color: #0f172a;
+}
+
+.cotizacion-preview-page .rh-header.no-print p {
+    color: #475569;
+    font-weight: 600;
+}
+
+.cotizacion-preview-page .rh-header.no-print .btn {
+    background: #ffffff;
+}
+
+.cotizacion-preview-page .rh-header.no-print .btn-primary {
+    color: #ffffff;
+    background: #0d6efd;
+}
+
+/* =========================================================
+   02. HOJA CARTA
+========================================================= */
+
+.cotizacion-carta {
+    position: relative;
+    width: 8.5in;
+    min-height: 11in;
+    margin: 0 auto 28px;
+    padding: 0.42in 0.36in 0.45in;
+    color: #000000;
+    background: #ffffff;
+    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.28);
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 10px;
+    line-height: 1.15;
+}
+
+.cotizacion-print-layout {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.cotizacion-print-layout>thead>tr>td,
+.cotizacion-print-layout>tbody>tr>td,
+.cotizacion-print-layout>tfoot>tr>td {
+    padding: 0;
+    border: 0;
+}
+
+.cotizacion-print-logos {
+    display: none !important;
+}
+
+/* =========================================================
+   03. LOGOS
+========================================================= */
+
+.cotizacion-carta-logos {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    height: 0.72in;
+    margin-bottom: 0.12in;
+    background: #ffffff;
+}
+
+.cotizacion-logo-gds {
+    width: 1.25in;
+    height: auto;
+    object-fit: contain;
+}
+
+.cotizacion-logo-bits {
+    width: 0.72in;
+    height: auto;
+    object-fit: contain;
+    margin-top: 0.02in;
+}
+
+/* =========================================================
+   04. ENCABEZADO FORMAL
+========================================================= */
+
+.cotizacion-carta-encabezado {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2.25in;
+    gap: 0.26in;
+    align-items: start;
+    margin: 0.04in 0 0.12in;
+}
+
+.cotizacion-datos-cliente {
+    display: grid;
+    grid-template-columns: 0.72in minmax(0, 1fr);
+    gap: 0.015in 0.08in;
+    color: #000000;
+    font-size: 10px;
+    line-height: 1.08;
+}
+
+.cotizacion-datos-cliente .cotizacion-info-row {
+    display: contents;
+}
+
+.cotizacion-info-row strong,
+.cotizacion-info-row span {
+    color: #000000;
+    font-size: 10px;
+    line-height: 1.08;
+}
+
+.cotizacion-info-row strong {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.cotizacion-info-row span {
+    word-break: normal;
+}
+
+.cotizacion-datos-folio,
+.cotizacion-datos-documento {
+    align-self: start;
+    justify-self: end;
+    width: 2.25in;
+    max-width: 2.25in;
+    margin: 0;
+    padding: 0;
+    color: #000000;
+    font-size: 10px;
+    line-height: 1.08;
+    text-align: right;
+}
+
+.cotizacion-doc-title,
+.cotizacion-datos-folio h2 {
+    margin: 0 0 0.045in;
+    color: #000000;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.08;
+    text-align: right;
+    letter-spacing: 0;
+}
+
+.cotizacion-doc-row,
+.cotizacion-datos-folio div {
+    display: grid;
+    grid-template-columns: 0.82in minmax(0, 1fr);
+    gap: 0.06in;
+    align-items: start;
+    margin: 0 0 0.015in;
+    line-height: 1.08;
+}
+
+.cotizacion-doc-row strong,
+.cotizacion-doc-row span,
+.cotizacion-datos-folio div strong,
+.cotizacion-datos-folio div span {
+    color: #000000;
+    font-size: 10px;
+    line-height: 1.08;
+    text-align: right;
+}
+
+.cotizacion-doc-row strong,
+.cotizacion-datos-folio div strong {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.cotizacion-linea,
+.cotizacion-separador {
+    margin: 0.12in 0 0.10in;
+    opacity: 1;
+    border: 0;
+    border-top: 1px solid #000000;
+}
+
+.cotizacion-introduccion,
+.cotizacion-intro-texto {
+    margin: 0 0 0.12in;
+    color: #000000;
+    font-size: 10px;
+    line-height: 1.18;
+    text-align: justify;
+}
+
+/* =========================================================
+   05. TABLA FORMAL
+========================================================= */
+
+.cotizacion-tabla-formal {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    color: #000000;
+    font-size: 10px;
+}
+
+.cotizacion-tabla-formal thead th {
+    padding: 0.055in 0.035in;
+    color: #000000;
+    background: #b7cde8;
+    border: 1px solid #b7cde8;
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.05;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.cotizacion-tabla-formal tbody td {
+    padding: 0.045in 0.035in;
+    color: #000000;
+    border-right: 1px solid #d4d4d4;
+    border-bottom: 1px solid #e5e5e5;
+    border-left: 1px solid #d4d4d4;
+    font-size: 10px;
+    line-height: 1.12;
+    vertical-align: top;
+}
+
+.cotizacion-tabla-formal th:nth-child(1),
+.cotizacion-tabla-formal td:nth-child(1) {
+    width: 0.45in;
+}
+
+.cotizacion-tabla-formal th:nth-child(2),
+.cotizacion-tabla-formal td:nth-child(2) {
+    width: 0.55in;
+}
+
+.cotizacion-tabla-formal th:nth-child(4),
+.cotizacion-tabla-formal td:nth-child(4) {
+    width: 0.55in;
+}
+
+.cotizacion-tabla-formal th:nth-child(5),
+.cotizacion-tabla-formal td:nth-child(5) {
+    width: 0.66in;
+}
+
+.cotizacion-tabla-formal th:nth-child(6),
+.cotizacion-tabla-formal td:nth-child(6),
+.cotizacion-tabla-formal th:nth-child(7),
+.cotizacion-tabla-formal td:nth-child(7) {
+    width: 0.82in;
+}
+
+.cotizacion-tabla-formal th:nth-child(3),
+.cotizacion-tabla-formal td:nth-child(3) {
+    width: auto;
+}
+
+.cotizacion-descripcion-formal {
+    text-align: left;
+    word-break: normal;
+}
+
+.cotizacion-descripcion-formal strong {
+    display: block;
+    margin-bottom: 3px;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.cotizacion-marca-modelo {
+    margin-top: 3px;
+    text-transform: uppercase;
+}
+
+.cotizacion-imagen-producto-box {
+    margin-top: 6px;
+    text-align: center;
+}
+
+.cotizacion-imagen-producto {
+    max-width: 1.35in;
+    max-height: 0.90in;
+    object-fit: contain;
+}
+
+.cotizacion-money {
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* =========================================================
+   06. CONDICIONES, TOTALES Y FOOTER
+========================================================= */
+
+.cotizacion-bloque-final {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2.15in;
+    gap: 0.24in;
+    align-items: start;
+    margin-top: 0.16in;
+}
+
+.cotizacion-condiciones h3 {
+    margin: 0 0 0.055in;
+    color: #000000;
+    font-size: 10px;
+    font-weight: 900;
+}
+
+.cotizacion-condiciones p,
+.cotizacion-condiciones div {
+    margin: 0 0 0.035in;
+    color: #000000;
+    font-size: 10px;
+    line-height: 1.15;
+}
+
+.cotizacion-totales-formales {
+    width: 100%;
+    color: #000000;
+    font-size: 10px;
+}
+
+.cotizacion-totales-formales div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 0.22in;
+}
+
+.cotizacion-totales-formales span,
+.cotizacion-totales-formales strong {
+    padding: 0.035in 0.055in;
+    color: #000000;
+    font-weight: 700;
+    text-align: right;
+}
+
+.cotizacion-totales-formales strong {
+    white-space: nowrap;
+}
+
+.cotizacion-total-formal span,
+.cotizacion-total-formal strong {
+    border-top: 1px solid #000000;
+}
+
+.cotizacion-footer-formal {
+    margin-top: 0.26in;
+    padding: 0;
+    border: 0;
+    color: #000000;
+    text-align: center;
+}
+
+.cotizacion-footer-servicios {
+    margin-bottom: 0.07in;
+    padding: 0.055in 0;
+    color: #222222;
+    border-top: 1px solid #9ca3af;
+    border-bottom: 1px solid #9ca3af;
+    font-size: 8.5px;
+    line-height: 1.18;
+}
+
+.cotizacion-footer-datos {
+    color: #000000;
+    font-size: 6.8px;
+    line-height: 1.12;
+}
+
+/* =========================================================
+   07. RESPONSIVE SOLO PARA PANTALLA
+   No se rompe a una columna a 900px porque la hoja carta mide
+   aprox. 816px y eso bajaba el bloque de COTIZACIÓN.
+========================================================= */
+
+@media screen and (max-width: 768px) {
+    .cotizacion-preview-page {
+        padding: 12px;
+        overflow-x: auto;
+    }
+
+    .cotizacion-carta {
+        width: 8.5in;
+        min-height: 11in;
+    }
+}
+
+/* =========================================================
+   08. IMPRESIÓN CARTA
+========================================================= */
+
+@media print {
+    @page {
+        size: letter portrait;
+        margin: 0.30in 0.4in 0.35in 0.40in;
+    }
+
+    html,
+    body {
+        width: auto !important;
+        min-height: auto !important;
+        background: #ffffff !important;
+    }
+
+    .no-print,
+    .workspace-tabs,
+    .topbar,
+    .sidebar,
+    .layout-sidebar,
+    .layout-topbar,
+    .rh-header {
+        display: none !important;
+    }
+
+    .cotizacion-preview-page {
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+    }
+
+    .cotizacion-carta {
+        width: auto !important;
+        min-height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        page-break-after: auto !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .cotizacion-print-layout {
+        width: 100% !important;
+        border-collapse: collapse !important;
+    }
+
+    .cotizacion-print-layout thead {
+        display: table-header-group !important;
+    }
+
+    .cotizacion-print-layout tbody {
+        display: table-row-group !important;
+    }
+
+    .cotizacion-carta-logos {
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: flex-start !important;
+        height: 0.72in !important;
+        margin-bottom: 0.10in !important;
+        background: #ffffff !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
+
+    .cotizacion-logo-gds {
+        width: 1.25in !important;
+        height: auto !important;
+        object-fit: contain !important;
+    }
+
+    .cotizacion-logo-bits {
+        width: 0.72in !important;
+        height: auto !important;
+        object-fit: contain !important;
+        margin-top: 0.02in !important;
+    }
+
+    .cotizacion-carta-encabezado {
+        grid-template-columns: minmax(0, 1fr) 2.25in !important;
+        gap: 0.26in !important;
+        margin: 0.04in 0 0.12in !important;
+    }
+
+    .cotizacion-datos-cliente {
+        grid-template-columns: 0.72in minmax(0, 1fr) !important;
+        gap: 0.015in 0.08in !important;
+    }
+
+    .cotizacion-datos-folio {
+        justify-self: end !important;
+        width: 2.25in !important;
+        text-align: right !important;
+    }
+
+    .cotizacion-tabla-formal thead {
+        display: table-header-group !important;
+    }
+
+    .cotizacion-tabla-formal tbody {
+        display: table-row-group !important;
+    }
+
+    .cotizacion-tabla-formal thead th {
+        background: #b7cde8 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .cotizacion-tabla-formal tbody tr {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+
+    .cotizacion-tabla-formal td,
+    .cotizacion-tabla-formal th,
+    .cotizacion-descripcion-formal,
+    .cotizacion-imagen-producto-box,
+    .cotizacion-imagen-producto {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+
+    .cotizacion-imagen-producto {
+        max-width: 1.25in !important;
+        max-height: 0.82in !important;
+    }
+
+    .cotizacion-footer-formal {
+        position: fixed !important;
+        left: 0.42in !important;
+        right: 0.42in !important;
+        bottom: 0.1in !important;
+        height: 0.58in !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        z-index: 9999 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .cotizacion-footer-servicios {
+        padding: 0.04in 0 !important;
+        margin-bottom: 0.035in !important;
+        color: #222222 !important;
+        border-top: 1px solid #9ca3af !important;
+        border-bottom: 1px solid #9ca3af !important;
+        font-size: 7.6px !important;
+        line-height: 1.15 !important;
+        text-align: center !important;
+    }
+
+    .cotizacion-footer-datos {
+        color: #000000 !important;
+        font-size: 6.2px !important;
+        line-height: 1.08 !important;
+        text-align: center !important;
+    }
+}
+
+/* =========================================================
+   BLOQUE FINAL COMO COTIZACIÓN ORIGINAL
+========================================================= */
+
+.cotizacion-bloque-final {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 1.65in !important;
+    grid-template-rows: auto auto !important;
+    column-gap: 0.25in !important;
+    row-gap: 0.18in !important;
+    align-items: start !important;
+    margin-top: 0.12in !important;
+    padding-top: 0.04in !important;
+    border-top: 1px solid #000000 !important;
+}
+
+/* Totales arriba, pegados a la derecha */
+.cotizacion-totales-formales {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    width: 1.65in !important;
+    margin: 0 0 0 auto !important;
+    color: #000000 !important;
+    font-size: 10px !important;
+}
+
+/* Cada fila: etiqueta izquierda, cantidad derecha */
+.cotizacion-totales-formales div {
+    display: grid !important;
+    grid-template-columns: 0.72in 0.93in !important;
+    min-height: 0.17in !important;
+    align-items: center !important;
+}
+
+/* Quitar fondos/bordes raros */
+.cotizacion-totales-formales span,
+.cotizacion-totales-formales strong {
+    padding: 0.015in 0.025in !important;
+    color: #000000 !important;
+    background: transparent !important;
+    border: none !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    line-height: 1.05 !important;
+    text-align: right !important;
+    white-space: nowrap !important;
+}
+
+.cotizacion-total-formal span,
+.cotizacion-total-formal strong {
+    border-top: none !important;
+}
+
+/* Condiciones abajo, alineadas a la izquierda */
+.cotizacion-condiciones {
+    grid-column: 1 / 3 !important;
+    grid-row: 2 !important;
+    width: 3.6in !important;
+    max-width: 3.6in !important;
+    margin-top: 0.08in !important;
+    color: #000000 !important;
+}
+
+.cotizacion-condiciones h3 {
+    margin: 0 0 0.04in !important;
+    font-size: 10px !important;
+    font-weight: 900 !important;
+    line-height: 1.1 !important;
+}
+
+.cotizacion-condiciones p,
+.cotizacion-condiciones div {
+    margin: 0 0 0.025in !important;
+    font-size: 10px !important;
+    line-height: 1.12 !important;
+}
+
+/* Footer más parecido al original */
+.cotizacion-footer-formal {
+    margin-top: 0.35in !important;
+}
+
+/* =========================
+   LOGO SIPRES DISCRETO
+========================= */
+
+.cotizacion-logos-derecha {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.14in;
+}
+
+.cotizacion-logo-sipres {
+    width: 0.42in;
+    height: auto;
+    object-fit: contain;
+    opacity: 0.42;
+    margin-top: 0.02in;
+}
+
+/* En impresión también discreto */
+@media print {
+    .cotizacion-logos-derecha {
+        display: flex !important;
+        align-items: flex-start !important;
+        gap: 0.14in !important;
+    }
+
+    .cotizacion-logo-sipres {
+        width: 0.42in !important;
+        height: auto !important;
+        object-fit: contain !important;
+        opacity: 0.42 !important;
+        margin-top: 0.02in !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}

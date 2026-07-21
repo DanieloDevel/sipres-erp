@@ -38,4 +38,6 @@ urlpatterns = [
     path('cotizaciones/detalles/<int:pk>/eliminar/', views.cotizacion_detalle_delete, name='cotizacion_detalle_delete'),
     path('cotizaciones/detalles/<int:pk>/editar/', views.cotizacion_detalle_update, name='cotizacion_detalle_update'),
     path('cotizaciones/detalles/<int:pk>/actualizar-linea/', views.cotizacion_detalle_inline_update, name='cotizacion_detalle_inline_update'),
+    
+    path('cotizaciones/<int:pk>/vista-previa/', views.cotizacion_preview, name='cotizacion_preview'),
 ]

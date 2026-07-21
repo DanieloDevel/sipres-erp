@@ -970,3 +970,27 @@ def cotizacion_detalle_inline_update(request, pk):
         messages.success(request, 'Partida actualizada correctamente.')
 
     return redirect('ventas:cotizacion_detail', pk=cotizacion.pk)
+
+@login_required
+@permiso_modulo_required('VENTAS', 'ver')
+def cotizacion_preview(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related(
+            'cliente',
+            'expediente',
+            'creada_por',
+            'aprobada_por',
+        ),
+        pk=pk
+    )
+
+    detalles = cotizacion.detalles.select_related(
+        'producto_cotizable'
+    ).filter(activo=True).order_by('partida', 'id')
+
+    context = {
+        'cotizacion': cotizacion,
+        'detalles': detalles,
+    }
+
+    return render(request, 'ventas/cotizaciones/preview.html', context)

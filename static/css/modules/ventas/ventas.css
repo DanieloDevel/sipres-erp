@@ -1,51 +1,40 @@
-/* =========================
-   VENTAS - BASE COMPACTA
-========================= */
+/* =========================================================
+   VENTAS.CSS - OPTIMIZADO
+   Módulo Ventas / SiPREs
+   Secciones:
+   01. Variables y base
+   02. Encabezados, cards y KPIs
+   03. Acciones, filtros, tablas y formularios
+   04. Catálogo comercial
+   05. Cotizador / mesa de trabajo
+   06. Modales
+   07. Vista previa / cotización tamaño carta
+   08. Responsive e impresión
+========================================================= */
+
+
+/* =========================================================
+   01. VARIABLES Y BASE
+========================================================= */
+
+:root {
+    --ventas-azul: #001d6c;
+    --ventas-azul-tabla: #c7d9f1;
+    --ventas-azul-borde: #1f7fa1;
+    --ventas-texto: #0f172a;
+    --ventas-muted: #64748b;
+    --ventas-borde: #e5e7eb;
+    --ventas-borde-suave: #edf2f7;
+    --ventas-fondo: #f8fafc;
+    --ventas-card: #ffffff;
+    --ventas-sombra: 0 8px 18px rgba(15, 23, 42, 0.045);
+    --ventas-radius: 14px;
+}
 
 .ventas-page {
+    width: 100%;
+    max-width: none;
     padding: 14px 16px;
-}
-
-.ventas-page .rh-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 14px;
-    margin-bottom: 14px;
-}
-
-.ventas-page .rh-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: #001d6c;
-    font-size: 0.74rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.035em;
-    margin-bottom: 3px;
-}
-
-.ventas-page .rh-header h1 {
-    font-size: 1.65rem;
-    font-weight: 850;
-    color: #0f172a;
-    margin: 0;
-    line-height: 1.12;
-}
-
-.ventas-page .rh-header p {
-    color: #64748b;
-    margin: 4px 0 0;
-    font-size: 0.9rem;
-    line-height: 1.35;
-}
-
-.ventas-page .rh-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
 }
 
 .ventas-page .btn {
@@ -54,257 +43,22 @@
     --bs-btn-font-size: 0.86rem;
 }
 
-/* =========================
-   CARDS COMPACTAS
-========================= */
-
-.ventas-page .rh-card {
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
-    border-radius: 14px;
-    padding: 14px;
-    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.045);
-    margin-bottom: 14px;
-}
-
-.ventas-page .rh-section-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 12px;
-    margin-bottom: 12px;
-}
-
-.ventas-page .rh-section-header h2 {
-    font-size: 1rem;
-    font-weight: 850;
-    color: #0f172a;
-    margin: 0;
-    line-height: 1.2;
-}
-
-.ventas-page .rh-section-header p {
-    color: #64748b;
-    margin: 2px 0 0;
-    font-size: 0.84rem;
-    line-height: 1.3;
-}
-
-/* =========================
-   KPIS COMPACTOS
-========================= */
-
-.ventas-page .rh-kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-    margin-bottom: 14px;
-}
-
-.ventas-page .rh-kpi-card {
-    position: relative;
-    overflow: hidden;
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
-    border-radius: 14px;
-    padding: 12px 14px;
-    min-height: 84px;
-    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.045);
-}
-
-.ventas-page .rh-kpi-card span {
-    display: block;
-    color: #64748b;
-    font-size: 0.76rem;
-    font-weight: 750;
-    margin-bottom: 5px;
-    line-height: 1.2;
-}
-
-.ventas-page .rh-kpi-card strong {
-    display: block;
-    color: #0f172a;
-    font-size: 1.42rem;
-    font-weight: 900;
-    line-height: 1.05;
-    max-width: calc(100% - 38px);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.ventas-page .rh-kpi-card i {
-    position: absolute;
-    right: 12px;
-    bottom: 10px;
-    font-size: 1.8rem;
-    color: rgba(0, 29, 108, 0.12);
-}
-
-/* =========================
-   ACTION CARDS COMPACTAS
-========================= */
-
-.ventas-page .rh-actions-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.ventas-page .rh-action-card {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-height: 118px;
-    padding: 14px;
-    border: 1px solid #e5e7eb;
-    border-radius: 14px;
-    background: #f8fafc;
-    color: #0f172a;
-    text-decoration: none;
-    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
-}
-
-.ventas-page .rh-action-card:hover {
-    transform: translateY(-1px);
-    border-color: #001d6c;
-    box-shadow: 0 10px 22px rgba(0, 29, 108, 0.11);
-}
-
-.ventas-page .rh-action-card i {
-    width: 34px;
-    height: 34px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 11px;
-    background: #001d6c;
-    color: #ffffff;
-    font-size: 1.05rem;
-}
-
-.ventas-page .rh-action-card strong {
-    font-size: 0.96rem;
-    font-weight: 850;
-    line-height: 1.2;
-}
-
-.ventas-page .rh-action-card span {
-    color: #64748b;
-    font-size: 0.8rem;
-    line-height: 1.32;
-}
-
-.ventas-page .rh-action-card.is-disabled {
-    opacity: 0.62;
-    cursor: not-allowed;
-}
-
-.ventas-page .rh-action-card.is-disabled:hover {
-    transform: none;
-    border-color: #e5e7eb;
-    box-shadow: none;
-}
-
-/* =========================
-   TABLAS Y FILTROS COMPACTOS
-========================= */
-
-.ventas-page .rh-filters-form {
-    background: #f8fafc;
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-    padding: 10px;
-}
-
-.ventas-page .rh-filters-form .form-label {
-    font-size: 0.76rem;
-    font-weight: 700;
-    color: #475569;
-    margin-bottom: 3px;
-}
-
 .ventas-page .form-control,
 .ventas-page .form-select {
-    font-size: 0.86rem;
-    min-height: 34px;
-    max-width: 90%;
+    min-height: 25px;
     padding: 0.38rem 0.62rem;
+    font-size: 0.86rem;
 }
 
 .ventas-page textarea.form-control {
     min-height: auto;
 }
 
-.ventas-page .rh-table {
-    margin-bottom: 0;
-    font-size: 0.84rem;
-}
-
-.ventas-page .rh-table> :not(caption)>*>* {
-    padding: 0.45rem 0.5rem;
-}
-
-.ventas-page .rh-table thead th {
-    background: #f8fafc;
-    color: #0f172a;
-    font-size: 0.72rem;
-    font-weight: 850;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
-    border-bottom: 1px solid #e5e7eb;
-    white-space: nowrap;
-}
-
-.ventas-page .rh-table tbody td {
-    vertical-align: middle;
-    border-bottom: 1px solid #edf2f7;
-}
-
-.ventas-page .rh-table .small {
-    font-size: 0.75rem;
-}
-
-.ventas-page .badge {
-    font-size: 0.72rem;
-    font-weight: 750;
-    padding: 0.28em 0.5em;
-}
-
-.ventas-page .rh-empty {
-    text-align: center;
-    padding: 24px 14px;
-    color: #64748b;
-}
-
-.ventas-page .rh-empty i {
-    font-size: 1.85rem;
-    color: #001d6c;
-    opacity: 0.52;
-    margin-bottom: 8px;
-}
-
-.ventas-page .rh-empty h4 {
-    color: #0f172a;
-    font-size: 1rem;
-    font-weight: 850;
-    margin-bottom: 4px;
-}
-
-.ventas-page .rh-empty p {
-    font-size: 0.84rem;
-    margin-bottom: 0;
-}
-
-/* =========================
-   FORMULARIOS COMPACTOS
-========================= */
-
 .ventas-page .form-label {
+    margin-bottom: 4px;
+    color: #334155;
     font-size: 0.8rem;
     font-weight: 750;
-    color: #334155;
-    margin-bottom: 4px;
 }
 
 .ventas-page .form-text {
@@ -319,6 +73,280 @@
     font-size: 0.86rem;
 }
 
+.ventas-page hr {
+    margin: 0.65rem 0;
+}
+
+
+/* =========================================================
+   02. ENCABEZADOS, CARDS Y KPIs
+========================================================= */
+
+.ventas-page .rh-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.ventas-page .rh-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 3px;
+    color: var(--ventas-azul);
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.035em;
+}
+
+.ventas-page .rh-header h1 {
+    margin: 0;
+    color: var(--ventas-texto);
+    font-size: 1.65rem;
+    font-weight: 850;
+    line-height: 1.12;
+}
+
+.ventas-page .rh-header p {
+    margin: 4px 0 0;
+    color: var(--ventas-muted);
+    font-size: 0.9rem;
+    line-height: 1.35;
+}
+
+.ventas-page .rh-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.ventas-page .rh-card {
+    margin-bottom: 14px;
+    padding: 14px;
+    background: var(--ventas-card);
+    border: 1px solid var(--ventas-borde);
+    border-radius: var(--ventas-radius);
+    box-shadow: var(--ventas-sombra);
+}
+
+.ventas-page .rh-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.ventas-page .rh-section-header h2 {
+    margin: 0;
+    color: var(--ventas-texto);
+    font-size: 1rem;
+    font-weight: 850;
+    line-height: 1.2;
+}
+
+.ventas-page .rh-section-header p {
+    margin: 2px 0 0;
+    color: var(--ventas-muted);
+    font-size: 0.84rem;
+    line-height: 1.3;
+}
+
+.ventas-page .rh-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.ventas-page .rh-kpi-card {
+    position: relative;
+    min-height: 84px;
+    padding: 12px 14px;
+    overflow: hidden;
+    background: var(--ventas-card);
+    border: 1px solid var(--ventas-borde);
+    border-radius: var(--ventas-radius);
+    box-shadow: var(--ventas-sombra);
+}
+
+.ventas-page .rh-kpi-card span {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--ventas-muted);
+    font-size: 0.76rem;
+    font-weight: 750;
+    line-height: 1.2;
+}
+
+.ventas-page .rh-kpi-card strong {
+    display: block;
+    max-width: calc(100% - 38px);
+    overflow: hidden;
+    color: var(--ventas-texto);
+    font-size: 1.42rem;
+    font-weight: 900;
+    line-height: 1.05;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ventas-page .rh-kpi-card i {
+    position: absolute;
+    right: 12px;
+    bottom: 10px;
+    color: rgba(0, 29, 108, 0.12);
+    font-size: 1.8rem;
+}
+
+
+/* =========================================================
+   03. ACCIONES, FILTROS, TABLAS Y FORMULARIOS
+========================================================= */
+
+.ventas-page .rh-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.ventas-page .rh-action-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 118px;
+    padding: 14px;
+    color: var(--ventas-texto);
+    text-decoration: none;
+    background: var(--ventas-fondo);
+    border: 1px solid var(--ventas-borde);
+    border-radius: var(--ventas-radius);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.ventas-page .rh-action-card:hover {
+    transform: translateY(-1px);
+    border-color: var(--ventas-azul);
+    box-shadow: 0 10px 22px rgba(0, 29, 108, 0.11);
+}
+
+.ventas-page .rh-action-card i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    color: #ffffff;
+    background: var(--ventas-azul);
+    border-radius: 11px;
+    font-size: 1.05rem;
+}
+
+.ventas-page .rh-action-card strong {
+    font-size: 0.96rem;
+    font-weight: 850;
+    line-height: 1.2;
+}
+
+.ventas-page .rh-action-card span {
+    color: var(--ventas-muted);
+    font-size: 0.8rem;
+    line-height: 1.32;
+}
+
+.ventas-page .rh-action-card.is-disabled {
+    opacity: 0.62;
+    cursor: not-allowed;
+}
+
+.ventas-page .rh-action-card.is-disabled:hover {
+    transform: none;
+    border-color: var(--ventas-borde);
+    box-shadow: none;
+}
+
+.ventas-page .rh-filters-form {
+    padding: 10px;
+    background: var(--ventas-fondo);
+    border: 1px solid var(--ventas-borde);
+    border-radius: 12px;
+}
+
+.ventas-page .rh-filters-form .form-label {
+    margin-bottom: 3px;
+    color: #475569;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.ventas-page .table-responsive {
+    border-radius: 10px;
+}
+
+.ventas-page .rh-table {
+    margin-bottom: 0;
+    font-size: 0.84rem;
+}
+
+.ventas-page .rh-table> :not(caption)>*>* {
+    padding: 0.45rem 0.5rem;
+}
+
+.ventas-page .rh-table thead th {
+    color: var(--ventas-texto);
+    background: var(--ventas-fondo);
+    border-bottom: 1px solid var(--ventas-borde);
+    font-size: 0.72rem;
+    font-weight: 850;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+    white-space: nowrap;
+}
+
+.ventas-page .rh-table tbody td {
+    vertical-align: middle;
+    border-bottom: 1px solid var(--ventas-borde-suave);
+}
+
+.ventas-page .rh-table .small {
+    font-size: 0.75rem;
+}
+
+.ventas-page .badge {
+    padding: 0.28em 0.5em;
+    font-size: 0.72rem;
+    font-weight: 750;
+}
+
+.ventas-page .rh-empty {
+    padding: 24px 14px;
+    color: var(--ventas-muted);
+    text-align: center;
+}
+
+.ventas-page .rh-empty i {
+    margin-bottom: 8px;
+    color: var(--ventas-azul);
+    opacity: 0.52;
+    font-size: 1.85rem;
+}
+
+.ventas-page .rh-empty h4 {
+    margin-bottom: 4px;
+    color: var(--ventas-texto);
+    font-size: 1rem;
+    font-weight: 850;
+}
+
+.ventas-page .rh-empty p {
+    margin-bottom: 0;
+    font-size: 0.84rem;
+}
+
 .ventas-page .rh-form-actions {
     display: flex;
     justify-content: flex-end;
@@ -326,13 +354,32 @@
     flex-wrap: wrap;
 }
 
-.ventas-page hr {
-    margin: 0.65rem 0;
+.ventas-page .row.g-3 {
+    --bs-gutter-x: 0.75rem;
+    --bs-gutter-y: 0.65rem;
 }
 
-/* =========================
-   CATALOGO COMERCIAL COMPACTO
-========================= */
+.ventas-page .row.g-2 {
+    --bs-gutter-x: 0.55rem;
+    --bs-gutter-y: 0.5rem;
+}
+
+.ventas-page .mt-3 {
+    margin-top: 0.75rem !important;
+}
+
+.ventas-page .mt-4 {
+    margin-top: 1rem !important;
+}
+
+.ventas-page .mb-4 {
+    margin-bottom: 1rem !important;
+}
+
+
+/* =========================================================
+   04. CATÁLOGO COMERCIAL
+========================================================= */
 
 .ventas-product-cell {
     display: flex;
@@ -344,11 +391,11 @@
 .ventas-product-thumb {
     width: 42px;
     height: 42px;
-    border-radius: 10px;
-    object-fit: cover;
-    border: 1px solid #e5e7eb;
-    background: #f8fafc;
     flex: 0 0 auto;
+    object-fit: cover;
+    background: var(--ventas-fondo);
+    border: 1px solid var(--ventas-borde);
+    border-radius: 10px;
 }
 
 .ventas-product-thumb-empty {
@@ -374,67 +421,281 @@
 .ventas-product-image-detail {
     width: 100%;
     max-height: 260px;
-    object-fit: contain;
-    border-radius: 14px;
-    border: 1px solid #e5e7eb;
-    background: #f8fafc;
     padding: 8px;
+    object-fit: contain;
+    background: var(--ventas-fondo);
+    border: 1px solid var(--ventas-borde);
+    border-radius: var(--ventas-radius);
 }
 
 .ventas-product-image-empty {
-    width: 100%;
-    min-height: 210px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    border-radius: 14px;
+    width: 100%;
+    min-height: 210px;
+    color: var(--ventas-muted);
+    background: var(--ventas-fondo);
     border: 1px dashed #cbd5e1;
-    background: #f8fafc;
-    color: #64748b;
+    border-radius: var(--ventas-radius);
 }
 
 .ventas-product-image-empty i {
-    font-size: 2.4rem;
     color: #94a3b8;
+    font-size: 2.4rem;
 }
 
-/* =========================
-   COTIZADOR COMPACTO
-========================= */
 
-.cotizador-layout {
+/* =========================================================
+   05. COTIZADOR / MESA DE TRABAJO
+========================================================= */
+
+.cotizador-page {
+    padding-right: 12px;
+    padding-left: 12px;
+}
+
+.cotizador-page .cotizador-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 370px;
+    grid-template-columns: minmax(240px, 1fr) minmax(620px, 720px) auto;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.cotizador-page .cotizador-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(140px, 1fr));
+    gap: 10px;
+    width: 100%;
+    max-width: 720px;
+    margin: 0;
+}
+
+.cotizador-page .cotizador-kpi-grid .rh-kpi-card {
+    min-width: 140px;
+    min-height: 72px;
+    padding: 9px 12px;
+    border-radius: 12px;
+}
+
+.cotizador-page .cotizador-kpi-grid .rh-kpi-card span {
+    margin-bottom: 4px;
+    font-size: 0.68rem;
+    white-space: nowrap;
+}
+
+.cotizador-page .cotizador-kpi-grid .rh-kpi-card strong {
+    max-width: none;
+    padding-right: 20px;
+    overflow: visible;
+    font-size: 1.02rem;
+    text-overflow: initial;
+    white-space: nowrap;
+}
+
+.cotizador-page .cotizador-kpi-grid .rh-kpi-card i {
+    right: 8px;
+    bottom: 8px;
+    opacity: 0.18;
+    font-size: 1.25rem;
+}
+
+.cotizador-workspace {
+    display: grid;
+    grid-template-columns: minmax(600px, 1fr) 430px 310px;
     gap: 12px;
     align-items: start;
 }
 
-.cotizador-main {
+.cotizador-cliente,
+.cotizador-costos,
+.cotizador-side {
     min-width: 0;
 }
 
+.cotizador-costos,
 .cotizador-side {
-    min-width: 0;
     position: sticky;
     top: 12px;
 }
 
+/* Tablas de trabajo */
+.cotizador-tabla-cliente {
+    min-width: 900px;
+}
+
+.cotizador-tabla-costos {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+}
+
+.cotizador-page .cotizador-tabla-cliente thead th,
+.cotizador-page .cotizador-tabla-costos thead th {
+    color: #000000 !important;
+    background: var(--ventas-azul-tabla) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.28);
+    border-bottom: 1px solid var(--ventas-azul-borde) !important;
+    font-weight: 550;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+}
+
+.cotizador-page .cotizador-tabla-cliente thead th:last-child,
+.cotizador-page .cotizador-tabla-costos thead th:last-child {
+    border-right: 0;
+}
+
+.cotizador-tabla-cliente th,
+.cotizador-tabla-cliente td,
+.cotizador-tabla-costos th,
+.cotizador-tabla-costos td {
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.cotizador-tabla-cliente .cotizador-desc-cell {
+    white-space: normal;
+}
+
+.cotizador-tabla-costos tbody tr {
+    transition: height 0.12s ease;
+}
+
+.cotizador-cant-cell {
+    width: 70px;
+}
+
+.cotizador-sat-cell {
+    width: 100px;
+}
+
+.cotizador-sat-cell .cotizador-inline-input {
+    width: 88px;
+}
+
+.cotizador-inline-input {
+    min-height: 30px !important;
+    height: 30px;
+    padding: 0.2rem 0.45rem !important;
+    font-size: 0.7rem !important;
+}
+
+.cotizador-tabla-costos .cotizador-inline-input {
+    width: 82px !important;
+    min-width: 82px !important;
+}
+
+.cotizador-costos {
+    min-width: 430px;
+}
+
+.cotizador-costos .table-responsive {
+    overflow-x: hidden;
+}
+
+/* Columnas costos */
+.cotizador-tabla-costos th:nth-child(1),
+.cotizador-tabla-costos td:nth-child(1) {
+    width: 34px;
+}
+
+.cotizador-tabla-costos th:nth-child(2),
+.cotizador-tabla-costos td:nth-child(2),
+.cotizador-tabla-costos th:nth-child(3),
+.cotizador-tabla-costos td:nth-child(3) {
+    width: 105px;
+}
+
+.cotizador-tabla-costos th:nth-child(4),
+.cotizador-tabla-costos td:nth-child(4) {
+    width: 90px;
+}
+
+.cotizador-tabla-costos th:nth-child(5),
+.cotizador-tabla-costos td:nth-child(5) {
+    width: 42px;
+}
+
+/* Descripción e imagen */
+.cotizador-desc-cell {
+    min-width: 240px;
+    max-width: 270px;
+}
+
+.cotizador-desc-cell strong {
+    display: block;
+    margin-bottom: 4px;
+    line-height: 1.22;
+}
+
+.cotizador-desc-cell .small {
+    line-height: 1.25;
+}
+
+.cotizador-img-cell {
+    width: 96px;
+    min-width: 96px;
+    text-align: center;
+}
+
+.cotizador-partida-img {
+    width: 84px;
+    height: 74px;
+    object-fit: cover;
+    background: var(--ventas-fondo);
+    border: 1px solid var(--ventas-borde);
+    border-radius: 12px;
+}
+
+.cotizador-partida-img-empty {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #94a3b8;
+    font-size: 1.25rem;
+}
+
+/* Botones de tablas */
+.cotizador-tabla-cliente .btn,
+.cotizador-tabla-costos .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 32px;
+}
+
+.cotizador-tabla-cliente .btn-outline-danger {
+    padding: 0.28rem 0.5rem;
+    font-size: 0.78rem;
+}
+
+.cotizador-tabla-costos .btn {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    padding: 0;
+}
+
+/* Catálogo lateral dentro del cotizador */
 .cotizador-product-list {
     display: flex;
     flex-direction: column;
     gap: 8px;
     max-height: calc(100vh - 250px);
-    overflow-y: auto;
     padding-right: 3px;
+    overflow-y: auto;
 }
 
 .cotizador-product-card {
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-    background: #f8fafc;
     padding: 9px;
+    background: var(--ventas-fondo);
+    border: 1px solid var(--ventas-borde);
+    border-radius: 12px;
 }
 
 .cotizador-product-info {
@@ -464,47 +725,210 @@
     font-size: 0.8rem;
 }
 
-/* =========================
-   UTILIDADES DE ESPACIO
-========================= */
-
-.ventas-page .table-responsive {
-    border-radius: 10px;
+.cotizador-side .ventas-product-thumb {
+    width: 58px;
+    height: 58px;
+    flex: 0 0 58px;
 }
 
-.ventas-page .row.g-3 {
-    --bs-gutter-x: 0.75rem;
-    --bs-gutter-y: 0.65rem;
+/* Resúmenes tipo Excel */
+.cotizador-resumen {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    width: 100%;
+    margin-top: 12px;
 }
 
-.ventas-page .row.g-2 {
-    --bs-gutter-x: 0.55rem;
-    --bs-gutter-y: 0.5rem;
+.cotizador-resumen-row {
+    display: grid;
+    grid-template-columns: 120px 140px;
+    align-items: center;
+    min-height: 34px;
+    border-bottom: 1px solid #dbe4ef;
+    font-size: 0.86rem;
 }
 
-.ventas-page .mt-3 {
-    margin-top: 0.75rem !important;
+.cotizador-resumen-row span,
+.cotizador-resumen-row strong {
+    padding: 6px 10px;
+    color: var(--ventas-texto);
+    font-weight: 900;
+    text-align: right;
 }
 
-.ventas-page .mt-4 {
-    margin-top: 1rem !important;
+.cotizador-resumen-row span {
+    background: var(--ventas-fondo);
+    text-transform: uppercase;
 }
 
-.ventas-page .mb-4 {
-    margin-bottom: 1rem !important;
+.cotizador-resumen-row strong {
+    background: #ffffff;
 }
 
-/* =========================
-   RESPONSIVE
-========================= */
+.cotizador-resumen-total span,
+.cotizador-resumen-total strong {
+    border-top: 2px solid var(--ventas-texto);
+    font-size: 0.92rem;
+}
 
-@media (max-width: 1400px) {
-    .ventas-page .rh-actions-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+.cotizador-resumen-costos .cotizador-resumen-row {
+    grid-template-columns: 115px 1fr;
+    width: 100%;
+}
+
+.cotizador-resumen-ganancia {
+    width: 100%;
+    margin-top: 10px;
+}
+
+.cotizador-resumen-ganancia span,
+.cotizador-resumen-ganancia strong {
+    color: #000000;
+    background: #fff200;
+    border-top: 2px solid #000000;
+    border-bottom: 2px solid #000000;
+}
+
+
+/* =========================================================
+   06. MODALES
+========================================================= */
+
+.modal-content {
+    border: 0;
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+.modal-header {
+    padding: 14px 16px;
+    background: var(--ventas-fondo);
+    border-bottom: 1px solid var(--ventas-borde);
+}
+
+.modal-title {
+    color: var(--ventas-texto);
+    font-size: 1rem;
+    font-weight: 850;
+}
+
+.modal-body {
+    padding: 16px;
+}
+
+.modal-footer {
+    padding: 12px 16px;
+    background: var(--ventas-fondo);
+    border-top: 1px solid var(--ventas-borde);
+}
+
+/* Vista de imagen */
+.cotizador-img-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    cursor: zoom-in;
+}
+
+.cotizador-img-btn img {
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.cotizador-img-btn:hover img {
+    transform: scale(1.04);
+    border-color: var(--ventas-azul);
+    box-shadow: 0 8px 18px rgba(0, 29, 108, 0.18);
+}
+
+.cotizador-image-modal {
+    border: 0;
+    border-radius: 18px;
+    overflow: hidden;
+}
+
+.cotizador-image-modal .modal-header {
+    padding: 14px 18px;
+}
+
+.cotizador-image-modal .modal-title {
+    font-size: 1.05rem;
+}
+
+.cotizador-image-modal .modal-body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 520px;
+    padding: 18px;
+    background: #f1f5f9;
+}
+
+.cotizador-image-modal-img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 72vh;
+    object-fit: contain;
+    background: #ffffff;
+    border: 1px solid var(--ventas-borde);
+    border-radius: var(--ventas-radius);
+}
+
+/* =========================================================
+   07. RESPONSIVE GENERAL / COTIZADOR
+========================================================= */
+
+@media (max-width: 1550px) {
+    .cotizador-workspace {
+        grid-template-columns: minmax(560px, 1fr) 430px 300px;
     }
 
-    .cotizador-layout {
-        grid-template-columns: minmax(0, 1fr) 340px;
+    .cotizador-desc-cell {
+        width: 300px;
+        max-width: 300px;
+    }
+}
+
+@media (max-width: 1500px) {
+    .cotizador-page .cotizador-header {
+        grid-template-columns: 1fr;
+    }
+
+    .cotizador-page .cotizador-kpi-grid {
+        grid-template-columns: repeat(4, minmax(130px, 1fr));
+        max-width: none;
+    }
+
+    .cotizador-page .rh-header-actions {
+        justify-content: flex-end;
+    }
+}
+
+@media (max-width: 1300px) {
+    .cotizador-workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .cotizador-costos,
+    .cotizador-side {
+        position: static;
+        min-width: 0;
+    }
+
+    .cotizador-tabla-cliente,
+    .cotizador-tabla-costos {
+        min-width: 100%;
+    }
+
+    .cotizador-desc-cell {
+        width: auto;
+        max-width: none;
     }
 }
 
@@ -515,14 +939,6 @@
 
     .ventas-page .rh-actions-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .cotizador-layout {
-        grid-template-columns: 1fr;
-    }
-
-    .cotizador-side {
-        position: static;
     }
 
     .cotizador-product-list {
@@ -545,7 +961,8 @@
     }
 
     .ventas-page .rh-kpi-grid,
-    .ventas-page .rh-actions-grid {
+    .ventas-page .rh-actions-grid,
+    .cotizador-page .cotizador-kpi-grid {
         grid-template-columns: 1fr;
     }
 
@@ -561,270 +978,7 @@
     .ventas-page .rh-table> :not(caption)>*>* {
         padding: 0.38rem 0.42rem;
     }
-}
 
-/* =========================
-   MODAL COTIZADOR
-========================= */
-
-.ventas-page .modal-content {
-    border: 0;
-    border-radius: 16px;
-    overflow: hidden;
-}
-
-.ventas-page .modal-header {
-    padding: 14px 16px;
-    border-bottom: 1px solid #e5e7eb;
-    background: #f8fafc;
-}
-
-.ventas-page .modal-title {
-    font-size: 1rem;
-    font-weight: 850;
-    color: #0f172a;
-}
-
-.ventas-page .modal-body {
-    padding: 16px;
-}
-
-.ventas-page .modal-footer {
-    padding: 12px 16px;
-    border-top: 1px solid #e5e7eb;
-    background: #f8fafc;
-}
-
-/* =========================
-   COTIZADOR - AJUSTE FINAL DE LAYOUT
-========================= */
-
-.cotizador-page {
-    padding-left: 12px;
-    padding-right: 12px;
-}
-
-/* Header en 3 zonas: datos, KPIs y botones */
-.cotizador-page .cotizador-header {
-    display: grid;
-    grid-template-columns: minmax(260px, 1fr) minmax(360px, 520px) auto;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 14px;
-}
-
-/* KPIs compactos dentro del header */
-.cotizador-page .cotizador-kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(72px, 1fr));
-    gap: 8px;
-    margin: 0;
-}
-
-.cotizador-page .cotizador-kpi-grid .rh-kpi-card {
-    min-height: 70px;
-    padding: 9px 10px;
-    border-radius: 12px;
-}
-
-.cotizador-page .cotizador-kpi-grid .rh-kpi-card span {
-    font-size: 0.68rem;
-    margin-bottom: 4px;
-}
-
-.cotizador-page .cotizador-kpi-grid .rh-kpi-card strong {
-    font-size: 1.05rem;
-    max-width: calc(100% - 24px);
-}
-
-.cotizador-page .cotizador-kpi-grid .rh-kpi-card i {
-    right: 8px;
-    bottom: 8px;
-    font-size: 1.35rem;
-}
-
-/* Mantener catálogo lateral cómodo, dar prioridad al área principal */
-.cotizador-layout {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    gap: 12px;
-}
-
-/* Tabla más aprovechada */
-.cotizador-page .rh-table {
-    table-layout: auto;
-}
-
-.cotizador-page .rh-table thead th {
-    padding: 0.56rem 0.48rem;
-}
-
-.cotizador-page .rh-table tbody td {
-    padding: 0.52rem 0.48rem;
-}
-
-/* Descripción con más ancho útil */
-.cotizador-desc-cell {
-    min-width: 360px;
-    max-width: 520px;
-}
-
-.cotizador-desc-cell strong {
-    display: block;
-    line-height: 1.25;
-    margin-bottom: 3px;
-}
-
-.cotizador-desc-cell .small {
-    line-height: 1.25;
-}
-
-/* Nueva columna de imagen de partida */
-.cotizador-img-cell {
-    width: 96px;
-    min-width: 96px;
-    text-align: center;
-}
-
-.cotizador-partida-img {
-    width: 86px;
-    height: 74px;
-    border-radius: 12px;
-    object-fit: cover;
-    border: 1px solid #e5e7eb;
-    background: #f8fafc;
-}
-
-.cotizador-partida-img-empty {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: #94a3b8;
-    font-size: 1.25rem;
-}
-
-/* Acciones más compactas */
-.cotizador-page .rh-table td.text-end {
-    white-space: nowrap;
-}
-
-.cotizador-page .rh-table td.text-end .btn {
-    padding: 0.28rem 0.55rem;
-    font-size: 0.78rem;
-}
-
-/* Catálogo lateral: conservar tamaño actual */
-.cotizador-side .ventas-product-thumb {
-    width: 58px;
-    height: 58px;
-    flex: 0 0 58px;
-}
-
-/* Responsive */
-@media (max-width: 1400px) {
-    .cotizador-page .cotizador-header {
-        grid-template-columns: 1fr;
-        align-items: stretch;
-    }
-
-    .cotizador-page .rh-header-actions {
-        justify-content: flex-end;
-    }
-
-    .cotizador-page .cotizador-kpi-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 1200px) {
-    .cotizador-layout {
-        grid-template-columns: 1fr;
-    }
-
-    .cotizador-img-cell {
-        width: 84px;
-        min-width: 84px;
-    }
-
-    .cotizador-partida-img {
-        width: 76px;
-        height: 66px;
-    }
-}
-
-@media (max-width: 768px) {
-    .cotizador-page .cotizador-kpi-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .cotizador-desc-cell {
-        min-width: 260px;
-    }
-}
-
-/* =========================
-   MODAL VISTA PRODUCTO
-========================= */
-
-.cotizador-img-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    cursor: zoom-in;
-}
-
-.cotizador-img-btn img {
-    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
-}
-
-.cotizador-img-btn:hover img {
-    transform: scale(1.04);
-    border-color: #001d6c;
-    box-shadow: 0 8px 18px rgba(0, 29, 108, 0.18);
-}
-
-.cotizador-image-modal {
-    border: 0;
-    border-radius: 18px;
-    overflow: hidden;
-}
-
-.cotizador-image-modal .modal-header {
-    padding: 14px 18px;
-    background: #f8fafc;
-    border-bottom: 1px solid #e5e7eb;
-}
-
-.cotizador-image-modal .modal-title {
-    font-size: 1.05rem;
-    font-weight: 850;
-    color: #0f172a;
-}
-
-.cotizador-image-modal .modal-body {
-    min-height: 520px;
-    padding: 18px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #f1f5f9;
-}
-
-.cotizador-image-modal-img {
-    display: block;
-    width: auto;
-    height: auto;
-    max-width: 100%;
-    max-height: 72vh;
-    object-fit: contain;
-    border-radius: 14px;
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
-}
-
-@media (max-width: 768px) {
     .cotizador-image-modal .modal-body {
         min-height: 340px;
         padding: 12px;
@@ -833,350 +987,4 @@
     .cotizador-image-modal-img {
         max-height: 68vh;
     }
-}
-
-/* =========================
-   COTIZADOR EN 3 DIVS
-========================= */
-
-.cotizador-workspace {
-    display: grid;
-    grid-template-columns: minmax(720px, 1fr) 330px 340px;
-    gap: 12px;
-    align-items: start;
-}
-
-.cotizador-cliente,
-.cotizador-costos,
-.cotizador-side {
-    min-width: 0;
-}
-
-.cotizador-costos,
-.cotizador-side {
-    position: sticky;
-    top: 12px;
-}
-
-.cotizador-tabla-cliente {
-    min-width: 980px;
-}
-
-.cotizador-tabla-costos {
-    min-width: 300px;
-}
-
-.cotizador-cant-cell {
-    width: 90px;
-}
-
-.cotizador-sat-cell {
-    width: 120px;
-}
-
-.cotizador-inline-input {
-    min-height: 30px !important;
-    height: 30px;
-    padding: 0.2rem 0.45rem !important;
-    font-size: 0.8rem !important;
-}
-
-.cotizador-tabla-costos .cotizador-inline-input {
-    width: 86px;
-}
-
-.cotizador-tabla-costos td,
-.cotizador-tabla-costos th {
-    white-space: nowrap;
-}
-
-.cotizador-desc-cell {
-    min-width: 360px;
-    max-width: 520px;
-}
-
-.cotizador-img-cell {
-    width: 105px;
-    min-width: 105px;
-    text-align: center;
-}
-
-.cotizador-partida-img {
-    width: 92px;
-    height: 78px;
-    border-radius: 12px;
-    object-fit: cover;
-    border: 1px solid #e5e7eb;
-    background: #f8fafc;
-}
-
-.cotizador-partida-img-empty {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: #94a3b8;
-    font-size: 1.25rem;
-}
-
-@media (max-width: 1500px) {
-    .cotizador-workspace {
-        grid-template-columns: minmax(680px, 1fr) 300px 320px;
-    }
-}
-
-@media (max-width: 1300px) {
-    .cotizador-workspace {
-        grid-template-columns: 1fr;
-    }
-
-    .cotizador-costos,
-    .cotizador-side {
-        position: static;
-    }
-
-    .cotizador-tabla-cliente,
-    .cotizador-tabla-costos {
-        min-width: 100%;
-    }
-}
-
-/* =========================
-   AJUSTE COTIZADOR 3 COLUMNAS
-========================= */
-
-.cotizador-workspace {
-    grid-template-columns: minmax(640px, 1fr) 420px 330px;
-    gap: 12px;
-}
-
-/* Descripción más angosta */
-.cotizador-desc-cell {
-    min-width: 250px !important;
-    max-width: 360px !important;
-    width: 360px;
-}
-
-.cotizador-desc-cell strong {
-    display: block;
-    line-height: 1.22;
-    margin-bottom: 4px;
-}
-
-.cotizador-desc-cell .small {
-    line-height: 1.25;
-}
-
-/* Dar más espacio a costos internos */
-.cotizador-costos {
-    min-width: 420px;
-}
-
-.cotizador-tabla-costos {
-    min-width: 400px;
-}
-
-.cotizador-tabla-costos th,
-.cotizador-tabla-costos td {
-    vertical-align: middle;
-}
-
-.cotizador-tabla-costos .cotizador-inline-input {
-    width: 96px;
-}
-
-/* La fila de costos se centra verticalmente cuando crece */
-.cotizador-tabla-costos tbody tr {
-    transition: height 0.12s ease;
-}
-
-.cotizador-tabla-costos tbody td {
-    vertical-align: middle;
-}
-
-/* Tabla cliente: compactar columnas para liberar ancho */
-.cotizador-tabla-cliente {
-    min-width: 900px;
-}
-
-.cotizador-cant-cell {
-    width: 72px;
-}
-
-.cotizador-cant-cell .cotizador-inline-input {
-    width: 54px;
-}
-
-.cotizador-sat-cell {
-    width: 100px;
-}
-
-.cotizador-sat-cell .cotizador-inline-input {
-    width: 88px;
-}
-
-/* Imagen conserva tamaño visible */
-.cotizador-img-cell {
-    width: 96px;
-    min-width: 96px;
-}
-
-.cotizador-partida-img {
-    width: 84px;
-    height: 74px;
-}
-
-/* Mejor acomodo de columnas numéricas */
-.cotizador-tabla-cliente th,
-.cotizador-tabla-cliente td {
-    white-space: nowrap;
-}
-
-.cotizador-tabla-cliente .cotizador-desc-cell {
-    white-space: normal;
-}
-
-/* Botón eliminar más compacto */
-.cotizador-tabla-cliente .btn-outline-danger {
-    padding: 0.28rem 0.5rem;
-    font-size: 0.78rem;
-}
-
-/* Responsive */
-@media (max-width: 1550px) {
-    .cotizador-workspace {
-        grid-template-columns: minmax(600px, 1fr) 390px 315px;
-    }
-
-    .cotizador-costos {
-        min-width: 390px;
-    }
-
-    .cotizador-tabla-costos {
-        min-width: 370px;
-    }
-
-    .cotizador-desc-cell {
-        max-width: 320px !important;
-        width: 320px;
-    }
-}
-
-@media (max-width: 1300px) {
-    .cotizador-workspace {
-        grid-template-columns: 1fr;
-    }
-
-    .cotizador-costos,
-    .cotizador-side {
-        position: static;
-        min-width: 0;
-    }
-
-    .cotizador-tabla-cliente,
-    .cotizador-tabla-costos {
-        min-width: 100%;
-    }
-
-    .cotizador-desc-cell {
-        max-width: none !important;
-        width: auto;
-    }
-}
-
-/* =========================
-   ENCABEZADOS TIPO EXCEL
-========================= */
-
-.cotizador-page .cotizador-tabla-cliente thead th,
-.cotizador-page .cotizador-tabla-costos thead th {
-    background: #c7d9f1 !important;
-    color: #000000 !important;
-    border-bottom: 1px solid #1f7fa1 !important;
-    font-weight: 550;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
-}
-
-/* Para que no se vea separado el encabezado */
-.cotizador-page .cotizador-tabla-cliente thead,
-.cotizador-page .cotizador-tabla-costos thead {
-    background: #2596be;
-}
-
-/* Bordes suaves entre columnas del encabezado */
-.cotizador-page .cotizador-tabla-cliente thead th,
-.cotizador-page .cotizador-tabla-costos thead th {
-    border-right: 1px solid rgba(255, 255, 255, 0.28);
-}
-
-.cotizador-page .cotizador-tabla-cliente thead th:last-child,
-.cotizador-page .cotizador-tabla-costos thead th:last-child {
-    border-right: none;
-}
-
-/* =========================
-   AJUSTE ANCHO COSTOS INTERNOS
-========================= */
-
-/* Da más espacio al div de costos internos */
-.cotizador-workspace {
-    grid-template-columns: minmax(600px, 1fr) 430px 310px !important;
-    gap: 12px;
-}
-
-/* Costos internos con ancho suficiente */
-.cotizador-costos {
-    min-width: 430px !important;
-}
-
-/* Evita que la tabla provoque scroll horizontal */
-.cotizador-tabla-costos {
-    width: 100% !important;
-    min-width: 0 !important;
-    table-layout: fixed;
-}
-
-/* Columnas internas mejor distribuidas */
-.cotizador-tabla-costos th:nth-child(1),
-.cotizador-tabla-costos td:nth-child(1) {
-    width: 34px;
-}
-
-.cotizador-tabla-costos th:nth-child(2),
-.cotizador-tabla-costos td:nth-child(2) {
-    width: 105px;
-}
-
-.cotizador-tabla-costos th:nth-child(3),
-.cotizador-tabla-costos td:nth-child(3) {
-    width: 105px;
-}
-
-.cotizador-tabla-costos th:nth-child(4),
-.cotizador-tabla-costos td:nth-child(4) {
-    width: 90px;
-}
-
-.cotizador-tabla-costos th:nth-child(5),
-.cotizador-tabla-costos td:nth-child(5) {
-    width: 42px;
-}
-
-/* Inputs más compactos */
-.cotizador-tabla-costos .cotizador-inline-input {
-    width: 82px !important;
-    min-width: 82px !important;
-}
-
-/* Quitar scroll horizontal del contenedor de costos */
-.cotizador-costos .table-responsive {
-    overflow-x: hidden !important;
-}
-
-/* Botón guardar pequeño */
-.cotizador-tabla-costos .btn {
-    width: 32px;
-    min-width: 32px;
-    height: 32px;
-    padding: 0;
 }

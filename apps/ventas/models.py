@@ -920,6 +920,27 @@ class Cotizacion(models.Model):
                 'ganancia_total',
                 'actualizado_en',
             ])
+            
+    @property
+    def iva_costo_total(self):
+        costo = self.costo_total or Decimal('0.00')
+        iva_porcentaje = self.iva_porcentaje or Decimal('16.00')
+
+        return costo * (iva_porcentaje / Decimal('100.00'))
+
+
+    @property
+    def total_costo_con_iva(self):
+        costo = self.costo_total or Decimal('0.00')
+
+        return costo + self.iva_costo_total
+
+
+    @property
+    def ganancia_total_con_iva(self):
+        total_cliente = self.total or Decimal('0.00')
+
+        return total_cliente - self.total_costo_con_iva
 
     def save(self, *args, **kwargs):
         if not self.consecutivo:
