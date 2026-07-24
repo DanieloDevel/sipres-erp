@@ -7,6 +7,9 @@ from django.utils import timezone
 from apps.sistema.decorators import permiso_modulo_required
 from decimal import Decimal, InvalidOperation
 
+from urllib.parse import quote
+from django.http import HttpResponseRedirect
+
 from .forms import (
     ClienteForm,
     ContactoClienteForm,
@@ -29,11 +32,32 @@ from .models import (
     ProductoCotizable,
     PrecioProductoCotizable,
     CotizacionDetalle,
+    ReglaSugerenciaServicio,
+    SugerenciaServicioIgnorada,
 )
+from django.template.loader import render_to_string
+from django.http import HttpResponse
+from weasyprint import HTML
+from decimal import Decimal, ROUND_HALF_UP
+from django.http import HttpResponse
+from django.template.loader import render_to_string
+from weasyprint import HTML
+
+import json
+
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+
+
+def redondear_moneda_pdf(valor):
+    if valor is None:
+        valor = Decimal("0.00")
+
+    return valor.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'ver')
+@permiso_modulo_required("VENTAS", "ver")
 def ventas_index(request):
     total_clientes = Cliente.objects.filter(activo=True).count()
     total_expedientes = ExpedienteServicio.objects.filter(activo=True).count()
@@ -45,130 +69,139 @@ def ventas_index(request):
             Cotizacion.EstadoCotizacion.BORRADOR,
             Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION,
             Cotizacion.EstadoCotizacion.CORRECCION_SOLICITADA,
-        ]
+        ],
     ).count()
 
     context = {
-        'total_clientes': total_clientes,
-        'total_expedientes': total_expedientes,
-        'total_cotizaciones': total_cotizaciones,
-        'cotizaciones_pendientes': cotizaciones_pendientes,
+        "total_clientes": total_clientes,
+        "total_expedientes": total_expedientes,
+        "total_cotizaciones": total_cotizaciones,
+        "cotizaciones_pendientes": cotizaciones_pendientes,
     }
 
-    return render(request, 'ventas/index.html', context)
+    return render(request, "ventas/index.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'ver')
+@permiso_modulo_required("VENTAS", "ver")
 def clientes_index(request):
-    q = request.GET.get('q', '').strip()
-    tipo = request.GET.get('tipo', '').strip()
-    estado = request.GET.get('estado', '').strip()
+    q = request.GET.get("q", "").strip()
+    tipo = request.GET.get("tipo", "").strip()
+    estado = request.GET.get("estado", "").strip()
 
-    clientes = Cliente.objects.all().order_by('nombre_comercial')
+    clientes = Cliente.objects.all().order_by("nombre_comercial")
 
     if q:
         clientes = clientes.filter(
-            Q(nombre_comercial__icontains=q) |
-            Q(telefono__icontains=q) |
-            Q(correo__icontains=q) |
-            Q(datos_fiscales__rfc__icontains=q) |
-            Q(datos_fiscales__razon_social__icontains=q)
+            Q(nombre_comercial__icontains=q)
+            | Q(telefono__icontains=q)
+            | Q(correo__icontains=q)
+            | Q(datos_fiscales__rfc__icontains=q)
+            | Q(datos_fiscales__razon_social__icontains=q)
         )
 
     if tipo:
         clientes = clientes.filter(tipo_cliente=tipo)
 
-    if estado == 'activos':
+    if estado == "activos":
         clientes = clientes.filter(activo=True)
-    elif estado == 'inactivos':
+    elif estado == "inactivos":
         clientes = clientes.filter(activo=False)
 
     context = {
-        'clientes': clientes,
-        'q': q,
-        'tipo': tipo,
-        'estado': estado,
-        'tipos_cliente': Cliente.TipoCliente.choices,
+        "clientes": clientes,
+        "q": q,
+        "tipo": tipo,
+        "estado": estado,
+        "tipos_cliente": Cliente.TipoCliente.choices,
     }
 
-    return render(request, 'ventas/clientes/index.html', context)
+    return render(request, "ventas/clientes/index.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'crear')
+@permiso_modulo_required("VENTAS", "crear")
 def cliente_create(request):
-    if request.method == 'POST':
+    if request.method == "POST":
         form = ClienteForm(request.POST)
 
         if form.is_valid():
             cliente = form.save()
-            messages.success(request, f'Cliente "{cliente.nombre_comercial}" registrado correctamente.')
-            return redirect('ventas:cliente_detail', pk=cliente.pk)
+            messages.success(
+                request,
+                f'Cliente "{cliente.nombre_comercial}" registrado correctamente.',
+            )
+            return redirect("ventas:cliente_detail", pk=cliente.pk)
     else:
-        form = ClienteForm(initial={
-            'activo': True,
-        })
+        form = ClienteForm(
+            initial={
+                "activo": True,
+            }
+        )
 
     context = {
-        'form': form,
-        'modo': 'crear',
-        'titulo': 'Nuevo cliente',
+        "form": form,
+        "modo": "crear",
+        "titulo": "Nuevo cliente",
     }
 
-    return render(request, 'ventas/clientes/form.html', context)
+    return render(request, "ventas/clientes/form.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'ver')
+@permiso_modulo_required("VENTAS", "ver")
 def cliente_detail(request, pk):
     cliente = get_object_or_404(
         Cliente.objects.prefetch_related(
-            'contactos',
-            'direcciones',
-            'expedientes',
-            'cotizaciones',
+            "contactos",
+            "direcciones",
+            "expedientes",
+            "cotizaciones",
         ),
-        pk=pk
+        pk=pk,
     )
 
     context = {
-        'cliente': cliente,
-        'contactos': cliente.contactos.all(),
-        'direcciones': cliente.direcciones.all(),
-        'expedientes': cliente.expedientes.all()[:10],
-        'cotizaciones': cliente.cotizaciones.all()[:10],
+        "cliente": cliente,
+        "contactos": cliente.contactos.all(),
+        "direcciones": cliente.direcciones.all(),
+        "expedientes": cliente.expedientes.all()[:10],
+        "cotizaciones": cliente.cotizaciones.all()[:10],
     }
 
-    return render(request, 'ventas/clientes/detail.html', context)
+    return render(request, "ventas/clientes/detail.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def cliente_update(request, pk):
     cliente = get_object_or_404(Cliente, pk=pk)
 
-    if request.method == 'POST':
+    if request.method == "POST":
         form = ClienteForm(request.POST, instance=cliente)
 
         if form.is_valid():
             cliente = form.save()
-            messages.success(request, f'Cliente "{cliente.nombre_comercial}" actualizado correctamente.')
-            return redirect('ventas:cliente_detail', pk=cliente.pk)
+            messages.success(
+                request,
+                f'Cliente "{cliente.nombre_comercial}" actualizado correctamente.',
+            )
+            return redirect("ventas:cliente_detail", pk=cliente.pk)
     else:
         form = ClienteForm(instance=cliente)
 
     context = {
-        'form': form,
-        'cliente': cliente,
-        'modo': 'editar',
-        'titulo': 'Editar cliente',
+        "form": form,
+        "cliente": cliente,
+        "modo": "editar",
+        "titulo": "Editar cliente",
     }
 
-    return render(request, 'ventas/clientes/form.html', context)
+    return render(request, "ventas/clientes/form.html", context)
+
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def cliente_fiscal_update(request, cliente_pk):
     cliente = get_object_or_404(Cliente, pk=cliente_pk)
 
@@ -177,40 +210,39 @@ def cliente_fiscal_update(request, cliente_pk):
     except ClienteFiscal.DoesNotExist:
         fiscal = None
 
-    if request.method == 'POST':
-        form = ClienteFiscalForm(
-            request.POST,
-            request.FILES,
-            instance=fiscal
-        )
+    if request.method == "POST":
+        form = ClienteFiscalForm(request.POST, request.FILES, instance=fiscal)
 
         if form.is_valid():
             datos_fiscales = form.save(commit=False)
             datos_fiscales.cliente = cliente
             datos_fiscales.save()
 
-            messages.success(request, 'Datos fiscales guardados correctamente.')
-            return redirect('ventas:cliente_detail', pk=cliente.pk)
+            messages.success(request, "Datos fiscales guardados correctamente.")
+            return redirect("ventas:cliente_detail", pk=cliente.pk)
     else:
-        form = ClienteFiscalForm(instance=fiscal, initial={
-            'activo': True,
-        })
+        form = ClienteFiscalForm(
+            instance=fiscal,
+            initial={
+                "activo": True,
+            },
+        )
 
     context = {
-        'form': form,
-        'cliente': cliente,
-        'titulo': 'Datos fiscales',
+        "form": form,
+        "cliente": cliente,
+        "titulo": "Datos fiscales",
     }
 
-    return render(request, 'ventas/clientes/fiscal_form.html', context)
+    return render(request, "ventas/clientes/fiscal_form.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def contacto_create(request, cliente_pk):
     cliente = get_object_or_404(Cliente, pk=cliente_pk)
 
-    if request.method == 'POST':
+    if request.method == "POST":
         form = ContactoClienteForm(request.POST)
 
         if form.is_valid():
@@ -218,56 +250,58 @@ def contacto_create(request, cliente_pk):
             contacto.cliente = cliente
             contacto.save()
 
-            messages.success(request, 'Contacto registrado correctamente.')
-            return redirect('ventas:cliente_detail', pk=cliente.pk)
+            messages.success(request, "Contacto registrado correctamente.")
+            return redirect("ventas:cliente_detail", pk=cliente.pk)
     else:
-        form = ContactoClienteForm(initial={
-            'activo': True,
-        })
+        form = ContactoClienteForm(
+            initial={
+                "activo": True,
+            }
+        )
 
     context = {
-        'form': form,
-        'cliente': cliente,
-        'titulo': 'Nuevo contacto',
-        'modo': 'crear',
+        "form": form,
+        "cliente": cliente,
+        "titulo": "Nuevo contacto",
+        "modo": "crear",
     }
 
-    return render(request, 'ventas/clientes/contacto_form.html', context)
+    return render(request, "ventas/clientes/contacto_form.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def contacto_update(request, pk):
     contacto = get_object_or_404(ContactoCliente, pk=pk)
     cliente = contacto.cliente
 
-    if request.method == 'POST':
+    if request.method == "POST":
         form = ContactoClienteForm(request.POST, instance=contacto)
 
         if form.is_valid():
             form.save()
-            messages.success(request, 'Contacto actualizado correctamente.')
-            return redirect('ventas:cliente_detail', pk=cliente.pk)
+            messages.success(request, "Contacto actualizado correctamente.")
+            return redirect("ventas:cliente_detail", pk=cliente.pk)
     else:
         form = ContactoClienteForm(instance=contacto)
 
     context = {
-        'form': form,
-        'cliente': cliente,
-        'contacto': contacto,
-        'titulo': 'Editar contacto',
-        'modo': 'editar',
+        "form": form,
+        "cliente": cliente,
+        "contacto": contacto,
+        "titulo": "Editar contacto",
+        "modo": "editar",
     }
 
-    return render(request, 'ventas/clientes/contacto_form.html', context)
+    return render(request, "ventas/clientes/contacto_form.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def direccion_create(request, cliente_pk):
     cliente = get_object_or_404(Cliente, pk=cliente_pk)
 
-    if request.method == 'POST':
+    if request.method == "POST":
         form = DireccionClienteForm(request.POST)
 
         if form.is_valid():
@@ -275,71 +309,78 @@ def direccion_create(request, cliente_pk):
             direccion.cliente = cliente
             direccion.save()
 
-            messages.success(request, 'Dirección registrada correctamente.')
-            return redirect('ventas:cliente_detail', pk=cliente.pk)
+            messages.success(request, "Dirección registrada correctamente.")
+            return redirect("ventas:cliente_detail", pk=cliente.pk)
     else:
-        form = DireccionClienteForm(initial={
-            'activo': True,
-        })
+        form = DireccionClienteForm(
+            initial={
+                "activo": True,
+            }
+        )
 
     context = {
-        'form': form,
-        'cliente': cliente,
-        'titulo': 'Nueva dirección',
-        'modo': 'crear',
+        "form": form,
+        "cliente": cliente,
+        "titulo": "Nueva dirección",
+        "modo": "crear",
     }
 
-    return render(request, 'ventas/clientes/direccion_form.html', context)
+    return render(request, "ventas/clientes/direccion_form.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def direccion_update(request, pk):
     direccion = get_object_or_404(DireccionCliente, pk=pk)
     cliente = direccion.cliente
 
-    if request.method == 'POST':
+    if request.method == "POST":
         form = DireccionClienteForm(request.POST, instance=direccion)
 
         if form.is_valid():
             form.save()
-            messages.success(request, 'Dirección actualizada correctamente.')
-            return redirect('ventas:cliente_detail', pk=cliente.pk)
+            messages.success(request, "Dirección actualizada correctamente.")
+            return redirect("ventas:cliente_detail", pk=cliente.pk)
     else:
         form = DireccionClienteForm(instance=direccion)
 
     context = {
-        'form': form,
-        'cliente': cliente,
-        'direccion': direccion,
-        'titulo': 'Editar dirección',
-        'modo': 'editar',
+        "form": form,
+        "cliente": cliente,
+        "direccion": direccion,
+        "titulo": "Editar dirección",
+        "modo": "editar",
     }
 
-    return render(request, 'ventas/clientes/direccion_form.html', context)
+    return render(request, "ventas/clientes/direccion_form.html", context)
+
 
 @login_required
-@permiso_modulo_required('VENTAS', 'ver')
+@permiso_modulo_required("VENTAS", "ver")
 def expedientes_index(request):
-    q = request.GET.get('q', '').strip()
-    estado = request.GET.get('estado', '').strip()
-    origen = request.GET.get('origen', '').strip()
+    q = request.GET.get("q", "").strip()
+    estado = request.GET.get("estado", "").strip()
+    origen = request.GET.get("origen", "").strip()
 
-    expedientes = ExpedienteServicio.objects.select_related(
-        'cliente',
-        'contacto',
-        'direccion_servicio',
-        'responsable_ventas',
-        'creado_por',
-    ).filter(activo=True).order_by('-creado_en', '-id')
+    expedientes = (
+        ExpedienteServicio.objects.select_related(
+            "cliente",
+            "contacto",
+            "direccion_servicio",
+            "responsable_ventas",
+            "creado_por",
+        )
+        .filter(activo=True)
+        .order_by("-creado_en", "-id")
+    )
 
     if q:
         expedientes = expedientes.filter(
-            Q(folio__icontains=q) |
-            Q(cliente__nombre_comercial__icontains=q) |
-            Q(contacto__nombre__icontains=q) |
-            Q(descripcion_solicitud__icontains=q) |
-            Q(site_survey_externo_id__icontains=q)
+            Q(folio__icontains=q)
+            | Q(cliente__nombre_comercial__icontains=q)
+            | Q(contacto__nombre__icontains=q)
+            | Q(descripcion_solicitud__icontains=q)
+            | Q(site_survey_externo_id__icontains=q)
         )
 
     if estado:
@@ -349,223 +390,242 @@ def expedientes_index(request):
         expedientes = expedientes.filter(origen_solicitud=origen)
 
     context = {
-        'expedientes': expedientes,
-        'q': q,
-        'estado': estado,
-        'origen': origen,
-        'estados_expediente': ExpedienteServicio.EstadoExpediente.choices,
-        'origenes_solicitud': ExpedienteServicio.OrigenSolicitud.choices,
+        "expedientes": expedientes,
+        "q": q,
+        "estado": estado,
+        "origen": origen,
+        "estados_expediente": ExpedienteServicio.EstadoExpediente.choices,
+        "origenes_solicitud": ExpedienteServicio.OrigenSolicitud.choices,
     }
 
-    return render(request, 'ventas/expedientes/index.html', context)
+    return render(request, "ventas/expedientes/index.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'crear')
+@permiso_modulo_required("VENTAS", "crear")
 def expediente_create(request):
-    if request.method == 'POST':
+    if request.method == "POST":
         form = ExpedienteServicioForm(request.POST, request.FILES)
 
         if form.is_valid():
             expediente = form.save(commit=False)
             expediente.creado_por = request.user
             expediente.requiere_site_survey = True
-            expediente.site_survey_estado = 'VALIDADO'
-            
+            expediente.site_survey_estado = "VALIDADO"
+
             if not expediente.responsable_ventas:
                 expediente.responsable_ventas = request.user
-                
+
             expediente.save()
 
-            messages.success(request, f'Expediente "{expediente.folio}" creado correctamente.')
-            return redirect('ventas:expediente_detail', pk=expediente.pk)
+            messages.success(
+                request, f'Expediente "{expediente.folio}" creado correctamente.'
+            )
+            return redirect("ventas:expediente_detail", pk=expediente.pk)
     else:
-        form = ExpedienteServicioForm(initial={
-            'estado': ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR,
-            'activo': True,
-            'responsable_ventas': request.user,
-        })
+        form = ExpedienteServicioForm(
+            initial={
+                "estado": ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR,
+                "activo": True,
+                "responsable_ventas": request.user,
+            }
+        )
 
     context = {
-        'form': form,
-        'titulo': 'Nuevo expediente de servicio',
-        'modo': 'crear',
+        "form": form,
+        "titulo": "Nuevo expediente de servicio",
+        "modo": "crear",
     }
 
-    return render(request, 'ventas/expedientes/form.html', context)
+    return render(request, "ventas/expedientes/form.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'ver')
+@permiso_modulo_required("VENTAS", "ver")
 def expediente_detail(request, pk):
     expediente = get_object_or_404(
         ExpedienteServicio.objects.select_related(
-            'cliente',
-            'contacto',
-            'direccion_servicio',
-            'responsable_ventas',
-            'creado_por',
-        ).prefetch_related('cotizaciones'),
-        pk=pk
+            "cliente",
+            "contacto",
+            "direccion_servicio",
+            "responsable_ventas",
+            "creado_por",
+        ).prefetch_related("cotizaciones"),
+        pk=pk,
     )
 
     context = {
-        'expediente': expediente,
-        'cotizaciones': expediente.cotizaciones.all().order_by('-creado_en', '-id'),
+        "expediente": expediente,
+        "cotizaciones": expediente.cotizaciones.all().order_by("-creado_en", "-id"),
     }
 
-    return render(request, 'ventas/expedientes/detail.html', context)
+    return render(request, "ventas/expedientes/detail.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def expediente_update(request, pk):
     expediente = get_object_or_404(ExpedienteServicio, pk=pk)
 
-    if request.method == 'POST':
+    if request.method == "POST":
         form = ExpedienteServicioForm(request.POST, request.FILES, instance=expediente)
 
         if form.is_valid():
             expediente = form.save()
-            messages.success(request, f'Expediente "{expediente.folio}" actualizado correctamente.')
-            return redirect('ventas:expediente_detail', pk=expediente.pk)
+            messages.success(
+                request, f'Expediente "{expediente.folio}" actualizado correctamente.'
+            )
+            return redirect("ventas:expediente_detail", pk=expediente.pk)
     else:
         form = ExpedienteServicioForm(instance=expediente)
 
     context = {
-        'form': form,
-        'expediente': expediente,
-        'titulo': 'Editar expediente de servicio',
-        'modo': 'editar',
+        "form": form,
+        "expediente": expediente,
+        "titulo": "Editar expediente de servicio",
+        "modo": "editar",
     }
 
-    return render(request, 'ventas/expedientes/form.html', context)
+    return render(request, "ventas/expedientes/form.html", context)
+
 
 @login_required
-@permiso_modulo_required('VENTAS', 'ver')
+@permiso_modulo_required("VENTAS", "ver")
 def catalogo_index(request):
-    q = request.GET.get('q', '').strip()
-    tipo = request.GET.get('tipo', '').strip()
-    estado = request.GET.get('estado', '').strip()
+    q = request.GET.get("q", "").strip()
+    tipo = request.GET.get("tipo", "").strip()
+    estado = request.GET.get("estado", "").strip()
 
-    productos = ProductoCotizable.objects.select_related(
-        'clave_sat',
-        'unidad_sat',
-    ).all().order_by('nombre')
+    productos = (
+        ProductoCotizable.objects.select_related(
+            "clave_sat",
+            "unidad_sat",
+        )
+        .all()
+        .order_by("nombre")
+    )
 
     if q:
         productos = productos.filter(
-            Q(codigo_interno__icontains=q) |
-            Q(nombre__icontains=q) |
-            Q(descripcion_cotizacion__icontains=q) |
-            Q(marca__icontains=q) |
-            Q(modelo__icontains=q) |
-            Q(clave_sat__clave__icontains=q) |
-            Q(clave_sat__descripcion__icontains=q) |
-            Q(unidad_sat__clave__icontains=q) |
-            Q(unidad_sat__descripcion__icontains=q)
+            Q(codigo_interno__icontains=q)
+            | Q(nombre__icontains=q)
+            | Q(descripcion_cotizacion__icontains=q)
+            | Q(marca__icontains=q)
+            | Q(modelo__icontains=q)
+            | Q(clave_sat__clave__icontains=q)
+            | Q(clave_sat__descripcion__icontains=q)
+            | Q(unidad_sat__clave__icontains=q)
+            | Q(unidad_sat__descripcion__icontains=q)
         )
 
     if tipo:
         productos = productos.filter(tipo=tipo)
 
-    if estado == 'activos':
+    if estado == "activos":
         productos = productos.filter(activo=True)
-    elif estado == 'inactivos':
+    elif estado == "inactivos":
         productos = productos.filter(activo=False)
-    elif estado == 'precio_pendiente':
+    elif estado == "precio_pendiente":
         productos = productos.filter(requiere_actualizacion_precio=True)
 
     context = {
-        'productos': productos,
-        'q': q,
-        'tipo': tipo,
-        'estado': estado,
-        'tipos_producto': ProductoCotizable.TipoConcepto.choices,
+        "productos": productos,
+        "q": q,
+        "tipo": tipo,
+        "estado": estado,
+        "tipos_producto": ProductoCotizable.TipoConcepto.choices,
     }
 
-    return render(request, 'ventas/catalogo/index.html', context)
+    return render(request, "ventas/catalogo/index.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'crear')
+@permiso_modulo_required("VENTAS", "crear")
 def producto_create(request):
-    if request.method == 'POST':
+    if request.method == "POST":
         form = ProductoCotizableForm(request.POST, request.FILES)
 
         if form.is_valid():
             producto = form.save()
-            messages.success(request, f'Producto/servicio "{producto.nombre}" registrado correctamente.')
-            return redirect('ventas:producto_detail', pk=producto.pk)
+            messages.success(
+                request,
+                f'Producto/servicio "{producto.nombre}" registrado correctamente.',
+            )
+            return redirect("ventas:producto_detail", pk=producto.pk)
     else:
-        form = ProductoCotizableForm(initial={
-            'activo': True,
-            'mostrar_imagen_cotizacion': True,
-            'margen_predeterminado': 35,
-        })
+        form = ProductoCotizableForm(
+            initial={
+                "activo": True,
+                "mostrar_imagen_cotizacion": True,
+                "margen_predeterminado": 35,
+            }
+        )
 
     context = {
-        'form': form,
-        'titulo': 'Nuevo producto o servicio',
-        'modo': 'crear',
+        "form": form,
+        "titulo": "Nuevo producto o servicio",
+        "modo": "crear",
     }
 
-    return render(request, 'ventas/catalogo/form.html', context)
+    return render(request, "ventas/catalogo/form.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'ver')
+@permiso_modulo_required("VENTAS", "ver")
 def producto_detail(request, pk):
     producto = get_object_or_404(
         ProductoCotizable.objects.select_related(
-            'clave_sat',
-            'unidad_sat',
-        ).prefetch_related('precios'),
-        pk=pk
+            "clave_sat",
+            "unidad_sat",
+        ).prefetch_related("precios"),
+        pk=pk,
     )
 
-    precios = producto.precios.all().order_by('-fecha_vigencia', '-creado_en')
+    precios = producto.precios.all().order_by("-fecha_vigencia", "-creado_en")
 
     context = {
-        'producto': producto,
-        'precios': precios,
-        'precio_vigente': producto.precio_vigente,
+        "producto": producto,
+        "precios": precios,
+        "precio_vigente": producto.precio_vigente,
     }
 
-    return render(request, 'ventas/catalogo/detail.html', context)
+    return render(request, "ventas/catalogo/detail.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def producto_update(request, pk):
     producto = get_object_or_404(ProductoCotizable, pk=pk)
 
-    if request.method == 'POST':
+    if request.method == "POST":
         form = ProductoCotizableForm(request.POST, request.FILES, instance=producto)
 
         if form.is_valid():
             producto = form.save()
-            messages.success(request, f'Producto/servicio "{producto.nombre}" actualizado correctamente.')
-            return redirect('ventas:producto_detail', pk=producto.pk)
+            messages.success(
+                request,
+                f'Producto/servicio "{producto.nombre}" actualizado correctamente.',
+            )
+            return redirect("ventas:producto_detail", pk=producto.pk)
     else:
         form = ProductoCotizableForm(instance=producto)
 
     context = {
-        'form': form,
-        'producto': producto,
-        'titulo': 'Editar producto o servicio',
-        'modo': 'editar',
+        "form": form,
+        "producto": producto,
+        "titulo": "Editar producto o servicio",
+        "modo": "editar",
     }
 
-    return render(request, 'ventas/catalogo/form.html', context)
+    return render(request, "ventas/catalogo/form.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def precio_producto_create(request, producto_pk):
     producto = get_object_or_404(ProductoCotizable, pk=producto_pk)
 
-    if request.method == 'POST':
+    if request.method == "POST":
         form = PrecioProductoCotizableForm(request.POST)
 
         if form.is_valid():
@@ -574,35 +634,36 @@ def precio_producto_create(request, producto_pk):
             precio.actualizado_por = request.user
             precio.save()
 
-            messages.success(request, 'Precio registrado correctamente.')
-            return redirect('ventas:producto_detail', pk=producto.pk)
+            messages.success(request, "Precio registrado correctamente.")
+            return redirect("ventas:producto_detail", pk=producto.pk)
     else:
-        form = PrecioProductoCotizableForm(initial={
-            'vigente': True,
-            'activo': True,
-        })
+        form = PrecioProductoCotizableForm(
+            initial={
+                "vigente": True,
+                "activo": True,
+            }
+        )
 
     context = {
-        'form': form,
-        'producto': producto,
-        'titulo': 'Nuevo precio',
-        'modo': 'crear',
+        "form": form,
+        "producto": producto,
+        "titulo": "Nuevo precio",
+        "modo": "crear",
     }
 
-    return render(request, 'ventas/catalogo/precio_form.html', context)
+    return render(request, "ventas/catalogo/precio_form.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def precio_producto_update(request, pk):
     precio = get_object_or_404(
-        PrecioProductoCotizable.objects.select_related('producto'),
-        pk=pk
+        PrecioProductoCotizable.objects.select_related("producto"), pk=pk
     )
 
     producto = precio.producto
 
-    if request.method == 'POST':
+    if request.method == "POST":
         form = PrecioProductoCotizableForm(request.POST, instance=precio)
 
         if form.is_valid():
@@ -610,20 +671,164 @@ def precio_producto_update(request, pk):
             precio.actualizado_por = request.user
             precio.save()
 
-            messages.success(request, 'Precio actualizado correctamente.')
-            return redirect('ventas:producto_detail', pk=producto.pk)
+            messages.success(request, "Precio actualizado correctamente.")
+            return redirect("ventas:producto_detail", pk=producto.pk)
     else:
         form = PrecioProductoCotizableForm(instance=precio)
 
     context = {
-        'form': form,
-        'producto': producto,
-        'precio': precio,
-        'titulo': 'Editar precio',
-        'modo': 'editar',
+        "form": form,
+        "producto": producto,
+        "precio": precio,
+        "titulo": "Editar precio",
+        "modo": "editar",
     }
 
-    return render(request, 'ventas/catalogo/precio_form.html', context)
+    return render(request, "ventas/catalogo/precio_form.html", context)
+
+
+def obtener_servicios_sugeridos(cotizacion):
+    detalles = cotizacion.detalles.select_related("producto_cotizable").filter(
+        activo=True, producto_cotizable__isnull=False
+    )
+
+    productos_en_cotizacion_ids = set(
+        detalles.values_list("producto_cotizable_id", flat=True)
+    )
+
+    servicios_ya_agregados_ids = set(
+        detalles.filter(
+            tipo__in=[
+                CotizacionDetalle.TipoConcepto.SERVICIO,
+                CotizacionDetalle.TipoConcepto.MANO_OBRA,
+            ]
+        ).values_list("producto_cotizable_id", flat=True)
+    )
+    reglas_ignoradas_ids = set(
+        cotizacion.sugerencias_ignoradas.values_list("regla_id", flat=True)
+    )
+
+    reglas = (
+        ReglaSugerenciaServicio.objects.select_related("servicio_sugerido")
+        .prefetch_related("productos_detonadores")
+        .filter(
+            activo=True,
+            servicio_sugerido__activo=True,
+            servicio_sugerido__tipo__in=[
+                ProductoCotizable.TipoConcepto.SERVICIO,
+                ProductoCotizable.TipoConcepto.MANO_OBRA,
+            ],
+        )
+        .order_by("-prioridad", "nombre")
+    )
+
+    sugerencias = []
+
+    for regla in reglas:
+        if regla.id in reglas_ignoradas_ids:
+            continue
+
+        servicio = regla.servicio_sugerido
+
+        if servicio.id in servicios_ya_agregados_ids:
+            continue
+
+        detonadores = list(regla.productos_detonadores.filter(activo=True))
+
+        if not detonadores:
+            continue
+
+        detonadores_ids = {producto.id for producto in detonadores}
+
+        coincidencias_ids = productos_en_cotizacion_ids.intersection(detonadores_ids)
+
+        minimo = regla.cantidad_minima_coincidencias or 1
+
+        if len(coincidencias_ids) >= minimo:
+            productos_detectados = [
+                producto for producto in detonadores if producto.id in coincidencias_ids
+            ]
+
+            sugerencias.append(
+                {
+                    "regla": regla,
+                    "servicio": servicio,
+                    "productos_detectados": productos_detectados,
+                    "coincidencias": len(coincidencias_ids),
+                    "total_detonadores": len(detonadores),
+                }
+            )
+
+    return sugerencias
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def cotizacion_pdf(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related(
+            "cliente",
+            "expediente",
+            "creada_por",
+            "aprobada_por",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    detalles = (
+        cotizacion.detalles.select_related("producto_cotizable")
+        .filter(activo=True)
+        .order_by("partida", "id")
+    )
+    contacto_principal = obtener_contacto_principal_cliente(cotizacion.cliente)
+
+    direccion_principal = None
+
+    if cotizacion.cliente and hasattr(cotizacion.cliente, "direcciones"):
+        direccion_principal = (
+            cotizacion.cliente.direcciones.filter(activo=True)
+            .order_by("-principal", "id")
+            .first()
+        )
+
+    context = {
+        "cotizacion": cotizacion,
+        "detalles": detalles,
+        "request": request,
+        "contacto_principal": contacto_principal,
+        "direccion_principal": direccion_principal,
+    }
+
+    html_string = render_to_string(
+        "ventas/cotizaciones/pdf/cotizacion_pdf.html", context
+    )
+
+    pdf_file = HTML(
+        string=html_string, base_url=request.build_absolute_uri("/")
+    ).write_pdf()
+
+    response = HttpResponse(pdf_file, content_type="application/pdf")
+
+    modo = request.GET.get("modo", "").strip()
+
+    if modo == "inline":
+        response["Content-Disposition"] = (
+            f'inline; filename="cotizacion_{cotizacion.folio}.pdf"'
+        )
+    else:
+        response["Content-Disposition"] = (
+            f'attachment; filename="cotizacion_{cotizacion.folio}.pdf"'
+        )
+
+    return response
+
+
+def cotizacion_puede_editar(cotizacion):
+    return cotizacion.estado in [
+        Cotizacion.EstadoCotizacion.BORRADOR,
+        Cotizacion.EstadoCotizacion.CORRECCION_SOLICITADA,
+    ]
 
 
 def limpiar_decimal_post(valor, default=None):
@@ -631,42 +836,47 @@ def limpiar_decimal_post(valor, default=None):
         return default
 
     valor = str(valor).strip()
-    valor = valor.replace('$', '')
-    valor = valor.replace(' ', '')
+    valor = valor.replace("$", "")
+    valor = valor.replace(" ", "")
 
     if not valor:
         return default
 
-    if ',' in valor and '.' in valor:
-        valor = valor.replace(',', '')
-    elif ',' in valor:
-        valor = valor.replace(',', '.')
+    if "," in valor and "." in valor:
+        valor = valor.replace(",", "")
+    elif "," in valor:
+        valor = valor.replace(",", ".")
 
     try:
         return Decimal(valor)
     except (InvalidOperation, ValueError):
         return default
-    
-@login_required
-@permiso_modulo_required('VENTAS', 'ver')
-def cotizaciones_index(request):
-    q = request.GET.get('q', '').strip()
-    estado = request.GET.get('estado', '').strip()
-    tipo = request.GET.get('tipo', '').strip()
 
-    cotizaciones = Cotizacion.objects.select_related(
-        'cliente',
-        'expediente',
-        'creada_por',
-        'aprobada_por',
-    ).filter(activo=True).order_by('-creado_en', '-id')
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def cotizaciones_index(request):
+    q = request.GET.get("q", "").strip()
+    estado = request.GET.get("estado", "").strip()
+    tipo = request.GET.get("tipo", "").strip()
+
+    cotizaciones = (
+        Cotizacion.objects.select_related(
+            "cliente",
+            "expediente",
+            "creada_por",
+            "aprobada_por",
+        )
+        .filter(activo=True)
+        .order_by("-creado_en", "-id")
+    )
 
     if q:
         cotizaciones = cotizaciones.filter(
-            Q(folio__icontains=q) |
-            Q(cliente__nombre_comercial__icontains=q) |
-            Q(expediente__folio__icontains=q) |
-            Q(asunto__icontains=q)
+            Q(folio__icontains=q)
+            | Q(cliente__nombre_comercial__icontains=q)
+            | Q(expediente__folio__icontains=q)
+            | Q(asunto__icontains=q)
         )
 
     if estado:
@@ -676,26 +886,25 @@ def cotizaciones_index(request):
         cotizaciones = cotizaciones.filter(tipo_formato=tipo)
 
     context = {
-        'cotizaciones': cotizaciones,
-        'q': q,
-        'estado': estado,
-        'tipo': tipo,
-        'estados_cotizacion': Cotizacion.EstadoCotizacion.choices,
-        'tipos_formato': Cotizacion.TipoFormato.choices,
+        "cotizaciones": cotizaciones,
+        "q": q,
+        "estado": estado,
+        "tipo": tipo,
+        "estados_cotizacion": Cotizacion.EstadoCotizacion.choices,
+        "tipos_formato": Cotizacion.TipoFormato.choices,
     }
 
-    return render(request, 'ventas/cotizaciones/index.html', context)
+    return render(request, "ventas/cotizaciones/index.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'crear')
+@permiso_modulo_required("VENTAS", "crear")
 def cotizacion_create(request, expediente_pk):
     expediente = get_object_or_404(
-        ExpedienteServicio.objects.select_related('cliente'),
-        pk=expediente_pk
+        ExpedienteServicio.objects.select_related("cliente"), pk=expediente_pk
     )
 
-    if request.method == 'POST':
+    if request.method == "POST":
         form = CotizacionForm(request.POST)
 
         if form.is_valid():
@@ -707,10 +916,12 @@ def cotizacion_create(request, expediente_pk):
             cotizacion.save()
 
             expediente.estado = ExpedienteServicio.EstadoExpediente.COTIZADO
-            expediente.save(update_fields=['estado', 'actualizado_en'])
+            expediente.save(update_fields=["estado", "actualizado_en"])
 
-            messages.success(request, f'Cotización "{cotizacion.folio}" creada correctamente.')
-            return redirect('ventas:cotizacion_detail', pk=cotizacion.pk)
+            messages.success(
+                request, f'Cotización "{cotizacion.folio}" creada correctamente.'
+            )
+            return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
     else:
         condicion_pago = Cotizacion.CondicionPago.ANTICIPO_70
         tipo_formato = Cotizacion.TipoFormato.PUBLICO_GENERAL
@@ -721,120 +932,185 @@ def cotizacion_create(request, expediente_pk):
         elif expediente.cliente.es_frecuente:
             condicion_pago = Cotizacion.CondicionPago.CONTADO
 
-        form = CotizacionForm(initial={
-            'tipo_formato': tipo_formato,
-            'condicion_pago': condicion_pago,
-            'fecha': timezone.localdate(),
-            'porcentaje_ganancia': Decimal('35.00'),
-            'vigencia_dias_habiles': 10,
-            'asunto': expediente.descripcion_solicitud[:240],
-        })
+        form = CotizacionForm(
+            initial={
+                "tipo_formato": tipo_formato,
+                "condicion_pago": condicion_pago,
+                "fecha": timezone.localdate(),
+                "porcentaje_ganancia": Decimal("35.00"),
+                "vigencia_dias_habiles": 10,
+                "asunto": expediente.descripcion_solicitud[:240],
+            }
+        )
 
     context = {
-        'form': form,
-        'expediente': expediente,
-        'titulo': 'Nueva cotización',
+        "form": form,
+        "expediente": expediente,
+        "titulo": "Nueva cotización",
     }
 
-    return render(request, 'ventas/cotizaciones/form.html', context)
+    return render(request, "ventas/cotizaciones/form.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'ver')
+@permiso_modulo_required("VENTAS", "ver")
 def cotizacion_detail(request, pk):
     cotizacion = get_object_or_404(
         Cotizacion.objects.select_related(
-            'cliente',
-            'expediente',
-            'creada_por',
-            'aprobada_por',
+            "cliente",
+            "expediente",
+            "creada_por",
+            "aprobada_por",
         ),
-        pk=pk
+        pk=pk,
     )
 
-    q = request.GET.get('q', '').strip()
-    tipo = request.GET.get('tipo', '').strip()
+    q = request.GET.get("q", "").strip()
+    tipo = request.GET.get("tipo", "").strip()
 
-    productos = ProductoCotizable.objects.select_related(
-        'clave_sat',
-        'unidad_sat',
-    ).filter(activo=True).order_by('nombre')
+    productos = (
+        ProductoCotizable.objects.select_related(
+            "clave_sat",
+            "unidad_sat",
+        )
+        .filter(activo=True)
+        .order_by("nombre")
+    )
 
     if q:
         productos = productos.filter(
-            Q(codigo_interno__icontains=q) |
-            Q(nombre__icontains=q) |
-            Q(descripcion_cotizacion__icontains=q) |
-            Q(marca__icontains=q) |
-            Q(modelo__icontains=q) |
-            Q(clave_sat__clave__icontains=q) |
-            Q(clave_sat__descripcion__icontains=q)
+            Q(codigo_interno__icontains=q)
+            | Q(nombre__icontains=q)
+            | Q(descripcion_cotizacion__icontains=q)
+            | Q(marca__icontains=q)
+            | Q(modelo__icontains=q)
+            | Q(clave_sat__clave__icontains=q)
+            | Q(clave_sat__descripcion__icontains=q)
         )
 
     if tipo:
         productos = productos.filter(tipo=tipo)
 
-    detalles = cotizacion.detalles.select_related(
-        'producto_cotizable'
-    ).filter(activo=True).order_by('partida', 'id')
+    detalles = (
+        cotizacion.detalles.select_related("producto_cotizable")
+        .filter(activo=True)
+        .order_by("partida", "id")
+    )
+    productos_agregados_ids = list(
+        detalles.filter(activo=True, producto_cotizable__isnull=False)
+        .exclude(
+            tipo__in=[
+                CotizacionDetalle.TipoConcepto.SERVICIO,
+                CotizacionDetalle.TipoConcepto.MANO_OBRA,
+            ]
+        )
+        .values_list("producto_cotizable_id", flat=True)
+    )
 
-    manual_form = CotizacionDetalleManualForm(initial={
-        'cantidad': Decimal('1.00'),
-        'unidad': 'PZA',
-        'porcentaje_ganancia': cotizacion.porcentaje_ganancia,
-        'mostrar_imagen': True,
-    })
+    manual_form = CotizacionDetalleManualForm(
+        initial={
+            "cantidad": Decimal("1.00"),
+            "unidad": "PZA",
+            "porcentaje_ganancia": cotizacion.porcentaje_ganancia,
+            "mostrar_imagen": True,
+        }
+    )
+
+    puede_editar = cotizacion_puede_editar(cotizacion)
+    servicios_sugeridos = (
+        obtener_servicios_sugeridos(cotizacion) if puede_editar else []
+    )
+    origen = request.GET.get("origen", "").strip()
 
     context = {
-        'cotizacion': cotizacion,
-        'detalles': detalles,
-        'productos': productos[:80],
-        'q': q,
-        'tipo': tipo,
-        'tipos_producto': ProductoCotizable.TipoConcepto.choices,
-        'manual_form': manual_form,
+        "cotizacion": cotizacion,
+        "detalles": detalles,
+        "productos": productos[:80],
+        "q": q,
+        "tipo": tipo,
+        "tipos_producto": ProductoCotizable.TipoConcepto.choices,
+        "manual_form": manual_form,
+        "puede_editar_cotizacion": cotizacion_puede_editar(cotizacion),
+        "puede_editar": puede_editar,
+        "servicios_sugeridos": servicios_sugeridos,
+        "productos_agregados_ids": productos_agregados_ids,
+        "origen": origen,
     }
 
-    return render(request, 'ventas/cotizaciones/detail.html', context)
+    return render(request, "ventas/cotizaciones/detail.html", context)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def cotizacion_agregar_producto(request, pk):
+
     cotizacion = get_object_or_404(Cotizacion, pk=pk)
 
-    if request.method != 'POST':
-        return redirect('ventas:cotizacion_detail', pk=cotizacion.pk)
+    if not cotizacion_puede_editar(cotizacion):
+        messages.error(
+            request,
+            "Esta cotización ya fue enviada a autorización y no puede modificarse.",
+        )
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
 
-    producto_id = request.POST.get('producto_id')
-    cantidad = request.POST.get('cantidad') or '1'
+    if request.method != "POST":
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    producto_id = request.POST.get("producto_id")
+    cantidad = request.POST.get("cantidad") or "1"
 
     producto = get_object_or_404(ProductoCotizable, pk=producto_id, activo=True)
 
     try:
         cantidad_decimal = Decimal(str(cantidad))
     except Exception:
-        cantidad_decimal = Decimal('1.00')
+        cantidad_decimal = Decimal("1.00")
 
-    if cantidad_decimal <= Decimal('0.00'):
-        cantidad_decimal = Decimal('1.00')
+    if cantidad_decimal <= Decimal("0.00"):
+        cantidad_decimal = Decimal("1.00")
 
-    ultima_partida = cotizacion.detalles.filter(activo=True).order_by('-partida').first()
+    ultima_partida = (
+        cotizacion.detalles.filter(activo=True).order_by("-partida").first()
+    )
     partida = 1
 
     if ultima_partida:
         partida = ultima_partida.partida + 1
 
+    es_servicio_catalogo = producto.tipo in [
+        ProductoCotizable.TipoConcepto.SERVICIO,
+        ProductoCotizable.TipoConcepto.MANO_OBRA,
+    ]
+
+    if not es_servicio_catalogo:
+        ya_existe = cotizacion.detalles.filter(
+            activo=True,
+            producto_cotizable=producto,
+        ).exists()
+
+        if ya_existe:
+            messages.warning(
+                request,
+                f'El producto "{producto.nombre}" ya está agregado en esta cotización. '
+                "Si necesitas cambiar la cantidad, edita la partida existente.",
+            )
+            return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
     detalle = CotizacionDetalle.objects.create(
         cotizacion=cotizacion,
         producto_cotizable=producto,
+        nombre_concepto=producto.nombre,
         partida=partida,
-        tipo=producto.tipo if producto.tipo in dict(CotizacionDetalle.TipoConcepto.choices) else CotizacionDetalle.TipoConcepto.MATERIAL,
+        tipo=(
+            producto.tipo
+            if producto.tipo in dict(CotizacionDetalle.TipoConcepto.choices)
+            else CotizacionDetalle.TipoConcepto.MATERIAL
+        ),
         cantidad=cantidad_decimal,
         descripcion=producto.descripcion_cotizacion,
         unidad=producto.unidad_cotizacion,
-        clave_sat=producto.clave_sat.clave if producto.clave_sat else '',
-        unidad_sat=producto.unidad_sat.clave if producto.unidad_sat else '',
+        clave_sat=producto.clave_sat.clave if producto.clave_sat else "",
+        unidad_sat=producto.unidad_sat.clave if producto.unidad_sat else "",
         costo_unitario=producto.costo_vigente,
         precio_unitario=producto.precio_unitario_vigente,
         porcentaje_ganancia=cotizacion.porcentaje_ganancia,
@@ -842,24 +1118,34 @@ def cotizacion_agregar_producto(request, pk):
     )
 
     messages.success(request, f'Producto "{producto.nombre}" agregado a la cotización.')
-    return redirect('ventas:cotizacion_detail', pk=cotizacion.pk)
+    return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def cotizacion_agregar_manual(request, pk):
     cotizacion = get_object_or_404(Cotizacion, pk=pk)
 
-    if request.method != 'POST':
-        return redirect('ventas:cotizacion_detail', pk=cotizacion.pk)
+    if not cotizacion_puede_editar(cotizacion):
+        messages.error(
+            request,
+            "Esta cotización ya fue enviada a autorización y no puede modificarse.",
+        )
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    if request.method != "POST":
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
 
     form = CotizacionDetalleManualForm(request.POST)
 
     if form.is_valid():
         detalle = form.save(commit=False)
         detalle.cotizacion = cotizacion
+        detalle.nombre_concepto = detalle.descripcion[:180]
 
-        ultima_partida = cotizacion.detalles.filter(activo=True).order_by('-partida').first()
+        ultima_partida = (
+            cotizacion.detalles.filter(activo=True).order_by("-partida").first()
+        )
         detalle.partida = 1
 
         if ultima_partida:
@@ -867,130 +1153,903 @@ def cotizacion_agregar_manual(request, pk):
 
         detalle.save()
 
-        messages.success(request, 'Concepto manual agregado correctamente.')
+        messages.success(request, "Concepto manual agregado correctamente.")
     else:
-        messages.error(request, 'No se pudo agregar el concepto manual. Revisa los datos capturados.')
+        messages.error(
+            request,
+            "No se pudo agregar el concepto manual. Revisa los datos capturados.",
+        )
 
-    return redirect('ventas:cotizacion_detail', pk=cotizacion.pk)
+    return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
 
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def cotizacion_detalle_delete(request, pk):
     detalle = get_object_or_404(
-        CotizacionDetalle.objects.select_related('cotizacion'),
-        pk=pk
+        CotizacionDetalle.objects.select_related("cotizacion"), pk=pk
     )
 
     cotizacion = detalle.cotizacion
+    if not cotizacion_puede_editar(cotizacion):
+        messages.error(
+            request,
+            "Esta cotización ya fue enviada a autorización y no puede modificarse.",
+        )
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
 
-    if request.method == 'POST':
+    if request.method == "POST":
         detalle.delete()
-        messages.success(request, 'Partida eliminada correctamente.')
+        messages.success(request, "Partida eliminada correctamente.")
 
-    return redirect('ventas:cotizacion_detail', pk=cotizacion.pk)
+    return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def cotizacion_detalle_update(request, pk):
     detalle = get_object_or_404(
-        CotizacionDetalle.objects.select_related('cotizacion'),
-        pk=pk
+        CotizacionDetalle.objects.select_related("cotizacion"), pk=pk
     )
 
     cotizacion = detalle.cotizacion
 
-    if request.method == 'POST':
+    if request.method == "POST":
         form = CotizacionDetalleManualForm(request.POST, instance=detalle)
 
         if form.is_valid():
             detalle = form.save()
-            messages.success(request, 'Partida actualizada correctamente.')
-            return redirect('ventas:cotizacion_detail', pk=cotizacion.pk)
+            messages.success(request, "Partida actualizada correctamente.")
+            return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
     else:
         form = CotizacionDetalleManualForm(instance=detalle)
 
     context = {
-        'form': form,
-        'cotizacion': cotizacion,
-        'detalle': detalle,
-        'titulo': 'Editar partida de cotización',
+        "form": form,
+        "cotizacion": cotizacion,
+        "detalle": detalle,
+        "titulo": "Editar partida de cotización",
     }
 
-    return render(request, 'ventas/cotizaciones/detalle_form.html', context)
+    return render(request, "ventas/cotizaciones/detalle_form.html", context)
+
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def cotizacion_detalle_inline_update(request, pk):
     detalle = get_object_or_404(
-        CotizacionDetalle.objects.select_related('cotizacion'),
-        pk=pk
+        CotizacionDetalle.objects.select_related("cotizacion"), pk=pk
     )
 
     cotizacion = detalle.cotizacion
-
-    if request.method == 'POST':
-        cantidad = limpiar_decimal_post(
-            request.POST.get('cantidad'),
-            detalle.cantidad
+    if not cotizacion_puede_editar(cotizacion):
+        messages.error(
+            request,
+            "Esta cotización ya fue enviada a autorización y no puede modificarse.",
         )
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    if request.method == "POST":
+        cantidad = limpiar_decimal_post(request.POST.get("cantidad"), detalle.cantidad)
 
         costo_unitario = limpiar_decimal_post(
-            request.POST.get('costo_unitario'),
-            detalle.costo_unitario
+            request.POST.get("costo_unitario"), detalle.costo_unitario
         )
 
         porcentaje_ganancia = limpiar_decimal_post(
-            request.POST.get('porcentaje_ganancia'),
-            detalle.porcentaje_ganancia
+            request.POST.get("porcentaje_ganancia"), detalle.porcentaje_ganancia
         )
 
-        if cantidad is None or cantidad <= Decimal('0.00'):
-            messages.error(request, 'La cantidad debe ser mayor a cero.')
-            return redirect('ventas:cotizacion_detail', pk=cotizacion.pk)
+        if cantidad is None or cantidad <= Decimal("0.00"):
+            messages.error(request, "La cantidad debe ser mayor a cero.")
+            return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
 
-        if costo_unitario is None or costo_unitario < Decimal('0.00'):
-            messages.error(request, 'El costo unitario no puede ser negativo.')
-            return redirect('ventas:cotizacion_detail', pk=cotizacion.pk)
+        if costo_unitario is None or costo_unitario < Decimal("0.00"):
+            messages.error(request, "El costo unitario no puede ser negativo.")
+            return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
 
-        if porcentaje_ganancia is None or porcentaje_ganancia < Decimal('0.00'):
-            messages.error(request, 'El porcentaje no puede ser negativo.')
-            return redirect('ventas:cotizacion_detail', pk=cotizacion.pk)
+        if porcentaje_ganancia is None or porcentaje_ganancia < Decimal("0.00"):
+            messages.error(request, "El porcentaje no puede ser negativo.")
+            return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
 
         detalle.cantidad = cantidad
         detalle.costo_unitario = costo_unitario
         detalle.porcentaje_ganancia = porcentaje_ganancia
-        detalle.clave_sat = request.POST.get('clave_sat', '').strip()
+        detalle.clave_sat = request.POST.get("clave_sat", "").strip()
+        if detalle.es_servicio:
+            nombre_concepto = request.POST.get("nombre_concepto", "").strip()
+            descripcion = request.POST.get("descripcion", "").strip()
 
-        detalle.precio_unitario = Decimal('0.00')
-        detalle.importe = Decimal('0.00')
+            if nombre_concepto:
+                detalle.nombre_concepto = nombre_concepto
+
+            if descripcion:
+                detalle.descripcion = descripcion
+
+        detalle.precio_unitario = Decimal("0.00")
+        detalle.importe = Decimal("0.00")
 
         detalle.save()
 
-        messages.success(request, 'Partida actualizada correctamente.')
+        messages.success(request, "Partida actualizada correctamente.")
 
-    return redirect('ventas:cotizacion_detail', pk=cotizacion.pk)
+    return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
 
 @login_required
-@permiso_modulo_required('VENTAS', 'ver')
+@permiso_modulo_required("VENTAS", "ver")
+def cotizacion_revision_pdf(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related(
+            "cliente",
+            "expediente",
+            "creada_por",
+            "aprobada_por",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    if cotizacion.estado not in [
+        Cotizacion.EstadoCotizacion.BORRADOR,
+        Cotizacion.EstadoCotizacion.CORRECCION_SOLICITADA,
+        Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION,
+        Cotizacion.EstadoCotizacion.APROBADA,
+    ]:
+        messages.error(
+            request,
+            "Esta cotización no está disponible para generar PDF de revisión interna.",
+        )
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    cotizacion.recalcular_totales()
+
+    detalles = (
+        cotizacion.detalles.select_related("producto_cotizable")
+        .filter(activo=True)
+        .order_by("partida", "id")
+    )
+
+    contacto_principal = obtener_contacto_principal_cliente(cotizacion.cliente)
+
+    direccion_principal = None
+
+    if cotizacion.cliente and hasattr(cotizacion.cliente, "direcciones"):
+        direccion_principal = (
+            cotizacion.cliente.direcciones.filter(activo=True)
+            .order_by("-principal", "id")
+            .first()
+        )
+
+    costo_subtotal = cotizacion.costo_total or Decimal("0.00")
+    costo_iva = redondear_moneda_pdf(
+        costo_subtotal * (cotizacion.iva_porcentaje / Decimal("100.00"))
+    )
+    costo_total_con_iva = redondear_moneda_pdf(costo_subtotal + costo_iva)
+    ganancia_con_iva = redondear_moneda_pdf(cotizacion.total - costo_total_con_iva)
+
+    context = {
+        "cotizacion": cotizacion,
+        "detalles": detalles,
+        "contacto_principal": contacto_principal,
+        "direccion_principal": direccion_principal,
+        "costo_subtotal": costo_subtotal,
+        "costo_iva": costo_iva,
+        "costo_total_con_iva": costo_total_con_iva,
+        "ganancia_con_iva": ganancia_con_iva,
+        "request": request,
+    }
+
+    html_string = render_to_string(
+        "ventas/cotizaciones/pdf/cotizacion_revision_pdf.html", context
+    )
+
+    pdf_file = HTML(
+        string=html_string, base_url=request.build_absolute_uri("/")
+    ).write_pdf()
+
+    response = HttpResponse(pdf_file, content_type="application/pdf")
+
+    modo = request.GET.get("modo", "").strip()
+
+    if modo == "inline":
+        response["Content-Disposition"] = (
+            f'inline; filename="revision_{cotizacion.folio}.pdf"'
+        )
+    else:
+        response["Content-Disposition"] = (
+            f'attachment; filename="revision_{cotizacion.folio}.pdf"'
+        )
+
+    return response
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
 def cotizacion_preview(request, pk):
     cotizacion = get_object_or_404(
         Cotizacion.objects.select_related(
-            'cliente',
-            'expediente',
-            'creada_por',
-            'aprobada_por',
+            "cliente",
+            "expediente",
+            "creada_por",
+            "aprobada_por",
         ),
-        pk=pk
+        pk=pk,
     )
 
-    detalles = cotizacion.detalles.select_related(
-        'producto_cotizable'
-    ).filter(activo=True).order_by('partida', 'id')
+    detalles = (
+        cotizacion.detalles.select_related("producto_cotizable")
+        .filter(activo=True)
+        .order_by("partida", "id")
+    )
 
     context = {
-        'cotizacion': cotizacion,
-        'detalles': detalles,
+        "cotizacion": cotizacion,
+        "detalles": detalles,
+        "origen": request.GET.get("origen", ""),
     }
 
-    return render(request, 'ventas/cotizaciones/preview.html', context)
+    return render(request, "ventas/cotizaciones/preview.html", context)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+def cotizacion_enviar_revision(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.prefetch_related("detalles"), pk=pk
+    )
+
+    if request.method != "POST":
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    if not cotizacion_puede_editar(cotizacion):
+        messages.error(
+            request,
+            "Esta cotización ya no puede enviarse a autorización desde este estado.",
+        )
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    detalles_activos = cotizacion.detalles.filter(activo=True)
+
+    if not detalles_activos.exists():
+        messages.error(
+            request, "No puedes enviar a autorización una cotización sin partidas."
+        )
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    cotizacion.recalcular_totales()
+
+    if cotizacion.total <= Decimal("0.00"):
+        messages.error(
+            request, "No puedes enviar a autorización una cotización con total en cero."
+        )
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    cotizacion.estado = Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION
+    cotizacion.save()
+
+    messages.success(
+        request,
+        f"La cotización {cotizacion.folio} fue enviada a autorización de Dirección.",
+    )
+
+    return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "autorizar")
+def cotizaciones_autorizacion_index(request):
+    q = request.GET.get("q", "").strip()
+    estado = request.GET.get("estado", "").strip()
+
+    cotizaciones = (
+        Cotizacion.objects.select_related(
+            "cliente",
+            "expediente",
+            "creada_por",
+            "aprobada_por",
+        )
+        .filter(
+            estado__in=[
+                Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION,
+                Cotizacion.EstadoCotizacion.APROBADA,
+                Cotizacion.EstadoCotizacion.CORRECCION_SOLICITADA,
+            ],
+            activo=True,
+        )
+        .order_by("-actualizado_en", "-creado_en")
+    )
+
+    if q:
+        cotizaciones = cotizaciones.filter(
+            Q(folio__icontains=q)
+            | Q(cliente__nombre_comercial__icontains=q)
+            | Q(asunto__icontains=q)
+            | Q(creada_por__first_name__icontains=q)
+            | Q(creada_por__last_name__icontains=q)
+        )
+
+    if estado:
+        cotizaciones = cotizaciones.filter(estado=estado)
+
+    context = {
+        "cotizaciones": cotizaciones,
+        "q": q,
+        "estado": estado,
+        "estados_autorizacion": [
+            (
+                Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION,
+                "En revisión Dirección",
+            ),
+            (Cotizacion.EstadoCotizacion.APROBADA, "Aprobada"),
+            (
+                Cotizacion.EstadoCotizacion.CORRECCION_SOLICITADA,
+                "Corrección solicitada",
+            ),
+        ],
+    }
+
+    return render(request, "ventas/cotizaciones/autorizacion/index.html", context)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "autorizar")
+def cotizacion_autorizacion_detail(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related(
+            "cliente",
+            "expediente",
+            "creada_por",
+            "aprobada_por",
+        ),
+        pk=pk,
+    )
+
+    detalles = (
+        cotizacion.detalles.select_related("producto_cotizable")
+        .filter(activo=True)
+        .order_by("partida", "id")
+    )
+
+    context = {
+        "cotizacion": cotizacion,
+        "detalles": detalles,
+    }
+
+    return render(request, "ventas/cotizaciones/autorizacion/detail.html", context)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "autorizar")
+def cotizacion_autorizacion_aprobar(request, pk):
+    cotizacion = get_object_or_404(Cotizacion, pk=pk)
+
+    if request.method != "POST":
+        return redirect("ventas:cotizacion_autorizacion_detail", pk=cotizacion.pk)
+
+    if cotizacion.estado != Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION:
+        messages.error(
+            request,
+            "Solo se pueden aprobar cotizaciones que estén en revisión de Dirección.",
+        )
+        return redirect("ventas:cotizacion_autorizacion_detail", pk=cotizacion.pk)
+
+    cotizacion.recalcular_totales()
+    cotizacion.estado = Cotizacion.EstadoCotizacion.APROBADA
+    cotizacion.aprobada_por = request.user
+    cotizacion.fecha_aprobacion = timezone.now()
+    cotizacion.observaciones_direccion = request.POST.get(
+        "observaciones_direccion", ""
+    ).strip()
+    cotizacion.save()
+
+    messages.success(
+        request, f"La cotización {cotizacion.folio} fue aprobada correctamente."
+    )
+
+    return redirect("ventas:cotizacion_autorizacion_detail", pk=cotizacion.pk)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "autorizar")
+def cotizacion_autorizacion_solicitar_correccion(request, pk):
+    cotizacion = get_object_or_404(Cotizacion, pk=pk)
+
+    if request.method != "POST":
+        return redirect("ventas:cotizacion_autorizacion_detail", pk=cotizacion.pk)
+
+    if cotizacion.estado != Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION:
+        messages.error(
+            request, "Solo se puede solicitar corrección de cotizaciones en revisión."
+        )
+        return redirect("ventas:cotizacion_autorizacion_detail", pk=cotizacion.pk)
+
+    observaciones = request.POST.get("observaciones_direccion", "").strip()
+
+    if not observaciones:
+        messages.error(
+            request, "Debes escribir el motivo o las observaciones de corrección."
+        )
+        return redirect("ventas:cotizacion_autorizacion_detail", pk=cotizacion.pk)
+
+    cotizacion.estado = Cotizacion.EstadoCotizacion.CORRECCION_SOLICITADA
+    cotizacion.observaciones_direccion = observaciones
+    cotizacion.aprobada_por = None
+    cotizacion.fecha_aprobacion = None
+    cotizacion.save()
+
+    messages.warning(
+        request, f"Se solicitó corrección para la cotización {cotizacion.folio}."
+    )
+
+    return redirect("ventas:cotizacion_autorizacion_detail", pk=cotizacion.pk)
+
+
+def catalogo_index_filtrado(request, tipos_permitidos, titulo, subtitulo, template):
+    q = request.GET.get("q", "").strip()
+    tipo = request.GET.get("tipo", "").strip()
+    estado = request.GET.get("estado", "").strip()
+
+    productos = (
+        ProductoCotizable.objects.select_related(
+            "clave_sat",
+            "unidad_sat",
+        )
+        .filter(tipo__in=tipos_permitidos)
+        .order_by("nombre")
+    )
+
+    if q:
+        productos = productos.filter(
+            Q(codigo_interno__icontains=q)
+            | Q(nombre__icontains=q)
+            | Q(descripcion_cotizacion__icontains=q)
+            | Q(marca__icontains=q)
+            | Q(modelo__icontains=q)
+            | Q(clave_sat__clave__icontains=q)
+            | Q(clave_sat__descripcion__icontains=q)
+            | Q(unidad_sat__clave__icontains=q)
+            | Q(unidad_sat__descripcion__icontains=q)
+        )
+
+    if tipo and tipo in tipos_permitidos:
+        productos = productos.filter(tipo=tipo)
+
+    if estado == "activos":
+        productos = productos.filter(activo=True)
+    elif estado == "inactivos":
+        productos = productos.filter(activo=False)
+    elif estado == "precio_pendiente":
+        productos = productos.filter(requiere_actualizacion_precio=True)
+
+    tipos_producto = [
+        item
+        for item in ProductoCotizable.TipoConcepto.choices
+        if item[0] in tipos_permitidos
+    ]
+
+    context = {
+        "productos": productos,
+        "q": q,
+        "tipo": tipo,
+        "estado": estado,
+        "tipos_producto": tipos_producto,
+        "titulo_catalogo": titulo,
+        "subtitulo_catalogo": subtitulo,
+    }
+
+    return render(request, template, context)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def catalogo_productos_index(request):
+    request.GET = request.GET.copy()
+    return catalogo_index_filtrado(
+        request,
+        tipos_permitidos=[
+            ProductoCotizable.TipoConcepto.PRODUCTO,
+            ProductoCotizable.TipoConcepto.MATERIAL,
+            ProductoCotizable.TipoConcepto.EQUIPO,
+            ProductoCotizable.TipoConcepto.PAQUETE,
+            ProductoCotizable.TipoConcepto.MISCELANEO,
+            ProductoCotizable.TipoConcepto.OTRO,
+        ],
+        titulo="Catálogo de productos",
+        subtitulo="Productos, materiales y equipos disponibles para cotización.",
+        template="ventas/catalogo/index.html",
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def catalogo_servicios_index(request):
+    request.GET = request.GET.copy()
+    return catalogo_index_filtrado(
+        request,
+        tipos_permitidos=[
+            ProductoCotizable.TipoConcepto.SERVICIO,
+            ProductoCotizable.TipoConcepto.MANO_OBRA,
+        ],
+        titulo="Catálogo de servicios",
+        subtitulo="Servicios y mano de obra disponibles para cotización.",
+        template="ventas/catalogo/index.html",
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+def cotizacion_ignorar_servicio_sugerido(request, pk, regla_pk):
+    cotizacion = get_object_or_404(Cotizacion, pk=pk)
+
+    if request.method != "POST":
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    if not cotizacion_puede_editar(cotizacion):
+        messages.error(request, "Esta cotización ya no permite ignorar sugerencias.")
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    regla = get_object_or_404(
+        ReglaSugerenciaServicio,
+        pk=regla_pk,
+        activo=True,
+    )
+
+    SugerenciaServicioIgnorada.objects.get_or_create(
+        cotizacion=cotizacion,
+        regla=regla,
+        defaults={
+            "ignorada_por": request.user,
+        },
+    )
+
+    messages.info(
+        request, f"Se ignoró la sugerencia: {regla.servicio_sugerido.nombre}."
+    )
+
+    return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+def cotizacion_agregar_servicio_sugerido(request, pk, regla_pk):
+    cotizacion = get_object_or_404(Cotizacion, pk=pk)
+
+    if request.method != "POST":
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    if not cotizacion_puede_editar(cotizacion):
+        messages.error(
+            request, "Esta cotización ya no permite agregar servicios sugeridos."
+        )
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    regla = get_object_or_404(
+        ReglaSugerenciaServicio.objects.select_related("servicio_sugerido"),
+        pk=regla_pk,
+        activo=True,
+    )
+
+    servicio = regla.servicio_sugerido
+
+    if not servicio.activo:
+        messages.error(
+            request, "El servicio sugerido ya no está activo en el catálogo."
+        )
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    if servicio.tipo not in [
+        ProductoCotizable.TipoConcepto.SERVICIO,
+        ProductoCotizable.TipoConcepto.MANO_OBRA,
+    ]:
+        messages.error(request, "La regla seleccionada no apunta a un servicio válido.")
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    ya_existe = cotizacion.detalles.filter(
+        activo=True,
+        producto_cotizable=servicio,
+    ).exists()
+
+    if ya_existe:
+        messages.info(request, "Este servicio ya está agregado en la cotización.")
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+    ultima_partida = (
+        cotizacion.detalles.filter(activo=True).order_by("-partida").first()
+    )
+
+    partida = 1
+
+    if ultima_partida:
+        partida = ultima_partida.partida + 1
+
+    CotizacionDetalle.objects.create(
+        cotizacion=cotizacion,
+        producto_cotizable=servicio,
+        nombre_concepto=servicio.nombre,
+        partida=partida,
+        tipo=servicio.tipo,
+        cantidad=Decimal("1.00"),
+        descripcion=servicio.descripcion_cotizacion,
+        unidad=servicio.unidad_cotizacion,
+        clave_sat=servicio.clave_sat.clave if servicio.clave_sat else "",
+        unidad_sat=servicio.unidad_sat.clave if servicio.unidad_sat else "",
+        costo_unitario=servicio.costo_vigente,
+        precio_unitario=Decimal("0.00"),
+        porcentaje_ganancia=cotizacion.porcentaje_ganancia,
+        mostrar_imagen=servicio.mostrar_imagen_cotizacion,
+    )
+
+    messages.success(request, f"Se agregó el servicio sugerido: {servicio.nombre}.")
+
+    return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+
+def obtener_contacto_principal_cliente(cliente):
+    if not cliente:
+        return None
+
+    if hasattr(cliente, "contactos"):
+        contacto = (
+            cliente.contactos.filter(activo=True)
+            .order_by("-principal", "nombre")
+            .first()
+        )
+        if contacto:
+            return contacto
+
+    return None
+
+
+def limpiar_telefono_whatsapp(telefono):
+    if not telefono:
+        return ""
+
+    telefono = str(telefono)
+
+    caracteres_validos = []
+
+    for caracter in telefono:
+        if caracter.isdigit():
+            caracteres_validos.append(caracter)
+
+    telefono_limpio = "".join(caracteres_validos)
+
+    if len(telefono_limpio) == 10:
+        telefono_limpio = "52" + telefono_limpio
+
+    return telefono_limpio
+
+
+def construir_mensaje_envio_cotizacion(cotizacion):
+    cliente = cotizacion.cliente.nombre_comercial if cotizacion.cliente else "cliente"
+
+    return (
+        f"Buen día, le compartimos la cotización {cotizacion.folio} "
+        f'correspondiente a {cotizacion.asunto or "su solicitud de servicio"}.\n\n'
+        f"Cliente: {cliente}\n"
+        f"Total: ${cotizacion.total:,.2f}\n\n"
+        f"Quedamos atentos a sus comentarios.\n\n"
+        f"Saludos."
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "enviar")
+def cotizaciones_envio_index(request):
+    q = request.GET.get("q", "").strip()
+    estado_envio = request.GET.get("estado_envio", "").strip()
+
+    cotizaciones = (
+        Cotizacion.objects.select_related(
+            "cliente",
+            "expediente",
+            "aprobada_por",
+            "enviada_por",
+        )
+        .filter(
+            estado=Cotizacion.EstadoCotizacion.APROBADA,
+            activo=True,
+        )
+        .order_by("-fecha_aprobacion", "-actualizado_en")
+    )
+
+    if q:
+        cotizaciones = cotizaciones.filter(
+            Q(folio__icontains=q)
+            | Q(cliente__nombre_comercial__icontains=q)
+            | Q(asunto__icontains=q)
+            | Q(aprobada_por__first_name__icontains=q)
+            | Q(aprobada_por__last_name__icontains=q)
+        )
+
+    if estado_envio:
+        cotizaciones = cotizaciones.filter(estado_envio=estado_envio)
+
+    context = {
+        "cotizaciones": cotizaciones,
+        "q": q,
+        "estado_envio": estado_envio,
+        "estados_envio": Cotizacion.EstadoEnvio.choices,
+    }
+
+    return render(request, "ventas/cotizaciones/envio/index.html", context)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "enviar")
+def cotizacion_envio_whatsapp(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related("cliente"),
+        pk=pk,
+        estado=Cotizacion.EstadoCotizacion.APROBADA,
+        activo=True,
+    )
+
+    contacto = obtener_contacto_principal_cliente(cotizacion.cliente)
+
+    telefono = ""
+
+    if contacto and hasattr(contacto, "telefono"):
+        telefono = contacto.telefono
+
+    telefono_limpio = limpiar_telefono_whatsapp(telefono)
+
+    mensaje = construir_mensaje_envio_cotizacion(cotizacion)
+
+    cotizacion.estado_envio = Cotizacion.EstadoEnvio.PREPARADO_WHATSAPP
+    cotizacion.medio_envio = Cotizacion.MedioEnvio.WHATSAPP
+    cotizacion.enviada_por = request.user
+    cotizacion.fecha_envio = timezone.now()
+    cotizacion.save(
+        update_fields=[
+            "estado_envio",
+            "medio_envio",
+            "enviada_por",
+            "fecha_envio",
+            "actualizado_en",
+        ]
+    )
+
+    mensaje_url = quote(mensaje)
+
+    if telefono_limpio:
+        url = (
+            f"https://web.whatsapp.com/send?phone={telefono_limpio}&text={mensaje_url}"
+        )
+    else:
+        url = f"https://web.whatsapp.com/"
+
+    return HttpResponseRedirect(url)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "enviar")
+def cotizacion_envio_correo(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related("cliente"),
+        pk=pk,
+        estado=Cotizacion.EstadoCotizacion.APROBADA,
+        activo=True,
+    )
+
+    contacto = obtener_contacto_principal_cliente(cotizacion.cliente)
+
+    correo = ""
+
+    if contacto and hasattr(contacto, "correo"):
+        correo = contacto.correo or ""
+
+    asunto = f"Cotización {cotizacion.folio}"
+    cuerpo = construir_mensaje_envio_cotizacion(cotizacion)
+
+    cotizacion.estado_envio = Cotizacion.EstadoEnvio.PREPARADO_CORREO
+    cotizacion.medio_envio = Cotizacion.MedioEnvio.CORREO
+    cotizacion.enviada_por = request.user
+    cotizacion.fecha_envio = timezone.now()
+    cotizacion.save(
+        update_fields=[
+            "estado_envio",
+            "medio_envio",
+            "enviada_por",
+            "fecha_envio",
+            "actualizado_en",
+        ]
+    )
+
+    mailto_url = f"mailto:{correo}" f"?subject={quote(asunto)}" f"&body={quote(cuerpo)}"
+
+    context = {
+        "cotizacion": cotizacion,
+        "mailto_url": mailto_url,
+    }
+
+    return render(request, "ventas/cotizaciones/envio/abrir_correo.html", context)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "enviar")
+def cotizacion_envio_marcar_impresa(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion,
+        pk=pk,
+        estado=Cotizacion.EstadoCotizacion.APROBADA,
+        activo=True,
+    )
+
+    if request.method != "POST":
+        return redirect("ventas:cotizaciones_envio")
+
+    cotizacion.estado_envio = Cotizacion.EstadoEnvio.IMPRESA
+    cotizacion.medio_envio = Cotizacion.MedioEnvio.IMPRESO
+    cotizacion.enviada_por = request.user
+    cotizacion.fecha_envio = timezone.now()
+    cotizacion.save(
+        update_fields=[
+            "estado_envio",
+            "medio_envio",
+            "enviada_por",
+            "fecha_envio",
+            "actualizado_en",
+        ]
+    )
+
+    messages.success(
+        request, f"La cotización {cotizacion.folio} fue marcada como impresa."
+    )
+
+    return redirect("ventas:cotizaciones_envio")
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+@require_POST
+def cotizacion_reordenar_detalles(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion,
+        pk=pk,
+        activo=True,
+    )
+
+    if not cotizacion_puede_editar(cotizacion):
+        return JsonResponse(
+            {
+                "ok": False,
+                "message": "La cotización está bloqueada y no se puede reordenar.",
+            },
+            status=403,
+        )
+
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+    except json.JSONDecodeError:
+        return JsonResponse({"ok": False, "message": "Datos inválidos."}, status=400)
+
+    orden = data.get("orden", [])
+
+    if not isinstance(orden, list) or not orden:
+        return JsonResponse(
+            {"ok": False, "message": "No se recibió el orden de partidas."}, status=400
+        )
+
+    detalles_validos = cotizacion.detalles.filter(
+        activo=True,
+        pk__in=orden,
+    )
+
+    detalles_map = {str(detalle.pk): detalle for detalle in detalles_validos}
+
+    if len(detalles_map) != len(orden):
+        return JsonResponse(
+            {"ok": False, "message": "El orden contiene partidas inválidas."},
+            status=400,
+        )
+
+    for index, detalle_id in enumerate(orden, start=1):
+        detalle = detalles_map.get(str(detalle_id))
+
+        if detalle:
+            detalle.partida = index
+            detalle.save(update_fields=["partida"])
+
+    return JsonResponse({"ok": True, "message": "Partidas reordenadas correctamente."})

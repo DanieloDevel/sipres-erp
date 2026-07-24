@@ -36,6 +36,16 @@ from apps.sistema.decorators import permiso_modulo_required
 from .forms import EmpresaForm
 from .models import Empresa
 
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+from apps.sistema.decorators import permiso_modulo_required
+from apps.ventas.models import Cotizacion
+
+
 
 def es_usuario_direccion(user):
     """
@@ -66,8 +76,17 @@ def autorizaciones_index(request):
         activo=True
     ).count()
 
+    cotizaciones_pendientes = Cotizacion.objects.filter(
+        estado=Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION,
+        activo=True
+    ).count()
+
+    pendientes_generales = vacaciones_pendientes + cotizaciones_pendientes
+
     return render(request, 'direccion/autorizaciones/index.html', {
         'vacaciones_pendientes': vacaciones_pendientes,
+        'cotizaciones_pendientes': cotizaciones_pendientes,
+        'pendientes_generales': pendientes_generales,
     })
 
 
@@ -1248,3 +1267,133 @@ def reportes_ejecutivos(request):
         'resumen_empresas': resumen_empresas,
         'top_incidencias': top_incidencias,
     })
+    
+@login_required
+@permiso_modulo_required('DIRECCION', 'autorizar')
+def cotizaciones_autorizacion_index(request):
+    q = request.GET.get('q', '').strip()
+    estado = request.GET.get('estado', '').strip()
+
+    cotizaciones = Cotizacion.objects.select_related(
+        'cliente',
+        'expediente',
+        'creada_por',
+        'aprobada_por',
+    ).filter(
+        estado__in=[
+            Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION,
+            Cotizacion.EstadoCotizacion.APROBADA,
+            Cotizacion.EstadoCotizacion.CORRECCION_SOLICITADA,
+        ],
+        activo=True,
+    ).order_by('-actualizado_en', '-creado_en')
+
+    if q:
+        cotizaciones = cotizaciones.filter(
+            Q(folio__icontains=q) |
+            Q(cliente__nombre_comercial__icontains=q) |
+            Q(asunto__icontains=q) |
+            Q(creada_por__first_name__icontains=q) |
+            Q(creada_por__last_name__icontains=q)
+        )
+
+    if estado:
+        cotizaciones = cotizaciones.filter(estado=estado)
+
+    context = {
+        'cotizaciones': cotizaciones,
+        'q': q,
+        'estado': estado,
+        'estados_autorizacion': [
+            (
+                Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION,
+                'En revisión Dirección'
+            ),
+            (
+                Cotizacion.EstadoCotizacion.APROBADA,
+                'Aprobada'
+            ),
+            (
+                Cotizacion.EstadoCotizacion.CORRECCION_SOLICITADA,
+                'Corrección solicitada'
+            ),
+        ],
+    }
+
+    return render(request, 'direccion/autorizaciones/cotizaciones/index.html', context)
+
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'autorizar')
+def cotizacion_autorizacion_detail(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related(
+            'cliente',
+            'expediente',
+            'creada_por',
+            'aprobada_por',
+        ),
+        pk=pk
+    )
+
+    detalles = cotizacion.detalles.select_related(
+        'producto_cotizable'
+    ).filter(activo=True).order_by('partida', 'id')
+
+    context = {
+        'cotizacion': cotizacion,
+        'detalles': detalles,
+    }
+
+    return render(request, 'direccion/autorizaciones/cotizaciones/detail.html', context)
+@login_required
+@permiso_modulo_required('DIRECCION', 'autorizar')
+def cotizacion_autorizacion_aprobar(request, pk):
+    cotizacion = get_object_or_404(Cotizacion, pk=pk)
+
+    if request.method != 'POST':
+        return redirect('direccion:autorizaciones_cotizacion_detail', pk=cotizacion.pk)
+
+    if cotizacion.estado != Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION:
+        messages.error(request, 'Solo se pueden aprobar cotizaciones que estén en revisión de Dirección.')
+        return redirect('direccion:autorizaciones_cotizacion_detail', pk=cotizacion.pk)
+
+    cotizacion.recalcular_totales()
+    cotizacion.estado = Cotizacion.EstadoCotizacion.APROBADA
+    cotizacion.aprobada_por = request.user
+    cotizacion.fecha_aprobacion = timezone.now()
+    cotizacion.observaciones_direccion = request.POST.get('observaciones_direccion', '').strip()
+    cotizacion.save()
+
+    messages.success(request, f'La cotización {cotizacion.folio} fue aprobada correctamente.')
+
+    return redirect('direccion:autorizaciones_cotizacion_detail', pk=cotizacion.pk)
+
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'autorizar')
+def cotizacion_autorizacion_solicitar_correccion(request, pk):
+    cotizacion = get_object_or_404(Cotizacion, pk=pk)
+
+    if request.method != 'POST':
+        return redirect('direccion:autorizaciones_cotizacion_detail', pk=cotizacion.pk)
+
+    if cotizacion.estado != Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION:
+        messages.error(request, 'Solo se puede solicitar corrección de cotizaciones en revisión.')
+        return redirect('direccion:autorizaciones_cotizacion_detail', pk=cotizacion.pk)
+
+    observaciones = request.POST.get('observaciones_direccion', '').strip()
+
+    if not observaciones:
+        messages.error(request, 'Debes escribir el motivo o las observaciones de corrección.')
+        return redirect('direccion:autorizaciones_cotizacion_detail', pk=cotizacion.pk)
+
+    cotizacion.estado = Cotizacion.EstadoCotizacion.CORRECCION_SOLICITADA
+    cotizacion.observaciones_direccion = observaciones
+    cotizacion.aprobada_por = None
+    cotizacion.fecha_aprobacion = None
+    cotizacion.save()
+
+    messages.warning(request, f'Se solicitó corrección para la cotización {cotizacion.folio}.')
+
+    return redirect('direccion:autorizaciones_cotizacion_detail', pk=cotizacion.pk)

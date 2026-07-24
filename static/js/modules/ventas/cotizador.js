@@ -63,4 +63,486 @@ document.addEventListener("DOMContentLoaded", function () {
             });
         }
     });
+    /* =========================
+   DRAG AND DROP COTIZADOR
+   Versión por eventos globales
+========================= */
+
+    (function () {
+        const zonaDrop = document.querySelector(".js-cotizador-drop-zone");
+
+        if (!zonaDrop) {
+            return;
+        }
+
+        let dragActivo = false;
+        let formIdActivo = null;
+        let handleActivo = null;
+        let ghost = null;
+
+        function crearGhost(handle, event) {
+            const nuevoGhost = document.createElement("div");
+            nuevoGhost.className = "cotizador-drag-ghost";
+
+            const nombreProducto = handle.dataset.productoNombre || "Agregar a cotización";
+
+            nuevoGhost.innerHTML = `
+                <i class="bi bi-grip-vertical"></i>
+                <span>${nombreProducto}</span>
+            `;
+
+            document.body.appendChild(nuevoGhost);
+
+            nuevoGhost.style.left = event.clientX + 14 + "px";
+            nuevoGhost.style.top = event.clientY + 14 + "px";
+
+            return nuevoGhost;
+        }
+
+        function moverGhost(event) {
+            if (!ghost) {
+                return;
+            }
+
+            ghost.style.left = event.clientX + 14 + "px";
+            ghost.style.top = event.clientY + 14 + "px";
+        }
+
+        function limpiarDrag() {
+            dragActivo = false;
+            formIdActivo = null;
+
+            if (handleActivo) {
+                handleActivo.classList.remove("is-dragging");
+            }
+
+            handleActivo = null;
+
+            if (zonaDrop) {
+                zonaDrop.classList.remove("is-drag-active");
+                zonaDrop.classList.remove("is-drag-over");
+                zonaDrop.classList.remove("is-drop-submitting");
+            }
+
+            if (ghost) {
+                ghost.remove();
+                ghost = null;
+            }
+
+            document.body.classList.remove("cotizador-dnd-active");
+        }
+
+        function cursorSobreZonaDrop(event) {
+            if (!zonaDrop) {
+                return false;
+            }
+
+            const rect = zonaDrop.getBoundingClientRect();
+
+            return (
+                event.clientX >= rect.left &&
+                event.clientX <= rect.right &&
+                event.clientY >= rect.top &&
+                event.clientY <= rect.bottom
+            );
+        }
+
+        function enviarFormulario(formId) {
+            const form = document.getElementById(formId);
+
+            if (!form) {
+                limpiarDrag();
+                return;
+            }
+
+            const boton = form.querySelector('button[type="submit"]');
+
+            if (boton && boton.disabled) {
+                limpiarDrag();
+                return;
+            }
+
+            zonaDrop.classList.add("is-drop-submitting");
+
+            if (form.requestSubmit) {
+                form.requestSubmit();
+            } else {
+                form.submit();
+            }
+        }
+
+        document.addEventListener("mousedown", function (event) {
+            console.log("mousedown detectado", event.target);
+
+            const handle = event.target.closest(".js-cotizador-drag-handle");
+
+            if (handle) {
+                console.log("agarradera detectada", handle.dataset.formId, handle.dataset.productoNombre);
+            }
+
+            if (!handle) {
+                return;
+            }
+
+            if (event.button !== 0) {
+                return;
+            }
+
+            const formId = handle.dataset.formId;
+
+            if (!formId) {
+                return;
+            }
+
+            const form = document.getElementById(formId);
+
+            if (!form) {
+                return;
+            }
+
+            const boton = form.querySelector('button[type="submit"]');
+
+            if (boton && boton.disabled) {
+                return;
+            }
+
+            event.preventDefault();
+
+            dragActivo = true;
+            formIdActivo = formId;
+            handleActivo = handle;
+
+            handle.classList.add("is-dragging");
+
+            if (zonaDrop) {
+                zonaDrop.classList.add("is-drag-active");
+            }
+
+            document.body.classList.add("cotizador-dnd-active");
+
+            ghost = crearGhost(handle, event);
+        });
+
+        document.addEventListener("mousemove", function (event) {
+            if (!dragActivo) {
+                return;
+            }
+
+            event.preventDefault();
+
+            moverGhost(event);
+
+            if (cursorSobreZonaDrop(event)) {
+                zonaDrop.classList.add("is-drag-over");
+            } else {
+                zonaDrop.classList.remove("is-drag-over");
+            }
+        });
+
+        document.addEventListener("mouseup", function (event) {
+            if (!dragActivo) {
+                return;
+            }
+
+            event.preventDefault();
+
+            const soltoEnZona = cursorSobreZonaDrop(event);
+            const formId = formIdActivo;
+
+            if (soltoEnZona && formId) {
+                enviarFormulario(formId);
+                return;
+            }
+
+            limpiarDrag();
+        });
+
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape" && dragActivo) {
+                limpiarDrag();
+            }
+        });
+    })();
+    /* =========================
+    REORDENAR PARTIDAS COTIZADOR
+    ========================= */
+
+    (function () {
+        const tabla = document.querySelector(".js-cotizador-sortable-table");
+
+        if (!tabla) {
+            return;
+        }
+
+        const tbody = tabla.querySelector("tbody");
+        const reorderUrl = tabla.dataset.reorderUrl;
+
+        if (!tbody || !reorderUrl) {
+            return;
+        }
+
+        let filaActiva = null;
+        let ghost = null;
+        let placeholder = null;
+        let offsetY = 0;
+        let ordenGuardandose = false;
+
+        function crearGhostFila(fila, event) {
+            const numero = fila.querySelector(".js-cotizador-partida-numero");
+            const descripcion = fila.querySelector(".cotizador-desc-cell strong");
+
+            const textoNumero = numero ? numero.textContent.trim() : "";
+            const textoDescripcion = descripcion ? descripcion.textContent.trim() : "Partida de cotización";
+
+            const nuevoGhost = document.createElement("div");
+            nuevoGhost.className = "cotizador-row-ghost";
+            nuevoGhost.innerHTML = `
+                <i class="bi bi-grip-vertical"></i>
+                <span>Partida ${textoNumero}</span>
+                <strong>${textoDescripcion}</strong>
+            `;
+
+            document.body.appendChild(nuevoGhost);
+
+            offsetY = 16;
+
+            nuevoGhost.style.left = event.clientX + 14 + "px";
+            nuevoGhost.style.top = event.clientY + 14 + "px";
+
+            return nuevoGhost;
+        }
+
+        function crearPlaceholderFila(fila) {
+            const nuevoPlaceholder = document.createElement("tr");
+            nuevoPlaceholder.className = "cotizador-row-placeholder";
+
+            const td = document.createElement("td");
+            td.colSpan = fila.children.length;
+            td.style.height = fila.getBoundingClientRect().height + "px";
+
+            nuevoPlaceholder.appendChild(td);
+
+            return nuevoPlaceholder;
+        }
+
+        function moverGhostFila(event) {
+            if (!ghost) {
+                return;
+            }
+
+            ghost.style.left = event.clientX + 14 + "px";
+            ghost.style.top = event.clientY + 14 + "px";
+        }
+
+        function obtenerFilaDespuesDeCursor(y) {
+            const filas = Array.from(
+                tbody.querySelectorAll(".js-cotizador-sortable-row:not(.is-row-dragging)")
+            );
+
+            let filaCandidata = null;
+            let distanciaCandidata = Number.NEGATIVE_INFINITY;
+
+            filas.forEach(function (fila) {
+                const rect = fila.getBoundingClientRect();
+                const offset = y - rect.top - rect.height / 2;
+
+                if (offset < 0 && offset > distanciaCandidata) {
+                    distanciaCandidata = offset;
+                    filaCandidata = fila;
+                }
+            });
+
+            return filaCandidata;
+        }
+
+        function actualizarNumerosVisuales() {
+            const filas = tbody.querySelectorAll(".js-cotizador-sortable-row");
+
+            filas.forEach(function (fila, index) {
+                const numero = fila.querySelector(".js-cotizador-partida-numero");
+
+                if (numero) {
+                    numero.textContent = index + 1;
+                }
+            });
+        }
+
+        function obtenerOrdenActual() {
+            return Array.from(
+                tbody.querySelectorAll(".js-cotizador-sortable-row")
+            ).map(function (fila) {
+                return fila.dataset.detalleId;
+            });
+        }
+
+        function limpiarReordenamiento() {
+            if (filaActiva) {
+                filaActiva.classList.remove("is-row-dragging");
+            }
+
+            if (ghost) {
+                ghost.remove();
+            }
+
+            if (placeholder) {
+                placeholder.remove();
+            }
+
+            filaActiva = null;
+            ghost = null;
+            placeholder = null;
+            offsetY = 0;
+
+            document.body.classList.remove("cotizador-row-dnd-active");
+        }
+
+        function guardarOrden() {
+            if (ordenGuardandose) {
+                return;
+            }
+
+            const orden = obtenerOrdenActual();
+
+            if (!orden.length) {
+                limpiarReordenamiento();
+                return;
+            }
+
+            ordenGuardandose = true;
+            tabla.classList.add("is-saving-order");
+
+            fetch(reorderUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": window.SIPRES_COTIZADOR_CSRF || "",
+                },
+                body: JSON.stringify({
+                    orden: orden,
+                }),
+            })
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error("No se pudo guardar el orden.");
+                    }
+
+                    return response.json();
+                })
+                .then(function (data) {
+                    if (!data.ok) {
+                        throw new Error(data.message || "No se pudo guardar el orden.");
+                    }
+
+                    window.location.reload();
+                })
+                .catch(function (error) {
+                    console.error(error);
+                    alert("No se pudo guardar el nuevo orden de partidas.");
+                    window.location.reload();
+                })
+                .finally(function () {
+                    ordenGuardandose = false;
+                    tabla.classList.remove("is-saving-order");
+                });
+        }
+
+        document.addEventListener("mousedown", function (event) {
+            const handle = event.target.closest(".js-cotizador-row-drag-handle");
+
+            if (!handle) {
+                return;
+            }
+
+            const fila = handle.closest(".js-cotizador-sortable-row");
+
+            if (!fila) {
+                return;
+            }
+
+            event.preventDefault();
+
+            filaActiva = fila;
+            ghost = crearGhostFila(fila, event);
+            placeholder = crearPlaceholderFila(fila);
+
+            fila.parentNode.insertBefore(placeholder, fila.nextSibling);
+            fila.classList.add("is-row-dragging");
+
+            document.body.classList.add("cotizador-row-dnd-active");
+        });
+
+        document.addEventListener("mousemove", function (event) {
+            if (!filaActiva || !ghost || !placeholder) {
+                return;
+            }
+
+            event.preventDefault();
+
+            moverGhostFila(event);
+
+            const filaDespues = obtenerFilaDespuesDeCursor(event.clientY);
+
+            if (filaDespues) {
+                tbody.insertBefore(placeholder, filaDespues);
+            } else {
+                tbody.appendChild(placeholder);
+            }
+        });
+
+        document.addEventListener("mouseup", function (event) {
+            if (!filaActiva || !placeholder) {
+                return;
+            }
+
+            event.preventDefault();
+
+            tbody.insertBefore(filaActiva, placeholder);
+            actualizarNumerosVisuales();
+
+            limpiarReordenamiento();
+            guardarOrden();
+        });
+
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape" && filaActiva) {
+                window.location.reload();
+            }
+        });
+        /* Botones móviles subir/bajar */
+            document.querySelectorAll(".js-cotizador-row-move").forEach(function (boton) {
+                boton.addEventListener("click", function () {
+                    if (ordenGuardandose) {
+                        return;
+                    }
+
+                    const fila = boton.closest(".js-cotizador-sortable-row");
+
+                    if (!fila) {
+                        return;
+                    }
+
+                    const direction = boton.dataset.direction;
+
+                    if (direction === "up") {
+                        const filaAnterior = fila.previousElementSibling;
+
+                        if (filaAnterior && filaAnterior.classList.contains("js-cotizador-sortable-row")) {
+                            tbody.insertBefore(fila, filaAnterior);
+                            actualizarNumerosVisuales();
+                            guardarOrden();
+                        }
+                    }
+
+                    if (direction === "down") {
+                        const filaSiguiente = fila.nextElementSibling;
+
+                        if (filaSiguiente && filaSiguiente.classList.contains("js-cotizador-sortable-row")) {
+                            tbody.insertBefore(filaSiguiente, fila);
+                            actualizarNumerosVisuales();
+                            guardarOrden();
+                        }
+                    }
+                });
+            });
+    })();
 });

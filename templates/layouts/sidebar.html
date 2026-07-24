@@ -210,15 +210,26 @@
                     <i class="bi bi-folder2-open"></i>
                     <span>Expedientes</span>
                 </a>
-                <a href="{% url 'ventas:catalogo' %}?embed=1"
+                <a href="{% url 'ventas:catalogo_productos' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
-                data-tab-id="ventas-catalogo"
-                data-tab-title="Ventas - Catálogo"
+                data-tab-id="ventas-catalogo-productos"
+                data-tab-title="Ventas - Productos"
                 data-tab-icon="bi-box-seam"
-                data-tab-url="{% url 'ventas:catalogo' %}?embed=1">
+                data-tab-url="{% url 'ventas:catalogo_productos' %}?embed=1">
                     <i class="bi bi-box-seam"></i>
-                    <span>Catálogo</span>
+                    <span>Catálogo Productos</span>
+                </a>
+
+                <a href="{% url 'ventas:catalogo_servicios' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-catalogo-servicios"
+                data-tab-title="Ventas - Servicios"
+                data-tab-icon="bi-tools"
+                data-tab-url="{% url 'ventas:catalogo_servicios' %}?embed=1">
+                    <i class="bi bi-tools"></i>
+                    <span>Catálogo Servicios</span>
                 </a>
                 <a href="{% url 'ventas:cotizaciones' %}?embed=1"
                 class="sidebar-sublink"
@@ -229,6 +240,16 @@
                 data-tab-url="{% url 'ventas:cotizaciones' %}?embed=1">
                     <i class="bi bi-receipt-cutoff"></i>
                     <span>Cotizaciones</span>
+                </a>
+                <a href="{% url 'ventas:cotizaciones_envio' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-enviar-cotizaciones"
+                data-tab-title="Ventas - Enviar cotizaciones"
+                data-tab-icon="bi-send"
+                data-tab-url="{% url 'ventas:cotizaciones_envio' %}?embed=1">
+                    <i class="bi bi-send"></i>
+                    <span>Enviar cotizaciones</span>
                 </a>
             </div>
         </div>

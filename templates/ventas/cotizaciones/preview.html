@@ -21,10 +21,29 @@
         </div>
 
         <div class="rh-header-actions">
-            <a href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1" class="btn btn-outline-secondary">
-                <i class="bi bi-pencil-square"></i>
-                Volver a editar
-            </a>
+            {% if origen == 'direccion_autorizacion' %}
+                <a href="{% url 'direccion:autorizaciones_cotizacion_detail' cotizacion.pk %}?embed=1"
+                class="btn btn-outline-secondary"
+                data-open-tab="true"
+                data-tab-id="direccion-autorizacion-cotizacion-{{ cotizacion.pk }}"
+                data-tab-title="Autorización - {{ cotizacion.folio }}"
+                data-tab-icon="bi-shield-check"
+                data-tab-url="{% url 'direccion:autorizaciones_cotizacion_detail' cotizacion.pk %}?embed=1">
+                    <i class="bi bi-arrow-left"></i>
+                    Volver a decisión
+                </a>
+            {% else %}
+                <a href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1"
+                class="btn btn-outline-secondary"
+                data-open-tab="true"
+                data-tab-id="ventas-cotizacion-{{ cotizacion.pk }}"
+                data-tab-title="Cotización - {{ cotizacion.folio }}"
+                data-tab-icon="bi-receipt"
+                data-tab-url="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1">
+                    <i class="bi bi-arrow-left"></i>
+                    Volver a editar
+                </a>
+            {% endif %}
 
             <button type="button" class="btn btn-outline-primary" onclick="window.print();">
                 <i class="bi bi-printer"></i>
@@ -48,10 +67,6 @@
                                 <img src="{% static 'img/logo/logo_bits.png' %}"
                                     alt="BITS"
                                     class="cotizacion-logo-bits">
-
-                                <img src="{% static 'img/logo/logo_sipres_negro.png' %}"
-                                    alt="SiPREs"
-                                    class="cotizacion-logo-sipres">
                             </div>
                         </div>
                     </td>

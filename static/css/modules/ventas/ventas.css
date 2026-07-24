@@ -18,6 +18,7 @@
 ========================================================= */
 
 :root {
+    --ventas-fondo-docs: #7ba7ff7d;
     --ventas-azul: #001d6c;
     --ventas-azul-tabla: #c7d9f1;
     --ventas-azul-borde: #1f7fa1;
@@ -273,7 +274,7 @@
     padding: 10px;
     background: var(--ventas-fondo);
     border: 1px solid var(--ventas-borde);
-    border-radius: 12px;
+    border-radius: 5px;
 }
 
 .ventas-page .rh-filters-form .form-label {
@@ -453,8 +454,8 @@
 ========================================================= */
 
 .cotizador-page {
-    padding-right: 12px;
-    padding-left: 12px;
+    padding-right: 5px;
+    padding-left: 5px;
 }
 
 .cotizador-page .cotizador-header {
@@ -467,18 +468,18 @@
 
 .cotizador-page .cotizador-kpi-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(140px, 1fr));
+    grid-template-columns: repeat(4, minmax(140px, 0.5fr));
     gap: 10px;
     width: 100%;
-    max-width: 720px;
+    max-width: 500px;
     margin: 0;
 }
 
 .cotizador-page .cotizador-kpi-grid .rh-kpi-card {
     min-width: 140px;
-    min-height: 72px;
+    max-height: 72px;
     padding: 9px 12px;
-    border-radius: 12px;
+    border-radius: 5px;
 }
 
 .cotizador-page .cotizador-kpi-grid .rh-kpi-card span {
@@ -648,7 +649,7 @@
     object-fit: cover;
     background: var(--ventas-fondo);
     border: 1px solid var(--ventas-borde);
-    border-radius: 12px;
+    border-radius: 5px;
 }
 
 .cotizador-partida-img-empty {
@@ -695,9 +696,14 @@
     padding: 9px;
     background: var(--ventas-fondo);
     border: 1px solid var(--ventas-borde);
-    border-radius: 12px;
+    border-radius: 5px;
 }
-
+.cotizador-botones-docs {
+    padding: 9px;
+    background: var(--ventas-fondo-docs);
+    border: 1px solid var(--ventas-borde);
+    border-radius: 5px;
+}
 .cotizador-product-info {
     display: flex;
     align-items: flex-start;
@@ -968,7 +974,7 @@
 
     .ventas-page .rh-card {
         padding: 12px;
-        border-radius: 12px;
+        border-radius: 5px;
     }
 
     .ventas-page .rh-table {
@@ -986,5 +992,595 @@
 
     .cotizador-image-modal-img {
         max-height: 68vh;
+    }
+}
+
+/* =========================
+   OBSERVACION DIRECCION
+========================= */
+
+.cotizacion-observacion-direccion {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    border-left: 5px solid #f59e0b !important;
+    background: #fffbeb !important;
+    padding: 14px 16px !important;
+}
+
+.cotizacion-observacion-icon {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 5px;
+    background: #f59e0b;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+}
+
+.cotizacion-observacion-content span {
+    display: block;
+    color: #92400e;
+    font-size: 0.76rem;
+    font-weight: 850;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 2px;
+}
+
+.cotizacion-observacion-content h2 {
+    color: #78350f;
+    font-size: 1rem;
+    font-weight: 850;
+    margin: 0 0 4px;
+}
+
+.cotizacion-observacion-content p {
+    color: #451a03;
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+/* =========================
+   SERVICIOS EDITABLES EN COTIZACION
+========================= */
+
+.cotizador-servicio-nombre {
+    font-weight: 800;
+    margin-bottom: 6px;
+}
+
+.cotizador-servicio-descripcion {
+    resize: vertical;
+    min-height: 70px !important;
+    line-height: 1.3;
+}
+
+.cotizador-desc-cell .form-control {
+    font-size: 0.8rem !important;
+}
+
+/* =========================
+   SUGERENCIAS DE SERVICIOS
+========================= */
+
+.cotizador-sugerencias-servicio {
+    border-left: 5px solid #2596be !important;
+    background: #f0f9ff !important;
+    padding: 14px 16px !important;
+    margin-bottom: 14px;
+}
+
+.cotizador-sugerencias-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 12px;
+}
+
+.cotizador-sugerencias-header span {
+    display: block;
+    color: #075985;
+    font-size: 0.76rem;
+    font-weight: 850;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 2px;
+}
+
+.cotizador-sugerencias-header h2 {
+    color: #0f172a;
+    font-size: 1rem;
+    font-weight: 850;
+    margin: 0 0 4px;
+}
+
+.cotizador-sugerencias-header p {
+    color: #475569;
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.4;
+}
+
+.cotizador-sugerencias-badge {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 5px;
+    background: #2596be;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+}
+
+.cotizador-sugerencias-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 10px;
+}
+
+.cotizador-sugerencia-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    background: #ffffff;
+    border: 1px solid #bae6fd;
+    border-radius: 14px;
+    padding: 12px;
+}
+
+.cotizador-sugerencia-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+}
+
+.cotizador-sugerencia-icon {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-radius: 11px;
+    background: #e0f2fe;
+    color: #0369a1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+}
+
+.cotizador-sugerencia-item h3 {
+    color: #0f172a;
+    font-size: 0.92rem;
+    font-weight: 850;
+    margin: 0 0 4px;
+}
+
+.cotizador-sugerencia-item p {
+    color: #475569;
+    font-size: 0.82rem;
+    line-height: 1.35;
+    margin: 0 0 7px;
+}
+
+.cotizador-sugerencia-detectados {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 0.75rem;
+}
+
+.cotizador-sugerencia-detectados strong {
+    color: #334155;
+}
+
+.cotizador-sugerencia-detectados span {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: 2px 7px;
+    background: #e0f2fe;
+    color: #075985;
+    font-weight: 700;
+}
+
+.cotizador-sugerencia-item form {
+    flex: 0 0 auto;
+}
+
+@media (max-width: 900px) {
+    .cotizador-sugerencia-item {
+        flex-direction: column;
+    }
+
+    .cotizador-sugerencia-item form,
+    .cotizador-sugerencia-item button {
+        width: 100%;
+    }
+}
+
+/* =========================
+   ACCIONES SUGERENCIAS
+========================= */
+
+.cotizador-sugerencia-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+
+.cotizador-sugerencia-actions form {
+    margin: 0;
+}
+
+.cotizador-sugerencia-actions .btn {
+    width: 100%;
+    min-width: 92px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+}
+
+@media (max-width: 900px) {
+    .cotizador-sugerencia-actions {
+        width: 100%;
+        flex-direction: row;
+    }
+
+    .cotizador-sugerencia-actions form {
+        flex: 1;
+    }
+}
+
+/* =========================
+   ENVIO DE COTIZACIONES
+========================= */
+
+.ventas-envio-table thead th {
+    background: #2596be !important;
+    color: #ffffff !important;
+    border-bottom: 1px solid #1f7fa1 !important;
+    font-weight: 850;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+}
+
+.ventas-envio-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ventas-envio-actions form {
+    margin: 0;
+}
+
+.ventas-envio-actions .btn {
+    width: 34px;
+    height: 32px;
+    min-width: 34px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* =========================
+   CORREO PREPARADO
+========================= */
+
+.ventas-correo-preparado {
+    max-width: 560px;
+    margin: 40px auto;
+    text-align: center;
+    padding: 28px !important;
+}
+
+.ventas-correo-icon {
+    width: 62px;
+    height: 62px;
+    border-radius: 18px;
+    background: #dbeafe;
+    color: #0d6efd;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    margin-bottom: 14px;
+}
+
+.ventas-correo-preparado h1 {
+    font-size: 1.35rem;
+    font-weight: 850;
+    margin-bottom: 8px;
+}
+
+.ventas-correo-actions {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 18px;
+}
+
+/* =========================
+   PRODUCTO YA AGREGADO
+========================= */
+
+.cotizador-side .btn[disabled] {
+    opacity: 0.72;
+    cursor: not-allowed;
+}
+
+.cotizador-side .btn-outline-secondary {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #64748b;
+}
+
+/* =========================
+   ACCIONES PDF COTIZADOR
+========================= */
+
+.cotizador-pdf-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.cotizador-pdf-actions .btn {
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+/* =========================
+   DRAG AND DROP COTIZADOR - LIMPIO
+========================= */
+
+.cotizador-drop-hint {
+    margin: 8px 0 10px;
+    padding: 8px 10px;
+    border: 1px dashed #94a3b8;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.82rem;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.cotizador-drag-handle {
+    position: relative;
+    z-index: 20;
+    width: 100%;
+    margin: 8px 0 6px;
+    padding: 7px 9px;
+    border: 1px dashed #94a3b8;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.78rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
+.cotizador-drag-handle:hover {
+    background: #eff6ff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+}
+
+.cotizador-drag-handle:active,
+.cotizador-drag-handle.is-dragging {
+    cursor: grabbing;
+    opacity: 0.65;
+    transform: scale(0.98);
+}
+
+.cotizador-dnd-active {
+    user-select: none;
+    cursor: grabbing !important;
+}
+
+.cotizador-drag-ghost {
+    position: fixed;
+    z-index: 999999;
+    pointer-events: none;
+    padding: 8px 11px;
+    border-radius: 9px;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 800;
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.32);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.js-cotizador-drop-zone {
+    transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.js-cotizador-drop-zone.is-drag-active {
+    border: 2px dashed #94a3b8;
+    border-radius: 14px;
+}
+
+.js-cotizador-drop-zone.is-drag-over {
+    background: #eff6ff;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+}
+
+.js-cotizador-drop-zone.is-drop-submitting {
+    opacity: 0.75;
+    pointer-events: none;
+}
+
+/* =========================
+   ALINEACIÓN COTIZADOR
+========================= */
+
+.cotizador-drop-hint-placeholder {
+    height: 37px;
+    margin: 8px 0 10px;
+    visibility: hidden;
+}
+
+/* =========================
+   REORDENAR PARTIDAS COTIZADOR
+========================= */
+
+
+.cotizador-partida-order-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.cotizador-row-drag-handle {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    padding: 0;
+    border: 1px dashed #94a3b800;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+}
+
+.cotizador-row-drag-handle:hover {
+    color: #1d4ed8;
+    border-color: #2563eb;
+    background: #eff6ff;
+}
+
+.cotizador-row-drag-handle:active {
+    cursor: grabbing;
+}
+
+.cotizador-row-dnd-active {
+    user-select: none;
+    cursor: grabbing !important;
+}
+
+.js-cotizador-sortable-row.is-row-dragging {
+    opacity: 0.25;
+}
+
+.cotizador-row-placeholder td {
+    padding: 0 !important;
+    background: #eff6ff !important;
+    border: 2px dashed #2563eb !important;
+    border-radius: 10px;
+}
+
+.cotizador-row-ghost {
+    position: fixed;
+    z-index: 999999;
+    pointer-events: none;
+    max-width: 420px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 800;
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.32);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cotizador-row-ghost span {
+    color: #cbd5e1;
+    white-space: nowrap;
+}
+
+.cotizador-row-ghost strong {
+    max-width: 260px;
+    overflow: hidden;
+    color: #ffffff;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.js-cotizador-sortable-table.is-saving-order {
+    opacity: 0.65;
+    pointer-events: none;
+}
+
+/* =========================
+   REORDENAMIENTO MÓVIL
+========================= */
+
+.cotizador-mobile-order-actions {
+    display: none;
+    align-items: center;
+    gap: 4px;
+}
+
+.cotizador-mobile-order-btn {
+    width: 25px;
+    height: 25px;
+    min-width: 25px;
+    padding: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cotizador-mobile-order-btn:hover {
+    background: #eff6ff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+}
+
+.cotizador-mobile-order-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+    .cotizador-row-drag-handle {
+        display: none !important;
+    }
+
+    .cotizador-mobile-order-actions {
+        display: inline-flex;
+    }
+
+    .cotizador-partida-order-cell {
+        gap: 5px;
     }
 }

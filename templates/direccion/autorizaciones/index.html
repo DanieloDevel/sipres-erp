@@ -39,7 +39,7 @@
             <i class="bi bi-hourglass-split"></i>
             <div>
                 <span>Pendientes generales</span>
-                <strong>{{ vacaciones_pendientes }}</strong>
+                <strong>{{ pendientes_generales }}</strong>
                 <small>Autorizaciones activas</small>
             </div>
         </div>
@@ -91,13 +91,19 @@
                 </div>
             </a>
 
-            <div class="rh-action-card">
+            <a href="{% url 'direccion:autorizaciones_cotizaciones' %}?embed=1"
+            class="rh-action-card"
+            data-open-tab="true"
+            data-tab-id="direccion-autorizaciones-cotizaciones"
+            data-tab-title="Dirección - Cotizaciones"
+            data-tab-icon="bi-cash-coin"
+            data-tab-url="{% url 'direccion:autorizaciones_cotizaciones' %}?embed=1">
                 <i class="bi bi-cash-coin"></i>
                 <div>
                     <strong>Cotizaciones</strong>
-                    <span>Disponible cuando se desarrolle el módulo Ventas</span>
+                    <span>{{ cotizaciones_pendientes }} cotización(es) pendiente(s)</span>
                 </div>
-            </div>
+            </a>
 
             <div class="rh-action-card">
                 <i class="bi bi-cart-check"></i>
@@ -178,7 +184,11 @@
                         </td>
                         <td>Aprobar, rechazar o solicitar cambios en cotizaciones</td>
                         <td>
-                            <span class="rh-badge muted">Pendiente de desarrollo</span>
+                            {% if cotizaciones_pendientes > 0 %}
+                                <span class="rh-badge warning">{{ cotizaciones_pendientes }} pendiente(s)</span>
+                            {% else %}
+                                <span class="rh-badge success">Sin pendientes</span>
+                            {% endif %}
                         </td>
                     </tr>
 

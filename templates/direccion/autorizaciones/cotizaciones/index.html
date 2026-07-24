@@ -1,0 +1,171 @@
+{% extends 'base/base_embed.html' %}
+{% load static humanize %}
+
+{% block title %}Cotizaciones | Autorizaciones{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+
+<section class="rh-page">
+
+    <div class="rh-header">
+        <div>
+            <h2>
+                <i class="bi bi-cash-coin"></i>
+                Autorización de cotizaciones
+            </h2>
+            <p>Cotizaciones enviadas por Ventas para revisión y autorización de Dirección.</p>
+        </div>
+
+        <a href="{% url 'direccion:autorizaciones' %}?embed=1"
+           class="rh-btn-light">
+            <i class="bi bi-arrow-left"></i>
+            Autorizaciones
+        </a>
+    </div>
+
+    <div class="rh-card mt-3">
+        <form method="get" class="rh-filters-form">
+            <div class="row g-2">
+
+                <div class="col-12 col-lg-7">
+                    <label class="form-label">Buscar</label>
+                    <input type="search"
+                           name="q"
+                           value="{{ q }}"
+                           class="form-control"
+                           placeholder="Folio, cliente, asunto o cotizador">
+                </div>
+
+                <div class="col-12 col-lg-3">
+                    <label class="form-label">Estado</label>
+                    <select name="estado" class="form-select">
+                        <option value="">Todos los estados</option>
+
+                        {% for value, label in estados_autorizacion %}
+                            <option value="{{ value }}" {% if estado == value %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-12 col-lg-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search"></i>
+                        Buscar
+                    </button>
+                </div>
+
+            </div>
+        </form>
+    </div>
+
+    <div class="rh-card mt-4">
+        <div class="rh-section-title">
+            <div>
+                <h3>
+                    <i class="bi bi-list-check"></i>
+                    Cotizaciones recibidas
+                </h3>
+                <p>Revisa el importe, ganancia y estado de cada cotización.</p>
+            </div>
+        </div>
+
+        <div class="rh-table-wrap">
+            <table class="rh-table">
+                <thead>
+                    <tr>
+                        <th>Folio</th>
+                        <th>Cliente</th>
+                        <th>Asunto</th>
+                        <th>Estado</th>
+                        <th>Total</th>
+                        <th>Ganancia</th>
+                        <th>Cotizador</th>
+                        <th>Fecha</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for cotizacion in cotizaciones %}
+                    <tr>
+                        <td>
+                            <strong>{{ cotizacion.folio }}</strong>
+                            <small>{{ cotizacion.get_tipo_formato_display }}</small>
+                        </td>
+
+                        <td>
+                            <strong>{{ cotizacion.cliente.nombre_comercial }}</strong>
+                            {% if cotizacion.expediente %}
+                                <small>{{ cotizacion.expediente.folio }}</small>
+                            {% endif %}
+                        </td>
+
+                        <td>{{ cotizacion.asunto|default:"Sin asunto" }}</td>
+
+                        <td>
+                            {% if cotizacion.estado == 'EN_REVISION_DIRECCION' %}
+                                <span class="rh-badge warning">En revisión</span>
+                            {% elif cotizacion.estado == 'APROBADA' %}
+                                <span class="rh-badge success">Aprobada</span>
+                            {% elif cotizacion.estado == 'CORRECCION_SOLICITADA' %}
+                                <span class="rh-badge danger">Corrección solicitada</span>
+                            {% else %}
+                                <span class="rh-badge muted">{{ cotizacion.get_estado_display }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong>
+                        </td>
+
+                        <td>
+                            <strong>${{ cotizacion.ganancia_total|floatformat:2|intcomma }}</strong>
+                        </td>
+
+                        <td>
+                            {% if cotizacion.creada_por.get_full_name %}
+                                {{ cotizacion.creada_por.get_full_name }}
+                            {% else %}
+                                {{ cotizacion.creada_por.username }}
+                            {% endif %}
+                        </td>
+
+                        <td>{{ cotizacion.actualizado_en|date:"d/m/Y H:i" }}</td>
+
+                        <td class="text-end">
+                            <a href="{% url 'direccion:autorizaciones_cotizacion_detail' cotizacion.pk %}?embed=1"
+                               class="btn btn-sm btn-outline-primary"
+                               data-open-tab="true"
+                               data-tab-id="direccion-autorizacion-cotizacion-{{ cotizacion.pk }}"
+                               data-tab-title="Autorización - {{ cotizacion.folio }}"
+                               data-tab-icon="bi-shield-check"
+                               data-tab-url="{% url 'direccion:autorizaciones_cotizacion_detail' cotizacion.pk %}?embed=1">
+                                <i class="bi bi-eye"></i>
+                                Revisar
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9">
+                            <div class="rh-empty">
+                                <i class="bi bi-cash-coin"></i>
+                                <h4>Sin cotizaciones para autorización</h4>
+                                <p>No hay cotizaciones pendientes o registradas con los filtros actuales.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}

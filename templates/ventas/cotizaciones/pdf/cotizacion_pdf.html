@@ -1,0 +1,536 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Cotización {{ cotizacion.folio }}</title>
+
+    <style>
+        @page {
+            size: letter;
+            margin: 1.15cm 1.25cm 1.25cm 1.25cm;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            color: #000000;
+            font-size: 9px;
+            margin: 0;
+        }
+
+        .top-header {
+            display: table;
+            width: 100%;
+            margin-bottom: 28px;
+        }
+
+        .top-left,
+        .top-right {
+            display: table-cell;
+            vertical-align: top;
+        }
+
+        .top-left {
+            width: 55%;
+        }
+
+        .top-right {
+            width: 45%;
+            text-align: right;
+        }
+
+        .logo-gds {
+            width: 125px;
+            height: auto;
+        }
+
+        .logo-right {
+            width: 92px;
+            height: auto;
+        }
+
+        .info-header {
+            display: table;
+            width: 100%;
+            margin-bottom: 14px;
+        }
+
+        .info-left,
+        .info-right {
+            display: table-cell;
+            vertical-align: top;
+        }
+
+        .info-left {
+            width: 65%;
+        }
+
+        .info-right {
+            width: 35%;
+            text-align: right;
+        }
+
+        .info-row {
+            display: table;
+            width: 100%;
+            line-height: 1.35;
+        }
+
+        .info-label,
+        .info-value {
+            display: table-cell;
+            vertical-align: top;
+        }
+
+        .info-label {
+            width: 78px;
+            font-weight: bold;
+        }
+
+        .info-value {
+            font-weight: normal;
+        }
+
+        .titulo-cotizacion {
+            font-size: 10px;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .linea {
+            border-top: 2px solid #555555;
+            margin: 10px 0 14px;
+        }
+
+        .intro {
+            font-size: 9px;
+            line-height: 1.35;
+            text-align: justify;
+            margin-bottom: 14px;
+        }
+
+        table.partidas {
+            width: 100%;
+            max-width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            margin: 0;
+        }
+
+        table.partidas thead th {
+            background: #b7cde8;
+            color: #000000;
+            font-size: 7.4px;
+            text-transform: uppercase;
+            padding: 6px 4px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        table.partidas tbody td {
+            padding: 5px 4px;
+            vertical-align: top;
+            font-size: 7.2px;
+            border-bottom: 0;
+        }
+
+        .col-partida {
+            width: 6%;
+            text-align: center;
+        }
+
+        .col-cantidad {
+            width: 8%;
+            text-align: center;
+        }
+
+        .col-descripcion {
+            width: 44%;
+        }
+
+        .col-unidad {
+            width: 8%;
+            text-align: center;
+        }
+
+        .col-moneda {
+            width: 8%;
+            text-align: center;
+        }
+
+        .col-precio {
+            width: 13%;
+            text-align: right;
+        }
+
+        .col-importe {
+            width: 13%;
+            text-align: right;
+        }
+
+        .desc-nombre {
+            font-weight: bold;
+            text-transform: uppercase;
+            line-height: 1.18;
+            margin-bottom: 2px;
+        }
+
+        .desc-texto {
+            text-transform: uppercase;
+            text-align: justify;
+            line-height: 1.18;
+        }
+
+        .producto-img-wrap {
+            margin-top: 5px;
+            text-align: center;
+        }
+
+        .producto-img {
+            max-width: 125px;
+            max-height: 58px;
+            object-fit: contain;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        .resumen-final {
+            display: table;
+            width: 100%;
+            margin-top: 22px;
+            padding-top: 10px;
+            border-top: 2px solid #111111;
+            page-break-inside: avoid;
+        }
+
+        .resumen-left,
+        .resumen-right {
+            display: table-cell;
+            vertical-align: top;
+        }
+
+        .resumen-left {
+            width: 68%;
+            padding-right: 20px;
+        }
+
+        .resumen-right {
+            width: 32%;
+        }
+
+        .condiciones {
+            font-size: 8px;
+            line-height: 1.35;
+            text-align: left;
+        }
+
+        .condiciones h3 {
+            margin: 0 0 7px 0;
+            font-size: 9px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .condiciones p {
+            margin: 0 0 3px 0;
+        }
+
+        .totales {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0;
+        }
+
+        .totales td {
+            font-size: 8px;
+            padding: 3px 0 3px 8px;
+            border: none;
+        }
+
+        .totales td:first-child {
+            text-align: right;
+            width: 55%;
+        }
+
+        .totales td:last-child {
+            text-align: right;
+            width: 45%;
+        }
+
+        .totales .total td {
+            font-weight: bold;
+        }
+
+        table.partidas {
+            page-break-inside: auto;
+        }
+
+        table.partidas thead {
+            display: table-header-group;
+        }
+
+        table.partidas tbody {
+            display: table-row-group;
+        }
+
+        table.partidas tr {
+            page-break-inside: avoid;
+            page-break-after: auto;
+        }
+
+        .servicios-footer {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0.55cm;
+
+            border-top: 1px solid #9ca3af;
+            border-bottom: 1px solid #9ca3af;
+            padding: 6px 0;
+            text-align: center;
+            font-size: 7.4px;
+            color: #1f2937;
+            line-height: 1.45;
+        }
+
+        .footer {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0.08cm;
+
+            font-size: 6.4px;
+            color: #111827;
+            text-align: center;
+            line-height: 1.25;
+        }
+
+        table.partidas {
+            page-break-inside: auto;
+        }
+
+        table.partidas thead {
+            display: table-header-group;
+        }
+
+        table.partidas tbody {
+            display: table-row-group;
+        }
+
+        table.partidas tr {
+            page-break-inside: avoid;
+            page-break-after: auto;
+        }
+
+        /* =========================
+   CENTRADO COLUMNAS PDF CLIENTE
+========================= */
+
+        table.partidas thead th {
+            text-align: center !important;
+            vertical-align: middle !important;
+        }
+
+        table.partidas tbody td {
+            text-align: center !important;
+            vertical-align: top !important;
+        }
+
+        /* La descripción se queda alineada para lectura */
+        table.partidas tbody td.col-descripcion {
+            text-align: left !important;
+        }
+
+        /* Texto largo justificado */
+        .desc-texto {
+            text-align: justify !important;
+        }
+
+        /* Importes centrados como en formato Excel */
+        table.partidas tbody td.col-precio,
+        table.partidas tbody td.col-importe {
+            text-align: center !important;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="top-header">
+        <div class="top-left">
+            {# Ajusta esta ruta al logo real que ya usaste en la vista previa #}
+            <img src="{% static 'img/logo/logo_gds.png' %}" class="logo-gds" alt="GDS">
+        </div>
+
+        <div class="top-right">
+            {# Ajusta esta ruta al segundo logo/símbolo real si lo tienes #}
+            <img src="{% static 'img/logo/logo_bits.png' %}" class="logo-right" alt="">
+        </div>
+    </div>
+
+    <div class="info-header">
+        <div class="info-left">
+            <div class="info-row">
+                <div class="info-label">Cliente:</div>
+                <div class="info-value">{{ cotizacion.cliente.nombre_comercial }}</div>
+            </div>
+
+            <div class="info-row">
+                <div class="info-label">Dirección:</div>
+                <div class="info-value">
+                    {% if direccion_principal %}
+                    {{ direccion_principal.direccion }}
+                    {% else %}
+                    Sin dirección registrada
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="info-row">
+                <div class="info-label">Teléfono:</div>
+                <div class="info-value">
+                    {% if contacto_principal and contacto_principal.telefono %}
+                    {{ contacto_principal.telefono }}
+                    {% else %}
+                    Sin teléfono registrado
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="info-row">
+                <div class="info-label">Contacto:</div>
+                <div class="info-value">
+                    {% if contacto_principal %}
+                    {{ contacto_principal.nombre }}
+                    {% else %}
+                    Sin contacto registrado
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="info-row">
+                <div class="info-label">Asunto:</div>
+                <div class="info-value">{{ cotizacion.asunto|default:"Cotización de suministro y/o servicio" }}</div>
+            </div>
+        </div>
+
+        <div class="info-right">
+            <div class="titulo-cotizacion">COTIZACIÓN</div>
+            <div>Fecha: {{ cotizacion.fecha|date:"d \\d\\e F \\d\\e Y" }}</div>
+            <div>Cotización no. {{ cotizacion.folio }}</div>
+        </div>
+    </div>
+
+    <div class="linea"></div>
+
+    <div class="intro">
+        Por medio del presente, Grupo Desarrollador de Sistemas en Redes de Voz y Datos S.A. de C.V.
+        pone a su consideración la siguiente cotización de equipo para su autorización, misma que a
+        continuación se describe:
+    </div>
+
+    <table class="partidas">
+        <thead>
+            <tr>
+                <th class="col-partida">Partida</th>
+                <th class="col-cantidad">Cantidad</th>
+                <th class="col-descripcion">Descripción</th>
+                <th class="col-unidad">Unidad</th>
+                <th class="col-moneda">Tipo de<br>cambio</th>
+                <th class="col-precio">Precio<br>unitario</th>
+                <th class="col-importe">Importe</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for detalle in detalles %}
+            <tr>
+                <td class="col-partida">{{ detalle.partida }}</td>
+                <td class="col-cantidad">{{ detalle.cantidad|floatformat:0 }}</td>
+
+                <td class="col-descripcion">
+                    <div class="desc-nombre">
+                        {{ detalle.nombre_concepto|default:detalle.descripcion }}
+                    </div>
+
+                    <div class="desc-texto">
+                        {{ detalle.descripcion }}
+                    </div>
+
+                    {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
+                    <div class="producto-img-wrap">
+                        <img src="{{ detalle.producto_cotizable.imagen.url }}" class="producto-img"
+                            alt="{{ detalle.nombre_concepto|default:detalle.descripcion }}">
+                    </div>
+                    {% endif %}
+                </td>
+
+                <td class="col-unidad">{{ detalle.unidad }}</td>
+                <td class="col-moneda">M.N.</td>
+                <td class="col-precio">${{ detalle.precio_unitario|floatformat:2 }}</td>
+                <td class="col-importe">${{ detalle.importe|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="resumen-final">
+        <div class="resumen-left">
+            <div class="condiciones">
+                <h3>CONDICIONES COMERCIALES</h3>
+
+                {% if cotizacion.condiciones_comerciales %}
+                {{ cotizacion.condiciones_comerciales|linebreaksbr }}
+                {% else %}
+                <p>Los precios anteriores son expresados en M.N.</p>
+                <p>Los precios anteriores pueden variar sin previo aviso.</p>
+                <p>Vigencia de cotización {{ cotizacion.vigencia_dias_habiles|default:"10" }} días hábiles</p>
+                <p>{{ cotizacion.get_condicion_pago_display }}</p>
+
+                {% if cotizacion.creada_por %}
+                <p>Cotizó: {{ cotizacion.creada_por.get_full_name|default:cotizacion.creada_por.username }}</p>
+                {% endif %}
+
+                {% if cotizacion.tiempo_entrega %}
+                <p>Tiempo de entrega de equipo / material: {{ cotizacion.tiempo_entrega }}</p>
+                {% endif %}
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="resumen-right">
+            <table class="totales">
+                <tr>
+                    <td>SUBTOTAL</td>
+                    <td>${{ cotizacion.subtotal|floatformat:2 }}</td>
+                </tr>
+                <tr>
+                    <td>{{ cotizacion.iva_porcentaje|floatformat:0 }}% IVA</td>
+                    <td>${{ cotizacion.iva|floatformat:2 }}</td>
+                </tr>
+                <tr class="total">
+                    <td>TOTAL</td>
+                    <td>${{ cotizacion.total|floatformat:2 }}</td>
+                </tr>
+            </table>
+        </div>
+    </div>
+
+    <div class="servicios-footer">
+        CONMUTADORES | CABLEADO ESTRUCTURADO | REDES INALÁMBRICAS | CORREO DE VOZ | ESCANEO DE REDES<br>
+        BIOMÉTRICOS | TARIFICADORES | CCTV-IP | FIBRA ÓPTICA | VOZ IP | VPN | SEGURIDAD DE REDES
+    </div>
+
+    <div class="footer">
+        GDS | Grupo Desarrollador de Sistemas en Redes de Voz y Datos S.A. de C.V. |
+        ventas@gdsmx.com | Tel. 2288 196 417 |
+        Pipila no. 231-A, El Mirador | Xalapa, Veracruz, C.P. 91170
+    </div>
+
+</body>
+
+</html>

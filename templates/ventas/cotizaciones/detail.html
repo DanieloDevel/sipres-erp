@@ -5,7 +5,7 @@
 
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}?v=reordenar-ghost-2">
 
 <div class="rh-page ventas-page cotizador-page">
 
@@ -49,64 +49,205 @@
         </div>
 
         <div class="rh-header-actions">
-            <a href="{% url 'ventas:cotizacion_preview' cotizacion.pk %}?embed=1"
-            class="btn btn-primary"
-            data-open-tab="true"
-            data-tab-id="ventas-cotizacion-preview-{{ cotizacion.pk }}"
-            data-tab-title="Vista previa - {{ cotizacion.folio }}"
-            data-tab-icon="bi-eye"
-            data-tab-url="{% url 'ventas:cotizacion_preview' cotizacion.pk %}?embed=1">
-                <i class="bi bi-eye"></i>
-                Vista previa
-            </a>
+            {% if puede_editar_cotizacion %}
+            <form method="post" action="{% url 'ventas:cotizacion_enviar_revision' cotizacion.pk %}" class="d-inline"
+                onsubmit="return confirm('¿Enviar esta cotización a autorización de Dirección? Después ya no podrás editarla hasta que Dirección solicite corrección.');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-warning">
+                    <i class="bi bi-send-check"></i>
+                    Enviar a autorización
+                </button>
+            </form>
+            {% endif %}
+            <div class="cotizador-pdf-actions">
+                <div class="cotizador-botones-docs">
+                <a href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}?modo=inline" target="_blank"
+                    class="btn btn-outline-secondary">
+                    <i class="bi bi-file-earmark-pdf"></i>
+                    Cliente
+                </a>
+
+                <a href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}" class="btn btn-outline-danger">
+                    <i class="bi bi-file-earmark-arrow-down"></i>
+                </a>
+                </div>
+
+
+                <div class="cotizador-botones-docs">
+                <a href="{% url 'ventas:cotizacion_revision_pdf' cotizacion.pk %}?modo=inline" target="_blank"
+                    class="btn btn-outline-success">
+                    <i class="bi bi-file-earmark-pdf"></i>
+                    Ganancias
+                </a>
+
+                <a href="{% url 'ventas:cotizacion_revision_pdf' cotizacion.pk %}" class="btn btn-outline-warning">
+                    <i class="bi bi-file-earmark-spreadsheet"></i>
+                </a>
+                </div>  
+            </div>
             <a href="{% url 'ventas:expediente_detail' cotizacion.expediente.pk %}?embed=1"
-               class="btn btn-outline-secondary">
+                class="btn btn-outline-secondary">
                 <i class="bi bi-folder2-open"></i>
                 Expediente
             </a>
 
-            <a href="{% url 'ventas:cotizaciones' %}?embed=1"
-               class="btn btn-outline-secondary">
+            {% if origen == "envio" %}
+            <a href="{% url 'ventas:cotizaciones_envio' %}?embed=1" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i>
                 Volver
             </a>
+            {% else %}
+            <a href="{% url 'ventas:cotizaciones' %}?embed=1" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+            {% endif %}
         </div>
 
-        
+
     </div>
 
-    
+    {% if cotizacion.observaciones_direccion %}
+    <div class="rh-card cotizacion-observacion-direccion">
+        <div class="cotizacion-observacion-icon">
+            <i class="bi bi-exclamation-triangle"></i>
+        </div>
+
+        <div class="cotizacion-observacion-content">
+            <span>Observación de Dirección</span>
+
+            {% if cotizacion.estado == "CORRECCION_SOLICITADA" %}
+            <h2>Corrección solicitada</h2>
+            {% else %}
+            <h2>Comentario de revisión</h2>
+            {% endif %}
+
+            <p>{{ cotizacion.observaciones_direccion|linebreaksbr }}</p>
+        </div>
+    </div>
+    {% endif %}
+
+
+    {% if not puede_editar_cotizacion %}
+    <div class="alert alert-warning d-flex align-items-start gap-2">
+        <i class="bi bi-lock-fill"></i>
+        <div>
+            <strong>Cotización bloqueada.</strong>
+            Esta cotización se encuentra en estado
+            <strong>{{ cotizacion.get_estado_display }}</strong>.
+            No se pueden modificar partidas, costos ni porcentajes.
+        </div>
+    </div>
+    {% endif %}
+    {% if servicios_sugeridos %}
+    <div class="rh-card cotizador-sugerencias-servicio">
+        <div class="cotizador-sugerencias-header">
+            <div>
+                <span>Servicios sugeridos</span>
+                <h2>El sistema detectó posibles servicios faltantes</h2>
+                <p>
+                    Estas sugerencias se generan según los productos agregados a la cotización.
+                    Ventas decide si agrega o ignora cada servicio.
+                </p>
+            </div>
+
+            <div class="cotizador-sugerencias-badge">
+                {{ servicios_sugeridos|length }}
+            </div>
+        </div>
+
+        <div class="cotizador-sugerencias-grid">
+            {% for sugerencia in servicios_sugeridos %}
+            <div class="cotizador-sugerencia-item">
+                <div class="cotizador-sugerencia-main">
+                    <div class="cotizador-sugerencia-icon">
+                        <i class="bi bi-lightbulb"></i>
+                    </div>
+
+                    <div>
+                        <h3>{{ sugerencia.servicio.nombre }}</h3>
+
+                        <p>
+                            {{ sugerencia.servicio.descripcion_cotizacion|default:"Servicio sugerido para esta cotización." }}
+                        </p>
+
+                        <div class="cotizador-sugerencia-detectados">
+                            <strong>Detectado por:</strong>
+
+                            {% for producto in sugerencia.productos_detectados %}
+                            <span>{{ producto.nombre }}</span>
+                            {% endfor %}
+                        </div>
+
+                        <div class="text-muted small mt-1">
+                            Coincidencias:
+                            {{ sugerencia.coincidencias }}/{{ sugerencia.total_detonadores }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="cotizador-sugerencia-actions">
+                    <form method="post"
+                        action="{% url 'ventas:cotizacion_agregar_servicio_sugerido' cotizacion.pk sugerencia.regla.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-primary">
+                            <i class="bi bi-plus-lg"></i>
+                            Agregar
+                        </button>
+                    </form>
+
+                    <form method="post"
+                        action="{% url 'ventas:cotizacion_ignorar_servicio_sugerido' cotizacion.pk sugerencia.regla.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="Ignorar esta sugerencia"
+                            onclick="return confirm('¿Deseas ignorar esta sugerencia para esta cotización?');">
+                            <i class="bi bi-x-lg"></i>
+                            Ignorar
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
 
     <div class="cotizador-workspace">
 
-        <div class="cotizador-cliente">
+        <div class="cotizador-cliente js-cotizador-drop-zone">
 
             <div class="rh-card">
                 <div class="rh-section-header">
                     <div>
                         <h2>Partidas de cotización</h2>
+                        {% if puede_editar_cotizacion %}
+                        <div class="cotizador-drop-hint">
+                            <i class="bi bi-arrows-move"></i>
+                            Arrastra productos o servicios desde el catálogo y suéltalos aquí para agregarlos.
+                        </div>
+                        {% endif %}
                         <p>Vista de venta para cliente con precio unitario e importe final.</p>
                     </div>
 
-                    <button type="button"
-                            class="btn btn-primary btn-sm"
-                            data-bs-toggle="modal"
-                            data-bs-target="#modalConceptoManual">
+                    {% if puede_editar_cotizacion %}
+                    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal"
+                        data-bs-target="#modalConceptoManual">
                         <i class="bi bi-plus-circle"></i>
                         Concepto manual
                     </button>
+                    {% endif %}
                 </div>
 
                 {% for detalle in detalles %}
-                    <form id="formDetalle{{ detalle.pk }}"
-                        method="post"
-                        action="{% url 'ventas:cotizacion_detalle_inline_update' detalle.pk %}">
-                        {% csrf_token %}
-                    </form>
+                <form id="formDetalle{{ detalle.pk }}" method="post"
+                    action="{% url 'ventas:cotizacion_detalle_inline_update' detalle.pk %}">
+                    {% csrf_token %}
+                </form>
                 {% endfor %}
 
                 <div class="table-responsive">
-                    <table class="table rh-table align-middle cotizador-tabla-cliente">
+                    <table class="table rh-table align-middle cotizador-tabla-cliente js-cotizador-sortable-table"
+                    data-reorder-url="{% url 'ventas:cotizacion_reordenar_detalles' cotizacion.pk %}">
                         <thead>
                             <tr>
                                 <th>Part.</th>
@@ -123,53 +264,87 @@
 
                         <tbody>
                             {% for detalle in detalles %}
-                            <tr class="js-cotizador-cliente-row" data-detalle-id="{{ detalle.pk }}">
-                                <td>{{ detalle.partida }}</td>
+                            <tr class="js-cotizador-cliente-row js-cotizador-sortable-row"
+                                data-detalle-id="{{ detalle.pk }}">
+                                <td class="cotizador-partida-order-cell">
+                                    {% if puede_editar_cotizacion %}
+                                    <button type="button"
+                                            class="cotizador-row-drag-handle js-cotizador-row-drag-handle"
+                                            title="Arrastrar para reordenar">
+                                        <i class="bi bi-grip-vertical"></i>
+                                    </button>
+
+                                    <div class="cotizador-mobile-order-actions">
+                                        <button type="button"
+                                                class="cotizador-mobile-order-btn js-cotizador-row-move"
+                                                data-direction="up"
+                                                title="Subir partida"
+                                                {% if forloop.first %}disabled{% endif %}>
+                                            <i class="bi bi-chevron-up"></i>
+                                        </button>
+
+                                        <button type="button"
+                                                class="cotizador-mobile-order-btn js-cotizador-row-move"
+                                                data-direction="down"
+                                                title="Bajar partida"
+                                                {% if forloop.last %}disabled{% endif %}>
+                                            <i class="bi bi-chevron-down"></i>
+                                        </button>
+                                    </div>
+                                    {% endif %}
+
+                                    <span class="js-cotizador-partida-numero">
+                                        {{ detalle.partida }}
+                                    </span>
+                                </td>
 
                                 <td class="cotizador-cant-cell">
-                                    <input type="number"
-                                        name="cantidad"
-                                        value="{{ detalle.cantidad|unlocalize }}"
-                                        min="0.01"
-                                        step="0.01"
-                                        form="formDetalle{{ detalle.pk }}"
-                                        class="form-control form-control-sm cotizador-inline-input">
+                                    <input type="number" name="cantidad" value="{{ detalle.cantidad|unlocalize }}"
+                                        min="0.01" step="0.01" form="formDetalle{{ detalle.pk }}"
+                                        class="form-control form-control-sm cotizador-inline-input" {% if not puede_editar_cotizacion %}readonly{% endif %}>
                                 </td>
 
                                 <td class="cotizador-desc-cell">
-                                    <strong>{{ detalle.descripcion }}</strong>
-                                    {% if detalle.producto_cotizable %}
-                                        <div class="text-muted small">
-                                            {{ detalle.producto_cotizable.nombre }}
-                                        </div>
+                                    {% if detalle.es_servicio %}
+                                    <input type="text" name="nombre_concepto"
+                                        value="{{ detalle.nombre_concepto|default:'' }}"
+                                        form="formDetalle{{ detalle.pk }}"
+                                        class="form-control form-control-sm cotizador-servicio-nombre"
+                                        placeholder="Nombre del servicio" {% if not puede_editar_cotizacion %}readonly{%
+                                        endif %}>
+
+                                    <textarea name="descripcion" form="formDetalle{{ detalle.pk }}"
+                                        class="form-control form-control-sm cotizador-servicio-descripcion" rows="3"
+                                        placeholder="Descripción del servicio" {% if not puede_editar_cotizacion
+                                        %}readonly{% endif %}>{{ detalle.descripcion }}</textarea>
+                                    {% else %}
+                                    <strong>{{ detalle.nombre_concepto|default:detalle.descripcion }}</strong>
+                                    <div class="text-muted small">
+                                        {{ detalle.descripcion }}
+                                    </div>
                                     {% endif %}
                                 </td>
 
                                 <td class="cotizador-img-cell">
                                     {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
-                                        <button type="button"
-                                                class="cotizador-img-btn"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#modalProductoPartida{{ detalle.pk }}">
-                                            <img src="{{ detalle.producto_cotizable.imagen.url }}"
-                                                alt="{{ detalle.descripcion }}"
-                                                class="cotizador-partida-img">
-                                        </button>
+                                    <button type="button" class="cotizador-img-btn" data-bs-toggle="modal"
+                                        data-bs-target="#modalProductoPartida{{ detalle.pk }}">
+                                        <img src="{{ detalle.producto_cotizable.imagen.url }}"
+                                            alt="{{ detalle.descripcion }}" class="cotizador-partida-img">
+                                    </button>
                                     {% else %}
-                                        <div class="cotizador-partida-img cotizador-partida-img-empty">
-                                            <i class="bi bi-image"></i>
-                                        </div>
+                                    <div class="cotizador-partida-img cotizador-partida-img-empty">
+                                        <i class="bi bi-image"></i>
+                                    </div>
                                     {% endif %}
                                 </td>
 
                                 <td>{{ detalle.unidad }}</td>
 
                                 <td class="cotizador-sat-cell">
-                                    <input type="text"
-                                        name="clave_sat"
-                                        value="{{ detalle.clave_sat|default:'' }}"
+                                    <input type="text" name="clave_sat" value="{{ detalle.clave_sat|default:'' }}"
                                         form="formDetalle{{ detalle.pk }}"
-                                        class="form-control form-control-sm cotizador-inline-input">
+                                        class="form-control form-control-sm cotizador-inline-input" {% if not puede_editar_cotizacion %}readonly{% endif %}>
                                 </td>
 
                                 <td>
@@ -181,17 +356,23 @@
                                 </td>
 
                                 <td class="text-end">
-                                    <form method="post"
-                                        action="{% url 'ventas:cotizacion_detalle_delete' detalle.pk %}"
+                                    {% if puede_editar_cotizacion %}
+                                    <form method="post" action="{% url 'ventas:cotizacion_detalle_delete' detalle.pk %}"
                                         class="d-inline">
                                         {% csrf_token %}
-                                        <button type="submit"
-                                                class="btn btn-sm btn-outline-danger"
-                                                title="Eliminar partida"
-                                                onclick="return confirm('¿Deseas eliminar esta partida de la cotización?');">
+
+                                        <button type="submit" class="btn btn-sm btn-outline-danger"
+                                            title="Eliminar partida"
+                                            onclick="return confirm('¿Deseas eliminar esta partida de la cotización?');">
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     </form>
+                                    {% else %}
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" title="Bloqueado"
+                                        disabled>
+                                        <i class="bi bi-lock"></i>
+                                    </button>
+                                    {% endif %}
                                 </td>
                             </tr>
                             {% empty %}
@@ -208,22 +389,22 @@
                         </tbody>
                     </table>
                 </div>
-                    <div class="cotizador-resumen cotizador-resumen-cliente">
-                        <div class="cotizador-resumen-row">
-                            <span>Subtotal</span>
-                            <strong>${{ cotizacion.subtotal|floatformat:2|intcomma }}</strong>
-                        </div>
-
-                        <div class="cotizador-resumen-row">
-                            <span>16% IVA</span>
-                            <strong>${{ cotizacion.iva|floatformat:2|intcomma }}</strong>
-                        </div>
-
-                        <div class="cotizador-resumen-row cotizador-resumen-total">
-                            <span>Total</span>
-                            <strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong>
-                        </div>
+                <div class="cotizador-resumen cotizador-resumen-cliente">
+                    <div class="cotizador-resumen-row">
+                        <span>Subtotal</span>
+                        <strong>${{ cotizacion.subtotal|floatformat:2|intcomma }}</strong>
                     </div>
+
+                    <div class="cotizador-resumen-row">
+                        <span>16% IVA</span>
+                        <strong>${{ cotizacion.iva|floatformat:2|intcomma }}</strong>
+                    </div>
+
+                    <div class="cotizador-resumen-row cotizador-resumen-total">
+                        <span>Total</span>
+                        <strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong>
+                    </div>
+                </div>
             </div>
 
         </div>
@@ -235,6 +416,10 @@
                     <div>
                         <h2>Costos internos</h2>
                         <p>Precio base sin porcentaje y margen aplicado por partida.</p>
+
+                        {% if puede_editar_cotizacion %}
+                        <div class="cotizador-drop-hint-placeholder"></div>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -251,18 +436,15 @@
                         </thead>
 
                         <tbody>
-                           {% for detalle in detalles %}
+                            {% for detalle in detalles %}
                             <tr class="js-cotizador-costo-row" data-detalle-id="{{ detalle.pk }}">
                                 <td>{{ detalle.partida }}</td>
 
                                 <td>
-                                    <input type="number"
-                                        name="costo_unitario"
-                                        value="{{ detalle.costo_unitario|unlocalize }}"
-                                        min="0"
-                                        step="0.01"
+                                    <input type="number" name="costo_unitario"
+                                        value="{{ detalle.costo_unitario|unlocalize }}" min="0" step="0.01"
                                         form="formDetalle{{ detalle.pk }}"
-                                        class="form-control form-control-sm cotizador-inline-input">
+                                        class="form-control form-control-sm cotizador-inline-input" {% if not puede_editar_cotizacion %}readonly{% endif %}>
                                 </td>
 
                                 <td>
@@ -270,22 +452,23 @@
                                 </td>
 
                                 <td>
-                                    <input type="number"
-                                        name="porcentaje_ganancia"
-                                        value="{{ detalle.porcentaje_ganancia|unlocalize }}"
-                                        min="0"
-                                        step="0.01"
+                                    <input type="number" name="porcentaje_ganancia"
+                                        value="{{ detalle.porcentaje_ganancia|unlocalize }}" min="0" step="0.01"
                                         form="formDetalle{{ detalle.pk }}"
-                                        class="form-control form-control-sm cotizador-inline-input">
+                                        class="form-control form-control-sm cotizador-inline-input" {% if not puede_editar_cotizacion %}readonly{% endif %}>
                                 </td>
 
                                 <td class="text-end">
-                                    <button type="submit"
-                                            form="formDetalle{{ detalle.pk }}"
-                                            class="btn btn-sm btn-primary"
-                                            title="Guardar cambios">
+                                    {% if puede_editar_cotizacion %}
+                                    <button type="submit" form="formDetalle{{ detalle.pk }}"
+                                        class="btn btn-sm btn-primary" title="Guardar cambios">
                                         <i class="bi bi-save"></i>
                                     </button>
+                                    {% else %}
+                                    <button type="button" class="btn btn-sm btn-secondary" title="Bloqueado" disabled>
+                                        <i class="bi bi-lock"></i>
+                                    </button>
+                                    {% endif %}
                                 </td>
                             </tr>
                             {% empty %}
@@ -298,27 +481,27 @@
                         </tbody>
                     </table>
                 </div>
-                    <div class="cotizador-resumen cotizador-resumen-costos">
-                        <div class="cotizador-resumen-row">
-                            <span>Subtotal</span>
-                            <strong>${{ cotizacion.costo_total|floatformat:2|intcomma }}</strong>
-                        </div>
-
-                        <div class="cotizador-resumen-row">
-                            <span>16% IVA</span>
-                            <strong>${{ cotizacion.iva_costo_total|floatformat:2|intcomma }}</strong>
-                        </div>
-
-                        <div class="cotizador-resumen-row cotizador-resumen-total">
-                            <span>Total</span>
-                            <strong>${{ cotizacion.total_costo_con_iva|floatformat:2|intcomma }}</strong>
-                        </div>
-
-                        <div class="cotizador-resumen-row cotizador-resumen-ganancia">
-                            <span>Ganancia</span>
-                            <strong>${{ cotizacion.ganancia_total_con_iva|floatformat:2|intcomma }}</strong>
-                        </div>
+                <div class="cotizador-resumen cotizador-resumen-costos">
+                    <div class="cotizador-resumen-row">
+                        <span>Subtotal</span>
+                        <strong>${{ cotizacion.costo_total|floatformat:2|intcomma }}</strong>
                     </div>
+
+                    <div class="cotizador-resumen-row">
+                        <span>16% IVA</span>
+                        <strong>${{ cotizacion.iva_costo_total|floatformat:2|intcomma }}</strong>
+                    </div>
+
+                    <div class="cotizador-resumen-row cotizador-resumen-total">
+                        <span>Total</span>
+                        <strong>${{ cotizacion.total_costo_con_iva|floatformat:2|intcomma }}</strong>
+                    </div>
+
+                    <div class="cotizador-resumen-row cotizador-resumen-ganancia">
+                        <span>Ganancia</span>
+                        <strong>${{ cotizacion.ganancia_total_con_iva|floatformat:2|intcomma }}</strong>
+                    </div>
+                </div>
             </div>
 
         </aside>
@@ -336,9 +519,7 @@
                 <form method="get" class="rh-filters-form js-cotizador-catalogo-filtros">
                     <div class="row g-2">
                         <div class="col-12">
-                            <input type="search"
-                                name="q"
-                                value="{{ q }}"
+                            <input type="search" name="q" value="{{ q }}"
                                 class="form-control js-cotizador-catalogo-auto-submit"
                                 placeholder="Buscar producto, servicio, marca, modelo o clave SAT">
                         </div>
@@ -347,9 +528,9 @@
                             <select name="tipo" class="form-select js-cotizador-catalogo-auto-submit">
                                 <option value="">Todos los tipos</option>
                                 {% for value, label in tipos_producto %}
-                                    <option value="{{ value }}" {% if tipo == value %}selected{% endif %}>
-                                        {{ label }}
-                                    </option>
+                                <option value="{{ value }}" {% if tipo == value %}selected{% endif %}>
+                                    {{ label }}
+                                </option>
                                 {% endfor %}
                             </select>
                         </div>
@@ -361,18 +542,15 @@
                     <div class="cotizador-product-card">
                         <div class="cotizador-product-info">
                             {% if producto.imagen %}
-                                <button type="button"
-                                        class="cotizador-img-btn"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#modalProductoCatalogo{{ producto.pk }}">
-                                    <img src="{{ producto.imagen.url }}"
-                                        alt="{{ producto.nombre }}"
-                                        class="ventas-product-thumb">
-                                </button>
+                            <button type="button" class="cotizador-img-btn" data-bs-toggle="modal"
+                                data-bs-target="#modalProductoCatalogo{{ producto.pk }}">
+                                <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}"
+                                    class="ventas-product-thumb">
+                            </button>
                             {% else %}
-                                <div class="ventas-product-thumb ventas-product-thumb-empty">
-                                    <i class="bi bi-image"></i>
-                                </div>
+                            <div class="ventas-product-thumb ventas-product-thumb-empty">
+                                <i class="bi bi-image"></i>
+                            </div>
                             {% endif %}
 
                             <div>
@@ -386,23 +564,43 @@
                             </div>
                         </div>
 
-                        <form method="post"
-                            action="{% url 'ventas:cotizacion_agregar_producto' cotizacion.pk %}"
-                            class="cotizador-product-actions">
+                        {% if producto.pk in productos_agregados_ids %}
+                        <div class="cotizador-product-actions">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" disabled
+                                title="Este producto ya está agregado en la cotización">
+                                <i class="bi bi-check2-circle"></i>
+                                Ya agregado
+                            </button>
+                        </div>
+                        {% else %}
+                        {% if puede_editar_cotizacion %}
+                        <div class="cotizador-drag-handle js-cotizador-drag-handle"
+                            data-form-id="formAgregarProducto{{ producto.pk }}"
+                            data-producto-nombre="{{ producto.nombre }}"
+                            title="Arrastrar a la cotización">
+                            <i class="bi bi-grip-vertical"></i>
+                            Arrastrar
+                        </div>
+                        {% endif %}
+
+                        <form method="post" action="{% url 'ventas:cotizacion_agregar_producto' cotizacion.pk %}"
+                            id="formAgregarProducto{{ producto.pk }}" class="cotizador-product-actions">
                             {% csrf_token %}
+
                             <input type="hidden" name="producto_id" value="{{ producto.pk }}">
 
-                            <input type="number"
-                                name="cantidad"
-                                value="1"
-                                min="0.01"
-                                step="0.01"
-                                class="form-control form-control-sm">
+                            <input type="number" name="cantidad" value="1" min="0.01" step="0.01"
+                                class="form-control form-control-sm" {% if not puede_editar_cotizacion %}disabled{% endif %}>
 
-                            <button type="submit" class="btn btn-sm btn-primary">
+                            <button type="submit" class="btn btn-sm btn-primary" {% if not puede_editar_cotizacion %}disabled{% endif %}>
+                                {% if puede_editar_cotizacion %}
                                 Agregar
+                                {% else %}
+                                Bloqueado
+                                {% endif %}
                             </button>
                         </form>
+                        {% endif %}
                     </div>
                     {% empty %}
                     <div class="rh-empty">
@@ -420,7 +618,8 @@
 
 </div>
 
-<div class="modal fade" id="modalConceptoManual" tabindex="-1" aria-labelledby="modalConceptoManualLabel" aria-hidden="true">
+<div class="modal fade" id="modalConceptoManual" tabindex="-1" aria-labelledby="modalConceptoManualLabel"
+    aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
 
@@ -516,67 +715,67 @@
     </div>
 </div>
 {% for detalle in detalles %}
-    {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
-    <div class="modal fade" id="modalProductoPartida{{ detalle.pk }}" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-xl modal-dialog-centered">
-            <div class="modal-content cotizador-image-modal">
+{% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
+<div class="modal fade" id="modalProductoPartida{{ detalle.pk }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content cotizador-image-modal">
 
-                <div class="modal-header">
-                    <div>
-                        <h5 class="modal-title">
-                            {{ detalle.producto_cotizable.nombre }}
-                        </h5>
-                        <div class="text-muted small">
-                            {{ detalle.producto_cotizable.get_tipo_display }} · {{ detalle.unidad }}
-                        </div>
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title">
+                        {{ detalle.producto_cotizable.nombre }}
+                    </h5>
+                    <div class="text-muted small">
+                        {{ detalle.producto_cotizable.get_tipo_display }} · {{ detalle.unidad }}
                     </div>
-
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
 
-                <div class="modal-body">
-                    <img src="{{ detalle.producto_cotizable.imagen.url }}"
-                         alt="{{ detalle.producto_cotizable.nombre }}"
-                         class="cotizador-image-modal-img">
-                </div>
-
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
+
+            <div class="modal-body">
+                <img src="{{ detalle.producto_cotizable.imagen.url }}" alt="{{ detalle.producto_cotizable.nombre }}"
+                    class="cotizador-image-modal-img">
+            </div>
+
         </div>
     </div>
-    {% endif %}
+</div>
+{% endif %}
 {% endfor %}
 
 
 {% for producto in productos %}
-    {% if producto.imagen %}
-    <div class="modal fade" id="modalProductoCatalogo{{ producto.pk }}" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-xl modal-dialog-centered">
-            <div class="modal-content cotizador-image-modal">
+{% if producto.imagen %}
+<div class="modal fade" id="modalProductoCatalogo{{ producto.pk }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content cotizador-image-modal">
 
-                <div class="modal-header">
-                    <div>
-                        <h5 class="modal-title">
-                            {{ producto.nombre }}
-                        </h5>
-                        <div class="text-muted small">
-                            {{ producto.get_tipo_display }} · {{ producto.unidad_cotizacion }}
-                        </div>
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title">
+                        {{ producto.nombre }}
+                    </h5>
+                    <div class="text-muted small">
+                        {{ producto.get_tipo_display }} · {{ producto.unidad_cotizacion }}
                     </div>
-
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
 
-                <div class="modal-body">
-                    <img src="{{ producto.imagen.url }}"
-                         alt="{{ producto.nombre }}"
-                         class="cotizador-image-modal-img">
-                </div>
-
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
+
+            <div class="modal-body">
+                <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}" class="cotizador-image-modal-img">
+            </div>
+
         </div>
     </div>
-    {% endif %}
+</div>
+{% endif %}
 {% endfor %}
-<script src="{% static 'js/modules/ventas/cotizador.js' %}"></script>
+<script>
+    window.SIPRES_COTIZADOR_CSRF = "{{ csrf_token }}";
+</script>
+<script src="{% static 'js/modules/ventas/cotizador.js' %}?v=reordenar-ghost-2"></script>
 
 {% endblock %}

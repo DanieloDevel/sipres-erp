@@ -15,9 +15,9 @@
                 <i class="bi bi-box-seam"></i>
                 Ventas
             </span>
-            <h1>Catálogo comercial</h1>
+            <h1>{{ titulo_catalogo|default:"Catálogo comercial" }}</h1>
             <p>
-                Productos, materiales, equipos y servicios disponibles para cotización.
+                {{ subtitulo_catalogo|default:"Productos, materiales, equipos y servicios disponibles para cotización." }}
             </p>
         </div>
 

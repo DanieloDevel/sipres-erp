@@ -1,7 +1,7 @@
 .rh-page {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 15px;
 }
 
 .rh-header {
@@ -28,7 +28,7 @@
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-soft);
-    padding: 1px;
+    padding: 15px;
 }
 
 .rh-toolbar {
@@ -1073,5 +1073,197 @@
 @media (max-width: 430px) {
     .rh-detail-list {
         grid-template-columns: 1fr !important;
+    }
+}
+
+/* =========================
+   DIRECCIÓN - DETALLE AUTORIZACIÓN COTIZACIÓN
+========================= */
+
+.direccion-cotizacion-detail-page {
+    gap: 18px;
+    padding: 18px 20px 28px;
+}
+
+.direccion-cotizacion-detail-page .rh-card {
+    padding: 18px;
+}
+
+/* Evita que los importes KPI se corten con puntos suspensivos */
+.direccion-cotizacion-detail-page .rh-kpi-card {
+    min-width: 0;
+    overflow: visible;
+}
+
+.direccion-cotizacion-detail-page .rh-kpi-card>div {
+    min-width: 0;
+    width: 100%;
+    overflow: visible;
+}
+
+.direccion-cotizacion-detail-page .rh-kpi-card strong {
+    width: auto;
+    max-width: none;
+    overflow: visible;
+    text-overflow: unset;
+    white-space: nowrap;
+    font-size: 1.45rem;
+    line-height: 1.1;
+}
+
+/* Imagen junto a descripción de partida */
+.direccion-partida-descripcion {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 360px;
+}
+
+.direccion-partida-img-box {
+    width: 54px;
+    height: 54px;
+    min-width: 54px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color, #d0d5dd);
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.direccion-partida-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #ffffff;
+}
+
+.direccion-partida-img-empty {
+    color: #94a3b8;
+    font-size: 1.25rem;
+}
+
+.direccion-partida-texto {
+    min-width: 0;
+}
+
+.direccion-partida-texto strong {
+    display: block;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.direccion-partida-texto small {
+    display: block;
+    margin-top: 4px;
+    color: var(--text-secondary, #64748b);
+}
+
+/* Un poco más de aire en tabla */
+.direccion-cotizacion-detail-page .rh-table th {
+    padding: 14px 10px;
+}
+
+.direccion-cotizacion-detail-page .rh-table td {
+    padding: 14px 10px;
+}
+
+@media (max-width: 900px) {
+    .direccion-cotizacion-detail-page {
+        padding: 14px 12px 24px;
+    }
+
+    .direccion-cotizacion-detail-page .rh-card {
+        padding: 14px;
+    }
+
+    .direccion-partida-descripcion {
+        min-width: 280px;
+    }
+
+    .direccion-cotizacion-detail-page .rh-kpi-card strong {
+        font-size: 1.25rem;
+        white-space: normal;
+    }
+}
+
+/* =========================
+   DIRECCIÓN - MODAL IMAGEN PRODUCTO
+========================= */
+
+.direccion-partida-img-btn {
+    padding: 0;
+    cursor: zoom-in;
+    transition: 0.2s ease;
+}
+
+.direccion-partida-img-btn:hover {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.direccion-producto-modal-img-box {
+    width: 100%;
+    min-height: 60vh;
+    max-height: 78vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f8fafc;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.direccion-producto-modal-img {
+    max-width: 100%;
+    max-height: 76vh;
+    object-fit: contain;
+}
+
+/* =========================
+   DIRECCIÓN - KPIS COTIZACIÓN EN UNA FILA
+========================= */
+
+.direccion-cotizacion-detail-page .rh-dashboard-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.direccion-cotizacion-detail-page .rh-kpi-card {
+    padding: 16px;
+    min-height: 96px;
+}
+
+.direccion-cotizacion-detail-page .rh-kpi-card i {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    font-size: 1.15rem;
+}
+
+.direccion-cotizacion-detail-page .rh-kpi-card strong {
+    font-size: 1.35rem;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.direccion-cotizacion-detail-page .rh-kpi-card span {
+    font-size: 0.78rem;
+}
+
+.direccion-cotizacion-detail-page .rh-kpi-card small {
+    font-size: 0.72rem;
+}
+
+@media (max-width: 1200px) {
+    .direccion-cotizacion-detail-page .rh-dashboard-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+    .direccion-cotizacion-detail-page .rh-dashboard-grid {
+        grid-template-columns: 1fr;
     }
 }

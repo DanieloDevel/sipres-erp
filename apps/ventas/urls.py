@@ -2,42 +2,142 @@ from django.urls import path
 
 from . import views
 
-app_name = 'ventas'
+app_name = "ventas"
 
 urlpatterns = [
-    path('', views.ventas_index, name='index'),
-
-    path('clientes/', views.clientes_index, name='clientes'),
-    path('clientes/nuevo/', views.cliente_create, name='cliente_create'),
-    path('clientes/<int:pk>/', views.cliente_detail, name='cliente_detail'),
-    path('clientes/<int:pk>/editar/', views.cliente_update, name='cliente_update'),
-    path('clientes/<int:cliente_pk>/fiscal/', views.cliente_fiscal_update, name='cliente_fiscal_update'),
-
-    path('clientes/<int:cliente_pk>/contactos/nuevo/', views.contacto_create, name='contacto_create'),
-    path('contactos/<int:pk>/editar/', views.contacto_update, name='contacto_update'),
-
-    path('clientes/<int:cliente_pk>/direcciones/nueva/', views.direccion_create, name='direccion_create'),
-    path('direcciones/<int:pk>/editar/', views.direccion_update, name='direccion_update'),
-    
-    path('expedientes/', views.expedientes_index, name='expedientes'),
-    path('expedientes/nuevo/', views.expediente_create, name='expediente_create'),
-    path('expedientes/<int:pk>/', views.expediente_detail, name='expediente_detail'),
-    path('expedientes/<int:pk>/editar/', views.expediente_update, name='expediente_update'),
-    path('catalogo/', views.catalogo_index, name='catalogo'),
-    path('catalogo/nuevo/', views.producto_create, name='producto_create'),
-    path('catalogo/<int:pk>/', views.producto_detail, name='producto_detail'),
-    path('catalogo/<int:pk>/editar/', views.producto_update, name='producto_update'),
-
-    path('catalogo/<int:producto_pk>/precios/nuevo/', views.precio_producto_create, name='precio_producto_create'),
-    path('catalogo/precios/<int:pk>/editar/', views.precio_producto_update, name='precio_producto_update'),
-    path('cotizaciones/', views.cotizaciones_index, name='cotizaciones'),
-    path('expedientes/<int:expediente_pk>/cotizaciones/nueva/', views.cotizacion_create, name='cotizacion_create'),
-    path('cotizaciones/<int:pk>/', views.cotizacion_detail, name='cotizacion_detail'),
-    path('cotizaciones/<int:pk>/agregar-producto/', views.cotizacion_agregar_producto, name='cotizacion_agregar_producto'),
-    path('cotizaciones/<int:pk>/agregar-manual/', views.cotizacion_agregar_manual, name='cotizacion_agregar_manual'),
-    path('cotizaciones/detalles/<int:pk>/eliminar/', views.cotizacion_detalle_delete, name='cotizacion_detalle_delete'),
-    path('cotizaciones/detalles/<int:pk>/editar/', views.cotizacion_detalle_update, name='cotizacion_detalle_update'),
-    path('cotizaciones/detalles/<int:pk>/actualizar-linea/', views.cotizacion_detalle_inline_update, name='cotizacion_detalle_inline_update'),
-    
-    path('cotizaciones/<int:pk>/vista-previa/', views.cotizacion_preview, name='cotizacion_preview'),
+    path("", views.ventas_index, name="index"),
+    path("clientes/", views.clientes_index, name="clientes"),
+    path("clientes/nuevo/", views.cliente_create, name="cliente_create"),
+    path("clientes/<int:pk>/", views.cliente_detail, name="cliente_detail"),
+    path("clientes/<int:pk>/editar/", views.cliente_update, name="cliente_update"),
+    path(
+        "clientes/<int:cliente_pk>/fiscal/",
+        views.cliente_fiscal_update,
+        name="cliente_fiscal_update",
+    ),
+    path(
+        "clientes/<int:cliente_pk>/contactos/nuevo/",
+        views.contacto_create,
+        name="contacto_create",
+    ),
+    path("contactos/<int:pk>/editar/", views.contacto_update, name="contacto_update"),
+    path(
+        "clientes/<int:cliente_pk>/direcciones/nueva/",
+        views.direccion_create,
+        name="direccion_create",
+    ),
+    path(
+        "direcciones/<int:pk>/editar/", views.direccion_update, name="direccion_update"
+    ),
+    path("expedientes/", views.expedientes_index, name="expedientes"),
+    path("expedientes/nuevo/", views.expediente_create, name="expediente_create"),
+    path("expedientes/<int:pk>/", views.expediente_detail, name="expediente_detail"),
+    path(
+        "expedientes/<int:pk>/editar/",
+        views.expediente_update,
+        name="expediente_update",
+    ),
+    path(
+        "catalogo/productos/", views.catalogo_productos_index, name="catalogo_productos"
+    ),
+    path(
+        "catalogo/servicios/", views.catalogo_servicios_index, name="catalogo_servicios"
+    ),
+    path("catalogo/", views.catalogo_index, name="catalogo"),
+    path("catalogo/nuevo/", views.producto_create, name="producto_create"),
+    path("catalogo/<int:pk>/", views.producto_detail, name="producto_detail"),
+    path("catalogo/<int:pk>/editar/", views.producto_update, name="producto_update"),
+    path(
+        "catalogo/<int:producto_pk>/precios/nuevo/",
+        views.precio_producto_create,
+        name="precio_producto_create",
+    ),
+    path(
+        "catalogo/precios/<int:pk>/editar/",
+        views.precio_producto_update,
+        name="precio_producto_update",
+    ),
+    path("cotizaciones/", views.cotizaciones_index, name="cotizaciones"),
+    path(
+        "expedientes/<int:expediente_pk>/cotizaciones/nueva/",
+        views.cotizacion_create,
+        name="cotizacion_create",
+    ),
+    path("cotizaciones/<int:pk>/", views.cotizacion_detail, name="cotizacion_detail"),
+    path(
+        "cotizaciones/<int:pk>/agregar-producto/",
+        views.cotizacion_agregar_producto,
+        name="cotizacion_agregar_producto",
+    ),
+    path(
+        "cotizaciones/<int:pk>/agregar-manual/",
+        views.cotizacion_agregar_manual,
+        name="cotizacion_agregar_manual",
+    ),
+    path(
+        "cotizaciones/detalles/<int:pk>/eliminar/",
+        views.cotizacion_detalle_delete,
+        name="cotizacion_detalle_delete",
+    ),
+    path(
+        "cotizaciones/detalles/<int:pk>/editar/",
+        views.cotizacion_detalle_update,
+        name="cotizacion_detalle_update",
+    ),
+    path(
+        "cotizaciones/detalles/<int:pk>/actualizar-linea/",
+        views.cotizacion_detalle_inline_update,
+        name="cotizacion_detalle_inline_update",
+    ),
+    path(
+        "cotizaciones/<int:pk>/enviar-revision/",
+        views.cotizacion_enviar_revision,
+        name="cotizacion_enviar_revision",
+    ),
+    path(
+        "cotizaciones/<int:pk>/sugerencias/<int:regla_pk>/agregar/",
+        views.cotizacion_agregar_servicio_sugerido,
+        name="cotizacion_agregar_servicio_sugerido",
+    ),
+    path(
+        "cotizaciones/<int:pk>/sugerencias/<int:regla_pk>/ignorar/",
+        views.cotizacion_ignorar_servicio_sugerido,
+        name="cotizacion_ignorar_servicio_sugerido",
+    ),
+    path(
+        "cotizaciones/<int:pk>/vista-previa/",
+        views.cotizacion_preview,
+        name="cotizacion_preview",
+    ),
+    path(
+        "cotizaciones/enviar/",
+        views.cotizaciones_envio_index,
+        name="cotizaciones_envio",
+    ),
+    path(
+        "cotizaciones/<int:pk>/enviar/whatsapp/",
+        views.cotizacion_envio_whatsapp,
+        name="cotizacion_envio_whatsapp",
+    ),
+    path(
+        "cotizaciones/<int:pk>/enviar/correo/",
+        views.cotizacion_envio_correo,
+        name="cotizacion_envio_correo",
+    ),
+    path(
+        "cotizaciones/<int:pk>/enviar/marcar-impresa/",
+        views.cotizacion_envio_marcar_impresa,
+        name="cotizacion_envio_marcar_impresa",
+    ),
+    path("cotizaciones/<int:pk>/pdf/", views.cotizacion_pdf, name="cotizacion_pdf"),
+    path(
+        "cotizaciones/<int:pk>/revision-pdf/",
+        views.cotizacion_revision_pdf,
+        name="cotizacion_revision_pdf",
+    ),
+    path(
+        "cotizaciones/<int:pk>/reordenar-partidas/",
+        views.cotizacion_reordenar_detalles,
+        name="cotizacion_reordenar_detalles",
+    ),
 ]

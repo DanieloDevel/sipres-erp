@@ -1,0 +1,170 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<div class="rh-page ventas-page">
+    <div class="rh-header">
+        <div>
+            <span class="rh-section-label">Ventas</span>
+            <h1>Enviar cotizaciones</h1>
+            <p>
+                Cotizaciones aprobadas por Dirección listas para preparar envío por WhatsApp,
+                correo empresarial o impresión.
+            </p>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <form method="get" class="rh-filters-form">
+            <div class="rh-filter-group">
+                <label>Buscar</label>
+                <input type="text"
+                       name="q"
+                       value="{{ q }}"
+                       class="form-control"
+                       placeholder="Folio, cliente, asunto o aprobador">
+            </div>
+
+            <div class="rh-filter-group">
+                <label>Estado de envío</label>
+                <select name="estado_envio" class="form-select">
+                    <option value="">Todos</option>
+                    {% for value, label in estados_envio %}
+                    <option value="{{ value }}" {% if estado_envio == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="rh-filter-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search"></i>
+                    Filtrar
+                </button>
+
+                <a href="{% url 'ventas:cotizaciones_envio' %}" class="btn btn-outline-secondary">
+                    Limpiar
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <div class="rh-card">
+        <div class="table-responsive">
+            <table class="table rh-table ventas-envio-table align-middle">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Folio</th>
+                        <th>Cliente</th>
+                        <th>Estado cot.</th>
+                        <th>Aprobado por</th>
+                        <th>Estado envío</th>
+                        <th>Enviar por</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for cotizacion in cotizaciones %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+
+                        <td>
+                            <strong>{{ cotizacion.folio }}</strong>
+                            <div class="text-muted small">
+                                {{ cotizacion.asunto|default:"Sin asunto" }}
+                            </div>
+                        </td>
+
+                        <td>
+                            {{ cotizacion.cliente.nombre_comercial }}
+                        </td>
+
+                        <td>
+                            <span class="badge bg-success">
+                                {{ cotizacion.get_estado_display }}
+                            </span>
+                        </td>
+
+                        <td>
+                            {% if cotizacion.aprobada_por %}
+                                {{ cotizacion.aprobada_por.get_full_name|default:cotizacion.aprobada_por.username }}
+                            {% else %}
+                                <span class="text-muted">Sin dato</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <span class="badge bg-info text-dark">
+                                {{ cotizacion.get_estado_envio_display }}
+                            </span>
+
+                            {% if cotizacion.fecha_envio %}
+                            <div class="text-muted small">
+                                {{ cotizacion.fecha_envio|date:"d/m/Y H:i" }}
+                            </div>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <div class="ventas-envio-actions">
+                                <a href="{% url 'ventas:cotizacion_envio_whatsapp' cotizacion.pk %}"
+                                   target="_blank"
+                                   class="btn btn-sm btn-outline-success"
+                                   title="Preparar envío por WhatsApp">
+                                    <i class="bi bi-whatsapp"></i>
+                                </a>
+
+                                <a href="{% url 'ventas:cotizacion_envio_correo' cotizacion.pk %}"
+                                   class="btn btn-sm btn-outline-primary"
+                                   title="Preparar correo empresarial">
+                                    <i class="bi bi-envelope"></i>
+                                </a>
+                            </div>
+                        </td>
+
+                        <td>
+                            <div class="ventas-envio-actions">
+                                <a href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}?modo=inline"
+                                target="_blank"
+                                class="btn btn-sm btn-outline-secondary"
+                                title="Abrir PDF de cotización">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}"
+                                class="btn btn-sm btn-outline-danger"
+                                title="Descargar PDF de cotización">
+                                    <i class="bi bi-file-earmark-pdf"></i>
+                                </a>
+
+                                <form method="post"
+                                      action="{% url 'ventas:cotizacion_envio_marcar_impresa' cotizacion.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-dark"
+                                            title="Marcar como impresa">
+                                        <i class="bi bi-printer"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">
+                            No hay cotizaciones aprobadas pendientes para envío.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
