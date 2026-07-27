@@ -1,0 +1,24 @@
+/* =========================
+   ALMACÉN - PANEL PRINCIPAL
+========================= */
+
+.almacen-kpi-card span {
+    display: block;
+    color: #64748b;
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.almacen-kpi-card strong {
+    display: block;
+    margin: 6px 0;
+    color: #0f172a;
+    font-size: 2rem;
+    font-weight: 900;
+}
+
+.almacen-kpi-card p {
+    color: #64748b;
+    font-size: 0.88rem;
+}

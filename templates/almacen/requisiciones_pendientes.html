@@ -1,0 +1,156 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/requisiciones_pendientes.css' %}?v=1">
+
+<div class="rh-page almacen-page">
+
+    <div class="rh-header almacen-header-compacto">
+        <div>
+            <span class="rh-section-label">Almacén</span>
+            <h1>Requisiciones pendientes</h1>
+            <p>
+                Requisiciones de material enviadas por Ventas para validar disponibilidad en almacén.
+            </p>
+        </div>
+
+        <form method="get" class="almacen-filtros-compactos">
+            <input type="hidden" name="embed" value="1">
+
+            <div>
+                <label>Buscar</label>
+                <input type="text"
+                       name="q"
+                       value="{{ q }}"
+                       class="form-control"
+                       placeholder="Folio, cliente, cotización o expediente">
+            </div>
+
+            <div class="almacen-filter-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search"></i>
+                    Filtrar
+                </button>
+
+                <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
+                   class="btn btn-outline-secondary">
+                    Limpiar
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <div class="rh-card">
+        <div class="table-responsive">
+            <table class="table rh-table align-middle">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Requisición</th>
+                        <th>Cotización</th>
+                        <th>Cliente</th>
+                        <th>Expediente</th>
+                        <th>Fecha envío</th>
+                        <th>Generada por</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for requisicion in requisiciones %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+
+                        <td>
+                            <strong>{{ requisicion.folio }}</strong>
+                            <div class="small text-muted">
+                                Material solicitado por Ventas
+                            </div>
+                        </td>
+
+                        <td>
+                            <strong>{{ requisicion.cotizacion.folio }}</strong>
+                            <div class="small text-muted">
+                                {{ requisicion.cotizacion.asunto|default:"Sin asunto" }}
+                            </div>
+                        </td>
+
+                        <td>
+                            {{ requisicion.cliente.nombre_comercial }}
+                        </td>
+
+                        <td>
+                            {% if requisicion.expediente %}
+                                <strong>{{ requisicion.expediente.folio }}</strong>
+                                <div class="small text-muted">
+                                    {{ requisicion.expediente.get_estado_display }}
+                                </div>
+                            {% else %}
+                                <span class="text-muted">Sin expediente</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if requisicion.fecha_envio_almacen %}
+                                {{ requisicion.fecha_envio_almacen|date:"d/m/Y H:i" }}
+                            {% else %}
+                                <span class="text-muted">Sin fecha</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if requisicion.generada_por %}
+                                {{ requisicion.generada_por.get_full_name|default:requisicion.generada_por.username }}
+                            {% else %}
+                                <span class="text-muted">Sin dato</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <span class="badge bg-info text-dark">
+                                {{ requisicion.get_estado_display }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <div class="almacen-actions">
+                                <a href="{% url 'ventas:requisicion_material_detail' requisicion.pk %}?embed=1&origen=almacen"
+                                class="btn btn-sm btn-outline-secondary"
+                                title="Ver requisición generada por Ventas">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                <a href="{% url 'ventas:requisicion_material_pdf' requisicion.pk %}?modo=inline"
+                                   target="_blank"
+                                   class="btn btn-sm btn-outline-danger"
+                                   title="Ver PDF de requisición">
+                                    <i class="bi bi-file-earmark-pdf"></i>
+                                </a>
+
+                                <button type="button"
+                                        class="btn btn-sm btn-primary"
+                                        disabled
+                                        title="Próximo paso: validar existencia">
+                                    <i class="bi bi-clipboard-check"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted py-4">
+                            No hay requisiciones pendientes de validación.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

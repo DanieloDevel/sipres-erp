@@ -292,10 +292,29 @@
             </button>
 
             <div class="sidebar-submenu">
-                <a href="#" class="sidebar-sublink">
+
+                <a href="{% url 'almacen:index' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-index"
+                data-tab-title="Dashboard Almacén"
+                data-tab-icon="bi-speedometer2"
+                data-tab-url="{% url 'almacen:index' %}?embed=1">
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard Almacén</span>
                 </a>
+
+                <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-requisiciones"
+                data-tab-title="Requisiciones almacén"
+                data-tab-icon="bi-clipboard-check"
+                data-tab-url="{% url 'almacen:requisiciones_pendientes' %}?embed=1">
+                    <i class="bi bi-clipboard-check"></i>
+                    <span>Requisiciones</span>
+                </a>
+
             </div>
         </div>
         {% endif %}

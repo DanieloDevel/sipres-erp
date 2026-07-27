@@ -178,7 +178,7 @@
                                             </button>
                                         </form>
                                         {% else %}
-                                        <a href="{% url 'ventas:requisicion_material_detail' cotizacion.requisicion_material_obj.pk %}?embed=1"
+                                        <a href="{% url 'ventas:requisicion_material_detail' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=aceptadas"
                                         class="btn btn-sm btn-outline-success"
                                         title="Ver requisición de material">
                                             <i class="bi bi-box-seam"></i>

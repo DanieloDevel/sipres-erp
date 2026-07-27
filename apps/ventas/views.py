@@ -2758,10 +2758,12 @@ def requisicion_material_detail(request, pk):
         .filter(activo=True)
         .order_by("partida", "id")
     )
+    origen = request.GET.get('origen', '').strip()
 
     context = {
         "requisicion": requisicion,
         "detalles": detalles,
+        'origen': origen,
     }
 
     return render(request, "ventas/requisiciones/material_detail.html", context)

@@ -19,11 +19,25 @@
         </div>
 
         <div class="rh-header-actions">
-            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
-               class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left"></i>
-                Volver
-            </a>
+            {% if origen == "almacen" %}
+                <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
+                class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i>
+                    Volver
+                </a>
+            {% elif origen == "aceptadas" %}
+                <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
+                class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i>
+                    Volver
+                </a>
+            {% else %}
+                <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
+                class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i>
+                    Volver
+                </a>
+            {% endif %}
 
             <a href="{% url 'ventas:requisicion_material_pdf' requisicion.pk %}?modo=inline"
                target="_blank"

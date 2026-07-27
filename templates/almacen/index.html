@@ -1,0 +1,41 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/index.css' %}?v=1">
+
+<div class="rh-page almacen-page">
+    <div class="rh-header">
+        <div>
+            <span class="rh-section-label">Almacén</span>
+            <h1>Panel de almacén</h1>
+            <p>
+                Gestión de requisiciones de material, existencias, entradas, salidas,
+                devoluciones y validación de materiales solicitados por Ventas.
+            </p>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="rh-card almacen-kpi-card">
+                <span>Requisiciones pendientes</span>
+                <strong>{{ total_pendientes }}</strong>
+                <p>Solicitudes enviadas por Ventas pendientes de validación.</p>
+
+                <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
+                   class="btn btn-primary btn-sm"
+                   data-open-tab="true"
+                   data-tab-id="almacen-requisiciones"
+                   data-tab-title="Requisiciones almacén"
+                   data-tab-icon="bi-box-seam"
+                   data-tab-url="{% url 'almacen:requisiciones_pendientes' %}?embed=1">
+                    <i class="bi bi-box-seam"></i>
+                    Ver requisiciones
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
