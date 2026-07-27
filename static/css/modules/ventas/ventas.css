@@ -698,12 +698,14 @@
     border: 1px solid var(--ventas-borde);
     border-radius: 5px;
 }
+
 .cotizador-botones-docs {
     padding: 9px;
     background: var(--ventas-fondo-docs);
     border: 1px solid var(--ventas-borde);
     border-radius: 5px;
 }
+
 .cotizador-product-info {
     display: flex;
     align-items: flex-start;
@@ -1582,5 +1584,83 @@
 
     .cotizador-partida-order-cell {
         gap: 5px;
+    }
+}
+
+/* =========================
+   HEADER COMPACTO ENVÍO COTIZACIONES
+========================= */
+
+.ventas-envio-header-compacto {
+    display: grid !important;
+    grid-template-columns: minmax(300px, 1fr) minmax(620px, 850px);
+    align-items: end !important;
+    gap: 16px;
+    margin-bottom: 12px !important;
+}
+
+.ventas-envio-header-title h1 {
+    margin-bottom: 2px;
+}
+
+.ventas-envio-header-title p {
+    max-width: 720px;
+}
+
+.ventas-envio-filtros-compactos {
+    display: grid;
+    grid-template-columns: minmax(260px, 1.3fr) minmax(190px, 0.7fr) auto;
+    align-items: end;
+    gap: 8px;
+    padding: 10px;
+    background: #ffffff;
+    border: 1px solid var(--ventas-borde);
+    border-radius: 14px;
+    box-shadow: var(--ventas-sombra);
+}
+
+.ventas-envio-filter-field label {
+    display: block;
+    margin-bottom: 3px;
+    color: #334155;
+    font-size: 0.74rem;
+    font-weight: 800;
+}
+
+.ventas-envio-filter-field .form-control,
+.ventas-envio-filter-field .form-select {
+    min-height: 34px;
+}
+
+.ventas-envio-filter-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ventas-envio-filter-actions .btn {
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+@media (max-width: 1200px) {
+    .ventas-envio-header-compacto {
+        grid-template-columns: 1fr !important;
+    }
+
+    .ventas-envio-filtros-compactos {
+        grid-template-columns: 1fr 220px auto;
+    }
+}
+
+@media (max-width: 768px) {
+    .ventas-envio-filtros-compactos {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-envio-filter-actions {
+        justify-content: flex-end;
     }
 }

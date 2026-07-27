@@ -1898,7 +1898,10 @@ def cotizaciones_envio_index(request):
             "enviada_por",
         )
         .filter(
-            estado=Cotizacion.EstadoCotizacion.APROBADA,
+            estado__in=[
+                Cotizacion.EstadoCotizacion.APROBADA,
+                Cotizacion.EstadoCotizacion.ENVIADA_CLIENTE,
+            ],
             activo=True,
         )
         .order_by("-fecha_aprobacion", "-actualizado_en")
@@ -2155,11 +2158,18 @@ def cotizacion_envio_confirmar(request, pk):
         else:
             messages.error(request, 'No se pudo confirmar el envío porque no hay un medio válido.')
             return redirect('ventas:cotizaciones_envio')
+        
+        cotizacion.estado = Cotizacion.EstadoCotizacion.ENVIADA_CLIENTE
+
+        if cotizacion.expediente:
+            cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.COTIZADO
+            cotizacion.expediente.save(update_fields=['estado', 'actualizado_en'])
 
         cotizacion.enviada_por = request.user
         cotizacion.fecha_envio = timezone.now()
 
         cotizacion.save(update_fields=[
+            'estado',
             'estado_envio',
             'medio_envio',
             'enviada_por',
@@ -2173,3 +2183,70 @@ def cotizacion_envio_confirmar(request, pk):
         )
 
     return redirect('ventas:cotizaciones_envio')
+
+@login_required
+@permiso_modulo_required('VENTAS', 'enviar')
+def cotizacion_cliente_acepta(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related('cliente', 'expediente'),
+        pk=pk,
+        estado=Cotizacion.EstadoCotizacion.ENVIADA_CLIENTE,
+        activo=True,
+    )
+
+    if request.method == 'POST':
+        cotizacion.estado = Cotizacion.EstadoCotizacion.ACEPTADA
+
+        if cotizacion.expediente:
+            cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.COTIZACION_ACEPTADA
+            cotizacion.expediente.save(update_fields=['estado', 'actualizado_en'])
+
+        cotizacion.save(update_fields=[
+            'estado',
+            'actualizado_en',
+        ])
+
+        messages.success(
+            request,
+            f'La cotización {cotizacion.folio} fue marcada como aceptada por el cliente.'
+        )
+
+    return redirect('ventas:cotizaciones_envio')
+
+@login_required
+@permiso_modulo_required('VENTAS', 'enviar')
+def cotizacion_cliente_rechaza(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related('cliente', 'expediente'),
+        pk=pk,
+        estado=Cotizacion.EstadoCotizacion.ENVIADA_CLIENTE,
+        activo=True,
+    )
+
+    if request.method == 'POST':
+        motivo = request.POST.get('motivo_rechazo', '').strip()
+
+        cotizacion.estado = Cotizacion.EstadoCotizacion.RECHAZADA
+
+        if motivo:
+            cotizacion.observaciones_internas = (
+                f'{cotizacion.observaciones_internas or ""}\n\n'
+                f'Rechazo del cliente: {motivo}'
+            ).strip()
+
+        if cotizacion.expediente:
+            cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
+            cotizacion.expediente.save(update_fields=['estado', 'actualizado_en'])
+
+        cotizacion.save(update_fields=[
+            'estado',
+            'observaciones_internas',
+            'actualizado_en',
+        ])
+
+        messages.warning(
+            request,
+            f'La cotización {cotizacion.folio} fue marcada como rechazada por el cliente.'
+        )
+
+    return redirect('ventas:cotizaciones_envio')    

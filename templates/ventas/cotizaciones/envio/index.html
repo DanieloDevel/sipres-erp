@@ -5,52 +5,56 @@
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
 
 <div class="rh-page ventas-page">
-    <div class="rh-header">
-        <div>
-            <span class="rh-section-label">Ventas</span>
-            <h1>Enviar cotizaciones</h1>
-            <p>
-                Cotizaciones aprobadas por Dirección listas para preparar envío por WhatsApp,
-                correo empresarial o impresión.
-            </p>
+    <div class="rh-header ventas-envio-header-compacto">
+    <div class="ventas-envio-header-title">
+        <span class="rh-section-label">Ventas</span>
+
+        <h1>Enviar cotizaciones</h1>
+
+        <p>
+            Cotizaciones aprobadas por Dirección listas para preparar envío por WhatsApp,
+            correo empresarial o impresión.
+        </p>
+    </div>
+
+    <form method="get" class="ventas-envio-filtros-compactos">
+        <input type="hidden" name="embed" value="1">
+
+        <div class="ventas-envio-filter-field ventas-envio-filter-search">
+            <label>Buscar</label>
+            <input type="text"
+                   name="q"
+                   value="{{ q }}"
+                   class="form-control"
+                   placeholder="Folio, cliente, asunto o aprobador">
         </div>
-    </div>
 
-    <div class="rh-card">
-        <form method="get" class="rh-filters-form">
-            <div class="rh-filter-group">
-                <label>Buscar</label>
-                <input type="text"
-                       name="q"
-                       value="{{ q }}"
-                       class="form-control"
-                       placeholder="Folio, cliente, asunto o aprobador">
-            </div>
+        <div class="ventas-envio-filter-field">
+            <label>Estado de envío</label>
+            <select name="estado_envio" class="form-select">
+                <option value="">Todos</option>
 
-            <div class="rh-filter-group">
-                <label>Estado de envío</label>
-                <select name="estado_envio" class="form-select">
-                    <option value="">Todos</option>
-                    {% for value, label in estados_envio %}
-                    <option value="{{ value }}" {% if estado_envio == value %}selected{% endif %}>
-                        {{ label }}
-                    </option>
-                    {% endfor %}
-                </select>
-            </div>
+                {% for value, label in estados_envio %}
+                <option value="{{ value }}" {% if estado_envio == value %}selected{% endif %}>
+                    {{ label }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
 
-            <div class="rh-filter-actions">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-search"></i>
-                    Filtrar
-                </button>
+        <div class="ventas-envio-filter-actions">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-search"></i>
+                Filtrar
+            </button>
 
-                <a href="{% url 'ventas:cotizaciones_envio' %}" class="btn btn-outline-secondary">
-                    Limpiar
-                </a>
-            </div>
-        </form>
-    </div>
+            <a href="{% url 'ventas:cotizaciones_envio' %}?embed=1"
+               class="btn btn-outline-secondary">
+                Limpiar
+            </a>
+        </div>
+    </form>
+</div>
 
     <div class="rh-card">
         <div class="table-responsive">
@@ -197,6 +201,28 @@
                                     </button>
                                 </form>
                                 {% endif %}
+                                {% if cotizacion.estado == "ENVIADA_CLIENTE" %}
+                                <form method="post"
+                                    action="{% url 'ventas:cotizacion_cliente_acepta' cotizacion.pk %}"
+                                    class="d-inline"
+                                    onsubmit="return confirm('¿Confirmas que el cliente aceptó esta cotización?');">
+                                    {% csrf_token %}
+
+                                    <button type="submit"
+                                            class="btn btn-sm btn-success"
+                                            title="Cliente aceptó la cotización">
+                                        <i class="bi bi-hand-thumbs-up"></i>
+                                    </button>
+                                </form>
+
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalRechazoCliente{{ cotizacion.pk }}"
+                                        title="Cliente rechazó la cotización">
+                                    <i class="bi bi-hand-thumbs-down"></i>
+                                </button>
+                                {% endif %}
 
                                 <form method="post"
                                       action="{% url 'ventas:cotizacion_envio_marcar_impresa' cotizacion.pk %}">
@@ -213,7 +239,7 @@
 
                     {% empty %}
                     <tr>
-                        <td colspan="8" class="text-center text-muted py-4">
+                        <td colspan="9" class="text-center text-muted py-4">
                             No hay cotizaciones aprobadas pendientes para envío.
                         </td>
                     </tr>
@@ -224,4 +250,44 @@
     </div>
 </div>
 
+
+{% for cotizacion in cotizaciones %}
+{% if cotizacion.estado == "ENVIADA_CLIENTE" %}
+<div class="modal fade" id="modalRechazoCliente{{ cotizacion.pk }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+
+            <form method="post" action="{% url 'ventas:cotizacion_cliente_rechaza' cotizacion.pk %}">
+                {% csrf_token %}
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Rechazar cotización {{ cotizacion.folio }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body">
+                    <label class="form-label">Motivo del rechazo</label>
+                    <textarea name="motivo_rechazo"
+                              class="form-control"
+                              rows="4"
+                              placeholder="Ejemplo: el cliente solicitó ajuste de precio, cambió el alcance o canceló la solicitud."></textarea>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-hand-thumbs-down"></i>
+                        Marcar como rechazada
+                    </button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
 {% endblock %}

@@ -145,4 +145,14 @@ urlpatterns = [
         views.cotizacion_envio_confirmar,
         name="cotizacion_envio_confirmar",
     ),
+    path(
+        "cotizaciones/<int:pk>/cliente/acepta/",
+        views.cotizacion_cliente_acepta,
+        name="cotizacion_cliente_acepta",
+    ),
+    path(
+        "cotizaciones/<int:pk>/cliente/rechaza/",
+        views.cotizacion_cliente_rechaza,
+        name="cotizacion_cliente_rechaza",
+    ),
 ]
