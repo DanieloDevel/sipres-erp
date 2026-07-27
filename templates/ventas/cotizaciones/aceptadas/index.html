@@ -1,0 +1,276 @@
+{% extends 'base/base_embed.html' %}
+{% load static humanize %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}?v=anticipos-1">
+
+<div class="rh-page ventas-page">
+    <div class="rh-header ventas-envio-header-compacto">
+        <div class="ventas-envio-header-title">
+            <span class="rh-section-label">Ventas</span>
+
+            <h1>Cotizaciones aceptadas</h1>
+
+            <p>
+                Seguimiento de cotizaciones aceptadas por el cliente, anticipo requerido
+                y condición de pago antes de liberar operación.
+            </p>
+        </div>
+
+        <form method="get" class="ventas-envio-filtros-compactos">
+            <input type="hidden" name="embed" value="1">
+
+            <div class="ventas-envio-filter-field ventas-envio-filter-search">
+                <label>Buscar</label>
+                <input type="text"
+                       name="q"
+                       value="{{ q }}"
+                       class="form-control"
+                       placeholder="Folio, cliente, asunto o expediente">
+            </div>
+
+            <div class="ventas-envio-filter-field">
+                <label>Estado anticipo</label>
+                <select name="estado_anticipo" class="form-select">
+                    <option value="">Todos</option>
+
+                    {% for value, label in estados_anticipo %}
+                    <option value="{{ value }}" {% if estado_anticipo == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="ventas-envio-filter-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search"></i>
+                    Filtrar
+                </button>
+
+                <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
+                   class="btn btn-outline-secondary">
+                    Limpiar
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <div class="rh-card">
+        <div class="table-responsive">
+            <table class="table rh-table ventas-envio-table align-middle">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Folio</th>
+                        <th>Cliente</th>
+                        <th>Tipo cliente</th>
+                        <th>Total</th>
+                        <th>Anticipo</th>
+                        <th>Recibido</th>
+                        <th>Saldo</th>
+                        <th>Estado</th>
+                        <th>Expediente</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for cotizacion in cotizaciones %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+
+                        <td>
+                            <strong>{{ cotizacion.folio }}</strong>
+                            <div class="text-muted small">
+                                {{ cotizacion.asunto|default:"Sin asunto" }}
+                            </div>
+                        </td>
+
+                        <td>{{ cotizacion.cliente.nombre_comercial }}</td>
+
+                        <td>
+                            <span class="badge bg-light text-dark">
+                                {{ cotizacion.cliente.get_tipo_cliente_display }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong>
+                        </td>
+
+                        <td>
+                            {% if cotizacion.control_anticipo_obj %}
+                                {{ cotizacion.control_anticipo_obj.porcentaje_requerido|floatformat:2 }}%
+                                <div class="small text-muted">
+                                    ${{ cotizacion.control_anticipo_obj.monto_requerido|floatformat:2|intcomma }}
+                                </div>
+                            {% else %}
+                                <span class="text-muted">Sin control</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if cotizacion.control_anticipo_obj %}
+                                ${{ cotizacion.control_anticipo_obj.monto_recibido|floatformat:2|intcomma }}
+                            {% else %}
+                                <span class="text-muted">$0.00</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if cotizacion.control_anticipo_obj %}
+                                ${{ cotizacion.control_anticipo_obj.saldo_pendiente|floatformat:2|intcomma }}
+                            {% else %}
+                                <span class="text-muted">Sin dato</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if cotizacion.control_anticipo_obj %}
+                                <span class="badge bg-info text-dark">
+                                    {{ cotizacion.control_anticipo_obj.get_estado_display }}
+                                </span>
+                            {% else %}
+                                <span class="badge bg-secondary">Pendiente</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if cotizacion.expediente %}
+                                <strong>{{ cotizacion.expediente.folio }}</strong>
+                                <div class="small text-muted">
+                                    {{ cotizacion.expediente.get_estado_display }}
+                                </div>
+                            {% else %}
+                                <span class="text-muted">Sin expediente</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <div class="ventas-envio-actions">
+                                <a href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=aceptadas"
+                                   class="btn btn-sm btn-outline-secondary"
+                                   title="Ver cotización">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                <button type="button"
+                                        class="btn btn-sm btn-primary"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalAnticipo{{ cotizacion.pk }}"
+                                        title="Registrar anticipo o condición de pago">
+                                    <i class="bi bi-cash-coin"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="11" class="text-center text-muted py-4">
+                            No hay cotizaciones aceptadas pendientes de seguimiento.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% for cotizacion in cotizaciones %}
+<div class="modal fade" id="modalAnticipo{{ cotizacion.pk }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+
+            <form method="post" action="{% url 'ventas:cotizacion_registrar_anticipo' cotizacion.pk %}">
+                {% csrf_token %}
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Anticipo / condición de pago {{ cotizacion.folio }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="alert alert-light border">
+                        <strong>Cliente:</strong> {{ cotizacion.cliente.nombre_comercial }}<br>
+                        <strong>Tipo:</strong> {{ cotizacion.cliente.get_tipo_cliente_display }}<br>
+                        <strong>Total cotización:</strong> ${{ cotizacion.total|floatformat:2|intcomma }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Porcentaje requerido</label>
+                        <input type="number"
+                               name="porcentaje_requerido"
+                               class="form-control"
+                               min="0"
+                               max="100"
+                               step="0.01"
+                               value="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.porcentaje_requerido }}{% elif cotizacion.cliente.tipo_cliente == 'NUEVO' %}70.00{% else %}0.00{% endif %}">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Monto recibido</label>
+                        <input type="number"
+                               name="monto_recibido"
+                               class="form-control"
+                               min="0"
+                               step="0.01"
+                               value="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_recibido }}{% else %}0.00{% endif %}">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Forma de pago</label>
+                        <input type="text"
+                               name="forma_pago"
+                               class="form-control"
+                               placeholder="Transferencia, efectivo, cheque..."
+                               value="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.forma_pago|default:'' }}{% endif %}">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Referencia de pago</label>
+                        <input type="text"
+                               name="referencia_pago"
+                               class="form-control"
+                               placeholder="Folio, referencia bancaria o nota interna"
+                               value="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.referencia_pago|default:'' }}{% endif %}">
+                    </div>
+
+                    <div class="form-check mb-3">
+                        <input type="checkbox"
+                               name="no_requiere_anticipo"
+                               class="form-check-input"
+                               id="noRequiere{{ cotizacion.pk }}">
+                        <label class="form-check-label" for="noRequiere{{ cotizacion.pk }}">
+                            No requiere anticipo / crédito autorizado
+                        </label>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Observaciones</label>
+                        <textarea name="observaciones"
+                                  class="form-control"
+                                  rows="3"
+                                  placeholder="Ejemplo: cliente frecuente autorizado a pagar contra entrega.">{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.observaciones|default:'' }}{% endif %}</textarea>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save"></i>
+                        Guardar seguimiento
+                    </button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+{% endblock %}

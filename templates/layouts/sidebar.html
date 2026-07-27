@@ -251,6 +251,17 @@
                     <i class="bi bi-send"></i>
                     <span>Enviar cotizaciones</span>
                 </a>
+
+                <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-cotizaciones-aceptadas"
+                data-tab-title="Cotizaciones aceptadas"
+                data-tab-icon="bi-cash-coin"
+                data-tab-url="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1">
+                    <i class="bi bi-cash-coin"></i>
+                    Cotizaciones aceptadas
+                </a>
             </div>
         </div>
         {% endif %}

@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings
 from django.core.validators import MinValueValidator
@@ -543,6 +543,9 @@ class ExpedienteServicio(models.Model):
         COTIZACION_ACEPTADA = "COTIZACION_ACEPTADA", "Cotización aceptada"
         CANCELADO = "CANCELADO", "Cancelado"
         CERRADO = "CERRADO", "Cerrado"
+        PENDIENTE_ANTICIPO = 'PENDIENTE_ANTICIPO', 'Pendiente de anticipo / condición de pago'
+        ANTICIPO_RECIBIDO = 'ANTICIPO_RECIBIDO', 'Anticipo recibido'
+        LISTO_PARA_OPERACION = 'LISTO_PARA_OPERACION', 'Listo para operación'
 
     folio = models.CharField(max_length=40, unique=True, blank=True, null=True)
 
@@ -1276,3 +1279,103 @@ class ConfiguracionEnvioCotizaciones(models.Model):
             ConfiguracionEnvioCotizaciones.objects.exclude(
                 pk=self.pk
             ).update(activo=False)
+            
+class ControlAnticipoCotizacion(models.Model):
+    class EstadoAnticipo(models.TextChoices):
+        PENDIENTE_CONFIGURAR = 'PENDIENTE_CONFIGURAR', 'Pendiente de configurar'
+        SOLICITADO = 'SOLICITADO', 'Anticipo solicitado'
+        PARCIAL = 'PARCIAL', 'Pago parcial recibido'
+        RECIBIDO = 'RECIBIDO', 'Anticipo recibido'
+        NO_REQUIERE = 'NO_REQUIERE', 'No requiere anticipo'
+        CANCELADO = 'CANCELADO', 'Cancelado'
+
+    cotizacion = models.OneToOneField(
+        'Cotizacion',
+        on_delete=models.CASCADE,
+        related_name='control_anticipo'
+    )
+
+    estado = models.CharField(
+        max_length=30,
+        choices=EstadoAnticipo.choices,
+        default=EstadoAnticipo.PENDIENTE_CONFIGURAR
+    )
+
+    porcentaje_requerido = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal('70.00')
+    )
+
+    monto_requerido = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal('0.00')
+    )
+
+    monto_recibido = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal('0.00')
+    )
+
+    fecha_solicitud = models.DateField(blank=True, null=True)
+    fecha_pago = models.DateField(blank=True, null=True)
+
+    forma_pago = models.CharField(max_length=80, blank=True, null=True)
+    referencia_pago = models.CharField(max_length=120, blank=True, null=True)
+
+    solicitado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='anticipos_cotizacion_solicitados'
+    )
+
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='anticipos_cotizacion_registrados'
+    )
+
+    observaciones = models.TextField(blank=True, null=True)
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Control de anticipo de cotización'
+        verbose_name_plural = 'Controles de anticipos de cotizaciones'
+        ordering = ['-actualizado_en']
+
+    def __str__(self):
+        return f'Anticipo {self.cotizacion.folio}'
+
+    @property
+    def saldo_pendiente(self):
+        saldo = (self.monto_requerido or Decimal('0.00')) - (self.monto_recibido or Decimal('0.00'))
+
+        if saldo < Decimal('0.00'):
+            return Decimal('0.00')
+
+        return saldo
+
+    @property
+    def porcentaje_recibido(self):
+        if not self.monto_requerido or self.monto_requerido <= Decimal('0.00'):
+            return Decimal('0.00')
+
+        porcentaje = (self.monto_recibido / self.monto_requerido) * Decimal('100.00')
+
+        return porcentaje.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+    def calcular_monto_requerido(self):
+        total = self.cotizacion.total or Decimal('0.00')
+        porcentaje = self.porcentaje_requerido or Decimal('0.00')
+
+        monto = total * (porcentaje / Decimal('100.00'))
+
+        return monto.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)

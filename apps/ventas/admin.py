@@ -14,7 +14,8 @@ from .models import (
     PrecioProductoCotizable,
     ReglaSugerenciaServicio,
     SugerenciaServicioIgnorada,
-    ConfiguracionEnvioCotizaciones
+    ConfiguracionEnvioCotizaciones,
+    ControlAnticipoCotizacion,
 )
 
 
@@ -743,6 +744,36 @@ class ConfiguracionEnvioCotizacionesAdmin(admin.ModelAdmin):
                 'mensaje_whatsapp',
             )
         }),
+    )
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )
+    
+@admin.register(ControlAnticipoCotizacion)
+class ControlAnticipoCotizacionAdmin(admin.ModelAdmin):
+    list_display = (
+        'cotizacion',
+        'estado',
+        'porcentaje_requerido',
+        'monto_requerido',
+        'monto_recibido',
+        'fecha_solicitud',
+        'fecha_pago',
+        'actualizado_en',
+    )
+
+    list_filter = (
+        'estado',
+        'fecha_solicitud',
+        'fecha_pago',
+    )
+
+    search_fields = (
+        'cotizacion__folio',
+        'cotizacion__cliente__nombre_comercial',
+        'referencia_pago',
     )
 
     readonly_fields = (

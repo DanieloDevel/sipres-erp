@@ -34,7 +34,8 @@ from .models import (
     CotizacionDetalle,
     ReglaSugerenciaServicio,
     SugerenciaServicioIgnorada,
-    ConfiguracionEnvioCotizaciones
+    ConfiguracionEnvioCotizaciones,
+    ControlAnticipoCotizacion,
 )
 from django.template.loader import render_to_string
 from django.http import HttpResponse
@@ -49,6 +50,33 @@ import json
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
+
+def obtener_o_crear_control_anticipo(cotizacion, usuario=None):
+    control, creado = ControlAnticipoCotizacion.objects.get_or_create(
+        cotizacion=cotizacion
+    )
+
+    if creado:
+        es_cliente_nuevo = (
+            cotizacion.cliente
+            and cotizacion.cliente.tipo_cliente == Cliente.TipoCliente.NUEVO
+        )
+
+        if es_cliente_nuevo:
+            control.porcentaje_requerido = Decimal('70.00')
+            control.monto_requerido = control.calcular_monto_requerido()
+            control.estado = ControlAnticipoCotizacion.EstadoAnticipo.SOLICITADO
+            control.fecha_solicitud = timezone.localdate()
+            control.solicitado_por = usuario
+        else:
+            control.porcentaje_requerido = Decimal('0.00')
+            control.monto_requerido = Decimal('0.00')
+            control.estado = ControlAnticipoCotizacion.EstadoAnticipo.PENDIENTE_CONFIGURAR
+            control.solicitado_por = usuario
+
+        control.save()
+
+    return control
 
 def redondear_moneda_pdf(valor):
     if valor is None:
@@ -2196,9 +2224,14 @@ def cotizacion_cliente_acepta(request, pk):
 
     if request.method == 'POST':
         cotizacion.estado = Cotizacion.EstadoCotizacion.ACEPTADA
+        
+        control_anticipo = obtener_o_crear_control_anticipo(
+            cotizacion,
+            usuario=request.user
+        )
 
         if cotizacion.expediente:
-            cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.COTIZACION_ACEPTADA
+            cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.PENDIENTE_ANTICIPO
             cotizacion.expediente.save(update_fields=['estado', 'actualizado_en'])
 
         cotizacion.save(update_fields=[
@@ -2250,3 +2283,136 @@ def cotizacion_cliente_rechaza(request, pk):
         )
 
     return redirect('ventas:cotizaciones_envio')    
+
+@login_required
+@permiso_modulo_required('VENTAS', 'ver')
+def cotizaciones_aceptadas_index(request):
+    q = request.GET.get('q', '').strip()
+    estado_anticipo = request.GET.get('estado_anticipo', '').strip()
+
+    cotizaciones = Cotizacion.objects.select_related(
+        'cliente',
+        'expediente',
+        'enviada_por',
+    ).filter(
+        estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+        activo=True,
+    ).order_by('-actualizado_en')
+
+    if q:
+        cotizaciones = cotizaciones.filter(
+            Q(folio__icontains=q)
+            | Q(cliente__nombre_comercial__icontains=q)
+            | Q(asunto__icontains=q)
+            | Q(expediente__folio__icontains=q)
+        )
+
+    if estado_anticipo:
+        cotizaciones = cotizaciones.filter(
+            control_anticipo__estado=estado_anticipo
+        )
+
+    cotizaciones = list(cotizaciones)
+
+    for cotizacion in cotizaciones:
+        try:
+            cotizacion.control_anticipo_obj = cotizacion.control_anticipo
+        except ControlAnticipoCotizacion.DoesNotExist:
+            cotizacion.control_anticipo_obj = None
+
+    context = {
+        'cotizaciones': cotizaciones,
+        'q': q,
+        'estado_anticipo': estado_anticipo,
+        'estados_anticipo': ControlAnticipoCotizacion.EstadoAnticipo.choices,
+    }
+
+    return render(request, 'ventas/cotizaciones/aceptadas/index.html', context)
+
+@login_required
+@permiso_modulo_required('VENTAS', 'editar')
+def cotizacion_registrar_anticipo(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related('cliente', 'expediente'),
+        pk=pk,
+        estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+        activo=True,
+    )
+
+    control = obtener_o_crear_control_anticipo(
+        cotizacion,
+        usuario=request.user
+    )
+
+    if request.method == 'POST':
+        porcentaje_requerido = limpiar_decimal_post(
+            request.POST.get('porcentaje_requerido'),
+            control.porcentaje_requerido
+        )
+
+        monto_recibido = limpiar_decimal_post(
+            request.POST.get('monto_recibido'),
+            control.monto_recibido
+        )
+
+        forma_pago = request.POST.get('forma_pago', '').strip()
+        referencia_pago = request.POST.get('referencia_pago', '').strip()
+        observaciones = request.POST.get('observaciones', '').strip()
+        no_requiere_anticipo = request.POST.get('no_requiere_anticipo') == 'on'
+
+        if porcentaje_requerido is None or porcentaje_requerido < Decimal('0.00'):
+            messages.error(request, 'El porcentaje requerido no es válido.')
+            return redirect('ventas:cotizaciones_aceptadas')
+
+        if monto_recibido is None or monto_recibido < Decimal('0.00'):
+            messages.error(request, 'El monto recibido no es válido.')
+            return redirect('ventas:cotizaciones_aceptadas')
+
+        control.porcentaje_requerido = porcentaje_requerido
+        control.monto_requerido = control.calcular_monto_requerido()
+        control.monto_recibido = monto_recibido
+        control.forma_pago = forma_pago or None
+        control.referencia_pago = referencia_pago or None
+        control.observaciones = observaciones or control.observaciones
+        control.registrado_por = request.user
+
+        if no_requiere_anticipo:
+            control.estado = ControlAnticipoCotizacion.EstadoAnticipo.NO_REQUIERE
+            control.monto_requerido = Decimal('0.00')
+            control.monto_recibido = Decimal('0.00')
+            control.fecha_pago = timezone.localdate()
+
+        elif control.monto_requerido > Decimal('0.00') and control.monto_recibido >= control.monto_requerido:
+            control.estado = ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO
+            control.fecha_pago = timezone.localdate()
+
+        elif control.monto_recibido > Decimal('0.00'):
+            control.estado = ControlAnticipoCotizacion.EstadoAnticipo.PARCIAL
+            control.fecha_pago = timezone.localdate()
+
+        elif control.porcentaje_requerido > Decimal('0.00'):
+            control.estado = ControlAnticipoCotizacion.EstadoAnticipo.SOLICITADO
+            control.fecha_solicitud = control.fecha_solicitud or timezone.localdate()
+
+        else:
+            control.estado = ControlAnticipoCotizacion.EstadoAnticipo.PENDIENTE_CONFIGURAR
+
+        control.save()
+
+        if cotizacion.expediente:
+            if control.estado in [
+                ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO,
+                ControlAnticipoCotizacion.EstadoAnticipo.NO_REQUIERE,
+            ]:
+                cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.LISTO_PARA_OPERACION
+            else:
+                cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.PENDIENTE_ANTICIPO
+
+            cotizacion.expediente.save(update_fields=['estado', 'actualizado_en'])
+
+        messages.success(
+            request,
+            f'Se actualizó el control de anticipo de la cotización {cotizacion.folio}.'
+        )
+
+    return redirect('ventas:cotizaciones_aceptadas')

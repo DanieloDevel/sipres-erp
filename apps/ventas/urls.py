@@ -155,4 +155,14 @@ urlpatterns = [
         views.cotizacion_cliente_rechaza,
         name="cotizacion_cliente_rechaza",
     ),
+    path(
+        "cotizaciones/aceptadas/",
+        views.cotizaciones_aceptadas_index,
+        name="cotizaciones_aceptadas",
+    ),
+    path(
+        "cotizaciones/<int:pk>/anticipo/",
+        views.cotizacion_registrar_anticipo,
+        name="cotizacion_registrar_anticipo",
+    ),
 ]

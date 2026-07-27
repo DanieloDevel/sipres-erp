@@ -96,6 +96,11 @@
                 <i class="bi bi-arrow-left"></i>
                 Volver
             </a>
+            {% elif origen == "aceptadas" %}
+            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
             {% else %}
             <a href="{% url 'ventas:cotizaciones' %}?embed=1" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i>
