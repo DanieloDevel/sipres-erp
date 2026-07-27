@@ -9,6 +9,17 @@
         <div class="ventas-correo-icon">
             <i class="bi bi-envelope-check"></i>
         </div>
+        {% if configuracion_envio %}
+        <div class="alert alert-info text-start">
+            <strong>Remitente configurado:</strong><br>
+            {{ configuracion_envio.nombre_remitente }} &lt;{{ configuracion_envio.correo_remitente }}&gt;
+
+            {% if configuracion_envio.correo_respuesta %}
+            <br>
+            <strong>Responder a:</strong> {{ configuracion_envio.correo_respuesta }}
+            {% endif %}
+        </div>
+        {% endif %}
 
         <h1>Correo preparado</h1>
 

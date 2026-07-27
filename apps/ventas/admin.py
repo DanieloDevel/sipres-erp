@@ -14,6 +14,7 @@ from .models import (
     PrecioProductoCotizable,
     ReglaSugerenciaServicio,
     SugerenciaServicioIgnorada,
+    ConfiguracionEnvioCotizaciones
 )
 
 
@@ -694,3 +695,57 @@ class SugerenciaServicioIgnoradaAdmin(admin.ModelAdmin):
     )
 
     readonly_fields = ("creado_en",)
+
+@admin.register(ConfiguracionEnvioCotizaciones)
+class ConfiguracionEnvioCotizacionesAdmin(admin.ModelAdmin):
+    list_display = (
+        'nombre',
+        'activo',
+        'modo_correo',
+        'correo_remitente',
+        'codigo_pais_whatsapp',
+        'actualizado_en',
+    )
+
+    list_filter = (
+        'activo',
+        'modo_correo',
+    )
+
+    search_fields = (
+        'nombre',
+        'correo_remitente',
+        'correo_respuesta',
+    )
+
+    fieldsets = (
+        ('Configuración general', {
+            'fields': (
+                'nombre',
+                'activo',
+                'observaciones',
+            )
+        }),
+        ('Correo', {
+            'fields': (
+                'modo_correo',
+                'nombre_remitente',
+                'correo_remitente',
+                'correo_respuesta',
+                'asunto_correo',
+                'mensaje_correo',
+                'adjuntar_pdf_cliente',
+            )
+        }),
+        ('WhatsApp', {
+            'fields': (
+                'codigo_pais_whatsapp',
+                'mensaje_whatsapp',
+            )
+        }),
+    )
+
+    readonly_fields = (
+        'creado_en',
+        'actualizado_en',
+    )

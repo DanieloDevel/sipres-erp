@@ -1185,3 +1185,94 @@ class CotizacionDetalle(models.Model):
         resultado = super().delete(*args, **kwargs)
         cotizacion.recalcular_totales()
         return resultado
+    
+class ConfiguracionEnvioCotizaciones(models.Model):
+    class ModoCorreo(models.TextChoices):
+        PREPARAR = 'PREPARAR', 'Preparar correo'
+        SMTP = 'SMTP', 'Enviar por SMTP'
+
+    nombre = models.CharField(
+        max_length=120,
+        default='Configuración principal de Ventas'
+    )
+
+    activo = models.BooleanField(default=True)
+
+    modo_correo = models.CharField(
+        max_length=20,
+        choices=ModoCorreo.choices,
+        default=ModoCorreo.PREPARAR
+    )
+
+    nombre_remitente = models.CharField(
+        max_length=120,
+        default='Ventas GDS'
+    )
+
+    correo_remitente = models.EmailField(
+        default='ventas@gdsmx.com'
+    )
+
+    correo_respuesta = models.EmailField(
+        blank=True,
+        null=True,
+        help_text='Correo Reply-To. Si se deja vacío, se usará el correo remitente.'
+    )
+
+    asunto_correo = models.CharField(
+        max_length=180,
+        default='Cotización {folio}'
+    )
+
+    mensaje_correo = models.TextField(
+        default=(
+            'Buen día, le compartimos la cotización {folio} '
+            'correspondiente a {asunto}.\n\n'
+            'Cliente: {cliente}\n'
+            'Total: ${total}\n\n'
+            'Quedamos atentos a sus comentarios.\n\n'
+            'Saludos.'
+        )
+    )
+
+    adjuntar_pdf_cliente = models.BooleanField(
+        default=True,
+        help_text='Adjuntar el PDF de cliente cuando el envío sea por SMTP.'
+    )
+
+    codigo_pais_whatsapp = models.CharField(
+        max_length=5,
+        default='52'
+    )
+
+    mensaje_whatsapp = models.TextField(
+        default=(
+            'Buen día, le compartimos la cotización {folio} '
+            'correspondiente a {asunto}.\n\n'
+            'Cliente: {cliente}\n'
+            'Total: ${total}\n\n'
+            'Quedamos atentos a sus comentarios.\n\n'
+            'Saludos.'
+        )
+    )
+
+    observaciones = models.TextField(blank=True, null=True)
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Configuración de envío de cotizaciones'
+        verbose_name_plural = 'Configuraciones de envío de cotizaciones'
+        ordering = ['-activo', 'nombre']
+
+    def __str__(self):
+        return self.nombre
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+
+        if self.activo:
+            ConfiguracionEnvioCotizaciones.objects.exclude(
+                pk=self.pk
+            ).update(activo=False)

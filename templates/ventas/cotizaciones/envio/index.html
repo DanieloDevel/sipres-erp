@@ -60,6 +60,7 @@
                         <th>#</th>
                         <th>Folio</th>
                         <th>Cliente</th>
+                        <th>Destino</th>
                         <th>Estado cot.</th>
                         <th>Aprobado por</th>
                         <th>Estado envío</th>
@@ -82,6 +83,32 @@
 
                         <td>
                             {{ cotizacion.cliente.nombre_comercial }}
+                        </td>
+
+                        <td>
+                            {% if cotizacion.contacto_envio %}
+                                <strong>{{ cotizacion.contacto_envio.nombre }}</strong>
+
+                                <div class="small text-muted">
+                                    <i class="bi bi-whatsapp"></i>
+                                    {% if cotizacion.telefono_envio %}
+                                        {{ cotizacion.telefono_envio }}
+                                    {% else %}
+                                        Sin teléfono
+                                    {% endif %}
+                                </div>
+
+                                <div class="small text-muted">
+                                    <i class="bi bi-envelope"></i>
+                                    {% if cotizacion.correo_envio %}
+                                        {{ cotizacion.correo_envio }}
+                                    {% else %}
+                                        Sin correo
+                                    {% endif %}
+                                </div>
+                            {% else %}
+                                <span class="text-muted">Sin contacto principal</span>
+                            {% endif %}
                         </td>
 
                         <td>
@@ -140,6 +167,36 @@
                                 title="Descargar PDF de cotización">
                                     <i class="bi bi-file-earmark-pdf"></i>
                                 </a>
+
+                                {% if cotizacion.estado_envio == "PREPARADO_WHATSAPP" %}
+                                <form method="post"
+                                    action="{% url 'ventas:cotizacion_envio_confirmar' cotizacion.pk %}"
+                                    class="d-inline"
+                                    onsubmit="return confirm('¿Confirmas que esta cotización ya fue enviada por WhatsApp?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="medio_envio" value="WHATSAPP">
+
+                                    <button type="submit"
+                                            class="btn btn-sm btn-success"
+                                            title="Confirmar envío por WhatsApp">
+                                        <i class="bi bi-check2-circle"></i>
+                                    </button>
+                                </form>
+                                {% elif cotizacion.estado_envio == "PREPARADO_CORREO" %}
+                                <form method="post"
+                                    action="{% url 'ventas:cotizacion_envio_confirmar' cotizacion.pk %}"
+                                    class="d-inline"
+                                    onsubmit="return confirm('¿Confirmas que esta cotización ya fue enviada por correo?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="medio_envio" value="CORREO">
+
+                                    <button type="submit"
+                                            class="btn btn-sm btn-success"
+                                            title="Confirmar envío por correo">
+                                        <i class="bi bi-check2-circle"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
 
                                 <form method="post"
                                       action="{% url 'ventas:cotizacion_envio_marcar_impresa' cotizacion.pk %}">

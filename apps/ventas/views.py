@@ -34,6 +34,7 @@ from .models import (
     CotizacionDetalle,
     ReglaSugerenciaServicio,
     SugerenciaServicioIgnorada,
+    ConfiguracionEnvioCotizaciones
 )
 from django.template.loader import render_to_string
 from django.http import HttpResponse
@@ -1800,39 +1801,88 @@ def obtener_contacto_principal_cliente(cliente):
 
     return None
 
+def obtener_configuracion_envio_cotizaciones():
+    configuracion = ConfiguracionEnvioCotizaciones.objects.filter(
+        activo=True
+    ).first()
 
-def limpiar_telefono_whatsapp(telefono):
-    if not telefono:
-        return ""
+    if configuracion:
+        return configuracion
 
-    telefono = str(telefono)
-
-    caracteres_validos = []
-
-    for caracter in telefono:
-        if caracter.isdigit():
-            caracteres_validos.append(caracter)
-
-    telefono_limpio = "".join(caracteres_validos)
-
-    if len(telefono_limpio) == 10:
-        telefono_limpio = "52" + telefono_limpio
-
-    return telefono_limpio
-
-
-def construir_mensaje_envio_cotizacion(cotizacion):
-    cliente = cotizacion.cliente.nombre_comercial if cotizacion.cliente else "cliente"
-
-    return (
-        f"Buen día, le compartimos la cotización {cotizacion.folio} "
-        f'correspondiente a {cotizacion.asunto or "su solicitud de servicio"}.\n\n'
-        f"Cliente: {cliente}\n"
-        f"Total: ${cotizacion.total:,.2f}\n\n"
-        f"Quedamos atentos a sus comentarios.\n\n"
-        f"Saludos."
+    return ConfiguracionEnvioCotizaciones.objects.create(
+        nombre='Configuración principal de Ventas',
+        activo=True,
+        correo_remitente='ventas@gdsmx.com',
     )
 
+
+def formatear_total_envio(valor):
+    if valor is None:
+        return '0.00'
+
+    return f'{valor:,.2f}'
+
+
+def obtener_contexto_envio_cotizacion(cotizacion):
+    cliente = 'cliente'
+
+    if cotizacion.cliente:
+        cliente = cotizacion.cliente.nombre_comercial
+
+    asunto = cotizacion.asunto or 'su solicitud de servicio'
+
+    return {
+        'folio': cotizacion.folio,
+        'cliente': cliente,
+        'asunto': asunto,
+        'total': formatear_total_envio(cotizacion.total),
+        'subtotal': formatear_total_envio(cotizacion.subtotal),
+        'iva': formatear_total_envio(cotizacion.iva),
+        'fecha': cotizacion.fecha.strftime('%d/%m/%Y') if cotizacion.fecha else '',
+    }
+
+
+def aplicar_plantilla_envio(plantilla, cotizacion):
+    contexto = obtener_contexto_envio_cotizacion(cotizacion)
+
+    try:
+        return plantilla.format(**contexto)
+    except KeyError:
+        return plantilla
+
+
+def construir_asunto_envio_cotizacion(cotizacion, configuracion=None):
+    if configuracion is None:
+        configuracion = obtener_configuracion_envio_cotizaciones()
+
+    return aplicar_plantilla_envio(
+        configuracion.asunto_correo or 'Cotización {folio}',
+        cotizacion,
+    )
+
+
+def construir_mensaje_envio_cotizacion(cotizacion, medio='WHATSAPP', configuracion=None):
+    if configuracion is None:
+        configuracion = obtener_configuracion_envio_cotizaciones()
+
+    if medio == 'CORREO':
+        plantilla = configuracion.mensaje_correo
+    else:
+        plantilla = configuracion.mensaje_whatsapp
+
+    return aplicar_plantilla_envio(plantilla, cotizacion)
+
+
+def limpiar_telefono_whatsapp(telefono, codigo_pais='52'):
+    if not telefono:
+        return ''
+
+    telefono_limpio = ''.join([c for c in str(telefono) if c.isdigit()])
+
+    if len(telefono_limpio) == 10:
+        telefono_limpio = f'{codigo_pais}{telefono_limpio}'
+
+    return telefono_limpio
 
 @login_required
 @permiso_modulo_required("VENTAS", "enviar")
@@ -1865,6 +1915,13 @@ def cotizaciones_envio_index(request):
 
     if estado_envio:
         cotizaciones = cotizaciones.filter(estado_envio=estado_envio)
+    
+    for cotizacion in cotizaciones:
+        contacto_envio = obtener_contacto_principal_cliente(cotizacion.cliente)
+
+        cotizacion.contacto_envio = contacto_envio
+        cotizacion.telefono_envio = contacto_envio.telefono if contacto_envio and contacto_envio.telefono else ''
+        cotizacion.correo_envio = contacto_envio.correo if contacto_envio and contacto_envio.correo else ''
 
     context = {
         "cotizaciones": cotizaciones,
@@ -1886,16 +1943,22 @@ def cotizacion_envio_whatsapp(request, pk):
         activo=True,
     )
 
+    configuracion = obtener_configuracion_envio_cotizaciones()
+
     contacto = obtener_contacto_principal_cliente(cotizacion.cliente)
 
-    telefono = ""
+    telefono = contacto.telefono if contacto and hasattr(contacto, 'telefono') else ''
 
-    if contacto and hasattr(contacto, "telefono"):
-        telefono = contacto.telefono
+    telefono_limpio = limpiar_telefono_whatsapp(
+        telefono,
+        configuracion.codigo_pais_whatsapp or '52'
+    )
 
-    telefono_limpio = limpiar_telefono_whatsapp(telefono)
-
-    mensaje = construir_mensaje_envio_cotizacion(cotizacion)
+    mensaje = construir_mensaje_envio_cotizacion(
+        cotizacion,
+        medio='WHATSAPP',
+        configuracion=configuracion,
+    )
 
     cotizacion.estado_envio = Cotizacion.EstadoEnvio.PREPARADO_WHATSAPP
     cotizacion.medio_envio = Cotizacion.MedioEnvio.WHATSAPP
@@ -1933,15 +1996,22 @@ def cotizacion_envio_correo(request, pk):
         activo=True,
     )
 
+    configuracion = obtener_configuracion_envio_cotizaciones()
+
     contacto = obtener_contacto_principal_cliente(cotizacion.cliente)
 
-    correo = ""
+    correo = contacto.correo or '' if contacto and hasattr(contacto, 'correo') else ''
 
-    if contacto and hasattr(contacto, "correo"):
-        correo = contacto.correo or ""
+    asunto = construir_asunto_envio_cotizacion(
+        cotizacion,
+        configuracion=configuracion,
+    )
 
-    asunto = f"Cotización {cotizacion.folio}"
-    cuerpo = construir_mensaje_envio_cotizacion(cotizacion)
+    cuerpo = construir_mensaje_envio_cotizacion(
+        cotizacion,
+        medio='CORREO',
+        configuracion=configuracion,
+    )
 
     cotizacion.estado_envio = Cotizacion.EstadoEnvio.PREPARADO_CORREO
     cotizacion.medio_envio = Cotizacion.MedioEnvio.CORREO
@@ -1964,7 +2034,11 @@ def cotizacion_envio_correo(request, pk):
         "mailto_url": mailto_url,
     }
 
-    return render(request, "ventas/cotizaciones/envio/abrir_correo.html", context)
+    return render(request, 'ventas/cotizaciones/envio/abrir_correo.html', {
+        'cotizacion': cotizacion,
+        'mailto_url': mailto_url,
+        'configuracion_envio': configuracion,
+    })
 
 
 @login_required
@@ -2053,3 +2127,49 @@ def cotizacion_reordenar_detalles(request, pk):
             detalle.save(update_fields=["partida"])
 
     return JsonResponse({"ok": True, "message": "Partidas reordenadas correctamente."})
+
+@login_required
+@permiso_modulo_required('VENTAS', 'enviar')
+def cotizacion_envio_confirmar(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related('cliente'),
+        pk=pk,
+        estado=Cotizacion.EstadoCotizacion.APROBADA,
+        activo=True,
+    )
+
+    if request.method == 'POST':
+        medio_envio = request.POST.get('medio_envio', '').strip()
+
+        if not medio_envio or medio_envio == Cotizacion.MedioEnvio.SIN_MEDIO:
+            medio_envio = cotizacion.medio_envio
+
+        if medio_envio == Cotizacion.MedioEnvio.WHATSAPP:
+            cotizacion.estado_envio = Cotizacion.EstadoEnvio.ENVIADA_WHATSAPP
+            cotizacion.medio_envio = Cotizacion.MedioEnvio.WHATSAPP
+
+        elif medio_envio == Cotizacion.MedioEnvio.CORREO:
+            cotizacion.estado_envio = Cotizacion.EstadoEnvio.ENVIADA_CORREO
+            cotizacion.medio_envio = Cotizacion.MedioEnvio.CORREO
+
+        else:
+            messages.error(request, 'No se pudo confirmar el envío porque no hay un medio válido.')
+            return redirect('ventas:cotizaciones_envio')
+
+        cotizacion.enviada_por = request.user
+        cotizacion.fecha_envio = timezone.now()
+
+        cotizacion.save(update_fields=[
+            'estado_envio',
+            'medio_envio',
+            'enviada_por',
+            'fecha_envio',
+            'actualizado_en',
+        ])
+
+        messages.success(
+            request,
+            f'La cotización {cotizacion.folio} fue marcada como enviada correctamente.'
+        )
+
+    return redirect('ventas:cotizaciones_envio')
