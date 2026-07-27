@@ -36,6 +36,8 @@ from .models import (
     SugerenciaServicioIgnorada,
     ConfiguracionEnvioCotizaciones,
     ControlAnticipoCotizacion,
+    RequisicionMaterialVentaDetalle,
+    RequisicionMaterialVenta,
 )
 from django.template.loader import render_to_string
 from django.http import HttpResponse
@@ -54,6 +56,61 @@ from django.db import transaction
 from django.db.models import Max
 
 from django.db.models import Count, Max
+from django.http import HttpResponse
+from django.template.loader import render_to_string
+from weasyprint import HTML
+
+
+def cotizacion_detalle_es_material(detalle):
+    return detalle.tipo in [
+        CotizacionDetalle.TipoConcepto.MATERIAL,
+        CotizacionDetalle.TipoConcepto.EQUIPO,
+        CotizacionDetalle.TipoConcepto.OTRO,
+    ]
+
+
+def generar_requisicion_material_desde_cotizacion(cotizacion, usuario=None):
+    requisicion, creada = RequisicionMaterialVenta.objects.get_or_create(
+        cotizacion=cotizacion,
+        defaults={
+            "expediente": cotizacion.expediente,
+            "cliente": cotizacion.cliente,
+            "estado": RequisicionMaterialVenta.EstadoRequisicion.GENERADA,
+            "generada_por": usuario,
+            "observaciones": (
+                f"Requisición generada automáticamente desde la cotización {cotizacion.folio}."
+            ),
+        },
+    )
+
+    if not creada:
+        return requisicion, False
+
+    detalles_materiales = cotizacion.detalles.filter(activo=True).order_by(
+        "partida", "id"
+    )
+
+    partida_requisicion = 1
+
+    for detalle in detalles_materiales:
+        if not cotizacion_detalle_es_material(detalle):
+            continue
+
+        RequisicionMaterialVentaDetalle.objects.create(
+            requisicion=requisicion,
+            cotizacion_detalle=detalle,
+            producto_cotizable=detalle.producto_cotizable,
+            partida=partida_requisicion,
+            tipo=detalle.tipo,
+            descripcion=detalle.descripcion,
+            cantidad_requerida=detalle.cantidad,
+            unidad=detalle.unidad,
+            observaciones=detalle.observaciones,
+        )
+
+        partida_requisicion += 1
+
+    return requisicion, True
 
 
 def obtener_o_crear_control_anticipo(cotizacion, usuario=None):
@@ -68,20 +125,23 @@ def obtener_o_crear_control_anticipo(cotizacion, usuario=None):
         )
 
         if es_cliente_nuevo:
-            control.porcentaje_requerido = Decimal('70.00')
+            control.porcentaje_requerido = Decimal("70.00")
             control.monto_requerido = control.calcular_monto_requerido()
             control.estado = ControlAnticipoCotizacion.EstadoAnticipo.SOLICITADO
             control.fecha_solicitud = timezone.localdate()
             control.solicitado_por = usuario
         else:
-            control.porcentaje_requerido = Decimal('0.00')
-            control.monto_requerido = Decimal('0.00')
-            control.estado = ControlAnticipoCotizacion.EstadoAnticipo.PENDIENTE_CONFIGURAR
+            control.porcentaje_requerido = Decimal("0.00")
+            control.monto_requerido = Decimal("0.00")
+            control.estado = (
+                ControlAnticipoCotizacion.EstadoAnticipo.PENDIENTE_CONFIGURAR
+            )
             control.solicitado_por = usuario
 
         control.save()
 
     return control
+
 
 def redondear_moneda_pdf(valor):
     if valor is None:
@@ -885,6 +945,8 @@ def limpiar_decimal_post(valor, default=None):
         return Decimal(valor)
     except (InvalidOperation, ValueError):
         return default
+
+
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
 def cotizaciones_index(request):
@@ -909,8 +971,7 @@ def cotizaciones_index(request):
         base_queryset = base_queryset.filter(tipo_formato=tipo)
 
     grupos = (
-        base_queryset
-        .values("consecutivo")
+        base_queryset.values("consecutivo")
         .annotate(ultima_version=Max("version"))
         .order_by("-consecutivo")
     )
@@ -952,6 +1013,7 @@ def cotizaciones_index(request):
     }
 
     return render(request, "ventas/cotizaciones/index.html", context)
+
 
 @login_required
 @permiso_modulo_required("VENTAS", "crear")
@@ -1856,44 +1918,43 @@ def obtener_contacto_principal_cliente(cliente):
 
     return None
 
+
 def obtener_configuracion_envio_cotizaciones():
-    configuracion = ConfiguracionEnvioCotizaciones.objects.filter(
-        activo=True
-    ).first()
+    configuracion = ConfiguracionEnvioCotizaciones.objects.filter(activo=True).first()
 
     if configuracion:
         return configuracion
 
     return ConfiguracionEnvioCotizaciones.objects.create(
-        nombre='Configuración principal de Ventas',
+        nombre="Configuración principal de Ventas",
         activo=True,
-        correo_remitente='ventas@gdsmx.com',
+        correo_remitente="ventas@gdsmx.com",
     )
 
 
 def formatear_total_envio(valor):
     if valor is None:
-        return '0.00'
+        return "0.00"
 
-    return f'{valor:,.2f}'
+    return f"{valor:,.2f}"
 
 
 def obtener_contexto_envio_cotizacion(cotizacion):
-    cliente = 'cliente'
+    cliente = "cliente"
 
     if cotizacion.cliente:
         cliente = cotizacion.cliente.nombre_comercial
 
-    asunto = cotizacion.asunto or 'su solicitud de servicio'
+    asunto = cotizacion.asunto or "su solicitud de servicio"
 
     return {
-        'folio': cotizacion.folio,
-        'cliente': cliente,
-        'asunto': asunto,
-        'total': formatear_total_envio(cotizacion.total),
-        'subtotal': formatear_total_envio(cotizacion.subtotal),
-        'iva': formatear_total_envio(cotizacion.iva),
-        'fecha': cotizacion.fecha.strftime('%d/%m/%Y') if cotizacion.fecha else '',
+        "folio": cotizacion.folio,
+        "cliente": cliente,
+        "asunto": asunto,
+        "total": formatear_total_envio(cotizacion.total),
+        "subtotal": formatear_total_envio(cotizacion.subtotal),
+        "iva": formatear_total_envio(cotizacion.iva),
+        "fecha": cotizacion.fecha.strftime("%d/%m/%Y") if cotizacion.fecha else "",
     }
 
 
@@ -1911,16 +1972,18 @@ def construir_asunto_envio_cotizacion(cotizacion, configuracion=None):
         configuracion = obtener_configuracion_envio_cotizaciones()
 
     return aplicar_plantilla_envio(
-        configuracion.asunto_correo or 'Cotización {folio}',
+        configuracion.asunto_correo or "Cotización {folio}",
         cotizacion,
     )
 
 
-def construir_mensaje_envio_cotizacion(cotizacion, medio='WHATSAPP', configuracion=None):
+def construir_mensaje_envio_cotizacion(
+    cotizacion, medio="WHATSAPP", configuracion=None
+):
     if configuracion is None:
         configuracion = obtener_configuracion_envio_cotizaciones()
 
-    if medio == 'CORREO':
+    if medio == "CORREO":
         plantilla = configuracion.mensaje_correo
     else:
         plantilla = configuracion.mensaje_whatsapp
@@ -1928,16 +1991,17 @@ def construir_mensaje_envio_cotizacion(cotizacion, medio='WHATSAPP', configuraci
     return aplicar_plantilla_envio(plantilla, cotizacion)
 
 
-def limpiar_telefono_whatsapp(telefono, codigo_pais='52'):
+def limpiar_telefono_whatsapp(telefono, codigo_pais="52"):
     if not telefono:
-        return ''
+        return ""
 
-    telefono_limpio = ''.join([c for c in str(telefono) if c.isdigit()])
+    telefono_limpio = "".join([c for c in str(telefono) if c.isdigit()])
 
     if len(telefono_limpio) == 10:
-        telefono_limpio = f'{codigo_pais}{telefono_limpio}'
+        telefono_limpio = f"{codigo_pais}{telefono_limpio}"
 
     return telefono_limpio
+
 
 @login_required
 @permiso_modulo_required("VENTAS", "enviar")
@@ -1973,13 +2037,19 @@ def cotizaciones_envio_index(request):
 
     if estado_envio:
         cotizaciones = cotizaciones.filter(estado_envio=estado_envio)
-    
+
     for cotizacion in cotizaciones:
         contacto_envio = obtener_contacto_principal_cliente(cotizacion.cliente)
 
         cotizacion.contacto_envio = contacto_envio
-        cotizacion.telefono_envio = contacto_envio.telefono if contacto_envio and contacto_envio.telefono else ''
-        cotizacion.correo_envio = contacto_envio.correo if contacto_envio and contacto_envio.correo else ''
+        cotizacion.telefono_envio = (
+            contacto_envio.telefono
+            if contacto_envio and contacto_envio.telefono
+            else ""
+        )
+        cotizacion.correo_envio = (
+            contacto_envio.correo if contacto_envio and contacto_envio.correo else ""
+        )
 
     context = {
         "cotizaciones": cotizaciones,
@@ -2005,16 +2075,15 @@ def cotizacion_envio_whatsapp(request, pk):
 
     contacto = obtener_contacto_principal_cliente(cotizacion.cliente)
 
-    telefono = contacto.telefono if contacto and hasattr(contacto, 'telefono') else ''
+    telefono = contacto.telefono if contacto and hasattr(contacto, "telefono") else ""
 
     telefono_limpio = limpiar_telefono_whatsapp(
-        telefono,
-        configuracion.codigo_pais_whatsapp or '52'
+        telefono, configuracion.codigo_pais_whatsapp or "52"
     )
 
     mensaje = construir_mensaje_envio_cotizacion(
         cotizacion,
-        medio='WHATSAPP',
+        medio="WHATSAPP",
         configuracion=configuracion,
     )
 
@@ -2058,7 +2127,7 @@ def cotizacion_envio_correo(request, pk):
 
     contacto = obtener_contacto_principal_cliente(cotizacion.cliente)
 
-    correo = contacto.correo or '' if contacto and hasattr(contacto, 'correo') else ''
+    correo = contacto.correo or "" if contacto and hasattr(contacto, "correo") else ""
 
     asunto = construir_asunto_envio_cotizacion(
         cotizacion,
@@ -2067,7 +2136,7 @@ def cotizacion_envio_correo(request, pk):
 
     cuerpo = construir_mensaje_envio_cotizacion(
         cotizacion,
-        medio='CORREO',
+        medio="CORREO",
         configuracion=configuracion,
     )
 
@@ -2092,11 +2161,15 @@ def cotizacion_envio_correo(request, pk):
         "mailto_url": mailto_url,
     }
 
-    return render(request, 'ventas/cotizaciones/envio/abrir_correo.html', {
-        'cotizacion': cotizacion,
-        'mailto_url': mailto_url,
-        'configuracion_envio': configuracion,
-    })
+    return render(
+        request,
+        "ventas/cotizaciones/envio/abrir_correo.html",
+        {
+            "cotizacion": cotizacion,
+            "mailto_url": mailto_url,
+            "configuracion_envio": configuracion,
+        },
+    )
 
 
 @login_required
@@ -2186,18 +2259,19 @@ def cotizacion_reordenar_detalles(request, pk):
 
     return JsonResponse({"ok": True, "message": "Partidas reordenadas correctamente."})
 
+
 @login_required
-@permiso_modulo_required('VENTAS', 'enviar')
+@permiso_modulo_required("VENTAS", "enviar")
 def cotizacion_envio_confirmar(request, pk):
     cotizacion = get_object_or_404(
-        Cotizacion.objects.select_related('cliente'),
+        Cotizacion.objects.select_related("cliente"),
         pk=pk,
         estado=Cotizacion.EstadoCotizacion.APROBADA,
         activo=True,
     )
 
-    if request.method == 'POST':
-        medio_envio = request.POST.get('medio_envio', '').strip()
+    if request.method == "POST":
+        medio_envio = request.POST.get("medio_envio", "").strip()
 
         if not medio_envio or medio_envio == Cotizacion.MedioEnvio.SIN_MEDIO:
             medio_envio = cotizacion.medio_envio
@@ -2211,120 +2285,138 @@ def cotizacion_envio_confirmar(request, pk):
             cotizacion.medio_envio = Cotizacion.MedioEnvio.CORREO
 
         else:
-            messages.error(request, 'No se pudo confirmar el envío porque no hay un medio válido.')
-            return redirect('ventas:cotizaciones_envio')
-        
+            messages.error(
+                request, "No se pudo confirmar el envío porque no hay un medio válido."
+            )
+            return redirect("ventas:cotizaciones_envio")
+
         cotizacion.estado = Cotizacion.EstadoCotizacion.ENVIADA_CLIENTE
 
         if cotizacion.expediente:
             cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.COTIZADO
-            cotizacion.expediente.save(update_fields=['estado', 'actualizado_en'])
+            cotizacion.expediente.save(update_fields=["estado", "actualizado_en"])
 
         cotizacion.enviada_por = request.user
         cotizacion.fecha_envio = timezone.now()
 
-        cotizacion.save(update_fields=[
-            'estado',
-            'estado_envio',
-            'medio_envio',
-            'enviada_por',
-            'fecha_envio',
-            'actualizado_en',
-        ])
+        cotizacion.save(
+            update_fields=[
+                "estado",
+                "estado_envio",
+                "medio_envio",
+                "enviada_por",
+                "fecha_envio",
+                "actualizado_en",
+            ]
+        )
 
         messages.success(
             request,
-            f'La cotización {cotizacion.folio} fue marcada como enviada correctamente.'
+            f"La cotización {cotizacion.folio} fue marcada como enviada correctamente.",
         )
 
-    return redirect('ventas:cotizaciones_envio')
+    return redirect("ventas:cotizaciones_envio")
+
 
 @login_required
-@permiso_modulo_required('VENTAS', 'enviar')
+@permiso_modulo_required("VENTAS", "enviar")
 def cotizacion_cliente_acepta(request, pk):
     cotizacion = get_object_or_404(
-        Cotizacion.objects.select_related('cliente', 'expediente'),
+        Cotizacion.objects.select_related("cliente", "expediente"),
         pk=pk,
         estado=Cotizacion.EstadoCotizacion.ENVIADA_CLIENTE,
         activo=True,
     )
 
-    if request.method == 'POST':
+    if request.method == "POST":
         cotizacion.estado = Cotizacion.EstadoCotizacion.ACEPTADA
-        
+
         control_anticipo = obtener_o_crear_control_anticipo(
-            cotizacion,
-            usuario=request.user
+            cotizacion, usuario=request.user
         )
 
         if cotizacion.expediente:
-            cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.PENDIENTE_ANTICIPO
-            cotizacion.expediente.save(update_fields=['estado', 'actualizado_en'])
+            cotizacion.expediente.estado = (
+                ExpedienteServicio.EstadoExpediente.PENDIENTE_ANTICIPO
+            )
+            cotizacion.expediente.save(update_fields=["estado", "actualizado_en"])
 
-        cotizacion.save(update_fields=[
-            'estado',
-            'actualizado_en',
-        ])
+        cotizacion.save(
+            update_fields=[
+                "estado",
+                "actualizado_en",
+            ]
+        )
 
         messages.success(
             request,
-            f'La cotización {cotizacion.folio} fue marcada como aceptada por el cliente.'
+            f"La cotización {cotizacion.folio} fue marcada como aceptada por el cliente.",
         )
 
-    return redirect('ventas:cotizaciones_envio')
+    return redirect("ventas:cotizaciones_envio")
+
 
 @login_required
-@permiso_modulo_required('VENTAS', 'enviar')
+@permiso_modulo_required("VENTAS", "enviar")
 def cotizacion_cliente_rechaza(request, pk):
     cotizacion = get_object_or_404(
-        Cotizacion.objects.select_related('cliente', 'expediente'),
+        Cotizacion.objects.select_related("cliente", "expediente"),
         pk=pk,
         estado=Cotizacion.EstadoCotizacion.ENVIADA_CLIENTE,
         activo=True,
     )
 
-    if request.method == 'POST':
-        motivo = request.POST.get('motivo_rechazo', '').strip()
+    if request.method == "POST":
+        motivo = request.POST.get("motivo_rechazo", "").strip()
 
         cotizacion.estado = Cotizacion.EstadoCotizacion.RECHAZADA
 
         if motivo:
             cotizacion.observaciones_internas = (
                 f'{cotizacion.observaciones_internas or ""}\n\n'
-                f'Rechazo del cliente: {motivo}'
+                f"Rechazo del cliente: {motivo}"
             ).strip()
 
         if cotizacion.expediente:
-            cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
-            cotizacion.expediente.save(update_fields=['estado', 'actualizado_en'])
+            cotizacion.expediente.estado = (
+                ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
+            )
+            cotizacion.expediente.save(update_fields=["estado", "actualizado_en"])
 
-        cotizacion.save(update_fields=[
-            'estado',
-            'observaciones_internas',
-            'actualizado_en',
-        ])
+        cotizacion.save(
+            update_fields=[
+                "estado",
+                "observaciones_internas",
+                "actualizado_en",
+            ]
+        )
 
         messages.warning(
             request,
-            f'La cotización {cotizacion.folio} fue marcada como rechazada por el cliente.'
+            f"La cotización {cotizacion.folio} fue marcada como rechazada por el cliente.",
         )
 
-    return redirect('ventas:cotizaciones_envio')    
+    return redirect("ventas:cotizaciones_envio")
+
 
 @login_required
-@permiso_modulo_required('VENTAS', 'ver')
+@permiso_modulo_required("VENTAS", "ver")
 def cotizaciones_aceptadas_index(request):
-    q = request.GET.get('q', '').strip()
-    estado_anticipo = request.GET.get('estado_anticipo', '').strip()
+    q = request.GET.get("q", "").strip()
+    estado_anticipo = request.GET.get("estado_anticipo", "").strip()
 
-    cotizaciones = Cotizacion.objects.select_related(
-        'cliente',
-        'expediente',
-        'enviada_por',
-    ).filter(
-        estado=Cotizacion.EstadoCotizacion.ACEPTADA,
-        activo=True,
-    ).order_by('-actualizado_en')
+    cotizaciones = (
+        Cotizacion.objects.select_related(
+            "cliente",
+            "expediente",
+            "enviada_por",
+        )
+        .filter(
+            estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+            activo=True,
+        )
+        .order_by("-actualizado_en")
+    )
 
     if q:
         cotizaciones = cotizaciones.filter(
@@ -2335,9 +2427,7 @@ def cotizaciones_aceptadas_index(request):
         )
 
     if estado_anticipo:
-        cotizaciones = cotizaciones.filter(
-            control_anticipo__estado=estado_anticipo
-        )
+        cotizaciones = cotizaciones.filter(control_anticipo__estado=estado_anticipo)
 
     cotizaciones = list(cotizaciones)
 
@@ -2346,54 +2436,54 @@ def cotizaciones_aceptadas_index(request):
             cotizacion.control_anticipo_obj = cotizacion.control_anticipo
         except ControlAnticipoCotizacion.DoesNotExist:
             cotizacion.control_anticipo_obj = None
+        try:
+            cotizacion.requisicion_material_obj = cotizacion.requisicion_material
+        except RequisicionMaterialVenta.DoesNotExist:
+            cotizacion.requisicion_material_obj = None
 
     context = {
-        'cotizaciones': cotizaciones,
-        'q': q,
-        'estado_anticipo': estado_anticipo,
-        'estados_anticipo': ControlAnticipoCotizacion.EstadoAnticipo.choices,
+        "cotizaciones": cotizaciones,
+        "q": q,
+        "estado_anticipo": estado_anticipo,
+        "estados_anticipo": ControlAnticipoCotizacion.EstadoAnticipo.choices,
     }
 
-    return render(request, 'ventas/cotizaciones/aceptadas/index.html', context)
+    return render(request, "ventas/cotizaciones/aceptadas/index.html", context)
+
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 def cotizacion_registrar_anticipo(request, pk):
     cotizacion = get_object_or_404(
-        Cotizacion.objects.select_related('cliente', 'expediente'),
+        Cotizacion.objects.select_related("cliente", "expediente"),
         pk=pk,
         estado=Cotizacion.EstadoCotizacion.ACEPTADA,
         activo=True,
     )
 
-    control = obtener_o_crear_control_anticipo(
-        cotizacion,
-        usuario=request.user
-    )
+    control = obtener_o_crear_control_anticipo(cotizacion, usuario=request.user)
 
-    if request.method == 'POST':
+    if request.method == "POST":
         porcentaje_requerido = limpiar_decimal_post(
-            request.POST.get('porcentaje_requerido'),
-            control.porcentaje_requerido
+            request.POST.get("porcentaje_requerido"), control.porcentaje_requerido
         )
 
         monto_recibido = limpiar_decimal_post(
-            request.POST.get('monto_recibido'),
-            control.monto_recibido
+            request.POST.get("monto_recibido"), control.monto_recibido
         )
 
-        forma_pago = request.POST.get('forma_pago', '').strip()
-        referencia_pago = request.POST.get('referencia_pago', '').strip()
-        observaciones = request.POST.get('observaciones', '').strip()
-        no_requiere_anticipo = request.POST.get('no_requiere_anticipo') == 'on'
+        forma_pago = request.POST.get("forma_pago", "").strip()
+        referencia_pago = request.POST.get("referencia_pago", "").strip()
+        observaciones = request.POST.get("observaciones", "").strip()
+        no_requiere_anticipo = request.POST.get("no_requiere_anticipo") == "on"
 
-        if porcentaje_requerido is None or porcentaje_requerido < Decimal('0.00'):
-            messages.error(request, 'El porcentaje requerido no es válido.')
-            return redirect('ventas:cotizaciones_aceptadas')
+        if porcentaje_requerido is None or porcentaje_requerido < Decimal("0.00"):
+            messages.error(request, "El porcentaje requerido no es válido.")
+            return redirect("ventas:cotizaciones_aceptadas")
 
-        if monto_recibido is None or monto_recibido < Decimal('0.00'):
-            messages.error(request, 'El monto recibido no es válido.')
-            return redirect('ventas:cotizaciones_aceptadas')
+        if monto_recibido is None or monto_recibido < Decimal("0.00"):
+            messages.error(request, "El monto recibido no es válido.")
+            return redirect("ventas:cotizaciones_aceptadas")
 
         control.porcentaje_requerido = porcentaje_requerido
         control.monto_requerido = control.calcular_monto_requerido()
@@ -2405,24 +2495,29 @@ def cotizacion_registrar_anticipo(request, pk):
 
         if no_requiere_anticipo:
             control.estado = ControlAnticipoCotizacion.EstadoAnticipo.NO_REQUIERE
-            control.monto_requerido = Decimal('0.00')
-            control.monto_recibido = Decimal('0.00')
+            control.monto_requerido = Decimal("0.00")
+            control.monto_recibido = Decimal("0.00")
             control.fecha_pago = timezone.localdate()
 
-        elif control.monto_requerido > Decimal('0.00') and control.monto_recibido >= control.monto_requerido:
+        elif (
+            control.monto_requerido > Decimal("0.00")
+            and control.monto_recibido >= control.monto_requerido
+        ):
             control.estado = ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO
             control.fecha_pago = timezone.localdate()
 
-        elif control.monto_recibido > Decimal('0.00'):
+        elif control.monto_recibido > Decimal("0.00"):
             control.estado = ControlAnticipoCotizacion.EstadoAnticipo.PARCIAL
             control.fecha_pago = timezone.localdate()
 
-        elif control.porcentaje_requerido > Decimal('0.00'):
+        elif control.porcentaje_requerido > Decimal("0.00"):
             control.estado = ControlAnticipoCotizacion.EstadoAnticipo.SOLICITADO
             control.fecha_solicitud = control.fecha_solicitud or timezone.localdate()
 
         else:
-            control.estado = ControlAnticipoCotizacion.EstadoAnticipo.PENDIENTE_CONFIGURAR
+            control.estado = (
+                ControlAnticipoCotizacion.EstadoAnticipo.PENDIENTE_CONFIGURAR
+            )
 
         control.save()
 
@@ -2431,25 +2526,30 @@ def cotizacion_registrar_anticipo(request, pk):
                 ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO,
                 ControlAnticipoCotizacion.EstadoAnticipo.NO_REQUIERE,
             ]:
-                cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.LISTO_PARA_OPERACION
+                cotizacion.expediente.estado = (
+                    ExpedienteServicio.EstadoExpediente.LISTO_PARA_OPERACION
+                )
             else:
-                cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.PENDIENTE_ANTICIPO
+                cotizacion.expediente.estado = (
+                    ExpedienteServicio.EstadoExpediente.PENDIENTE_ANTICIPO
+                )
 
-            cotizacion.expediente.save(update_fields=['estado', 'actualizado_en'])
+            cotizacion.expediente.save(update_fields=["estado", "actualizado_en"])
 
         messages.success(
             request,
-            f'Se actualizó el control de anticipo de la cotización {cotizacion.folio}.'
+            f"Se actualizó el control de anticipo de la cotización {cotizacion.folio}.",
         )
 
-    return redirect('ventas:cotizaciones_aceptadas')
+    return redirect("ventas:cotizaciones_aceptadas")
+
 
 @login_required
-@permiso_modulo_required('VENTAS', 'editar')
+@permiso_modulo_required("VENTAS", "editar")
 @transaction.atomic
 def cotizacion_copiar_nueva_version(request, pk):
     cotizacion_original = get_object_or_404(
-        Cotizacion.objects.select_related('cliente', 'expediente'),
+        Cotizacion.objects.select_related("cliente", "expediente"),
         pk=pk,
         activo=True,
     )
@@ -2457,21 +2557,22 @@ def cotizacion_copiar_nueva_version(request, pk):
     if cotizacion_original.estado != Cotizacion.EstadoCotizacion.RECHAZADA:
         messages.error(
             request,
-            'Solo se puede crear una nueva versión desde una cotización rechazada.'
+            "Solo se puede crear una nueva versión desde una cotización rechazada.",
         )
-        return redirect('ventas:cotizacion_detail', pk=cotizacion_original.pk)
+        return redirect("ventas:cotizacion_detail", pk=cotizacion_original.pk)
 
-    if request.method == 'POST':
-        ultima_version = Cotizacion.objects.filter(
-            consecutivo=cotizacion_original.consecutivo
-        ).aggregate(
-            max_version=Max('version')
-        )['max_version'] or cotizacion_original.version
+    if request.method == "POST":
+        ultima_version = (
+            Cotizacion.objects.filter(
+                consecutivo=cotizacion_original.consecutivo
+            ).aggregate(max_version=Max("version"))["max_version"]
+            or cotizacion_original.version
+        )
 
         nueva_version = ultima_version + 1
 
-        folio_base = f'GDS/XAL-{cotizacion_original.consecutivo:05d}'
-        folio_nuevo = f'{folio_base}-V{nueva_version}'
+        folio_base = f"GDS/XAL-{cotizacion_original.consecutivo:05d}"
+        folio_nuevo = f"{folio_base}-V{nueva_version}"
 
         nueva_cotizacion = Cotizacion.objects.create(
             folio=folio_nuevo,
@@ -2488,8 +2589,8 @@ def cotizacion_copiar_nueva_version(request, pk):
             tiempo_entrega=cotizacion_original.tiempo_entrega,
             condiciones_comerciales=cotizacion_original.condiciones_comerciales,
             observaciones_internas=(
-                f'Nueva versión creada a partir de la cotización rechazada '
-                f'{cotizacion_original.folio}.\n\n'
+                f"Nueva versión creada a partir de la cotización rechazada "
+                f"{cotizacion_original.folio}.\n\n"
                 f'{cotizacion_original.observaciones_internas or ""}'
             ).strip(),
             estado=Cotizacion.EstadoCotizacion.BORRADOR,
@@ -2499,9 +2600,9 @@ def cotizacion_copiar_nueva_version(request, pk):
             activo=True,
         )
 
-        detalles_originales = cotizacion_original.detalles.filter(
-            activo=True
-        ).order_by('partida', 'id')
+        detalles_originales = cotizacion_original.detalles.filter(activo=True).order_by(
+            "partida", "id"
+        )
 
         for detalle in detalles_originales:
             CotizacionDetalle.objects.create(
@@ -2528,41 +2629,189 @@ def cotizacion_copiar_nueva_version(request, pk):
         nueva_cotizacion.recalcular_totales()
 
         if nueva_cotizacion.expediente:
-            nueva_cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
-            nueva_cotizacion.expediente.save(update_fields=['estado', 'actualizado_en'])
+            nueva_cotizacion.expediente.estado = (
+                ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
+            )
+            nueva_cotizacion.expediente.save(update_fields=["estado", "actualizado_en"])
 
-        messages.success(
-            request,
-            f'Se creó la nueva versión {nueva_cotizacion.folio}.'
-        )
+        messages.success(request, f"Se creó la nueva versión {nueva_cotizacion.folio}.")
 
-        return redirect('ventas:cotizacion_detail', pk=nueva_cotizacion.pk)
+        return redirect("ventas:cotizacion_detail", pk=nueva_cotizacion.pk)
 
-    return redirect('ventas:cotizacion_detail', pk=cotizacion_original.pk)
+    return redirect("ventas:cotizacion_detail", pk=cotizacion_original.pk)
+
 
 @login_required
-@permiso_modulo_required('VENTAS', 'ver')
+@permiso_modulo_required("VENTAS", "ver")
 def cotizacion_versiones_index(request, consecutivo):
-    cotizaciones = Cotizacion.objects.select_related(
-        'cliente',
-        'expediente',
-        'creada_por',
-        'aprobada_por',
-    ).filter(
-        consecutivo=consecutivo,
-        activo=True,
-    ).order_by('-version', '-creado_en')
+    cotizaciones = (
+        Cotizacion.objects.select_related(
+            "cliente",
+            "expediente",
+            "creada_por",
+            "aprobada_por",
+        )
+        .filter(
+            consecutivo=consecutivo,
+            activo=True,
+        )
+        .order_by("-version", "-creado_en")
+    )
 
-    cotizacion_base = cotizaciones.order_by('version').first()
+    cotizacion_base = cotizaciones.order_by("version").first()
 
     if not cotizacion_base:
-        messages.error(request, 'No se encontraron versiones para esta cotización.')
-        return redirect('ventas:cotizaciones')
+        messages.error(request, "No se encontraron versiones para esta cotización.")
+        return redirect("ventas:cotizaciones")
 
     context = {
-        'cotizacion_base': cotizacion_base,
-        'cotizaciones': cotizaciones,
-        'consecutivo': consecutivo,
+        "cotizacion_base": cotizacion_base,
+        "cotizaciones": cotizaciones,
+        "consecutivo": consecutivo,
     }
 
-    return render(request, 'ventas/cotizaciones/versiones.html', context)
+    return render(request, "ventas/cotizaciones/versiones.html", context)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+def cotizacion_generar_requisicion_material(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related("cliente", "expediente"),
+        pk=pk,
+        estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+        activo=True,
+    )
+
+    if request.method == "POST":
+        try:
+            control = cotizacion.control_anticipo
+        except ControlAnticipoCotizacion.DoesNotExist:
+            messages.error(
+                request, "Primero debes registrar el anticipo o la condición de pago."
+            )
+            return redirect("ventas:cotizaciones_aceptadas")
+
+        if control.estado not in [
+            ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO,
+            ControlAnticipoCotizacion.EstadoAnticipo.NO_REQUIERE,
+        ]:
+            messages.error(
+                request,
+                "La cotización aún no tiene anticipo recibido o condición de pago autorizada.",
+            )
+            return redirect("ventas:cotizaciones_aceptadas")
+
+        requisicion, creada = generar_requisicion_material_desde_cotizacion(
+            cotizacion, usuario=request.user
+        )
+
+        requisicion.estado = RequisicionMaterialVenta.EstadoRequisicion.ENVIADA_ALMACEN
+        requisicion.fecha_envio_almacen = timezone.now()
+        requisicion.save(
+            update_fields=[
+                "estado",
+                "fecha_envio_almacen",
+                "actualizado_en",
+            ]
+        )
+
+        if cotizacion.expediente:
+            cotizacion.expediente.estado = (
+                ExpedienteServicio.EstadoExpediente.PENDIENTE_VALIDACION_MATERIAL
+            )
+            cotizacion.expediente.save(update_fields=["estado", "actualizado_en"])
+
+        if creada:
+            messages.success(
+                request,
+                f"Se generó y envió la requisición {requisicion.folio} a Almacén.",
+            )
+        else:
+            messages.info(
+                request,
+                f"La requisición {requisicion.folio} ya existía. Se marcó como enviada a Almacén.",
+            )
+
+    return redirect("ventas:cotizaciones_aceptadas")
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def requisicion_material_detail(request, pk):
+    requisicion = get_object_or_404(
+        RequisicionMaterialVenta.objects.select_related(
+            "cotizacion",
+            "cliente",
+            "expediente",
+            "generada_por",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    detalles = (
+        requisicion.detalles.select_related(
+            "producto_cotizable",
+            "cotizacion_detalle",
+        )
+        .filter(activo=True)
+        .order_by("partida", "id")
+    )
+
+    context = {
+        "requisicion": requisicion,
+        "detalles": detalles,
+    }
+
+    return render(request, "ventas/requisiciones/material_detail.html", context)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def requisicion_material_pdf(request, pk):
+    requisicion = get_object_or_404(
+        RequisicionMaterialVenta.objects.select_related(
+            "cotizacion",
+            "cliente",
+            "expediente",
+            "generada_por",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    detalles = (
+        requisicion.detalles.select_related(
+            "producto_cotizable",
+            "cotizacion_detalle",
+        )
+        .filter(activo=True)
+        .order_by("partida", "id")
+    )
+
+    context = {
+        "requisicion": requisicion,
+        "detalles": detalles,
+    }
+
+    html_string = render_to_string("ventas/requisiciones/material_pdf.html", context)
+
+    pdf_file = HTML(
+        string=html_string, base_url=request.build_absolute_uri("/")
+    ).write_pdf()
+
+    response = HttpResponse(pdf_file, content_type="application/pdf")
+
+    modo = request.GET.get("modo", "").strip()
+
+    if modo == "inline":
+        response["Content-Disposition"] = (
+            f'inline; filename="requisicion_{requisicion.folio}.pdf"'
+        )
+    else:
+        response["Content-Disposition"] = (
+            f'attachment; filename="requisicion_{requisicion.folio}.pdf"'
+        )
+
+    return response

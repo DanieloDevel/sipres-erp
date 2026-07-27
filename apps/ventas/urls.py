@@ -175,4 +175,19 @@ urlpatterns = [
         views.cotizacion_versiones_index,
         name="cotizacion_versiones",
     ),
+    path(
+        "cotizaciones/<int:pk>/generar-requisicion-material/",
+        views.cotizacion_generar_requisicion_material,
+        name="cotizacion_generar_requisicion_material",
+    ),
+    path(
+        "requisiciones/material/<int:pk>/",
+        views.requisicion_material_detail,
+        name="requisicion_material_detail",
+    ),
+    path(
+        "requisiciones/material/<int:pk>/pdf/",
+        views.requisicion_material_pdf,
+        name="requisicion_material_pdf",
+    ),
 ]

@@ -1,0 +1,263 @@
+{% load humanize %}
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Requisición de material {{ requisicion.folio }}</title>
+
+    <style>
+        @page {
+            size: letter;
+            margin: 1.2cm 1.1cm 1.4cm 1.1cm;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            color: #111827;
+            font-size: 10px;
+        }
+
+        .header {
+            border-bottom: 2px solid #001d6c;
+            padding-bottom: 8px;
+            margin-bottom: 14px;
+        }
+
+        .header-title {
+            font-size: 18px;
+            font-weight: 800;
+            color: #001d6c;
+            margin: 0;
+        }
+
+        .header-subtitle {
+            font-size: 11px;
+            color: #475569;
+            margin: 3px 0 0;
+        }
+
+        .folio-box {
+            margin-top: 8px;
+            padding: 8px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+        }
+
+        .grid {
+            display: table;
+            width: 100%;
+            margin-bottom: 12px;
+        }
+
+        .col {
+            display: table-cell;
+            width: 50%;
+            vertical-align: top;
+            padding-right: 8px;
+        }
+
+        .label {
+            font-weight: 700;
+            color: #334155;
+        }
+
+        .value {
+            color: #111827;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th {
+            background: #001d6c;
+            color: #ffffff;
+            padding: 6px;
+            border: 1px solid #001d6c;
+            text-align: center;
+            font-size: 9px;
+        }
+
+        td {
+            padding: 6px;
+            border: 1px solid #cbd5e1;
+            vertical-align: top;
+            font-size: 9px;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .observaciones {
+            margin-top: 14px;
+            padding: 8px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+        }
+
+        .firmas {
+            margin-top: 42px;
+            display: table;
+            width: 100%;
+        }
+
+        .firma {
+            display: table-cell;
+            width: 50%;
+            text-align: center;
+            padding: 0 20px;
+        }
+
+        .linea {
+            border-top: 1px solid #111827;
+            padding-top: 6px;
+        }
+
+        .footer {
+            position: fixed;
+            bottom: -0.6cm;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-size: 8px;
+            color: #64748b;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header">
+        <h1 class="header-title">Requisición de material</h1>
+        <p class="header-subtitle">
+            Documento generado desde cotización aceptada para validación de disponibilidad en Almacén.
+        </p>
+
+        <div class="folio-box">
+            <strong>Folio requisición:</strong> {{ requisicion.folio }}<br>
+            <strong>Cotización:</strong> {{ requisicion.cotizacion.folio }}<br>
+            <strong>Estado:</strong> {{ requisicion.get_estado_display }}
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="col">
+            <p>
+                <span class="label">Cliente:</span>
+                <span class="value">{{ requisicion.cliente.nombre_comercial }}</span>
+            </p>
+
+            <p>
+                <span class="label">Expediente:</span>
+                <span class="value">
+                    {% if requisicion.expediente %}
+                        {{ requisicion.expediente.folio }}
+                    {% else %}
+                        Sin expediente
+                    {% endif %}
+                </span>
+            </p>
+
+            <p>
+                <span class="label">Fecha generación:</span>
+                <span class="value">{{ requisicion.fecha_generacion|date:"d/m/Y H:i" }}</span>
+            </p>
+        </div>
+
+        <div class="col">
+            <p>
+                <span class="label">Generada por:</span>
+                <span class="value">
+                    {% if requisicion.generada_por %}
+                        {{ requisicion.generada_por.get_full_name|default:requisicion.generada_por.username }}
+                    {% else %}
+                        Sin dato
+                    {% endif %}
+                </span>
+            </p>
+
+            <p>
+                <span class="label">Envío a almacén:</span>
+                <span class="value">
+                    {% if requisicion.fecha_envio_almacen %}
+                        {{ requisicion.fecha_envio_almacen|date:"d/m/Y H:i" }}
+                    {% else %}
+                        Sin enviar
+                    {% endif %}
+                </span>
+            </p>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 6%;">#</th>
+                <th style="width: 10%;">Partida</th>
+                <th style="width: 12%;">Tipo</th>
+                <th>Descripción</th>
+                <th style="width: 15%;">Cantidad</th>
+                <th style="width: 12%;">Unidad</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for detalle in detalles %}
+            <tr>
+                <td class="text-center">{{ forloop.counter }}</td>
+                <td class="text-center">{{ detalle.partida }}</td>
+                <td class="text-center">{{ detalle.tipo }}</td>
+                <td>
+                    {{ detalle.descripcion }}
+
+                    {% if detalle.producto_cotizable %}
+                    <br>
+                    <small>Catálogo: {{ detalle.producto_cotizable.nombre }}</small>
+                    {% endif %}
+                </td>
+                <td class="text-right">{{ detalle.cantidad_requerida|floatformat:2 }}</td>
+                <td class="text-center">{{ detalle.unidad|default:"-" }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" class="text-center">
+                    Esta requisición no tiene materiales registrados.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="observaciones">
+        <strong>Observaciones:</strong><br>
+        {{ requisicion.observaciones|default:"Sin observaciones." }}
+    </div>
+
+    <div class="firmas">
+        <div class="firma">
+            <div class="linea">
+                Ventas
+            </div>
+        </div>
+
+        <div class="firma">
+            <div class="linea">
+                Almacén
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        Requisición generada por SiPREs - Documento interno para validación de material.
+    </div>
+
+</body>
+</html>

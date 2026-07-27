@@ -1,0 +1,185 @@
+{% extends 'base/base_embed.html' %}
+{% load static humanize %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}?v=requisicion-material-1">
+
+<div class="rh-page ventas-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-section-label">Ventas</span>
+
+            <h1>Requisición de material</h1>
+
+            <p>
+                Documento generado desde la cotización aceptada para enviar a Almacén
+                y validar disponibilidad de materiales.
+            </p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+
+            <a href="{% url 'ventas:requisicion_material_pdf' requisicion.pk %}?modo=inline"
+               target="_blank"
+               class="btn btn-outline-primary">
+                <i class="bi bi-eye"></i>
+                Ver PDF
+            </a>
+
+            <a href="{% url 'ventas:requisicion_material_pdf' requisicion.pk %}"
+               class="btn btn-danger">
+                <i class="bi bi-file-earmark-pdf"></i>
+                Descargar PDF
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <div class="ventas-kpi-card">
+                    <span>Folio requisición</span>
+                    <strong>{{ requisicion.folio }}</strong>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="ventas-kpi-card">
+                    <span>Cotización</span>
+                    <strong>{{ requisicion.cotizacion.folio }}</strong>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="ventas-kpi-card">
+                    <span>Cliente</span>
+                    <strong>{{ requisicion.cliente.nombre_comercial }}</strong>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="ventas-kpi-card">
+                    <span>Estado</span>
+                    <strong>{{ requisicion.get_estado_display }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <p class="mb-1">
+                    <strong>Expediente:</strong>
+                    {% if requisicion.expediente %}
+                        {{ requisicion.expediente.folio }}
+                    {% else %}
+                        Sin expediente
+                    {% endif %}
+                </p>
+
+                <p class="mb-1">
+                    <strong>Fecha de generación:</strong>
+                    {{ requisicion.fecha_generacion|date:"d/m/Y H:i" }}
+                </p>
+
+                <p class="mb-1">
+                    <strong>Fecha de envío a almacén:</strong>
+                    {% if requisicion.fecha_envio_almacen %}
+                        {{ requisicion.fecha_envio_almacen|date:"d/m/Y H:i" }}
+                    {% else %}
+                        Sin enviar
+                    {% endif %}
+                </p>
+            </div>
+
+            <div class="col-md-6">
+                <p class="mb-1">
+                    <strong>Generada por:</strong>
+                    {% if requisicion.generada_por %}
+                        {{ requisicion.generada_por.get_full_name|default:requisicion.generada_por.username }}
+                    {% else %}
+                        Sin dato
+                    {% endif %}
+                </p>
+
+                <p class="mb-1">
+                    <strong>Observaciones:</strong>
+                    {{ requisicion.observaciones|default:"Sin observaciones" }}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="table-responsive">
+            <table class="table rh-table ventas-envio-table align-middle">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Partida</th>
+                        <th>Tipo</th>
+                        <th>Descripción</th>
+                        <th>Cantidad requerida</th>
+                        <th>Unidad</th>
+                        <th>Observaciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for detalle in detalles %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+
+                        <td>
+                            <strong>{{ detalle.partida }}</strong>
+                        </td>
+
+                        <td>
+                            <span class="badge bg-light text-dark">
+                                {{ detalle.tipo }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <strong>{{ detalle.descripcion }}</strong>
+
+                            {% if detalle.producto_cotizable %}
+                            <div class="small text-muted">
+                                Catálogo: {{ detalle.producto_cotizable.nombre }}
+                            </div>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <strong>{{ detalle.cantidad_requerida|floatformat:2 }}</strong>
+                        </td>
+
+                        <td>
+                            {{ detalle.unidad|default:"-" }}
+                        </td>
+
+                        <td>
+                            {{ detalle.observaciones|default:"-" }}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">
+                            Esta requisición no tiene materiales registrados.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

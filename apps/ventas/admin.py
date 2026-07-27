@@ -16,6 +16,8 @@ from .models import (
     SugerenciaServicioIgnorada,
     ConfiguracionEnvioCotizaciones,
     ControlAnticipoCotizacion,
+    RequisicionMaterialVenta,
+    RequisicionMaterialVentaDetalle,
 )
 
 
@@ -697,86 +699,162 @@ class SugerenciaServicioIgnoradaAdmin(admin.ModelAdmin):
 
     readonly_fields = ("creado_en",)
 
+
 @admin.register(ConfiguracionEnvioCotizaciones)
 class ConfiguracionEnvioCotizacionesAdmin(admin.ModelAdmin):
     list_display = (
-        'nombre',
-        'activo',
-        'modo_correo',
-        'correo_remitente',
-        'codigo_pais_whatsapp',
-        'actualizado_en',
+        "nombre",
+        "activo",
+        "modo_correo",
+        "correo_remitente",
+        "codigo_pais_whatsapp",
+        "actualizado_en",
     )
 
     list_filter = (
-        'activo',
-        'modo_correo',
+        "activo",
+        "modo_correo",
     )
 
     search_fields = (
-        'nombre',
-        'correo_remitente',
-        'correo_respuesta',
+        "nombre",
+        "correo_remitente",
+        "correo_respuesta",
     )
 
     fieldsets = (
-        ('Configuración general', {
-            'fields': (
-                'nombre',
-                'activo',
-                'observaciones',
-            )
-        }),
-        ('Correo', {
-            'fields': (
-                'modo_correo',
-                'nombre_remitente',
-                'correo_remitente',
-                'correo_respuesta',
-                'asunto_correo',
-                'mensaje_correo',
-                'adjuntar_pdf_cliente',
-            )
-        }),
-        ('WhatsApp', {
-            'fields': (
-                'codigo_pais_whatsapp',
-                'mensaje_whatsapp',
-            )
-        }),
+        (
+            "Configuración general",
+            {
+                "fields": (
+                    "nombre",
+                    "activo",
+                    "observaciones",
+                )
+            },
+        ),
+        (
+            "Correo",
+            {
+                "fields": (
+                    "modo_correo",
+                    "nombre_remitente",
+                    "correo_remitente",
+                    "correo_respuesta",
+                    "asunto_correo",
+                    "mensaje_correo",
+                    "adjuntar_pdf_cliente",
+                )
+            },
+        ),
+        (
+            "WhatsApp",
+            {
+                "fields": (
+                    "codigo_pais_whatsapp",
+                    "mensaje_whatsapp",
+                )
+            },
+        ),
     )
 
     readonly_fields = (
-        'creado_en',
-        'actualizado_en',
+        "creado_en",
+        "actualizado_en",
     )
-    
+
+
 @admin.register(ControlAnticipoCotizacion)
 class ControlAnticipoCotizacionAdmin(admin.ModelAdmin):
     list_display = (
-        'cotizacion',
-        'estado',
-        'porcentaje_requerido',
-        'monto_requerido',
-        'monto_recibido',
-        'fecha_solicitud',
-        'fecha_pago',
-        'actualizado_en',
+        "cotizacion",
+        "estado",
+        "porcentaje_requerido",
+        "monto_requerido",
+        "monto_recibido",
+        "fecha_solicitud",
+        "fecha_pago",
+        "actualizado_en",
     )
 
     list_filter = (
-        'estado',
-        'fecha_solicitud',
-        'fecha_pago',
+        "estado",
+        "fecha_solicitud",
+        "fecha_pago",
     )
 
     search_fields = (
-        'cotizacion__folio',
-        'cotizacion__cliente__nombre_comercial',
-        'referencia_pago',
+        "cotizacion__folio",
+        "cotizacion__cliente__nombre_comercial",
+        "referencia_pago",
     )
 
     readonly_fields = (
-        'creado_en',
-        'actualizado_en',
+        "creado_en",
+        "actualizado_en",
+    )
+
+
+class RequisicionMaterialVentaDetalleInline(admin.TabularInline):
+    model = RequisicionMaterialVentaDetalle
+    extra = 0
+
+
+@admin.register(RequisicionMaterialVenta)
+class RequisicionMaterialVentaAdmin(admin.ModelAdmin):
+    list_display = (
+        "folio",
+        "cotizacion",
+        "cliente",
+        "estado",
+        "generada_por",
+        "fecha_generacion",
+        "fecha_envio_almacen",
+        "activo",
+    )
+
+    list_filter = (
+        "estado",
+        "activo",
+        "fecha_generacion",
+    )
+
+    search_fields = (
+        "folio",
+        "cotizacion__folio",
+        "cliente__nombre_comercial",
+        "expediente__folio",
+    )
+
+    readonly_fields = (
+        "folio",
+        "fecha_generacion",
+        "creado_en",
+        "actualizado_en",
+    )
+
+    inlines = [RequisicionMaterialVentaDetalleInline]
+
+
+@admin.register(RequisicionMaterialVentaDetalle)
+class RequisicionMaterialVentaDetalleAdmin(admin.ModelAdmin):
+    list_display = (
+        "requisicion",
+        "partida",
+        "descripcion",
+        "cantidad_requerida",
+        "unidad",
+        "tipo",
+        "activo",
+    )
+
+    list_filter = (
+        "tipo",
+        "activo",
+    )
+
+    search_fields = (
+        "requisicion__folio",
+        "descripcion",
+        "producto_cotizable__nombre",
     )

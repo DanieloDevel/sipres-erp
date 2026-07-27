@@ -543,9 +543,16 @@ class ExpedienteServicio(models.Model):
         COTIZACION_ACEPTADA = "COTIZACION_ACEPTADA", "Cotización aceptada"
         CANCELADO = "CANCELADO", "Cancelado"
         CERRADO = "CERRADO", "Cerrado"
-        PENDIENTE_ANTICIPO = 'PENDIENTE_ANTICIPO', 'Pendiente de anticipo / condición de pago'
-        ANTICIPO_RECIBIDO = 'ANTICIPO_RECIBIDO', 'Anticipo recibido'
-        LISTO_PARA_OPERACION = 'LISTO_PARA_OPERACION', 'Listo para operación'
+        PENDIENTE_ANTICIPO = (
+            "PENDIENTE_ANTICIPO",
+            "Pendiente de anticipo / condición de pago",
+        )
+        ANTICIPO_RECIBIDO = "ANTICIPO_RECIBIDO", "Anticipo recibido"
+        LISTO_PARA_OPERACION = "LISTO_PARA_OPERACION", "Listo para operación"
+        PENDIENTE_VALIDACION_MATERIAL = (
+            "PENDIENTE_VALIDACION_MATERIAL",
+            "Pendiente de validación de material",
+        )
 
     folio = models.CharField(max_length=40, unique=True, blank=True, null=True)
 
@@ -1188,74 +1195,61 @@ class CotizacionDetalle(models.Model):
         resultado = super().delete(*args, **kwargs)
         cotizacion.recalcular_totales()
         return resultado
-    
+
+
 class ConfiguracionEnvioCotizaciones(models.Model):
     class ModoCorreo(models.TextChoices):
-        PREPARAR = 'PREPARAR', 'Preparar correo'
-        SMTP = 'SMTP', 'Enviar por SMTP'
+        PREPARAR = "PREPARAR", "Preparar correo"
+        SMTP = "SMTP", "Enviar por SMTP"
 
     nombre = models.CharField(
-        max_length=120,
-        default='Configuración principal de Ventas'
+        max_length=120, default="Configuración principal de Ventas"
     )
 
     activo = models.BooleanField(default=True)
 
     modo_correo = models.CharField(
-        max_length=20,
-        choices=ModoCorreo.choices,
-        default=ModoCorreo.PREPARAR
+        max_length=20, choices=ModoCorreo.choices, default=ModoCorreo.PREPARAR
     )
 
-    nombre_remitente = models.CharField(
-        max_length=120,
-        default='Ventas GDS'
-    )
+    nombre_remitente = models.CharField(max_length=120, default="Ventas GDS")
 
-    correo_remitente = models.EmailField(
-        default='ventas@gdsmx.com'
-    )
+    correo_remitente = models.EmailField(default="ventas@gdsmx.com")
 
     correo_respuesta = models.EmailField(
         blank=True,
         null=True,
-        help_text='Correo Reply-To. Si se deja vacío, se usará el correo remitente.'
+        help_text="Correo Reply-To. Si se deja vacío, se usará el correo remitente.",
     )
 
-    asunto_correo = models.CharField(
-        max_length=180,
-        default='Cotización {folio}'
-    )
+    asunto_correo = models.CharField(max_length=180, default="Cotización {folio}")
 
     mensaje_correo = models.TextField(
         default=(
-            'Buen día, le compartimos la cotización {folio} '
-            'correspondiente a {asunto}.\n\n'
-            'Cliente: {cliente}\n'
-            'Total: ${total}\n\n'
-            'Quedamos atentos a sus comentarios.\n\n'
-            'Saludos.'
+            "Buen día, le compartimos la cotización {folio} "
+            "correspondiente a {asunto}.\n\n"
+            "Cliente: {cliente}\n"
+            "Total: ${total}\n\n"
+            "Quedamos atentos a sus comentarios.\n\n"
+            "Saludos."
         )
     )
 
     adjuntar_pdf_cliente = models.BooleanField(
         default=True,
-        help_text='Adjuntar el PDF de cliente cuando el envío sea por SMTP.'
+        help_text="Adjuntar el PDF de cliente cuando el envío sea por SMTP.",
     )
 
-    codigo_pais_whatsapp = models.CharField(
-        max_length=5,
-        default='52'
-    )
+    codigo_pais_whatsapp = models.CharField(max_length=5, default="52")
 
     mensaje_whatsapp = models.TextField(
         default=(
-            'Buen día, le compartimos la cotización {folio} '
-            'correspondiente a {asunto}.\n\n'
-            'Cliente: {cliente}\n'
-            'Total: ${total}\n\n'
-            'Quedamos atentos a sus comentarios.\n\n'
-            'Saludos.'
+            "Buen día, le compartimos la cotización {folio} "
+            "correspondiente a {asunto}.\n\n"
+            "Cliente: {cliente}\n"
+            "Total: ${total}\n\n"
+            "Quedamos atentos a sus comentarios.\n\n"
+            "Saludos."
         )
     )
 
@@ -1265,9 +1259,9 @@ class ConfiguracionEnvioCotizaciones(models.Model):
     actualizado_en = models.DateTimeField(auto_now=True)
 
     class Meta:
-        verbose_name = 'Configuración de envío de cotizaciones'
-        verbose_name_plural = 'Configuraciones de envío de cotizaciones'
-        ordering = ['-activo', 'nombre']
+        verbose_name = "Configuración de envío de cotizaciones"
+        verbose_name_plural = "Configuraciones de envío de cotizaciones"
+        ordering = ["-activo", "nombre"]
 
     def __str__(self):
         return self.nombre
@@ -1276,47 +1270,40 @@ class ConfiguracionEnvioCotizaciones(models.Model):
         super().save(*args, **kwargs)
 
         if self.activo:
-            ConfiguracionEnvioCotizaciones.objects.exclude(
-                pk=self.pk
-            ).update(activo=False)
-            
+            ConfiguracionEnvioCotizaciones.objects.exclude(pk=self.pk).update(
+                activo=False
+            )
+
+
 class ControlAnticipoCotizacion(models.Model):
     class EstadoAnticipo(models.TextChoices):
-        PENDIENTE_CONFIGURAR = 'PENDIENTE_CONFIGURAR', 'Pendiente de configurar'
-        SOLICITADO = 'SOLICITADO', 'Anticipo solicitado'
-        PARCIAL = 'PARCIAL', 'Pago parcial recibido'
-        RECIBIDO = 'RECIBIDO', 'Anticipo recibido'
-        NO_REQUIERE = 'NO_REQUIERE', 'No requiere anticipo'
-        CANCELADO = 'CANCELADO', 'Cancelado'
+        PENDIENTE_CONFIGURAR = "PENDIENTE_CONFIGURAR", "Pendiente de configurar"
+        SOLICITADO = "SOLICITADO", "Anticipo solicitado"
+        PARCIAL = "PARCIAL", "Pago parcial recibido"
+        RECIBIDO = "RECIBIDO", "Anticipo recibido"
+        NO_REQUIERE = "NO_REQUIERE", "No requiere anticipo"
+        CANCELADO = "CANCELADO", "Cancelado"
 
     cotizacion = models.OneToOneField(
-        'Cotizacion',
-        on_delete=models.CASCADE,
-        related_name='control_anticipo'
+        "Cotizacion", on_delete=models.CASCADE, related_name="control_anticipo"
     )
 
     estado = models.CharField(
         max_length=30,
         choices=EstadoAnticipo.choices,
-        default=EstadoAnticipo.PENDIENTE_CONFIGURAR
+        default=EstadoAnticipo.PENDIENTE_CONFIGURAR,
     )
 
     porcentaje_requerido = models.DecimalField(
-        max_digits=5,
-        decimal_places=2,
-        default=Decimal('70.00')
+        max_digits=5, decimal_places=2, default=Decimal("70.00")
     )
 
     monto_requerido = models.DecimalField(
-        max_digits=12,
-        decimal_places=2,
-        default=Decimal('0.00')
+        max_digits=12, decimal_places=2, default=Decimal("0.00")
     )
 
     monto_recibido = models.DecimalField(
-        max_digits=12,
-        decimal_places=2,
-        default=Decimal('0.00')
+        max_digits=12, decimal_places=2, default=Decimal("0.00")
     )
 
     fecha_solicitud = models.DateField(blank=True, null=True)
@@ -1330,7 +1317,7 @@ class ControlAnticipoCotizacion(models.Model):
         on_delete=models.SET_NULL,
         blank=True,
         null=True,
-        related_name='anticipos_cotizacion_solicitados'
+        related_name="anticipos_cotizacion_solicitados",
     )
 
     registrado_por = models.ForeignKey(
@@ -1338,7 +1325,7 @@ class ControlAnticipoCotizacion(models.Model):
         on_delete=models.SET_NULL,
         blank=True,
         null=True,
-        related_name='anticipos_cotizacion_registrados'
+        related_name="anticipos_cotizacion_registrados",
     )
 
     observaciones = models.TextField(blank=True, null=True)
@@ -1347,35 +1334,164 @@ class ControlAnticipoCotizacion(models.Model):
     actualizado_en = models.DateTimeField(auto_now=True)
 
     class Meta:
-        verbose_name = 'Control de anticipo de cotización'
-        verbose_name_plural = 'Controles de anticipos de cotizaciones'
-        ordering = ['-actualizado_en']
+        verbose_name = "Control de anticipo de cotización"
+        verbose_name_plural = "Controles de anticipos de cotizaciones"
+        ordering = ["-actualizado_en"]
 
     def __str__(self):
-        return f'Anticipo {self.cotizacion.folio}'
+        return f"Anticipo {self.cotizacion.folio}"
 
     @property
     def saldo_pendiente(self):
-        saldo = (self.monto_requerido or Decimal('0.00')) - (self.monto_recibido or Decimal('0.00'))
+        saldo = (self.monto_requerido or Decimal("0.00")) - (
+            self.monto_recibido or Decimal("0.00")
+        )
 
-        if saldo < Decimal('0.00'):
-            return Decimal('0.00')
+        if saldo < Decimal("0.00"):
+            return Decimal("0.00")
 
         return saldo
 
     @property
     def porcentaje_recibido(self):
-        if not self.monto_requerido or self.monto_requerido <= Decimal('0.00'):
-            return Decimal('0.00')
+        if not self.monto_requerido or self.monto_requerido <= Decimal("0.00"):
+            return Decimal("0.00")
 
-        porcentaje = (self.monto_recibido / self.monto_requerido) * Decimal('100.00')
+        porcentaje = (self.monto_recibido / self.monto_requerido) * Decimal("100.00")
 
-        return porcentaje.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        return porcentaje.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     def calcular_monto_requerido(self):
-        total = self.cotizacion.total or Decimal('0.00')
-        porcentaje = self.porcentaje_requerido or Decimal('0.00')
+        total = self.cotizacion.total or Decimal("0.00")
+        porcentaje = self.porcentaje_requerido or Decimal("0.00")
 
-        monto = total * (porcentaje / Decimal('100.00'))
+        monto = total * (porcentaje / Decimal("100.00"))
 
-        return monto.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        return monto.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+class RequisicionMaterialVenta(models.Model):
+    class EstadoRequisicion(models.TextChoices):
+        GENERADA = "GENERADA", "Generada"
+        ENVIADA_ALMACEN = "ENVIADA_ALMACEN", "Enviada a almacén"
+        VALIDADA_ALMACEN = "VALIDADA_ALMACEN", "Validada por almacén"
+        CON_FALTANTES = "CON_FALTANTES", "Con faltantes"
+        COMPLETA = "COMPLETA", "Material completo"
+        CANCELADA = "CANCELADA", "Cancelada"
+
+    folio = models.CharField(max_length=30, unique=True, blank=True, null=True)
+
+    cotizacion = models.OneToOneField(
+        "Cotizacion", on_delete=models.PROTECT, related_name="requisicion_material"
+    )
+
+    expediente = models.ForeignKey(
+        "ExpedienteServicio",
+        on_delete=models.PROTECT,
+        related_name="requisiciones_material",
+        blank=True,
+        null=True,
+    )
+
+    cliente = models.ForeignKey(
+        "Cliente", on_delete=models.PROTECT, related_name="requisiciones_material"
+    )
+
+    estado = models.CharField(
+        max_length=30,
+        choices=EstadoRequisicion.choices,
+        default=EstadoRequisicion.GENERADA,
+    )
+
+    generada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="requisiciones_material_generadas",
+    )
+
+    fecha_generacion = models.DateTimeField(auto_now_add=True)
+    fecha_envio_almacen = models.DateTimeField(blank=True, null=True)
+
+    observaciones = models.TextField(blank=True, null=True)
+
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Requisición de material de venta"
+        verbose_name_plural = "Requisiciones de material de ventas"
+        ordering = ["-creado_en"]
+
+    def __str__(self):
+        return self.folio or f"Requisición {self.pk}"
+
+    def generar_folio(self):
+        anio = timezone.now().year
+
+        ultimo = (
+            RequisicionMaterialVenta.objects.filter(folio__startswith=f"RMV-{anio}-")
+            .order_by("-id")
+            .first()
+        )
+
+        consecutivo = 1
+
+        if ultimo and ultimo.folio:
+            try:
+                consecutivo = int(ultimo.folio.split("-")[-1]) + 1
+            except (ValueError, IndexError):
+                consecutivo = self.pk or 1
+
+        return f"RMV-{anio}-{consecutivo:05d}"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+
+        if not self.folio:
+            self.folio = self.generar_folio()
+            RequisicionMaterialVenta.objects.filter(pk=self.pk).update(folio=self.folio)
+
+
+class RequisicionMaterialVentaDetalle(models.Model):
+    requisicion = models.ForeignKey(
+        RequisicionMaterialVenta, on_delete=models.CASCADE, related_name="detalles"
+    )
+
+    cotizacion_detalle = models.ForeignKey(
+        "CotizacionDetalle",
+        on_delete=models.PROTECT,
+        related_name="requisiciones_material",
+        blank=True,
+        null=True,
+    )
+
+    producto_cotizable = models.ForeignKey(
+        "ProductoCotizable",
+        on_delete=models.PROTECT,
+        related_name="requisiciones_material",
+        blank=True,
+        null=True,
+    )
+
+    partida = models.PositiveIntegerField(default=1)
+    tipo = models.CharField(max_length=30)
+    descripcion = models.TextField()
+    cantidad_requerida = models.DecimalField(max_digits=12, decimal_places=2)
+    unidad = models.CharField(max_length=50, blank=True, null=True)
+
+    observaciones = models.TextField(blank=True, null=True)
+
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Detalle de requisición de material"
+        verbose_name_plural = "Detalles de requisiciones de material"
+        ordering = ["partida", "id"]
+
+    def __str__(self):
+        return f'{self.descripcion} - {self.cantidad_requerida} {self.unidad or ""}'
