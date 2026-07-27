@@ -165,4 +165,14 @@ urlpatterns = [
         views.cotizacion_registrar_anticipo,
         name="cotizacion_registrar_anticipo",
     ),
+    path(
+        "cotizaciones/<int:pk>/copiar-version/",
+        views.cotizacion_copiar_nueva_version,
+        name="cotizacion_copiar_nueva_version",
+    ),
+    path(
+        "cotizaciones/grupo/<int:consecutivo>/versiones/",
+        views.cotizacion_versiones_index,
+        name="cotizacion_versiones",
+    ),
 ]

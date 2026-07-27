@@ -50,6 +50,11 @@ import json
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
+from django.db import transaction
+from django.db.models import Max
+
+from django.db.models import Count, Max
+
 
 def obtener_o_crear_control_anticipo(cotizacion, usuario=None):
     control, creado = ControlAnticipoCotizacion.objects.get_or_create(
@@ -880,8 +885,6 @@ def limpiar_decimal_post(valor, default=None):
         return Decimal(valor)
     except (InvalidOperation, ValueError):
         return default
-
-
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
 def cotizaciones_index(request):
@@ -889,19 +892,10 @@ def cotizaciones_index(request):
     estado = request.GET.get("estado", "").strip()
     tipo = request.GET.get("tipo", "").strip()
 
-    cotizaciones = (
-        Cotizacion.objects.select_related(
-            "cliente",
-            "expediente",
-            "creada_por",
-            "aprobada_por",
-        )
-        .filter(activo=True)
-        .order_by("-creado_en", "-id")
-    )
+    base_queryset = Cotizacion.objects.filter(activo=True)
 
     if q:
-        cotizaciones = cotizaciones.filter(
+        base_queryset = base_queryset.filter(
             Q(folio__icontains=q)
             | Q(cliente__nombre_comercial__icontains=q)
             | Q(expediente__folio__icontains=q)
@@ -909,10 +903,44 @@ def cotizaciones_index(request):
         )
 
     if estado:
-        cotizaciones = cotizaciones.filter(estado=estado)
+        base_queryset = base_queryset.filter(estado=estado)
 
     if tipo:
-        cotizaciones = cotizaciones.filter(tipo_formato=tipo)
+        base_queryset = base_queryset.filter(tipo_formato=tipo)
+
+    grupos = (
+        base_queryset
+        .values("consecutivo")
+        .annotate(ultima_version=Max("version"))
+        .order_by("-consecutivo")
+    )
+
+    cotizaciones = []
+
+    for grupo in grupos:
+        cotizacion = (
+            Cotizacion.objects.select_related(
+                "cliente",
+                "expediente",
+                "creada_por",
+                "aprobada_por",
+            )
+            .filter(
+                activo=True,
+                consecutivo=grupo["consecutivo"],
+                version=grupo["ultima_version"],
+            )
+            .first()
+        )
+
+        if cotizacion:
+            cotizacion.ultima_version = grupo["ultima_version"]
+            cotizacion.total_versiones = Cotizacion.objects.filter(
+                activo=True,
+                consecutivo=grupo["consecutivo"],
+            ).count()
+
+            cotizaciones.append(cotizacion)
 
     context = {
         "cotizaciones": cotizaciones,
@@ -924,7 +952,6 @@ def cotizaciones_index(request):
     }
 
     return render(request, "ventas/cotizaciones/index.html", context)
-
 
 @login_required
 @permiso_modulo_required("VENTAS", "crear")
@@ -2416,3 +2443,126 @@ def cotizacion_registrar_anticipo(request, pk):
         )
 
     return redirect('ventas:cotizaciones_aceptadas')
+
+@login_required
+@permiso_modulo_required('VENTAS', 'editar')
+@transaction.atomic
+def cotizacion_copiar_nueva_version(request, pk):
+    cotizacion_original = get_object_or_404(
+        Cotizacion.objects.select_related('cliente', 'expediente'),
+        pk=pk,
+        activo=True,
+    )
+
+    if cotizacion_original.estado != Cotizacion.EstadoCotizacion.RECHAZADA:
+        messages.error(
+            request,
+            'Solo se puede crear una nueva versión desde una cotización rechazada.'
+        )
+        return redirect('ventas:cotizacion_detail', pk=cotizacion_original.pk)
+
+    if request.method == 'POST':
+        ultima_version = Cotizacion.objects.filter(
+            consecutivo=cotizacion_original.consecutivo
+        ).aggregate(
+            max_version=Max('version')
+        )['max_version'] or cotizacion_original.version
+
+        nueva_version = ultima_version + 1
+
+        folio_base = f'GDS/XAL-{cotizacion_original.consecutivo:05d}'
+        folio_nuevo = f'{folio_base}-V{nueva_version}'
+
+        nueva_cotizacion = Cotizacion.objects.create(
+            folio=folio_nuevo,
+            consecutivo=cotizacion_original.consecutivo,
+            version=nueva_version,
+            expediente=cotizacion_original.expediente,
+            cliente=cotizacion_original.cliente,
+            tipo_formato=cotizacion_original.tipo_formato,
+            condicion_pago=cotizacion_original.condicion_pago,
+            asunto=cotizacion_original.asunto,
+            porcentaje_ganancia=cotizacion_original.porcentaje_ganancia,
+            iva_porcentaje=cotizacion_original.iva_porcentaje,
+            vigencia_dias_habiles=cotizacion_original.vigencia_dias_habiles,
+            tiempo_entrega=cotizacion_original.tiempo_entrega,
+            condiciones_comerciales=cotizacion_original.condiciones_comerciales,
+            observaciones_internas=(
+                f'Nueva versión creada a partir de la cotización rechazada '
+                f'{cotizacion_original.folio}.\n\n'
+                f'{cotizacion_original.observaciones_internas or ""}'
+            ).strip(),
+            estado=Cotizacion.EstadoCotizacion.BORRADOR,
+            estado_envio=Cotizacion.EstadoEnvio.PENDIENTE,
+            medio_envio=Cotizacion.MedioEnvio.SIN_MEDIO,
+            creada_por=request.user,
+            activo=True,
+        )
+
+        detalles_originales = cotizacion_original.detalles.filter(
+            activo=True
+        ).order_by('partida', 'id')
+
+        for detalle in detalles_originales:
+            CotizacionDetalle.objects.create(
+                cotizacion=nueva_cotizacion,
+                partida=detalle.partida,
+                producto_cotizable=detalle.producto_cotizable,
+                nombre_concepto=detalle.nombre_concepto,
+                descripcion_original_site_survey=detalle.descripcion_original_site_survey,
+                tipo=detalle.tipo,
+                cantidad=detalle.cantidad,
+                descripcion=detalle.descripcion,
+                unidad=detalle.unidad,
+                clave_sat=detalle.clave_sat,
+                unidad_sat=detalle.unidad_sat,
+                costo_unitario=detalle.costo_unitario,
+                porcentaje_ganancia=detalle.porcentaje_ganancia,
+                precio_unitario=detalle.precio_unitario,
+                importe=detalle.importe,
+                observaciones=detalle.observaciones,
+                mostrar_imagen=detalle.mostrar_imagen,
+                activo=True,
+            )
+
+        nueva_cotizacion.recalcular_totales()
+
+        if nueva_cotizacion.expediente:
+            nueva_cotizacion.expediente.estado = ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
+            nueva_cotizacion.expediente.save(update_fields=['estado', 'actualizado_en'])
+
+        messages.success(
+            request,
+            f'Se creó la nueva versión {nueva_cotizacion.folio}.'
+        )
+
+        return redirect('ventas:cotizacion_detail', pk=nueva_cotizacion.pk)
+
+    return redirect('ventas:cotizacion_detail', pk=cotizacion_original.pk)
+
+@login_required
+@permiso_modulo_required('VENTAS', 'ver')
+def cotizacion_versiones_index(request, consecutivo):
+    cotizaciones = Cotizacion.objects.select_related(
+        'cliente',
+        'expediente',
+        'creada_por',
+        'aprobada_por',
+    ).filter(
+        consecutivo=consecutivo,
+        activo=True,
+    ).order_by('-version', '-creado_en')
+
+    cotizacion_base = cotizaciones.order_by('version').first()
+
+    if not cotizacion_base:
+        messages.error(request, 'No se encontraron versiones para esta cotización.')
+        return redirect('ventas:cotizaciones')
+
+    context = {
+        'cotizacion_base': cotizacion_base,
+        'cotizaciones': cotizaciones,
+        'consecutivo': consecutivo,
+    }
+
+    return render(request, 'ventas/cotizaciones/versiones.html', context)

@@ -1,0 +1,177 @@
+{% extends 'base/base_embed.html' %}
+{% load static humanize %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}?v=cotizaciones-versiones-1">
+
+<div class="rh-page ventas-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-section-label">Ventas</span>
+
+            <h1>Versiones de cotización</h1>
+
+            <p>
+                Historial de versiones generadas para el folio base
+                <strong>GDS/XAL-{{ consecutivo|stringformat:"05d" }}</strong>.
+            </p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:cotizaciones' %}?embed=1"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="ventas-kpi-card">
+                    <span>Folio base</span>
+                    <strong>GDS/XAL-{{ consecutivo|stringformat:"05d" }}</strong>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="ventas-kpi-card">
+                    <span>Cliente</span>
+                    <strong>{{ cotizacion_base.cliente.nombre_comercial }}</strong>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="ventas-kpi-card">
+                    <span>Total de versiones</span>
+                    <strong>{{ cotizaciones|length }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <div class="table-responsive">
+            <table class="table rh-table ventas-envio-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Versión</th>
+                        <th>Folio</th>
+                        <th>Asunto</th>
+                        <th>Total</th>
+                        <th>Estado</th>
+                        <th>Estado envío</th>
+                        <th>Creada por</th>
+                        <th>Aprobada por</th>
+                        <th>Expediente</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for cotizacion in cotizaciones %}
+                    <tr>
+                        <td>
+                            <span class="badge bg-primary">
+                                V{{ cotizacion.version }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <strong>{{ cotizacion.folio }}</strong>
+                            {% if forloop.first %}
+                            <div class="small text-muted">
+                                Última versión
+                            </div>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {{ cotizacion.asunto|default:"Sin asunto" }}
+                        </td>
+
+                        <td>
+                            <strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong>
+                        </td>
+
+                        <td>
+                            <span class="badge bg-light text-dark">
+                                {{ cotizacion.get_estado_display }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="badge bg-info text-dark">
+                                {{ cotizacion.get_estado_envio_display }}
+                            </span>
+                        </td>
+
+                        <td>
+                            {% if cotizacion.creada_por %}
+                                {{ cotizacion.creada_por.get_full_name|default:cotizacion.creada_por.username }}
+                            {% else %}
+                                <span class="text-muted">Sin dato</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if cotizacion.aprobada_por %}
+                                {{ cotizacion.aprobada_por.get_full_name|default:cotizacion.aprobada_por.username }}
+                            {% else %}
+                                <span class="text-muted">Sin dato</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if cotizacion.expediente %}
+                                <strong>{{ cotizacion.expediente.folio }}</strong>
+                                <div class="small text-muted">
+                                    {{ cotizacion.expediente.get_estado_display }}
+                                </div>
+                            {% else %}
+                                <span class="text-muted">Sin expediente</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <div class="ventas-envio-actions">
+                                <a href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=versiones"
+                                   class="btn btn-sm btn-outline-primary"
+                                   title="Abrir esta versión">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                {% if cotizacion.estado == "RECHAZADA" %}
+                                <form method="post"
+                                      action="{% url 'ventas:cotizacion_copiar_nueva_version' cotizacion.pk %}"
+                                      class="d-inline"
+                                      onsubmit="return confirm('¿Deseas crear una nueva versión editable desde esta cotización rechazada?');">
+                                    {% csrf_token %}
+
+                                    <button type="submit"
+                                            class="btn btn-sm btn-primary"
+                                            title="Copiar a nueva versión">
+                                        <i class="bi bi-files"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+
+                    {% empty %}
+                    <tr>
+                        <td colspan="10" class="text-center text-muted py-4">
+                            No hay versiones registradas para esta cotización.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

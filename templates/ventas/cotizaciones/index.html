@@ -88,9 +88,14 @@
                     {% for cotizacion in cotizaciones %}
                     <tr>
                         <td>
-                            <strong>{{ cotizacion.folio }}</strong>
+                            <strong>GDS/XAL-{{ cotizacion.consecutivo|stringformat:"05d" }}</strong>
+
                             <div class="text-muted small">
-                                {{ cotizacion.expediente.folio }}
+                                Última versión: V{{ cotizacion.ultima_version }}
+                            </div>
+
+                            <div class="text-muted small">
+                                {{ cotizacion.total_versiones }} versión{% if cotizacion.total_versiones != 1 %}es{% endif %}
                             </div>
                         </td>
 
@@ -107,14 +112,10 @@
                         <td>{{ cotizacion.fecha|date:"d/m/Y" }}</td>
 
                         <td class="text-end">
-                            <a href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1"
-                               class="btn btn-sm btn-outline-primary"
-                               data-open-tab="true"
-                               data-tab-id="ventas-cotizacion-{{ cotizacion.pk }}"
-                               data-tab-title="{{ cotizacion.folio }}"
-                               data-tab-icon="bi-receipt"
-                               data-tab-url="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1">
-                                Ver
+                            <a href="{% url 'ventas:cotizacion_versiones' cotizacion.consecutivo %}?embed=1"
+                            class="btn btn-sm btn-outline-primary"
+                            title="Ver versiones de la cotización">
+                                <i class="bi bi-layers"></i>
                             </a>
                         </td>
                     </tr>
