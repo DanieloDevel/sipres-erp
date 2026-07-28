@@ -314,6 +314,17 @@
                     <i class="bi bi-clipboard-check"></i>
                     <span>Requisiciones</span>
                 </a>
+                
+                <a href="{% url 'almacen:productos' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-productos"
+                data-tab-title="Productos almacén"
+                data-tab-icon="bi-box"
+                data-tab-url="{% url 'almacen:productos' %}?embed=1">
+                    <i class="bi bi-box"></i>
+                    <span>Productos</span>
+                </a>
 
             </div>
         </div>

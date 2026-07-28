@@ -1,0 +1,190 @@
+{% extends 'base/base_embed.html' %}
+{% load static humanize %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_index.css' %}?v=1">
+
+<div class="rh-page almacen-page almacen-productos-page">
+
+    <div class="rh-header almacen-productos-header">
+        <div>
+            <span class="rh-section-label">Almacén</span>
+
+            <h1>Productos de almacén</h1>
+
+            <p>
+                Catálogo real de materiales, equipos, herramientas y productos disponibles
+                para validación de requisiciones, entradas, salidas y reservas.
+            </p>
+        </div>
+
+        <div class="almacen-productos-header-actions">
+            <a href="{% url 'almacen:producto_create' %}?embed=1"
+               class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i>
+                Nuevo producto
+            </a>
+        </div>
+    </div>
+
+    <div class="almacen-productos-filter-card">
+        <form method="get" class="almacen-productos-filtros">
+            <input type="hidden" name="embed" value="1">
+
+            <div>
+                <label>Buscar producto</label>
+                <input type="text"
+                       name="q"
+                       value="{{ q }}"
+                       class="form-control"
+                       placeholder="Código, nombre, marca, modelo, categoría o descripción">
+            </div>
+
+            <div class="almacen-productos-filter-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search"></i>
+                    Filtrar
+                </button>
+
+                <a href="{% url 'almacen:productos' %}?embed=1"
+                   class="btn btn-outline-secondary">
+                    Limpiar
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <div class="almacen-productos-table-card">
+        <div class="table-responsive">
+            <table class="table rh-table almacen-productos-table align-middle">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Imagen</th>
+                        <th>Producto</th>
+                        <th>Categoría</th>
+                        <th>Unidad</th>
+                        <th>Ubicación</th>
+                        <th>Stock</th>
+                        <th>Mínimo</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for producto in productos %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+
+                        <td>
+                            {% if producto.imagen %}
+                                <img src="{{ producto.imagen.url }}"
+                                     alt="{{ producto.nombre }}"
+                                     class="almacen-producto-img">
+                            {% else %}
+                                <div class="almacen-producto-img-placeholder">
+                                    <i class="bi bi-image"></i>
+                                </div>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <strong class="almacen-producto-nombre">
+                                {{ producto.nombre }}
+                            </strong>
+
+                            <div class="small text-muted">
+                                Código: {{ producto.codigo }}
+                            </div>
+
+                            {% if producto.marca or producto.modelo %}
+                            <div class="small text-muted">
+                                {% if producto.marca %}{{ producto.marca }}{% endif %}
+                                {% if producto.modelo %} / {{ producto.modelo }}{% endif %}
+                            </div>
+                            {% endif %}
+
+                            {% if producto.numero_parte %}
+                            <div class="small text-muted">
+                                No. parte: {{ producto.numero_parte }}
+                            </div>
+                            {% endif %}
+                        </td>
+
+                        <td>{{ producto.categoria.nombre }}</td>
+
+                        <td>
+                            {{ producto.unidad.nombre }}
+                            <div class="small text-muted">
+                                {{ producto.unidad.clave }}
+                            </div>
+                        </td>
+
+                        <td>
+                            {% if producto.ubicacion_predeterminada %}
+                                {{ producto.ubicacion_predeterminada.nombre }}
+                            {% else %}
+                                <span class="text-muted">Sin ubicación</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <strong class="{% if producto.esta_bajo_minimo %}text-danger{% else %}text-success{% endif %}">
+                                {{ producto.stock_disponible|floatformat:2 }}
+                            </strong>
+
+                            <div class="small text-muted">
+                                Total: {{ producto.stock_total|floatformat:2 }}
+                            </div>
+
+                            <div class="small text-muted">
+                                Reservado: {{ producto.stock_reservado|floatformat:2 }}
+                            </div>
+                        </td>
+
+                        <td>
+                            {{ producto.stock_minimo|floatformat:2 }}
+                        </td>
+
+                        <td>
+                            {% if producto.esta_bajo_minimo %}
+                                <span class="badge bg-danger">
+                                    Bajo mínimo
+                                </span>
+                            {% else %}
+                                <span class="badge bg-success">
+                                    Disponible
+                                </span>
+                            {% endif %}
+
+                            <div class="small text-muted mt-1">
+                                {{ producto.get_estado_uso_display }}
+                            </div>
+                        </td>
+
+                        <td>
+                            <div class="almacen-actions">
+                                <a href="{% url 'almacen:producto_update' producto.pk %}?embed=1"
+                                   class="btn btn-sm btn-outline-primary"
+                                   title="Editar producto">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="10" class="text-center text-muted py-4">
+                            No hay productos registrados en almacén.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

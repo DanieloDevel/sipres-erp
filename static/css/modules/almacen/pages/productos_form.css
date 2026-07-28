@@ -1,0 +1,136 @@
+/* =========================
+   ALMACÉN - PRODUCTOS FORM
+========================= */
+
+.almacen-producto-form-page {
+    padding-bottom: 24px;
+}
+
+.almacen-producto-form-header {
+    display: grid !important;
+    grid-template-columns: minmax(320px, 1fr) auto;
+    align-items: end !important;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.almacen-producto-form-header h1 {
+    margin-bottom: 4px;
+    color: #0f172a;
+    font-size: 2rem;
+    font-weight: 900;
+}
+
+.almacen-producto-form-header p {
+    margin-bottom: 0;
+    color: #475569;
+}
+
+.almacen-producto-form-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.almacen-producto-form-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 14px;
+}
+
+.almacen-producto-form-main,
+.almacen-producto-form-side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.almacen-form-card {
+    padding: 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+.almacen-form-card h5 {
+    margin-bottom: 12px;
+    color: #0f172a;
+    font-size: 1rem;
+    font-weight: 900;
+}
+
+.almacen-form-card .form-label {
+    color: #334155;
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+
+.almacen-form-card .errorlist {
+    margin: 4px 0 0;
+    padding-left: 16px;
+    color: #dc2626;
+    font-size: 0.78rem;
+}
+
+.almacen-check {
+    margin-top: 28px;
+}
+
+.almacen-producto-preview,
+.almacen-producto-preview-placeholder {
+    width: 100%;
+    min-height: 210px;
+    border-radius: 16px;
+}
+
+.almacen-producto-preview {
+    border: 1px solid #e2e8f0;
+    overflow: hidden;
+    background: #ffffff;
+}
+
+.almacen-producto-preview img {
+    width: 100%;
+    height: 230px;
+    object-fit: cover;
+}
+
+.almacen-producto-preview-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: #94a3b8;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+}
+
+.almacen-producto-preview-placeholder i {
+    font-size: 2rem;
+}
+
+.almacen-producto-preview-placeholder span {
+    font-size: 0.85rem;
+    font-weight: 800;
+}
+
+@media (max-width: 1100px) {
+    .almacen-producto-form-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .almacen-producto-form-header {
+        grid-template-columns: 1fr !important;
+    }
+
+    .almacen-producto-form-actions {
+        justify-content: flex-start;
+    }
+
+    .almacen-check {
+        margin-top: 8px;
+    }
+}

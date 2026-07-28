@@ -1,0 +1,217 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_form.css' %}?v=1">
+
+<div class="rh-page almacen-page almacen-producto-form-page">
+
+    <div class="rh-header almacen-producto-form-header">
+        <div>
+            <span class="rh-section-label">Almacén</span>
+
+            <h1>{{ titulo }}</h1>
+
+            <p>
+                Captura la información técnica del producto, su imagen de referencia,
+                unidad de medida, categoría y ubicación predeterminada.
+            </p>
+        </div>
+
+        <div class="almacen-producto-form-actions">
+            <a href="{% url 'almacen:productos' %}?embed=1"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="almacen-producto-form">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+
+        <div class="almacen-producto-form-grid">
+
+            <div class="almacen-producto-form-main">
+
+                <div class="almacen-form-card">
+                    <h5>Información principal</h5>
+
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Código interno</label>
+                            {{ form.codigo }}
+                            {{ form.codigo.errors }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">SKU</label>
+                            {{ form.sku }}
+                            {{ form.sku.errors }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Código de barras</label>
+                            {{ form.codigo_barras }}
+                            {{ form.codigo_barras.errors }}
+                        </div>
+
+                        <div class="col-md-12">
+                            <label class="form-label">Nombre del producto</label>
+                            {{ form.nombre }}
+                            {{ form.nombre.errors }}
+                        </div>
+
+                        <div class="col-md-12">
+                            <label class="form-label">Descripción</label>
+                            {{ form.descripcion }}
+                            {{ form.descripcion.errors }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="almacen-form-card">
+                    <h5>Datos técnicos</h5>
+
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Marca</label>
+                            {{ form.marca }}
+                            {{ form.marca.errors }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Modelo</label>
+                            {{ form.modelo }}
+                            {{ form.modelo.errors }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Número de parte</label>
+                            {{ form.numero_parte }}
+                            {{ form.numero_parte.errors }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Categoría</label>
+                            {{ form.categoria }}
+                            {{ form.categoria.errors }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Unidad</label>
+                            {{ form.unidad }}
+                            {{ form.unidad.errors }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Ubicación predeterminada</label>
+                            {{ form.ubicacion_predeterminada }}
+                            {{ form.ubicacion_predeterminada.errors }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="almacen-form-card">
+                    <h5>Control de stock</h5>
+
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Stock mínimo</label>
+                            {{ form.stock_minimo }}
+                            {{ form.stock_minimo.errors }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Estado de uso</label>
+                            {{ form.estado_uso }}
+                            {{ form.estado_uso.errors }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Días alerta caducidad</label>
+                            {{ form.dias_alerta_caducidad }}
+                            {{ form.dias_alerta_caducidad.errors }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Meses alerta obsolescencia</label>
+                            {{ form.meses_alerta_obsolescencia }}
+                            {{ form.meses_alerta_obsolescencia.errors }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="form-check almacen-check">
+                                {{ form.maneja_caducidad }}
+                                <label class="form-check-label">Maneja caducidad</label>
+                                {{ form.maneja_caducidad.errors }}
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="form-check almacen-check">
+                                {{ form.maneja_obsolescencia }}
+                                <label class="form-check-label">Maneja obsolescencia</label>
+                                {{ form.maneja_obsolescencia.errors }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="almacen-producto-form-side">
+
+                <div class="almacen-form-card">
+                    <h5>Imagen de referencia</h5>
+
+                    {% if producto and producto.imagen %}
+                    <div class="almacen-producto-preview">
+                        <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}">
+                    </div>
+                    {% else %}
+                    <div class="almacen-producto-preview-placeholder">
+                        <i class="bi bi-image"></i>
+                        <span>Sin imagen</span>
+                    </div>
+                    {% endif %}
+
+                    <label class="form-label mt-3">Imagen</label>
+                    {{ form.imagen }}
+                    {{ form.imagen.errors }}
+
+                    <p class="text-muted small mt-2 mb-0">
+                        Esta imagen servirá para que Almacén identifique visualmente el material
+                        al validar requisiciones.
+                    </p>
+                </div>
+
+                <div class="almacen-form-card">
+                    <h5>Estado</h5>
+
+                    <div class="form-check almacen-check">
+                        {{ form.activo }}
+                        <label class="form-check-label">Producto activo</label>
+                        {{ form.activo.errors }}
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 mt-3">
+                        <i class="bi bi-save"></i>
+                        {{ accion }}
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
+    </form>
+
+</div>
+{% endblock %}

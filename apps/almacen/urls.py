@@ -5,5 +5,18 @@ app_name = 'almacen'
 
 urlpatterns = [
     path('', views.almacen_index, name='index'),
+
     path('requisiciones/', views.requisiciones_pendientes, name='requisiciones_pendientes'),
+
+    path('productos/', views.productos_index, name='productos'),
+    path('productos/nuevo/', views.producto_create, name='producto_create'),
+    path('productos/<int:pk>/editar/', views.producto_update, name='producto_update'),
+
+    path('ubicaciones/', views.ubicaciones_index, name='ubicaciones'),
+    path('ubicaciones/nueva/', views.ubicacion_create, name='ubicacion_create'),
+    path('ubicaciones/<int:pk>/editar/', views.ubicacion_update, name='ubicacion_update'),
+
+    path('existencias/', views.existencias_index, name='existencias'),
+    path('existencias/nueva/', views.existencia_create, name='existencia_create'),
+    path('existencias/<int:pk>/editar/', views.existencia_update, name='existencia_update'),
 ]

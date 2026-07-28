@@ -1,0 +1,140 @@
+/* =========================
+   ALMACÉN - PRODUCTOS INDEX
+========================= */
+
+.almacen-productos-page {
+    padding-bottom: 24px;
+}
+
+.almacen-productos-header {
+    display: grid !important;
+    grid-template-columns: minmax(320px, 1fr) auto;
+    align-items: end !important;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.almacen-productos-header h1 {
+    margin-bottom: 4px;
+    color: #0f172a;
+    font-size: 2rem;
+    font-weight: 900;
+}
+
+.almacen-productos-header p {
+    margin-bottom: 0;
+    color: #475569;
+}
+
+.almacen-productos-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.almacen-productos-filter-card,
+.almacen-productos-table-card {
+    margin-bottom: 14px;
+    padding: 12px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+.almacen-productos-filtros {
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+}
+
+.almacen-productos-filtros label {
+    display: block;
+    margin-bottom: 3px;
+    color: #334155;
+    font-size: 0.74rem;
+    font-weight: 800;
+}
+
+.almacen-productos-filter-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.almacen-productos-filter-actions .btn {
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.almacen-productos-table {
+    margin-bottom: 0;
+}
+
+.almacen-productos-table thead th {
+    background: #0f8faf;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    vertical-align: middle;
+    border-bottom: none;
+    white-space: nowrap;
+}
+
+.almacen-productos-table tbody td {
+    vertical-align: middle;
+    font-size: 0.86rem;
+}
+
+.almacen-productos-table tbody tr:hover {
+    background: #f8fafc;
+}
+
+.almacen-producto-img,
+.almacen-producto-img-placeholder {
+    width: 54px;
+    height: 54px;
+    border-radius: 12px;
+    object-fit: cover;
+}
+
+.almacen-producto-img {
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+}
+
+.almacen-producto-img-placeholder {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #94a3b8;
+    background: #f1f5f9;
+    border: 1px dashed #cbd5e1;
+}
+
+.almacen-producto-nombre {
+    color: #0f172a;
+    font-weight: 900;
+}
+
+@media (max-width: 992px) {
+    .almacen-productos-header {
+        grid-template-columns: 1fr !important;
+    }
+
+    .almacen-productos-header-actions {
+        justify-content: flex-start;
+    }
+
+    .almacen-productos-filtros {
+        grid-template-columns: 1fr;
+    }
+
+    .almacen-productos-filter-actions {
+        justify-content: flex-end;
+    }
+}
