@@ -342,3 +342,129 @@
         grid-template-columns: 1fr;
     }
 }
+
+.validar-tabla-card {
+    margin-top: 14px;
+    padding: 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.07);
+}
+
+.validar-tabla-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 12px;
+}
+
+.validar-tabla-header h5 {
+    margin-bottom: 4px;
+    color: #0f172a;
+    font-size: 1rem;
+    font-weight: 900;
+}
+
+.validar-tabla-header p {
+    margin-bottom: 0;
+    color: #64748b;
+    font-size: 0.86rem;
+}
+
+.validar-resumen-table {
+    margin-bottom: 0;
+}
+
+.validar-resumen-table thead th {
+    background: #0f8faf;
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    white-space: nowrap;
+    vertical-align: middle;
+    border-bottom: none;
+}
+
+.validar-resumen-table tbody td {
+    vertical-align: middle;
+    font-size: 0.84rem;
+}
+
+.validar-resumen-table tbody tr:hover {
+    background: #f8fafc;
+}
+
+.validar-list-img,
+.validar-list-img-placeholder {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    flex: 0 0 52px;
+}
+
+.validar-list-img {
+    object-fit: cover;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+}
+
+.validar-list-img-placeholder {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #94a3b8;
+    background: #f1f5f9;
+    border: 1px dashed #cbd5e1;
+}
+
+.validar-material-nombre {
+    color: #0f172a;
+    font-weight: 900;
+}
+
+.validar-texto-corto {
+    max-width: 420px;
+}
+
+.validar-row.estado-disponible_exacto {
+    border-left: 4px solid #16a34a;
+}
+
+.validar-row.estado-disponible_parcial {
+    border-left: 4px solid #f59e0b;
+}
+
+.validar-row.estado-alternativa_propuesta {
+    border-left: 4px solid #06b6d4;
+}
+
+.validar-row.estado-no_disponible,
+.validar-row.estado-no_registrado,
+.validar-row.estado-enviar_a_compras {
+    border-left: 4px solid #dc2626;
+}
+
+.validar-leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 12px;
+    color: #475569;
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+
+.validar-leyenda span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+@media (max-width: 992px) {
+    .validar-tabla-header {
+        flex-direction: column;
+    }
+}

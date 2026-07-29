@@ -313,9 +313,9 @@ def aplicar_prevalidacion_automatica_detalle(detalle):
         producto = candidato["producto"]
         score = candidato["score"]
 
-        if score >= Decimal('0.90') and producto_exacto is None:
+        if score >= Decimal("0.90") and producto_exacto is None:
             producto_exacto = producto
-        elif score >= Decimal('0.45'):
+        elif score >= Decimal("0.45"):
             alternativas.append(producto)
 
     validacion.cantidad_requerida = cantidad_requerida
@@ -846,6 +846,89 @@ def validar_requisicion(request, pk):
         activo=True,
     )
 
+    detalles = prevalidar_requisicion_automaticamente(requisicion)
+
+    validaciones = (
+        ValidacionRequisicionAlmacen.objects.select_related(
+            "detalle_requisicion",
+            "producto_exacto",
+            "producto_alternativo",
+            "producto_exacto__unidad",
+            "producto_alternativo__unidad",
+        )
+        .prefetch_related(
+            "sugerencias_toma",
+            "sugerencias_toma__existencia",
+            "sugerencias_toma__existencia__producto",
+            "sugerencias_toma__existencia__ubicacion",
+            "sugerencias_toma__existencia__ubicacion__almacen",
+        )
+        .filter(
+            requisicion=requisicion,
+            detalle_requisicion__activo=True,
+        )
+        .order_by(
+            "detalle_requisicion__partida",
+            "detalle_requisicion__id",
+        )
+    )
+
+    for validacion in validaciones:
+        sugerencias = list(validacion.sugerencias_toma.all())
+
+        validacion.primera_sugerencia = sugerencias[0] if sugerencias else None
+        validacion.producto_resultado = (
+            validacion.producto_exacto or validacion.producto_alternativo
+        )
+
+        if validacion.producto_exacto:
+            validacion.disponible_visual = validacion.cantidad_disponible_exacta
+        elif validacion.producto_alternativo:
+            validacion.disponible_visual = validacion.cantidad_disponible_alternativa
+        else:
+            validacion.disponible_visual = Decimal("0.00")
+
+    context = {
+        "requisicion": requisicion,
+        "validaciones": validaciones,
+    }
+
+    return render(request, "almacen/requisiciones/validar_requisicion.html", context)
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "editar")
+def validar_requisicion_detalle(request, pk, validacion_pk):
+    requisicion = get_object_or_404(
+        RequisicionMaterialVenta.objects.select_related(
+            "cotizacion",
+            "cliente",
+            "expediente",
+            "generada_por",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    validacion = get_object_or_404(
+        ValidacionRequisicionAlmacen.objects.select_related(
+            "detalle_requisicion",
+            "producto_exacto",
+            "producto_alternativo",
+        ).prefetch_related(
+            "sugerencias_toma",
+            "sugerencias_toma__existencia",
+            "sugerencias_toma__existencia__producto",
+            "sugerencias_toma__existencia__ubicacion",
+            "sugerencias_toma__existencia__ubicacion__almacen",
+        ),
+        pk=validacion_pk,
+        requisicion=requisicion,
+    )
+
+    detalle = validacion.detalle_requisicion
+    detalle.validacion_precalculada = validacion
+
     productos_almacen = (
         ProductoAlmacen.objects.select_related(
             "categoria",
@@ -857,115 +940,140 @@ def validar_requisicion(request, pk):
     )
 
     if request.method == "POST":
-        detalles = obtener_o_crear_validaciones_requisicion(requisicion)
+        estado = request.POST.get(f"estado_{detalle.pk}", "").strip()
+        producto_exacto_id = request.POST.get(
+            f"producto_exacto_{detalle.pk}", ""
+        ).strip()
+        producto_alternativo_id = request.POST.get(
+            f"producto_alternativo_{detalle.pk}", ""
+        ).strip()
 
-        for detalle in detalles:
-            validacion = detalle.validacion_almacen
+        cantidad_disponible_exacta = limpiar_decimal_almacen(
+            request.POST.get(f"cantidad_disponible_exacta_{detalle.pk}")
+        )
 
-            estado = request.POST.get(f"estado_{detalle.pk}", "").strip()
-            producto_exacto_id = request.POST.get(
-                f"producto_exacto_{detalle.pk}", ""
-            ).strip()
-            producto_alternativo_id = request.POST.get(
-                f"producto_alternativo_{detalle.pk}", ""
-            ).strip()
+        cantidad_disponible_alternativa = limpiar_decimal_almacen(
+            request.POST.get(f"cantidad_disponible_alternativa_{detalle.pk}")
+        )
 
-            cantidad_disponible_exacta = limpiar_decimal_almacen(
-                request.POST.get(f"cantidad_disponible_exacta_{detalle.pk}")
-            )
+        cantidad_cubierta = limpiar_decimal_almacen(
+            request.POST.get(f"cantidad_cubierta_{detalle.pk}")
+        )
 
-            cantidad_disponible_alternativa = limpiar_decimal_almacen(
-                request.POST.get(f"cantidad_disponible_alternativa_{detalle.pk}")
-            )
+        observaciones_almacen = request.POST.get(
+            f"observaciones_almacen_{detalle.pk}", ""
+        ).strip()
 
-            cantidad_cubierta = limpiar_decimal_almacen(
-                request.POST.get(f"cantidad_cubierta_{detalle.pk}")
-            )
+        producto_exacto = None
+        producto_alternativo = None
 
-            observaciones_almacen = request.POST.get(
-                f"observaciones_almacen_{detalle.pk}", ""
-            ).strip()
+        if producto_exacto_id:
+            producto_exacto = ProductoAlmacen.objects.filter(
+                pk=producto_exacto_id,
+                activo=True,
+            ).first()
 
-            producto_exacto = None
-            producto_alternativo = None
+        if producto_alternativo_id:
+            producto_alternativo = ProductoAlmacen.objects.filter(
+                pk=producto_alternativo_id,
+                activo=True,
+            ).first()
 
-            if producto_exacto_id:
-                producto_exacto = ProductoAlmacen.objects.filter(
-                    pk=producto_exacto_id,
-                    activo=True,
-                ).first()
+        if estado not in dict(ValidacionRequisicionAlmacen.EstadoValidacion.choices):
+            estado = ValidacionRequisicionAlmacen.EstadoValidacion.PENDIENTE_VALIDAR
 
-            if producto_alternativo_id:
-                producto_alternativo = ProductoAlmacen.objects.filter(
-                    pk=producto_alternativo_id,
-                    activo=True,
-                ).first()
-
-            if estado not in dict(
-                ValidacionRequisicionAlmacen.EstadoValidacion.choices
-            ):
-                estado = ValidacionRequisicionAlmacen.EstadoValidacion.PENDIENTE_VALIDAR
-
-            validacion.estado = estado
-            validacion.producto_exacto = producto_exacto
-            validacion.producto_alternativo = producto_alternativo
-            validacion.cantidad_requerida = detalle.cantidad_requerida or Decimal(
-                "0.00"
-            )
-            validacion.cantidad_disponible_exacta = cantidad_disponible_exacta
-            validacion.cantidad_disponible_alternativa = cantidad_disponible_alternativa
-            validacion.cantidad_cubierta = cantidad_cubierta
-            validacion.observaciones_almacen = observaciones_almacen or None
-            validacion.validado_por = request.user
-            validacion.prevalidado_automaticamente = False
-            validacion.producto_requiere_alta = (
-                estado == ValidacionRequisicionAlmacen.EstadoValidacion.NO_REGISTRADO
-            )
-            validacion.requiere_decision_ventas = (
-                estado
-                == ValidacionRequisicionAlmacen.EstadoValidacion.ALTERNATIVA_PROPUESTA
-            )
-            validacion.save()
+        validacion.estado = estado
+        validacion.producto_exacto = producto_exacto
+        validacion.producto_alternativo = producto_alternativo
+        validacion.cantidad_requerida = detalle.cantidad_requerida or Decimal("0.00")
+        validacion.cantidad_disponible_exacta = cantidad_disponible_exacta
+        validacion.cantidad_disponible_alternativa = cantidad_disponible_alternativa
+        validacion.cantidad_cubierta = cantidad_cubierta
+        validacion.observaciones_almacen = observaciones_almacen or None
+        validacion.validado_por = request.user
+        validacion.prevalidado_automaticamente = False
+        validacion.producto_requiere_alta = (
+            estado == ValidacionRequisicionAlmacen.EstadoValidacion.NO_REGISTRADO
+        )
+        validacion.requiere_decision_ventas = (
+            estado
+            == ValidacionRequisicionAlmacen.EstadoValidacion.ALTERNATIVA_PROPUESTA
+        )
+        validacion.save()
 
         actualizar_estado_requisicion_por_validaciones(requisicion)
 
         messages.success(
             request,
-            f"Se actualizó la validación de la requisición {requisicion.folio}.",
+            f"Se actualizó la partida {detalle.partida} de la requisición {requisicion.folio}.",
         )
 
         return redirect(
             f"{reverse('almacen:validar_requisicion', args=[requisicion.pk])}?embed=1"
         )
 
-    detalles = prevalidar_requisicion_automaticamente(requisicion)
-
-    validaciones = ValidacionRequisicionAlmacen.objects.filter(
-        requisicion=requisicion,
-        detalle_requisicion__activo=True,
-    ).prefetch_related(
-        "sugerencias_toma",
-        "sugerencias_toma__existencia",
-        "sugerencias_toma__existencia__producto",
-        "sugerencias_toma__existencia__ubicacion",
-        "sugerencias_toma__existencia__ubicacion__almacen",
-    )
-
-    validaciones_por_detalle = {
-        validacion.detalle_requisicion_id: validacion for validacion in validaciones
-    }
-
-    for detalle in detalles:
-        detalle.validacion_precalculada = validaciones_por_detalle.get(detalle.pk)
-
     context = {
         "requisicion": requisicion,
-        "detalles": detalles,
+        "detalles": [detalle],
         "productos_almacen": productos_almacen,
         "estados_validacion": ValidacionRequisicionAlmacen.EstadoValidacion.choices,
     }
 
-    return render(request, "almacen/requisiciones/validar_requisicion.html", context)
+    return render(
+        request, "almacen/requisiciones/validar_requisicion_detalle.html", context
+    )
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "editar")
+def finalizar_validacion_requisicion(request, pk):
+    requisicion = get_object_or_404(
+        RequisicionMaterialVenta,
+        pk=pk,
+        activo=True,
+    )
+
+    if request.method != "POST":
+        return redirect(
+            f"{reverse('almacen:validar_requisicion', args=[requisicion.pk])}?embed=1"
+        )
+
+    validaciones = ValidacionRequisicionAlmacen.objects.filter(
+        requisicion=requisicion,
+        detalle_requisicion__activo=True,
+    )
+
+    pendientes = validaciones.filter(
+        estado=ValidacionRequisicionAlmacen.EstadoValidacion.PENDIENTE_VALIDAR
+    ).exists()
+
+    if pendientes:
+        messages.error(
+            request,
+            "No puedes enviar a Ventas porque todavía hay partidas pendientes de validar.",
+        )
+
+        return redirect(
+            f"{reverse('almacen:validar_requisicion', args=[requisicion.pk])}?embed=1"
+        )
+
+    actualizar_estado_requisicion_por_validaciones(requisicion)
+
+    observacion = f"Validación de existencia enviada a Ventas por {request.user.get_full_name() or request.user.username}."
+
+    if requisicion.observaciones:
+        requisicion.observaciones = f"{requisicion.observaciones}\n{observacion}"
+    else:
+        requisicion.observaciones = observacion
+
+    requisicion.save(update_fields=["observaciones", "actualizado_en"])
+
+    messages.success(
+        request,
+        f"La validación de la requisición {requisicion.folio} fue enviada a Ventas.",
+    )
+
+    return redirect("almacen:requisiciones_pendientes")
 
 
 def normalizar_texto_almacen(texto):

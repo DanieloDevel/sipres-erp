@@ -30,4 +30,14 @@ urlpatterns = [
         views.validar_requisicion,
         name="validar_requisicion",
     ),
+    path(
+        "requisiciones/<int:pk>/validar/<int:validacion_pk>/detalle/",
+        views.validar_requisicion_detalle,
+        name="validar_requisicion_detalle",
+    ),
+    path(
+        "requisiciones/<int:pk>/finalizar-validacion/",
+        views.finalizar_validacion_requisicion,
+        name="finalizar_validacion_requisicion",
+    ),
 ]

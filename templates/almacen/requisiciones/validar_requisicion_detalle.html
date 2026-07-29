@@ -1,0 +1,360 @@
+{% extends 'base/base_embed.html' %}
+{% load static humanize %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/validar_requisicion.css' %}?v=1">
+
+<div class="rh-page almacen-page validar-requisicion-page">
+
+    <div class="rh-header validar-requisicion-header">
+        <div>
+            <span class="rh-section-label">Almacén</span>
+
+            <h1>Validar requisición</h1>
+
+            <p>
+                Comparación entre el material solicitado por Ventas y el stock real disponible en Almacén.
+            </p>
+        </div>
+
+        <div class="validar-requisicion-header-actions">
+            <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="validar-requisicion-resumen">
+        <div class="validar-kpi">
+            <span>Requisición</span>
+            <strong>{{ requisicion.folio }}</strong>
+        </div>
+
+        <div class="validar-kpi">
+            <span>Cotización</span>
+            <strong>{{ requisicion.cotizacion.folio }}</strong>
+        </div>
+
+        <div class="validar-kpi">
+            <span>Cliente</span>
+            <strong>{{ requisicion.cliente.nombre_comercial }}</strong>
+        </div>
+
+        <div class="validar-kpi">
+            <span>Estado</span>
+            <strong>{{ requisicion.get_estado_display }}</strong>
+        </div>
+    </div>
+
+    <form method="post" class="validar-requisicion-form">
+        {% csrf_token %}
+
+        {% for detalle in detalles %}
+        {% with validacion=detalle.validacion_precalculada %}
+        <div class="validar-partida-card">
+
+            <div class="validar-partida-head">
+                <div>
+                    <span>Partida {{ detalle.partida }}</span>
+                    <h5>{{ detalle.descripcion }}</h5>
+                </div>
+
+                <div>
+                    <span class="badge bg-light text-dark">
+                        {{ validacion.get_estado_display }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="validar-vs-grid">
+
+                <div class="validar-panel validar-panel-requisicion">
+                    <div class="validar-panel-title">
+                        <i class="bi bi-file-earmark-text"></i>
+                        Requisición de Ventas
+                    </div>
+
+                    <div class="validar-material-solicitado">
+                        {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
+                        <img src="{{ detalle.producto_cotizable.imagen.url }}" alt="{{ detalle.descripcion }}"
+                            class="validar-product-img">
+                        {% else %}
+                        <div class="validar-product-placeholder">
+                            <i class="bi bi-image"></i>
+                            <span>Sin imagen</span>
+                        </div>
+                        {% endif %}
+
+                        <div>
+                            <strong>{{ detalle.descripcion }}</strong>
+
+                            {% if detalle.producto_cotizable %}
+                            <div class="small text-muted">
+                                Catálogo Ventas: {{ detalle.producto_cotizable.nombre }}
+                            </div>
+                            {% endif %}
+
+                            <div class="small text-muted">
+                                Tipo: {{ detalle.tipo }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="validar-info-grid">
+                        <div>
+                            <span>Cantidad requerida</span>
+                            <strong>{{ detalle.cantidad_requerida|floatformat:2 }}</strong>
+                        </div>
+
+                        <div>
+                            <span>Unidad</span>
+                            <strong>{{ detalle.unidad|default:"-" }}</strong>
+                        </div>
+                    </div>
+
+                    {% if detalle.observaciones %}
+                    <div class="validar-nota">
+                        <strong>Observaciones de Ventas:</strong>
+                        {{ detalle.observaciones }}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="validar-panel validar-panel-stock">
+                    <div class="validar-panel-title">
+                        <i class="bi bi-box-seam"></i>
+                        Almacén real / Stock
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-12">
+                            <label class="form-label">Estado de validación</label>
+                            <select name="estado_{{ detalle.pk }}" class="form-select">
+                                {% for value, label in estados_validacion %}
+                                <option value="{{ value }}" {% if validacion.estado == value %}selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-12">
+                            <label class="form-label">Producto exacto en almacén</label>
+                            <select name="producto_exacto_{{ detalle.pk }}" class="form-select">
+                                <option value="">No seleccionado / No existe</option>
+
+                                {% for producto in productos_almacen %}
+                                <option value="{{ producto.pk }}" {% if validacion.producto_exacto_id == producto.pk %}selected{% endif %}>
+                                    {{ producto.codigo }} - {{ producto.nombre }}
+                                    {% if producto.marca %} / {{ producto.marca }}{% endif %}
+                                    {% if producto.modelo %} / {{ producto.modelo }}{% endif %} | Disp: {{ producto.stock_disponible|floatformat:2 }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Disponible exacto</label>
+                            <input type="number" name="cantidad_disponible_exacta_{{ detalle.pk }}"
+                                value="{{ validacion.cantidad_disponible_exacta }}" min="0" step="0.01"
+                                class="form-control">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Cantidad cubierta</label>
+                            <input type="number" name="cantidad_cubierta_{{ detalle.pk }}"
+                                value="{{ validacion.cantidad_cubierta }}" min="0" step="0.01" class="form-control">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Faltante / comprar</label>
+                            <input type="text" value="{{ validacion.cantidad_a_comprar }}" class="form-control"
+                                readonly>
+                        </div>
+
+                        <div class="col-md-12">
+                            <label class="form-label">Producto alternativo disponible</label>
+                            <select name="producto_alternativo_{{ detalle.pk }}" class="form-select">
+                                <option value="">Sin alternativa</option>
+
+                                {% for producto in productos_almacen %}
+                                <option value="{{ producto.pk }}" {% if validacion.producto_alternativo_id == producto.pk %}selected{% endif %}>
+                                    {{ producto.codigo }} - {{ producto.nombre }}
+                                    {% if producto.marca %} / {{ producto.marca }}{% endif %}
+                                    {% if producto.modelo %} / {{ producto.modelo }}{% endif %} | Disp: {{ producto.stock_disponible|floatformat:2 }}
+                                </option>
+                                {% endfor %}
+                            </select>
+
+                            <div class="form-text">
+                                Úsalo cuando no exista el modelo exacto, pero haya un equivalente en almacén.
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Disponible alternativo</label>
+                            <input type="number" name="cantidad_disponible_alternativa_{{ detalle.pk }}"
+                                value="{{ validacion.cantidad_disponible_alternativa }}" min="0" step="0.01"
+                                class="form-control">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Decisión de Ventas/Proyectos</label>
+                            <input type="text" class="form-control"
+                                value="{% if validacion.requiere_decision_ventas %}Requiere decisión{% else %}No requerida{% endif %}"
+                                readonly>
+                        </div>
+
+                        <div class="col-md-12">
+                            <label class="form-label">Observaciones de Almacén</label>
+                            <textarea name="observaciones_almacen_{{ detalle.pk }}" class="form-control" rows="3"
+                                placeholder="Ejemplo: No existe el modelo solicitado; se propone modelo alternativo disponible.">{{ validacion.observaciones_almacen|default:"" }}</textarea>
+                        </div>
+
+                        {% if validacion.mensaje_autovalidacion %}
+                        <div class="col-md-12">
+                            <div class="validar-auto-msg">
+                                <strong>Resultado automático:</strong>
+                                {{ validacion.mensaje_autovalidacion }}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <div class="col-md-12">
+                            <div class="validar-resumen-calculo">
+                                <div>
+                                    <span>Requerido</span>
+                                    <strong>{{ validacion.cantidad_requerida|floatformat:2 }}</strong>
+                                </div>
+
+                                <div>
+                                    <span>Cubierto</span>
+                                    <strong>{{ validacion.cantidad_cubierta|floatformat:2 }}</strong>
+                                </div>
+
+                                <div>
+                                    <span>Comprar</span>
+                                    <strong
+                                        class="{% if validacion.cantidad_a_comprar > 0 %}text-danger{% else %}text-success{% endif %}">
+                                        {{ validacion.cantidad_a_comprar|floatformat:2 }}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>Alta producto</span>
+                                    <strong>
+                                        {% if validacion.producto_requiere_alta %}
+                                        Sí
+                                        {% else %}
+                                        No
+                                        {% endif %}
+                                    </strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        {% if validacion.sugerencias_toma.all %}
+                        <div class="col-md-12">
+                            <div class="validar-sugerencias-card">
+                                <h6>
+                                    <i class="bi bi-geo-alt"></i>
+                                    Ubicaciones sugeridas para tomar material
+                                </h6>
+
+                                <div class="table-responsive">
+                                    <table class="table table-sm validar-sugerencias-table align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th>Tipo</th>
+                                                <th>Producto</th>
+                                                <th>Ubicación</th>
+                                                <th>Disponible antes</th>
+                                                <th>Tomar</th>
+                                                <th>Quedaría</th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+                                            {% for sugerencia in validacion.sugerencias_toma.all %}
+                                            <tr>
+                                                <td>
+                                                    <span class="badge bg-light text-dark">
+                                                        {{ sugerencia.get_tipo_sugerencia_display }}
+                                                    </span>
+                                                </td>
+
+                                                <td>
+                                                    <strong>{{ sugerencia.existencia.producto.nombre }}</strong>
+                                                    <div class="small text-muted">
+                                                        {{ sugerencia.existencia.producto.codigo }}
+                                                    </div>
+                                                </td>
+
+                                                <td>
+                                                    {% if sugerencia.existencia.ubicacion.almacen %}
+                                                    <strong>{{ sugerencia.existencia.ubicacion.almacen.empresa}}</strong>
+                                                    <div class="small text-muted">
+                                                        {{ sugerencia.existencia.ubicacion.almacen.nombre }}
+                                                    </div>
+                                                    {% endif %}
+
+                                                    <div>
+                                                        {{ sugerencia.existencia.ubicacion.nombre }}
+                                                    </div>
+
+                                                    {% if sugerencia.existencia.ubicacion.rack or sugerencia.existencia.ubicacion.espacio or sugerencia.existencia.ubicacion.nivel %}
+                                                    <div class="small text-muted">
+                                                        {% if sugerencia.existencia.ubicacion.rack %}{{ sugerencia.existencia.ubicacion.rack }}{% endif %}
+                                                        {% if sugerencia.existencia.ubicacion.espacio %} / Espacio {{ sugerencia.existencia.ubicacion.espacio }}{% endif %}
+                                                        {% if sugerencia.existencia.ubicacion.nivel %} / Nivel {{ sugerencia.existencia.ubicacion.nivel }}{% endif %}
+                                                    </div>
+                                                    {% endif %}
+                                                </td>
+
+                                                <td>{{ sugerencia.cantidad_disponible_antes|floatformat:2 }}</td>
+                                                <td>
+                                                    <strong class="text-primary">
+                                                        {{ sugerencia.cantidad_sugerida_tomar|floatformat:2 }}
+                                                    </strong>
+                                                </td>
+                                                <td>{{ sugerencia.cantidad_disponible_despues|floatformat:2 }}</td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <p class="text-muted small mb-0">
+                                    Esto es una simulación. No descuenta stock hasta generar vale de salida.
+                                </p>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="col-md-12">
+                            <div class="validar-sin-sugerencias">
+                                <i class="bi bi-exclamation-triangle"></i>
+                                No hay ubicaciones sugeridas porque no se encontró existencia disponible.
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+        {% endwith %}
+        {% endfor %}
+
+        <div class="validar-requisicion-footer">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save"></i>
+                Guardar validación
+            </button>
+        </div>
+    </form>
+
+</div>
+{% endblock %}
