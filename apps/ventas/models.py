@@ -1415,6 +1415,30 @@ class RequisicionMaterialVenta(models.Model):
 
     fecha_generacion = models.DateTimeField(auto_now_add=True)
     fecha_envio_almacen = models.DateTimeField(blank=True, null=True)
+    
+    resultado_almacen_enviado = models.BooleanField(default=False)
+
+    fecha_resultado_almacen_enviado = models.DateTimeField(blank=True, null=True)
+
+    resultado_almacen_enviado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='resultados_almacen_enviados_ventas'
+    )
+
+    ventas_reviso_resultado_almacen = models.BooleanField(default=False)
+
+    fecha_revision_resultado_ventas = models.DateTimeField(blank=True, null=True)
+
+    resultado_ventas_revisado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='resultados_almacen_revisados_ventas'
+    )
 
     observaciones = models.TextField(blank=True, null=True)
 

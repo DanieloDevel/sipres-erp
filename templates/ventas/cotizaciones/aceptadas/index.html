@@ -184,6 +184,22 @@
                                             <i class="bi bi-box-seam"></i>
                                             {{ cotizacion.requisicion_material_obj.folio }}
                                         </a>
+                                        {% if cotizacion.requisicion_material_obj %}
+                                            {% if cotizacion.requisicion_material_obj.resultado_almacen_enviado %}
+                                                <a href="{% url 'ventas:requisicion_material_resultado_almacen' cotizacion.requisicion_material_obj.pk %}?embed=1"
+                                                class="btn btn-sm btn-outline-info"
+                                                title="Ver resultado enviado por Almacén">
+                                                    <i class="bi bi-clipboard-data"></i>
+                                                </a>
+                                            {% else %}
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-secondary"
+                                                        disabled
+                                                        title="Almacén todavía no envía el resultado">
+                                                    <i class="bi bi-hourglass-split"></i>
+                                                </button>
+                                            {% endif %}
+                                        {% endif %}
                                         {% endif %}
                                     {% endif %}
                                 {% endif %}

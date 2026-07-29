@@ -1,0 +1,275 @@
+{% extends 'base/base_embed.html' %}
+{% load static humanize %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/requisiciones_resultado_almacen.css' %}?v=1">
+
+<div class="rh-page ventas-resultado-almacen-page">
+
+    <div class="rh-header ventas-resultado-header">
+        <div>
+            <span class="rh-section-label">Ventas</span>
+
+            <h1>Resultado de Almacén</h1>
+
+            <p>
+                Revisión de existencias, faltantes, alternativas y productos que requieren compra o alta.
+            </p>
+        </div>
+
+        <div class="ventas-resultado-actions">
+            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="ventas-resultado-kpis">
+        <div class="ventas-kpi">
+            <span>Requisición</span>
+            <strong>{{ requisicion.folio }}</strong>
+        </div>
+
+        <div class="ventas-kpi">
+            <span>Cotización</span>
+            <strong>{{ requisicion.cotizacion.folio }}</strong>
+        </div>
+
+        <div class="ventas-kpi">
+            <span>Cliente</span>
+            <strong>{{ requisicion.cliente.nombre_comercial }}</strong>
+        </div>
+
+        <div class="ventas-kpi">
+            <span>Estado</span>
+            <strong>{{ requisicion.get_estado_display }}</strong>
+        </div>
+    </div>
+
+    <div class="ventas-resultado-resumen">
+        <div>
+            <span>Total partidas</span>
+            <strong>{{ resumen.total }}</strong>
+        </div>
+
+        <div>
+            <span>Completas</span>
+            <strong class="text-success">{{ resumen.completas }}</strong>
+        </div>
+
+        <div>
+            <span>Con faltantes</span>
+            <strong class="text-danger">{{ resumen.faltantes }}</strong>
+        </div>
+
+        <div>
+            <span>Alternativas</span>
+            <strong class="text-info">{{ resumen.alternativas }}</strong>
+        </div>
+
+        <div>
+            <span>No registradas</span>
+            <strong class="text-danger">{{ resumen.no_registradas }}</strong>
+        </div>
+    </div>
+
+    <div class="ventas-resultado-card">
+        <div class="table-responsive">
+            <table class="table rh-table ventas-resultado-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Partida</th>
+                        <th>Imagen</th>
+                        <th>Material solicitado</th>
+                        <th>Resultado Almacén</th>
+                        <th>Producto encontrado</th>
+                        <th>Ubicación</th>
+                        <th>Cantidades</th>
+                        <th>Decisión Ventas/Proyectos</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for validacion in validaciones %}
+                    {% with detalle=validacion.detalle_requisicion %}
+                    <tr>
+                        <td>
+                            <strong>{{ detalle.partida }}</strong>
+                        </td>
+
+                        <td>
+                            {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
+                                <img src="{{ detalle.producto_cotizable.imagen.url }}"
+                                     alt="{{ detalle.descripcion }}"
+                                     class="ventas-resultado-img">
+                            {% else %}
+                                <div class="ventas-resultado-img-placeholder">
+                                    <i class="bi bi-image"></i>
+                                </div>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <strong class="ventas-material-nombre">
+                                {{ detalle.descripcion }}
+                            </strong>
+
+                            {% if detalle.producto_cotizable %}
+                            <div class="small text-muted">
+                                Catálogo Ventas: {{ detalle.producto_cotizable.nombre }}
+                            </div>
+                            {% endif %}
+
+                            <div class="small text-muted">
+                                Requerido: {{ detalle.cantidad_requerida|floatformat:2 }} {{ detalle.unidad|default:"" }}
+                            </div>
+                        </td>
+
+                        <td>
+                            {% if validacion.estado == 'DISPONIBLE_EXACTO' %}
+                                <span class="badge bg-success">Disponible exacto</span>
+                            {% elif validacion.estado == 'DISPONIBLE_PARCIAL' %}
+                                <span class="badge bg-warning text-dark">Disponible parcial</span>
+                            {% elif validacion.estado == 'ALTERNATIVA_PROPUESTA' %}
+                                <span class="badge bg-info text-dark">Alternativa propuesta</span>
+                            {% elif validacion.estado == 'NO_REGISTRADO' %}
+                                <span class="badge bg-danger">No registrado</span>
+                            {% elif validacion.estado == 'NO_DISPONIBLE' %}
+                                <span class="badge bg-danger">Sin existencia</span>
+                            {% elif validacion.estado == 'ENVIAR_A_COMPRAS' %}
+                                <span class="badge bg-danger">Enviar a compras</span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ validacion.get_estado_display }}</span>
+                            {% endif %}
+
+                            {% if validacion.producto_requiere_alta %}
+                            <div class="small text-danger mt-1">
+                                Requiere alta en almacén
+                            </div>
+                            {% endif %}
+
+                            {% if validacion.mensaje_autovalidacion %}
+                            <div class="small text-muted mt-1">
+                                {{ validacion.mensaje_autovalidacion|truncatechars:120 }}
+                            </div>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if validacion.producto_resultado %}
+                                <strong>{{ validacion.producto_resultado.nombre }}</strong>
+
+                                <div class="small text-muted">
+                                    {{ validacion.producto_resultado.codigo }}
+                                </div>
+
+                                {% if validacion.producto_exacto %}
+                                <div class="small text-success">
+                                    Exacto
+                                </div>
+                                {% else %}
+                                <div class="small text-info">
+                                    Alternativo
+                                </div>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-muted">No encontrado</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if validacion.primera_sugerencia %}
+                                {% with sugerencia=validacion.primera_sugerencia %}
+                                    {% if sugerencia.existencia.ubicacion.almacen %}
+                                        <strong>{{ sugerencia.existencia.ubicacion.almacen.empresa }}</strong>
+                                        <div class="small text-muted">
+                                            {{ sugerencia.existencia.ubicacion.almacen.nombre }}
+                                        </div>
+                                    {% endif %}
+
+                                    <div>
+                                        {{ sugerencia.existencia.ubicacion.nombre }}
+                                    </div>
+
+                                    {% if validacion.sugerencias_toma.count > 1 %}
+                                    <div class="small text-primary">
+                                        + {{ validacion.sugerencias_toma.count|add:"-1" }} ubicación(es)
+                                    </div>
+                                    {% endif %}
+                                {% endwith %}
+                            {% else %}
+                                <span class="text-muted">Sin ubicación</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <div class="ventas-cantidades">
+                                <div>
+                                    <span>Pedida</span>
+                                    <strong>{{ validacion.cantidad_requerida|floatformat:2 }}</strong>
+                                </div>
+
+                                <div>
+                                    <span>Cubierta</span>
+                                    <strong class="text-success">{{ validacion.cantidad_cubierta|floatformat:2 }}</strong>
+                                </div>
+
+                                <div>
+                                    <span>Comprar</span>
+                                    <strong class="{% if validacion.cantidad_a_comprar > 0 %}text-danger{% else %}text-success{% endif %}">
+                                        {{ validacion.cantidad_a_comprar|floatformat:2 }}
+                                    </strong>
+                                </div>
+                            </div>
+                        </td>
+
+                        <td>
+                            <form method="post"
+                                  action="{% url 'ventas:requisicion_material_decidir_validacion' requisicion.pk validacion.pk %}?embed=1"
+                                  class="ventas-decision-form">
+                                {% csrf_token %}
+
+                                <select name="decision_ventas" class="form-select form-select-sm">
+                                    {% for value, label in decisiones_ventas %}
+                                    <option value="{{ value }}" {% if validacion.decision_ventas == value %}selected{% endif %}>
+                                        {{ label }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+
+                                <textarea name="observaciones_ventas"
+                                          class="form-control form-control-sm"
+                                          rows="2"
+                                          placeholder="Observaciones de Ventas/Proyectos">{{ validacion.observaciones_ventas|default:"" }}</textarea>
+
+                                <button type="submit" class="btn btn-sm btn-primary">
+                                    <i class="bi bi-save"></i>
+                                    Guardar
+                                </button>
+                            </form>
+
+                            {% if validacion.fecha_decision_ventas %}
+                            <div class="small text-muted mt-1">
+                                Decidido por:
+                                {{ validacion.decision_ventas_por.get_full_name|default:validacion.decision_ventas_por.username }}
+                            </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endwith %}
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">
+                            Almacén todavía no ha validado esta requisición.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

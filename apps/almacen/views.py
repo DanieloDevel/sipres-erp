@@ -1,6 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.sistema.decorators import permiso_modulo_required
 from apps.ventas.models import RequisicionMaterialVenta
@@ -1058,6 +1059,13 @@ def finalizar_validacion_requisicion(request, pk):
         )
 
     actualizar_estado_requisicion_por_validaciones(requisicion)
+    
+    requisicion.resultado_almacen_enviado = True
+    requisicion.fecha_resultado_almacen_enviado = timezone.now()
+    requisicion.resultado_almacen_enviado_por = request.user
+    requisicion.ventas_reviso_resultado_almacen = False
+    requisicion.fecha_revision_resultado_ventas = None
+    requisicion.resultado_ventas_revisado_por = None
 
     observacion = f"Validación de existencia enviada a Ventas por {request.user.get_full_name() or request.user.username}."
 
@@ -1066,8 +1074,17 @@ def finalizar_validacion_requisicion(request, pk):
     else:
         requisicion.observaciones = observacion
 
-    requisicion.save(update_fields=["observaciones", "actualizado_en"])
-
+    requisicion.save(update_fields=[
+        'estado',
+        'observaciones',
+        'resultado_almacen_enviado',
+        'fecha_resultado_almacen_enviado',
+        'resultado_almacen_enviado_por',
+        'ventas_reviso_resultado_almacen',
+        'fecha_revision_resultado_ventas',
+        'resultado_ventas_revisado_por',
+        'actualizado_en',
+    ])
     messages.success(
         request,
         f"La validación de la requisición {requisicion.folio} fue enviada a Ventas.",

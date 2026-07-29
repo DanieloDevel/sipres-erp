@@ -190,4 +190,14 @@ urlpatterns = [
         views.requisicion_material_pdf,
         name="requisicion_material_pdf",
     ),
+    path(
+        "requisiciones/material/<int:pk>/resultado-almacen/",
+        views.requisicion_material_resultado_almacen,
+        name="requisicion_material_resultado_almacen",
+    ),
+    path(
+        "requisiciones/material/<int:pk>/resultado-almacen/<int:validacion_pk>/decidir/",
+        views.requisicion_material_decidir_validacion,
+        name="requisicion_material_decidir_validacion",
+    ),
 ]

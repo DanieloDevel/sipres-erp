@@ -54,6 +54,7 @@
                         <th>Expediente</th>
                         <th>Fecha envío</th>
                         <th>Generada por</th>
+                        <th>Seguimiento</th>
                         <th>Estado</th>
                         <th>Acciones</th>
                     </tr>
@@ -108,6 +109,40 @@
                                 <span class="text-muted">Sin dato</span>
                             {% endif %}
                         </td>
+                        <td>
+                            {% if requisicion.resultado_almacen_enviado and requisicion.ventas_reviso_resultado_almacen %}
+                                <span class="badge bg-success">
+                                    Ventas revisó resultado
+                                </span>
+
+                                {% if requisicion.fecha_revision_resultado_ventas %}
+                                <div class="small text-muted">
+                                    {{ requisicion.fecha_revision_resultado_ventas|date:"d/m/Y H:i" }}
+                                </div>
+                                {% endif %}
+
+                            {% elif requisicion.resultado_almacen_enviado %}
+                                <span class="badge bg-info text-dark">
+                                    Resultado enviado a Ventas
+                                </span>
+
+                                {% if requisicion.fecha_resultado_almacen_enviado %}
+                                <div class="small text-muted">
+                                    {{ requisicion.fecha_resultado_almacen_enviado|date:"d/m/Y H:i" }}
+                                </div>
+                                {% endif %}
+
+                            {% elif requisicion.validaciones_almacen.exists %}
+                                <span class="badge bg-warning text-dark">
+                                    En validación
+                                </span>
+
+                            {% else %}
+                                <span class="badge bg-secondary">
+                                    Pendiente de validar
+                                </span>
+                            {% endif %}
+                        </td>
 
                         <td>
                             <span class="badge bg-info text-dark">
@@ -141,7 +176,7 @@
 
                     {% empty %}
                     <tr>
-                        <td colspan="9" class="text-center text-muted py-4">
+                        <td colspan="10" class="text-center text-muted py-4">
                             No hay requisiciones pendientes de validación.
                         </td>
                     </tr>

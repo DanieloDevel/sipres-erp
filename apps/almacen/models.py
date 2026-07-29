@@ -309,6 +309,14 @@ class ValidacionRequisicionAlmacen(models.Model):
         NO_REGISTRADO = "NO_REGISTRADO", "No existe en almacén"
         ALTERNATIVA_PROPUESTA = "ALTERNATIVA_PROPUESTA", "Alternativa propuesta"
         ENVIAR_A_COMPRAS = "ENVIAR_A_COMPRAS", "Enviar a compras"
+    
+    class DecisionVentas(models.TextChoices):
+        PENDIENTE = 'PENDIENTE', 'Pendiente de decisión'
+        SIN_ACCION = 'SIN_ACCION', 'Sin acción requerida'
+        ACEPTAR_ALTERNATIVA = 'ACEPTAR_ALTERNATIVA', 'Aceptar alternativa'
+        RECHAZAR_ALTERNATIVA = 'RECHAZAR_ALTERNATIVA', 'Rechazar alternativa'
+        ENVIAR_A_COMPRAS = 'ENVIAR_A_COMPRAS', 'Enviar a compras'
+        CONTINUAR = 'CONTINUAR', 'Continuar operación'
 
     requisicion = models.ForeignKey(
         "ventas.RequisicionMaterialVenta",
@@ -377,6 +385,24 @@ class ValidacionRequisicionAlmacen(models.Model):
     mensaje_autovalidacion = models.TextField(blank=True, null=True)
 
     prevalidado_automaticamente = models.BooleanField(default=False)
+    
+    decision_ventas = models.CharField(
+        max_length=40,
+        choices=DecisionVentas.choices,
+        default=DecisionVentas.PENDIENTE
+    )
+
+    decision_ventas_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='decisiones_validacion_almacen_ventas'
+    )
+
+    fecha_decision_ventas = models.DateTimeField(blank=True, null=True)
+
+    observaciones_ventas = models.TextField(blank=True, null=True)
 
     requiere_decision_ventas = models.BooleanField(default=False)
 
@@ -451,6 +477,17 @@ class ValidacionRequisicionAlmacen(models.Model):
             and not self.fecha_validacion
         ):
             self.fecha_validacion = timezone.now()
+            
+        if self.estado == self.EstadoValidacion.ALTERNATIVA_PROPUESTA:
+            if self.decision_ventas == self.DecisionVentas.PENDIENTE:
+                self.requiere_decision_ventas = True
+
+        if self.estado == self.EstadoValidacion.DISPONIBLE_EXACTO:
+            if self.cantidad_a_comprar <= Decimal('0.00'):
+                if self.decision_ventas == self.DecisionVentas.PENDIENTE:
+                    self.decision_ventas = self.DecisionVentas.SIN_ACCION
+        
+        
 
         super().save(*args, **kwargs)
 
