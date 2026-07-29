@@ -7,6 +7,7 @@ from .models import (
     ProductoAlmacen,
     ExistenciaAlmacen,
     AlmacenFisico,
+    ValidacionRequisicionAlmacen,
 )
 
 
@@ -120,6 +121,41 @@ class ExistenciaAlmacenAdmin(admin.ModelAdmin):
 
     readonly_fields = (
         'cantidad_disponible',
+        'creado_en',
+        'actualizado_en',
+    )
+    
+@admin.register(ValidacionRequisicionAlmacen)
+class ValidacionRequisicionAlmacenAdmin(admin.ModelAdmin):
+    list_display = (
+        'requisicion',
+        'detalle_requisicion',
+        'estado',
+        'producto_exacto',
+        'cantidad_disponible_exacta',
+        'cantidad_faltante',
+        'producto_alternativo',
+        'requiere_decision_ventas',
+        'validado_por',
+        'fecha_validacion',
+    )
+
+    list_filter = (
+        'estado',
+        'requiere_decision_ventas',
+        'fecha_validacion',
+    )
+
+    search_fields = (
+        'requisicion__folio',
+        'detalle_requisicion__descripcion',
+        'producto_exacto__nombre',
+        'producto_alternativo__nombre',
+    )
+
+    readonly_fields = (
+        'cantidad_faltante',
+        'fecha_validacion',
         'creado_en',
         'actualizado_en',
     )

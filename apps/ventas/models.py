@@ -1372,12 +1372,14 @@ class ControlAnticipoCotizacion(models.Model):
 
 class RequisicionMaterialVenta(models.Model):
     class EstadoRequisicion(models.TextChoices):
-        GENERADA = "GENERADA", "Generada"
-        ENVIADA_ALMACEN = "ENVIADA_ALMACEN", "Enviada a almacén"
-        VALIDADA_ALMACEN = "VALIDADA_ALMACEN", "Validada por almacén"
-        CON_FALTANTES = "CON_FALTANTES", "Con faltantes"
-        COMPLETA = "COMPLETA", "Material completo"
-        CANCELADA = "CANCELADA", "Cancelada"
+        GENERADA = 'GENERADA', 'Generada'
+        ENVIADA_ALMACEN = 'ENVIADA_ALMACEN', 'Enviada a almacén'
+        VALIDADA_ALMACEN = 'VALIDADA_ALMACEN', 'Validada por almacén'
+        CON_FALTANTES = 'CON_FALTANTES', 'Con faltantes'
+        CON_ALTERNATIVAS_PENDIENTES = 'CON_ALTERNATIVAS_PENDIENTES', 'Con alternativas pendientes'
+        LISTA_PARA_COMPRAS = 'LISTA_PARA_COMPRAS', 'Lista para compras'
+        COMPLETA = 'COMPLETA', 'Material completo'
+        CANCELADA = 'CANCELADA', 'Cancelada'
 
     folio = models.CharField(max_length=30, unique=True, blank=True, null=True)
 

@@ -1,0 +1,110 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/ubicaciones_form.css' %}?v=1">
+
+<div class="rh-page almacen-page almacen-ubicacion-form-page">
+
+    <div class="rh-header almacen-ubicacion-form-header">
+        <div>
+            <span class="rh-section-label">Almacén</span>
+
+            <h1>{{ titulo }}</h1>
+
+            <p>
+                Registra ubicaciones físicas por almacén, rack, espacio y nivel para localizar materiales con precisión.
+            </p>
+        </div>
+
+        <div class="almacen-ubicacion-form-actions">
+            <a href="{% url 'almacen:ubicaciones' %}?embed=1"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <form method="post" class="almacen-ubicacion-form">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+
+        <div class="almacen-form-card">
+            <h5>Datos de ubicación</h5>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Almacén físico</label>
+                    {{ form.almacen }}
+                    {{ form.almacen.errors }}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Tipo de ubicación</label>
+                    {{ form.tipo_ubicacion }}
+                    {{ form.tipo_ubicacion.errors }}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Nombre</label>
+                    {{ form.nombre }}
+                    {{ form.nombre.errors }}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Código / etiqueta</label>
+                    {{ form.codigo }}
+                    {{ form.codigo.errors }}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Rack / zona</label>
+                    {{ form.rack }}
+                    {{ form.rack.errors }}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Espacio</label>
+                    {{ form.espacio }}
+                    {{ form.espacio.errors }}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Nivel</label>
+                    {{ form.nivel }}
+                    {{ form.nivel.errors }}
+                </div>
+
+                <div class="col-md-12">
+                    <label class="form-label">Descripción</label>
+                    {{ form.descripcion }}
+                    {{ form.descripcion.errors }}
+                </div>
+
+                <div class="col-md-12">
+                    <div class="form-check almacen-check">
+                        {{ form.activo }}
+                        <label class="form-check-label">Ubicación activa</label>
+                        {{ form.activo.errors }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="almacen-form-footer">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save"></i>
+                {{ accion }}
+            </button>
+        </div>
+    </form>
+
+</div>
+{% endblock %}

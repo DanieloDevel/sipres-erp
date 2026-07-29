@@ -1,0 +1,169 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/ubicaciones_index.css' %}?v=1">
+
+<div class="rh-page almacen-page almacen-ubicaciones-page">
+
+    <div class="rh-header almacen-ubicaciones-header">
+        <div>
+            <span class="rh-section-label">Almacén</span>
+
+            <h1>Ubicaciones</h1>
+
+            <p>
+                Control de almacenes físicos, racks, espacios, niveles y zonas donde se resguarda el material.
+            </p>
+        </div>
+
+        <div class="almacen-ubicaciones-header-actions">
+            <a href="{% url 'almacen:ubicacion_create' %}?embed=1"
+               class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i>
+                Nueva ubicación
+            </a>
+        </div>
+    </div>
+
+    <div class="almacen-ubicaciones-filter-card">
+        <form method="get" class="almacen-ubicaciones-filtros">
+            <input type="hidden" name="embed" value="1">
+
+            <div>
+                <label>Buscar ubicación</label>
+                <input type="text"
+                       name="q"
+                       value="{{ q }}"
+                       class="form-control"
+                       placeholder="Almacén, rack, espacio, tipo o descripción">
+            </div>
+
+            <div class="almacen-ubicaciones-filter-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search"></i>
+                    Filtrar
+                </button>
+
+                <a href="{% url 'almacen:ubicaciones' %}?embed=1"
+                   class="btn btn-outline-secondary">
+                    Limpiar
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <div class="almacen-ubicaciones-table-card">
+        <div class="table-responsive">
+            <table class="table rh-table almacen-ubicaciones-table align-middle">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Almacén físico</th>
+                        <th>Ubicación</th>
+                        <th>Tipo</th>
+                        <th>Rack</th>
+                        <th>Espacio</th>
+                        <th>Nivel</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for ubicacion in ubicaciones %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+
+                        <td>
+                            {% if ubicacion.almacen %}
+                                <strong>{{ ubicacion.almacen.empresa }}</strong>
+                                <div class="small text-muted">
+                                    {{ ubicacion.almacen.nombre }}
+                                </div>
+                            {% else %}
+                                <span class="text-muted">Sin almacén</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <strong class="almacen-ubicacion-nombre">
+                                {{ ubicacion.nombre }}
+                            </strong>
+
+                            {% if ubicacion.codigo %}
+                            <div class="small text-muted">
+                                Código: {{ ubicacion.codigo }}
+                            </div>
+                            {% endif %}
+
+                            {% if ubicacion.descripcion %}
+                            <div class="small text-muted">
+                                {{ ubicacion.descripcion|truncatechars:80 }}
+                            </div>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <span class="badge bg-light text-dark">
+                                {{ ubicacion.get_tipo_ubicacion_display }}
+                            </span>
+                        </td>
+
+                        <td>
+                            {% if ubicacion.rack %}
+                                {{ ubicacion.rack }}
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if ubicacion.espacio %}
+                                Espacio {{ ubicacion.espacio }}
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if ubicacion.nivel %}
+                                Nivel {{ ubicacion.nivel }}
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if ubicacion.activo %}
+                                <span class="badge bg-success">Activa</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Inactiva</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <div class="almacen-actions">
+                                <a href="{% url 'almacen:ubicacion_update' ubicacion.pk %}?embed=1"
+                                   class="btn btn-sm btn-outline-primary"
+                                   title="Editar ubicación">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted py-4">
+                            No hay ubicaciones registradas.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

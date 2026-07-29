@@ -47,7 +47,7 @@ body {
 
 .mi-top-strip {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-columns: minmax(0, 0.3fr) 200px;
     gap: 16px;
     align-items: stretch;
     width: 100%;

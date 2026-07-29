@@ -1,0 +1,106 @@
+/* =========================
+   ALMACÉN - UBICACIONES INDEX
+========================= */
+
+.almacen-ubicaciones-header {
+    display: grid !important;
+    grid-template-columns: minmax(320px, 1fr) auto;
+    align-items: end !important;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.almacen-ubicaciones-header h1 {
+    margin-bottom: 4px;
+    color: #0f172a;
+    font-size: 2rem;
+    font-weight: 900;
+}
+
+.almacen-ubicaciones-header p {
+    margin-bottom: 0;
+    color: #475569;
+}
+
+.almacen-ubicaciones-header-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.almacen-ubicaciones-filter-card,
+.almacen-ubicaciones-table-card {
+    margin-bottom: 14px;
+    padding: 12px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+.almacen-ubicaciones-filtros {
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+}
+
+.almacen-ubicaciones-filtros label {
+    display: block;
+    margin-bottom: 3px;
+    color: #334155;
+    font-size: 0.74rem;
+    font-weight: 800;
+}
+
+.almacen-ubicaciones-filter-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.almacen-ubicaciones-table {
+    margin-bottom: 0;
+}
+
+.almacen-ubicaciones-table thead th {
+    background: #0f8faf;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    white-space: nowrap;
+    vertical-align: middle;
+    border-bottom: none;
+}
+
+.almacen-ubicaciones-table tbody td {
+    vertical-align: middle;
+    font-size: 0.86rem;
+}
+
+.almacen-ubicaciones-table tbody tr:hover {
+    background: #f8fafc;
+}
+
+.almacen-ubicacion-nombre {
+    color: #0f172a;
+    font-weight: 900;
+}
+
+@media (max-width: 992px) {
+    .almacen-ubicaciones-header {
+        grid-template-columns: 1fr !important;
+    }
+
+    .almacen-ubicaciones-header-actions {
+        justify-content: flex-start;
+    }
+
+    .almacen-ubicaciones-filtros {
+        grid-template-columns: 1fr;
+    }
+
+    .almacen-ubicaciones-filter-actions {
+        justify-content: flex-end;
+    }
+}

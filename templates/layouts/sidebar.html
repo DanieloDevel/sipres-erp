@@ -314,7 +314,7 @@
                     <i class="bi bi-clipboard-check"></i>
                     <span>Requisiciones</span>
                 </a>
-                
+
                 <a href="{% url 'almacen:productos' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -324,6 +324,26 @@
                 data-tab-url="{% url 'almacen:productos' %}?embed=1">
                     <i class="bi bi-box"></i>
                     <span>Productos</span>
+                </a>
+                <a href="{% url 'almacen:ubicaciones' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-ubicaciones"
+                data-tab-title="Ubicaciones almacén"
+                data-tab-icon="bi-geo-alt"
+                data-tab-url="{% url 'almacen:ubicaciones' %}?embed=1">
+                    <i class="bi bi-geo-alt"></i>
+                    <span>Ubicaciones</span>
+                </a>
+                <a href="{% url 'almacen:existencias' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-existencias"
+                data-tab-title="Existencias almacén"
+                data-tab-icon="bi-boxes"
+                data-tab-url="{% url 'almacen:existencias' %}?embed=1">
+                    <i class="bi bi-boxes"></i>
+                    <span>Existencias</span>
                 </a>
 
             </div>
@@ -458,7 +478,7 @@
                 data-tab-icon="bi-file-earmark-person"
                 data-tab-url="{% url 'recursos_humanos:constancias' %}?embed=1">
                     <i class="bi bi-file-earmark-person"></i>
-                    <span>Constancias</span>
+                    <span>Constancias Laborales</span>
                 </a>
 
                 <a href="{% url 'recursos_humanos:vacaciones' %}?embed=1"

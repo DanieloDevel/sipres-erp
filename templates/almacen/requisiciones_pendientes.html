@@ -10,10 +10,10 @@
     <div class="rh-header almacen-header-compacto">
         <div>
             <span class="rh-section-label">Almacén</span>
-            <h1>Requisiciones pendientes</h1>
+            <h1>Requisiciones de almacén</h1>
             <p>
-                Requisiciones de material enviadas por Ventas para validar disponibilidad en almacén.
-            </p>
+    Requisiciones generadas por Ventas para validar existencia, faltantes, alternativas y compras necesarias.
+</p>
         </div>
 
         <form method="get" class="almacen-filtros-compactos">
@@ -130,12 +130,11 @@
                                     <i class="bi bi-file-earmark-pdf"></i>
                                 </a>
 
-                                <button type="button"
-                                        class="btn btn-sm btn-primary"
-                                        disabled
-                                        title="Próximo paso: validar existencia">
+                                <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
+                                class="btn btn-sm btn-primary"
+                                title="Validar existencia contra stock real">
                                     <i class="bi bi-clipboard-check"></i>
-                                </button>
+                                </a>
                             </div>
                         </td>
                     </tr>

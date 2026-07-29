@@ -67,16 +67,28 @@ class UbicacionAlmacenForm(forms.ModelForm):
     class Meta:
         model = UbicacionAlmacen
         fields = [
+            'almacen',
             'nombre',
+            'codigo',
             'descripcion',
             'tipo_ubicacion',
+            'rack',
+            'espacio',
+            'nivel',
             'activo',
         ]
 
         widgets = {
+            'almacen': forms.Select(attrs={
+                'class': 'form-select'
+            }),
             'nombre': forms.TextInput(attrs={
                 'class': 'form-control',
-                'placeholder': 'Ejemplo: Rack A1, Estante CCTV, Jaula de herramienta'
+                'placeholder': 'Ejemplo: Rack A - Espacio 1'
+            }),
+            'codigo': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Código o etiqueta física'
             }),
             'descripcion': forms.Textarea(attrs={
                 'class': 'form-control',
@@ -86,10 +98,30 @@ class UbicacionAlmacenForm(forms.ModelForm):
             'tipo_ubicacion': forms.Select(attrs={
                 'class': 'form-select'
             }),
+            'rack': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Ejemplo: Rack A, Rack B, Bobinero C'
+            }),
+            'espacio': forms.NumberInput(attrs={
+                'class': 'form-control',
+                'min': '1',
+                'placeholder': 'Ejemplo: 1'
+            }),
+            'nivel': forms.NumberInput(attrs={
+                'class': 'form-control',
+                'min': '1',
+                'placeholder': 'Ejemplo: 1'
+            }),
             'activo': forms.CheckboxInput(attrs={
                 'class': 'form-check-input'
             }),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.fields['almacen'].required = True
+        self.fields['almacen'].empty_label = 'Selecciona almacén físico'
 
 
 class ProductoAlmacenForm(forms.ModelForm):

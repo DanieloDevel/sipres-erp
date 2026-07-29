@@ -1,0 +1,105 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/existencias_form.css' %}?v=1">
+
+<div class="rh-page almacen-page almacen-existencia-form-page">
+
+    <div class="rh-header almacen-existencia-form-header">
+        <div>
+            <span class="rh-section-label">Almacén</span>
+
+            <h1>{{ titulo }}</h1>
+
+            <p>
+                Registra o actualiza la cantidad total, reservada y disponible de un producto en una ubicación física.
+            </p>
+        </div>
+
+        <div class="almacen-existencia-form-actions">
+            <a href="{% url 'almacen:existencias' %}?embed=1"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <form method="post" class="almacen-existencia-form">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger">
+            {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+
+        <div class="almacen-form-card">
+            <h5>Datos de existencia</h5>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Producto</label>
+                    {{ form.producto }}
+                    {{ form.producto.errors }}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Ubicación</label>
+                    {{ form.ubicacion }}
+                    {{ form.ubicacion.errors }}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Cantidad total</label>
+                    {{ form.cantidad_total }}
+                    {{ form.cantidad_total.errors }}
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Cantidad reservada</label>
+                    {{ form.cantidad_reservada }}
+                    {{ form.cantidad_reservada.errors }}
+                </div>
+
+                {% if existencia %}
+                <div class="col-md-4">
+                    <label class="form-label">Cantidad disponible</label>
+                    <input type="text"
+                           class="form-control"
+                           value="{{ existencia.cantidad_disponible }}"
+                           readonly>
+                    <div class="form-text">
+                        Se calcula automáticamente.
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="col-md-12">
+                    <label class="form-label">Observaciones</label>
+                    {{ form.observaciones }}
+                    {{ form.observaciones.errors }}
+                </div>
+
+                <div class="col-md-12">
+                    <div class="form-check almacen-check">
+                        {{ form.activo }}
+                        <label class="form-check-label">Existencia activa</label>
+                        {{ form.activo.errors }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="almacen-form-footer">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save"></i>
+                {{ accion }}
+            </button>
+        </div>
+    </form>
+
+</div>
+{% endblock %}
