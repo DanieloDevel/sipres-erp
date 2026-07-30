@@ -30,7 +30,9 @@
     </div>
 
     <div class="rh-card">
-        <form method="post" enctype="multipart/form-data" novalidate>
+        <form method="post" enctype="multipart/form-data" novalidate
+        data-expediente-form="true"
+        data-cliente-opciones-url="{% url 'ventas:cliente_opciones_ajax' %}">
             {% csrf_token %}
 
             <div class="row g-3">
@@ -132,5 +134,7 @@
     </div>
 
 </div>
+
+<script src="{% static 'js/modules/ventas/expedientes/form.js' %}?v=1"></script>
 
 {% endblock %}

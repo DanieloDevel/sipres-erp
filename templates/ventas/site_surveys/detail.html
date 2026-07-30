@@ -39,7 +39,7 @@
             <p>{{ siguiente_accion.descripcion }}</p>
         </div>
 
-        <div class="site-next-action-buttons">
+                <div class="site-next-action-buttons">
             {% if not site_survey.fecha_revision and site_survey.estado != "DESCARTADO" %}
                 <form method="post"
                       action="{% url 'ventas:site_survey_marcar_revisado' site_survey.pk %}?embed=1"
@@ -50,12 +50,38 @@
                         Marcar como revisado
                     </button>
                 </form>
-            {% elif site_survey.fecha_revision %}
+
+            {% elif site_survey.fecha_revision and not site_survey.cliente_vinculado %}
+                <form method="post"
+                    action="{% url 'ventas:site_survey_registrar_cliente' site_survey.pk %}?embed=1"
+                    onsubmit="return confirm('¿Registrar un cliente nuevo usando los datos de este Site Survey?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-person-plus"></i>
+                        Registrar cliente nuevo
+                    </button>
+                </form>
+
+                <a href="{% url 'ventas:site_survey_vincular_cliente' site_survey.pk %}?embed=1"
+                class="btn btn-outline-primary">
+                    <i class="bi bi-link-45deg"></i>
+                    Vincular existente
+                </a>
+
                 <div class="site-reviewed-chip">
                     <i class="bi bi-check-circle"></i>
                     Revisado
                     <span>
                         {{ site_survey.fecha_revision|date:"d/m/Y H:i" }}
+                    </span>
+                </div>
+
+            {% elif site_survey.cliente_vinculado %}
+                <div class="site-reviewed-chip">
+                    <i class="bi bi-person-check"></i>
+                    Cliente vinculado
+                    <span>
+                        {{ site_survey.cliente_vinculado.nombre_comercial }}
                     </span>
                 </div>
             {% endif %}
@@ -87,6 +113,21 @@
 
                     <dt>Ciudad</dt>
                     <dd>{{ site_survey.ciudad|default:"Sin ciudad" }}</dd>
+                    <dt>Cliente vinculado</dt>
+                    <dd>
+                        {% if site_survey.cliente_vinculado %}
+                            <a href="{% url 'ventas:cliente_detail' site_survey.cliente_vinculado.pk %}?embed=1"
+                               data-open-tab="true"
+                               data-tab-id="ventas-cliente-{{ site_survey.cliente_vinculado.pk }}"
+                               data-tab-title="{{ site_survey.cliente_vinculado.nombre_comercial }}"
+                               data-tab-icon="bi-person-vcard"
+                               data-tab-url="{% url 'ventas:cliente_detail' site_survey.cliente_vinculado.pk %}?embed=1">
+                                {{ site_survey.cliente_vinculado.nombre_comercial }}
+                            </a>
+                        {% else %}
+                            <span class="text-muted">Sin cliente vinculado</span>
+                        {% endif %}
+                    </dd>
                 </dl>
             </div>
         </div>

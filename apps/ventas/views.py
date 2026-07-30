@@ -39,6 +39,10 @@ from .models import (
     ControlAnticipoCotizacion,
     RequisicionMaterialVentaDetalle,
     RequisicionMaterialVenta,
+    Cliente,
+    ContactoCliente,
+    DireccionCliente,
+    SiteSurveyEntrada,
 )
 from apps.almacen.models import ValidacionRequisicionAlmacen
 
@@ -74,6 +78,9 @@ from apps.almacen.models import ProductoAlmacen
 
 from .models import SiteSurveyEntrada
 
+from django.utils import timezone
+
+from django.db import transaction
 from django.utils import timezone
 
 
@@ -515,29 +522,29 @@ def expedientes_index(request):
 @permiso_modulo_required("VENTAS", "crear")
 def expediente_create(request):
     if request.method == "POST":
-        form = ExpedienteServicioForm(request.POST, request.FILES)
+        form = ExpedienteServicioForm(
+        request.POST,
+        request.FILES,
+        usuario_actual=request.user,
+    )
 
         if form.is_valid():
             expediente = form.save(commit=False)
             expediente.creado_por = request.user
-            expediente.requiere_site_survey = True
-            expediente.site_survey_estado = "VALIDADO"
-
-            if not expediente.responsable_ventas:
-                expediente.responsable_ventas = request.user
-
+            expediente.estado = ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
             expediente.save()
 
             messages.success(
-                request, f'Expediente "{expediente.folio}" creado correctamente.'
+                request,
+                f'Expediente "{expediente.folio}" registrado correctamente.',
             )
+
             return redirect("ventas:expediente_detail", pk=expediente.pk)
     else:
         form = ExpedienteServicioForm(
+            usuario_actual=request.user,
             initial={
-                "estado": ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR,
                 "activo": True,
-                "responsable_ventas": request.user,
             }
         )
 
@@ -578,7 +585,12 @@ def expediente_update(request, pk):
     expediente = get_object_or_404(ExpedienteServicio, pk=pk)
 
     if request.method == "POST":
-        form = ExpedienteServicioForm(request.POST, request.FILES, instance=expediente)
+        form = ExpedienteServicioForm(
+            request.POST,
+            request.FILES,
+            instance=expediente,
+            usuario_actual=request.user,
+        )
 
         if form.is_valid():
             expediente = form.save()
@@ -587,7 +599,10 @@ def expediente_update(request, pk):
             )
             return redirect("ventas:expediente_detail", pk=expediente.pk)
     else:
-        form = ExpedienteServicioForm(instance=expediente)
+        form = ExpedienteServicioForm(
+            instance=expediente,
+            usuario_actual=request.user,
+        )
 
     context = {
         "form": form,
@@ -3486,4 +3501,327 @@ def site_survey_marcar_revisado(request, pk):
 
     return redirect(
         f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "crear")
+@transaction.atomic
+def site_survey_registrar_cliente(request, pk):
+    site_survey = get_object_or_404(
+        SiteSurveyEntrada,
+        pk=pk,
+        activo=True,
+    )
+
+    if request.method != "POST":
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if site_survey.estado == SiteSurveyEntrada.Estado.DESCARTADO:
+        messages.warning(
+            request,
+            "No se puede registrar cliente desde un Site Survey descartado.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if not site_survey.fecha_revision:
+        messages.warning(
+            request,
+            "Primero debes marcar el Site Survey como revisado antes de registrar el cliente.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if site_survey.cliente_vinculado_id:
+        messages.info(
+            request,
+            "Este Site Survey ya tiene un cliente vinculado.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    nombre_cliente = (site_survey.cliente_nombre or "").strip()
+    direccion_cliente = (site_survey.cliente_direccion or "").strip()
+    telefono_cliente = (site_survey.cliente_telefono or "").strip()
+    contacto_cliente = (site_survey.cliente_contacto or "").strip()
+    ciudad_cliente = (site_survey.ciudad or "").strip()
+
+    if not nombre_cliente:
+        messages.error(
+            request,
+            "El Site Survey no tiene nombre de cliente. Completa o corrige la información antes de continuar.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if not direccion_cliente:
+        messages.error(
+            request,
+            "El Site Survey no tiene dirección del cliente. Completa o corrige la información antes de continuar.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    cliente_existente = Cliente.objects.filter(
+        nombre_comercial__iexact=nombre_cliente,
+        activo=True,
+    ).first()
+
+    if cliente_existente:
+        site_survey.cliente_vinculado = cliente_existente
+        site_survey.estado = SiteSurveyEntrada.Estado.CLIENTE_VINCULADO
+        site_survey.save(
+            update_fields=[
+                "cliente_vinculado",
+                "estado",
+                "actualizado_en",
+            ]
+        )
+
+        messages.warning(
+            request,
+            f'Ya existía un cliente activo llamado "{cliente_existente.nombre_comercial}". '
+            "El Site Survey fue vinculado a ese cliente para evitar duplicados.",
+        )
+
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    cliente = Cliente.objects.create(
+        nombre_comercial=nombre_cliente,
+        tipo_cliente=Cliente.TipoCliente.NUEVO,
+        telefono=telefono_cliente or None,
+        correo=None,
+        observaciones=(
+            f"Cliente registrado desde Site Survey {site_survey.folio_externo}.\n"
+            f"Proyecto: {site_survey.titulo_proyecto}"
+        ),
+        activo=True,
+    )
+
+    if contacto_cliente:
+        ContactoCliente.objects.create(
+            cliente=cliente,
+            nombre=contacto_cliente,
+            puesto=None,
+            telefono=telefono_cliente or None,
+            correo=None,
+            principal=True,
+            activo=True,
+        )
+
+    DireccionCliente.objects.create(
+        cliente=cliente,
+        tipo=DireccionCliente.TipoDireccion.SERVICIO,
+        nombre_referencia="Dirección de servicio",
+        direccion=direccion_cliente,
+        ciudad=ciudad_cliente or None,
+        estado=None,
+        codigo_postal=None,
+        principal=True,
+        activo=True,
+    )
+
+    site_survey.cliente_vinculado = cliente
+    site_survey.estado = SiteSurveyEntrada.Estado.CLIENTE_VINCULADO
+    site_survey.save(
+        update_fields=[
+            "cliente_vinculado",
+            "estado",
+            "actualizado_en",
+        ]
+    )
+
+    messages.success(
+        request,
+        f'Cliente "{cliente.nombre_comercial}" registrado y vinculado correctamente al Site Survey.',
+    )
+
+    return redirect(
+        f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+@transaction.atomic
+def site_survey_vincular_cliente(request, pk):
+    site_survey = get_object_or_404(
+        SiteSurveyEntrada,
+        pk=pk,
+        activo=True,
+    )
+
+    if site_survey.estado == SiteSurveyEntrada.Estado.DESCARTADO:
+        messages.warning(
+            request,
+            "No se puede vincular cliente a un Site Survey descartado.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if not site_survey.fecha_revision:
+        messages.warning(
+            request,
+            "Primero debes marcar el Site Survey como revisado antes de vincular un cliente.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if site_survey.cliente_vinculado_id:
+        messages.info(
+            request,
+            "Este Site Survey ya tiene un cliente vinculado.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if request.method == "POST":
+        cliente_id = request.POST.get("cliente_id")
+
+        cliente = get_object_or_404(
+            Cliente,
+            pk=cliente_id,
+            activo=True,
+        )
+
+        site_survey.cliente_vinculado = cliente
+        site_survey.estado = SiteSurveyEntrada.Estado.CLIENTE_VINCULADO
+        site_survey.save(
+            update_fields=[
+                "cliente_vinculado",
+                "estado",
+                "actualizado_en",
+            ]
+        )
+
+        messages.success(
+            request,
+            f'Site Survey vinculado correctamente al cliente "{cliente.nombre_comercial}".',
+        )
+
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    q = request.GET.get("q", "").strip()
+
+    if not q:
+        q = site_survey.cliente_nombre or ""
+
+    clientes = Cliente.objects.prefetch_related(
+        "contactos",
+        "direcciones",
+    ).filter(
+        activo=True,
+    )
+
+    if q:
+        terminos = q.split()
+
+        for termino in terminos:
+            clientes = clientes.filter(
+                Q(nombre_comercial__icontains=termino)
+                | Q(telefono__icontains=termino)
+                | Q(correo__icontains=termino)
+                | Q(contactos__nombre__icontains=termino)
+                | Q(contactos__telefono__icontains=termino)
+                | Q(contactos__correo__icontains=termino)
+                | Q(direcciones__direccion__icontains=termino)
+                | Q(direcciones__ciudad__icontains=termino)
+            )
+
+    clientes = clientes.distinct().order_by("nombre_comercial")[:30]
+
+    context = {
+        "site_survey": site_survey,
+        "clientes": clientes,
+        "q": q,
+    }
+
+    return render(
+        request,
+        "ventas/site_surveys/vincular_cliente.html",
+        context,
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def cliente_opciones_ajax(request):
+    cliente_id = request.GET.get("cliente_id")
+
+    if not cliente_id:
+        return JsonResponse(
+            {
+                "ok": False,
+                "message": "Cliente no especificado.",
+                "contactos": [],
+                "direcciones": [],
+            }
+        )
+
+    cliente = get_object_or_404(
+        Cliente.objects.prefetch_related("contactos", "direcciones"),
+        pk=cliente_id,
+        activo=True,
+    )
+
+    contactos = []
+
+    for contacto in cliente.contactos.filter(activo=True).order_by(
+        "-principal", "nombre"
+    ):
+        contactos.append(
+            {
+                "id": contacto.id,
+                "nombre": contacto.nombre,
+                "telefono": contacto.telefono or "",
+                "correo": contacto.correo or "",
+                "principal": contacto.principal,
+                "label": contacto.nombre,
+            }
+        )
+
+    direcciones = []
+
+    for direccion in cliente.direcciones.filter(activo=True).order_by(
+        "-principal", "tipo"
+    ):
+        direcciones.append(
+            {
+                "id": direccion.id,
+                "tipo": direccion.get_tipo_display(),
+                "direccion": direccion.direccion,
+                "ciudad": direccion.ciudad or "",
+                "estado": direccion.estado or "",
+                "principal": direccion.principal,
+                "label": f"{direccion.get_tipo_display()} - {direccion.direccion[:80]}",
+            }
+        )
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "cliente": {
+                "id": cliente.id,
+                "nombre": cliente.nombre_comercial,
+                "telefono": cliente.telefono or "",
+                "correo": cliente.correo or "",
+            },
+            "contactos": contactos,
+            "direcciones": direcciones,
+        }
     )

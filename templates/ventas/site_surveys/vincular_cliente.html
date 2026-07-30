@@ -1,0 +1,161 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}Vincular cliente{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/site_surveys.css' %}?v=2">
+
+<div class="rh-page ventas-page site-surveys-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-link-45deg"></i>
+                Site Survey
+            </span>
+            <h1>Vincular cliente existente</h1>
+            <p>
+                Busca un cliente ya registrado y relaciónalo con el Site Survey
+                {{ site_survey.folio_externo }}.
+            </p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="site-link-summary">
+        <div>
+            <span>Cliente detectado en Site Survey</span>
+            <strong>{{ site_survey.cliente_nombre }}</strong>
+            <p>{{ site_survey.cliente_direccion }}</p>
+        </div>
+
+        {% if site_survey.cliente_contacto or site_survey.cliente_telefono %}
+        <div>
+            <span>Contacto detectado</span>
+            <strong>{{ site_survey.cliente_contacto|default:"Sin contacto" }}</strong>
+            <p>{{ site_survey.cliente_telefono|default:"Sin teléfono" }}</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="rh-card">
+        <form method="get" class="rh-filters-form">
+            <input type="hidden" name="embed" value="1">
+
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-lg-10">
+                    <label class="form-label">Buscar cliente existente</label>
+                    <input type="search"
+                           name="q"
+                           value="{{ q }}"
+                           class="form-control"
+                           placeholder="Nombre comercial, contacto, teléfono, correo o dirección">
+                </div>
+
+                <div class="col-12 col-lg-2">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search"></i>
+                        Buscar
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="site-client-results">
+        {% for cliente in clientes %}
+            <div class="site-client-card">
+                <div class="site-client-main">
+                    <span class="site-client-type">
+                        {{ cliente.get_tipo_cliente_display }}
+                    </span>
+
+                    <h2>{{ cliente.nombre_comercial }}</h2>
+
+                    <p>
+                        {% if cliente.telefono %}
+                            <i class="bi bi-telephone"></i>
+                            {{ cliente.telefono }}
+                        {% else %}
+                            <span class="text-muted">Sin teléfono principal</span>
+                        {% endif %}
+
+                        {% if cliente.correo %}
+                            ·
+                            <i class="bi bi-envelope"></i>
+                            {{ cliente.correo }}
+                        {% endif %}
+                    </p>
+
+                    {% with contacto=cliente.contactos.all|first %}
+                        {% if contacto %}
+                            <div class="site-client-extra">
+                                <strong>Contacto:</strong>
+                                {{ contacto.nombre }}
+                                {% if contacto.telefono %}
+                                    · {{ contacto.telefono }}
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                    {% endwith %}
+
+                    {% with direccion=cliente.direcciones.all|first %}
+                        {% if direccion %}
+                            <div class="site-client-extra">
+                                <strong>Dirección:</strong>
+                                {{ direccion.direccion|truncatechars:130 }}
+                            </div>
+                        {% endif %}
+                    {% endwith %}
+                </div>
+
+                <div class="site-client-actions">
+                    <a href="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1"
+                       class="btn btn-sm btn-outline-secondary"
+                       data-open-tab="true"
+                       data-tab-id="ventas-cliente-{{ cliente.pk }}"
+                       data-tab-title="{{ cliente.nombre_comercial }}"
+                       data-tab-icon="bi-person-vcard"
+                       data-tab-url="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1">
+                        <i class="bi bi-eye"></i>
+                        Ver
+                    </a>
+
+                    <form method="post"
+                          onsubmit="return confirm('¿Vincular este cliente al Site Survey?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="cliente_id" value="{{ cliente.pk }}">
+
+                        <button type="submit" class="btn btn-sm btn-primary">
+                            <i class="bi bi-link-45deg"></i>
+                            Vincular
+                        </button>
+                    </form>
+                </div>
+            </div>
+        {% empty %}
+            <div class="rh-card">
+                <div class="rh-empty">
+                    <i class="bi bi-person-x"></i>
+                    <h4>No se encontraron clientes</h4>
+                    <p>
+                        Ajusta la búsqueda o regresa al Site Survey para registrar un cliente nuevo.
+                    </p>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+</div>
+
+{% endblock %}

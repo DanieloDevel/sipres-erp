@@ -223,4 +223,19 @@ urlpatterns = [
         views.site_survey_marcar_revisado,
         name="site_survey_marcar_revisado",
     ),
+    path(
+        "site-surveys/<int:pk>/registrar-cliente/",
+        views.site_survey_registrar_cliente,
+        name="site_survey_registrar_cliente",
+    ),
+    path(
+        "site-surveys/<int:pk>/vincular-cliente/",
+        views.site_survey_vincular_cliente,
+        name="site_survey_vincular_cliente",
+    ),
+    path(
+        "ajax/clientes/opciones/",
+        views.cliente_opciones_ajax,
+        name="cliente_opciones_ajax",
+    ),
 ]

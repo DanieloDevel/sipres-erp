@@ -245,3 +245,128 @@
         justify-content: flex-start;
     }
 }
+
+.site-link-summary {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) minmax(220px, 360px);
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.site-link-summary>div {
+    padding: 14px;
+    background: #ffffff;
+    border: 1px solid #dbe4ef;
+    border-radius: 16px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+.site-link-summary span {
+    display: block;
+    margin-bottom: 3px;
+    color: #0f8faf;
+    font-size: 0.72rem;
+    font-weight: 950;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.site-link-summary strong {
+    display: block;
+    color: #0f172a;
+    font-size: 0.95rem;
+    font-weight: 950;
+}
+
+.site-link-summary p {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 0.82rem;
+}
+
+.site-client-results {
+    display: grid;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.site-client-card {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    padding: 14px;
+    background: #ffffff;
+    border: 1px solid #dbe4ef;
+    border-radius: 16px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+.site-client-type {
+    width: fit-content;
+    display: inline-flex;
+    margin-bottom: 5px;
+    padding: 4px 8px;
+    color: #0f766e;
+    background: #ccfbf1;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 950;
+    text-transform: uppercase;
+}
+
+.site-client-main h2 {
+    margin: 0 0 3px;
+    color: #0f172a;
+    font-size: 1rem;
+    font-weight: 950;
+}
+
+.site-client-main p {
+    margin: 0;
+    color: #475569;
+    font-size: 0.82rem;
+}
+
+.site-client-extra {
+    margin-top: 5px;
+    color: #64748b;
+    font-size: 0.78rem;
+}
+
+.site-client-extra strong {
+    color: #334155;
+}
+
+.site-client-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+}
+
+.site-client-actions form {
+    margin: 0;
+}
+
+.site-client-actions .btn {
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: 850;
+}
+
+@media (max-width: 900px) {
+
+    .site-link-summary,
+    .site-client-card {
+        grid-template-columns: 1fr;
+    }
+
+    .site-client-actions {
+        justify-content: flex-start;
+    }
+}

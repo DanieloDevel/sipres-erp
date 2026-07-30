@@ -15,7 +15,42 @@ from .models import (
 )
 from apps.almacen.models import ProductoAlmacen
 
+from django.contrib.auth import get_user_model
+from django.db.models import Q
 
+from apps.recursos_humanos.models import Trabajador
+
+User = get_user_model()
+
+
+def obtener_usuarios_responsables_ventas():
+    return (
+        User.objects.filter(
+            is_active=True,
+            trabajador_profile__isnull=False,
+            trabajador_profile__activo=True,
+        )
+        .exclude(
+            trabajador_profile__estado_laboral__in=[
+                Trabajador.EstadoLaboral.BAJA,
+                Trabajador.EstadoLaboral.FINIQUITADO,
+            ]
+        )
+        .filter(
+            Q(trabajador_profile__area__nombre__icontains="ventas")
+            | Q(trabajador_profile__puesto__nombre__icontains="ventas")
+            | Q(trabajador_profile__puesto__nombre__icontains="cotizador")
+            | Q(trabajador_profile__puesto__nombre__icontains="vendedor")
+            | Q(trabajador_profile__puesto__nombre__icontains="comercial")
+        )
+        .distinct()
+        .order_by(
+            "trabajador_profile__apellido_paterno",
+            "trabajador_profile__apellido_materno",
+            "trabajador_profile__nombre",
+        )
+    )
+    
 class ClienteForm(forms.ModelForm):
     class Meta:
         model = Cliente
@@ -196,7 +231,6 @@ class ExpedienteServicioForm(forms.ModelForm):
             "descripcion_solicitud",
             "documento_requerimientos",
             "site_survey_externo_id",
-            "estado",
             "responsable_ventas",
             "activo",
         ]
@@ -231,29 +265,137 @@ class ExpedienteServicioForm(forms.ModelForm):
                     "placeholder": "ID o folio del Site Survey Validado",
                 }
             ),
-            "site_survey_estado": forms.TextInput(
-                attrs={
-                    "class": "form-control",
-                    "placeholder": "Ej. Pendiente, En proceso, Validado",
-                }
-            ),
-            "estado": forms.Select(attrs={"class": "form-select"}),
             "responsable_ventas": forms.Select(attrs={"class": "form-select"}),
             "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
     def __init__(self, *args, **kwargs):
+        usuario_actual = kwargs.pop("usuario_actual", None)
+        site_survey = kwargs.pop("site_survey", None)
+
         super().__init__(*args, **kwargs)
 
-        self.fields["cliente"].queryset = Cliente.objects.filter(activo=True).order_by(
-            "nombre_comercial"
-        )
-        self.fields["contacto"].queryset = ContactoCliente.objects.filter(
+        self.fields["cliente"].queryset = Cliente.objects.filter(
             activo=True
-        ).order_by("cliente__nombre_comercial", "nombre")
-        self.fields["direccion_servicio"].queryset = DireccionCliente.objects.filter(
-            activo=True
-        ).order_by("cliente__nombre_comercial", "nombre_referencia")
+        ).order_by("nombre_comercial")
+
+        cliente_id = None
+
+        if self.data.get("cliente"):
+            cliente_id = self.data.get("cliente")
+        elif self.initial.get("cliente"):
+            cliente_inicial = self.initial.get("cliente")
+            cliente_id = getattr(cliente_inicial, "pk", cliente_inicial)
+        elif self.instance and self.instance.pk:
+            cliente_id = self.instance.cliente_id
+
+        if cliente_id:
+            self.fields["contacto"].queryset = ContactoCliente.objects.filter(
+                cliente_id=cliente_id,
+                activo=True,
+            ).order_by("-principal", "nombre")
+
+            self.fields["direccion_servicio"].queryset = DireccionCliente.objects.filter(
+                cliente_id=cliente_id,
+                activo=True,
+            ).order_by("-principal", "tipo", "nombre_referencia")
+        else:
+            self.fields["contacto"].queryset = ContactoCliente.objects.none()
+            self.fields["direccion_servicio"].queryset = DireccionCliente.objects.none()
+
+        responsables_ventas = obtener_usuarios_responsables_ventas()
+
+        if (
+            self.instance
+            and self.instance.pk
+            and self.instance.responsable_ventas_id
+        ):
+            responsable_actual = User.objects.filter(
+                pk=self.instance.responsable_ventas_id,
+                is_active=True,
+            )
+
+            responsables_ventas = (
+                responsables_ventas | responsable_actual
+            ).distinct()
+
+        self.fields["responsable_ventas"].queryset = responsables_ventas
+
+        if site_survey and getattr(site_survey, "cotizador_nombre", None):
+            usuario_detectado = self._buscar_responsable_por_nombre(
+                site_survey.cotizador_nombre,
+                responsables_ventas,
+            )
+
+            if usuario_detectado:
+                self.fields["responsable_ventas"].initial = usuario_detectado.pk
+
+        elif usuario_actual and responsables_ventas.filter(pk=usuario_actual.pk).exists():
+            self.fields["responsable_ventas"].initial = usuario_actual.pk
+            
+    def _buscar_responsable_por_nombre(self, nombre, queryset):
+        nombre = (nombre or "").strip()
+
+        if not nombre:
+            return None
+
+        terminos = [
+            termino.strip()
+            for termino in nombre.split()
+            if termino.strip()
+        ]
+
+        if not terminos:
+            return None
+
+        candidatos = queryset
+
+        for termino in terminos:
+            candidatos = candidatos.filter(
+                Q(first_name__icontains=termino)
+                | Q(last_name__icontains=termino)
+                | Q(username__icontains=termino)
+                | Q(trabajador_profile__nombre__icontains=termino)
+                | Q(trabajador_profile__apellido_paterno__icontains=termino)
+                | Q(trabajador_profile__apellido_materno__icontains=termino)
+            )
+
+        return candidatos.first()
+        
+    def clean(self):
+        cleaned_data = super().clean()
+
+        cliente = cleaned_data.get("cliente")
+        contacto = cleaned_data.get("contacto")
+        direccion_servicio = cleaned_data.get("direccion_servicio")
+        responsable_ventas = cleaned_data.get("responsable_ventas")
+
+        if cliente and contacto and contacto.cliente_id != cliente.id:
+            self.add_error(
+                "contacto",
+                "El contacto seleccionado no pertenece al cliente elegido.",
+            )
+
+        if cliente and direccion_servicio and direccion_servicio.cliente_id != cliente.id:
+            self.add_error(
+                "direccion_servicio",
+                "La dirección seleccionada no pertenece al cliente elegido.",
+            )
+
+        if responsable_ventas:
+            responsable_valido = self.fields[
+                "responsable_ventas"
+            ].queryset.filter(
+                pk=responsable_ventas.pk
+            ).exists()
+
+            if not responsable_valido:
+                self.add_error(
+                    "responsable_ventas",
+                    "El responsable seleccionado no pertenece al área de Ventas o no tiene perfil comercial válido.",
+                )
+
+        return cleaned_data
 
 
 class ProductoCotizableForm(forms.ModelForm):
