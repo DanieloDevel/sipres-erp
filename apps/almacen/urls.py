@@ -36,6 +36,11 @@ urlpatterns = [
         name="validar_requisicion_detalle",
     ),
     path(
+        "requisiciones/<int:pk>/recalcular-validacion/",
+        views.recalcular_validacion_requisicion,
+        name="recalcular_validacion_requisicion",
+    ),
+    path(
         "requisiciones/<int:pk>/finalizar-validacion/",
         views.finalizar_validacion_requisicion,
         name="finalizar_validacion_requisicion",

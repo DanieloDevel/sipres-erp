@@ -17,6 +17,26 @@
         </div>
 
         <div class="validar-requisicion-header-actions">
+            {% if not requisicion.resultado_almacen_enviado %}
+            <form method="post"
+                action="{% url 'almacen:recalcular_validacion_requisicion' requisicion.pk %}?embed=1"
+                class="d-inline"
+                onsubmit="return confirm('¿Recalcular la validación automática? Se respetarán las partidas editadas manualmente.');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-primary">
+                    <i class="bi bi-arrow-clockwise"></i>
+                    Recalcular validación
+                </button>
+            </form>
+            {% else %}
+            <button type="button"
+                    class="btn btn-outline-secondary"
+                    disabled
+                    title="La requisición ya fue enviada a Ventas">
+                <i class="bi bi-lock"></i>
+                Validación enviada
+            </button>
+            {% endif %}
             <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
                class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i>

@@ -1066,6 +1066,44 @@ def validar_requisicion_detalle(request, pk, validacion_pk):
 
 @login_required
 @permiso_modulo_required("ALMACEN", "editar")
+def recalcular_validacion_requisicion(request, pk):
+    requisicion = get_object_or_404(
+        RequisicionMaterialVenta.objects.select_related(
+            "cotizacion",
+            "cliente",
+            "expediente",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    if request.method != "POST":
+        return redirect(
+            f"{reverse('almacen:validar_requisicion', args=[requisicion.pk])}?embed=1"
+        )
+
+    if requisicion.resultado_almacen_enviado:
+        messages.warning(
+            request,
+            "Esta requisición ya fue enviada a Ventas. Para evitar inconsistencias, no se puede recalcular automáticamente después del envío.",
+        )
+        return redirect(
+            f"{reverse('almacen:validar_requisicion', args=[requisicion.pk])}?embed=1"
+        )
+
+    prevalidar_requisicion_automaticamente(requisicion)
+
+    messages.success(
+        request,
+        "Validación automática recalculada correctamente. Se respetaron las partidas editadas manualmente.",
+    )
+
+    return redirect(
+        f"{reverse('almacen:validar_requisicion', args=[requisicion.pk])}?embed=1"
+    )
+
+@login_required
+@permiso_modulo_required("ALMACEN", "editar")
 def finalizar_validacion_requisicion(request, pk):
     requisicion = get_object_or_404(
         RequisicionMaterialVenta,

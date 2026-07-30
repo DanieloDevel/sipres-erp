@@ -468,3 +468,26 @@
         flex-direction: column;
     }
 }
+
+.validar-requisicion-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.validar-requisicion-actions .btn,
+.validar-requisicion-actions form .btn {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 12px;
+    font-size: 0.86rem;
+    font-weight: 800;
+}
+
+.validar-requisicion-actions form {
+    margin: 0;
+}
