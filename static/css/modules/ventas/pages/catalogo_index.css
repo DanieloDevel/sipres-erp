@@ -1,0 +1,72 @@
+/* =========================
+   VENTAS - CATÁLOGO INDEX
+========================= */
+
+.ventas-catalogo-table thead th {
+    white-space: nowrap;
+}
+
+.ventas-catalogo-table tbody td {
+    vertical-align: middle;
+}
+
+.ventas-catalogo-almacen-vinculo {
+    min-width: 235px;
+    max-width: 320px;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+}
+
+.ventas-catalogo-almacen-vinculo.is-linked {
+    background: #ecfeff;
+    border-style: solid;
+    border-color: #67e8f9;
+}
+
+.ventas-catalogo-almacen-badge {
+    width: fit-content;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 4px;
+    padding: 4px 8px;
+    color: #0f766e;
+    background: #ccfbf1;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 950;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.ventas-catalogo-almacen-badge.is-empty {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.ventas-catalogo-almacen-vinculo strong {
+    display: block;
+    color: #0f172a;
+    font-size: 0.78rem;
+    font-weight: 950;
+    line-height: 1.25;
+}
+
+.ventas-catalogo-almacen-vinculo p {
+    margin: 3px 0 0;
+    color: #64748b;
+    font-size: 0.72rem;
+    line-height: 1.3;
+}
+
+.ventas-catalogo-table .ventas-product-cell {
+    min-width: 260px;
+}
+
+@media (max-width: 1200px) {
+    .ventas-catalogo-almacen-vinculo {
+        min-width: 220px;
+    }
+}

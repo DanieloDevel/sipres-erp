@@ -659,17 +659,23 @@ def buscar_productos_almacen_ajax(request):
 
     return JsonResponse({"results": resultados})
 
+
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
 def catalogo_index(request):
     q = request.GET.get("q", "").strip()
     tipo = request.GET.get("tipo", "").strip()
     estado = request.GET.get("estado", "").strip()
+    relacion_almacen = request.GET.get("relacion_almacen", "").strip()
 
     productos = (
         ProductoCotizable.objects.select_related(
             "clave_sat",
             "unidad_sat",
+            "producto_almacen_relacionado",
+            "producto_almacen_relacionado__categoria",
+            "producto_almacen_relacionado__unidad",
+            "producto_almacen_relacionado__ubicacion_predeterminada",
         )
         .all()
         .order_by("nombre")
@@ -686,6 +692,15 @@ def catalogo_index(request):
             | Q(clave_sat__descripcion__icontains=q)
             | Q(unidad_sat__clave__icontains=q)
             | Q(unidad_sat__descripcion__icontains=q)
+            | Q(producto_almacen_relacionado__codigo__icontains=q)
+            | Q(producto_almacen_relacionado__sku__icontains=q)
+            | Q(producto_almacen_relacionado__codigo_barras__icontains=q)
+            | Q(producto_almacen_relacionado__nombre__icontains=q)
+            | Q(producto_almacen_relacionado__marca__icontains=q)
+            | Q(producto_almacen_relacionado__modelo__icontains=q)
+            | Q(producto_almacen_relacionado__numero_parte__icontains=q)
+            | Q(producto_almacen_relacionado__ubicacion_predeterminada__nombre__icontains=q)
+            | Q(producto_almacen_relacionado__ubicacion_predeterminada__codigo__icontains=q)
         )
 
     if tipo:
@@ -693,21 +708,33 @@ def catalogo_index(request):
 
     if estado == "activos":
         productos = productos.filter(activo=True)
+
     elif estado == "inactivos":
         productos = productos.filter(activo=False)
+
     elif estado == "precio_pendiente":
         productos = productos.filter(requiere_actualizacion_precio=True)
+
+    if relacion_almacen == "relacionados":
+        productos = productos.filter(
+            producto_almacen_relacionado__isnull=False
+        )
+
+    elif relacion_almacen == "sin_relacion":
+        productos = productos.filter(
+            producto_almacen_relacionado__isnull=True
+        )
 
     context = {
         "productos": productos,
         "q": q,
         "tipo": tipo,
         "estado": estado,
+        "relacion_almacen": relacion_almacen,
         "tipos_producto": ProductoCotizable.TipoConcepto.choices,
     }
 
     return render(request, "ventas/catalogo/index.html", context)
-
 
 @login_required
 @permiso_modulo_required("VENTAS", "crear")

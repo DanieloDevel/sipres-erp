@@ -6,6 +6,7 @@
 {% block content %}
 
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/catalogo_index.css' %}?v=1">
 
 <div class="rh-page ventas-page">
 
@@ -38,17 +39,19 @@
     <div class="rh-card">
 
         <form method="get" class="rh-filters-form js-ventas-catalogo-filtros">
+            <input type="hidden" name="embed" value="1">
+
             <div class="row g-2 align-items-end">
-                <div class="col-12 col-lg-5">
+                <div class="col-12 col-lg-4">
                     <label class="form-label">Buscar</label>
                     <input type="search"
-                           name="q"
-                           value="{{ q }}"
-                           class="form-control js-ventas-catalogo-auto-submit"
-                           placeholder="Nombre, descripción, marca, modelo o clave SAT">
+                        name="q"
+                        value="{{ q }}"
+                        class="form-control js-ventas-catalogo-auto-submit"
+                        placeholder="Nombre, marca, modelo, clave SAT o producto de almacén">
                 </div>
 
-                <div class="col-12 col-lg-3">
+                <div class="col-12 col-lg-2">
                     <label class="form-label">Tipo</label>
                     <select name="tipo" class="form-select js-ventas-catalogo-auto-submit">
                         <option value="">Todos</option>
@@ -71,6 +74,19 @@
                 </div>
 
                 <div class="col-12 col-lg-2">
+                    <label class="form-label">Almacén</label>
+                    <select name="relacion_almacen" class="form-select js-ventas-catalogo-auto-submit">
+                        <option value="">Todos</option>
+                        <option value="relacionados" {% if relacion_almacen == "relacionados" %}selected{% endif %}>
+                            Relacionados
+                        </option>
+                        <option value="sin_relacion" {% if relacion_almacen == "sin_relacion" %}selected{% endif %}>
+                            Sin relación
+                        </option>
+                    </select>
+                </div>
+
+                <div class="col-12 col-lg-2">
                     <a href="{% url 'ventas:catalogo' %}?embed=1" class="btn btn-outline-secondary w-100">
                         <i class="bi bi-x-circle"></i>
                         Limpiar
@@ -80,7 +96,7 @@
         </form>
 
         <div class="table-responsive mt-3">
-            <table class="table rh-table align-middle">
+            <table class="table rh-table ventas-catalogo-table align-middle">
                 <thead>
                     <tr>
                         <th>Producto / servicio</th>
@@ -88,6 +104,7 @@
                         <th>Unidad</th>
                         <th>Clave SAT</th>
                         <th>Unidad SAT</th>
+                        <th>ALmacen</th>
                         <th>Costo</th>
                         <th>Precio</th>
                         <th>Estado</th>
@@ -161,6 +178,46 @@
                             {% endif %}
                         </td>
 
+                        <td>
+                            {% if producto.producto_almacen_relacionado %}
+                                <div class="ventas-catalogo-almacen-vinculo is-linked">
+                                    <span class="ventas-catalogo-almacen-badge">
+                                        <i class="bi bi-link-45deg"></i>
+                                        Relacionado
+                                    </span>
+
+                                    <strong>
+                                        {{ producto.producto_almacen_relacionado.codigo }}
+                                        -
+                                        {{ producto.producto_almacen_relacionado.nombre }}
+                                    </strong>
+
+                                    <p>
+                                        Stock:
+                                        {{ producto.producto_almacen_relacionado.stock_disponible }}
+
+                                        {% if producto.producto_almacen_relacionado.ubicacion_predeterminada %}
+                                            · Ubicación:
+                                            {{ producto.producto_almacen_relacionado.ubicacion_predeterminada.nombre }}
+                                        {% endif %}
+                                    </p>
+                                </div>
+                            {% else %}
+                                <div class="ventas-catalogo-almacen-vinculo">
+                                    <span class="ventas-catalogo-almacen-badge is-empty">
+                                        <i class="bi bi-exclamation-circle"></i>
+                                        Sin relación
+                                    </span>
+
+                                    <strong>Sin producto real asignado</strong>
+
+                                    <p>
+                                        Usará búsqueda automática por nombre al validar requisición.
+                                    </p>
+                                </div>
+                            {% endif %}
+                        </td>
+
                         <td>${{ producto.costo_vigente|floatformat:2 }}</td>
                         <td><strong>${{ producto.precio_unitario_vigente|floatformat:2 }}</strong></td>
 
@@ -196,7 +253,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="9">
+                        <td colspan="10">
                             <div class="rh-empty">
                                 <i class="bi bi-box-seam"></i>
                                 <h4>No hay productos o servicios registrados</h4>
