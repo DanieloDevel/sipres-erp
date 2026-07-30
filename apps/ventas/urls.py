@@ -208,4 +208,19 @@ urlpatterns = [
         views.buscar_productos_almacen_ajax,
         name="buscar_productos_almacen_ajax",
     ),
+    path(
+        "site-surveys/",
+        views.site_surveys_index,
+        name="site_surveys_index",
+    ),
+    path(
+        "site-surveys/<int:pk>/",
+        views.site_survey_detail,
+        name="site_survey_detail",
+    ),
+    path(
+        "site-surveys/<int:pk>/marcar-revisado/",
+        views.site_survey_marcar_revisado,
+        name="site_survey_marcar_revisado",
+    ),
 ]

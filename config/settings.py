@@ -24,6 +24,11 @@ load_dotenv(BASE_DIR / '.env')
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv('SECRET_KEY', 'clave-local-temporal-sipres')
 
+SITE_SURVEY_API_KEY = os.environ.get(
+    "SITE_SURVEY_API_KEY",
+    "CAMBIAR_TOKEN_SITE_SURVEY_LOCAL",
+)
+
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
@@ -38,6 +43,7 @@ ALLOWED_HOSTS = [
     '10.156.21.81',
     '192.168.0.194',
     '10.150.207.81',
+    '10.66.123.81',
 ]
 
 X_FRAME_OPTIONS = 'SAMEORIGIN'

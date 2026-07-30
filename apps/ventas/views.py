@@ -72,6 +72,11 @@ from django.http import JsonResponse
 from django.db.models import Q
 from apps.almacen.models import ProductoAlmacen
 
+from .models import SiteSurveyEntrada
+
+from django.utils import timezone
+
+
 def cotizacion_detalle_es_material(detalle):
     return detalle.tipo in [
         CotizacionDetalle.TipoConcepto.MATERIAL,
@@ -593,6 +598,7 @@ def expediente_update(request, pk):
 
     return render(request, "ventas/expedientes/form.html", context)
 
+
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
 def buscar_productos_almacen_ajax(request):
@@ -605,9 +611,7 @@ def buscar_productos_almacen_ajax(request):
         "categoria",
         "unidad",
         "ubicacion_predeterminada",
-    ).filter(
-        activo=True
-    )
+    ).filter(activo=True)
 
     terminos = q.split()
 
@@ -699,8 +703,12 @@ def catalogo_index(request):
             | Q(producto_almacen_relacionado__marca__icontains=q)
             | Q(producto_almacen_relacionado__modelo__icontains=q)
             | Q(producto_almacen_relacionado__numero_parte__icontains=q)
-            | Q(producto_almacen_relacionado__ubicacion_predeterminada__nombre__icontains=q)
-            | Q(producto_almacen_relacionado__ubicacion_predeterminada__codigo__icontains=q)
+            | Q(
+                producto_almacen_relacionado__ubicacion_predeterminada__nombre__icontains=q
+            )
+            | Q(
+                producto_almacen_relacionado__ubicacion_predeterminada__codigo__icontains=q
+            )
         )
 
     if tipo:
@@ -716,14 +724,10 @@ def catalogo_index(request):
         productos = productos.filter(requiere_actualizacion_precio=True)
 
     if relacion_almacen == "relacionados":
-        productos = productos.filter(
-            producto_almacen_relacionado__isnull=False
-        )
+        productos = productos.filter(producto_almacen_relacionado__isnull=False)
 
     elif relacion_almacen == "sin_relacion":
-        productos = productos.filter(
-            producto_almacen_relacionado__isnull=True
-        )
+        productos = productos.filter(producto_almacen_relacionado__isnull=True)
 
     context = {
         "productos": productos,
@@ -735,6 +739,7 @@ def catalogo_index(request):
     }
 
     return render(request, "ventas/catalogo/index.html", context)
+
 
 @login_required
 @permiso_modulo_required("VENTAS", "crear")
@@ -3061,14 +3066,14 @@ def requisicion_material_resultado_almacen(request, pk):
             == ValidacionRequisicionAlmacen.EstadoValidacion.NO_REGISTRADO
         ):
             resumen["no_registradas"] += 1
-    origen = request.GET.get('origen', '').strip()
+    origen = request.GET.get("origen", "").strip()
 
     context = {
         "requisicion": requisicion,
         "validaciones": validaciones,
         "resumen": resumen,
         "decisiones_ventas": ValidacionRequisicionAlmacen.DecisionVentas.choices,
-        'origen': origen,
+        "origen": origen,
     }
 
     return render(request, "ventas/requisiciones/resultado_almacen.html", context)
@@ -3144,44 +3149,50 @@ def requisicion_material_decidir_validacion(request, pk, validacion_pk):
         f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
     )
 
+
 @login_required
-@permiso_modulo_required('VENTAS', 'ver')
+@permiso_modulo_required("VENTAS", "ver")
 def resultados_almacen_index(request):
-    q = request.GET.get('q', '').strip()
-    seguimiento = request.GET.get('seguimiento', '').strip()
-    incidencia = request.GET.get('incidencia', '').strip()
+    q = request.GET.get("q", "").strip()
+    seguimiento = request.GET.get("seguimiento", "").strip()
+    incidencia = request.GET.get("incidencia", "").strip()
 
     validaciones_prefetch = Prefetch(
-        'validaciones_almacen',
+        "validaciones_almacen",
         queryset=ValidacionRequisicionAlmacen.objects.select_related(
-            'detalle_requisicion',
-            'producto_exacto',
-            'producto_alternativo',
-        ).filter(
+            "detalle_requisicion",
+            "producto_exacto",
+            "producto_alternativo",
+        )
+        .filter(
             detalle_requisicion__activo=True,
-        ).order_by(
-            'detalle_requisicion__partida',
-            'detalle_requisicion__id',
+        )
+        .order_by(
+            "detalle_requisicion__partida",
+            "detalle_requisicion__id",
         ),
-        to_attr='validaciones_resultado'
+        to_attr="validaciones_resultado",
     )
 
-    requisiciones = RequisicionMaterialVenta.objects.select_related(
-        'cotizacion',
-        'cliente',
-        'expediente',
-        'generada_por',
-        'resultado_almacen_enviado_por',
-        'resultado_ventas_revisado_por',
-    ).prefetch_related(
-        validaciones_prefetch
-    ).filter(
-        activo=True,
-        resultado_almacen_enviado=True,
-    ).order_by(
-        'ventas_reviso_resultado_almacen',
-        '-fecha_resultado_almacen_enviado',
-        '-fecha_envio_almacen',
+    requisiciones = (
+        RequisicionMaterialVenta.objects.select_related(
+            "cotizacion",
+            "cliente",
+            "expediente",
+            "generada_por",
+            "resultado_almacen_enviado_por",
+            "resultado_ventas_revisado_por",
+        )
+        .prefetch_related(validaciones_prefetch)
+        .filter(
+            activo=True,
+            resultado_almacen_enviado=True,
+        )
+        .order_by(
+            "ventas_reviso_resultado_almacen",
+            "-fecha_resultado_almacen_enviado",
+            "-fecha_envio_almacen",
+        )
     )
 
     if q:
@@ -3193,22 +3204,18 @@ def resultados_almacen_index(request):
             | Q(expediente__folio__icontains=q)
         )
 
-    if seguimiento == 'pendiente':
-        requisiciones = requisiciones.filter(
-            ventas_reviso_resultado_almacen=False
-        )
+    if seguimiento == "pendiente":
+        requisiciones = requisiciones.filter(ventas_reviso_resultado_almacen=False)
 
-    elif seguimiento == 'revisado':
-        requisiciones = requisiciones.filter(
-            ventas_reviso_resultado_almacen=True
-        )
+    elif seguimiento == "revisado":
+        requisiciones = requisiciones.filter(ventas_reviso_resultado_almacen=True)
 
-    if incidencia == 'completo':
+    if incidencia == "completo":
         requisiciones = requisiciones.filter(
             estado=RequisicionMaterialVenta.EstadoRequisicion.COMPLETA
         )
 
-    elif incidencia == 'faltantes':
+    elif incidencia == "faltantes":
         requisiciones = requisiciones.filter(
             estado__in=[
                 RequisicionMaterialVenta.EstadoRequisicion.CON_FALTANTES,
@@ -3216,7 +3223,7 @@ def resultados_almacen_index(request):
             ]
         )
 
-    elif incidencia == 'alternativas':
+    elif incidencia == "alternativas":
         requisiciones = requisiciones.filter(
             estado=RequisicionMaterialVenta.EstadoRequisicion.CON_ALTERNATIVAS_PENDIENTES
         )
@@ -3224,7 +3231,7 @@ def resultados_almacen_index(request):
     requisiciones_lista = []
 
     for requisicion in requisiciones:
-        validaciones = getattr(requisicion, 'validaciones_resultado', [])
+        validaciones = getattr(requisicion, "validaciones_resultado", [])
 
         total_partidas = len(validaciones)
         completas = 0
@@ -3235,21 +3242,36 @@ def resultados_almacen_index(request):
         decisiones_pendientes = 0
 
         for validacion in validaciones:
-            if validacion.estado == ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_EXACTO:
+            if (
+                validacion.estado
+                == ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_EXACTO
+            ):
                 completas += 1
 
             if validacion.cantidad_a_comprar > 0:
                 faltantes += 1
                 compras += 1
 
-            if validacion.estado == ValidacionRequisicionAlmacen.EstadoValidacion.ALTERNATIVA_PROPUESTA:
+            if (
+                validacion.estado
+                == ValidacionRequisicionAlmacen.EstadoValidacion.ALTERNATIVA_PROPUESTA
+            ):
                 alternativas += 1
 
-            if validacion.estado == ValidacionRequisicionAlmacen.EstadoValidacion.NO_REGISTRADO:
+            if (
+                validacion.estado
+                == ValidacionRequisicionAlmacen.EstadoValidacion.NO_REGISTRADO
+            ):
                 no_registradas += 1
 
-            if validacion.decision_ventas == ValidacionRequisicionAlmacen.DecisionVentas.PENDIENTE:
-                if validacion.estado != ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_EXACTO:
+            if (
+                validacion.decision_ventas
+                == ValidacionRequisicionAlmacen.DecisionVentas.PENDIENTE
+            ):
+                if (
+                    validacion.estado
+                    != ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_EXACTO
+                ):
                     decisiones_pendientes += 1
 
         requisicion.total_partidas = total_partidas
@@ -3263,14 +3285,205 @@ def resultados_almacen_index(request):
         requisiciones_lista.append(requisicion)
 
     context = {
-        'requisiciones': requisiciones_lista,
-        'q': q,
-        'seguimiento': seguimiento,
-        'incidencia': incidencia,
+        "requisiciones": requisiciones_lista,
+        "q": q,
+        "seguimiento": seguimiento,
+        "incidencia": incidencia,
     }
 
-    return render(
+    return render(request, "ventas/resultados_almacen/index.html", context)
+
+
+def obtener_siguiente_accion_site_survey(site_survey):
+    if site_survey.estado == SiteSurveyEntrada.Estado.DESCARTADO:
+        return {
+            "tipo": "secondary",
+            "icono": "bi-x-circle",
+            "titulo": "Site Survey descartado",
+            "descripcion": "Este levantamiento fue descartado y ya no continúa en el flujo.",
+            "boton_texto": "",
+            "boton_url": "",
+        }
+
+    if not site_survey.fecha_revision:
+        return {
+            "tipo": "warning",
+            "icono": "bi-search",
+            "titulo": "Revisar datos detectados",
+            "descripcion": (
+                "El Site Survey fue recibido. Revisa cliente, dirección, descripción, "
+                "materiales, servicios y propuestas antes de continuar."
+            ),
+            "boton_texto": "Revisar Site Survey",
+            "boton_url": "",
+        }
+
+    if not site_survey.cliente_vinculado_id:
+        return {
+            "tipo": "primary",
+            "icono": "bi-person-plus",
+            "titulo": "Registrar o vincular cliente",
+            "descripcion": (
+                "El Site Survey ya fue revisado, pero todavía no está relacionado "
+                "con un cliente registrado en SiPREs."
+            ),
+            "boton_texto": "Registrar / vincular cliente",
+            "boton_url": "",
+        }
+
+    if not site_survey.expediente_id:
+        return {
+            "tipo": "primary",
+            "icono": "bi-folder-plus",
+            "titulo": "Crear expediente",
+            "descripcion": (
+                "Ya hay cliente vinculado. El siguiente paso es crear el expediente "
+                "del servicio usando la información del Site Survey."
+            ),
+            "boton_texto": "Crear expediente",
+            "boton_url": "",
+        }
+
+    if not site_survey.cotizacion_id:
+        return {
+            "tipo": "info",
+            "icono": "bi-file-earmark-text",
+            "titulo": "Crear cotización sugerida",
+            "descripcion": (
+                "Ya existe expediente. Puedes generar una cotización sugerida con "
+                "materiales y servicios detectados."
+            ),
+            "boton_texto": "Crear cotización",
+            "boton_url": "",
+        }
+
+    return {
+        "tipo": "success",
+        "icono": "bi-check-circle",
+        "titulo": "Flujo iniciado correctamente",
+        "descripcion": (
+            "El Site Survey ya está vinculado con cliente, expediente y cotización."
+        ),
+        "boton_texto": "Ver cotización",
+        "boton_url": "",
+    }
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def site_surveys_index(request):
+    q = request.GET.get("q", "").strip()
+    estado = request.GET.get("estado", "").strip()
+    origen = request.GET.get("origen", "").strip()
+
+    site_surveys = (
+        SiteSurveyEntrada.objects.select_related(
+            "cliente_vinculado",
+            "expediente",
+            "cotizacion",
+            "revisado_por",
+        )
+        .filter(
+            activo=True,
+        )
+        .order_by("-recibido_en")
+    )
+
+    if q:
+        site_surveys = site_surveys.filter(
+            Q(folio_externo__icontains=q)
+            | Q(titulo_proyecto__icontains=q)
+            | Q(cliente_nombre__icontains=q)
+            | Q(cliente_contacto__icontains=q)
+            | Q(cliente_telefono__icontains=q)
+            | Q(cliente_direccion__icontains=q)
+        )
+
+    if estado:
+        site_surveys = site_surveys.filter(estado=estado)
+
+    if origen:
+        site_surveys = site_surveys.filter(origen=origen)
+
+    for site_survey in site_surveys:
+        site_survey.siguiente_accion = obtener_siguiente_accion_site_survey(site_survey)
+
+    context = {
+        "site_surveys": site_surveys,
+        "q": q,
+        "estado": estado,
+        "origen": origen,
+        "estados_site_survey": SiteSurveyEntrada.Estado.choices,
+        "origenes_site_survey": SiteSurveyEntrada.Origen.choices,
+    }
+
+    return render(request, "ventas/site_surveys/index.html", context)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def site_survey_detail(request, pk):
+    site_survey = get_object_or_404(
+        SiteSurveyEntrada.objects.select_related(
+            "cliente_vinculado",
+            "expediente",
+            "cotizacion",
+            "revisado_por",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    siguiente_accion = obtener_siguiente_accion_site_survey(site_survey)
+
+    context = {
+        "site_survey": site_survey,
+        "siguiente_accion": siguiente_accion,
+    }
+
+    return render(request, "ventas/site_surveys/detail.html", context)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+def site_survey_marcar_revisado(request, pk):
+    site_survey = get_object_or_404(
+        SiteSurveyEntrada,
+        pk=pk,
+        activo=True,
+    )
+
+    if request.method != "POST":
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if site_survey.estado == SiteSurveyEntrada.Estado.DESCARTADO:
+        messages.warning(
+            request,
+            "No se puede marcar como revisado un Site Survey descartado.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    site_survey.estado = SiteSurveyEntrada.Estado.DATOS_REVISADOS
+    site_survey.revisado_por = request.user
+    site_survey.fecha_revision = timezone.now()
+    site_survey.save(
+        update_fields=[
+            "estado",
+            "revisado_por",
+            "fecha_revision",
+            "actualizado_en",
+        ]
+    )
+
+    messages.success(
         request,
-        'ventas/resultados_almacen/index.html',
-        context
+        "Site Survey marcado como revisado. Ahora puedes registrar o vincular el cliente.",
+    )
+
+    return redirect(
+        f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
     )

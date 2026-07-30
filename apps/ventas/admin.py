@@ -18,6 +18,7 @@ from .models import (
     ControlAnticipoCotizacion,
     RequisicionMaterialVenta,
     RequisicionMaterialVentaDetalle,
+    SiteSurveyEntrada,
 )
 
 
@@ -858,3 +859,24 @@ class RequisicionMaterialVentaDetalleAdmin(admin.ModelAdmin):
         "descripcion",
         "producto_cotizable__nombre",
     )
+
+@admin.register(SiteSurveyEntrada)
+class SiteSurveyEntradaAdmin(admin.ModelAdmin):
+    list_display = (
+        "folio_externo",
+        "cliente_nombre",
+        "titulo_proyecto",
+        "origen",
+        "estado",
+        "recibido_en",
+    )
+    list_filter = ("origen", "estado", "sistema_origen", "activo")
+    search_fields = (
+        "folio_externo",
+        "titulo_proyecto",
+        "cliente_nombre",
+        "cliente_contacto",
+        "cliente_telefono",
+        "cliente_direccion",
+    )
+    readonly_fields = ("recibido_en", "actualizado_en")

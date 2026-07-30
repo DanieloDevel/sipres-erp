@@ -4,6 +4,7 @@ from django.shortcuts import redirect
 
 from config import settings
 from django.conf.urls.static import static
+from apps.ventas import api_views as ventas_api_views
 
 
 def inicio(request):
@@ -21,6 +22,11 @@ urlpatterns = [
     path("reglamento/", include("apps.reglamento.urls")),
     path("ventas/", include("apps.ventas.urls")),
     path("almacen/", include("apps.almacen.urls")),
+    path(
+        "api/site-surveys/recibir/",
+        ventas_api_views.recibir_site_survey_api,
+        name="api_recibir_site_survey",
+    ),
     # Se conserva por si después quieres entrar manualmente al dashboard,
     # pero ya no será la pantalla inicial.
     path("dashboard/", include("apps.dashboard.urls")),

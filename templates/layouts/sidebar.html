@@ -189,6 +189,16 @@
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard Ventas</span>
                 </a>
+                <a href="{% url 'ventas:site_surveys_index' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-site-surveys"
+                data-tab-title="Site Surveys"
+                data-tab-icon="bi-clipboard-data"
+                data-tab-url="{% url 'ventas:site_surveys_index' %}?embed=1">
+                    <i class="bi bi-clipboard-data"></i>
+                    <span>Site Surveys</span>
+                </a>
                 <a href="{% url 'ventas:clientes' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"

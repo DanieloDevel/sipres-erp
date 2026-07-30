@@ -1,0 +1,175 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}Site Surveys recibidos{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/site_surveys.css' %}?v=1">
+
+<div class="rh-page ventas-page site-surveys-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-clipboard-data"></i>
+                Ventas
+            </span>
+            <h1>Site Surveys recibidos</h1>
+            <p>
+                Levantamientos recibidos por API, Word, PDF o captura manual para iniciar el flujo comercial.
+            </p>
+        </div>
+    </div>
+
+    <div class="rh-card">
+        <form method="get" class="rh-filters-form">
+            <input type="hidden" name="embed" value="1">
+
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-lg-5">
+                    <label class="form-label">Buscar</label>
+                    <input type="search"
+                           name="q"
+                           value="{{ q }}"
+                           class="form-control"
+                           placeholder="Folio, cliente, contacto, teléfono o dirección">
+                </div>
+
+                <div class="col-12 col-lg-3">
+                    <label class="form-label">Estado</label>
+                    <select name="estado" class="form-select">
+                        <option value="">Todos</option>
+                        {% for value, label in estados_site_survey %}
+                            <option value="{{ value }}" {% if estado == value %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-12 col-lg-2">
+                    <label class="form-label">Origen</label>
+                    <select name="origen" class="form-select">
+                        <option value="">Todos</option>
+                        {% for value, label in origenes_site_survey %}
+                            <option value="{{ value }}" {% if origen == value %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-12 col-lg-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search"></i>
+                        Filtrar
+                    </button>
+                    <a href="{% url 'ventas:site_surveys_index' %}?embed=1"
+                       class="btn btn-outline-secondary">
+                        <i class="bi bi-x-circle"></i>
+                    </a>
+                </div>
+            </div>
+        </form>
+
+        <div class="table-responsive mt-3">
+            <table class="table rh-table site-surveys-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Folio externo</th>
+                        <th>Cliente / Proyecto</th>
+                        <th>Fecha</th>
+                        <th>Origen</th>
+                        <th>Estado</th>
+                        <th>¿Qué sigue?</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for site_survey in site_surveys %}
+                    <tr>
+                        <td>
+                            <strong>{{ site_survey.folio_externo }}</strong>
+                            <div class="small text-muted">
+                                {{ site_survey.sistema_origen }}
+                            </div>
+                        </td>
+
+                        <td>
+                            <strong>{{ site_survey.cliente_nombre }}</strong>
+                            <div class="small text-muted">
+                                {{ site_survey.titulo_proyecto|truncatechars:95 }}
+                            </div>
+                            <div class="small text-muted">
+                                {{ site_survey.cliente_direccion|truncatechars:95 }}
+                            </div>
+                        </td>
+
+                        <td>
+                            {% if site_survey.fecha %}
+                                {{ site_survey.fecha|date:"d/m/Y" }}
+                            {% else %}
+                                <span class="text-muted">Sin fecha</span>
+                            {% endif %}
+                            <div class="small text-muted">
+                                Recibido: {{ site_survey.recibido_en|date:"d/m/Y H:i" }}
+                            </div>
+                        </td>
+
+                        <td>
+                            <span class="badge bg-light text-dark">
+                                {{ site_survey.get_origen_display }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="badge bg-info text-dark">
+                                {{ site_survey.get_estado_display }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <div class="site-next-action is-{{ site_survey.siguiente_accion.tipo }}">
+                                <span>
+                                    <i class="bi {{ site_survey.siguiente_accion.icono }}"></i>
+                                    {{ site_survey.siguiente_accion.titulo }}
+                                </span>
+                                <p>{{ site_survey.siguiente_accion.descripcion }}</p>
+                            </div>
+                        </td>
+
+                        <td class="text-end">
+                            <a href="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1"
+                               class="btn btn-sm btn-outline-primary"
+                               data-open-tab="true"
+                               data-tab-id="site-survey-{{ site_survey.pk }}"
+                               data-tab-title="Site Survey {{ site_survey.folio_externo }}"
+                               data-tab-icon="bi-clipboard-data"
+                               data-tab-url="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1">
+                                Ver
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7">
+                            <div class="rh-empty">
+                                <i class="bi bi-clipboard-data"></i>
+                                <h4>No hay Site Surveys recibidos</h4>
+                                <p>Cuando el sistema externo envíe datos por API, aparecerán aquí.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

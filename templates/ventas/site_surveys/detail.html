@@ -1,0 +1,218 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}Site Survey {{ site_survey.folio_externo }}{% endblock %}
+
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/site_surveys.css' %}?v=1">
+
+<div class="rh-page ventas-page site-surveys-page">
+
+    <div class="rh-header">
+        <div>
+            <span class="rh-eyebrow">
+                <i class="bi bi-clipboard-data"></i>
+                Site Survey
+            </span>
+            <h1>{{ site_survey.folio_externo }}</h1>
+            <p>{{ site_survey.titulo_proyecto }}</p>
+        </div>
+
+        <div class="rh-header-actions">
+            <a href="{% url 'ventas:site_surveys_index' %}?embed=1"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="site-next-action-detail is-{{ siguiente_accion.tipo }}">
+        <div>
+            <span>
+                <i class="bi {{ siguiente_accion.icono }}"></i>
+                ¿Qué sigue?
+            </span>
+            <h2>{{ siguiente_accion.titulo }}</h2>
+            <p>{{ siguiente_accion.descripcion }}</p>
+        </div>
+
+        <div class="site-next-action-buttons">
+            {% if not site_survey.fecha_revision and site_survey.estado != "DESCARTADO" %}
+                <form method="post"
+                      action="{% url 'ventas:site_survey_marcar_revisado' site_survey.pk %}?embed=1"
+                      onsubmit="return confirm('¿Confirmas que ya revisaste los datos detectados del Site Survey?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle"></i>
+                        Marcar como revisado
+                    </button>
+                </form>
+            {% elif site_survey.fecha_revision %}
+                <div class="site-reviewed-chip">
+                    <i class="bi bi-check-circle"></i>
+                    Revisado
+                    <span>
+                        {{ site_survey.fecha_revision|date:"d/m/Y H:i" }}
+                    </span>
+                </div>
+            {% endif %}
+        </div>
+    </div>  
+
+    <div class="row g-3">
+        <div class="col-12 col-xl-6">
+            <div class="rh-card">
+                <div class="rh-section-header">
+                    <div>
+                        <h2>Datos del cliente</h2>
+                        <p>Información recibida desde el Site Survey.</p>
+                    </div>
+                </div>
+
+                <dl class="site-data-list">
+                    <dt>Cliente</dt>
+                    <dd>{{ site_survey.cliente_nombre }}</dd>
+
+                    <dt>Dirección</dt>
+                    <dd>{{ site_survey.cliente_direccion }}</dd>
+
+                    <dt>Teléfono</dt>
+                    <dd>{{ site_survey.cliente_telefono|default:"Sin teléfono" }}</dd>
+
+                    <dt>Contacto</dt>
+                    <dd>{{ site_survey.cliente_contacto|default:"Sin contacto" }}</dd>
+
+                    <dt>Ciudad</dt>
+                    <dd>{{ site_survey.ciudad|default:"Sin ciudad" }}</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-6">
+            <div class="rh-card">
+                <div class="rh-section-header">
+                    <div>
+                        <h2>Control del levantamiento</h2>
+                        <p>Fecha, horario, personal y ubicación.</p>
+                    </div>
+                </div>
+
+                <dl class="site-data-list">
+                    <dt>Fecha</dt>
+                    <dd>{{ site_survey.fecha|date:"d/m/Y"|default:"Sin fecha" }}</dd>
+
+                    <dt>Horario</dt>
+                    <dd>
+                        {{ site_survey.hora_inicio|time:"H:i"|default:"--:--" }}
+                        -
+                        {{ site_survey.hora_fin|time:"H:i"|default:"--:--" }}
+                    </dd>
+
+                    <dt>Proyectista</dt>
+                    <dd>{{ site_survey.proyectista|default:"Sin dato" }}</dd>
+
+                    <dt>Técnico</dt>
+                    <dd>{{ site_survey.tecnico_nombre|default:"Sin dato" }}</dd>
+
+                    <dt>Cotizador</dt>
+                    <dd>{{ site_survey.cotizador_nombre|default:"Sin dato" }}</dd>
+
+                    <dt>GPS</dt>
+                    <dd>
+                        {% if site_survey.lat and site_survey.lng %}
+                            {{ site_survey.lat }}, {{ site_survey.lng }}
+                        {% else %}
+                            Sin coordenadas
+                        {% endif %}
+                    </dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="rh-card">
+                <div class="rh-section-header">
+                    <div>
+                        <h2>Descripción técnica</h2>
+                        <p>Alcance y observaciones del levantamiento.</p>
+                    </div>
+                </div>
+
+                {% if site_survey.lluvia_ideas %}
+                    <h5 class="site-subtitle">Lluvia de ideas / observaciones</h5>
+                    <div class="site-text-box">{{ site_survey.lluvia_ideas|linebreaks }}</div>
+                {% endif %}
+
+                {% if site_survey.descripcion %}
+                    <h5 class="site-subtitle">Descripción</h5>
+                    <div class="site-text-box">{{ site_survey.descripcion|linebreaks }}</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-6">
+            <div class="rh-card">
+                <div class="rh-section-header">
+                    <div>
+                        <h2>Materiales sugeridos</h2>
+                        <p>Texto recibido para proponer productos de cotización.</p>
+                    </div>
+                </div>
+
+                <div class="site-text-box">
+                    {{ site_survey.materiales_sugeridos|default:"Sin materiales sugeridos."|linebreaks }}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-6">
+            <div class="rh-card">
+                <div class="rh-section-header">
+                    <div>
+                        <h2>Servicios propuestos</h2>
+                        <p>Texto recibido para proponer partidas de servicio.</p>
+                    </div>
+                </div>
+
+                <div class="site-text-box">
+                    {{ site_survey.servicios_propuestos|default:"Sin servicios propuestos."|linebreaks }}
+                </div>
+            </div>
+        </div>
+
+        {% if site_survey.propuestas_json %}
+        <div class="col-12">
+            <div class="rh-card">
+                <div class="rh-section-header">
+                    <div>
+                        <h2>Propuestas detectadas</h2>
+                        <p>Opciones o propuestas recibidas desde el Site Survey.</p>
+                    </div>
+                </div>
+
+                <div class="site-propuestas-grid">
+                    {% for propuesta in site_survey.propuestas_json %}
+                        <div class="site-propuesta-card">
+                            <strong>{{ propuesta.nombre|default:"Propuesta sin nombre" }}</strong>
+
+                            <p>
+                                Materiales:
+                                {{ propuesta.materiales|length }}
+                                · Servicios:
+                                {{ propuesta.servicios|length }}
+                            </p>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+
+</div>
+
+{% endblock %}

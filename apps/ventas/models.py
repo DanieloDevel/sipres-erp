@@ -1533,3 +1533,161 @@ class RequisicionMaterialVentaDetalle(models.Model):
 
     def __str__(self):
         return f'{self.descripcion} - {self.cantidad_requerida} {self.unidad or ""}'
+
+
+class SiteSurveyEntrada(models.Model):
+
+    class Origen(models.TextChoices):
+        API = "API", "API"
+        WORD = "WORD", "Word"
+        PDF = "PDF", "PDF"
+        MANUAL = "MANUAL", "Manual"
+
+    class Estado(models.TextChoices):
+        RECIBIDO = "RECIBIDO", "Recibido"
+        REQUIERE_REVISION = "REQUIERE_REVISION", "Requiere revisión"
+        DATOS_REVISADOS = "DATOS_REVISADOS", "Datos revisados"
+        CLIENTE_VINCULADO = "CLIENTE_VINCULADO", "Cliente vinculado"
+        EXPEDIENTE_CREADO = "EXPEDIENTE_CREADO", "Expediente creado"
+        COTIZACION_GENERADA = "COTIZACION_GENERADA", "Cotización generada"
+        DESCARTADO = "DESCARTADO", "Descartado"
+
+    origen = models.CharField(
+        max_length=20,
+        choices=Origen.choices,
+        default=Origen.API,
+    )
+
+    sistema_origen = models.CharField(
+        max_length=120,
+        default="site_survey_externo",
+    )
+
+    folio_externo = models.CharField(max_length=80)
+
+    titulo_proyecto = models.CharField(max_length=255)
+
+    cliente_nombre = models.CharField(max_length=180)
+    cliente_direccion = models.TextField()
+    cliente_telefono = models.CharField(max_length=50, blank=True, null=True)
+    cliente_contacto = models.CharField(max_length=180, blank=True, null=True)
+    ciudad = models.CharField(max_length=120, blank=True, null=True)
+
+    fecha = models.DateField(blank=True, null=True)
+    hora_inicio = models.TimeField(blank=True, null=True)
+    hora_fin = models.TimeField(blank=True, null=True)
+
+    lat = models.DecimalField(
+        max_digits=11,
+        decimal_places=8,
+        blank=True,
+        null=True,
+    )
+
+    lng = models.DecimalField(
+        max_digits=11,
+        decimal_places=8,
+        blank=True,
+        null=True,
+    )
+
+    proyectista = models.CharField(max_length=180, blank=True, null=True)
+    tecnico_nombre = models.CharField(max_length=180, blank=True, null=True)
+    cotizador_nombre = models.CharField(max_length=180, blank=True, null=True)
+
+    lluvia_ideas = models.TextField(blank=True, null=True)
+    descripcion = models.TextField(blank=True, null=True)
+
+    materiales_sugeridos = models.TextField(blank=True, null=True)
+    servicios_propuestos = models.TextField(blank=True, null=True)
+
+    elaboro_proyectista = models.CharField(max_length=180, blank=True, null=True)
+    elaboro_nombre = models.CharField(max_length=180, blank=True, null=True)
+
+    fotos_json = models.JSONField(default=list, blank=True)
+    propuestas_json = models.JSONField(default=list, blank=True)
+    datos_originales_json = models.JSONField(default=dict, blank=True)
+
+    archivo_original = models.FileField(
+        upload_to="ventas/site_surveys/originales/",
+        blank=True,
+        null=True,
+    )
+
+    cliente_vinculado = models.ForeignKey(
+        "Cliente",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="site_surveys_entrada",
+    )
+
+    expediente = models.ForeignKey(
+        "ExpedienteServicio",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="site_surveys_entrada",
+    )
+
+    cotizacion = models.ForeignKey(
+        "Cotizacion",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="site_surveys_entrada",
+    )
+
+    estado = models.CharField(
+        max_length=30,
+        choices=Estado.choices,
+        default=Estado.RECIBIDO,
+    )
+
+    recibido_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    revisado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="site_surveys_revisados",
+    )
+
+    fecha_revision = models.DateTimeField(blank=True, null=True)
+
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "Site Survey recibido"
+        verbose_name_plural = "Site Surveys recibidos"
+        ordering = ["-recibido_en"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sistema_origen", "folio_externo"],
+                name="unique_site_survey_sistema_folio",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["folio_externo"]),
+            models.Index(fields=["sistema_origen"]),
+            models.Index(fields=["cliente_nombre"]),
+            models.Index(fields=["estado"]),
+            models.Index(fields=["recibido_en"]),
+        ]
+
+    def __str__(self):
+        return f"{self.folio_externo} - {self.cliente_nombre}"
+
+    @property
+    def tiene_cliente_vinculado(self):
+        return self.cliente_vinculado_id is not None
+
+    @property
+    def tiene_expediente(self):
+        return self.expediente_id is not None
+
+    @property
+    def tiene_cotizacion(self):
+        return self.cotizacion_id is not None
