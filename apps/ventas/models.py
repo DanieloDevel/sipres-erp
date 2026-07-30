@@ -331,6 +331,18 @@ class ProductoCotizable(models.Model):
         null=True,
         related_name="productos",
     )
+    
+    producto_almacen_relacionado = models.ForeignKey(
+        "almacen.ProductoAlmacen",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="productos_cotizables_ventas",
+        help_text=(
+            "Producto real de almacén relacionado con este producto cotizable. "
+            "Se usa para validar existencia automáticamente."
+        ),
+    )
 
     marca = models.CharField(max_length=120, blank=True, null=True)
     modelo = models.CharField(max_length=120, blank=True, null=True)

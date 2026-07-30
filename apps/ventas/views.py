@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Q, Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.urls import reverse
@@ -66,6 +66,11 @@ from weasyprint import HTML
 from django.db import transaction
 from django.utils import timezone
 
+from apps.almacen.models import ValidacionRequisicionAlmacen
+
+from django.http import JsonResponse
+from django.db.models import Q
+from apps.almacen.models import ProductoAlmacen
 
 def cotizacion_detalle_es_material(detalle):
     return detalle.tipo in [
@@ -588,6 +593,71 @@ def expediente_update(request, pk):
 
     return render(request, "ventas/expedientes/form.html", context)
 
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def buscar_productos_almacen_ajax(request):
+    q = request.GET.get("q", "").strip()
+
+    if len(q) < 2:
+        return JsonResponse({"results": []})
+
+    productos = ProductoAlmacen.objects.select_related(
+        "categoria",
+        "unidad",
+        "ubicacion_predeterminada",
+    ).filter(
+        activo=True
+    )
+
+    terminos = q.split()
+
+    for termino in terminos:
+        productos = productos.filter(
+            Q(codigo__icontains=termino)
+            | Q(sku__icontains=termino)
+            | Q(codigo_barras__icontains=termino)
+            | Q(nombre__icontains=termino)
+            | Q(descripcion__icontains=termino)
+            | Q(marca__icontains=termino)
+            | Q(modelo__icontains=termino)
+            | Q(numero_parte__icontains=termino)
+            | Q(categoria__nombre__icontains=termino)
+            | Q(ubicacion_predeterminada__nombre__icontains=termino)
+            | Q(ubicacion_predeterminada__codigo__icontains=termino)
+        )
+
+    productos = productos.order_by("nombre")[:15]
+
+    resultados = []
+
+    for producto in productos:
+        ubicacion = "Sin ubicación"
+
+        if producto.ubicacion_predeterminada:
+            ubicacion = producto.ubicacion_predeterminada.nombre
+
+            if producto.ubicacion_predeterminada.codigo:
+                ubicacion = f"{producto.ubicacion_predeterminada.codigo} - {ubicacion}"
+
+        categoria = producto.categoria.nombre if producto.categoria else "Sin categoría"
+        unidad = producto.unidad.nombre if producto.unidad else ""
+
+        resultados.append(
+            {
+                "id": producto.id,
+                "codigo": producto.codigo or "",
+                "nombre": producto.nombre,
+                "marca": producto.marca or "",
+                "modelo": producto.modelo or "",
+                "categoria": categoria,
+                "unidad": unidad,
+                "ubicacion": ubicacion,
+                "stock": str(producto.stock_disponible),
+                "label": f"{producto.codigo} - {producto.nombre}",
+            }
+        )
+
+    return JsonResponse({"results": resultados})
 
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
@@ -2964,12 +3034,14 @@ def requisicion_material_resultado_almacen(request, pk):
             == ValidacionRequisicionAlmacen.EstadoValidacion.NO_REGISTRADO
         ):
             resumen["no_registradas"] += 1
+    origen = request.GET.get('origen', '').strip()
 
     context = {
         "requisicion": requisicion,
         "validaciones": validaciones,
         "resumen": resumen,
         "decisiones_ventas": ValidacionRequisicionAlmacen.DecisionVentas.choices,
+        'origen': origen,
     }
 
     return render(request, "ventas/requisiciones/resultado_almacen.html", context)
@@ -3043,4 +3115,135 @@ def requisicion_material_decidir_validacion(request, pk, validacion_pk):
 
     return redirect(
         f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+    )
+
+@login_required
+@permiso_modulo_required('VENTAS', 'ver')
+def resultados_almacen_index(request):
+    q = request.GET.get('q', '').strip()
+    seguimiento = request.GET.get('seguimiento', '').strip()
+    incidencia = request.GET.get('incidencia', '').strip()
+
+    validaciones_prefetch = Prefetch(
+        'validaciones_almacen',
+        queryset=ValidacionRequisicionAlmacen.objects.select_related(
+            'detalle_requisicion',
+            'producto_exacto',
+            'producto_alternativo',
+        ).filter(
+            detalle_requisicion__activo=True,
+        ).order_by(
+            'detalle_requisicion__partida',
+            'detalle_requisicion__id',
+        ),
+        to_attr='validaciones_resultado'
+    )
+
+    requisiciones = RequisicionMaterialVenta.objects.select_related(
+        'cotizacion',
+        'cliente',
+        'expediente',
+        'generada_por',
+        'resultado_almacen_enviado_por',
+        'resultado_ventas_revisado_por',
+    ).prefetch_related(
+        validaciones_prefetch
+    ).filter(
+        activo=True,
+        resultado_almacen_enviado=True,
+    ).order_by(
+        'ventas_reviso_resultado_almacen',
+        '-fecha_resultado_almacen_enviado',
+        '-fecha_envio_almacen',
+    )
+
+    if q:
+        requisiciones = requisiciones.filter(
+            Q(folio__icontains=q)
+            | Q(cotizacion__folio__icontains=q)
+            | Q(cotizacion__asunto__icontains=q)
+            | Q(cliente__nombre_comercial__icontains=q)
+            | Q(expediente__folio__icontains=q)
+        )
+
+    if seguimiento == 'pendiente':
+        requisiciones = requisiciones.filter(
+            ventas_reviso_resultado_almacen=False
+        )
+
+    elif seguimiento == 'revisado':
+        requisiciones = requisiciones.filter(
+            ventas_reviso_resultado_almacen=True
+        )
+
+    if incidencia == 'completo':
+        requisiciones = requisiciones.filter(
+            estado=RequisicionMaterialVenta.EstadoRequisicion.COMPLETA
+        )
+
+    elif incidencia == 'faltantes':
+        requisiciones = requisiciones.filter(
+            estado__in=[
+                RequisicionMaterialVenta.EstadoRequisicion.CON_FALTANTES,
+                RequisicionMaterialVenta.EstadoRequisicion.LISTA_PARA_COMPRAS,
+            ]
+        )
+
+    elif incidencia == 'alternativas':
+        requisiciones = requisiciones.filter(
+            estado=RequisicionMaterialVenta.EstadoRequisicion.CON_ALTERNATIVAS_PENDIENTES
+        )
+
+    requisiciones_lista = []
+
+    for requisicion in requisiciones:
+        validaciones = getattr(requisicion, 'validaciones_resultado', [])
+
+        total_partidas = len(validaciones)
+        completas = 0
+        faltantes = 0
+        alternativas = 0
+        no_registradas = 0
+        compras = 0
+        decisiones_pendientes = 0
+
+        for validacion in validaciones:
+            if validacion.estado == ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_EXACTO:
+                completas += 1
+
+            if validacion.cantidad_a_comprar > 0:
+                faltantes += 1
+                compras += 1
+
+            if validacion.estado == ValidacionRequisicionAlmacen.EstadoValidacion.ALTERNATIVA_PROPUESTA:
+                alternativas += 1
+
+            if validacion.estado == ValidacionRequisicionAlmacen.EstadoValidacion.NO_REGISTRADO:
+                no_registradas += 1
+
+            if validacion.decision_ventas == ValidacionRequisicionAlmacen.DecisionVentas.PENDIENTE:
+                if validacion.estado != ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_EXACTO:
+                    decisiones_pendientes += 1
+
+        requisicion.total_partidas = total_partidas
+        requisicion.partidas_completas = completas
+        requisicion.partidas_faltantes = faltantes
+        requisicion.partidas_alternativas = alternativas
+        requisicion.partidas_no_registradas = no_registradas
+        requisicion.partidas_compras = compras
+        requisicion.decisiones_pendientes = decisiones_pendientes
+
+        requisiciones_lista.append(requisicion)
+
+    context = {
+        'requisiciones': requisiciones_lista,
+        'q': q,
+        'seguimiento': seguimiento,
+        'incidencia': incidencia,
+    }
+
+    return render(
+        request,
+        'ventas/resultados_almacen/index.html',
+        context
     )

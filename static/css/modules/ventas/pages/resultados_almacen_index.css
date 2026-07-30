@@ -1,0 +1,281 @@
+/* =========================
+   VENTAS - RESULTADOS DE ALMACÉN
+========================= */
+
+.ventas-resultados-page {
+    padding-bottom: 28px;
+}
+
+.ventas-resultados-header {
+    display: grid !important;
+    grid-template-columns: minmax(360px, 1fr) minmax(620px, 820px);
+    align-items: end !important;
+    gap: 18px;
+    margin-bottom: 16px;
+}
+
+.ventas-resultados-header h1 {
+    margin-bottom: 4px;
+    color: #0f172a;
+    font-size: 2.05rem;
+    font-weight: 950;
+    letter-spacing: -0.04em;
+}
+
+.ventas-resultados-header p {
+    max-width: 760px;
+    margin-bottom: 0;
+    color: #475569;
+    font-size: 0.94rem;
+}
+
+.ventas-resultados-filtros {
+    display: grid;
+    grid-template-columns: minmax(210px, 1fr) 170px 180px auto;
+    align-items: end;
+    gap: 8px;
+    padding: 12px;
+    background: #ffffff;
+    border: 1px solid #dbe4ef;
+    border-radius: 18px;
+    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
+}
+
+.ventas-resultados-filtros label {
+    display: block;
+    margin-bottom: 5px;
+    color: #334155;
+    font-size: 0.72rem;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.ventas-resultados-filtros .form-control,
+.ventas-resultados-filtros .form-select {
+    min-height: 38px;
+    border-color: #d5dfec;
+    border-radius: 12px;
+    color: #0f172a;
+    font-size: 0.88rem;
+}
+
+.ventas-resultados-filter-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.ventas-resultados-filter-actions .btn {
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 12px;
+    font-size: 0.86rem;
+    font-weight: 800;
+}
+
+.ventas-resultados-table-card {
+    overflow: hidden;
+    padding: 0;
+    background: #ffffff;
+    border: 1px solid #dbe4ef;
+    border-radius: 18px;
+    box-shadow: 0 16px 34px rgba(15, 23, 42, 0.08);
+}
+
+.ventas-resultados-table {
+    margin-bottom: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.ventas-resultados-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 11px 10px;
+    background: linear-gradient(135deg, #0f8faf, #087891);
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 950;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    vertical-align: middle;
+    border-bottom: none;
+}
+
+.ventas-resultados-table tbody td {
+    padding: 10px;
+    vertical-align: middle;
+    color: #0f172a;
+    font-size: 0.84rem;
+    border-bottom: 1px solid #e8eef6;
+}
+
+.ventas-resultados-table tbody tr:hover {
+    background: #f8fbfd;
+}
+
+.ventas-resultado-folio {
+    color: #0f172a;
+    font-weight: 950;
+}
+
+.ventas-resultados-table .small,
+.ventas-resultados-table .text-muted {
+    color: #64748b !important;
+    font-size: 0.76rem;
+}
+
+.ventas-resultados-table .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 22px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.ventas-partidas-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+}
+
+.ventas-partidas-mini span {
+    color: #64748b;
+    font-size: 0.68rem;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.ventas-partidas-mini strong {
+    color: #0f172a;
+    font-size: 0.88rem;
+    font-weight: 950;
+}
+
+.ventas-incidencias-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(72px, 1fr));
+    gap: 5px;
+    min-width: 160px;
+}
+
+.ventas-incidencias-grid div {
+    padding: 5px 7px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.ventas-incidencias-grid span {
+    display: block;
+    color: #64748b;
+    font-size: 0.62rem;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.ventas-incidencias-grid strong {
+    display: block;
+    color: #0f172a;
+    font-size: 0.86rem;
+    font-weight: 950;
+}
+
+.ventas-incidencias-grid .is-danger {
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.ventas-incidencias-grid .is-danger strong {
+    color: #dc2626;
+}
+
+.ventas-incidencias-grid .is-info {
+    background: #ecfeff;
+    border-color: #a5f3fc;
+}
+
+.ventas-incidencias-grid .is-info strong {
+    color: #0891b2;
+}
+
+.ventas-incidencias-grid .is-warning {
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+
+.ventas-incidencias-grid .is-warning strong {
+    color: #b45309;
+}
+
+.ventas-resultados-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+}
+
+.ventas-resultados-actions .btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    font-size: 0.84rem;
+}
+
+.ventas-resultados-table th:nth-child(1),
+.ventas-resultados-table td:nth-child(1) {
+    width: 44px;
+    text-align: center;
+}
+
+.ventas-resultados-table th:last-child,
+.ventas-resultados-table td:last-child {
+    width: 126px;
+}
+
+@media (max-width: 1300px) {
+    .ventas-resultados-header {
+        grid-template-columns: 1fr !important;
+    }
+
+    .ventas-resultados-filtros {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .ventas-resultados-filter-actions {
+        justify-content: flex-end;
+    }
+}
+
+@media (max-width: 768px) {
+    .ventas-resultados-header h1 {
+        font-size: 1.65rem;
+    }
+
+    .ventas-resultados-filtros {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-resultados-filter-actions {
+        justify-content: flex-end;
+    }
+}

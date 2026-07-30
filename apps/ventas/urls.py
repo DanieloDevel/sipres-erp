@@ -200,4 +200,12 @@ urlpatterns = [
         views.requisicion_material_decidir_validacion,
         name="requisicion_material_decidir_validacion",
     ),
+    path(
+        "resultados-almacen/", views.resultados_almacen_index, name="resultados_almacen"
+    ),
+    path(
+        "ajax/productos-almacen/buscar/",
+        views.buscar_productos_almacen_ajax,
+        name="buscar_productos_almacen_ajax",
+    ),
 ]

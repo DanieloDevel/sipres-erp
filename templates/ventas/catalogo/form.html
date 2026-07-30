@@ -6,6 +6,7 @@
 {% block content %}
 
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/catalogo_form.css' %}?v=1">
 
 <div class="rh-page ventas-page">
 
@@ -82,8 +83,10 @@
         <div class="rh-card">
             <div class="rh-section-header">
                 <div>
-                    <h2>Datos SAT</h2>
-                    <p>Claves necesarias para facturación y referencia fiscal.</p>
+                    <h2>Datos SAT y relación con almacén</h2>
+                    <p>
+                        Claves necesarias para facturación y producto real usado para validar existencia automáticamente.
+                    </p>
                 </div>
             </div>
 
@@ -98,6 +101,90 @@
                     <label class="form-label">{{ form.unidad_sat.label }}</label>
                     {{ form.unidad_sat }}
                     {{ form.unidad_sat.errors }}
+                </div>
+
+                <div class="col-12">
+                    <div class="ventas-almacen-linker"
+                         data-producto-almacen-buscador="true"
+                         data-search-url="{% url 'ventas:buscar_productos_almacen_ajax' %}">
+
+                        <label class="form-label">
+                            {{ form.producto_almacen_relacionado.label }}
+                        </label>
+
+                        {{ form.producto_almacen_relacionado }}
+
+                        <div class="ventas-almacen-search-box">
+                            <i class="bi bi-search"></i>
+                            <input type="text"
+                                   id="productoAlmacenSearch"
+                                   class="form-control"
+                                   autocomplete="off"
+                                   placeholder="Buscar por código, nombre, marca, modelo, número de parte o ubicación">
+                        </div>
+
+                        <div class="ventas-almacen-results"
+                             id="productoAlmacenResults"
+                             hidden>
+                        </div>
+
+                        <div class="ventas-almacen-selected"
+                             id="productoAlmacenSelected">
+                            {% if form.instance.producto_almacen_relacionado %}
+                                <div class="ventas-almacen-selected-card is-selected">
+                                    <div>
+                                        <span class="ventas-almacen-selected-label">
+                                            Producto relacionado
+                                        </span>
+                                        <strong>
+                                            {{ form.instance.producto_almacen_relacionado.codigo }}
+                                            -
+                                            {{ form.instance.producto_almacen_relacionado.nombre }}
+                                        </strong>
+                                        <p>
+                                            Stock disponible:
+                                            {{ form.instance.producto_almacen_relacionado.stock_disponible }}
+                                            {% if form.instance.producto_almacen_relacionado.ubicacion_predeterminada %}
+                                                · Ubicación:
+                                                {{ form.instance.producto_almacen_relacionado.ubicacion_predeterminada.nombre }}
+                                            {% endif %}
+                                        </p>
+                                    </div>
+
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-danger"
+                                            id="productoAlmacenClear">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                </div>
+                            {% else %}
+                                <div class="ventas-almacen-selected-card">
+                                    <div>
+                                        <span class="ventas-almacen-selected-label">
+                                            Sin relación directa
+                                        </span>
+                                        <strong>No se ha seleccionado producto de almacén.</strong>
+                                        <p>
+                                            El sistema buscará por nombre parecido cuando se valide la requisición.
+                                        </p>
+                                    </div>
+
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-danger"
+                                            id="productoAlmacenClear"
+                                            hidden>
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        {{ form.producto_almacen_relacionado.errors }}
+
+                        <div class="form-text mt-2">
+                            Esta relación ayuda a que Almacén detecte el producto exacto sin depender solamente del nombre.
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -204,5 +291,6 @@
     </form>
 
 </div>
+<script src="{% static 'js/modules/ventas/catalogo/producto_almacen_buscador.js' %}?v=1"></script>
 
 {% endblock %}

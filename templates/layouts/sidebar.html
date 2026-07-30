@@ -189,7 +189,6 @@
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard Ventas</span>
                 </a>
-
                 <a href="{% url 'ventas:clientes' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -261,6 +260,16 @@
                 data-tab-url="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1">
                     <i class="bi bi-cash-coin"></i>
                     Cotizaciones aceptadas
+                </a>
+                <a href="{% url 'ventas:resultados_almacen' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-resultados-almacen"
+                data-tab-title="Resultados de Almacén"
+                data-tab-icon="bi-clipboard-check"
+                data-tab-url="{% url 'ventas:resultados_almacen' %}?embed=1">
+                    <i class="bi bi-clipboard-check"></i>
+                    <span>Resultados de Almacén</span>
                 </a>
             </div>
         </div>

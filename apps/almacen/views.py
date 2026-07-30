@@ -305,14 +305,30 @@ def aplicar_prevalidacion_automatica_detalle(detalle):
     limpiar_sugerencias_validacion(validacion)
 
     cantidad_requerida = detalle.cantidad_requerida or Decimal("0.00")
+
+    producto_relacionado = None
+
+    if detalle.producto_cotizable:
+        producto_relacionado = getattr(
+            detalle.producto_cotizable,
+            "producto_almacen_relacionado",
+            None,
+        )
+
+        if producto_relacionado and not producto_relacionado.activo:
+            producto_relacionado = None
+
     candidatos = buscar_candidatos_almacen_para_detalle(detalle)
 
-    producto_exacto = None
+    producto_exacto = producto_relacionado
     alternativas = []
 
     for candidato in candidatos:
         producto = candidato["producto"]
         score = candidato["score"]
+
+        if producto_relacionado and producto.pk == producto_relacionado.pk:
+            continue
 
         if score >= Decimal("0.90") and producto_exacto is None:
             producto_exacto = producto
@@ -346,28 +362,51 @@ def aplicar_prevalidacion_automatica_detalle(detalle):
             validacion.estado = (
                 ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_EXACTO
             )
-            validacion.mensaje_autovalidacion = (
-                "Se encontró producto exacto en almacén con existencia suficiente. "
-                "La tabla de ubicaciones muestra de dónde se puede tomar y cuánto quedaría disponible."
-            )
+
+            if producto_relacionado:
+                validacion.mensaje_autovalidacion = (
+                    "Se encontró producto relacionado directamente entre Ventas y Almacén "
+                    "con existencia suficiente. La tabla de ubicaciones muestra de dónde "
+                    "se puede tomar y cuánto quedaría disponible."
+                )
+            else:
+                validacion.mensaje_autovalidacion = (
+                    "Se encontró producto exacto en almacén con existencia suficiente. "
+                    "La tabla de ubicaciones muestra de dónde se puede tomar y cuánto quedaría disponible."
+                )
 
         elif disponible_total > Decimal("0.00"):
             validacion.estado = (
                 ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_PARCIAL
             )
-            validacion.mensaje_autovalidacion = (
-                "Se encontró producto exacto en almacén, pero la existencia disponible no cubre "
-                "la cantidad requerida. Se debe abastecer la cantidad faltante."
-            )
+
+            if producto_relacionado:
+                validacion.mensaje_autovalidacion = (
+                    "Se encontró producto relacionado directamente entre Ventas y Almacén, "
+                    "pero la existencia disponible no cubre la cantidad requerida. "
+                    "Se debe abastecer la cantidad faltante."
+                )
+            else:
+                validacion.mensaje_autovalidacion = (
+                    "Se encontró producto exacto en almacén, pero la existencia disponible no cubre "
+                    "la cantidad requerida. Se debe abastecer la cantidad faltante."
+                )
 
         else:
             validacion.estado = (
                 ValidacionRequisicionAlmacen.EstadoValidacion.NO_DISPONIBLE
             )
-            validacion.mensaje_autovalidacion = (
-                "El producto parece estar dado de alta en almacén, pero no tiene existencia disponible. "
-                "Se debe solicitar abastecimiento."
-            )
+
+            if producto_relacionado:
+                validacion.mensaje_autovalidacion = (
+                    "El producto relacionado directamente entre Ventas y Almacén existe, "
+                    "pero no tiene existencia disponible. Se debe solicitar abastecimiento."
+                )
+            else:
+                validacion.mensaje_autovalidacion = (
+                    "El producto parece estar dado de alta en almacén, pero no tiene existencia disponible. "
+                    "Se debe solicitar abastecimiento."
+                )
 
     elif alternativas:
         alternativa_con_stock = None

@@ -18,11 +18,25 @@
         </div>
 
         <div class="ventas-resultado-actions">
-            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
-               class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left"></i>
-                Volver
-            </a>
+            {% if origen == "resultados_almacen" %}
+                <a href="{% url 'ventas:resultados_almacen' %}?embed=1"
+                class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i>
+                    Volver
+                </a>
+            {% elif origen == "aceptadas" %}
+                <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
+                class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i>
+                    Volver
+                </a>
+            {% else %}
+                <a href="{% url 'ventas:resultados_almacen' %}?embed=1"
+                class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i>
+                    Volver
+                </a>
+            {% endif %}
         </div>
     </div>
 

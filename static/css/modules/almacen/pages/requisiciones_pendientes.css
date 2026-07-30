@@ -1,123 +1,286 @@
 /* =========================
-   ALMACÉN - REQUISICIONES PENDIENTES
+   ALMACÉN - REQUISICIONES
 ========================= */
 
 .almacen-requisiciones-page {
-    padding-bottom: 24px;
+    padding-bottom: 28px;
 }
 
+/* Header + filtros */
 .almacen-header-compacto {
     display: grid !important;
-    grid-template-columns: minmax(320px, 1fr) minmax(420px, 620px);
+    grid-template-columns: minmax(360px, 1fr) minmax(460px, 620px);
     align-items: end !important;
-    gap: 16px;
-    margin-bottom: 14px;
+    gap: 18px;
+    margin-bottom: 16px;
+}
+
+.almacen-header-compacto>div:first-child {
+    padding: 4px 0;
 }
 
 .almacen-header-compacto h1 {
     margin-bottom: 4px;
     color: #0f172a;
-    font-size: 2rem;
-    font-weight: 900;
+    font-size: 2.05rem;
+    font-weight: 950;
+    letter-spacing: -0.04em;
 }
 
 .almacen-header-compacto p {
+    max-width: 760px;
     margin-bottom: 0;
     color: #475569;
+    font-size: 0.94rem;
 }
 
+/* Filtros */
 .almacen-filtros-compactos {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(260px, 1fr) auto;
     align-items: end;
     gap: 8px;
-    padding: 10px;
+    padding: 12px;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+    border: 1px solid #dbe4ef;
+    border-radius: 18px;
+    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
 }
 
 .almacen-filtros-compactos label {
     display: block;
-    margin-bottom: 3px;
+    margin-bottom: 5px;
     color: #334155;
-    font-size: 0.74rem;
-    font-weight: 800;
+    font-size: 0.72rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
 }
 
-.almacen-filtros-compactos .form-control {
-    min-height: 34px;
+.almacen-filtros-compactos .form-control,
+.almacen-filtros-compactos .form-select {
+    min-height: 38px;
+    border-color: #d5dfec;
+    border-radius: 12px;
+    color: #0f172a;
+    font-size: 0.9rem;
+}
+
+.almacen-filtros-compactos .form-control:focus,
+.almacen-filtros-compactos .form-select:focus {
+    border-color: #0f8faf;
+    box-shadow: 0 0 0 0.18rem rgba(15, 143, 175, 0.14);
 }
 
 .almacen-filter-actions {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
 }
 
 .almacen-filter-actions .btn {
-    min-height: 34px;
+    min-height: 38px;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
+    border-radius: 12px;
+    font-size: 0.88rem;
+    font-weight: 800;
 }
 
+/* Card tabla */
 .almacen-table-card {
-    padding: 12px;
+    overflow: hidden;
+    padding: 0;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 16px;
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+    border: 1px solid #dbe4ef;
+    border-radius: 18px;
+    box-shadow: 0 16px 34px rgba(15, 23, 42, 0.08);
 }
 
+.almacen-table-card .table-responsive {
+    width: 100%;
+}
+
+/* Tabla */
 .almacen-requisiciones-table {
     margin-bottom: 0;
+    border-collapse: separate;
+    border-spacing: 0;
 }
 
 .almacen-requisiciones-table thead th {
-    background: #0f8faf;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 11px 10px;
+    background: linear-gradient(135deg, #0f8faf, #087891);
     color: #ffffff;
-    font-size: 0.75rem;
-    font-weight: 900;
+    font-size: 0.7rem;
+    font-weight: 950;
     text-transform: uppercase;
+    letter-spacing: 0.03em;
     vertical-align: middle;
+    white-space: nowrap;
     border-bottom: none;
 }
 
 .almacen-requisiciones-table tbody td {
+    padding: 10px;
     vertical-align: middle;
-    font-size: 0.86rem;
+    color: #0f172a;
+    font-size: 0.84rem;
+    border-bottom: 1px solid #e8eef6;
+}
+
+.almacen-requisiciones-table tbody tr {
+    transition: background 0.15s ease, transform 0.15s ease;
 }
 
 .almacen-requisiciones-table tbody tr:hover {
-    background: #f8fafc;
+    background: #f8fbfd;
 }
 
+.almacen-requisiciones-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Folios y textos */
 .almacen-requisicion-folio {
+    display: inline-block;
     color: #0f172a;
-    font-weight: 900;
+    font-weight: 950;
+    line-height: 1.1;
 }
 
+.almacen-requisiciones-table .text-muted,
+.almacen-requisiciones-table .small {
+    color: #64748b !important;
+    font-size: 0.76rem;
+}
+
+/* Badges más limpios */
+.almacen-requisiciones-table .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 22px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+/* Seguimiento */
+.almacen-requisiciones-table td:nth-child(8) .badge {
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+
+/* Estado */
+.almacen-requisiciones-table td:nth-child(9) .badge {
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+
+/* Acciones */
 .almacen-actions {
     display: inline-flex;
     align-items: center;
+    justify-content: flex-start;
     gap: 6px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    white-space: nowrap;
 }
 
 .almacen-actions .btn {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
     padding: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
-@media (max-width: 992px) {
+.almacen-actions .btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 16px rgba(15, 23, 42, 0.12);
+}
+
+/* Botón azul de validar/revisar */
+.almacen-actions .btn-primary {
+    background: #0d6efd;
+    border-color: #0d6efd;
+}
+
+/* Botón PDF */
+.almacen-actions .btn-outline-danger {
+    background: #ffffff;
+}
+
+/* Botón ver */
+.almacen-actions .btn-outline-secondary {
+    background: #ffffff;
+}
+
+/* Anchos sugeridos */
+.almacen-requisiciones-table th:nth-child(1),
+.almacen-requisiciones-table td:nth-child(1) {
+    width: 44px;
+    text-align: center;
+}
+
+.almacen-requisiciones-table th:last-child,
+.almacen-requisiciones-table td:last-child {
+    width: 132px;
+}
+
+/* Evita que acciones se rompan raro */
+.almacen-requisiciones-table td:last-child {
+    white-space: nowrap;
+}
+
+/* Mejor separación visual en pantallas amplias */
+.almacen-requisiciones-table td:nth-child(2),
+.almacen-requisiciones-table td:nth-child(3),
+.almacen-requisiciones-table td:nth-child(5) {
+    min-width: 150px;
+}
+
+.almacen-requisiciones-table td:nth-child(4) {
+    min-width: 150px;
+}
+
+.almacen-requisiciones-table td:nth-child(8),
+.almacen-requisiciones-table td:nth-child(9) {
+    min-width: 150px;
+}
+
+/* Empty state */
+.almacen-requisiciones-table td.text-center {
+    padding: 28px 12px;
+    color: #64748b !important;
+    font-weight: 700;
+}
+
+/* Responsive */
+@media (max-width: 1200px) {
     .almacen-header-compacto {
         grid-template-columns: 1fr !important;
+    }
+
+    .almacen-filtros-compactos {
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 768px) {
+    .almacen-header-compacto h1 {
+        font-size: 1.65rem;
     }
 
     .almacen-filtros-compactos {
@@ -127,4 +290,18 @@
     .almacen-filter-actions {
         justify-content: flex-end;
     }
-}
+
+    .almacen-filter-actions .btn {
+        flex: 1;
+        justify-content: center;
+    }
+
+    .almacen-table-card {
+        border-radius: 14px;
+    }
+
+    .almacen-requisiciones-table thead th,
+    .almacen-requisiciones-table tbody td {
+        padding: 9px 8px;
+    }
+}   

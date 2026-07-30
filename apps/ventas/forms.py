@@ -13,89 +13,85 @@ from .models import (
     Cotizacion,
     CotizacionDetalle,
 )
+from apps.almacen.models import ProductoAlmacen
+
 
 class ClienteForm(forms.ModelForm):
     class Meta:
         model = Cliente
         fields = [
-            'nombre_comercial',
-            'tipo_cliente',
-            'telefono',
-            'correo',
-            'observaciones',
-            'activo',
+            "nombre_comercial",
+            "tipo_cliente",
+            "telefono",
+            "correo",
+            "observaciones",
+            "activo",
         ]
 
         widgets = {
-            'nombre_comercial': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Ej. Desarrolladora Carpin'
-            }),
-            'tipo_cliente': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'telefono': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Teléfono del cliente'
-            }),
-            'correo': forms.EmailInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'correo@empresa.com'
-            }),
-            'observaciones': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 4,
-                'placeholder': 'Notas internas del cliente'
-            }),
-            'activo': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
+            "nombre_comercial": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Ej. Desarrolladora Carpin",
+                }
+            ),
+            "tipo_cliente": forms.Select(attrs={"class": "form-select"}),
+            "telefono": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Teléfono del cliente"}
+            ),
+            "correo": forms.EmailInput(
+                attrs={"class": "form-control", "placeholder": "correo@empresa.com"}
+            ),
+            "observaciones": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 4,
+                    "placeholder": "Notas internas del cliente",
+                }
+            ),
+            "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
         labels = {
-            'nombre_comercial': 'Nombre comercial',
-            'tipo_cliente': 'Tipo de cliente',
-            'telefono': 'Teléfono',
-            'correo': 'Correo',
-            'observaciones': 'Observaciones',
-            'activo': 'Cliente activo',
+            "nombre_comercial": "Nombre comercial",
+            "tipo_cliente": "Tipo de cliente",
+            "telefono": "Teléfono",
+            "correo": "Correo",
+            "observaciones": "Observaciones",
+            "activo": "Cliente activo",
         }
-        
+
+
 class ContactoClienteForm(forms.ModelForm):
     class Meta:
         model = ContactoCliente
         fields = [
-            'nombre',
-            'puesto',
-            'telefono',
-            'correo',
-            'principal',
-            'activo',
+            "nombre",
+            "puesto",
+            "telefono",
+            "correo",
+            "principal",
+            "activo",
         ]
 
         widgets = {
-            'nombre': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Nombre del contacto'
-            }),
-            'puesto': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Ej. Encargado, Compras, Administración'
-            }),
-            'telefono': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Teléfono o WhatsApp'
-            }),
-            'correo': forms.EmailInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'correo@empresa.com'
-            }),
-            'principal': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
-            'activo': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
+            "nombre": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Nombre del contacto"}
+            ),
+            "puesto": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Ej. Encargado, Compras, Administración",
+                }
+            ),
+            "telefono": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Teléfono o WhatsApp"}
+            ),
+            "correo": forms.EmailInput(
+                attrs={"class": "form-control", "placeholder": "correo@empresa.com"}
+            ),
+            "principal": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
 
@@ -103,47 +99,42 @@ class DireccionClienteForm(forms.ModelForm):
     class Meta:
         model = DireccionCliente
         fields = [
-            'tipo',
-            'nombre_referencia',
-            'direccion',
-            'ciudad',
-            'estado',
-            'codigo_postal',
-            'principal',
-            'activo',
+            "tipo",
+            "nombre_referencia",
+            "direccion",
+            "ciudad",
+            "estado",
+            "codigo_postal",
+            "principal",
+            "activo",
         ]
 
         widgets = {
-            'tipo': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'nombre_referencia': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Ej. Matriz, Sucursal Xalapa, Planta 1'
-            }),
-            'direccion': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 3,
-                'placeholder': 'Dirección completa'
-            }),
-            'ciudad': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Ciudad'
-            }),
-            'estado': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Estado'
-            }),
-            'codigo_postal': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Código postal'
-            }),
-            'principal': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
-            'activo': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
+            "tipo": forms.Select(attrs={"class": "form-select"}),
+            "nombre_referencia": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Ej. Matriz, Sucursal Xalapa, Planta 1",
+                }
+            ),
+            "direccion": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 3,
+                    "placeholder": "Dirección completa",
+                }
+            ),
+            "ciudad": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Ciudad"}
+            ),
+            "estado": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Estado"}
+            ),
+            "codigo_postal": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Código postal"}
+            ),
+            "principal": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
 
@@ -151,366 +142,370 @@ class ClienteFiscalForm(forms.ModelForm):
     class Meta:
         model = ClienteFiscal
         fields = [
-            'rfc',
-            'razon_social',
-            'regimen_fiscal',
-            'codigo_postal_fiscal',
-            'domicilio_fiscal',
-            'correo_facturacion',
-            'constancia_situacion_fiscal',
-            'activo',
+            "rfc",
+            "razon_social",
+            "regimen_fiscal",
+            "codigo_postal_fiscal",
+            "domicilio_fiscal",
+            "correo_facturacion",
+            "constancia_situacion_fiscal",
+            "activo",
         ]
 
         widgets = {
-            'rfc': forms.TextInput(attrs={
-                'class': 'form-control text-uppercase',
-                'placeholder': 'RFC'
-            }),
-            'razon_social': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Razón social'
-            }),
-            'regimen_fiscal': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'codigo_postal_fiscal': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Código postal fiscal'
-            }),
-            'domicilio_fiscal': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 3,
-                'placeholder': 'Domicilio fiscal'
-            }),
-            'correo_facturacion': forms.EmailInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'facturacion@empresa.com'
-            }),
-            'constancia_situacion_fiscal': forms.ClearableFileInput(attrs={
-                'class': 'form-control'
-            }),
-            'activo': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
+            "rfc": forms.TextInput(
+                attrs={"class": "form-control text-uppercase", "placeholder": "RFC"}
+            ),
+            "razon_social": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Razón social"}
+            ),
+            "regimen_fiscal": forms.Select(attrs={"class": "form-select"}),
+            "codigo_postal_fiscal": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Código postal fiscal"}
+            ),
+            "domicilio_fiscal": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 3,
+                    "placeholder": "Domicilio fiscal",
+                }
+            ),
+            "correo_facturacion": forms.EmailInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "facturacion@empresa.com",
+                }
+            ),
+            "constancia_situacion_fiscal": forms.ClearableFileInput(
+                attrs={"class": "form-control"}
+            ),
+            "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
-        
+
+
 class ExpedienteServicioForm(forms.ModelForm):
     class Meta:
         model = ExpedienteServicio
         fields = [
-            'cliente',
-            'contacto',
-            'direccion_servicio',
-            'telefono_contacto',
-            'correo_contacto',
-            'origen_solicitud',
-            'descripcion_solicitud',
-            'documento_requerimientos',
-            'site_survey_externo_id',
-            'estado',
-            'responsable_ventas',
-            'activo',
+            "cliente",
+            "contacto",
+            "direccion_servicio",
+            "telefono_contacto",
+            "correo_contacto",
+            "origen_solicitud",
+            "descripcion_solicitud",
+            "documento_requerimientos",
+            "site_survey_externo_id",
+            "estado",
+            "responsable_ventas",
+            "activo",
         ]
 
         widgets = {
-            'cliente': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'contacto': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'direccion_servicio': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'telefono_contacto': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Teléfono o WhatsApp de contacto'
-            }),
-            'correo_contacto': forms.EmailInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'correo@empresa.com'
-            }),
-            'origen_solicitud': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'descripcion_solicitud': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 5,
-                'placeholder': 'Describe la solicitud del cliente, requerimientos o servicio solicitado'
-            }),
-            'documento_requerimientos': forms.ClearableFileInput(attrs={
-                'class': 'form-control'
-            }),
-            'site_survey_externo_id': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'ID o folio del Site Survey Validado'
-            }),
-            'site_survey_estado': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Ej. Pendiente, En proceso, Validado'
-            }),
-            'estado': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'responsable_ventas': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'activo': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
+            "cliente": forms.Select(attrs={"class": "form-select"}),
+            "contacto": forms.Select(attrs={"class": "form-select"}),
+            "direccion_servicio": forms.Select(attrs={"class": "form-select"}),
+            "telefono_contacto": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Teléfono o WhatsApp de contacto",
+                }
+            ),
+            "correo_contacto": forms.EmailInput(
+                attrs={"class": "form-control", "placeholder": "correo@empresa.com"}
+            ),
+            "origen_solicitud": forms.Select(attrs={"class": "form-select"}),
+            "descripcion_solicitud": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 5,
+                    "placeholder": "Describe la solicitud del cliente, requerimientos o servicio solicitado",
+                }
+            ),
+            "documento_requerimientos": forms.ClearableFileInput(
+                attrs={"class": "form-control"}
+            ),
+            "site_survey_externo_id": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "ID o folio del Site Survey Validado",
+                }
+            ),
+            "site_survey_estado": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Ej. Pendiente, En proceso, Validado",
+                }
+            ),
+            "estado": forms.Select(attrs={"class": "form-select"}),
+            "responsable_ventas": forms.Select(attrs={"class": "form-select"}),
+            "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.fields['cliente'].queryset = Cliente.objects.filter(activo=True).order_by('nombre_comercial')
-        self.fields['contacto'].queryset = ContactoCliente.objects.filter(activo=True).order_by('cliente__nombre_comercial', 'nombre')
-        self.fields['direccion_servicio'].queryset = DireccionCliente.objects.filter(activo=True).order_by('cliente__nombre_comercial', 'nombre_referencia')
-        
+        self.fields["cliente"].queryset = Cliente.objects.filter(activo=True).order_by(
+            "nombre_comercial"
+        )
+        self.fields["contacto"].queryset = ContactoCliente.objects.filter(
+            activo=True
+        ).order_by("cliente__nombre_comercial", "nombre")
+        self.fields["direccion_servicio"].queryset = DireccionCliente.objects.filter(
+            activo=True
+        ).order_by("cliente__nombre_comercial", "nombre_referencia")
+
+
 class ProductoCotizableForm(forms.ModelForm):
     class Meta:
         model = ProductoCotizable
         fields = [
-            'codigo_interno',
-            'nombre',
-            'tipo',
-            'unidad_cotizacion',
-            'descripcion_cotizacion',
-            'descripcion_interna',
-            'clave_sat',
-            'unidad_sat',
-            'marca',
-            'modelo',
-            'medida',
-            'peso',
-            'especificaciones',
-            'imagen',
-            'mostrar_imagen_cotizacion',
-            'requiere_actualizacion_precio',
-            'activo',
+            "codigo_interno",
+            "nombre",
+            "tipo",
+            "unidad_cotizacion",
+            "descripcion_cotizacion",
+            "descripcion_interna",
+            "clave_sat",
+            "unidad_sat",
+            "producto_almacen_relacionado",
+            "marca",
+            "modelo",
+            "medida",
+            "peso",
+            "especificaciones",
+            "imagen",
+            "mostrar_imagen_cotizacion",
+            "requiere_actualizacion_precio",
+            "activo",
         ]
 
         widgets = {
-            'codigo_interno': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Ej. MAT-CABLE-UTP-CAT6'
-            }),
-            'nombre': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Ej. Cable UTP Cat6'
-            }),
-            'tipo': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'unidad_cotizacion': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'PZA, MTS, SERV, LOTE, ML'
-            }),
-            'descripcion_cotizacion': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 5,
-                'placeholder': 'Descripción formal que aparecerá en la cotización'
-            }),
-            'descripcion_interna': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 3,
-                'placeholder': 'Notas internas para ventas o dirección'
-            }),
-            'clave_sat': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'unidad_sat': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'marca': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Marca, si aplica'
-            }),
-            'modelo': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Modelo, si aplica'
-            }),
-            'medida': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Medida, tamaño o presentación'
-            }),
-            'peso': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Peso, si aplica'
-            }),
-            'especificaciones': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 4,
-                'placeholder': 'Características técnicas, color, capacidad, material, etc.'
-            }),
-            'imagen': forms.ClearableFileInput(attrs={
-                'class': 'form-control'
-            }),
-            'mostrar_imagen_cotizacion': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
-            'requiere_actualizacion_precio': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
-            'activo': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
+            "codigo_interno": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Ej. MAT-CABLE-UTP-CAT6"}
+            ),
+            "nombre": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Ej. Cable UTP Cat6"}
+            ),
+            "tipo": forms.Select(attrs={"class": "form-select"}),
+            "unidad_cotizacion": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "PZA, MTS, SERV, LOTE, ML",
+                }
+            ),
+            "descripcion_cotizacion": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 5,
+                    "placeholder": "Descripción formal que aparecerá en la cotización",
+                }
+            ),
+            "descripcion_interna": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 3,
+                    "placeholder": "Notas internas para ventas o dirección",
+                }
+            ),
+            "clave_sat": forms.Select(attrs={"class": "form-select"}),
+            "unidad_sat": forms.Select(attrs={"class": "form-select"}),
+            "producto_almacen_relacionado": forms.HiddenInput(
+                attrs={"class": "producto-almacen-relacionado-input"}
+            ),
+            "marca": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Marca, si aplica"}
+            ),
+            "modelo": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Modelo, si aplica"}
+            ),
+            "medida": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Medida, tamaño o presentación",
+                }
+            ),
+            "peso": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Peso, si aplica"}
+            ),
+            "especificaciones": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 4,
+                    "placeholder": "Características técnicas, color, capacidad, material, etc.",
+                }
+            ),
+            "imagen": forms.ClearableFileInput(attrs={"class": "form-control"}),
+            "mostrar_imagen_cotizacion": forms.CheckboxInput(
+                attrs={"class": "form-check-input"}
+            ),
+            "requiere_actualizacion_precio": forms.CheckboxInput(
+                attrs={"class": "form-check-input"}
+            ),
+            "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
         labels = {
-            'codigo_interno': 'Código interno',
-            'nombre': 'Nombre',
-            'tipo': 'Tipo',
-            'unidad_cotizacion': 'Unidad de cotización',
-            'descripcion_cotizacion': 'Descripción para cotización',
-            'descripcion_interna': 'Descripción interna',
-            'clave_sat': 'Clave SAT',
-            'unidad_sat': 'Unidad SAT',
-            'marca': 'Marca',
-            'modelo': 'Modelo',
-            'medida': 'Medida',
-            'peso': 'Peso',
-            'especificaciones': 'Especificaciones',
-            'imagen': 'Imagen del producto',
-            'mostrar_imagen_cotizacion': 'Mostrar imagen en cotización',
-            'requiere_actualizacion_precio': 'Requiere actualización de precio',
-            'activo': 'Activo',
+            "codigo_interno": "Código interno",
+            "nombre": "Nombre",
+            "tipo": "Tipo",
+            "unidad_cotizacion": "Unidad de cotización",
+            "descripcion_cotizacion": "Descripción para cotización",
+            "descripcion_interna": "Descripción interna",
+            "clave_sat": "Clave SAT",
+            "unidad_sat": "Unidad SAT",
+            'producto_almacen_relacionado': 'Producto relacionado en almacén',
+            "marca": "Marca",
+            "modelo": "Modelo",
+            "medida": "Medida",
+            "peso": "Peso",
+            "especificaciones": "Especificaciones",
+            "imagen": "Imagen del producto",
+            "mostrar_imagen_cotizacion": "Mostrar imagen en cotización",
+            "requiere_actualizacion_precio": "Requiere actualización de precio",
+            "activo": "Activo",
         }
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+            self.fields['clave_sat'].queryset = ClaveSAT.objects.filter(
+                activo=True
+            ).order_by('clave')
 
-        self.fields['clave_sat'].queryset = ClaveSAT.objects.filter(
-            activo=True
-        ).order_by('clave')
+            self.fields['unidad_sat'].queryset = UnidadSAT.objects.filter(
+                activo=True
+            ).order_by('clave')
 
-        self.fields['unidad_sat'].queryset = UnidadSAT.objects.filter(
-            activo=True
-        ).order_by('clave')
+            productos_almacen = (
+                ProductoAlmacen.objects.filter(activo=True)
+                .select_related('categoria', 'unidad', 'ubicacion_predeterminada')
+                .order_by('nombre')
+            )
 
-        self.fields['clave_sat'].empty_label = 'Selecciona una clave SAT'
-        self.fields['unidad_sat'].empty_label = 'Selecciona una unidad SAT'
+            if (
+                self.instance
+                and self.instance.pk
+                and self.instance.producto_almacen_relacionado_id
+            ):
+                producto_actual = ProductoAlmacen.objects.filter(
+                    pk=self.instance.producto_almacen_relacionado_id
+                )
+
+                productos_almacen = (productos_almacen | producto_actual).distinct()
+
+            self.fields['producto_almacen_relacionado'].queryset = productos_almacen
+
+            self.fields['clave_sat'].empty_label = 'Selecciona una clave SAT'
+            self.fields['unidad_sat'].empty_label = 'Selecciona una unidad SAT'
 
 
 class PrecioProductoCotizableForm(forms.ModelForm):
     class Meta:
         model = PrecioProductoCotizable
         fields = [
-            'costo',
-            'precio_unitario',
-            'moneda',
-            'proveedor_referencia',
-            'url_referencia',
-            'fecha_vigencia',
-            'vigente',
-            'observaciones',
-            'activo',
+            "costo",
+            "precio_unitario",
+            "moneda",
+            "proveedor_referencia",
+            "url_referencia",
+            "fecha_vigencia",
+            "vigente",
+            "observaciones",
+            "activo",
         ]
 
         widgets = {
-            'costo': forms.NumberInput(attrs={
-                'class': 'form-control',
-                'step': '0.01',
-                'min': '0'
-            }),
-            'precio_unitario': forms.NumberInput(attrs={
-                'class': 'form-control',
-                'step': '0.01',
-                'min': '0'
-            }),
-            'moneda': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'proveedor_referencia': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Proveedor, tienda o referencia'
-            }),
-            'url_referencia': forms.URLInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'https://...'
-            }),
-            'fecha_vigencia': forms.DateInput(attrs={
-                'class': 'form-control',
-                'type': 'date'
-            }),
-            'vigente': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
-            'observaciones': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 3,
-                'placeholder': 'Notas sobre este precio'
-            }),
-            'activo': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
+            "costo": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.01", "min": "0"}
+            ),
+            "precio_unitario": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.01", "min": "0"}
+            ),
+            "moneda": forms.Select(attrs={"class": "form-select"}),
+            "proveedor_referencia": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Proveedor, tienda o referencia",
+                }
+            ),
+            "url_referencia": forms.URLInput(
+                attrs={"class": "form-control", "placeholder": "https://..."}
+            ),
+            "fecha_vigencia": forms.DateInput(
+                attrs={"class": "form-control", "type": "date"}
+            ),
+            "vigente": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            "observaciones": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 3,
+                    "placeholder": "Notas sobre este precio",
+                }
+            ),
+            "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
         labels = {
-            'costo': 'Costo interno',
-            'precio_unitario': 'Precio unitario de venta',
-            'moneda': 'Moneda',
-            'proveedor_referencia': 'Proveedor / referencia',
-            'url_referencia': 'URL de referencia',
-            'fecha_vigencia': 'Fecha de vigencia',
-            'vigente': 'Precio vigente',
-            'observaciones': 'Observaciones',
-            'activo': 'Activo',
+            "costo": "Costo interno",
+            "precio_unitario": "Precio unitario de venta",
+            "moneda": "Moneda",
+            "proveedor_referencia": "Proveedor / referencia",
+            "url_referencia": "URL de referencia",
+            "fecha_vigencia": "Fecha de vigencia",
+            "vigente": "Precio vigente",
+            "observaciones": "Observaciones",
+            "activo": "Activo",
         }
-        
+
+
 class CotizacionForm(forms.ModelForm):
     class Meta:
         model = Cotizacion
         fields = [
-            'tipo_formato',
-            'condicion_pago',
-            'asunto',
-            'fecha',
-            'porcentaje_ganancia',
-            'vigencia_dias_habiles',
-            'tiempo_entrega',
-            'condiciones_comerciales',
-            'observaciones_internas',
+            "tipo_formato",
+            "condicion_pago",
+            "asunto",
+            "fecha",
+            "porcentaje_ganancia",
+            "vigencia_dias_habiles",
+            "tiempo_entrega",
+            "condiciones_comerciales",
+            "observaciones_internas",
         ]
 
         widgets = {
-            'tipo_formato': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'condicion_pago': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'asunto': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Ej. Suministro e instalación de equipamiento de telecomunicaciones'
-            }),
-            'fecha': forms.DateInput(attrs={
-                'class': 'form-control',
-                'type': 'date'
-            }),
-            'porcentaje_ganancia': forms.NumberInput(attrs={
-                'class': 'form-control',
-                'step': '0.01',
-                'min': '0'
-            }),
-            'vigencia_dias_habiles': forms.NumberInput(attrs={
-                'class': 'form-control',
-                'min': '1'
-            }),
-            'tiempo_entrega': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Ej. 10 días hábiles'
-            }),
-            'condiciones_comerciales': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 4,
-                'placeholder': 'Condiciones comerciales de la cotización'
-            }),
-            'observaciones_internas': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 3,
-                'placeholder': 'Notas internas para ventas o dirección'
-            }),
+            "tipo_formato": forms.Select(attrs={"class": "form-select"}),
+            "condicion_pago": forms.Select(attrs={"class": "form-select"}),
+            "asunto": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Ej. Suministro e instalación de equipamiento de telecomunicaciones",
+                }
+            ),
+            "fecha": forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+            "porcentaje_ganancia": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.01", "min": "0"}
+            ),
+            "vigencia_dias_habiles": forms.NumberInput(
+                attrs={"class": "form-control", "min": "1"}
+            ),
+            "tiempo_entrega": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Ej. 10 días hábiles"}
+            ),
+            "condiciones_comerciales": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 4,
+                    "placeholder": "Condiciones comerciales de la cotización",
+                }
+            ),
+            "observaciones_internas": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 3,
+                    "placeholder": "Notas internas para ventas o dirección",
+                }
+            ),
         }
 
 
@@ -518,60 +513,50 @@ class CotizacionDetalleManualForm(forms.ModelForm):
     class Meta:
         model = CotizacionDetalle
         fields = [
-            'tipo',
-            'cantidad',
-            'descripcion',
-            'unidad',
-            'clave_sat',
-            'unidad_sat',
-            'costo_unitario',
-            'porcentaje_ganancia',
-            'precio_unitario',
-            'mostrar_imagen',
+            "tipo",
+            "cantidad",
+            "descripcion",
+            "unidad",
+            "clave_sat",
+            "unidad_sat",
+            "costo_unitario",
+            "porcentaje_ganancia",
+            "precio_unitario",
+            "mostrar_imagen",
         ]
 
         widgets = {
-            'tipo': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'cantidad': forms.NumberInput(attrs={
-                'class': 'form-control',
-                'step': '0.01',
-                'min': '0.01'
-            }),
-            'descripcion': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 4,
-                'placeholder': 'Descripción del producto, material, equipo o servicio'
-            }),
-            'unidad': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'PZA, MTS, SERV, LOTE, ML'
-            }),
-            'clave_sat': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Clave SAT'
-            }),
-            'unidad_sat': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Unidad SAT'
-            }),
-            'costo_unitario': forms.NumberInput(attrs={
-                'class': 'form-control',
-                'step': '0.01',
-                'min': '0'
-            }),
-            'porcentaje_ganancia': forms.NumberInput(attrs={
-                'class': 'form-control',
-                'step': '0.01',
-                'min': '0'
-            }),
-            'precio_unitario': forms.NumberInput(attrs={
-                'class': 'form-control',
-                'step': '0.01',
-                'min': '0'
-            }),
-            'mostrar_imagen': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
+            "tipo": forms.Select(attrs={"class": "form-select"}),
+            "cantidad": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.01", "min": "0.01"}
+            ),
+            "descripcion": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 4,
+                    "placeholder": "Descripción del producto, material, equipo o servicio",
+                }
+            ),
+            "unidad": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "PZA, MTS, SERV, LOTE, ML",
+                }
+            ),
+            "clave_sat": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Clave SAT"}
+            ),
+            "unidad_sat": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Unidad SAT"}
+            ),
+            "costo_unitario": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.01", "min": "0"}
+            ),
+            "porcentaje_ganancia": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.01", "min": "0"}
+            ),
+            "precio_unitario": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.01", "min": "0"}
+            ),
+            "mostrar_imagen": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
