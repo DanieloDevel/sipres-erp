@@ -523,10 +523,10 @@ def expedientes_index(request):
 def expediente_create(request):
     if request.method == "POST":
         form = ExpedienteServicioForm(
-        request.POST,
-        request.FILES,
-        usuario_actual=request.user,
-    )
+            request.POST,
+            request.FILES,
+            usuario_actual=request.user,
+        )
 
         if form.is_valid():
             expediente = form.save(commit=False)
@@ -545,7 +545,7 @@ def expediente_create(request):
             usuario_actual=request.user,
             initial={
                 "activo": True,
-            }
+            },
         )
 
     context = {
@@ -3309,6 +3309,34 @@ def resultados_almacen_index(request):
     return render(request, "ventas/resultados_almacen/index.html", context)
 
 
+def construir_descripcion_expediente_desde_site_survey(site_survey):
+    partes = []
+
+    if site_survey.descripcion:
+        partes.append("DESCRIPCIÓN TÉCNICA DEL LEVANTAMIENTO:")
+        partes.append(site_survey.descripcion.strip())
+
+    if site_survey.lluvia_ideas:
+        partes.append("")
+        partes.append("OBSERVACIONES DE CAMPO:")
+        partes.append(site_survey.lluvia_ideas.strip())
+
+    if site_survey.materiales_sugeridos:
+        partes.append("")
+        partes.append("MATERIALES SUGERIDOS:")
+        partes.append(site_survey.materiales_sugeridos.strip())
+
+    if site_survey.servicios_propuestos:
+        partes.append("")
+        partes.append("SERVICIOS PROPUESTOS:")
+        partes.append(site_survey.servicios_propuestos.strip())
+
+    if not partes:
+        partes.append(site_survey.titulo_proyecto)
+
+    return "\n".join(partes)
+
+
 def obtener_siguiente_accion_site_survey(site_survey):
     if site_survey.estado == SiteSurveyEntrada.Estado.DESCARTADO:
         return {
@@ -3759,6 +3787,170 @@ def site_survey_vincular_cliente(request, pk):
 
 
 @login_required
+@permiso_modulo_required("VENTAS", "crear")
+@transaction.atomic
+def site_survey_crear_expediente(request, pk):
+    site_survey = get_object_or_404(
+        SiteSurveyEntrada.objects.select_related(
+            "cliente_vinculado",
+            "expediente",
+            "cotizacion",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    if site_survey.estado == SiteSurveyEntrada.Estado.DESCARTADO:
+        messages.warning(
+            request,
+            "No se puede crear expediente desde un Site Survey descartado.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if not site_survey.fecha_revision:
+        messages.warning(
+            request,
+            "Primero debes marcar el Site Survey como revisado.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if not site_survey.cliente_vinculado_id:
+        messages.warning(
+            request,
+            "Primero debes registrar o vincular un cliente antes de crear el expediente.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if site_survey.expediente_id:
+        messages.info(
+            request,
+            "Este Site Survey ya tiene un expediente vinculado.",
+        )
+        return redirect(
+            f"{reverse('ventas:expediente_detail', args=[site_survey.expediente_id])}?embed=1"
+        )
+
+    cliente = site_survey.cliente_vinculado
+
+    contacto_principal = cliente.contactos.filter(
+        activo=True,
+        principal=True,
+    ).first()
+
+    if not contacto_principal:
+        contacto_principal = (
+            cliente.contactos.filter(
+                activo=True,
+            )
+            .order_by("nombre")
+            .first()
+        )
+
+    direccion_principal = cliente.direcciones.filter(
+        activo=True,
+        principal=True,
+    ).first()
+
+    if not direccion_principal:
+        direccion_principal = (
+            cliente.direcciones.filter(
+                activo=True,
+            )
+            .order_by("tipo", "nombre_referencia")
+            .first()
+        )
+
+    initial = {
+        "cliente": cliente,
+        "contacto": contacto_principal,
+        "direccion_servicio": direccion_principal,
+        "telefono_contacto": (
+            contacto_principal.telefono
+            if contacto_principal and contacto_principal.telefono
+            else site_survey.cliente_telefono
+        ),
+        "correo_contacto": (
+            contacto_principal.correo
+            if contacto_principal and contacto_principal.correo
+            else ""
+        ),
+        "origen_solicitud": ExpedienteServicio.OrigenSolicitud.VISITA,
+        "descripcion_solicitud": construir_descripcion_expediente_desde_site_survey(
+            site_survey
+        ),
+        "site_survey_externo_id": site_survey.folio_externo,
+        "activo": True,
+    }
+
+    if request.method == "POST":
+        form = ExpedienteServicioForm(
+            request.POST,
+            request.FILES,
+            usuario_actual=request.user,
+            site_survey=site_survey,
+        )
+
+        if form.is_valid():
+            expediente = form.save(commit=False)
+
+            if expediente.cliente_id != site_survey.cliente_vinculado_id:
+                form.add_error(
+                    "cliente",
+                    "El expediente debe crearse con el cliente vinculado al Site Survey.",
+                )
+            else:
+                expediente.creado_por = request.user
+                expediente.estado = (
+                    ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
+                )
+                expediente.requiere_site_survey = False
+                expediente.site_survey_externo_id = site_survey.folio_externo
+                expediente.site_survey_estado = "Validado"
+                expediente.save()
+
+                site_survey.expediente = expediente
+                site_survey.estado = SiteSurveyEntrada.Estado.EXPEDIENTE_CREADO
+                site_survey.save(
+                    update_fields=[
+                        "expediente",
+                        "estado",
+                        "actualizado_en",
+                    ]
+                )
+
+                messages.success(
+                    request,
+                    f'Expediente "{expediente.folio}" creado correctamente desde el Site Survey.',
+                )
+
+                return redirect(
+                    f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+                )
+    else:
+        form = ExpedienteServicioForm(
+            usuario_actual=request.user,
+            site_survey=site_survey,
+            initial=initial,
+        )
+
+    context = {
+        "form": form,
+        "titulo": "Nuevo expediente desde Site Survey",
+        "modo": "crear",
+        "site_survey": site_survey,
+        "desde_site_survey": True,
+    }
+
+    return render(request, "ventas/expedientes/form.html", context)
+
+
+@login_required
 @permiso_modulo_required("VENTAS", "ver")
 def cliente_opciones_ajax(request):
     cliente_id = request.GET.get("cliente_id")
@@ -3825,3 +4017,4 @@ def cliente_opciones_ajax(request):
             "direcciones": direcciones,
         }
     )
+

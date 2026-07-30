@@ -76,12 +76,43 @@
                     </span>
                 </div>
 
-            {% elif site_survey.cliente_vinculado %}
+            {% elif site_survey.cliente_vinculado and not site_survey.expediente %}
+                <a href="{% url 'ventas:site_survey_crear_expediente' site_survey.pk %}?embed=1"
+                class="btn btn-primary"
+                data-open-tab="true"
+                data-tab-id="site-survey-crear-expediente-{{ site_survey.pk }}"
+                data-tab-title="Expediente {{ site_survey.folio_externo }}"
+                data-tab-icon="bi-folder-plus"
+                data-tab-url="{% url 'ventas:site_survey_crear_expediente' site_survey.pk %}?embed=1">
+                    <i class="bi bi-folder-plus"></i>
+                    Crear expediente
+                </a>
+
                 <div class="site-reviewed-chip">
                     <i class="bi bi-person-check"></i>
                     Cliente vinculado
                     <span>
                         {{ site_survey.cliente_vinculado.nombre_comercial }}
+                    </span>
+                </div>
+
+            {% elif site_survey.expediente %}
+                <a href="{% url 'ventas:expediente_detail' site_survey.expediente.pk %}?embed=1"
+                class="btn btn-outline-primary"
+                data-open-tab="true"
+                data-tab-id="ventas-expediente-{{ site_survey.expediente.pk }}"
+                data-tab-title="{{ site_survey.expediente.folio }}"
+                data-tab-icon="bi-folder2-open"
+                data-tab-url="{% url 'ventas:expediente_detail' site_survey.expediente.pk %}?embed=1">
+                    <i class="bi bi-folder2-open"></i>
+                    Ver expediente
+                </a>
+
+                <div class="site-reviewed-chip">
+                    <i class="bi bi-folder-check"></i>
+                    Expediente creado
+                    <span>
+                        {{ site_survey.expediente.folio }}
                     </span>
                 </div>
             {% endif %}

@@ -14,6 +14,7 @@
             <span class="rh-eyebrow">
                 <i class="bi bi-folder-plus"></i>
                 Ventas
+                
             </span>
             <h1>{{ titulo }}</h1>
             <p>
@@ -22,17 +23,27 @@
         </div>
 
         <div class="rh-header-actions">
-            <a href="{% url 'ventas:expedientes' %}?embed=1" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left"></i>
-                Volver
-            </a>
+            {% if desde_site_survey and site_survey %}
+                <a href="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1"
+                class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i>
+                    Volver
+                </a>
+            {% else %}
+                <a href="{% url 'ventas:expedientes' %}?embed=1"
+                class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i>
+                    Volver
+                </a>
+            {% endif %}
         </div>
     </div>
 
     <div class="rh-card">
-        <form method="post" enctype="multipart/form-data" novalidate
-        data-expediente-form="true"
-        data-cliente-opciones-url="{% url 'ventas:cliente_opciones_ajax' %}">
+        <form method="post"
+            enctype="multipart/form-data"
+            data-expediente-form="true"
+            data-cliente-opciones-url="{% url 'ventas:cliente_opciones_ajax' %}">
             {% csrf_token %}
 
             <div class="row g-3">

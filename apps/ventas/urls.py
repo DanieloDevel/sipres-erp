@@ -234,6 +234,11 @@ urlpatterns = [
         name="site_survey_vincular_cliente",
     ),
     path(
+        "site-surveys/<int:pk>/crear-expediente/",
+        views.site_survey_crear_expediente,
+        name="site_survey_crear_expediente",
+    ),
+    path(
         "ajax/clientes/opciones/",
         views.cliente_opciones_ajax,
         name="cliente_opciones_ajax",
