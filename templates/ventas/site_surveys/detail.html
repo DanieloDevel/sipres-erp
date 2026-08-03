@@ -96,7 +96,18 @@
                     </span>
                 </div>
 
-            {% elif site_survey.expediente %}
+            {% elif site_survey.expediente and not site_survey.cotizacion %}
+                <a href="{% url 'ventas:site_survey_crear_cotizacion' site_survey.pk %}?embed=1"
+                class="btn btn-primary"
+                data-open-tab="true"
+                data-tab-id="site-survey-crear-cotizacion-{{ site_survey.pk }}"
+                data-tab-title="Cotización {{ site_survey.folio_externo }}"
+                data-tab-icon="bi-file-earmark-plus"
+                data-tab-url="{% url 'ventas:site_survey_crear_cotizacion' site_survey.pk %}?embed=1">
+                    <i class="bi bi-file-earmark-plus"></i>
+                    Crear cotización
+                </a>
+
                 <a href="{% url 'ventas:expediente_detail' site_survey.expediente.pk %}?embed=1"
                 class="btn btn-outline-primary"
                 data-open-tab="true"
@@ -113,6 +124,37 @@
                     Expediente creado
                     <span>
                         {{ site_survey.expediente.folio }}
+                    </span>
+                </div>
+
+            {% elif site_survey.cotizacion %}
+                <a href="{% url 'ventas:cotizacion_detail' site_survey.cotizacion.pk %}?embed=1&origen=site_survey"
+                class="btn btn-primary"
+                data-open-tab="true"
+                data-tab-id="ventas-cotizacion-{{ site_survey.cotizacion.pk }}"
+                data-tab-title="{{ site_survey.cotizacion.folio }}"
+                data-tab-icon="bi-file-earmark-text"
+                data-tab-url="{% url 'ventas:cotizacion_detail' site_survey.cotizacion.pk %}?embed=1&origen=site_survey">
+                    <i class="bi bi-file-earmark-text"></i>
+                    Ver cotización
+                </a>
+
+                <a href="{% url 'ventas:expediente_detail' site_survey.expediente.pk %}?embed=1"
+                class="btn btn-outline-primary"
+                data-open-tab="true"
+                data-tab-id="ventas-expediente-{{ site_survey.expediente.pk }}"
+                data-tab-title="{{ site_survey.expediente.folio }}"
+                data-tab-icon="bi-folder2-open"
+                data-tab-url="{% url 'ventas:expediente_detail' site_survey.expediente.pk %}?embed=1">
+                    <i class="bi bi-folder2-open"></i>
+                    Ver expediente
+                </a>
+
+                <div class="site-reviewed-chip">
+                    <i class="bi bi-file-earmark-check"></i>
+                    Cotización creada
+                    <span>
+                        {{ site_survey.cotizacion.folio }}
                     </span>
                 </div>
             {% endif %}

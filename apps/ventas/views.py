@@ -3411,6 +3411,46 @@ def obtener_siguiente_accion_site_survey(site_survey):
         "boton_url": "",
     }
 
+def construir_asunto_cotizacion_desde_site_survey(site_survey):
+    asunto = (site_survey.titulo_proyecto or "").strip()
+
+    if not asunto and site_survey.expediente:
+        asunto = (site_survey.expediente.descripcion_solicitud or "").strip()
+
+    if not asunto:
+        asunto = f"Cotización derivada del Site Survey {site_survey.folio_externo}"
+
+    return asunto[:240]
+
+
+def construir_observaciones_cotizacion_desde_site_survey(site_survey):
+    partes = [
+        f"Cotización generada desde Site Survey {site_survey.folio_externo}.",
+    ]
+
+    if site_survey.descripcion:
+        partes.append("")
+        partes.append("DESCRIPCIÓN DEL LEVANTAMIENTO:")
+        partes.append(site_survey.descripcion.strip())
+
+    if site_survey.materiales_sugeridos:
+        partes.append("")
+        partes.append("MATERIALES SUGERIDOS:")
+        partes.append(site_survey.materiales_sugeridos.strip())
+
+    if site_survey.servicios_propuestos:
+        partes.append("")
+        partes.append("SERVICIOS PROPUESTOS:")
+        partes.append(site_survey.servicios_propuestos.strip())
+
+    if site_survey.propuestas_json:
+        partes.append("")
+        partes.append("PROPUESTAS DETECTADAS:")
+        partes.append(
+            "El Site Survey contiene propuestas u opciones. Revisar antes de agregar partidas definitivas."
+        )
+
+    return "\n".join(partes)
 
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
@@ -3949,6 +3989,143 @@ def site_survey_crear_expediente(request, pk):
 
     return render(request, "ventas/expedientes/form.html", context)
 
+
+@login_required
+@permiso_modulo_required("VENTAS", "crear")
+@transaction.atomic
+def site_survey_crear_cotizacion(request, pk):
+    site_survey = get_object_or_404(
+        SiteSurveyEntrada.objects.select_related(
+            "cliente_vinculado",
+            "expediente",
+            "cotizacion",
+            "expediente__cliente",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    if site_survey.estado == SiteSurveyEntrada.Estado.DESCARTADO:
+        messages.warning(
+            request,
+            "No se puede crear cotización desde un Site Survey descartado.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if not site_survey.fecha_revision:
+        messages.warning(
+            request,
+            "Primero debes marcar el Site Survey como revisado.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if not site_survey.cliente_vinculado_id:
+        messages.warning(
+            request,
+            "Primero debes registrar o vincular un cliente.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if not site_survey.expediente_id:
+        messages.warning(
+            request,
+            "Primero debes crear el expediente desde el Site Survey.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    if site_survey.cotizacion_id:
+        messages.info(
+            request,
+            "Este Site Survey ya tiene una cotización vinculada.",
+        )
+        return redirect(
+            f"{reverse('ventas:cotizacion_detail', args=[site_survey.cotizacion_id])}?embed=1&origen=site_survey"
+        )
+
+    expediente = site_survey.expediente
+    cliente = expediente.cliente
+
+    condicion_pago = Cotizacion.CondicionPago.ANTICIPO_70
+    tipo_formato = Cotizacion.TipoFormato.PUBLICO_GENERAL
+
+    if cliente.es_gobierno:
+        condicion_pago = Cotizacion.CondicionPago.CREDITO_30_DIAS
+        tipo_formato = Cotizacion.TipoFormato.GOBIERNO
+    elif cliente.es_frecuente:
+        condicion_pago = Cotizacion.CondicionPago.CONTADO
+
+    initial = {
+        "tipo_formato": tipo_formato,
+        "condicion_pago": condicion_pago,
+        "fecha": timezone.localdate(),
+        "porcentaje_ganancia": Decimal("35.00"),
+        "vigencia_dias_habiles": 10,
+        "asunto": construir_asunto_cotizacion_desde_site_survey(site_survey),
+        "observaciones_internas": construir_observaciones_cotizacion_desde_site_survey(site_survey),
+        "condiciones_comerciales": (
+            "Precios sujetos a revisión final de materiales, existencias y validación técnica."
+        ),
+    }
+
+    if request.method == "POST":
+        form = CotizacionForm(request.POST)
+
+        if form.is_valid():
+            cotizacion = form.save(commit=False)
+            cotizacion.expediente = expediente
+            cotizacion.cliente = cliente
+            cotizacion.creada_por = request.user
+            cotizacion.estado = Cotizacion.EstadoCotizacion.BORRADOR
+            cotizacion.estado_envio = Cotizacion.EstadoEnvio.PENDIENTE
+            cotizacion.medio_envio = Cotizacion.MedioEnvio.SIN_MEDIO
+            cotizacion.save()
+
+            expediente.estado = ExpedienteServicio.EstadoExpediente.COTIZADO
+            expediente.save(
+                update_fields=[
+                    "estado",
+                    "actualizado_en",
+                ]
+            )
+
+            site_survey.cotizacion = cotizacion
+            site_survey.estado = SiteSurveyEntrada.Estado.COTIZACION_GENERADA
+            site_survey.save(
+                update_fields=[
+                    "cotizacion",
+                    "estado",
+                    "actualizado_en",
+                ]
+            )
+
+            messages.success(
+                request,
+                f'Cotización "{cotizacion.folio}" creada desde el Site Survey. Ahora puedes agregar o revisar partidas.',
+            )
+
+            return redirect(
+                f"{reverse('ventas:cotizacion_detail', args=[cotizacion.pk])}?embed=1&origen=site_survey"
+            )
+    else:
+        form = CotizacionForm(initial=initial)
+
+    context = {
+        "form": form,
+        "expediente": expediente,
+        "site_survey": site_survey,
+        "titulo": "Nueva cotización desde Site Survey",
+        "desde_site_survey": True,
+    }
+
+    return render(request, "ventas/cotizaciones/form.html", context)
 
 @login_required
 @permiso_modulo_required("VENTAS", "ver")

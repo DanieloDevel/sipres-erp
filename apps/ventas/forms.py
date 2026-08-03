@@ -264,7 +264,7 @@ class ExpedienteServicioForm(forms.ModelForm):
                     "class": "form-control",
                     "placeholder": "ID o folio del Site Survey Validado",
                 }
-            ),
+            ),  
             "responsable_ventas": forms.Select(attrs={"class": "form-select"}),
             "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }

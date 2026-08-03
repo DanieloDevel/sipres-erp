@@ -22,12 +22,33 @@
         </div>
 
         <div class="rh-header-actions">
-            <a href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left"></i>
-                Volver
-            </a>
+            {% if desde_site_survey and site_survey %}
+                <a href="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1"
+                class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i>
+                    Volver
+                </a>
+            {% else %}
+                <a href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1"
+                class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i>
+                    Volver
+                </a>
+            {% endif %}
         </div>
     </div>
+    {% if desde_site_survey and site_survey %}
+        <div class="alert alert-info border-0 rounded-4 mb-3">
+            <strong>
+                <i class="bi bi-clipboard-data"></i>
+                Cotización desde Site Survey
+            </strong>
+            <br>
+            Se usará la información del levantamiento
+            <strong>{{ site_survey.folio_externo }}</strong>
+            para crear una cotización base en borrador.
+        </div>
+    {% endif %}
 
     <div class="rh-card">
         <form method="post" novalidate>
