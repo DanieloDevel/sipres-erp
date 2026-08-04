@@ -93,38 +93,134 @@ from django.http import JsonResponse
 from django.db.models import Q
 
 from apps.ventas.models import ClaveSAT
+import re
+import unicodedata
 
+import re
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+from apps.ventas.services.sat_ai import buscar_claves_sat_con_ia
 
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
 def buscar_claves_sat_ajax(request):
     q = request.GET.get("q", "").strip()
+    tipo = request.GET.get("tipo", "").strip()
 
-    if len(q) < 2:
-        return JsonResponse({"results": []})
+    if len(q) < 3:
+        return JsonResponse(
+            {
+                "ok": False,
+                "results": [],
+                "error": "Escribe al menos 3 caracteres para buscar con IA.",
+            },
+            status=400,
+        )
 
-    claves = ClaveSAT.objects.filter(activo=True)
+    try:
+        resultados = buscar_claves_sat_con_ia(q, tipo_partida=tipo)
+    except ValueError as error:
+        return JsonResponse(
+            {
+                "ok": False,
+                "results": [],
+                "error": str(error),
+            },
+            status=400,
+        )
+    except Exception as error:
+        return JsonResponse(
+            {
+                "ok": False,
+                "results": [],
+                "error": (
+                    "No se pudo consultar Gemini en este momento. "
+                    "Revisa la API key, el modelo configurado o la conexión."
+                ),
+            },
+            status=502,
+        )
 
-    tokens = [token.strip() for token in q.split() if len(token.strip()) >= 2]
-
-    filtro = Q(clave__icontains=q) | Q(descripcion__icontains=q)
-
-    for token in tokens[:5]:
-        filtro |= Q(clave__icontains=token) | Q(descripcion__icontains=token)
-
-    claves = claves.filter(filtro).order_by("clave")[:30]
-
-    resultados = [
+    return JsonResponse(
         {
-            "id": clave.pk,
-            "clave": clave.clave,
-            "descripcion": clave.descripcion,
-            "texto": f"{clave.clave} - {clave.descripcion}",
+            "ok": True,
+            "results": resultados,
         }
-        for clave in claves
-    ]
+    )
+    
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+@require_POST
+def guardar_clave_sat_detalle_ajax(request, pk):
+    detalle = get_object_or_404(
+        CotizacionDetalle.objects.select_related(
+            "cotizacion",
+            "producto_cotizable",
+        ),
+        pk=pk,
+        activo=True,
+    )
 
-    return JsonResponse({"results": resultados})
+    cotizacion = detalle.cotizacion
+
+    if not cotizacion_puede_editar(cotizacion):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "La cotización ya no se puede editar.",
+            },
+            status=403,
+        )
+
+    clave = re.sub(r"\D", "", request.POST.get("clave", "").strip())
+    descripcion = request.POST.get("descripcion", "").strip()
+
+    if not re.fullmatch(r"\d{8}", clave):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "La clave SAT debe tener 8 dígitos.",
+            },
+            status=400,
+        )
+
+    if not descripcion:
+        descripcion = f"Clave SAT {clave}"
+
+    clave_sat, _ = ClaveSAT.objects.update_or_create(
+        clave=clave,
+        defaults={
+            "descripcion": descripcion,
+            "activo": True,
+        },
+    )
+
+    detalle.clave_sat = clave
+    detalle.save(
+        update_fields=[
+            "clave_sat",
+            "actualizado_en",
+        ]
+    )
+
+    producto_actualizado = False
+
+    if detalle.producto_cotizable_id:
+        ProductoCotizable.objects.filter(
+            pk=detalle.producto_cotizable_id,
+        ).update(
+            clave_sat=clave_sat,
+        )
+        producto_actualizado = True
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "clave": clave_sat.clave,
+            "descripcion": clave_sat.descripcion,
+            "producto_actualizado": producto_actualizado,
+        }
+    )
 
 def cotizacion_detalle_es_material(detalle):
     return detalle.tipo in [

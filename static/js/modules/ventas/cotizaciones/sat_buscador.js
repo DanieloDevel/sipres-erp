@@ -7,18 +7,31 @@
 
     const searchUrl = modal.dataset.satSearchUrl;
     const inputBusqueda = document.getElementById("busquedaClaveSAT");
+    const btnBuscarIA = document.getElementById("btnBuscarClaveSATIA");
     const contenedorResultados = document.getElementById("claveSATResultados");
     const loading = document.getElementById("claveSATLoading");
     const empty = document.getElementById("claveSATEmpty");
 
     let targetInputId = null;
-    let timeoutBusqueda = null;
+    let targetSaveUrl = null;
+    let tipoPartidaActual = "";
+
+    function getCookie(name) {
+        const value = `; ${document.cookie}`;
+        const parts = value.split(`; ${name}=`);
+
+        if (parts.length === 2) {
+            return parts.pop().split(";").shift();
+        }
+
+        return "";
+    }
 
     function limpiarTexto(texto) {
         return String(texto || "")
             .replace(/\s+/g, " ")
             .trim()
-            .slice(0, 90);
+            .slice(0, 140);
     }
 
     function setLoading(activo) {
@@ -45,6 +58,27 @@
         setEmpty(false);
     }
 
+    function setBotonBuscando(activo) {
+        if (!btnBuscarIA) {
+            return;
+        }
+
+        btnBuscarIA.disabled = activo;
+
+        if (activo) {
+            btnBuscarIA.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Buscando...';
+        } else {
+            btnBuscarIA.innerHTML = '<i class="bi bi-stars"></i> Buscar con IA';
+        }
+    }
+
+    function crearFuenteItem(fuente) {
+        const item = document.createElement("small");
+        item.className = "cotizador-sat-source";
+        item.textContent = fuente;
+        return item;
+    }
+
     function crearResultadoItem(item) {
         const row = document.createElement("button");
         row.type = "button";
@@ -58,20 +92,50 @@
         clave.textContent = item.clave;
 
         const descripcion = document.createElement("span");
-        descripcion.textContent = item.descripcion;
+        descripcion.textContent = item.descripcion || "Sin descripción";
 
         main.appendChild(clave);
         main.appendChild(descripcion);
 
+        if (item.motivo) {
+            const motivo = document.createElement("small");
+            motivo.className = "text-muted";
+            motivo.textContent = item.motivo;
+            main.appendChild(motivo);
+        }
+
+        if (item.fuentes && item.fuentes.length > 0) {
+            const fuentes = document.createElement("div");
+            fuentes.className = "cotizador-sat-sources";
+
+            item.fuentes.slice(0, 3).forEach(function (fuente) {
+                fuentes.appendChild(crearFuenteItem(fuente));
+            });
+
+            main.appendChild(fuentes);
+        }
+
+        const actionWrap = document.createElement("div");
+        actionWrap.className = "cotizador-sat-result-side";
+
+        if (typeof item.confianza !== "undefined") {
+            const confianza = document.createElement("div");
+            confianza.className = "cotizador-sat-confidence";
+            confianza.textContent = `${item.confianza}%`;
+            actionWrap.appendChild(confianza);
+        }
+
         const action = document.createElement("div");
         action.className = "cotizador-sat-result-action";
-        action.innerHTML = '<i class="bi bi-check2-circle"></i> Usar';
+        action.innerHTML = '<i class="bi bi-check2-circle"></i> Usar y guardar';
+
+        actionWrap.appendChild(action);
 
         row.appendChild(main);
-        row.appendChild(action);
+        row.appendChild(actionWrap);
 
         row.addEventListener("click", function () {
-            seleccionarClaveSAT(item.clave);
+            seleccionarClaveSAT(item);
         });
 
         return row;
@@ -90,30 +154,34 @@
         });
     }
 
-    async function buscarClavesSAT(query) {
-        query = limpiarTexto(query);
+    async function buscarClavesSAT() {
+        const query = limpiarTexto(inputBusqueda.value);
 
-        if (query.length < 2) {
+        if (query.length < 3) {
             limpiarResultados();
+            setEmpty(true);
             return;
         }
 
         setLoading(true);
         setEmpty(false);
+        setBotonBuscando(true);
 
         try {
-            const url = `${searchUrl}?q=${encodeURIComponent(query)}`;
+            const url = `${searchUrl}?q=${encodeURIComponent(query)}&tipo=${encodeURIComponent(tipoPartidaActual)}`;
+
             const response = await fetch(url, {
                 headers: {
                     "X-Requested-With": "XMLHttpRequest",
                 },
             });
 
-            if (!response.ok) {
-                throw new Error("Error al buscar claves SAT.");
+            const data = await response.json();
+
+            if (!response.ok || !data.ok) {
+                throw new Error(data.error || "Error al buscar claves SAT con IA.");
             }
 
-            const data = await response.json();
             renderResultados(data.results || []);
         } catch (error) {
             limpiarResultados();
@@ -121,10 +189,38 @@
             console.error(error);
         } finally {
             setLoading(false);
+            setBotonBuscando(false);
         }
     }
 
-    function seleccionarClaveSAT(clave) {
+    async function guardarClaveSAT(item) {
+        if (!targetSaveUrl) {
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("clave", item.clave || "");
+        formData.append("descripcion", item.descripcion || "");
+
+        const response = await fetch(targetSaveUrl, {
+            method: "POST",
+            headers: {
+                "X-CSRFToken": getCookie("csrftoken"),
+                "X-Requested-With": "XMLHttpRequest",
+            },
+            body: formData,
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.ok) {
+            throw new Error(data.error || "No se pudo guardar la clave SAT.");
+        }
+
+        return data;
+    }
+
+    async function seleccionarClaveSAT(item) {
         if (!targetInputId) {
             return;
         }
@@ -135,19 +231,26 @@
             return;
         }
 
-        inputDestino.value = clave;
+        inputDestino.value = item.clave;
         inputDestino.dispatchEvent(new Event("input", { bubbles: true }));
         inputDestino.dispatchEvent(new Event("change", { bubbles: true }));
 
-        if (typeof bootstrap !== "undefined") {
-            const instancia = bootstrap.Modal.getInstance(modal);
+        try {
+            await guardarClaveSAT(item);
 
-            if (instancia) {
-                instancia.hide();
+            if (typeof bootstrap !== "undefined") {
+                const instancia = bootstrap.Modal.getInstance(modal);
+
+                if (instancia) {
+                    instancia.hide();
+                }
             }
-        }
 
-        inputDestino.focus();
+            inputDestino.focus();
+        } catch (error) {
+            console.error(error);
+            alert(error.message || "No se pudo guardar la clave SAT.");
+        }
     }
 
     modal.addEventListener("show.bs.modal", function (event) {
@@ -158,6 +261,8 @@
         }
 
         targetInputId = boton.dataset.satTargetInput || null;
+        targetSaveUrl = boton.dataset.satSaveUrl || null;
+        tipoPartidaActual = boton.dataset.satTipo || "";
 
         const textoSugerido = limpiarTexto(boton.dataset.satSearchText || "");
         const inputDestino = targetInputId ? document.getElementById(targetInputId) : null;
@@ -165,10 +270,6 @@
 
         inputBusqueda.value = textoSugerido || claveActual;
         limpiarResultados();
-
-        if (inputBusqueda.value.length >= 2) {
-            buscarClavesSAT(inputBusqueda.value);
-        }
     });
 
     modal.addEventListener("shown.bs.modal", function () {
@@ -178,11 +279,16 @@
         }
     });
 
-    inputBusqueda.addEventListener("input", function () {
-        clearTimeout(timeoutBusqueda);
+    if (btnBuscarIA) {
+        btnBuscarIA.addEventListener("click", buscarClavesSAT);
+    }
 
-        timeoutBusqueda = setTimeout(function () {
-            buscarClavesSAT(inputBusqueda.value);
-        }, 280);
-    });
+    if (inputBusqueda) {
+        inputBusqueda.addEventListener("keydown", function (event) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                buscarClavesSAT();
+            }
+        });
+    }
 })();

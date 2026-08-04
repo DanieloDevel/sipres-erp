@@ -127,3 +127,38 @@
         width: fit-content;
     }
 }
+
+.cotizador-sat-result-side {
+    display: grid;
+    justify-items: end;
+    gap: 6px;
+}
+
+.cotizador-sat-confidence {
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: #ecfeff;
+    color: #0e7490;
+    font-size: 0.76rem;
+    font-weight: 850;
+}
+
+.cotizador-sat-sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.cotizador-sat-source {
+    display: inline-flex;
+    max-width: 260px;
+    padding: 3px 7px;
+    overflow: hidden;
+    color: #0369a1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: #e0f2fe;
+    border-radius: 999px;
+    font-size: 0.72rem;
+}

@@ -214,6 +214,11 @@ urlpatterns = [
         name="buscar_claves_sat_ajax",
     ),
     path(
+        "ajax/cotizaciones/detalles/<int:pk>/guardar-clave-sat/",
+        views.guardar_clave_sat_detalle_ajax,
+        name="guardar_clave_sat_detalle_ajax",
+    ),
+    path(
         "site-surveys/",
         views.site_surveys_index,
         name="site_surveys_index",

@@ -29,6 +29,12 @@ SITE_SURVEY_API_KEY = os.environ.get(
     "CAMBIAR_TOKEN_SITE_SURVEY_LOCAL",
 )
 
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+GEMINI_SAT_MODEL = os.environ.get("GEMINI_SAT_MODEL", "gemini-3.6-flash")
+
+
+GOOGLE_CSE_API_KEY = os.environ.get("GOOGLE_CSE_API_KEY", "")
+GOOGLE_CSE_ID = os.environ.get("GOOGLE_CSE_ID", "")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
