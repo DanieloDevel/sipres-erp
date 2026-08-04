@@ -209,6 +209,11 @@ urlpatterns = [
         name="buscar_productos_almacen_ajax",
     ),
     path(
+        "ajax/claves-sat/buscar/",
+        views.buscar_claves_sat_ajax,
+        name="buscar_claves_sat_ajax",
+    ),
+    path(
         "site-surveys/",
         views.site_surveys_index,
         name="site_surveys_index",

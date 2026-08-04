@@ -89,6 +89,42 @@ from difflib import SequenceMatcher
 from decimal import Decimal
 from django.db.models import Q, Max
 
+from django.http import JsonResponse
+from django.db.models import Q
+
+from apps.ventas.models import ClaveSAT
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def buscar_claves_sat_ajax(request):
+    q = request.GET.get("q", "").strip()
+
+    if len(q) < 2:
+        return JsonResponse({"results": []})
+
+    claves = ClaveSAT.objects.filter(activo=True)
+
+    tokens = [token.strip() for token in q.split() if len(token.strip()) >= 2]
+
+    filtro = Q(clave__icontains=q) | Q(descripcion__icontains=q)
+
+    for token in tokens[:5]:
+        filtro |= Q(clave__icontains=token) | Q(descripcion__icontains=token)
+
+    claves = claves.filter(filtro).order_by("clave")[:30]
+
+    resultados = [
+        {
+            "id": clave.pk,
+            "clave": clave.clave,
+            "descripcion": clave.descripcion,
+            "texto": f"{clave.clave} - {clave.descripcion}",
+        }
+        for clave in claves
+    ]
+
+    return JsonResponse({"results": resultados})
 
 def cotizacion_detalle_es_material(detalle):
     return detalle.tipo in [

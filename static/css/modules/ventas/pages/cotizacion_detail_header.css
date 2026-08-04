@@ -1,0 +1,150 @@
+/* =========================================================
+   HEADER DETALLE COTIZACIÓN
+   Ajuste visual independiente para no tocar ventas.css
+========================================================= */
+
+.cotizador-page .cotizador-header {
+    display: grid !important;
+    grid-template-columns: minmax(270px, 0.9fr) minmax(520px, 1.1fr) minmax(460px, 0.9fr) !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+    margin-bottom: 14px !important;
+    padding: 14px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 20px;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.06);
+}
+
+.cotizador-page .cotizador-header > div {
+    min-width: 0;
+}
+
+/* Título */
+.cotizador-page .cotizador-header .rh-eyebrow {
+    margin-bottom: 4px;
+    font-size: 0.72rem;
+}
+
+.cotizador-page .cotizador-header h1 {
+    font-size: 1.45rem;
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+}
+
+.cotizador-page .cotizador-header p {
+    max-width: 360px;
+    font-size: 0.82rem;
+}
+
+/* KPIs */
+.cotizador-page .cotizador-kpi-grid {
+    grid-template-columns: repeat(4, minmax(110px, 1fr)) !important;
+    gap: 8px !important;
+    max-width: none !important;
+    align-self: center;
+}
+
+.cotizador-page .cotizador-kpi-grid .rh-kpi-card {
+    min-width: 0 !important;
+    min-height: 76px;
+    max-height: none !important;
+    padding: 10px 12px !important;
+    border-radius: 12px !important;
+    box-shadow: none;
+}
+
+.cotizador-page .cotizador-kpi-grid .rh-kpi-card span {
+    font-size: 0.68rem;
+}
+
+.cotizador-page .cotizador-kpi-grid .rh-kpi-card strong {
+    font-size: 0.98rem !important;
+}
+
+/* Acciones */
+.cotizador-page .rh-header-actions {
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-end;
+    align-content: center;
+    gap: 8px !important;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.cotizador-page .rh-header-actions .btn {
+    min-height: 34px;
+    border-radius: 9px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+/* Agrupadores de botones de documentos */
+.cotizador-page .cotizador-botones-docs,
+.cotizador-page .cotizador-pdf-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    background: #f8fafc;
+    border: 1px solid #dbeafe;
+    border-radius: 12px;
+}
+
+.cotizador-page .cotizador-botones-docs .btn,
+.cotizador-page .cotizador-pdf-actions .btn {
+    min-width: 36px;
+    height: 34px;
+    padding: 0 10px;
+}
+
+/* Botón sugerir partidas */
+.cotizador-page .rh-header-actions [data-bs-target="#modalSugerenciasSiteSurvey"] {
+    border-color: #2563eb;
+    color: #2563eb;
+    background: #eff6ff;
+}
+
+.cotizador-page .rh-header-actions [data-bs-target="#modalSugerenciasSiteSurvey"]:hover {
+    color: #ffffff;
+    background: #2563eb;
+}
+
+/* Responsive */
+@media (max-width: 1550px) {
+    .cotizador-page .cotizador-header {
+        grid-template-columns: 1fr !important;
+    }
+
+    .cotizador-page .cotizador-kpi-grid {
+        grid-template-columns: repeat(4, minmax(120px, 1fr)) !important;
+    }
+
+    .cotizador-page .rh-header-actions {
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 768px) {
+    .cotizador-page .cotizador-header {
+        padding: 12px;
+        border-radius: 16px;
+    }
+
+    .cotizador-page .cotizador-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    .cotizador-page .rh-header-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .cotizador-page .rh-header-actions .btn,
+    .cotizador-page .cotizador-botones-docs,
+    .cotizador-page .cotizador-pdf-actions {
+        width: 100%;
+        justify-content: center;
+    }
+}

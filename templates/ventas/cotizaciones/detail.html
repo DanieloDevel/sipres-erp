@@ -6,6 +6,8 @@
 {% block content %}
 
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}?v=reordenar-ghost-2">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_detail_header.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_sat_buscador.css' %}?v=1">
 
 <div class="rh-page ventas-page cotizador-page">
 
@@ -382,9 +384,27 @@
                                 <td>{{ detalle.unidad }}</td>
 
                                 <td class="cotizador-sat-cell">
-                                    <input type="text" name="clave_sat" value="{{ detalle.clave_sat|default:'' }}"
-                                        form="formDetalle{{ detalle.pk }}"
-                                        class="form-control form-control-sm cotizador-inline-input" {% if not puede_editar_cotizacion %}readonly{% endif %}>
+                                    <div class="cotizador-sat-input-group">
+                                        <input type="text"
+                                            id="claveSatDetalle{{ detalle.pk }}"
+                                            name="clave_sat"
+                                            value="{{ detalle.clave_sat|default:'' }}"
+                                            form="formDetalle{{ detalle.pk }}"
+                                            class="form-control form-control-sm cotizador-inline-input"
+                                            {% if not puede_editar_cotizacion %}readonly{% endif %}>
+
+                                        {% if puede_editar_cotizacion %}
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary cotizador-sat-search-btn"
+                                                    title="Buscar clave SAT"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#modalClaveSAT"
+                                                    data-sat-target-input="claveSatDetalle{{ detalle.pk }}"
+                                                    data-sat-search-text="{{ detalle.nombre_concepto|default:detalle.descripcion|striptags|escape }}">
+                                                <i class="bi bi-search"></i>
+                                            </button>
+                                        {% endif %}
+                                    </div>
                                 </td>
 
                                 <td>
@@ -657,6 +677,75 @@
     </div>
 
 </div>
+
+{% if puede_editar_cotizacion %}
+<div class="modal fade"
+     id="modalClaveSAT"
+     tabindex="-1"
+     aria-labelledby="modalClaveSATLabel"
+     aria-hidden="true"
+     data-sat-search-url="{% url 'ventas:buscar_claves_sat_ajax' %}">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content cotizador-sat-modal">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="modalClaveSATLabel">
+                        <i class="bi bi-search"></i>
+                        Buscar clave SAT
+                    </h5>
+                    <small class="text-muted">
+                        Busca por clave, producto, servicio o descripción.
+                    </small>
+                </div>
+
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="cotizador-sat-search-box">
+                    <label for="busquedaClaveSAT" class="form-label">
+                        Texto de búsqueda
+                    </label>
+
+                    <div class="input-group">
+                        <span class="input-group-text">
+                            <i class="bi bi-search"></i>
+                        </span>
+
+                        <input type="text"
+                               id="busquedaClaveSAT"
+                               class="form-control"
+                               placeholder="Ej. cámara, instalación, cable, alarma, 4617...">
+                    </div>
+
+                    <div class="form-text">
+                        Al seleccionar una clave, se llenará automáticamente en la partida actual.
+                    </div>
+                </div>
+
+                <div id="claveSATLoading" class="cotizador-sat-loading d-none">
+                    <div class="spinner-border spinner-border-sm" role="status"></div>
+                    Buscando claves SAT...
+                </div>
+
+                <div id="claveSATResultados" class="cotizador-sat-results"></div>
+
+                <div id="claveSATEmpty" class="cotizador-sat-empty d-none">
+                    <i class="bi bi-inbox"></i>
+                    <strong>No se encontraron resultados</strong>
+                    <span>Prueba con una palabra más general.</span>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <div class="modal fade" id="modalConceptoManual" tabindex="-1" aria-labelledby="modalConceptoManualLabel"
     aria-hidden="true">
@@ -1026,5 +1115,6 @@ document.addEventListener("DOMContentLoaded", function () {
     window.SIPRES_COTIZADOR_CSRF = "{{ csrf_token }}";
 </script>
 <script src="{% static 'js/modules/ventas/cotizador.js' %}?v=reordenar-ghost-2"></script>
+<script src="{% static 'js/modules/ventas/cotizaciones/sat_buscador.js' %}?v=1"></script>
 
 {% endblock %}
