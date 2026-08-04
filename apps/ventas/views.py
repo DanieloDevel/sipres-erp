@@ -99,7 +99,8 @@ import unicodedata
 import re
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
-from apps.ventas.services.sat_ai import buscar_claves_sat_con_ia
+from apps.ventas.services.sat_tavily_search import buscar_claves_sat_tavily
+
 
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
@@ -112,13 +113,17 @@ def buscar_claves_sat_ajax(request):
             {
                 "ok": False,
                 "results": [],
-                "error": "Escribe al menos 3 caracteres para buscar con IA.",
+                "error": "Escribe al menos 3 caracteres para buscar en internet.",
             },
             status=400,
         )
 
     try:
-        resultados = buscar_claves_sat_con_ia(q, tipo_partida=tipo)
+        resultados = buscar_claves_sat_tavily(
+            q,
+            tipo_partida=tipo,
+        )
+
     except ValueError as error:
         return JsonResponse(
             {
@@ -126,16 +131,17 @@ def buscar_claves_sat_ajax(request):
                 "results": [],
                 "error": str(error),
             },
-            status=400,
+            status=502,
         )
-    except Exception as error:
+
+    except Exception:
         return JsonResponse(
             {
                 "ok": False,
                 "results": [],
                 "error": (
-                    "No se pudo consultar Gemini en este momento. "
-                    "Revisa la API key, el modelo configurado o la conexión."
+                    "No se pudo consultar el buscador de claves SAT "
+                    "en este momento. Revisa la conexión o la API key de Tavily."
                 ),
             },
             status=502,
@@ -147,6 +153,7 @@ def buscar_claves_sat_ajax(request):
             "results": resultados,
         }
     )
+    
     
 @login_required
 @permiso_modulo_required("VENTAS", "editar")

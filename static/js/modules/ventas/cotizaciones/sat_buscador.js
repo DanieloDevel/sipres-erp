@@ -193,16 +193,16 @@
         }
     }
 
-    async function guardarClaveSAT(item) {
-        if (!targetSaveUrl) {
-            return;
+    async function guardarClaveSAT(item, saveUrl = targetSaveUrl) {
+        if (!saveUrl) {
+            throw new Error("No se encontró la URL para guardar la clave SAT.");
         }
 
         const formData = new FormData();
         formData.append("clave", item.clave || "");
         formData.append("descripcion", item.descripcion || "");
 
-        const response = await fetch(targetSaveUrl, {
+        const response = await fetch(saveUrl, {
             method: "POST",
             headers: {
                 "X-CSRFToken": getCookie("csrftoken"),
@@ -291,4 +291,79 @@
             }
         });
     }
+
+    document.addEventListener("keydown", async function (event) {
+        if (event.key !== "Enter") {
+            return;
+        }
+
+        const inputDestino = event.target;
+
+        if (
+            !(inputDestino instanceof HTMLInputElement) ||
+            !inputDestino.id.startsWith("claveSatDetalle")
+        ) {
+            return;
+        }
+
+        event.preventDefault();
+
+        const clave = String(inputDestino.value || "").replace(/\D/g, "");
+
+        if (!/^\d{8}$/.test(clave)) {
+            alert("La clave SAT debe contener exactamente 8 dígitos.");
+            inputDestino.focus();
+            return;
+        }
+
+        const botonesSAT = document.querySelectorAll(
+            "[data-sat-target-input][data-sat-save-url]"
+        );
+
+        const botonRelacionado = Array.from(botonesSAT).find(function (boton) {
+            return boton.dataset.satTargetInput === inputDestino.id;
+        });
+
+        if (!botonRelacionado) {
+            alert("No se encontró la configuración para guardar esta clave SAT.");
+            return;
+        }
+
+        const saveUrl = botonRelacionado.dataset.satSaveUrl;
+
+        inputDestino.disabled = true;
+
+        try {
+            await guardarClaveSAT(
+                {
+                    clave: clave,
+                    descripcion: "",
+                },
+                saveUrl
+            );
+
+            inputDestino.value = clave;
+            inputDestino.classList.remove("is-invalid");
+            inputDestino.classList.add("is-valid");
+
+            inputDestino.dispatchEvent(
+                new Event("input", { bubbles: true })
+            );
+
+            inputDestino.dispatchEvent(
+                new Event("change", { bubbles: true })
+            );
+
+            window.setTimeout(function () {
+                inputDestino.classList.remove("is-valid");
+            }, 1800);
+        } catch (error) {
+            console.error(error);
+            inputDestino.classList.add("is-invalid");
+            alert(error.message || "No se pudo guardar la clave SAT.");
+        } finally {
+            inputDestino.disabled = false;
+            inputDestino.focus();
+        }
+    });
 })();
