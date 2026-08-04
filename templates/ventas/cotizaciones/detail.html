@@ -105,6 +105,21 @@
                 Expediente
             </a>
 
+            {% if site_survey_origen and puede_editar %}
+                <button type="button"
+                        class="btn btn-outline-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalSugerenciasSiteSurvey">
+                    <i class="bi bi-magic"></i>
+                    Sugerir partidas
+                    {% if total_sugerencias_site_survey %}
+                        <span class="badge bg-primary ms-1">
+                            {{ total_sugerencias_site_survey }}
+                        </span>
+                    {% endif %}
+                </button>
+            {% endif %}
+
             {% if origen == "envio" %}
             <a href="{% url 'ventas:cotizaciones_envio' %}?embed=1" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i>
@@ -798,6 +813,215 @@
 </div>
 {% endif %}
 {% endfor %}
+
+{% if site_survey_origen %}
+<div class="modal fade" id="modalSugerenciasSiteSurvey" tabindex="-1" aria-labelledby="modalSugerenciasSiteSurveyLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content rounded-4 border-0">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="modalSugerenciasSiteSurveyLabel">
+                        <i class="bi bi-magic"></i>
+                        Sugerencias desde Site Survey
+                    </h5>
+                    <small class="text-muted">
+                        {{ site_survey_origen.folio_externo }} · {{ site_survey_origen.titulo_proyecto|default:"Site Survey" }}
+                    </small>
+                </div>
+
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-3">
+                        <div class="suggestion-mini-stat">
+                            <span>Total detectado</span>
+                            <strong>{{ total_sugerencias_site_survey }}</strong>
+                        </div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <div class="suggestion-mini-stat">
+                            <span>Con coincidencias</span>
+                            <strong>{{ total_con_coincidencias_site_survey }}</strong>
+                        </div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <div class="suggestion-mini-stat">
+                            <span>Sin coincidencias</span>
+                            <strong>{{ total_sin_coincidencias_site_survey }}</strong>
+                        </div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <div class="suggestion-mini-stat">
+                            <span>Agregadas</span>
+                            <strong>{{ total_agregadas_site_survey }}</strong>
+                        </div>
+                    </div>
+                </div>
+
+                {% if sugerencias_site_survey %}
+                    <div class="suggestion-modal-list">
+                        {% for sugerencia in sugerencias_site_survey %}
+                            <div class="suggestion-modal-card {% if sugerencia.agregada %}suggestion-modal-card-added{% endif %}">
+                                <div class="suggestion-modal-head">
+                                    <div>
+                                        <span class="suggestion-modal-type">
+                                            {% if sugerencia.tipo_detectado == "SERVICIO" %}
+                                                <i class="bi bi-tools"></i>
+                                                Servicio
+                                            {% else %}
+                                                <i class="bi bi-box-seam"></i>
+                                                Material
+                                            {% endif %}
+                                        </span>
+
+                                        <h6>
+                                            {{ sugerencia.texto }}
+                                        </h6>
+
+                                        <div class="suggestion-modal-meta">
+                                            <span>Cantidad: <strong>{{ sugerencia.cantidad }}</strong></span>
+                                            <span>Unidad: <strong>{{ sugerencia.unidad }}</strong></span>
+
+                                            {% if sugerencia.agregada %}
+                                                <span class="suggestion-modal-added">
+                                                    <i class="bi bi-check-circle"></i>
+                                                    Agregada
+                                                </span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {% if sugerencia.coincidencias %}
+                                    <div class="suggestion-modal-matches">
+                                        {% for coincidencia in sugerencia.coincidencias %}
+                                            <div class="suggestion-modal-match">
+                                                <div class="suggestion-modal-product">
+                                                    <strong>{{ coincidencia.producto.nombre }}</strong>
+                                                    <span>
+                                                        {{ coincidencia.producto.codigo_interno|default:"Sin código" }}
+                                                        · {{ coincidencia.producto.get_tipo_display }}
+                                                        · {{ coincidencia.producto.unidad_cotizacion }}
+                                                    </span>
+
+                                                    {% if coincidencia.relacion_almacen %}
+                                                        <small class="text-success">
+                                                            <i class="bi bi-link-45deg"></i>
+                                                            Relacionado con almacén
+                                                        </small>
+                                                    {% else %}
+                                                        <small class="text-warning">
+                                                            <i class="bi bi-exclamation-circle"></i>
+                                                            Sin relación directa con almacén
+                                                        </small>
+                                                    {% endif %}
+                                                </div>
+
+                                                <span class="suggestion-modal-score">
+                                                    {{ coincidencia.score_entero }}%
+                                                </span>
+
+                                                {% if puede_editar and not sugerencia.agregada %}
+                                                    <form method="post"
+                                                          action="{% url 'ventas:site_survey_agregar_sugerencia_cotizacion' site_survey_origen.pk %}">
+                                                        {% csrf_token %}
+                                                        <input type="hidden" name="texto_original" value="{{ sugerencia.texto_original }}">
+                                                        <input type="hidden" name="texto" value="{{ sugerencia.texto }}">
+                                                        <input type="hidden" name="cantidad" value="{{ sugerencia.cantidad }}">
+                                                        <input type="hidden" name="unidad" value="{{ sugerencia.unidad }}">
+                                                        <input type="hidden" name="tipo_detectado" value="{{ sugerencia.tipo_detectado }}">
+                                                        <input type="hidden" name="producto_id" value="{{ coincidencia.producto.pk }}">
+
+                                                        <button type="submit" class="btn btn-sm btn-primary">
+                                                            <i class="bi bi-plus-circle"></i>
+                                                            Agregar
+                                                        </button>
+                                                    </form>
+                                                {% endif %}
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                {% else %}
+                                    <div class="suggestion-modal-empty-match">
+                                        <i class="bi bi-search"></i>
+                                        No se encontraron coincidencias claras en el catálogo.
+                                    </div>
+                                {% endif %}
+
+                                {% if puede_editar and not sugerencia.agregada %}
+                                    <div class="suggestion-modal-manual">
+                                        <form method="post"
+                                              action="{% url 'ventas:site_survey_agregar_sugerencia_cotizacion' site_survey_origen.pk %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="texto_original" value="{{ sugerencia.texto_original }}">
+                                            <input type="hidden" name="texto" value="{{ sugerencia.texto }}">
+                                            <input type="hidden" name="cantidad" value="{{ sugerencia.cantidad }}">
+                                            <input type="hidden" name="unidad" value="{{ sugerencia.unidad }}">
+                                            <input type="hidden" name="tipo_detectado" value="{{ sugerencia.tipo_detectado }}">
+
+                                            <button type="submit" class="btn btn-outline-secondary btn-sm">
+                                                <i class="bi bi-pencil-square"></i>
+                                                Agregar como partida manual
+                                            </button>
+                                        </form>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-inbox fs-1"></i>
+                        <h5 class="mt-3">No hay sugerencias detectadas</h5>
+                        <p>
+                            El Site Survey no tiene materiales o servicios suficientes para sugerir partidas.
+                        </p>
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="modal-footer">
+                <a href="{% url 'ventas:site_survey_detail' site_survey_origen.pk %}?embed=1"
+                   class="btn btn-outline-secondary"
+                   data-open-tab="true"
+                   data-tab-id="site-survey-{{ site_survey_origen.pk }}"
+                   data-tab-title="{{ site_survey_origen.folio_externo }}"
+                   data-tab-icon="bi-clipboard-data"
+                   data-tab-url="{% url 'ventas:site_survey_detail' site_survey_origen.pk %}?embed=1">
+                    <i class="bi bi-clipboard-data"></i>
+                    Ver Site Survey
+                </a>
+
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">
+                    <i class="bi bi-check2-circle"></i>
+                    Todo listo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if abrir_modal_sugerencias and site_survey_origen %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const modalElement = document.getElementById("modalSugerenciasSiteSurvey");
+
+    if (!modalElement || typeof bootstrap === "undefined") {
+        return;
+    }
+
+    const modal = new bootstrap.Modal(modalElement);
+    modal.show();
+});
+</script>
+{% endif %}
+
 <script>
     window.SIPRES_COTIZADOR_CSRF = "{{ csrf_token }}";
 </script>

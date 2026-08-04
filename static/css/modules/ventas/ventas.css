@@ -1664,3 +1664,157 @@
         justify-content: flex-end;
     }
 }
+
+.suggestion-mini-stat {
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 16px;
+    padding: 12px 14px;
+    background: #f8fafc;
+}
+
+.suggestion-mini-stat span {
+    display: block;
+    font-size: 12px;
+    color: #64748b;
+    margin-bottom: 4px;
+}
+
+.suggestion-mini-stat strong {
+    font-size: 24px;
+    color: #0f172a;
+}
+
+.suggestion-modal-list {
+    display: grid;
+    gap: 14px;
+}
+
+.suggestion-modal-card {
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    border-radius: 18px;
+    padding: 15px;
+    background: #fff;
+}
+
+.suggestion-modal-card-added {
+    border-color: rgba(22, 163, 74, 0.35);
+    background: #f0fdf4;
+}
+
+.suggestion-modal-type {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.suggestion-modal-head h6 {
+    margin: 0;
+    color: #0f172a;
+    font-weight: 800;
+}
+
+.suggestion-modal-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.suggestion-modal-meta span {
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+}
+
+.suggestion-modal-added {
+    background: #dcfce7 !important;
+    color: #166534 !important;
+    font-weight: 700;
+}
+
+.suggestion-modal-matches {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.suggestion-modal-match {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+    align-items: center;
+    padding: 10px;
+    border-radius: 14px;
+    background: #f8fafc;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.suggestion-modal-product {
+    display: grid;
+    gap: 2px;
+}
+
+.suggestion-modal-product strong {
+    color: #0f172a;
+    font-size: 14px;
+}
+
+.suggestion-modal-product span {
+    color: #64748b;
+    font-size: 12px;
+}
+
+.suggestion-modal-product small {
+    font-size: 11px;
+}
+
+.suggestion-modal-score {
+    min-width: 50px;
+    text-align: center;
+    padding: 6px 8px;
+    border-radius: 999px;
+    background: #e0f2fe;
+    color: #0369a1;
+    font-weight: 800;
+    font-size: 12px;
+}
+
+.suggestion-modal-empty-match {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 14px;
+    background: #fff7ed;
+    color: #9a3412;
+    font-size: 13px;
+}
+
+.suggestion-modal-manual {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+}
+
+@media (max-width: 768px) {
+    .suggestion-modal-match {
+        grid-template-columns: 1fr;
+    }
+
+    .suggestion-modal-score {
+        width: fit-content;
+    }
+}

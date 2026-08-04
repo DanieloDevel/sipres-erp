@@ -83,6 +83,12 @@ from django.utils import timezone
 from django.db import transaction
 from django.utils import timezone
 
+import re
+import unicodedata
+from difflib import SequenceMatcher
+from decimal import Decimal
+from django.db.models import Q, Max
+
 
 def cotizacion_detalle_es_material(detalle):
     return detalle.tipo in [
@@ -1207,6 +1213,49 @@ def cotizacion_detail(request, pk):
     )
 
     q = request.GET.get("q", "").strip()
+    site_survey_origen = (
+        SiteSurveyEntrada.objects.filter(
+            cotizacion=cotizacion,
+            activo=True,
+        )
+        .select_related("expediente", "cliente_vinculado")
+        .first()
+    )
+
+    sugerencias_site_survey = []
+    total_sugerencias_site_survey = 0
+    total_agregadas_site_survey = 0
+    total_con_coincidencias_site_survey = 0
+    total_sin_coincidencias_site_survey = 0
+
+    if site_survey_origen:
+        sugerencias_site_survey = construir_sugerencias_desde_site_survey(site_survey_origen)
+
+        textos_agregados_site_survey = set(
+            cotizacion.detalles.filter(
+                activo=True,
+                descripcion_original_site_survey__isnull=False,
+            )
+            .exclude(descripcion_original_site_survey="")
+            .values_list("descripcion_original_site_survey", flat=True)
+        )
+
+        for sugerencia in sugerencias_site_survey:
+            sugerencia["agregada"] = (
+                sugerencia["texto_original"] in textos_agregados_site_survey
+            )
+
+            if sugerencia["agregada"]:
+                total_agregadas_site_survey += 1
+
+            if sugerencia["coincidencias"]:
+                total_con_coincidencias_site_survey += 1
+            else:
+                total_sin_coincidencias_site_survey += 1
+
+        total_sugerencias_site_survey = len(sugerencias_site_survey)
+    
+    
     tipo = request.GET.get("tipo", "").strip()
 
     productos = (
@@ -1276,6 +1325,13 @@ def cotizacion_detail(request, pk):
         "servicios_sugeridos": servicios_sugeridos,
         "productos_agregados_ids": productos_agregados_ids,
         "origen": origen,
+        "site_survey_origen": site_survey_origen,
+        "sugerencias_site_survey": sugerencias_site_survey,
+        "total_sugerencias_site_survey": total_sugerencias_site_survey,
+        "total_agregadas_site_survey": total_agregadas_site_survey,
+        "total_con_coincidencias_site_survey": total_con_coincidencias_site_survey,
+        "total_sin_coincidencias_site_survey": total_sin_coincidencias_site_survey,
+        "abrir_modal_sugerencias": request.GET.get("abrir_sugerencias") == "1",
     }
 
     return render(request, "ventas/cotizaciones/detail.html", context)
@@ -3411,6 +3467,7 @@ def obtener_siguiente_accion_site_survey(site_survey):
         "boton_url": "",
     }
 
+
 def construir_asunto_cotizacion_desde_site_survey(site_survey):
     asunto = (site_survey.titulo_proyecto or "").strip()
 
@@ -3451,6 +3508,439 @@ def construir_observaciones_cotizacion_desde_site_survey(site_survey):
         )
 
     return "\n".join(partes)
+
+
+def normalizar_texto_sugerencia(texto):
+    texto = str(texto or "").strip().lower()
+    texto = unicodedata.normalize("NFKD", texto)
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    texto = re.sub(r"[^a-z0-9ñ\s/.-]", " ", texto)
+    texto = re.sub(r"\s+", " ", texto).strip()
+    return texto
+
+
+def obtener_tokens_sugerencia(texto):
+    texto = normalizar_texto_sugerencia(texto)
+
+    palabras_ignoradas = {
+        "de",
+        "del",
+        "la",
+        "las",
+        "el",
+        "los",
+        "para",
+        "por",
+        "con",
+        "sin",
+        "en",
+        "y",
+        "o",
+        "a",
+        "un",
+        "una",
+        "tipo",
+        "sistema",
+        "equipo",
+        "material",
+        "servicio",
+        "instalacion",
+        "configuracion",
+    }
+
+    return {
+        token
+        for token in texto.split()
+        if len(token) >= 3 and token not in palabras_ignoradas
+    }
+
+
+def limpiar_linea_site_survey(linea):
+    linea = str(linea or "").strip()
+    linea = re.sub(r"^[\-\*\•\u2022]+", "", linea).strip()
+    linea = re.sub(r"^\d+[\.\)]\s*", "", linea).strip()
+    linea = re.sub(r"\s+", " ", linea).strip()
+    return linea
+
+
+def es_linea_ignorable_site_survey(linea):
+    texto = normalizar_texto_sugerencia(linea)
+
+    if len(texto) < 4:
+        return True
+
+    encabezados = {
+        "materiales",
+        "materiales sugeridos",
+        "servicios",
+        "servicios propuestos",
+        "propuesta",
+        "propuestas",
+        "descripcion",
+        "observaciones",
+        "total",
+        "subtotal",
+        "iva",
+        "cantidad",
+        "unidad",
+        "concepto",
+        "partida",
+    }
+
+    return texto in encabezados
+
+
+def detectar_cantidad_unidad_texto(linea, tipo_detectado="MATERIAL"):
+    linea_limpia = limpiar_linea_site_survey(linea)
+
+    patron = re.compile(
+        r"^\s*(?P<cantidad>\d+(?:[\.,]\d+)?)\s*"
+        r"(?P<unidad>pza|pzas|pieza|piezas|m|ml|mts|metro|metros|bobina|caja|kit|lote|serv|servicio|servicios)?"
+        r"[\s\-\:\)]*"
+        r"(?P<texto>.+)$",
+        re.IGNORECASE,
+    )
+
+    cantidad = Decimal("1.00")
+    unidad = "SERV" if tipo_detectado in ["SERVICIO", "MANO_OBRA"] else "PZA"
+    texto = linea_limpia
+
+    match = patron.match(linea_limpia)
+
+    if match:
+        cantidad_raw = match.group("cantidad")
+        unidad_raw = match.group("unidad")
+        texto_raw = match.group("texto")
+
+        if cantidad_raw:
+            try:
+                cantidad = Decimal(cantidad_raw.replace(",", "."))
+            except Exception:
+                cantidad = Decimal("1.00")
+
+        if unidad_raw:
+            unidad_normalizada = normalizar_texto_sugerencia(unidad_raw)
+
+            mapa_unidades = {
+                "pza": "PZA",
+                "pzas": "PZA",
+                "pieza": "PZA",
+                "piezas": "PZA",
+                "m": "M",
+                "ml": "ML",
+                "mts": "M",
+                "metro": "M",
+                "metros": "M",
+                "bobina": "BOBINA",
+                "caja": "CAJA",
+                "kit": "KIT",
+                "lote": "LOTE",
+                "serv": "SERV",
+                "servicio": "SERV",
+                "servicios": "SERV",
+            }
+
+            unidad = mapa_unidades.get(unidad_normalizada, unidad)
+
+        if texto_raw:
+            texto = texto_raw.strip()
+
+    return {
+        "cantidad": cantidad,
+        "unidad": unidad,
+        "texto": texto,
+    }
+
+
+def extraer_lineas_de_texto_site_survey(texto, tipo_detectado):
+    lineas_detectadas = []
+
+    if not texto:
+        return lineas_detectadas
+
+    texto = str(texto)
+
+    posibles_lineas = []
+
+    for bloque in texto.splitlines():
+        bloque = bloque.strip()
+
+        if not bloque:
+            continue
+
+        if ";" in bloque:
+            posibles_lineas.extend(bloque.split(";"))
+        elif " | " in bloque:
+            posibles_lineas.extend(bloque.split(" | "))
+        else:
+            posibles_lineas.append(bloque)
+
+    for linea in posibles_lineas:
+        linea = limpiar_linea_site_survey(linea)
+
+        if es_linea_ignorable_site_survey(linea):
+            continue
+
+        datos = detectar_cantidad_unidad_texto(linea, tipo_detectado=tipo_detectado)
+
+        if es_linea_ignorable_site_survey(datos["texto"]):
+            continue
+
+        lineas_detectadas.append(
+            {
+                "texto_original": linea,
+                "texto": datos["texto"],
+                "cantidad": datos["cantidad"],
+                "unidad": datos["unidad"],
+                "tipo_detectado": tipo_detectado,
+                "origen": "Site Survey",
+            }
+        )
+
+    return lineas_detectadas
+
+
+def extraer_textos_desde_json_site_survey(valor):
+    textos = []
+
+    if not valor:
+        return textos
+
+    if isinstance(valor, str):
+        if valor.strip():
+            textos.append(valor.strip())
+        return textos
+
+    if isinstance(valor, list):
+        for item in valor:
+            textos.extend(extraer_textos_desde_json_site_survey(item))
+        return textos
+
+    if isinstance(valor, dict):
+        campos_preferidos = [
+            "nombre",
+            "concepto",
+            "descripcion",
+            "detalle",
+            "material",
+            "servicio",
+            "texto",
+            "item",
+        ]
+
+        encontro_campo = False
+
+        for campo in campos_preferidos:
+            dato = valor.get(campo)
+
+            if dato:
+                textos.extend(extraer_textos_desde_json_site_survey(dato))
+                encontro_campo = True
+
+        if not encontro_campo:
+            for dato in valor.values():
+                textos.extend(extraer_textos_desde_json_site_survey(dato))
+
+        return textos
+
+    return textos
+
+
+def calcular_score_producto_sugerencia(texto_sugerencia, producto):
+    texto_normalizado = normalizar_texto_sugerencia(texto_sugerencia)
+
+    texto_producto = " ".join(
+        [
+            str(producto.codigo_interno or ""),
+            str(producto.nombre or ""),
+            str(producto.descripcion_cotizacion or ""),
+            str(producto.descripcion_interna or ""),
+            str(producto.marca or ""),
+            str(producto.modelo or ""),
+        ]
+    )
+
+    texto_producto_normalizado = normalizar_texto_sugerencia(texto_producto)
+
+    tokens_sugerencia = obtener_tokens_sugerencia(texto_normalizado)
+    tokens_producto = obtener_tokens_sugerencia(texto_producto_normalizado)
+
+    if not tokens_sugerencia or not tokens_producto:
+        return 0
+
+    tokens_comunes = tokens_sugerencia.intersection(tokens_producto)
+
+    score_tokens_sugerencia = (len(tokens_comunes) / len(tokens_sugerencia)) * 60
+
+    score_tokens_producto = (len(tokens_comunes) / len(tokens_producto)) * 20
+
+    score_similitud = (
+        SequenceMatcher(
+            None,
+            texto_normalizado,
+            normalizar_texto_sugerencia(producto.nombre),
+        ).ratio()
+        * 20
+    )
+
+    bonus = 0
+
+    nombre_producto = normalizar_texto_sugerencia(producto.nombre)
+
+    if nombre_producto and nombre_producto in texto_normalizado:
+        bonus += 15
+
+    if (
+        producto.marca
+        and normalizar_texto_sugerencia(producto.marca) in texto_normalizado
+    ):
+        bonus += 8
+
+    if (
+        producto.modelo
+        and normalizar_texto_sugerencia(producto.modelo) in texto_normalizado
+    ):
+        bonus += 8
+
+    score = score_tokens_sugerencia + score_tokens_producto + score_similitud + bonus
+
+    return round(min(score, 100), 2)
+
+
+def buscar_coincidencias_producto_cotizable(texto, tipo_detectado):
+    productos = ProductoCotizable.objects.filter(activo=True)
+
+    if tipo_detectado in ["SERVICIO", "MANO_OBRA"]:
+        productos = productos.filter(
+            tipo__in=[
+                ProductoCotizable.TipoConcepto.SERVICIO,
+                ProductoCotizable.TipoConcepto.MANO_OBRA,
+            ]
+        )
+    else:
+        productos = productos.exclude(
+            tipo__in=[
+                ProductoCotizable.TipoConcepto.SERVICIO,
+                ProductoCotizable.TipoConcepto.MANO_OBRA,
+            ]
+        )
+
+    tokens = list(obtener_tokens_sugerencia(texto))[:6]
+
+    if tokens:
+        filtro = Q()
+
+        for token in tokens:
+            filtro |= (
+                Q(codigo_interno__icontains=token)
+                | Q(nombre__icontains=token)
+                | Q(descripcion_cotizacion__icontains=token)
+                | Q(descripcion_interna__icontains=token)
+                | Q(marca__icontains=token)
+                | Q(modelo__icontains=token)
+            )
+
+        productos = productos.filter(filtro)
+
+    coincidencias = []
+
+    for producto in productos[:200]:
+        score = calcular_score_producto_sugerencia(texto, producto)
+
+        if score >= 18:
+            coincidencias.append(
+                {
+                    "producto": producto,
+                    "score": score,
+                    "score_entero": int(score),
+                    "relacion_almacen": bool(
+                        getattr(producto, "producto_almacen_relacionado_id", None)
+                    ),
+                }
+            )
+
+    coincidencias.sort(key=lambda item: item["score"], reverse=True)
+
+    return coincidencias[:5]
+
+
+def construir_sugerencias_desde_site_survey(site_survey):
+    sugerencias = []
+
+    sugerencias.extend(
+        extraer_lineas_de_texto_site_survey(
+            site_survey.materiales_sugeridos,
+            "MATERIAL",
+        )
+    )
+
+    sugerencias.extend(
+        extraer_lineas_de_texto_site_survey(
+            site_survey.servicios_propuestos,
+            "SERVICIO",
+        )
+    )
+
+    textos_json = extraer_textos_desde_json_site_survey(site_survey.propuestas_json)
+
+    for texto in textos_json:
+        sugerencias.extend(
+            extraer_lineas_de_texto_site_survey(
+                texto,
+                "MATERIAL",
+            )
+        )
+
+    sugerencias_limpias = []
+    vistos = set()
+
+    for sugerencia in sugerencias:
+        llave = normalizar_texto_sugerencia(
+            f"{sugerencia['tipo_detectado']} {sugerencia['texto']}"
+        )
+
+        if llave in vistos:
+            continue
+
+        vistos.add(llave)
+
+        sugerencia["coincidencias"] = buscar_coincidencias_producto_cotizable(
+            sugerencia["texto"],
+            sugerencia["tipo_detectado"],
+        )
+
+        sugerencias_limpias.append(sugerencia)
+
+    return sugerencias_limpias
+
+
+def mapear_tipo_detalle_desde_sugerencia(tipo_detectado, producto=None):
+    valores_validos = {
+        valor for valor, etiqueta in CotizacionDetalle.TipoConcepto.choices
+    }
+
+    if producto and producto.tipo in valores_validos:
+        return producto.tipo
+
+    if tipo_detectado in valores_validos:
+        return tipo_detectado
+
+    if tipo_detectado == "SERVICIO":
+        return CotizacionDetalle.TipoConcepto.SERVICIO
+
+    return CotizacionDetalle.TipoConcepto.MATERIAL
+
+
+def obtener_siguiente_partida_cotizacion(cotizacion):
+    ultima_partida = (
+        cotizacion.detalles.filter(activo=True).aggregate(Max("partida"))[
+            "partida__max"
+        ]
+        or 0
+    )
+
+    return ultima_partida + 1
+
 
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
@@ -4069,7 +4559,9 @@ def site_survey_crear_cotizacion(request, pk):
         "porcentaje_ganancia": Decimal("35.00"),
         "vigencia_dias_habiles": 10,
         "asunto": construir_asunto_cotizacion_desde_site_survey(site_survey),
-        "observaciones_internas": construir_observaciones_cotizacion_desde_site_survey(site_survey),
+        "observaciones_internas": construir_observaciones_cotizacion_desde_site_survey(
+            site_survey
+        ),
         "condiciones_comerciales": (
             "Precios sujetos a revisión final de materiales, existencias y validación técnica."
         ),
@@ -4126,6 +4618,231 @@ def site_survey_crear_cotizacion(request, pk):
     }
 
     return render(request, "ventas/cotizaciones/form.html", context)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def site_survey_sugerencias_cotizacion(request, pk):
+    site_survey = get_object_or_404(
+        SiteSurveyEntrada.objects.select_related(
+            "cliente_vinculado",
+            "expediente",
+            "cotizacion",
+            "cotizacion__cliente",
+            "cotizacion__expediente",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    if not site_survey.cotizacion_id:
+        messages.warning(
+            request,
+            "Primero debes crear la cotización base desde el Site Survey.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    cotizacion = site_survey.cotizacion
+    sugerencias = construir_sugerencias_desde_site_survey(site_survey)
+
+    textos_agregados = set(
+        cotizacion.detalles.filter(
+            activo=True,
+            descripcion_original_site_survey__isnull=False,
+        )
+        .exclude(descripcion_original_site_survey="")
+        .values_list("descripcion_original_site_survey", flat=True)
+    )
+
+    total_con_coincidencias = 0
+    total_sin_coincidencias = 0
+    total_agregadas = 0
+
+    for sugerencia in sugerencias:
+        sugerencia["agregada"] = sugerencia["texto_original"] in textos_agregados
+
+        if sugerencia["agregada"]:
+            total_agregadas += 1
+
+        if sugerencia["coincidencias"]:
+            total_con_coincidencias += 1
+        else:
+            total_sin_coincidencias += 1
+
+    puede_editar = cotizacion_puede_editar(cotizacion)
+
+    context = {
+        "site_survey": site_survey,
+        "cotizacion": cotizacion,
+        "sugerencias": sugerencias,
+        "total_sugerencias": len(sugerencias),
+        "total_con_coincidencias": total_con_coincidencias,
+        "total_sin_coincidencias": total_sin_coincidencias,
+        "total_agregadas": total_agregadas,
+        "puede_editar": puede_editar,
+    }
+
+    return render(
+        request,
+        "ventas/site_surveys/sugerencias_cotizacion.html",
+        context,
+    )
+
+@login_required
+@permiso_modulo_required("VENTAS", "crear")
+@transaction.atomic
+def site_survey_agregar_sugerencia_cotizacion(request, pk):
+    site_survey = get_object_or_404(
+        SiteSurveyEntrada.objects.select_related(
+            "cotizacion",
+            "cotizacion__cliente",
+            "cotizacion__expediente",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    if request.method != "POST":
+        return redirect(
+            f"{reverse('ventas:cotizacion_detail', args=[site_survey.cotizacion.pk])}?embed=1&origen=site_survey&abrir_sugerencias=1"
+        )
+
+    if not site_survey.cotizacion_id:
+        messages.warning(
+            request,
+            "Primero debes crear la cotización base.",
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
+
+    cotizacion = site_survey.cotizacion
+
+    if not cotizacion_puede_editar(cotizacion):
+        messages.warning(
+            request,
+            "La cotización ya no se puede editar en su estado actual.",
+        )
+        return redirect(
+            f"{reverse('ventas:cotizacion_detail', args=[cotizacion.pk])}?embed=1&origen=site_survey&abrir_sugerencias=1"
+        )
+
+    texto_original = request.POST.get("texto_original", "").strip()
+    texto = request.POST.get("texto", "").strip()
+    unidad = request.POST.get("unidad", "").strip() or "PZA"
+    tipo_detectado = request.POST.get("tipo_detectado", "").strip() or "MATERIAL"
+    producto_id = request.POST.get("producto_id", "").strip()
+
+    try:
+        cantidad = Decimal(
+            request.POST.get("cantidad", "1.00").replace(",", ".")
+        )
+    except Exception:
+        cantidad = Decimal("1.00")
+
+    if cantidad <= 0:
+        cantidad = Decimal("1.00")
+
+    if not texto_original:
+        texto_original = texto
+
+    if not texto:
+        messages.warning(
+            request,
+            "No se pudo identificar el texto de la sugerencia.",
+        )
+        return redirect(
+            f"{reverse('ventas:cotizacion_detail', args=[cotizacion.pk])}?embed=1&origen=site_survey&abrir_sugerencias=1"
+        )
+    ya_existe = cotizacion.detalles.filter(
+        activo=True,
+        descripcion_original_site_survey=texto_original,
+    ).exists()
+
+    if ya_existe:
+        messages.info(
+            request,
+            "Esta sugerencia ya fue agregada a la cotización.",
+        )
+        return redirect(
+            f"{reverse('ventas:cotizacion_detail', args=[cotizacion.pk])}?embed=1&origen=site_survey&abrir_sugerencias=1"
+        )
+
+    producto = None
+
+    if producto_id:
+        producto = get_object_or_404(
+            ProductoCotizable,
+            pk=producto_id,
+            activo=True,
+        )
+
+    partida = obtener_siguiente_partida_cotizacion(cotizacion)
+
+    if producto:
+        tipo_detalle = mapear_tipo_detalle_desde_sugerencia(
+            tipo_detectado,
+            producto=producto,
+        )
+
+        detalle = CotizacionDetalle(
+            cotizacion=cotizacion,
+            producto_cotizable=producto,
+            partida=partida,
+            tipo=tipo_detalle,
+            cantidad=cantidad,
+            unidad=producto.unidad_cotizacion or unidad,
+            descripcion=producto.descripcion_cotizacion,
+            porcentaje_ganancia=cotizacion.porcentaje_ganancia,
+            descripcion_original_site_survey=texto_original,
+            observaciones=(
+                f"Agregado desde sugerencia del Site Survey {site_survey.folio_externo}."
+            ),
+        )
+
+        detalle.save()
+
+        messages.success(
+            request,
+            f'Producto "{producto.nombre}" agregado a la cotización.',
+        )
+
+    else:
+        tipo_detalle = mapear_tipo_detalle_desde_sugerencia(
+            tipo_detectado,
+            producto=None,
+        )
+
+        detalle = CotizacionDetalle(
+            cotizacion=cotizacion,
+            producto_cotizable=None,
+            partida=partida,
+            tipo=tipo_detalle,
+            cantidad=cantidad,
+            nombre_concepto=texto[:180],
+            descripcion=texto,
+            unidad=unidad,
+            costo_unitario=Decimal("0.00"),
+            porcentaje_ganancia=cotizacion.porcentaje_ganancia,
+            descripcion_original_site_survey=texto_original,
+            observaciones=(
+                f"Partida manual creada desde sugerencia del Site Survey {site_survey.folio_externo}. "
+                "Revisar costo, descripción y clave SAT antes de enviar a Dirección."
+            ),
+        )
+
+        detalle.save()
+
+        messages.success(
+            request,
+            "Partida manual agregada a la cotización. Revisa costo y datos fiscales.",
+        )
+
+    return redirect(
+        f"{reverse('ventas:cotizacion_detail', args=[cotizacion.pk])}?embed=1&origen=site_survey&abrir_sugerencias=1"
+    )
 
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
@@ -4194,4 +4911,3 @@ def cliente_opciones_ajax(request):
             "direcciones": direcciones,
         }
     )
-

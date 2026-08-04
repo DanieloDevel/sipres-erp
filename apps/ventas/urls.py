@@ -244,6 +244,16 @@ urlpatterns = [
         name="site_survey_crear_cotizacion",
     ),
     path(
+        "site-surveys/<int:pk>/sugerencias-cotizacion/",
+        views.site_survey_sugerencias_cotizacion,
+        name="site_survey_sugerencias_cotizacion",
+    ),
+    path(
+        "site-surveys/<int:pk>/sugerencias-cotizacion/agregar/",
+        views.site_survey_agregar_sugerencia_cotizacion,
+        name="site_survey_agregar_sugerencia_cotizacion",
+    ),
+    path(
         "ajax/clientes/opciones/",
         views.cliente_opciones_ajax,
         name="cliente_opciones_ajax",

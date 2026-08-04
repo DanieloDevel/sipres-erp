@@ -1,0 +1,211 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/site_surveys.css' %}?v=3">
+
+<div class="site-survey-page">
+    <div class="site-survey-header">
+        <div>
+            <div class="site-survey-eyebrow">
+                <i class="bi bi-magic"></i>
+                Sugerencias de partidas
+            </div>
+
+            <h1>
+                {{ site_survey.titulo_proyecto|default:"Site Survey" }}
+            </h1>
+
+            <p>
+                Revisión de materiales y servicios detectados para la cotización
+                <strong>{{ cotizacion.folio }}</strong>.
+            </p>
+        </div>
+
+        <div class="site-survey-header-actions">
+            <a href="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1"
+               class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                Volver
+            </a>
+
+            <a href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=site_survey"
+               class="btn btn-primary"
+               data-open-tab="true"
+               data-tab-id="ventas-cotizacion-{{ cotizacion.pk }}"
+               data-tab-title="{{ cotizacion.folio }}"
+               data-tab-icon="bi-file-earmark-text"
+               data-tab-url="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=site_survey">
+                <i class="bi bi-file-earmark-text"></i>
+                Ver cotización
+            </a>
+        </div>
+    </div>
+
+    <div class="site-survey-stats-grid">
+        <div class="site-survey-stat-card">
+            <span>Total detectado</span>
+            <strong>{{ total_sugerencias }}</strong>
+        </div>
+
+        <div class="site-survey-stat-card">
+            <span>Con coincidencias</span>
+            <strong>{{ total_con_coincidencias }}</strong>
+        </div>
+
+        <div class="site-survey-stat-card">
+            <span>Sin coincidencias</span>
+            <strong>{{ total_sin_coincidencias }}</strong>
+        </div>
+
+        <div class="site-survey-stat-card">
+            <span>Ya agregadas</span>
+            <strong>{{ total_agregadas }}</strong>
+        </div>
+    </div>
+
+    {% if not puede_editar %}
+        <div class="alert alert-warning border-0 rounded-4">
+            <strong>
+                <i class="bi bi-lock"></i>
+                Cotización bloqueada
+            </strong>
+            <br>
+            La cotización ya no se puede editar en su estado actual.
+        </div>
+    {% endif %}
+
+    {% if sugerencias %}
+        <div class="suggestion-list">
+            {% for sugerencia in sugerencias %}
+                <div class="suggestion-card {% if sugerencia.agregada %}suggestion-card-added{% endif %}">
+                    <div class="suggestion-main">
+                        <div class="suggestion-type">
+                            {% if sugerencia.tipo_detectado == "SERVICIO" %}
+                                <i class="bi bi-tools"></i>
+                                Servicio detectado
+                            {% else %}
+                                <i class="bi bi-box-seam"></i>
+                                Material detectado
+                            {% endif %}
+                        </div>
+
+                        <h2>
+                            {{ sugerencia.texto }}
+                        </h2>
+
+                        <div class="suggestion-meta">
+                            <span>
+                                Cantidad:
+                                <strong>{{ sugerencia.cantidad }}</strong>
+                            </span>
+
+                            <span>
+                                Unidad:
+                                <strong>{{ sugerencia.unidad }}</strong>
+                            </span>
+
+                            {% if sugerencia.agregada %}
+                                <span class="suggestion-added-badge">
+                                    <i class="bi bi-check-circle"></i>
+                                    Agregada
+                                </span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {% if sugerencia.coincidencias %}
+                        <div class="suggestion-matches">
+                            <h3>
+                                Coincidencias del catálogo
+                            </h3>
+
+                            {% for coincidencia in sugerencia.coincidencias %}
+                                <div class="suggestion-match-row">
+                                    <div class="suggestion-match-info">
+                                        <strong>
+                                            {{ coincidencia.producto.nombre }}
+                                        </strong>
+
+                                        <span>
+                                            {{ coincidencia.producto.codigo_interno|default:"Sin código" }}
+                                            · {{ coincidencia.producto.get_tipo_display }}
+                                            · {{ coincidencia.producto.unidad_cotizacion }}
+                                        </span>
+
+                                        {% if coincidencia.relacion_almacen %}
+                                            <small class="suggestion-almacen-ok">
+                                                <i class="bi bi-link-45deg"></i>
+                                                Relacionado con almacén
+                                            </small>
+                                        {% else %}
+                                            <small class="suggestion-almacen-missing">
+                                                <i class="bi bi-exclamation-circle"></i>
+                                                Sin relación directa con almacén
+                                            </small>
+                                        {% endif %}
+                                    </div>
+
+                                    <div class="suggestion-score">
+                                        {{ coincidencia.score_entero }}%
+                                    </div>
+
+                                    {% if puede_editar and not sugerencia.agregada %}
+                                        <form method="post"
+                                              action="{% url 'ventas:site_survey_agregar_sugerencia_cotizacion' site_survey.pk %}?embed=1">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="texto_original" value="{{ sugerencia.texto_original }}">
+                                            <input type="hidden" name="texto" value="{{ sugerencia.texto }}">
+                                            <input type="hidden" name="cantidad" value="{{ sugerencia.cantidad }}">
+                                            <input type="hidden" name="unidad" value="{{ sugerencia.unidad }}">
+                                            <input type="hidden" name="tipo_detectado" value="{{ sugerencia.tipo_detectado }}">
+                                            <input type="hidden" name="producto_id" value="{{ coincidencia.producto.pk }}">
+
+                                            <button type="submit" class="btn btn-sm btn-primary">
+                                                <i class="bi bi-plus-circle"></i>
+                                                Agregar
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="suggestion-empty-match">
+                            <i class="bi bi-search"></i>
+                            No se encontraron coincidencias claras en el catálogo.
+                        </div>
+                    {% endif %}
+
+                    {% if puede_editar and not sugerencia.agregada %}
+                        <div class="suggestion-manual-action">
+                            <form method="post"
+                                  action="{% url 'ventas:site_survey_agregar_sugerencia_cotizacion' site_survey.pk %}?embed=1">
+                                {% csrf_token %}
+                                <input type="hidden" name="texto_original" value="{{ sugerencia.texto_original }}">
+                                <input type="hidden" name="texto" value="{{ sugerencia.texto }}">
+                                <input type="hidden" name="cantidad" value="{{ sugerencia.cantidad }}">
+                                <input type="hidden" name="unidad" value="{{ sugerencia.unidad }}">
+                                <input type="hidden" name="tipo_detectado" value="{{ sugerencia.tipo_detectado }}">
+
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">
+                                    <i class="bi bi-pencil-square"></i>
+                                    Agregar como partida manual
+                                </button>
+                            </form>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="site-survey-empty">
+            <i class="bi bi-inbox"></i>
+            <h2>No hay partidas detectadas</h2>
+            <p>
+                El Site Survey no tiene materiales o servicios suficientes para generar sugerencias.
+            </p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
