@@ -28,7 +28,6 @@ SITE_SURVEY_API_KEY = os.environ.get(
     "SITE_SURVEY_API_KEY",
     "CAMBIAR_TOKEN_SITE_SURVEY_LOCAL",
 )
-TAVILY_API_KEY = os.environ.get("TAVILY_API_KEY", "")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
 

@@ -2,10 +2,20 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Max
 from django.utils import timezone
 
+def condiciones_comerciales_predeterminadas():
+    return (
+        "Los precios anteriores son expresados en M.N.\n"
+        "Los precios anteriores pueden variar sin previo aviso\n"
+        "Se requiere el 70% de anticipo y el resto al finalizar instalación.\n"
+        "Vigencia de cotización 10 días hábiles\n"
+        "Pago de contado / Crédito\n"
+        "Cotizó: I.S.C. Jaime Antonio Sánchez Andrade\n"
+        "Tiempo de entrega de equipo / material: Programado"
+    )
 
 class Cliente(models.Model):
 
@@ -244,6 +254,131 @@ class ClaveSAT(models.Model):
 
         super().save(*args, **kwargs)
 
+class CatalogoClaveSAT(models.Model):
+    clave = models.CharField(
+        max_length=8,
+        unique=True,
+        db_index=True,
+    )
+
+    descripcion = models.TextField()
+
+    palabras_similares = models.TextField(
+        blank=True,
+        null=True,
+    )
+
+    fecha_inicio_vigencia = models.DateField(
+        blank=True,
+        null=True,
+    )
+
+    fecha_fin_vigencia = models.DateField(
+        blank=True,
+        null=True,
+    )
+
+    incluir_iva_trasladado = models.CharField(
+        max_length=20,
+        blank=True,
+        null=True,
+    )
+
+    incluir_ieps_trasladado = models.CharField(
+        max_length=20,
+        blank=True,
+        null=True,
+    )
+
+    complemento = models.TextField(
+        blank=True,
+        null=True,
+    )
+
+    activo = models.BooleanField(default=True)
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Clave SAT de catálogo"
+        verbose_name_plural = "Catálogo oficial de claves SAT"
+        ordering = ["clave"]
+        indexes = [
+            models.Index(fields=["clave"]),
+            models.Index(fields=["activo"]),
+        ]
+
+    def __str__(self):
+        return f"{self.clave} - {self.descripcion}"
+    
+class AprendizajeClaveSAT(models.Model):
+    termino_busqueda = models.CharField(
+        max_length=255,
+        verbose_name="Término de búsqueda",
+    )
+
+    termino_normalizado = models.CharField(
+        max_length=255,
+        db_index=True,
+        verbose_name="Término normalizado",
+    )
+
+    clave = models.CharField(
+        max_length=8,
+        db_index=True,
+        verbose_name="Clave SAT confirmada",
+    )
+
+    descripcion = models.TextField(
+        blank=True,
+        verbose_name="Descripción SAT",
+    )
+
+    veces_confirmada = models.PositiveIntegerField(
+        default=1,
+        verbose_name="Veces confirmada",
+    )
+
+    producto_cotizable = models.ForeignKey(
+        "ProductoCotizable",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="aprendizajes_clave_sat",
+    )
+
+    creado_en = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    actualizado_en = models.DateTimeField(
+        auto_now=True,
+    )
+
+    class Meta:
+        verbose_name = "Aprendizaje de clave SAT"
+        verbose_name_plural = "Aprendizajes de claves SAT"
+        ordering = [
+            "-veces_confirmada",
+            "-actualizado_en",
+        ]
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    "termino_normalizado",
+                    "clave",
+                ],
+                name="unique_aprendizaje_termino_clave_sat",
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.termino_busqueda} "
+            f"→ {self.clave}"
+        )
 
 class UnidadSAT(models.Model):
     clave = models.CharField(max_length=20, unique=True)
@@ -759,6 +894,16 @@ class SugerenciaServicioIgnorada(models.Model):
 class Cotizacion(models.Model):
 
     CONSECUTIVO_INICIAL = 9472
+    
+    CONDICIONES_COMERCIALES_PREDETERMINADAS = (
+        "Los precios anteriores son expresados en M.N.\n"
+        "Los precios anteriores pueden variar sin previo aviso.\n"
+        "Se requiere el 70% de anticipo y el resto al finalizar instalación.\n"
+        "Vigencia de cotización {vigencia} días hábiles\n"
+        "Pago de contado / Crédito\n"
+        "Cotizó: I.S.C. Jaime Antonio Sánchez Andrade\n"
+        "Tiempo de entrega de equipo / material: {tiempo_entrega}"
+    )
 
     class TipoFormato(models.TextChoices):
         PUBLICO_GENERAL = "PUBLICO_GENERAL", "Público general"
@@ -857,10 +1002,58 @@ class Cotizacion(models.Model):
 
     vigencia_dias_habiles = models.PositiveIntegerField(default=10)
     tiempo_entrega = models.CharField(max_length=150, blank=True, null=True)
+    
+    condiciones_comerciales = models.TextField(
+        blank=True,
+        default=condiciones_comerciales_predeterminadas,
+        help_text=(
+            "Condiciones comerciales impresas en la cotización. "
+            "Se cargan automáticamente y pueden personalizarse para esta cotización."
+        ),
+    )
 
-    condiciones_comerciales = models.TextField(blank=True, null=True)
     observaciones_internas = models.TextField(blank=True, null=True)
     observaciones_direccion = models.TextField(blank=True, null=True)
+    
+        # Control de validación previa al envío a Dirección
+    validada = models.BooleanField(
+        default=False,
+        help_text=(
+            "Indica que la cotización pasó la validación comercial "
+            "antes de enviarse a Dirección."
+        ),
+    )
+
+    validada_en = models.DateTimeField(
+        blank=True,
+        null=True,
+    )
+
+    validada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="cotizaciones_validadas",
+    )
+
+    resultado_validacion = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text=(
+            "Último resultado generado por el motor de validación "
+            "de la cotización."
+        ),
+    )
+
+    duplicados_aceptados = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            "Firmas de grupos de partidas duplicadas que fueron "
+            "revisados y aceptados por el cotizador."
+        ),
+    )
 
     estado = models.CharField(
         max_length=40,
@@ -1016,6 +1209,33 @@ class Cotizacion(models.Model):
                     "actualizado_en",
                 ]
             )
+            
+    def reenumerar_partidas(self):
+        """
+        Reasigna números consecutivos a las partidas activas:
+        1, 2, 3, 4...
+        """
+        detalles = list(
+            self.detalles.filter(activo=True).order_by(
+                "partida",
+                "id",
+            )
+        )
+
+        detalles_modificados = []
+
+        for nuevo_numero, detalle in enumerate(detalles, start=1):
+            if detalle.partida != nuevo_numero:
+                detalle.partida = nuevo_numero
+                detalles_modificados.append(detalle)
+
+        if detalles_modificados:
+            self.detalles.model.objects.bulk_update(
+                detalles_modificados,
+                ["partida"],
+            )
+
+        return len(detalles_modificados)
 
     @property
     def iva_costo_total(self):
@@ -1035,7 +1255,58 @@ class Cotizacion(models.Model):
         total_cliente = self.total or Decimal("0.00")
 
         return total_cliente - self.total_costo_con_iva
+    
+    @property
+    def condiciones_comerciales_documento(self):
+        plantilla = (
+            self.condiciones_comerciales
+            or self.CONDICIONES_COMERCIALES_PREDETERMINADAS
+        )
 
+        vigencia = self.vigencia_dias_habiles or 10
+        tiempo_entrega = (
+            (self.tiempo_entrega or "").strip()
+            or "Programado"
+        )
+
+        try:
+            return plantilla.format(
+                vigencia=vigencia,
+                tiempo_entrega=tiempo_entrega,
+            )
+        except (KeyError, ValueError):
+            # Si en el futuro alguien edita las condiciones desde
+            # el engrane y elimina/modifica los placeholders,
+            # se respeta el texto personalizado.
+            return plantilla
+        
+    
+    def invalidar_validacion(self):
+        """
+        Invalida el resultado de validación cuando cambia información
+        comercial o alguna partida de la cotización.
+
+        Se usa QuerySet.update() para evitar ejecutar save() de Cotizacion
+        y no interferir con el proceso que marca una cotización como validada.
+        """
+        if not self.pk:
+            return
+
+        self.__class__.objects.filter(
+            pk=self.pk
+        ).update(
+            validada=False,
+            validada_en=None,
+            validada_por=None,
+            resultado_validacion={},
+        )
+
+        # Mantener sincronizada también la instancia en memoria.
+        self.validada = False
+        self.validada_en = None
+        self.validada_por = None
+        self.resultado_validacion = {}
+    
     def save(self, *args, **kwargs):
         if not self.consecutivo:
             self.consecutivo = self.obtener_siguiente_consecutivo()
@@ -1089,6 +1360,18 @@ class CotizacionDetalle(models.Model):
     unidad_sat = models.CharField(max_length=20, blank=True, null=True)
 
     mostrar_imagen = models.BooleanField(default=True)
+    
+    
+    imagen_manual = models.ImageField(
+        upload_to="ventas/cotizaciones/conceptos/",
+        blank=True,
+        null=True,
+        verbose_name="Imagen del concepto manual",
+        help_text=(
+            "Imagen temporal utilizada cuando la partida "
+            "no pertenece al catálogo de productos."
+        ),
+    )
 
     partida = models.PositiveIntegerField(default=1)
 
@@ -1157,6 +1440,39 @@ class CotizacionDetalle(models.Model):
             self.TipoConcepto.SERVICIO,
             self.TipoConcepto.MANO_OBRA,
         ]
+        
+    @property
+    def imagen_cotizacion(self):
+        """
+        Devuelve la imagen que corresponde mostrar
+        para esta partida.
+
+        Producto de catálogo:
+            ProductoCotizable.imagen
+
+        Concepto manual:
+            CotizacionDetalle.imagen_manual
+
+        Servicio / mano de obra:
+            None
+        """
+
+        if self.es_servicio:
+            return None
+
+        if not self.mostrar_imagen:
+            return None
+
+        if (
+            self.producto_cotizable
+            and self.producto_cotizable.imagen
+        ):
+            return self.producto_cotizable.imagen
+
+        if self.imagen_manual:
+            return self.imagen_manual
+
+        return None
 
     @property
     def importe_base(self):
@@ -1199,13 +1515,46 @@ class CotizacionDetalle(models.Model):
         self.importe = self.cantidad * self.precio_unitario
 
         super().save(*args, **kwargs)
-
+        
+        self.cotizacion.invalidar_validacion()
         self.cotizacion.recalcular_totales()
 
     def delete(self, *args, **kwargs):
         cotizacion = self.cotizacion
-        resultado = super().delete(*args, **kwargs)
-        cotizacion.recalcular_totales()
+
+        imagen_nombre = None
+        imagen_storage = None
+
+        if self.imagen_manual:
+            imagen_nombre = (
+                self.imagen_manual.name
+            )
+
+            imagen_storage = (
+                self.imagen_manual.storage
+            )
+
+        with transaction.atomic():
+
+            resultado = super().delete(
+                *args,
+                **kwargs
+            )
+
+            cotizacion.reenumerar_partidas()
+            cotizacion.invalidar_validacion()
+            cotizacion.recalcular_totales()
+
+            if (
+                imagen_nombre
+                and imagen_storage
+            ):
+                transaction.on_commit(
+                    lambda storage=imagen_storage,
+                        nombre=imagen_nombre:
+                        storage.delete(nombre)
+                )
+
         return resultado
 
 

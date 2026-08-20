@@ -287,6 +287,11 @@ document.addEventListener("DOMContentLoaded", function () {
         let offsetY = 0;
         let ordenGuardandose = false;
 
+        /* Auto-scroll durante el arrastre */
+        let autoScrollFrame = null;
+        let ultimoMouseX = 0;
+        let ultimoMouseY = 0;
+
         function crearGhostFila(fila, event) {
             const numero = fila.querySelector(".js-cotizador-partida-numero");
             const descripcion = fila.querySelector(".cotizador-desc-cell strong");
@@ -318,7 +323,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const td = document.createElement("td");
             td.colSpan = fila.children.length;
-            td.style.height = fila.getBoundingClientRect().height + "px";
+
+            // El espacio de destino debe ser pequeño aunque
+            // la partida original tenga una descripción muy alta.
+            td.style.height = "20px";
 
             nuevoPlaceholder.appendChild(td);
 
@@ -354,6 +362,168 @@ document.addEventListener("DOMContentLoaded", function () {
 
             return filaCandidata;
         }
+        function actualizarPlaceholderSegunCursor(y) {
+            if (!filaActiva || !placeholder) {
+                return;
+            }
+
+            const filaDespues = obtenerFilaDespuesDeCursor(y);
+
+            if (filaDespues) {
+                tbody.insertBefore(
+                    placeholder,
+                    filaDespues
+                );
+            } else {
+                tbody.appendChild(
+                    placeholder
+                );
+            }
+        }
+
+
+        function detenerAutoScroll() {
+            if (autoScrollFrame) {
+                cancelAnimationFrame(
+                    autoScrollFrame
+                );
+
+                autoScrollFrame = null;
+            }
+        }
+
+
+        function calcularVelocidadAutoScroll() {
+            if (!filaActiva) {
+                return 0;
+            }
+
+            /*
+             * Si tenemos el header sticky, el límite superior
+             * empieza justo debajo de él.
+             */
+            const headerSticky = document.querySelector(
+                ".cotizacion-sticky-header"
+            );
+
+            const limiteSuperior = headerSticky
+                ? headerSticky.getBoundingClientRect().bottom
+                : 0;
+
+            const limiteInferior = window.innerHeight;
+
+            /*
+             * Área donde comienza a activarse el scroll.
+             */
+            const zonaScroll = 90;
+
+            /*
+             * No queremos auto-scroll si el cursor se fue
+             * completamente fuera del área de la tabla.
+             */
+            const rectTabla = tabla.getBoundingClientRect();
+
+            const dentroHorizontalmente =
+                ultimoMouseX >= rectTabla.left - 40 &&
+                ultimoMouseX <= rectTabla.right + 40;
+
+            if (!dentroHorizontalmente) {
+                return 0;
+            }
+
+
+            /* -----------------------------------------
+               SUBIR
+            ----------------------------------------- */
+
+            const inicioZonaSuperior =
+                limiteSuperior + zonaScroll;
+
+            if (
+                ultimoMouseY >= limiteSuperior &&
+                ultimoMouseY < inicioZonaSuperior
+            ) {
+                const proximidad =
+                    1 -
+                    (
+                        (ultimoMouseY - limiteSuperior)
+                        / zonaScroll
+                    );
+
+                return -Math.max(
+                    4,
+                    Math.round(18 * proximidad)
+                );
+            }
+
+
+            /* -----------------------------------------
+               BAJAR
+            ----------------------------------------- */
+
+            const inicioZonaInferior =
+                limiteInferior - zonaScroll;
+
+            if (
+                ultimoMouseY > inicioZonaInferior &&
+                ultimoMouseY <= limiteInferior
+            ) {
+                const proximidad =
+                    (
+                        ultimoMouseY -
+                        inicioZonaInferior
+                    ) / zonaScroll;
+
+                return Math.max(
+                    4,
+                    Math.round(18 * proximidad)
+                );
+            }
+
+
+            return 0;
+        }
+
+
+        function ejecutarAutoScroll() {
+            detenerAutoScroll();
+
+            function frame() {
+                if (
+                    !filaActiva ||
+                    !ghost ||
+                    !placeholder
+                ) {
+                    autoScrollFrame = null;
+                    return;
+                }
+
+                const velocidad =
+                    calcularVelocidadAutoScroll();
+
+                if (velocidad !== 0) {
+                    window.scrollBy({
+                        top: velocidad,
+                        left: 0,
+                        behavior: "auto",
+                    });
+
+                    /*
+                     * Como la página se movió pero el mouse puede
+                     * estar quieto, recalculamos el destino.
+                     */
+                    actualizarPlaceholderSegunCursor(
+                        ultimoMouseY
+                    );
+                }
+
+                autoScrollFrame =
+                    requestAnimationFrame(frame);
+            }
+
+            autoScrollFrame =
+                requestAnimationFrame(frame);
+        }
 
         function actualizarNumerosVisuales() {
             const filas = tbody.querySelectorAll(".js-cotizador-sortable-row");
@@ -376,6 +546,8 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         function limpiarReordenamiento() {
+            detenerAutoScroll();
+
             if (filaActiva) {
                 filaActiva.classList.remove("is-row-dragging");
             }
@@ -461,6 +633,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
             event.preventDefault();
 
+            ultimoMouseX = event.clientX;
+            ultimoMouseY = event.clientY;
+
             filaActiva = fila;
             ghost = crearGhostFila(fila, event);
             placeholder = crearPlaceholderFila(fila);
@@ -469,25 +644,32 @@ document.addEventListener("DOMContentLoaded", function () {
             fila.classList.add("is-row-dragging");
 
             document.body.classList.add("cotizador-row-dnd-active");
+            ejecutarAutoScroll();
         });
 
-        document.addEventListener("mousemove", function (event) {
-            if (!filaActiva || !ghost || !placeholder) {
-                return;
+        document.addEventListener(
+            "mousemove",
+            function (event) {
+                if (
+                    !filaActiva ||
+                    !ghost ||
+                    !placeholder
+                ) {
+                    return;
+                }
+
+                event.preventDefault();
+
+                ultimoMouseX = event.clientX;
+                ultimoMouseY = event.clientY;
+
+                moverGhostFila(event);
+
+                actualizarPlaceholderSegunCursor(
+                    event.clientY
+                );
             }
-
-            event.preventDefault();
-
-            moverGhostFila(event);
-
-            const filaDespues = obtenerFilaDespuesDeCursor(event.clientY);
-
-            if (filaDespues) {
-                tbody.insertBefore(placeholder, filaDespues);
-            } else {
-                tbody.appendChild(placeholder);
-            }
-        });
+        );
 
         document.addEventListener("mouseup", function (event) {
             if (!filaActiva || !placeholder) {
@@ -495,6 +677,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             event.preventDefault();
+            detenerAutoScroll();
 
             tbody.insertBefore(filaActiva, placeholder);
             actualizarNumerosVisuales();
@@ -509,40 +692,40 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         });
         /* Botones móviles subir/bajar */
-            document.querySelectorAll(".js-cotizador-row-move").forEach(function (boton) {
-                boton.addEventListener("click", function () {
-                    if (ordenGuardandose) {
-                        return;
+        document.querySelectorAll(".js-cotizador-row-move").forEach(function (boton) {
+            boton.addEventListener("click", function () {
+                if (ordenGuardandose) {
+                    return;
+                }
+
+                const fila = boton.closest(".js-cotizador-sortable-row");
+
+                if (!fila) {
+                    return;
+                }
+
+                const direction = boton.dataset.direction;
+
+                if (direction === "up") {
+                    const filaAnterior = fila.previousElementSibling;
+
+                    if (filaAnterior && filaAnterior.classList.contains("js-cotizador-sortable-row")) {
+                        tbody.insertBefore(fila, filaAnterior);
+                        actualizarNumerosVisuales();
+                        guardarOrden();
                     }
+                }
 
-                    const fila = boton.closest(".js-cotizador-sortable-row");
+                if (direction === "down") {
+                    const filaSiguiente = fila.nextElementSibling;
 
-                    if (!fila) {
-                        return;
+                    if (filaSiguiente && filaSiguiente.classList.contains("js-cotizador-sortable-row")) {
+                        tbody.insertBefore(filaSiguiente, fila);
+                        actualizarNumerosVisuales();
+                        guardarOrden();
                     }
-
-                    const direction = boton.dataset.direction;
-
-                    if (direction === "up") {
-                        const filaAnterior = fila.previousElementSibling;
-
-                        if (filaAnterior && filaAnterior.classList.contains("js-cotizador-sortable-row")) {
-                            tbody.insertBefore(fila, filaAnterior);
-                            actualizarNumerosVisuales();
-                            guardarOrden();
-                        }
-                    }
-
-                    if (direction === "down") {
-                        const filaSiguiente = fila.nextElementSibling;
-
-                        if (filaSiguiente && filaSiguiente.classList.contains("js-cotizador-sortable-row")) {
-                            tbody.insertBefore(filaSiguiente, fila);
-                            actualizarNumerosVisuales();
-                            guardarOrden();
-                        }
-                    }
-                });
+                }
             });
+        });
     })();
 });

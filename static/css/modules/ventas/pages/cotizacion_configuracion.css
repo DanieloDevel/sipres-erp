@@ -1,0 +1,301 @@
+/* =========================================================
+   CONFIGURACIÓN DE COTIZACIÓN
+========================================================= */
+
+.cotizacion-config-modal {
+    border: 0;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+/* =========================================================
+   SCROLL INTERNO DEL MODAL
+========================================================= */
+
+.cotizacion-config-modal>form {
+    display: flex;
+    flex-direction: column;
+
+    width: 100%;
+    max-height: calc(100vh - 3rem);
+
+    overflow: hidden;
+}
+
+.cotizacion-config-modal .modal-header {
+    flex: 0 0 auto;
+}
+
+.cotizacion-config-modal .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.cotizacion-config-modal .modal-footer {
+    flex: 0 0 auto;
+
+    background: #ffffff;
+    border-top: 1px solid #e8edf4;
+}
+
+.cotizacion-config-modal .modal-header {
+    align-items: flex-start;
+}
+
+.cotizacion-config-modal .modal-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+
+    font-weight: 850;
+}
+
+.cotizacion-config-modal .modal-title i {
+    color: #2563eb;
+}
+
+
+/* =========================================================
+   SECCIONES
+========================================================= */
+
+.cotizacion-config-section {
+    padding: 14px 0;
+    border-bottom: 1px solid #e8edf4;
+}
+
+.cotizacion-config-section:first-of-type {
+    padding-top: 0;
+}
+
+.cotizacion-config-section-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+
+    margin-bottom: 12px;
+}
+
+.cotizacion-config-section-title>i,
+.cotizacion-config-title-main>i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 32px;
+    height: 32px;
+
+    flex: 0 0 auto;
+
+    color: #2563eb;
+    background: #eff6ff;
+    border-radius: 8px;
+}
+
+.cotizacion-config-section-title>div:not(.cotizacion-config-title-main),
+.cotizacion-config-title-main>div {
+    display: flex;
+    flex-direction: column;
+}
+
+.cotizacion-config-section-title strong {
+    color: #0f172a;
+
+    font-size: 0.78rem;
+    font-weight: 850;
+}
+
+.cotizacion-config-section-title span {
+    color: #64748b;
+    font-size: 0.67rem;
+}
+
+
+/* Título con acciones */
+
+.cotizacion-config-section-title-actions {
+    justify-content: space-between;
+}
+
+.cotizacion-config-title-main {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+
+/* =========================================================
+   GRID
+========================================================= */
+
+.cotizacion-config-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 10px 12px;
+}
+
+.cotizacion-config-grid.config-grid-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.config-col-full {
+    grid-column: 1 / -1;
+}
+
+
+/* =========================================================
+   CAMPOS
+========================================================= */
+
+.cotizacion-config-field .form-label {
+    margin-bottom: 4px;
+
+    color: #334155;
+
+    font-size: 0.69rem;
+    font-weight: 800;
+}
+
+.cotizacion-config-modal .form-control,
+.cotizacion-config-modal .form-select,
+.cotizacion-config-modal .input-group-text {
+    min-height: 36px;
+
+    border-color: #d7dee8;
+
+    font-size: 0.75rem;
+}
+
+.cotizacion-config-modal textarea {
+    resize: vertical;
+}
+
+.cotizacion-config-modal .input-group-text {
+    color: #64748b;
+    background: #f8fafc;
+
+    font-weight: 750;
+}
+
+
+/* =========================================================
+   APLICAR GANANCIA
+========================================================= */
+
+.cotizacion-config-ganancia-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+
+    margin-top: 11px;
+    padding: 9px 10px;
+
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+
+    cursor: pointer;
+}
+
+.cotizacion-config-ganancia-check input {
+    margin-top: 2px;
+}
+
+.cotizacion-config-ganancia-check>span {
+    display: flex;
+    flex-direction: column;
+}
+
+.cotizacion-config-ganancia-check strong {
+    color: #334155;
+
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+
+.cotizacion-config-ganancia-check small {
+    margin-top: 2px;
+
+    color: #64748b;
+    font-size: 0.64rem;
+}
+
+
+/* =========================================================
+   CONDICIONES
+========================================================= */
+
+.cotizacion-config-condiciones {
+    min-height: 155px;
+
+    line-height: 1.45;
+}
+
+
+/* =========================================================
+   AVISO
+========================================================= */
+
+.cotizacion-config-warning {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+
+    margin-top: 12px;
+    padding: 8px 10px;
+
+    color: #475569;
+    background: #f8fafc;
+    border-radius: 8px;
+
+    font-size: 0.66rem;
+}
+
+.cotizacion-config-warning i {
+    color: #2563eb;
+}
+
+
+/* =========================================================
+   ERROR
+========================================================= */
+
+.cotizacion-config-error {
+    margin-bottom: 12px;
+    padding: 9px 11px;
+
+    color: #991b1b;
+    background: #fef2f2;
+
+    border: 1px solid #fecaca;
+    border-radius: 9px;
+
+    font-size: 0.72rem;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 768px) {
+
+    .cotizacion-config-grid,
+    .cotizacion-config-grid.config-grid-three {
+        grid-template-columns: 1fr;
+    }
+
+    .config-col-full {
+        grid-column: auto;
+    }
+
+    .cotizacion-config-section-title-actions {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+}

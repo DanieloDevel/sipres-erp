@@ -164,33 +164,49 @@
                                     <td class="text-center">{{ detalle.cantidad|floatformat:0 }}</td>
 
                                     <td class="cotizacion-descripcion-formal">
+
                                         <strong>{{ detalle.descripcion }}</strong>
 
                                         {% if detalle.producto_cotizable %}
-                                        {% if detalle.producto_cotizable.especificaciones %}
-                                        <div>
-                                            {{ detalle.producto_cotizable.especificaciones }}
-                                        </div>
+
+                                            {% if detalle.producto_cotizable.especificaciones %}
+                                            <div>
+                                                {{ detalle.producto_cotizable.especificaciones }}
+                                            </div>
+                                            {% endif %}
+
+
+                                            {% if detalle.producto_cotizable.marca or detalle.producto_cotizable.modelo %}
+                                            <div class="cotizacion-marca-modelo">
+
+                                                {% if detalle.producto_cotizable.marca %}
+                                                    MARCA: {{ detalle.producto_cotizable.marca }}
+                                                {% endif %}
+
+                                                {% if detalle.producto_cotizable.modelo %}
+                                                    MODELO: {{ detalle.producto_cotizable.modelo }}
+                                                {% endif %}
+
+                                            </div>
+                                            {% endif %}
+
                                         {% endif %}
 
-                                        {% if detalle.producto_cotizable.marca or detalle.producto_cotizable.modelo %}
-                                        <div class="cotizacion-marca-modelo">
-                                            {% if detalle.producto_cotizable.marca %}
-                                            MARCA: {{ detalle.producto_cotizable.marca }}
-                                            {% endif %}
-                                            {% if detalle.producto_cotizable.modelo %}
-                                            MODELO: {{ detalle.producto_cotizable.modelo }}
-                                            {% endif %}
-                                        </div>
-                                        {% endif %}
 
-                                        {% if detalle.producto_cotizable.imagen and detalle.mostrar_imagen %}
-                                        <div class="cotizacion-imagen-producto-box">
-                                            <img src="{{ detalle.producto_cotizable.imagen.url }}"
-                                                alt="{{ detalle.descripcion }}" class="cotizacion-imagen-producto">
-                                        </div>
-                                        {% endif %}
-                                        {% endif %}
+                                        {% with imagen=detalle.imagen_cotizacion %}
+
+                                            {% if imagen %}
+                                            <div class="cotizacion-imagen-producto-box">
+
+                                                <img src="{{ imagen.url }}"
+                                                    alt="{{ detalle.nombre_concepto|default:detalle.descripcion }}"
+                                                    class="cotizacion-imagen-producto">
+
+                                            </div>
+                                            {% endif %}
+
+                                        {% endwith %}
+
                                     </td>
 
                                     <td class="text-center">{{ detalle.unidad }}</td>

@@ -1,150 +1,476 @@
 /* =========================================================
-   HEADER DETALLE COTIZACIÓN
-   Ajuste visual independiente para no tocar ventas.css
+   HEADER COMPACTO TIPO TOOLKIT
+   Solo aplica al detalle de cotización
 ========================================================= */
 
 .cotizador-page .cotizador-header {
     display: grid !important;
-    grid-template-columns: minmax(270px, 0.9fr) minmax(520px, 1.1fr) minmax(460px, 0.9fr) !important;
-    align-items: stretch !important;
-    gap: 12px !important;
-    margin-bottom: 14px !important;
-    padding: 14px;
+    grid-template-columns:
+        minmax(230px, 0.75fr) minmax(440px, 1.35fr) auto !important;
+    align-items: center !important;
+    gap: 10px !important;
+
+    min-height: 82px;
+    margin-bottom: 10px !important;
+    padding: 9px 11px;
+
     background: #ffffff;
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    border-radius: 20px;
-    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.06);
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    border-radius: 14px;
+    box-shadow: 0 7px 18px rgba(15, 23, 42, 0.05);
 }
 
-.cotizador-page .cotizador-header > div {
+.cotizador-page .cotizador-header>div {
     min-width: 0;
 }
 
-/* Título */
+
+/* =========================================================
+   INFORMACIÓN DE COTIZACIÓN
+========================================================= */
+
+.cotizador-header-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+}
+
+.cotizador-header-meta {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 2px;
+}
+
 .cotizador-page .cotizador-header .rh-eyebrow {
-    margin-bottom: 4px;
-    font-size: 0.72rem;
+    margin: 0;
+    color: #1d4ed8;
+    font-size: 0.66rem;
+    letter-spacing: 0.055em;
 }
 
 .cotizador-page .cotizador-header h1 {
-    font-size: 1.45rem;
-    line-height: 1.05;
+    margin: 0;
+    overflow: hidden;
+    color: #0f172a;
+    font-size: 1.28rem;
+    font-weight: 900;
+    line-height: 1.08;
     letter-spacing: -0.025em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .cotizador-page .cotizador-header p {
-    max-width: 360px;
-    font-size: 0.82rem;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    margin: 4px 0 0;
+    overflow: hidden;
+    color: #64748b;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-/* KPIs */
+.cotizador-page .cotizador-header p strong {
+    overflow: hidden;
+    color: #334155;
+    font-weight: 800;
+    text-overflow: ellipsis;
+}
+
+
+/* Estado */
+
+.cotizador-estado-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 140px;
+    padding: 3px 7px;
+    overflow: hidden;
+
+    color: #1e40af;
+    background: #dbeafe;
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+
+    font-size: 0.58rem;
+    font-weight: 850;
+    line-height: 1;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.cotizador-estado-badge i {
+    flex: 0 0 auto;
+    font-size: 0.36rem;
+}
+
+.cotizador-estado-badge[data-status="BORRADOR"] {
+    color: #475569;
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+}
+
+.cotizador-estado-badge[data-status="EN_REVISION"],
+.cotizador-estado-badge[data-status="PENDIENTE_AUTORIZACION"],
+.cotizador-estado-badge[data-status="ENVIADA"] {
+    color: #92400e;
+    background: #fef3c7;
+    border-color: #fde68a;
+}
+
+.cotizador-estado-badge[data-status="AUTORIZADA"],
+.cotizador-estado-badge[data-status="APROBADA"],
+.cotizador-estado-badge[data-status="ACEPTADA"] {
+    color: #166534;
+    background: #dcfce7;
+    border-color: #bbf7d0;
+}
+
+.cotizador-estado-badge[data-status="RECHAZADA"],
+.cotizador-estado-badge[data-status="CANCELADA"] {
+    color: #991b1b;
+    background: #fee2e2;
+    border-color: #fecaca;
+}
+
+.cotizador-estado-badge[data-status="CORRECCION_SOLICITADA"] {
+    color: #9a3412;
+    background: #ffedd5;
+    border-color: #fed7aa;
+}
+
+
+/* =========================================================
+   KPIs COMPACTOS
+========================================================= */
+
 .cotizador-page .cotizador-kpi-grid {
-    grid-template-columns: repeat(4, minmax(110px, 1fr)) !important;
-    gap: 8px !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(95px, 1fr)) !important;
+    gap: 6px !important;
+    width: 100%;
     max-width: none !important;
-    align-self: center;
+    margin: 0 !important;
 }
 
 .cotizador-page .cotizador-kpi-grid .rh-kpi-card {
     min-width: 0 !important;
-    min-height: 76px;
-    max-height: none !important;
-    padding: 10px 12px !important;
-    border-radius: 12px !important;
+    min-height: 59px;
+    max-height: 59px !important;
+    padding: 7px 9px !important;
+    overflow: hidden;
+
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px !important;
     box-shadow: none;
 }
 
 .cotizador-page .cotizador-kpi-grid .rh-kpi-card span {
-    font-size: 0.68rem;
+    margin-bottom: 3px;
+    color: #64748b;
+    font-size: 0.61rem;
+    font-weight: 750;
 }
 
 .cotizador-page .cotizador-kpi-grid .rh-kpi-card strong {
-    font-size: 0.98rem !important;
-}
+    display: block;
+    max-width: calc(100% - 18px);
+    padding: 0;
+    overflow: hidden;
 
-/* Acciones */
-.cotizador-page .rh-header-actions {
-    display: flex !important;
-    align-items: center;
-    justify-content: flex-end;
-    align-content: center;
-    gap: 8px !important;
-    flex-wrap: wrap;
-    min-width: 0;
-}
-
-.cotizador-page .rh-header-actions .btn {
-    min-height: 34px;
-    border-radius: 9px;
-    font-size: 0.8rem;
+    color: #0f172a;
+    font-size: 0.86rem !important;
+    font-weight: 900;
+    line-height: 1.08;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-/* Agrupadores de botones de documentos */
-.cotizador-page .cotizador-botones-docs,
-.cotizador-page .cotizador-pdf-actions {
+.cotizador-page .cotizador-kpi-grid .rh-kpi-card i {
+    right: 7px;
+    bottom: 6px;
+    color: rgba(15, 23, 42, 0.09);
+    font-size: 1.05rem;
+}
+
+
+/* =========================================================
+   TOOLKIT HORIZONTAL
+========================================================= */
+
+.cotizador-header-tools {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    min-width: 0;
+    flex-wrap: nowrap;
+}
+
+.cotizador-header-tools form {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.cotizador-header-tools .dropdown {
+    flex: 0 0 auto;
+}
+
+.cotizador-tool-primary,
+.cotizador-tool-btn,
+.cotizador-tool-icon {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
+    gap: 5px;
+
+    min-height: 33px;
+    height: 33px;
+    margin: 0;
+
+    border-radius: 8px;
+    font-size: 0.7rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.cotizador-tool-primary {
+    padding-right: 10px;
+    padding-left: 10px;
+}
+
+.cotizador-tool-btn {
+    padding-right: 9px;
+    padding-left: 9px;
+}
+
+.cotizador-tool-icon {
+    width: 33px;
+    min-width: 33px;
+    padding: 0;
+    font-size: 0.82rem;
+}
+
+.cotizador-tool-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+
+    color: #ffffff;
+    background: #2563eb;
+    border-radius: 999px;
+
+    font-size: 0.56rem;
+    font-weight: 900;
+}
+
+
+/* =========================================================
+   MENÚS DESPLEGABLES
+========================================================= */
+
+.cotizador-tool-menu {
+    min-width: 245px;
     padding: 6px;
-    background: #f8fafc;
-    border: 1px solid #dbeafe;
-    border-radius: 12px;
+
+    border: 1px solid #dbe4ef;
+    border-radius: 11px;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
 }
 
-.cotizador-page .cotizador-botones-docs .btn,
-.cotizador-page .cotizador-pdf-actions .btn {
-    min-width: 36px;
-    height: 34px;
-    padding: 0 10px;
+.cotizador-tool-menu .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    min-height: 34px;
+    padding: 7px 9px;
+
+    color: #334155;
+    border-radius: 7px;
+
+    font-size: 0.75rem;
 }
 
-/* Botón sugerir partidas */
-.cotizador-page .rh-header-actions [data-bs-target="#modalSugerenciasSiteSurvey"] {
-    border-color: #2563eb;
-    color: #2563eb;
+.cotizador-tool-menu .dropdown-item:hover,
+.cotizador-tool-menu .dropdown-item:focus {
+    color: #1d4ed8;
     background: #eff6ff;
 }
 
-.cotizador-page .rh-header-actions [data-bs-target="#modalSugerenciasSiteSurvey"]:hover {
-    color: #ffffff;
-    background: #2563eb;
+.cotizador-tool-menu .dropdown-item i {
+    width: 16px;
+    color: #2563eb;
+    text-align: center;
 }
 
-/* Responsive */
-@media (max-width: 1550px) {
+.cotizador-tool-menu-title {
+    padding: 4px 9px 2px;
+    color: #94a3b8;
+    font-size: 0.58rem;
+    font-weight: 850;
+    text-transform: uppercase;
+    letter-spacing: 0.045em;
+}
+
+.cotizador-tool-menu .dropdown-divider {
+    margin: 4px 0;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 1350px) {
     .cotizador-page .cotizador-header {
-        grid-template-columns: 1fr !important;
+        grid-template-columns:
+            minmax(210px, 0.7fr) minmax(420px, 1.3fr) auto !important;
     }
 
-    .cotizador-page .cotizador-kpi-grid {
-        grid-template-columns: repeat(4, minmax(120px, 1fr)) !important;
+    .cotizador-tool-btn span {
+        display: none;
     }
 
-    .cotizador-page .rh-header-actions {
-        justify-content: flex-start;
+    .cotizador-tool-btn {
+        width: 33px;
+        min-width: 33px;
+        padding: 0;
+    }
+}
+
+@media (max-width: 1100px) {
+    .cotizador-page .cotizador-header {
+        grid-template-columns:
+            minmax(210px, 0.7fr) minmax(420px, 1.3fr) !important;
+    }
+
+    .cotizador-header-tools {
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+        padding-top: 2px;
     }
 }
 
 @media (max-width: 768px) {
     .cotizador-page .cotizador-header {
-        padding: 12px;
-        border-radius: 16px;
+        grid-template-columns: 1fr !important;
+        gap: 8px !important;
+        min-height: auto;
+        padding: 9px;
     }
 
     .cotizador-page .cotizador-kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
 
-    .cotizador-page .rh-header-actions {
-        flex-direction: column;
-        align-items: stretch;
+    .cotizador-header-tools {
+        grid-column: auto;
+        justify-content: flex-start;
+        flex-wrap: wrap;
     }
 
-    .cotizador-page .rh-header-actions .btn,
-    .cotizador-page .cotizador-botones-docs,
-    .cotizador-page .cotizador-pdf-actions {
-        width: 100%;
-        justify-content: center;
+    .cotizador-tool-btn span {
+        display: inline;
     }
+
+    .cotizador-tool-btn {
+        width: auto;
+        padding-right: 9px;
+        padding-left: 9px;
+    }
+}
+
+/* =========================================================
+   HEADER FIJO DEL COTIZADOR
+========================================================= */
+
+.cotizacion-sticky-header {
+    position: sticky;
+    top: 0;
+
+    z-index: 1025;
+
+    background: #ffffff;
+
+    box-shadow:
+        0 5px 14px rgba(15, 23, 42, 0.08);
+}
+
+
+/* Pequeña separación cuando queda pegado */
+
+.cotizacion-sticky-header::after {
+    content: "";
+
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+
+    height: 1px;
+
+    background: #e2e8f0;
+}
+
+
+/* Evita movimientos visuales al hacer sticky */
+
+.cotizacion-sticky-header {
+    transform: translateZ(0);
+}
+
+.cotizacion-sticky-header {
+    margin-bottom: 10px;
+}
+
+/* =========================================================
+   ACTUALIZAR COTIZACIÓN
+========================================================= */
+
+.cotizacion-refresh-spin {
+    animation: cotizacionRefreshSpin 0.65s linear infinite;
+}
+
+@keyframes cotizacionRefreshSpin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* =========================================================
+   REORDENAMIENTO DE PARTIDAS
+========================================================= */
+
+.cotizador-row-placeholder {
+    height: 20px !important;
+}
+
+.cotizador-row-placeholder td {
+    height: 20px !important;
+    min-height: 20px !important;
+
+    padding: 0 !important;
+
+    background: rgba(37, 99, 235, 0.04) !important;
+
+    border: 2px dashed #2563eb !important;
+    border-radius: 6px;
 }

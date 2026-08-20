@@ -85,6 +85,16 @@ urlpatterns = [
         name="cotizacion_detalle_update",
     ),
     path(
+        "ajax/cotizaciones/detalles/<int:pk>/duplicar/",
+        views.cotizacion_detalle_duplicar,
+        name="cotizacion_detalle_duplicar",
+    ),
+    path(
+        "cotizaciones/detalles/<int:pk>/guardar-catalogo/",
+        views.cotizacion_detalle_guardar_catalogo,
+        name="cotizacion_detalle_guardar_catalogo",
+    ),
+    path(
         "cotizaciones/detalles/<int:pk>/actualizar-linea/",
         views.cotizacion_detalle_inline_update,
         name="cotizacion_detalle_inline_update",
@@ -139,6 +149,36 @@ urlpatterns = [
         "cotizaciones/<int:pk>/reordenar-partidas/",
         views.cotizacion_reordenar_detalles,
         name="cotizacion_reordenar_detalles",
+    ),
+    path(
+        "ajax/cotizaciones/detalles/<int:pk>/producto-imagen/guardar/",
+        views.cotizacion_producto_imagen_guardar_ajax,
+        name="cotizacion_producto_imagen_guardar_ajax",
+    ),
+    path(
+        "ajax/cotizaciones/detalles/<int:pk>/producto-imagen/eliminar/",
+        views.cotizacion_producto_imagen_eliminar_ajax,
+        name="cotizacion_producto_imagen_eliminar_ajax",
+    ),
+    path(
+        "ajax/cotizaciones/<int:pk>/configuracion/",
+        views.cotizacion_configuracion_ajax,
+        name="cotizacion_configuracion_ajax",
+    ),
+    path(
+        "ajax/cotizaciones/<int:pk>/validar/",
+        views.cotizacion_validar_ajax,
+        name="cotizacion_validar_ajax",
+    ),
+    path(
+        "ajax/cotizaciones/<int:pk>/duplicados/aceptar/",
+        views.cotizacion_duplicado_aceptar_ajax,
+        name="cotizacion_duplicado_aceptar_ajax",
+    ),
+    path(
+        "ajax/cotizaciones/<int:pk>/duplicados/eliminar/",
+        views.cotizacion_duplicado_eliminar_ajax,
+        name="cotizacion_duplicado_eliminar_ajax",
     ),
     path(
         "cotizaciones/<int:pk>/enviar/confirmar/",

@@ -609,51 +609,73 @@ class CotizacionForm(forms.ModelForm):
             "asunto",
             "fecha",
             "porcentaje_ganancia",
-            "vigencia_dias_habiles",
             "tiempo_entrega",
-            "condiciones_comerciales",
             "observaciones_internas",
         ]
 
         widgets = {
-            "tipo_formato": forms.Select(attrs={"class": "form-select"}),
-            "condicion_pago": forms.Select(attrs={"class": "form-select"}),
-            "asunto": forms.TextInput(
+            "tipo_formato": forms.Select(
+                attrs={"class": "form-select"}
+            ),
+            "condicion_pago": forms.Select(
+                attrs={"class": "form-select"}
+            ),
+            "asunto": forms.Textarea(
                 attrs={
                     "class": "form-control",
-                    "placeholder": "Ej. Suministro e instalación de equipamiento de telecomunicaciones",
+                    "rows": 2,
+                    "placeholder": (
+                        "Ej. Suministro e instalación de equipamiento "
+                        "de telecomunicaciones"
+                    ),
                 }
             ),
-            "fecha": forms.DateInput(attrs={"class": "form-control", "type": "date"}),
-            "porcentaje_ganancia": forms.NumberInput(
-                attrs={"class": "form-control", "step": "0.01", "min": "0"}
-            ),
-            "vigencia_dias_habiles": forms.NumberInput(
-                attrs={"class": "form-control", "min": "1"}
-            ),
-            "tiempo_entrega": forms.TextInput(
-                attrs={"class": "form-control", "placeholder": "Ej. 10 días hábiles"}
-            ),
-            "condiciones_comerciales": forms.Textarea(
+            "fecha": forms.DateInput(
                 attrs={
                     "class": "form-control",
-                    "rows": 4,
-                    "placeholder": "Condiciones comerciales de la cotización",
+                    "type": "date",
+                }
+            ),
+            "porcentaje_ganancia": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                    "step": "0.01",
+                    "min": "0",
+                }
+            ),
+            "tiempo_entrega": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Ej. Programado",
                 }
             ),
             "observaciones_internas": forms.Textarea(
                 attrs={
                     "class": "form-control",
-                    "rows": 3,
+                    "rows": 2,
                     "placeholder": "Notas internas para ventas o dirección",
                 }
             ),
         }
 
-
 class CotizacionDetalleManualForm(forms.ModelForm):
+    guardar_en_catalogo = forms.BooleanField(
+        required=False,
+        label="Guardar en catálogo",
+        help_text=(
+            "Guarda este concepto como producto o servicio "
+            "cotizable para reutilizarlo posteriormente."
+        ),
+        widget=forms.CheckboxInput(
+            attrs={
+                "class": "form-check-input",
+            }
+        ),
+    )
+
     class Meta:
         model = CotizacionDetalle
+
         fields = [
             "tipo",
             "cantidad",
@@ -663,42 +685,77 @@ class CotizacionDetalleManualForm(forms.ModelForm):
             "unidad_sat",
             "costo_unitario",
             "porcentaje_ganancia",
-            "precio_unitario",
             "mostrar_imagen",
         ]
 
         widgets = {
-            "tipo": forms.Select(attrs={"class": "form-select"}),
-            "cantidad": forms.NumberInput(
-                attrs={"class": "form-control", "step": "0.01", "min": "0.01"}
+            "tipo": forms.Select(
+                attrs={
+                    "class": "form-select",
+                }
             ),
+
+            "cantidad": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                    "step": "0.01",
+                    "min": "0.01",
+                }
+            ),
+
             "descripcion": forms.Textarea(
                 attrs={
                     "class": "form-control",
                     "rows": 4,
-                    "placeholder": "Descripción del producto, material, equipo o servicio",
+                    "placeholder": (
+                        "Descripción del producto, material, "
+                        "equipo o servicio"
+                    ),
                 }
             ),
+
             "unidad": forms.TextInput(
                 attrs={
                     "class": "form-control",
-                    "placeholder": "PZA, MTS, SERV, LOTE, ML",
+                    "placeholder": (
+                        "PZA, MTS, SERV, LOTE, ML"
+                    ),
                 }
             ),
+
             "clave_sat": forms.TextInput(
-                attrs={"class": "form-control", "placeholder": "Clave SAT"}
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Clave SAT",
+                }
             ),
+
             "unidad_sat": forms.TextInput(
-                attrs={"class": "form-control", "placeholder": "Unidad SAT"}
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Unidad SAT",
+                }
             ),
+
             "costo_unitario": forms.NumberInput(
-                attrs={"class": "form-control", "step": "0.01", "min": "0"}
+                attrs={
+                    "class": "form-control",
+                    "step": "0.01",
+                    "min": "0",
+                }
             ),
+
             "porcentaje_ganancia": forms.NumberInput(
-                attrs={"class": "form-control", "step": "0.01", "min": "0"}
+                attrs={
+                    "class": "form-control",
+                    "step": "0.01",
+                    "min": "0",
+                }
             ),
-            "precio_unitario": forms.NumberInput(
-                attrs={"class": "form-control", "step": "0.01", "min": "0"}
+
+            "mostrar_imagen": forms.CheckboxInput(
+                attrs={
+                    "class": "form-check-input",
+                }
             ),
-            "mostrar_imagen": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }

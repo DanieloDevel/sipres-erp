@@ -1,137 +1,194 @@
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.db.models import Q, Prefetch
-from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
-from django.urls import reverse
-
-from apps.sistema.decorators import permiso_modulo_required
-from decimal import Decimal, InvalidOperation
-
-from urllib.parse import quote
-from django.http import HttpResponseRedirect
-
-from .forms import (
-    ClienteForm,
-    ContactoClienteForm,
-    DireccionClienteForm,
-    ClienteFiscalForm,
-    ExpedienteServicioForm,
-    ProductoCotizableForm,
-    PrecioProductoCotizableForm,
-    CotizacionForm,
-    CotizacionDetalleManualForm,
-)
-
-from .models import (
-    Cliente,
-    ContactoCliente,
-    DireccionCliente,
-    ClienteFiscal,
-    Cotizacion,
-    ExpedienteServicio,
-    ProductoCotizable,
-    PrecioProductoCotizable,
-    CotizacionDetalle,
-    ReglaSugerenciaServicio,
-    SugerenciaServicioIgnorada,
-    ConfiguracionEnvioCotizaciones,
-    ControlAnticipoCotizacion,
-    RequisicionMaterialVentaDetalle,
-    RequisicionMaterialVenta,
-    Cliente,
-    ContactoCliente,
-    DireccionCliente,
-    SiteSurveyEntrada,
-)
-from apps.almacen.models import ValidacionRequisicionAlmacen
-
-from django.template.loader import render_to_string
-from django.http import HttpResponse
-from weasyprint import HTML
-from decimal import Decimal, ROUND_HALF_UP
-from django.http import HttpResponse
-from django.template.loader import render_to_string
-from weasyprint import HTML
+# =========================================================
+# PYTHON
+# =========================================================
 
 import json
+import re
+import unicodedata
+import uuid
 
-from django.http import JsonResponse
-from django.views.decorators.http import require_POST
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from difflib import SequenceMatcher
+from io import BytesIO
+from urllib.parse import quote
+
+# =========================================================
+# DJANGO
+# =========================================================
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+
+from django.core.files.base import ContentFile
 
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import (
+    Count,
+    Max,
+    Prefetch,
+    Q,
+)
 
-from django.db.models import Count, Max
-from django.http import HttpResponse
+from django.http import (
+    HttpResponse,
+    HttpResponseRedirect,
+    JsonResponse,
+)
+
+from django.shortcuts import (
+    get_object_or_404,
+    redirect,
+    render,
+)
+
 from django.template.loader import render_to_string
+
+from django.urls import reverse
+
+from django.utils import timezone
+
+from django.views.decorators.http import require_POST
+
+# =========================================================
+# LIBRERÍAS EXTERNAS
+# =========================================================
+
+from PIL import (
+    Image,
+    ImageOps,
+    UnidentifiedImageError,
+)
+
 from weasyprint import HTML
 
-from django.db import transaction
-from django.utils import timezone
+# =========================================================
+# SIPRES - SISTEMA
+# =========================================================
 
-from apps.almacen.models import ValidacionRequisicionAlmacen
+from apps.sistema.decorators import permiso_modulo_required
 
-from django.http import JsonResponse
-from django.db.models import Q
-from apps.almacen.models import ProductoAlmacen
+# =========================================================
+# SIPRES - ALMACÉN
+# =========================================================
 
-from .models import SiteSurveyEntrada
+from apps.almacen.models import (
+    ProductoAlmacen,
+    ValidacionRequisicionAlmacen,
+)
 
-from django.utils import timezone
+# =========================================================
+# VENTAS - FORMS
+# =========================================================
 
-from django.db import transaction
-from django.utils import timezone
+from .forms import (
+    ClienteFiscalForm,
+    ClienteForm,
+    ContactoClienteForm,
+    CotizacionDetalleManualForm,
+    CotizacionForm,
+    DireccionClienteForm,
+    ExpedienteServicioForm,
+    PrecioProductoCotizableForm,
+    ProductoCotizableForm,
+)
 
-import re
-import unicodedata
-from difflib import SequenceMatcher
-from decimal import Decimal
-from django.db.models import Q, Max
+# =========================================================
+# VENTAS - MODELS
+# =========================================================
 
-from django.http import JsonResponse
-from django.db.models import Q
+from .models import (
+    AprendizajeClaveSAT,
+    ClaveSAT,
+    Cliente,
+    ClienteFiscal,
+    ConfiguracionEnvioCotizaciones,
+    ContactoCliente,
+    ControlAnticipoCotizacion,
+    Cotizacion,
+    CotizacionDetalle,
+    DireccionCliente,
+    ExpedienteServicio,
+    PrecioProductoCotizable,
+    ProductoCotizable,
+    ReglaSugerenciaServicio,
+    RequisicionMaterialVenta,
+    RequisicionMaterialVentaDetalle,
+    SiteSurveyEntrada,
+    SugerenciaServicioIgnorada,
+    UnidadSAT,
+)
 
-from apps.ventas.models import ClaveSAT
-import re
-import unicodedata
+# =========================================================
+# VENTAS - SERVICES
+# =========================================================
 
-import re
-from django.http import JsonResponse
-from django.views.decorators.http import require_POST
-from apps.ventas.services.sat_tavily_search import buscar_claves_sat_tavily
+from apps.ventas.services.cotizacion_asunto_local import (
+    generar_sugerencias_asunto_desde_texto,
+    generar_sugerencias_asunto_site_survey,
+)
+
+from apps.ventas.services.cotizacion_validator import (
+    obtener_nombre_detalle,
+    validar_cotizacion,
+)
+
+from apps.ventas.services.sat_catalog_search import (
+    buscar_claves_sat_local,
+)
+
+# =========================================================
+# Codigo
+# =========================================================
+
+
+def normalizar_termino_sat(texto):
+    texto = str(texto or "").strip().lower()
+
+    texto = unicodedata.normalize(
+        "NFKD",
+        texto,
+    )
+
+    texto = "".join(
+        caracter for caracter in texto if not unicodedata.combining(caracter)
+    )
+
+    texto = re.sub(
+        r"[^a-z0-9\s]",
+        " ",
+        texto,
+    )
+
+    texto = re.sub(
+        r"\s+",
+        " ",
+        texto,
+    )
+
+    return texto.strip()
 
 
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
 def buscar_claves_sat_ajax(request):
     q = request.GET.get("q", "").strip()
-    tipo = request.GET.get("tipo", "").strip()
 
-    if len(q) < 3:
+    if len(q) < 2:
         return JsonResponse(
             {
                 "ok": False,
                 "results": [],
-                "error": "Escribe al menos 3 caracteres para buscar en internet.",
+                "error": (
+                    "Escribe al menos 2 caracteres " "para buscar una clave SAT."
+                ),
             },
             status=400,
         )
 
     try:
-        resultados = buscar_claves_sat_tavily(
+        resultados = buscar_claves_sat_local(
             q,
-            tipo_partida=tipo,
-        )
-
-    except ValueError as error:
-        return JsonResponse(
-            {
-                "ok": False,
-                "results": [],
-                "error": str(error),
-            },
-            status=502,
+            limite=20,
         )
 
     except Exception:
@@ -139,12 +196,9 @@ def buscar_claves_sat_ajax(request):
             {
                 "ok": False,
                 "results": [],
-                "error": (
-                    "No se pudo consultar el buscador de claves SAT "
-                    "en este momento. Revisa la conexión o la API key de Tavily."
-                ),
+                "error": ("No se pudo consultar el catálogo " "de claves SAT."),
             },
-            status=502,
+            status=500,
         )
 
     return JsonResponse(
@@ -153,8 +207,8 @@ def buscar_claves_sat_ajax(request):
             "results": resultados,
         }
     )
-    
-    
+
+
 @login_required
 @permiso_modulo_required("VENTAS", "editar")
 @require_POST
@@ -181,6 +235,12 @@ def guardar_clave_sat_detalle_ajax(request, pk):
 
     clave = re.sub(r"\D", "", request.POST.get("clave", "").strip())
     descripcion = request.POST.get("descripcion", "").strip()
+    termino_busqueda = request.POST.get(
+        "termino_busqueda",
+        "",
+    ).strip()
+
+    termino_normalizado = normalizar_termino_sat(termino_busqueda)
 
     if not re.fullmatch(r"\d{8}", clave):
         return JsonResponse(
@@ -220,14 +280,54 @@ def guardar_clave_sat_detalle_ajax(request, pk):
         )
         producto_actualizado = True
 
+    aprendizaje_guardado = False
+
+    if termino_busqueda and termino_normalizado and len(termino_normalizado) >= 2:
+        aprendizaje, creado = AprendizajeClaveSAT.objects.get_or_create(
+            termino_normalizado=termino_normalizado,
+            clave=clave,
+            defaults={
+                "termino_busqueda": termino_busqueda,
+                "descripcion": descripcion,
+                "producto_cotizable": (
+                    detalle.producto_cotizable
+                    if detalle.producto_cotizable_id
+                    else None
+                ),
+                "veces_confirmada": 1,
+            },
+        )
+
+        if not creado:
+            aprendizaje.termino_busqueda = termino_busqueda
+            aprendizaje.descripcion = descripcion
+            aprendizaje.veces_confirmada += 1
+
+            if detalle.producto_cotizable_id:
+                aprendizaje.producto_cotizable = detalle.producto_cotizable
+
+            aprendizaje.save(
+                update_fields=[
+                    "termino_busqueda",
+                    "descripcion",
+                    "veces_confirmada",
+                    "producto_cotizable",
+                    "actualizado_en",
+                ]
+            )
+
+        aprendizaje_guardado = True
+
     return JsonResponse(
         {
             "ok": True,
             "clave": clave_sat.clave,
             "descripcion": clave_sat.descripcion,
             "producto_actualizado": producto_actualizado,
+            "aprendizaje_guardado": aprendizaje_guardado,
         }
     )
+
 
 def cotizacion_detalle_es_material(detalle):
     return detalle.tipo in [
@@ -1193,6 +1293,881 @@ def cotizacion_puede_editar(cotizacion):
     ]
 
 
+def obtener_destino_imagen_desde_detalle(request, pk):
+    detalle = get_object_or_404(
+        CotizacionDetalle.objects.select_related(
+            "cotizacion",
+            "producto_cotizable",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    cotizacion = detalle.cotizacion
+
+    if not cotizacion_puede_editar(cotizacion):
+        return (
+            None,
+            None,
+            JsonResponse(
+                {
+                    "ok": False,
+                    "error": ("La cotización ya no se puede editar."),
+                },
+                status=403,
+            ),
+        )
+
+    if detalle.es_servicio:
+        return (
+            None,
+            None,
+            JsonResponse(
+                {
+                    "ok": False,
+                    "error": ("Los servicios y la mano de obra " "no utilizan imagen."),
+                },
+                status=400,
+            ),
+        )
+
+    if detalle.producto_cotizable:
+        return (
+            detalle,
+            "producto",
+            None,
+        )
+
+    return (
+        detalle,
+        "manual",
+        None,
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+@require_POST
+def cotizacion_producto_imagen_guardar_ajax(request, pk):
+    detalle, destino, error_response = obtener_destino_imagen_desde_detalle(
+        request,
+        pk,
+    )
+
+    if error_response:
+        return error_response
+
+    archivo = request.FILES.get("imagen")
+
+    if not archivo:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "No se recibió ninguna imagen.",
+            },
+            status=400,
+        )
+
+    if archivo.size > 12 * 1024 * 1024:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": ("La imagen no puede superar los 12 MB."),
+            },
+            status=400,
+        )
+
+    try:
+        imagen = Image.open(archivo)
+
+        imagen = ImageOps.exif_transpose(imagen)
+
+        imagen.load()
+
+    except (
+        UnidentifiedImageError,
+        OSError,
+        ValueError,
+    ):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": ("El archivo recibido no es " "una imagen válida."),
+            },
+            status=400,
+        )
+
+    if imagen.mode not in ["RGB", "RGBA"]:
+        imagen = imagen.convert("RGBA")
+
+    imagen.thumbnail(
+        (1400, 1400),
+        Image.Resampling.LANCZOS,
+    )
+
+    buffer = BytesIO()
+
+    imagen.save(
+        buffer,
+        format="PNG",
+        optimize=True,
+    )
+
+    buffer.seek(0)
+
+    # =====================================================
+    # PRODUCTO DEL CATÁLOGO
+    # =====================================================
+
+    if destino == "producto":
+        producto = detalle.producto_cotizable
+
+        nombre_archivo = f"producto-{producto.pk}-" f"{uuid.uuid4().hex[:12]}.png"
+
+        imagen_anterior = producto.imagen.name if producto.imagen else None
+
+        storage = producto.imagen.storage
+
+        producto.imagen.save(
+            nombre_archivo,
+            ContentFile(buffer.getvalue()),
+            save=False,
+        )
+
+        producto.mostrar_imagen_cotizacion = True
+
+        producto.save(
+            update_fields=[
+                "imagen",
+                "mostrar_imagen_cotizacion",
+                "actualizado_en",
+            ]
+        )
+
+        CotizacionDetalle.objects.filter(pk=detalle.pk).update(mostrar_imagen=True)
+
+        if imagen_anterior and imagen_anterior != producto.imagen.name:
+            try:
+                storage.delete(imagen_anterior)
+            except Exception:
+                pass
+
+        imagen_url = producto.imagen.url
+
+    # =====================================================
+    # CONCEPTO MANUAL
+    # =====================================================
+
+    else:
+        nombre_archivo = f"concepto-{detalle.pk}-" f"{uuid.uuid4().hex[:12]}.png"
+
+        imagen_anterior = detalle.imagen_manual.name if detalle.imagen_manual else None
+
+        storage = detalle.imagen_manual.storage
+
+        detalle.imagen_manual.save(
+            nombre_archivo,
+            ContentFile(buffer.getvalue()),
+            save=False,
+        )
+
+        nueva_imagen = detalle.imagen_manual.name
+
+        # IMPORTANTE:
+        # usamos update() para que cambiar una fotografía
+        # no invalide la validación de la cotización.
+        CotizacionDetalle.objects.filter(pk=detalle.pk).update(
+            imagen_manual=nueva_imagen,
+            mostrar_imagen=True,
+        )
+
+        if imagen_anterior and imagen_anterior != nueva_imagen:
+            try:
+                storage.delete(imagen_anterior)
+            except Exception:
+                pass
+
+        imagen_url = detalle.imagen_manual.storage.url(nueva_imagen)
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "message": ("Imagen guardada correctamente."),
+            "detalle_id": detalle.pk,
+            "destino": destino,
+            "imagen_url": imagen_url,
+        }
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+@require_POST
+def cotizacion_producto_imagen_eliminar_ajax(request, pk):
+    detalle, destino, error_response = obtener_destino_imagen_desde_detalle(
+        request,
+        pk,
+    )
+
+    if error_response:
+        return error_response
+
+    # =====================================================
+    # PRODUCTO DEL CATÁLOGO
+    # =====================================================
+
+    if destino == "producto":
+        producto = detalle.producto_cotizable
+
+        if not producto.imagen:
+            return JsonResponse(
+                {
+                    "ok": True,
+                    "message": ("El producto ya no tiene imagen."),
+                }
+            )
+
+        nombre_archivo = producto.imagen.name
+        storage = producto.imagen.storage
+
+        producto.imagen = None
+
+        producto.save(
+            update_fields=[
+                "imagen",
+                "actualizado_en",
+            ]
+        )
+
+    # =====================================================
+    # CONCEPTO MANUAL
+    # =====================================================
+
+    else:
+        if not detalle.imagen_manual:
+            return JsonResponse(
+                {
+                    "ok": True,
+                    "message": ("El concepto ya no tiene imagen."),
+                }
+            )
+
+        nombre_archivo = detalle.imagen_manual.name
+
+        storage = detalle.imagen_manual.storage
+
+        # Otra vez update() para no invalidar
+        # la cotización solamente por una imagen.
+        CotizacionDetalle.objects.filter(pk=detalle.pk).update(imagen_manual=None)
+
+    try:
+        storage.delete(nombre_archivo)
+    except Exception:
+        pass
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "message": ("Imagen eliminada correctamente."),
+            "detalle_id": detalle.pk,
+            "destino": destino,
+        }
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+@require_POST
+@transaction.atomic
+def cotizacion_configuracion_ajax(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion,
+        pk=pk,
+        activo=True,
+    )
+
+    if not cotizacion_puede_editar(cotizacion):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": (
+                    "La cotización ya no se puede modificar "
+                    "porque está bloqueada para edición."
+                ),
+            },
+            status=403,
+        )
+
+    # =========================================================
+    # DATOS RECIBIDOS
+    # =========================================================
+
+    asunto = request.POST.get(
+        "asunto",
+        "",
+    ).strip()
+
+    condicion_pago = request.POST.get(
+        "condicion_pago",
+        "",
+    ).strip()
+
+    tiempo_entrega = request.POST.get(
+        "tiempo_entrega",
+        "",
+    ).strip()
+
+    condiciones_comerciales = request.POST.get(
+        "condiciones_comerciales",
+        "",
+    ).strip()
+
+    aplicar_ganancia_partidas = (
+        request.POST.get(
+            "aplicar_ganancia_partidas",
+            "",
+        )
+        == "1"
+    )
+
+    # =========================================================
+    # VALIDACIONES
+    # =========================================================
+
+    if not asunto:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "El asunto de la cotización es obligatorio.",
+            },
+            status=400,
+        )
+
+    if len(asunto) > 250:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": ("El asunto no puede exceder " "los 250 caracteres."),
+            },
+            status=400,
+        )
+
+    condiciones_pago_validas = {valor for valor, _ in Cotizacion.CondicionPago.choices}
+
+    if condicion_pago not in condiciones_pago_validas:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "La condición de pago seleccionada no es válida.",
+            },
+            status=400,
+        )
+
+    porcentaje_ganancia = limpiar_decimal_post(
+        request.POST.get("porcentaje_ganancia"),
+        None,
+    )
+
+    iva_porcentaje = limpiar_decimal_post(
+        request.POST.get("iva_porcentaje"),
+        None,
+    )
+
+    if (
+        porcentaje_ganancia is None
+        or porcentaje_ganancia < Decimal("0.00")
+        or porcentaje_ganancia > Decimal("999.99")
+    ):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": ("El porcentaje de ganancia debe estar " "entre 0 y 999.99."),
+            },
+            status=400,
+        )
+
+    if (
+        iva_porcentaje is None
+        or iva_porcentaje < Decimal("0.00")
+        or iva_porcentaje > Decimal("999.99")
+    ):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": ("El porcentaje de IVA debe estar " "entre 0 y 999.99."),
+            },
+            status=400,
+        )
+
+    try:
+        vigencia_dias_habiles = int(
+            request.POST.get(
+                "vigencia_dias_habiles",
+                "",
+            )
+        )
+    except (TypeError, ValueError):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "La vigencia debe ser un número entero.",
+            },
+            status=400,
+        )
+
+    if vigencia_dias_habiles <= 0:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": ("La vigencia debe ser mayor a cero."),
+            },
+            status=400,
+        )
+
+    if len(tiempo_entrega) > 150:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": (
+                    "El tiempo de entrega no puede exceder " "los 150 caracteres."
+                ),
+            },
+            status=400,
+        )
+
+    # =========================================================
+    # ACTUALIZAR COTIZACIÓN
+    # =========================================================
+
+    cotizacion.asunto = asunto
+    cotizacion.condicion_pago = condicion_pago
+    cotizacion.porcentaje_ganancia = porcentaje_ganancia
+    cotizacion.iva_porcentaje = iva_porcentaje
+    cotizacion.vigencia_dias_habiles = vigencia_dias_habiles
+    cotizacion.tiempo_entrega = tiempo_entrega
+    cotizacion.condiciones_comerciales = condiciones_comerciales
+
+    cotizacion.save(
+        update_fields=[
+            "asunto",
+            "condicion_pago",
+            "porcentaje_ganancia",
+            "iva_porcentaje",
+            "vigencia_dias_habiles",
+            "tiempo_entrega",
+            "condiciones_comerciales",
+            "actualizado_en",
+        ]
+    )
+
+    # =========================================================
+    # APLICAR GANANCIA A PARTIDAS EXISTENTES
+    # =========================================================
+
+    partidas_actualizadas = 0
+
+    if aplicar_ganancia_partidas:
+        detalles = list(cotizacion.detalles.filter(activo=True))
+
+        detalles_modificados = []
+
+        for detalle in detalles:
+            detalle.porcentaje_ganancia = porcentaje_ganancia
+            detalle.precio_unitario = detalle.calcular_precio_unitario()
+            detalle.importe = detalle.cantidad * detalle.precio_unitario
+
+            detalles_modificados.append(detalle)
+
+        if detalles_modificados:
+            CotizacionDetalle.objects.bulk_update(
+                detalles_modificados,
+                [
+                    "porcentaje_ganancia",
+                    "precio_unitario",
+                    "importe",
+                ],
+            )
+
+            partidas_actualizadas = len(detalles_modificados)
+
+    # =========================================================
+    # RECALCULAR E INVALIDAR
+    # =========================================================
+
+    cotizacion.recalcular_totales()
+
+    # Cualquier cambio comercial obliga a validar nuevamente.
+    cotizacion.invalidar_validacion()
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "mensaje": ("Configuración de la cotización " "actualizada correctamente."),
+            "partidas_actualizadas": partidas_actualizadas,
+        }
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+@require_POST
+def cotizacion_validar_ajax(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related(
+            "cliente",
+            "expediente",
+        ).prefetch_related(
+            "detalles",
+            "detalles__producto_cotizable",
+            "detalles__producto_cotizable__producto_almacen_relacionado",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    if not cotizacion_puede_editar(cotizacion):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": (
+                    "La cotización ya no se puede validar "
+                    "porque está bloqueada para edición."
+                ),
+            },
+            status=403,
+        )
+
+    resultado = validar_cotizacion(cotizacion)
+
+    cotizacion.resultado_validacion = resultado
+
+    if resultado["puede_validar"]:
+        cotizacion.validada = True
+        cotizacion.validada_en = timezone.now()
+        cotizacion.validada_por = request.user
+    else:
+        cotizacion.validada = False
+        cotizacion.validada_en = None
+        cotizacion.validada_por = None
+
+    cotizacion.save(
+        update_fields=[
+            "validada",
+            "validada_en",
+            "validada_por",
+            "resultado_validacion",
+            "actualizado_en",
+        ]
+    )
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "validada": cotizacion.validada,
+            "resultado": resultado,
+            "mensaje": (
+                "La cotización fue validada correctamente."
+                if cotizacion.validada
+                else "La cotización todavía tiene elementos pendientes."
+            ),
+        }
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+@require_POST
+def cotizacion_duplicado_aceptar_ajax(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related(
+            "cliente",
+            "expediente",
+        ).prefetch_related(
+            "detalles",
+            "detalles__producto_cotizable",
+            "detalles__producto_cotizable__producto_almacen_relacionado",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    if not cotizacion_puede_editar(cotizacion):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": (
+                    "La cotización ya no se puede modificar "
+                    "porque está bloqueada para edición."
+                ),
+            },
+            status=403,
+        )
+
+    firma = str(request.POST.get("firma", "")).strip()
+
+    if not firma:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "No se recibió la firma del duplicado.",
+            },
+            status=400,
+        )
+
+    # Validamos primero el estado REAL de la cotización.
+    resultado_actual = validar_cotizacion(cotizacion)
+
+    duplicado_actual = next(
+        (
+            duplicado
+            for duplicado in resultado_actual.get(
+                "duplicados",
+                [],
+            )
+            if duplicado.get("firma") == firma
+        ),
+        None,
+    )
+
+    if not duplicado_actual:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": (
+                    "El grupo duplicado ya no existe o cambió. "
+                    "Vuelve a validar la cotización."
+                ),
+            },
+            status=409,
+        )
+
+    aceptados = [
+        str(valor) for valor in (cotizacion.duplicados_aceptados or []) if valor
+    ]
+
+    if firma not in aceptados:
+        aceptados.append(firma)
+
+    cotizacion.duplicados_aceptados = aceptados
+
+    # Volvemos a validar con la decisión ya aplicada.
+    resultado = validar_cotizacion(cotizacion)
+
+    cotizacion.resultado_validacion = resultado
+
+    if resultado["puede_validar"]:
+        cotizacion.validada = True
+        cotizacion.validada_en = timezone.now()
+        cotizacion.validada_por = request.user
+    else:
+        cotizacion.validada = False
+        cotizacion.validada_en = None
+        cotizacion.validada_por = None
+
+    cotizacion.save(
+        update_fields=[
+            "duplicados_aceptados",
+            "validada",
+            "validada_en",
+            "validada_por",
+            "resultado_validacion",
+            "actualizado_en",
+        ]
+    )
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "validada": cotizacion.validada,
+            "resultado": resultado,
+            "mensaje": (
+                "Las partidas duplicadas fueron revisadas " "y se conservarán."
+            ),
+        }
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+@require_POST
+def cotizacion_duplicado_eliminar_ajax(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related(
+            "cliente",
+            "expediente",
+        ).prefetch_related(
+            "detalles",
+            "detalles__producto_cotizable",
+            "detalles__producto_cotizable__producto_almacen_relacionado",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    if not cotizacion_puede_editar(cotizacion):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": (
+                    "La cotización ya no se puede modificar "
+                    "porque está bloqueada para edición."
+                ),
+            },
+            status=403,
+        )
+
+    firma = str(request.POST.get("firma", "")).strip()
+
+    detalle_id_raw = str(request.POST.get("detalle_id", "")).strip()
+
+    if not firma or not detalle_id_raw:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": ("Faltan datos para resolver el duplicado."),
+            },
+            status=400,
+        )
+
+    try:
+        detalle_id = int(detalle_id_raw)
+    except (TypeError, ValueError):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "La partida seleccionada no es válida.",
+            },
+            status=400,
+        )
+
+    # Comprobamos el grupo duplicado actual.
+    resultado_actual = validar_cotizacion(cotizacion)
+
+    duplicado_actual = next(
+        (
+            duplicado
+            for duplicado in resultado_actual.get(
+                "duplicados",
+                [],
+            )
+            if duplicado.get("firma") == firma
+        ),
+        None,
+    )
+
+    if not duplicado_actual:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": (
+                    "El grupo duplicado ya no existe o cambió. "
+                    "Vuelve a validar la cotización."
+                ),
+            },
+            status=409,
+        )
+
+    detalle_ids_validos = {
+        int(valor)
+        for valor in duplicado_actual.get(
+            "detalle_ids",
+            [],
+        )
+    }
+
+    if detalle_id not in detalle_ids_validos:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": (
+                    "La partida seleccionada no pertenece " "al grupo duplicado."
+                ),
+            },
+            status=400,
+        )
+
+    detalle = get_object_or_404(
+        CotizacionDetalle,
+        pk=detalle_id,
+        cotizacion=cotizacion,
+        activo=True,
+    )
+
+    partida_eliminada = detalle.partida
+    nombre_eliminado = obtener_nombre_detalle(detalle) or "Partida"
+
+    # Si este duplicado había sido aceptado anteriormente,
+    # la decisión deja de tener sentido al eliminar una partida.
+    aceptados = [
+        str(valor)
+        for valor in (cotizacion.duplicados_aceptados or [])
+        if valor and str(valor) != firma
+    ]
+
+    cotizacion.duplicados_aceptados = aceptados
+
+    cotizacion.save(
+        update_fields=[
+            "duplicados_aceptados",
+            "actualizado_en",
+        ]
+    )
+
+    # El delete() del modelo ya renumera las partidas
+    # y recalcula los totales.
+    detalle.delete()
+
+    # Refrescamos la cotización porque la instancia anterior
+    # tenía detalles prefetched.
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related(
+            "cliente",
+            "expediente",
+        ).prefetch_related(
+            "detalles",
+            "detalles__producto_cotizable",
+            "detalles__producto_cotizable__producto_almacen_relacionado",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    resultado = validar_cotizacion(cotizacion)
+
+    cotizacion.resultado_validacion = resultado
+
+    if resultado["puede_validar"]:
+        cotizacion.validada = True
+        cotizacion.validada_en = timezone.now()
+        cotizacion.validada_por = request.user
+    else:
+        cotizacion.validada = False
+        cotizacion.validada_en = None
+        cotizacion.validada_por = None
+
+    cotizacion.save(
+        update_fields=[
+            "validada",
+            "validada_en",
+            "validada_por",
+            "resultado_validacion",
+            "actualizado_en",
+        ]
+    )
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "validada": cotizacion.validada,
+            "resultado": resultado,
+            "mensaje": (
+                f"Partida {partida_eliminada} "
+                f'"{nombre_eliminado}" eliminada correctamente.'
+            ),
+        }
+    )
+
+
 def limpiar_decimal_post(valor, default=None):
     if valor is None:
         return default
@@ -1287,7 +2262,22 @@ def cotizaciones_index(request):
 @permiso_modulo_required("VENTAS", "crear")
 def cotizacion_create(request, expediente_pk):
     expediente = get_object_or_404(
-        ExpedienteServicio.objects.select_related("cliente"), pk=expediente_pk
+        ExpedienteServicio.objects.select_related("cliente"),
+        pk=expediente_pk,
+    )
+
+    # =========================================================
+    # SUGERENCIAS DE ASUNTO
+    # Se generan tanto para GET como para POST.
+    # =========================================================
+    sugerencias_asunto = generar_sugerencias_asunto_desde_texto(
+        expediente.descripcion_solicitud
+    )
+
+    asunto_inicial = (
+        sugerencias_asunto[0]
+        if sugerencias_asunto
+        else expediente.descripcion_solicitud[:240]
     )
 
     if request.method == "POST":
@@ -1302,12 +2292,23 @@ def cotizacion_create(request, expediente_pk):
             cotizacion.save()
 
             expediente.estado = ExpedienteServicio.EstadoExpediente.COTIZADO
-            expediente.save(update_fields=["estado", "actualizado_en"])
+            expediente.save(
+                update_fields=[
+                    "estado",
+                    "actualizado_en",
+                ]
+            )
 
             messages.success(
-                request, f'Cotización "{cotizacion.folio}" creada correctamente.'
+                request,
+                f'Cotización "{cotizacion.folio}" creada correctamente.',
             )
-            return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+
+            return redirect(
+                "ventas:cotizacion_detail",
+                pk=cotizacion.pk,
+            )
+
     else:
         condicion_pago = Cotizacion.CondicionPago.ANTICIPO_70
         tipo_formato = Cotizacion.TipoFormato.PUBLICO_GENERAL
@@ -1315,6 +2316,7 @@ def cotizacion_create(request, expediente_pk):
         if expediente.cliente.es_gobierno:
             condicion_pago = Cotizacion.CondicionPago.CREDITO_30_DIAS
             tipo_formato = Cotizacion.TipoFormato.GOBIERNO
+
         elif expediente.cliente.es_frecuente:
             condicion_pago = Cotizacion.CondicionPago.CONTADO
 
@@ -1325,7 +2327,8 @@ def cotizacion_create(request, expediente_pk):
                 "fecha": timezone.localdate(),
                 "porcentaje_ganancia": Decimal("35.00"),
                 "vigencia_dias_habiles": 10,
-                "asunto": expediente.descripcion_solicitud[:240],
+                "tiempo_entrega": "Programado",
+                "asunto": asunto_inicial,
             }
         )
 
@@ -1333,9 +2336,14 @@ def cotizacion_create(request, expediente_pk):
         "form": form,
         "expediente": expediente,
         "titulo": "Nueva cotización",
+        "sugerencias_asunto": sugerencias_asunto,
     }
 
-    return render(request, "ventas/cotizaciones/form.html", context)
+    return render(
+        request,
+        "ventas/cotizaciones/form.html",
+        context,
+    )
 
 
 @login_required
@@ -1368,7 +2376,9 @@ def cotizacion_detail(request, pk):
     total_sin_coincidencias_site_survey = 0
 
     if site_survey_origen:
-        sugerencias_site_survey = construir_sugerencias_desde_site_survey(site_survey_origen)
+        sugerencias_site_survey = construir_sugerencias_desde_site_survey(
+            site_survey_origen
+        )
 
         textos_agregados_site_survey = set(
             cotizacion.detalles.filter(
@@ -1393,8 +2403,7 @@ def cotizacion_detail(request, pk):
                 total_sin_coincidencias_site_survey += 1
 
         total_sugerencias_site_survey = len(sugerencias_site_survey)
-    
-    
+
     tipo = request.GET.get("tipo", "").strip()
 
     productos = (
@@ -1471,6 +2480,10 @@ def cotizacion_detail(request, pk):
         "total_con_coincidencias_site_survey": total_con_coincidencias_site_survey,
         "total_sin_coincidencias_site_survey": total_sin_coincidencias_site_survey,
         "abrir_modal_sugerencias": request.GET.get("abrir_sugerencias") == "1",
+        "condiciones_pago_cotizacion": Cotizacion.CondicionPago.choices,
+        "condiciones_comerciales_plantilla": (
+            Cotizacion.CONDICIONES_COMERCIALES_PREDETERMINADAS
+        ),
     }
 
     return render(request, "ventas/cotizaciones/detail.html", context)
@@ -1559,44 +2572,207 @@ def cotizacion_agregar_producto(request, pk):
 
 @login_required
 @permiso_modulo_required("VENTAS", "editar")
+@transaction.atomic
 def cotizacion_agregar_manual(request, pk):
-    cotizacion = get_object_or_404(Cotizacion, pk=pk)
+    cotizacion = get_object_or_404(
+        Cotizacion,
+        pk=pk,
+    )
 
     if not cotizacion_puede_editar(cotizacion):
         messages.error(
             request,
-            "Esta cotización ya fue enviada a autorización y no puede modificarse.",
+            (
+                "Esta cotización ya fue enviada a autorización "
+                "y no puede modificarse."
+            ),
         )
-        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+        return redirect(
+            "ventas:cotizacion_detail",
+            pk=cotizacion.pk,
+        )
 
     if request.method != "POST":
-        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+        return redirect(
+            "ventas:cotizacion_detail",
+            pk=cotizacion.pk,
+        )
 
     form = CotizacionDetalleManualForm(request.POST)
 
-    if form.is_valid():
-        detalle = form.save(commit=False)
-        detalle.cotizacion = cotizacion
-        detalle.nombre_concepto = detalle.descripcion[:180]
-
-        ultima_partida = (
-            cotizacion.detalles.filter(activo=True).order_by("-partida").first()
-        )
-        detalle.partida = 1
-
-        if ultima_partida:
-            detalle.partida = ultima_partida.partida + 1
-
-        detalle.save()
-
-        messages.success(request, "Concepto manual agregado correctamente.")
-    else:
+    if not form.is_valid():
         messages.error(
             request,
-            "No se pudo agregar el concepto manual. Revisa los datos capturados.",
+            ("No se pudo agregar el concepto manual. " "Revisa los datos capturados."),
         )
 
-    return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+        return redirect(
+            "ventas:cotizacion_detail",
+            pk=cotizacion.pk,
+        )
+
+    detalle = form.save(commit=False)
+
+    detalle.cotizacion = cotizacion
+
+    descripcion = (detalle.descripcion or "").strip()
+
+    # Usamos la primera línea como nombre corto.
+    primera_linea = descripcion.splitlines()[0] if descripcion else "Concepto manual"
+
+    nombre_producto = primera_linea[:180]
+
+    detalle.nombre_concepto = nombre_producto
+
+    ultima_partida = (
+        cotizacion.detalles.filter(activo=True)
+        .order_by(
+            "-partida",
+            "-id",
+        )
+        .first()
+    )
+
+    detalle.partida = ultima_partida.partida + 1 if ultima_partida else 1
+
+    guardar_en_catalogo = form.cleaned_data.get(
+        "guardar_en_catalogo",
+        False,
+    )
+
+    # =====================================================
+    # GUARDAR TAMBIÉN EN CATÁLOGO
+    # =====================================================
+
+    producto_catalogo = None
+    producto_creado = False
+
+    if guardar_en_catalogo:
+
+        # ---------------------------------------------
+        # CLAVE SAT
+        # ---------------------------------------------
+
+        clave_sat_obj = None
+
+        clave_sat_texto = (detalle.clave_sat or "").strip()
+
+        if clave_sat_texto:
+            clave_sat_obj, _ = ClaveSAT.objects.update_or_create(
+                clave=clave_sat_texto,
+                defaults={
+                    "descripcion": (f"Clave SAT {clave_sat_texto}"),
+                    "activo": True,
+                },
+            )
+
+        # ---------------------------------------------
+        # UNIDAD SAT
+        # ---------------------------------------------
+
+        unidad_sat_obj = None
+
+        unidad_sat_texto = (detalle.unidad_sat or "").strip()
+
+        if unidad_sat_texto:
+            unidad_sat_obj = UnidadSAT.objects.filter(
+                clave__iexact=unidad_sat_texto,
+                activo=True,
+            ).first()
+
+        # ---------------------------------------------
+        # EVITAR DUPLICADOS EXACTOS
+        # ---------------------------------------------
+
+        producto_catalogo = ProductoCotizable.objects.filter(
+            nombre__iexact=nombre_producto,
+            activo=True,
+        ).first()
+
+        if not producto_catalogo:
+
+            tipo_catalogo = detalle.tipo
+
+            if tipo_catalogo not in dict(ProductoCotizable.TipoConcepto.choices):
+                tipo_catalogo = ProductoCotizable.TipoConcepto.OTRO
+
+            producto_catalogo = ProductoCotizable.objects.create(
+                nombre=nombre_producto,
+                descripcion_cotizacion=descripcion,
+                tipo=tipo_catalogo,
+                unidad_cotizacion=detalle.unidad,
+                clave_sat=clave_sat_obj,
+                unidad_sat=unidad_sat_obj,
+                mostrar_imagen_cotizacion=(detalle.mostrar_imagen),
+                margen_predeterminado=(
+                    detalle.porcentaje_ganancia
+                    or cotizacion.porcentaje_ganancia
+                    or Decimal("0.00")
+                ),
+                activo=True,
+            )
+
+            producto_creado = True
+
+            # -----------------------------------------
+            # PRECIO INICIAL DEL PRODUCTO
+            # -----------------------------------------
+
+            costo = detalle.costo_unitario or Decimal("0.00")
+
+            porcentaje = detalle.porcentaje_ganancia or Decimal("0.00")
+
+            precio_venta = costo + (costo * porcentaje / Decimal("100.00"))
+
+            PrecioProductoCotizable.objects.create(
+                producto=producto_catalogo,
+                costo=costo,
+                precio_unitario=precio_venta,
+                moneda=(PrecioProductoCotizable.Moneda.MXN),
+                fecha_vigencia=timezone.localdate(),
+                vigente=True,
+                actualizado_por=request.user,
+                activo=True,
+                observaciones=("Precio inicial creado desde " "una cotización manual."),
+            )
+
+        detalle.producto_cotizable = producto_catalogo
+
+    # =====================================================
+    # GUARDAR PARTIDA
+    # =====================================================
+
+    detalle.save()
+
+    if producto_catalogo:
+
+        if producto_creado:
+            messages.success(
+                request,
+                (
+                    f'Concepto "{nombre_producto}" agregado '
+                    "a la cotización y guardado en el catálogo."
+                ),
+            )
+        else:
+            messages.success(
+                request,
+                (
+                    f"Concepto agregado y relacionado con "
+                    f'el producto existente "{producto_catalogo.nombre}".'
+                ),
+            )
+
+    else:
+        messages.success(
+            request,
+            "Concepto manual agregado correctamente.",
+        )
+
+    return redirect(
+        "ventas:cotizacion_detail",
+        pk=cotizacion.pk,
+    )
 
 
 @login_required
@@ -1652,6 +2828,153 @@ def cotizacion_detalle_update(request, pk):
 
 @login_required
 @permiso_modulo_required("VENTAS", "editar")
+@require_POST
+@transaction.atomic
+def cotizacion_detalle_duplicar(request, pk):
+    detalle_original = get_object_or_404(
+        CotizacionDetalle.objects.select_related(
+            "cotizacion",
+            "producto_cotizable",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    cotizacion = detalle_original.cotizacion
+
+    if not cotizacion_puede_editar(cotizacion):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "La cotización ya no se puede editar.",
+            },
+            status=403,
+        )
+
+    # =====================================================
+    # HACER ESPACIO JUSTO DEBAJO DE LA PARTIDA ORIGINAL
+    # =====================================================
+
+    posteriores = list(
+        cotizacion.detalles
+        .filter(
+            activo=True,
+            partida__gt=detalle_original.partida,
+        )
+        .order_by(
+            "-partida",
+            "-id",
+        )
+    )
+
+    for detalle in posteriores:
+        detalle.partida += 1
+
+    if posteriores:
+        CotizacionDetalle.objects.bulk_update(
+            posteriores,
+            ["partida"],
+        )
+
+    nueva_partida = detalle_original.partida + 1
+
+    # =====================================================
+    # CREAR COPIA INDEPENDIENTE
+    # =====================================================
+
+    nuevo_detalle = CotizacionDetalle.objects.create(
+        cotizacion=cotizacion,
+
+        # Muy importante:
+        # la copia deja de apuntar al producto maestro.
+        producto_cotizable=None,
+
+        partida=nueva_partida,
+
+        nombre_concepto=(
+            detalle_original.nombre_concepto
+            or detalle_original.descripcion[:180]
+        ),
+
+        descripcion_original_site_survey=None,
+
+        tipo=detalle_original.tipo,
+        cantidad=detalle_original.cantidad,
+        descripcion=detalle_original.descripcion,
+        unidad=detalle_original.unidad,
+
+        clave_sat=detalle_original.clave_sat,
+        unidad_sat=detalle_original.unidad_sat,
+
+        costo_unitario=detalle_original.costo_unitario,
+        porcentaje_ganancia=(
+            detalle_original.porcentaje_ganancia
+        ),
+
+        observaciones=detalle_original.observaciones,
+        mostrar_imagen=detalle_original.mostrar_imagen,
+
+        activo=True,
+    )
+
+    # =====================================================
+    # COPIAR IMAGEN COMO IMAGEN MANUAL
+    # =====================================================
+
+    imagen_origen = None
+
+    if detalle_original.imagen_manual:
+        imagen_origen = detalle_original.imagen_manual
+
+    elif (
+        not detalle_original.es_servicio
+        and detalle_original.producto_cotizable
+        and detalle_original.producto_cotizable.imagen
+    ):
+        imagen_origen = (
+            detalle_original.producto_cotizable.imagen
+        )
+
+    if imagen_origen:
+        try:
+            imagen_origen.open("rb")
+
+            contenido = imagen_origen.read()
+
+            imagen_origen.close()
+
+            nombre_imagen = (
+                f"concepto-{nuevo_detalle.pk}-"
+                f"{uuid.uuid4().hex[:12]}.png"
+            )
+
+            nuevo_detalle.imagen_manual.save(
+                nombre_imagen,
+                ContentFile(contenido),
+                save=False,
+            )
+
+            CotizacionDetalle.objects.filter(
+                pk=nuevo_detalle.pk
+            ).update(
+                imagen_manual=nuevo_detalle.imagen_manual.name
+            )
+
+        except Exception:
+            pass
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "message": "Partida duplicada correctamente.",
+            "detalle_id": nuevo_detalle.pk,
+            "partida": nuevo_detalle.partida,
+        }
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
 def cotizacion_detalle_inline_update(request, pk):
     detalle = get_object_or_404(
         CotizacionDetalle.objects.select_related("cotizacion"), pk=pk
@@ -1692,9 +3015,16 @@ def cotizacion_detalle_inline_update(request, pk):
         detalle.costo_unitario = costo_unitario
         detalle.porcentaje_ganancia = porcentaje_ganancia
         detalle.clave_sat = request.POST.get("clave_sat", "").strip()
-        if detalle.es_servicio:
-            nombre_concepto = request.POST.get("nombre_concepto", "").strip()
-            descripcion = request.POST.get("descripcion", "").strip()
+        if detalle.es_servicio or not detalle.producto_cotizable_id:
+            nombre_concepto = request.POST.get(
+                "nombre_concepto",
+                "",
+            ).strip()
+
+            descripcion = request.POST.get(
+                "descripcion",
+                "",
+            ).strip()
 
             if nombre_concepto:
                 detalle.nombre_concepto = nombre_concepto
@@ -2567,15 +3897,29 @@ def cotizacion_reordenar_detalles(request, pk):
             {"ok": False, "message": "El orden contiene partidas inválidas."},
             status=400,
         )
+    detalles_modificados = []
 
     for index, detalle_id in enumerate(orden, start=1):
         detalle = detalles_map.get(str(detalle_id))
 
-        if detalle:
+        if detalle and detalle.partida != index:
             detalle.partida = index
-            detalle.save(update_fields=["partida"])
+            detalles_modificados.append(detalle)
 
-    return JsonResponse({"ok": True, "message": "Partidas reordenadas correctamente."})
+    if detalles_modificados:
+        CotizacionDetalle.objects.bulk_update(
+            detalles_modificados,
+            ["partida"],
+        )
+
+        cotizacion.invalidar_validacion()
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "message": "Partidas reordenadas correctamente.",
+        }
+    )
 
 
 @login_required
@@ -2923,7 +4267,8 @@ def cotizacion_copiar_nueva_version(request, pk):
         )
 
         for detalle in detalles_originales:
-            CotizacionDetalle.objects.create(
+
+            nuevo_detalle = CotizacionDetalle.objects.create(
                 cotizacion=nueva_cotizacion,
                 partida=detalle.partida,
                 producto_cotizable=detalle.producto_cotizable,
@@ -2943,6 +4288,38 @@ def cotizacion_copiar_nueva_version(request, pk):
                 mostrar_imagen=detalle.mostrar_imagen,
                 activo=True,
             )
+
+            # =====================================================
+            # COPIAR IMAGEN PROPIA DEL CONCEPTO MANUAL
+            # =====================================================
+
+            if not detalle.producto_cotizable_id and detalle.imagen_manual:
+                try:
+                    detalle.imagen_manual.open("rb")
+
+                    contenido_imagen = detalle.imagen_manual.read()
+
+                    detalle.imagen_manual.close()
+
+                    nombre_imagen = (
+                        f"concepto-{nuevo_detalle.pk}-" f"{uuid.uuid4().hex[:12]}.png"
+                    )
+
+                    nuevo_detalle.imagen_manual.save(
+                        nombre_imagen,
+                        ContentFile(contenido_imagen),
+                        save=False,
+                    )
+
+                    CotizacionDetalle.objects.filter(pk=nuevo_detalle.pk).update(
+                        imagen_manual=(nuevo_detalle.imagen_manual.name)
+                    )
+
+                except Exception:
+                    # La creación de una nueva versión
+                    # no debe fallar completamente si existe
+                    # un problema aislado con un archivo.
+                    pass
 
         nueva_cotizacion.recalcular_totales()
 
@@ -3608,13 +4985,15 @@ def obtener_siguiente_accion_site_survey(site_survey):
 
 
 def construir_asunto_cotizacion_desde_site_survey(site_survey):
+    sugerencias = generar_sugerencias_asunto_site_survey(site_survey)
+
+    if sugerencias:
+        return sugerencias[0][:240]
+
     asunto = (site_survey.titulo_proyecto or "").strip()
 
-    if not asunto and site_survey.expediente:
-        asunto = (site_survey.expediente.descripcion_solicitud or "").strip()
-
     if not asunto:
-        asunto = f"Cotización derivada del Site Survey {site_survey.folio_externo}"
+        asunto = f"Proyecto derivado del Site Survey " f"{site_survey.folio_externo}"
 
     return asunto[:240]
 
@@ -4682,6 +6061,8 @@ def site_survey_crear_cotizacion(request, pk):
     expediente = site_survey.expediente
     cliente = expediente.cliente
 
+    sugerencias_asunto = generar_sugerencias_asunto_site_survey(site_survey)
+
     condicion_pago = Cotizacion.CondicionPago.ANTICIPO_70
     tipo_formato = Cotizacion.TipoFormato.PUBLICO_GENERAL
 
@@ -4697,12 +6078,10 @@ def site_survey_crear_cotizacion(request, pk):
         "fecha": timezone.localdate(),
         "porcentaje_ganancia": Decimal("35.00"),
         "vigencia_dias_habiles": 10,
+        "tiempo_entrega": "Programado",
         "asunto": construir_asunto_cotizacion_desde_site_survey(site_survey),
         "observaciones_internas": construir_observaciones_cotizacion_desde_site_survey(
             site_survey
-        ),
-        "condiciones_comerciales": (
-            "Precios sujetos a revisión final de materiales, existencias y validación técnica."
         ),
     }
 
@@ -4754,6 +6133,7 @@ def site_survey_crear_cotizacion(request, pk):
         "site_survey": site_survey,
         "titulo": "Nueva cotización desde Site Survey",
         "desde_site_survey": True,
+        "sugerencias_asunto": sugerencias_asunto,
     }
 
     return render(request, "ventas/cotizaciones/form.html", context)
@@ -4829,6 +6209,7 @@ def site_survey_sugerencias_cotizacion(request, pk):
         context,
     )
 
+
 @login_required
 @permiso_modulo_required("VENTAS", "crear")
 @transaction.atomic
@@ -4875,9 +6256,7 @@ def site_survey_agregar_sugerencia_cotizacion(request, pk):
     producto_id = request.POST.get("producto_id", "").strip()
 
     try:
-        cantidad = Decimal(
-            request.POST.get("cantidad", "1.00").replace(",", ".")
-        )
+        cantidad = Decimal(request.POST.get("cantidad", "1.00").replace(",", "."))
     except Exception:
         cantidad = Decimal("1.00")
 
@@ -4983,6 +6362,7 @@ def site_survey_agregar_sugerencia_cotizacion(request, pk):
         f"{reverse('ventas:cotizacion_detail', args=[cotizacion.pk])}?embed=1&origen=site_survey&abrir_sugerencias=1"
     )
 
+
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
 def cliente_opciones_ajax(request):
@@ -5049,4 +6429,305 @@ def cliente_opciones_ajax(request):
             "contactos": contactos,
             "direcciones": direcciones,
         }
+    )
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+@require_POST
+@transaction.atomic
+def cotizacion_detalle_guardar_catalogo(request, pk):
+    detalle = get_object_or_404(
+        CotizacionDetalle.objects.select_related(
+            "cotizacion",
+            "producto_cotizable",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    cotizacion = detalle.cotizacion
+
+    if not cotizacion_puede_editar(cotizacion):
+        messages.error(
+            request,
+            "La cotización ya no se puede editar.",
+        )
+
+        return redirect(
+            "ventas:cotizacion_detail",
+            pk=cotizacion.pk,
+        )
+
+    # Ya pertenece al catálogo.
+    if detalle.producto_cotizable_id:
+        messages.info(
+            request,
+            "Esta partida ya está relacionada con el catálogo.",
+        )
+
+        return redirect(
+            "ventas:cotizacion_detail",
+            pk=cotizacion.pk,
+        )
+
+    # =====================================================
+    # GUARDAR PRIMERO LOS VALORES ACTUALES DE LA FILA
+    # =====================================================
+
+    cantidad = limpiar_decimal_post(
+        request.POST.get("cantidad"),
+        detalle.cantidad,
+    )
+
+    costo_unitario = limpiar_decimal_post(
+        request.POST.get("costo_unitario"),
+        detalle.costo_unitario,
+    )
+
+    porcentaje_ganancia = limpiar_decimal_post(
+        request.POST.get("porcentaje_ganancia"),
+        detalle.porcentaje_ganancia,
+    )
+
+    if cantidad is None or cantidad <= Decimal("0.00"):
+        messages.error(
+            request,
+            "La cantidad debe ser mayor a cero.",
+        )
+
+        return redirect(
+            "ventas:cotizacion_detail",
+            pk=cotizacion.pk,
+        )
+
+    if costo_unitario is None or costo_unitario < Decimal("0.00"):
+        messages.error(
+            request,
+            "El costo unitario no puede ser negativo.",
+        )
+
+        return redirect(
+            "ventas:cotizacion_detail",
+            pk=cotizacion.pk,
+        )
+
+    if porcentaje_ganancia is None or porcentaje_ganancia < Decimal("0.00"):
+        messages.error(
+            request,
+            "El porcentaje de ganancia no puede ser negativo.",
+        )
+
+        return redirect(
+            "ventas:cotizacion_detail",
+            pk=cotizacion.pk,
+        )
+
+    nombre = request.POST.get(
+        "nombre_concepto",
+        "",
+    ).strip()
+
+    descripcion = request.POST.get(
+        "descripcion",
+        "",
+    ).strip()
+
+    if not nombre:
+        nombre = detalle.nombre_concepto or detalle.descripcion[:180]
+
+    if not descripcion:
+        descripcion = detalle.descripcion
+
+    if not nombre:
+        messages.error(
+            request,
+            "El concepto necesita un nombre.",
+        )
+
+        return redirect(
+            "ventas:cotizacion_detail",
+            pk=cotizacion.pk,
+        )
+
+    detalle.nombre_concepto = nombre[:180]
+    detalle.descripcion = descripcion
+
+    detalle.cantidad = cantidad
+    detalle.costo_unitario = costo_unitario
+    detalle.porcentaje_ganancia = porcentaje_ganancia
+
+    detalle.clave_sat = request.POST.get(
+        "clave_sat",
+        detalle.clave_sat or "",
+    ).strip()
+
+    detalle.precio_unitario = Decimal("0.00")
+    detalle.importe = Decimal("0.00")
+
+    detalle.save()
+
+    # =====================================================
+    # CLAVE SAT
+    # =====================================================
+
+    clave_sat_obj = None
+
+    if detalle.clave_sat:
+        clave_sat_obj, _ = ClaveSAT.objects.update_or_create(
+            clave=detalle.clave_sat,
+            defaults={
+                "descripcion": (f"Clave SAT {detalle.clave_sat}"),
+                "activo": True,
+            },
+        )
+
+    # =====================================================
+    # UNIDAD SAT
+    # =====================================================
+
+    unidad_sat_obj = None
+
+    if detalle.unidad_sat:
+        unidad_sat_obj = UnidadSAT.objects.filter(
+            clave__iexact=detalle.unidad_sat,
+            activo=True,
+        ).first()
+
+    # =====================================================
+    # VERIFICAR SI YA EXISTE EXACTAMENTE
+    # =====================================================
+
+    producto = ProductoCotizable.objects.filter(
+        nombre__iexact=detalle.nombre_concepto,
+        activo=True,
+    ).first()
+
+    producto_creado = False
+
+    if not producto:
+        tipo_catalogo = detalle.tipo
+
+        if tipo_catalogo not in dict(ProductoCotizable.TipoConcepto.choices):
+            tipo_catalogo = ProductoCotizable.TipoConcepto.OTRO
+
+        producto = ProductoCotizable.objects.create(
+            nombre=detalle.nombre_concepto,
+            descripcion_cotizacion=detalle.descripcion,
+            tipo=tipo_catalogo,
+            unidad_cotizacion=detalle.unidad,
+            clave_sat=clave_sat_obj,
+            unidad_sat=unidad_sat_obj,
+            mostrar_imagen_cotizacion=detalle.mostrar_imagen,
+            margen_predeterminado=(detalle.porcentaje_ganancia or Decimal("0.00")),
+            activo=True,
+        )
+
+        producto_creado = True
+
+        PrecioProductoCotizable.objects.create(
+            producto=producto,
+            costo=detalle.costo_unitario,
+            precio_unitario=detalle.precio_unitario,
+            moneda=PrecioProductoCotizable.Moneda.MXN,
+            fecha_vigencia=timezone.localdate(),
+            vigente=True,
+            actualizado_por=request.user,
+            activo=True,
+            observaciones=(
+                "Producto creado desde una partida " "independiente de cotización."
+            ),
+        )
+
+    # =====================================================
+    # SI EL MANUAL TENÍA FOTO, PASARLA AL CATÁLOGO
+    # =====================================================
+
+    imagen_manual_nombre = None
+    imagen_manual_storage = None
+    imagen_migrada = False
+
+    if detalle.imagen_manual:
+        imagen_manual_nombre = detalle.imagen_manual.name
+        imagen_manual_storage = detalle.imagen_manual.storage
+
+        # Si el producto existente ya tiene fotografía,
+        # usamos la del catálogo.
+        if producto.imagen:
+            imagen_migrada = True
+
+        else:
+            try:
+                detalle.imagen_manual.open("rb")
+
+                contenido = detalle.imagen_manual.read()
+
+                detalle.imagen_manual.close()
+
+                nombre_imagen = (
+                    f"producto-{producto.pk}-" f"{uuid.uuid4().hex[:12]}.png"
+                )
+
+                producto.imagen.save(
+                    nombre_imagen,
+                    ContentFile(contenido),
+                    save=False,
+                )
+
+                producto.mostrar_imagen_cotizacion = True
+
+                producto.save(
+                    update_fields=[
+                        "imagen",
+                        "mostrar_imagen_cotizacion",
+                        "actualizado_en",
+                    ]
+                )
+
+                imagen_migrada = True
+
+            except Exception:
+                imagen_migrada = False
+
+    # =====================================================
+    # RELACIONAR LA PARTIDA CON EL CATÁLOGO
+    # =====================================================
+
+    campos_update = {
+        "producto_cotizable": producto,
+    }
+
+    if imagen_migrada:
+        campos_update["imagen_manual"] = None
+
+    CotizacionDetalle.objects.filter(pk=detalle.pk).update(**campos_update)
+
+    if imagen_migrada and imagen_manual_nombre and imagen_manual_storage:
+        transaction.on_commit(
+            lambda storage=imagen_manual_storage, nombre=imagen_manual_nombre: storage.delete(
+                nombre
+            )
+        )
+
+    if producto_creado:
+        messages.success(
+            request,
+            (
+                f'"{producto.nombre}" se guardó en el '
+                "catálogo y la partida quedó relacionada."
+            ),
+        )
+
+    else:
+        messages.success(
+            request,
+            (
+                f"La partida se relacionó con el producto "
+                f'existente "{producto.nombre}".'
+            ),
+        )
+
+    return redirect(
+        "ventas:cotizacion_detail",
+        pk=cotizacion.pk,
     )

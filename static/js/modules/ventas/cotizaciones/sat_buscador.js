@@ -7,7 +7,7 @@
 
     const searchUrl = modal.dataset.satSearchUrl;
     const inputBusqueda = document.getElementById("busquedaClaveSAT");
-    const btnBuscarIA = document.getElementById("btnBuscarClaveSATIA");
+    const btnBuscar = document.getElementById("btnBuscarClaveSAT");
     const contenedorResultados = document.getElementById("claveSATResultados");
     const loading = document.getElementById("claveSATLoading");
     const empty = document.getElementById("claveSATEmpty");
@@ -59,16 +59,16 @@
     }
 
     function setBotonBuscando(activo) {
-        if (!btnBuscarIA) {
+        if (!btnBuscar) {
             return;
         }
 
-        btnBuscarIA.disabled = activo;
+        btnBuscar.disabled = activo;
 
         if (activo) {
-            btnBuscarIA.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Buscando...';
+            btnBuscar.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Buscando...';
         } else {
-            btnBuscarIA.innerHTML = '<i class="bi bi-stars"></i> Buscar con IA';
+            btnBuscar.innerHTML = '<i class="bi bi-search"></i> Buscar';
         }
     }
 
@@ -78,7 +78,6 @@
         item.textContent = fuente;
         return item;
     }
-
     function crearResultadoItem(item) {
         const row = document.createElement("button");
         row.type = "button";
@@ -92,7 +91,8 @@
         clave.textContent = item.clave;
 
         const descripcion = document.createElement("span");
-        descripcion.textContent = item.descripcion || "Sin descripción";
+        descripcion.textContent =
+            item.descripcion || "Sin descripción";
 
         main.appendChild(clave);
         main.appendChild(descripcion);
@@ -101,33 +101,17 @@
             const motivo = document.createElement("small");
             motivo.className = "text-muted";
             motivo.textContent = item.motivo;
+
             main.appendChild(motivo);
-        }
-
-        if (item.fuentes && item.fuentes.length > 0) {
-            const fuentes = document.createElement("div");
-            fuentes.className = "cotizador-sat-sources";
-
-            item.fuentes.slice(0, 3).forEach(function (fuente) {
-                fuentes.appendChild(crearFuenteItem(fuente));
-            });
-
-            main.appendChild(fuentes);
         }
 
         const actionWrap = document.createElement("div");
         actionWrap.className = "cotizador-sat-result-side";
 
-        if (typeof item.confianza !== "undefined") {
-            const confianza = document.createElement("div");
-            confianza.className = "cotizador-sat-confidence";
-            confianza.textContent = `${item.confianza}%`;
-            actionWrap.appendChild(confianza);
-        }
-
         const action = document.createElement("div");
         action.className = "cotizador-sat-result-action";
-        action.innerHTML = '<i class="bi bi-check2-circle"></i> Usar y guardar';
+        action.innerHTML =
+            '<i class="bi bi-check2-circle"></i> Usar y guardar';
 
         actionWrap.appendChild(action);
 
@@ -168,8 +152,7 @@
         setBotonBuscando(true);
 
         try {
-            const url = `${searchUrl}?q=${encodeURIComponent(query)}&tipo=${encodeURIComponent(tipoPartidaActual)}`;
-
+            const url = `${searchUrl}?q=${encodeURIComponent(query)}`;
             const response = await fetch(url, {
                 headers: {
                     "X-Requested-With": "XMLHttpRequest",
@@ -179,7 +162,7 @@
             const data = await response.json();
 
             if (!response.ok || !data.ok) {
-                throw new Error(data.error || "Error al buscar claves SAT con IA.");
+                throw new Error(data.error || "Error al buscar claves SAT.");
             }
 
             renderResultados(data.results || []);
@@ -199,8 +182,15 @@
         }
 
         const formData = new FormData();
-        formData.append("clave", item.clave || "");
+        formData.append("clave", item.clave);
         formData.append("descripcion", item.descripcion || "");
+
+        if (item.termino_busqueda) {
+            formData.append(
+                "termino_busqueda",
+                item.termino_busqueda
+            );
+        }
 
         const response = await fetch(saveUrl, {
             method: "POST",
@@ -236,6 +226,9 @@
         inputDestino.dispatchEvent(new Event("change", { bubbles: true }));
 
         try {
+            item.termino_busqueda = limpiarTexto(
+                inputBusqueda ? inputBusqueda.value : ""
+            );
             await guardarClaveSAT(item);
 
             if (typeof bootstrap !== "undefined") {
@@ -279,8 +272,8 @@
         }
     });
 
-    if (btnBuscarIA) {
-        btnBuscarIA.addEventListener("click", buscarClavesSAT);
+    if (btnBuscar) {
+        btnBuscar.addEventListener("click", buscarClavesSAT);
     }
 
     if (inputBusqueda) {

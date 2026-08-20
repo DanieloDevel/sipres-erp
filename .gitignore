@@ -37,3 +37,6 @@ Thumbs.db
 
 # Archivos temporales de limpieza
 limpieza.py
+
+# Índice semántico SAT generado localmente
+/data/sat/semantic/

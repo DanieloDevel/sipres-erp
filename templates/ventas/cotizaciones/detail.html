@@ -6,146 +6,341 @@
 {% block content %}
 
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}?v=reordenar-ghost-2">
-<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_detail_header.css' %}?v=1">
-<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_sat_buscador.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_detail_header.css' %}?v=compacto-4">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_sat_buscador.css' %}?v=compacto-1">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_validacion.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_configuracion.css' %}?v=1">
+<link rel="stylesheet"
+      href="{% static 'css/modules/ventas/pages/cotizacion_producto_imagen.css' %}?v=1">
 
 <div class="rh-page ventas-page cotizador-page">
 
-    <div class="rh-header cotizador-header">
-        <div>
-            <span class="rh-eyebrow">
-                <i class="bi bi-receipt"></i>
-                Cotización
-            </span>
+    <div class="rh-header cotizador-header cotizador-header-compacto cotizacion-sticky-header">
+
+        <!-- Información principal -->
+        <div class="cotizador-header-info">
+            <div class="cotizador-header-meta">
+                <span class="rh-eyebrow">
+                    <i class="bi bi-receipt"></i>
+                    Cotización
+                </span>
+
+                <span class="cotizador-estado-badge"
+                    data-status="{{ cotizacion.estado }}">
+                    <i class="bi bi-circle-fill"></i>
+                    {{ cotizacion.get_estado_display }}
+                </span>
+            </div>
+
             <h1>{{ cotizacion.folio }}</h1>
+
             <p>
-                {{ cotizacion.cliente.nombre_comercial }} · {{ cotizacion.get_tipo_formato_display }}
+                <strong>{{ cotizacion.cliente.nombre_comercial }}</strong>
+                <span>·</span>
+                {{ cotizacion.get_tipo_formato_display }}
             </p>
         </div>
 
 
+        <!-- Indicadores compactos -->
         <div class="rh-kpi-grid cotizador-kpi-grid">
             <div class="rh-kpi-card">
                 <span>Subtotal</span>
-                <strong>${{ cotizacion.subtotal|floatformat:2|intcomma }}</strong>
+                <strong>
+                    ${{ cotizacion.subtotal|floatformat:2|intcomma }}
+                </strong>
                 <i class="bi bi-calculator"></i>
             </div>
 
             <div class="rh-kpi-card">
                 <span>IVA 16%</span>
-                <strong>${{ cotizacion.iva|floatformat:2|intcomma }}</strong>
+                <strong>
+                    ${{ cotizacion.iva|floatformat:2|intcomma }}
+                </strong>
                 <i class="bi bi-percent"></i>
             </div>
 
             <div class="rh-kpi-card">
                 <span>Total</span>
-                <strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong>
+                <strong>
+                    ${{ cotizacion.total|floatformat:2|intcomma }}
+                </strong>
                 <i class="bi bi-cash-stack"></i>
             </div>
 
             <div class="rh-kpi-card">
                 <span>Ganancia</span>
-                <strong>${{ cotizacion.ganancia_total|floatformat:2 }}</strong>
+                <strong>
+                    ${{ cotizacion.ganancia_total|floatformat:2|intcomma }}
+                </strong>
                 <i class="bi bi-graph-up-arrow"></i>
             </div>
         </div>
 
-        <div class="rh-header-actions">
+
+        <!-- Toolkit compacto -->
+        <div class="cotizador-header-tools">
 
             {% if cotizacion.estado == "RECHAZADA" %}
-            <form method="post"
-                action="{% url 'ventas:cotizacion_copiar_nueva_version' cotizacion.pk %}"
-                class="d-inline"
-                onsubmit="return confirm('¿Deseas crear una nueva versión editable a partir de esta cotización rechazada?');">
-                {% csrf_token %}
+                <form method="post"
+                    action="{% url 'ventas:cotizacion_copiar_nueva_version' cotizacion.pk %}"
+                    onsubmit="return confirm('¿Deseas crear una nueva versión editable a partir de esta cotización rechazada?');">
+                    {% csrf_token %}
 
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-files"></i>
-                    Copiar a nueva cotización V{{ cotizacion.version|add:1 }}
-                </button>
-            </form>
+                    <button type="submit"
+                            class="btn btn-primary cotizador-tool-primary">
+                        <i class="bi bi-files"></i>
+                        Nueva versión
+                    </button>
+                </form>
+
+            {% elif puede_editar_cotizacion %}
+                <form method="post"
+                    action="{% url 'ventas:cotizacion_enviar_revision' cotizacion.pk %}"
+                    onsubmit="return confirm('¿Enviar esta cotización a autorización de Dirección? Después ya no podrás editarla hasta que Dirección solicite corrección.');">
+                    {% csrf_token %}
+
+                    <button type="submit"
+                            class="btn btn-warning cotizador-tool-primary">
+                        <i class="bi bi-send-check"></i>
+                        Autorizar
+                    </button>
+                </form>
             {% endif %}
+
             {% if puede_editar_cotizacion %}
-            <form method="post" action="{% url 'ventas:cotizacion_enviar_revision' cotizacion.pk %}" class="d-inline"
-                onsubmit="return confirm('¿Enviar esta cotización a autorización de Dirección? Después ya no podrás editarla hasta que Dirección solicite corrección.');">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-warning">
-                    <i class="bi bi-send-check"></i>
-                    Enviar a autorización
-                </button>
-            </form>
-            {% endif %}
-            <div class="cotizador-pdf-actions">
-                <div class="cotizador-botones-docs">
-                <a href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}?modo=inline" target="_blank"
-                    class="btn btn-outline-secondary">
-                    <i class="bi bi-file-earmark-pdf"></i>
-                    Cliente
-                </a>
-
-                <a href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}" class="btn btn-outline-danger">
-                    <i class="bi bi-file-earmark-arrow-down"></i>
-                </a>
-                </div>
-
-
-                <div class="cotizador-botones-docs">
-                <a href="{% url 'ventas:cotizacion_revision_pdf' cotizacion.pk %}?modo=inline" target="_blank"
-                    class="btn btn-outline-success">
-                    <i class="bi bi-file-earmark-pdf"></i>
-                    Ganancias
-                </a>
-
-                <a href="{% url 'ventas:cotizacion_revision_pdf' cotizacion.pk %}" class="btn btn-outline-warning">
-                    <i class="bi bi-file-earmark-spreadsheet"></i>
-                </a>
-                </div>  
-            </div>
-            <a href="{% url 'ventas:expediente_detail' cotizacion.expediente.pk %}?embed=1"
-                class="btn btn-outline-secondary">
-                <i class="bi bi-folder2-open"></i>
-                Expediente
-            </a>
-
-            {% if site_survey_origen and puede_editar %}
                 <button type="button"
-                        class="btn btn-outline-primary"
-                        data-bs-toggle="modal"
-                        data-bs-target="#modalSugerenciasSiteSurvey">
-                    <i class="bi bi-magic"></i>
-                    Sugerir partidas
-                    {% if total_sugerencias_site_survey %}
-                        <span class="badge bg-primary ms-1">
-                            {{ total_sugerencias_site_survey }}
-                        </span>
-                    {% endif %}
+                        class="btn cotizador-tool-btn js-cotizacion-validar
+                            {% if cotizacion.validada %}
+                                btn-outline-success
+                            {% else %}
+                                btn-outline-dark
+                            {% endif %}"
+                        data-validar-url="{% url 'ventas:cotizacion_validar_ajax' cotizacion.pk %}"
+                        data-duplicado-aceptar-url="{% url 'ventas:cotizacion_duplicado_aceptar_ajax' cotizacion.pk %}"
+                        data-duplicado-eliminar-url="{% url 'ventas:cotizacion_duplicado_eliminar_ajax' cotizacion.pk %}"
+                        data-validada="{{ cotizacion.validada|yesno:'true,false' }}"
+                        title="Validar precios, claves SAT, orden y partidas duplicadas">
+
+                    <i class="bi
+                        {% if cotizacion.validada %}
+                            bi-check-circle-fill
+                        {% else %}
+                            bi-clipboard-check
+                        {% endif %}
+                        js-cotizacion-validar-icono">
+                    </i>
+
+                    <span class="js-cotizacion-validar-texto">
+                        {% if cotizacion.validada %}
+                            Validada
+                        {% else %}
+                            Validar
+                        {% endif %}
+                    </span>
+
+                    <span class="cotizador-tool-count cotizador-validacion-count
+                                js-cotizacion-validar-count
+                                {% if not cotizacion.resultado_validacion.resumen.errores %}d-none{% endif %}">
+                        {{ cotizacion.resultado_validacion.resumen.errores|default:0 }}
+                    </span>
                 </button>
             {% endif %}
 
-            {% if origen == "envio" %}
-            <a href="{% url 'ventas:cotizaciones_envio' %}?embed=1" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left"></i>
-                Volver
-            </a>
-            {% elif origen == "versiones" %}
-            <a href="{% url 'ventas:cotizacion_versiones' cotizacion.consecutivo %}?embed=1"
-            class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left"></i>
-                Volver
-            </a>
-            {% elif origen == "aceptadas" %}
-            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left"></i>
-                Volver
-            </a>
-            {% else %}
-            <a href="{% url 'ventas:cotizaciones' %}?embed=1" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left"></i>
-                Volver
-            </a>
+            {% if puede_editar_cotizacion %}
+                <button type="button"
+                        class="btn btn-outline-secondary cotizador-tool-icon"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalConfiguracionCotizacion"
+                        title="Configuración de cotización"
+                        aria-label="Configuración de cotización">
+                    <i class="bi bi-gear"></i>
+                </button>
             {% endif %}
-        </div>
 
+            {% if puede_editar_cotizacion %}
+                <button type="button"
+                        class="btn btn-outline-secondary cotizador-tool-icon"
+                        id="btnActualizarCotizacion"
+                        title="Actualizar cotización"
+                        aria-label="Actualizar cotización">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </button>
+            {% endif %}
+
+            <!-- Herramientas de partidas -->
+            {% if puede_editar_cotizacion %}
+                <div class="dropdown">
+                    <button type="button"
+                            class="btn btn-outline-primary cotizador-tool-btn dropdown-toggle"
+                            data-bs-toggle="dropdown"
+                            aria-expanded="false"
+                            title="Herramientas de partidas">
+                        <i class="bi bi-tools"></i>
+                        <span>Herramientas</span>
+
+                        {% if total_sugerencias_site_survey %}
+                            <span class="cotizador-tool-count">
+                                {{ total_sugerencias_site_survey }}
+                            </span>
+                        {% endif %}
+                    </button>
+
+                    <ul class="dropdown-menu dropdown-menu-end cotizador-tool-menu">
+                        <li>
+                            <button type="button"
+                                    class="dropdown-item"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalConceptoManual">
+                                <i class="bi bi-plus-circle"></i>
+                                Agregar concepto manual
+                            </button>
+                        </li>
+
+                        {% if site_survey_origen and puede_editar %}
+                            <li>
+                                <button type="button"
+                                        class="dropdown-item"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalSugerenciasSiteSurvey">
+                                    <i class="bi bi-magic"></i>
+                                    Sugerir partidas
+
+                                    {% if total_sugerencias_site_survey %}
+                                        <span class="badge bg-primary ms-auto">
+                                            {{ total_sugerencias_site_survey }}
+                                        </span>
+                                    {% endif %}
+                                </button>
+                            </li>
+
+                            <li>
+                                <hr class="dropdown-divider">
+                            </li>
+
+                            <li>
+                                <a href="{% url 'ventas:site_survey_detail' site_survey_origen.pk %}?embed=1"
+                                class="dropdown-item"
+                                data-open-tab="true"
+                                data-tab-id="site-survey-{{ site_survey_origen.pk }}"
+                                data-tab-title="{{ site_survey_origen.folio_externo }}"
+                                data-tab-icon="bi-clipboard-data"
+                                data-tab-url="{% url 'ventas:site_survey_detail' site_survey_origen.pk %}?embed=1">
+                                    <i class="bi bi-clipboard2-data"></i>
+                                    Abrir Site Survey
+                                </a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </div>
+            {% endif %}
+
+
+            <!-- Documentos -->
+            <div class="dropdown">
+                <button type="button"
+                        class="btn btn-outline-secondary cotizador-tool-btn dropdown-toggle"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false"
+                        title="Documentos de cotización">
+                    <i class="bi bi-file-earmark-text"></i>
+                    <span>Documentos</span>
+                </button>
+
+                <ul class="dropdown-menu dropdown-menu-end cotizador-tool-menu">
+                    <li class="cotizador-tool-menu-title">
+                        Cliente
+                    </li>
+
+                    <li>
+                        <a href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}?modo=inline"
+                        target="_blank"
+                        class="dropdown-item">
+                            <i class="bi bi-eye"></i>
+                            Vista previa para cliente
+                        </a>
+                    </li>
+
+                    <li>
+                        <a href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}"
+                        class="dropdown-item">
+                            <i class="bi bi-download"></i>
+                            Descargar PDF para cliente
+                        </a>
+                    </li>
+
+                    <li>
+                        <hr class="dropdown-divider">
+                    </li>
+
+                    <li class="cotizador-tool-menu-title">
+                        Uso interno
+                    </li>
+
+                    <li>
+                        <a href="{% url 'ventas:cotizacion_revision_pdf' cotizacion.pk %}?modo=inline"
+                        target="_blank"
+                        class="dropdown-item">
+                            <i class="bi bi-eye"></i>
+                            Ver costos y ganancias
+                        </a>
+                    </li>
+
+                    <li>
+                        <a href="{% url 'ventas:cotizacion_revision_pdf' cotizacion.pk %}"
+                        class="dropdown-item">
+                            <i class="bi bi-download"></i>
+                            Descargar revisión interna
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+
+            <!-- Expediente -->
+            <a href="{% url 'ventas:expediente_detail' cotizacion.expediente.pk %}?embed=1"
+            class="btn btn-outline-secondary cotizador-tool-icon"
+            title="Abrir expediente"
+            aria-label="Abrir expediente">
+                <i class="bi bi-folder2-open"></i>
+            </a>
+
+
+            <!-- Volver -->
+            {% if origen == "envio" %}
+                <a href="{% url 'ventas:cotizaciones_envio' %}?embed=1"
+                class="btn btn-outline-secondary cotizador-tool-icon"
+                title="Volver"
+                aria-label="Volver">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+
+            {% elif origen == "versiones" %}
+                <a href="{% url 'ventas:cotizacion_versiones' cotizacion.consecutivo %}?embed=1"
+                class="btn btn-outline-secondary cotizador-tool-icon"
+                title="Volver"
+                aria-label="Volver">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+
+            {% elif origen == "aceptadas" %}
+                <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
+                class="btn btn-outline-secondary cotizador-tool-icon"
+                title="Volver"
+                aria-label="Volver">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+
+            {% else %}
+                <a href="{% url 'ventas:cotizaciones' %}?embed=1"
+                class="btn btn-outline-secondary cotizador-tool-icon"
+                title="Volver"
+                aria-label="Volver">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+            {% endif %}
+
+        </div>
 
     </div>
 
@@ -347,7 +542,7 @@
                                 </td>
 
                                 <td class="cotizador-desc-cell">
-                                    {% if detalle.es_servicio %}
+                                    {% if detalle.es_servicio or not detalle.producto_cotizable %}
                                     <input type="text" name="nombre_concepto"
                                         value="{{ detalle.nombre_concepto|default:'' }}"
                                         form="formDetalle{{ detalle.pk }}"
@@ -368,17 +563,107 @@
                                 </td>
 
                                 <td class="cotizador-img-cell">
-                                    {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
-                                    <button type="button" class="cotizador-img-btn" data-bs-toggle="modal"
-                                        data-bs-target="#modalProductoPartida{{ detalle.pk }}">
-                                        <img src="{{ detalle.producto_cotizable.imagen.url }}"
-                                            alt="{{ detalle.descripcion }}" class="cotizador-partida-img">
-                                    </button>
+
+
+                                    {% if detalle.es_servicio %}
+
+                                        <div class="cotizador-image-not-applicable"
+                                            title="Los servicios no requieren imagen">
+                                            <span>—</span>
+                                        </div>
+
+
+
+                                    {% elif detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
+
+                                        <button type="button"
+                                                class="cotizador-img-btn"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalProductoPartida{{ detalle.pk }}">
+
+                                            <img src="{{ detalle.producto_cotizable.imagen.url }}"
+                                                alt="{{ detalle.descripcion }}"
+                                                class="cotizador-partida-img">
+                                        </button>
+
+
+
+                                    {% elif detalle.producto_cotizable %}
+
+                                        {% if puede_editar_cotizacion %}
+
+                                            <button type="button"
+                                                    class="cotizador-product-image-empty-btn js-product-image-editor-open"
+                                                    title="Agregar imagen al producto"
+                                                    data-product-name="{{ detalle.producto_cotizable.nombre|escape }}"
+                                                    data-save-url="{% url 'ventas:cotizacion_producto_imagen_guardar_ajax' detalle.pk %}"
+                                                    data-delete-url="{% url 'ventas:cotizacion_producto_imagen_eliminar_ajax' detalle.pk %}"
+                                                    data-current-image="">
+
+                                                <span class="cotizador-product-image-empty-icon">
+                                                    <i class="bi bi-image"></i>
+                                                </span>
+
+                                                <span class="cotizador-product-image-empty-hover">
+                                                    <i class="bi bi-cloud-arrow-up"></i>
+                                                    Subir imagen
+                                                </span>
+                                            </button>
+
+                                        {% else %}
+
+                                            <div class="cotizador-partida-img cotizador-partida-img-empty">
+                                                <i class="bi bi-image"></i>
+                                            </div>
+
+                                        {% endif %}
+
                                     {% else %}
-                                    <div class="cotizador-partida-img cotizador-partida-img-empty">
-                                        <i class="bi bi-image"></i>
-                                    </div>
+
+                                        {% if detalle.imagen_manual %}
+
+                                            <button type="button"
+                                                    class="cotizador-img-btn"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#modalConceptoManualImagen{{ detalle.pk }}">
+
+                                                <img src="{{ detalle.imagen_manual.url }}"
+                                                    alt="{{ detalle.nombre_concepto|default:detalle.descripcion }}"
+                                                    class="cotizador-partida-img">
+
+                                            </button>
+
+                                        {% elif puede_editar_cotizacion %}
+
+                                            <button type="button"
+                                                    class="cotizador-product-image-empty-btn js-product-image-editor-open"
+                                                    title="Agregar imagen al concepto"
+                                                    data-product-name="{{ detalle.nombre_concepto|default:detalle.descripcion|striptags|escape }}"
+                                                    data-save-url="{% url 'ventas:cotizacion_producto_imagen_guardar_ajax' detalle.pk %}"
+                                                    data-delete-url="{% url 'ventas:cotizacion_producto_imagen_eliminar_ajax' detalle.pk %}"
+                                                    data-current-image="">
+
+                                                <span class="cotizador-product-image-empty-icon">
+                                                    <i class="bi bi-image"></i>
+                                                </span>
+
+                                                <span class="cotizador-product-image-empty-hover">
+                                                    <i class="bi bi-cloud-arrow-up"></i>
+                                                    Subir imagen
+                                                </span>
+
+                                            </button>
+
+                                        {% else %}
+
+                                            <div class="cotizador-partida-img cotizador-partida-img-empty">
+                                                <i class="bi bi-image"></i>
+                                            </div>
+
+                                        {% endif %}
+
                                     {% endif %}
+
                                 </td>
 
                                 <td>{{ detalle.unidad }}</td>
@@ -396,7 +681,7 @@
                                         {% if puede_editar_cotizacion %}
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-primary cotizador-sat-search-btn"
-                                                    title="Buscar clave SAT con IA"
+                                                    title="Buscar clave SAT"
                                                     data-bs-toggle="modal"
                                                     data-bs-target="#modalClaveSAT"
                                                     data-sat-target-input="claveSatDetalle{{ detalle.pk }}"
@@ -419,21 +704,62 @@
 
                                 <td class="text-end">
                                     {% if puede_editar_cotizacion %}
-                                    <form method="post" action="{% url 'ventas:cotizacion_detalle_delete' detalle.pk %}"
-                                        class="d-inline">
-                                        {% csrf_token %}
 
-                                        <button type="submit" class="btn btn-sm btn-outline-danger"
-                                            title="Eliminar partida"
-                                            onclick="return confirm('¿Deseas eliminar esta partida de la cotización?');">
-                                            <i class="bi bi-trash"></i>
+                                        {% if not detalle.producto_cotizable %}
+
+                                            <button type="submit"
+                                                    form="formDetalle{{ detalle.pk }}"
+                                                    formaction="{% url 'ventas:cotizacion_detalle_guardar_catalogo' detalle.pk %}"
+                                                    formmethod="post"
+                                                    class="btn btn-sm btn-outline-success me-1"
+                                                    title="Guardar este concepto en el catálogo">
+
+                                                <i class="bi bi-bookmark-plus"></i>
+
+                                            </button>
+
+                                        {% endif %}
+
+
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary
+                                                    js-cotizacion-detalle-duplicar me-1"
+                                                title="Duplicar partida"
+                                                data-duplicar-url="{% url 'ventas:cotizacion_detalle_duplicar' detalle.pk %}">
+
+                                            <i class="bi bi-copy"></i>
+
                                         </button>
-                                    </form>
+
+
+                                        <form method="post"
+                                            action="{% url 'ventas:cotizacion_detalle_delete' detalle.pk %}"
+                                            class="d-inline">
+
+                                            {% csrf_token %}
+
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-outline-danger"
+                                                    title="Eliminar partida"
+                                                    onclick="return confirm('¿Deseas eliminar esta partida de la cotización?');">
+
+                                                <i class="bi bi-trash"></i>
+
+                                            </button>
+
+                                        </form>
+
                                     {% else %}
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" title="Bloqueado"
-                                        disabled>
-                                        <i class="bi bi-lock"></i>
-                                    </button>
+
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary"
+                                                title="Bloqueado"
+                                                disabled>
+
+                                            <i class="bi bi-lock"></i>
+
+                                        </button>
+
                                     {% endif %}
                                 </td>
                             </tr>
@@ -680,6 +1006,422 @@
 
 </div>
 
+
+
+{% if puede_editar_cotizacion %}
+<div class="modal fade"
+     id="modalConfiguracionCotizacion"
+     tabindex="-1"
+     aria-labelledby="modalConfiguracionCotizacionLabel"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content cotizacion-config-modal">
+
+            <form id="formConfiguracionCotizacion"
+                  data-url="{% url 'ventas:cotizacion_configuracion_ajax' cotizacion.pk %}">
+
+                {% csrf_token %}
+
+                <div class="modal-header">
+
+                    <div>
+                        <h5 class="modal-title"
+                            id="modalConfiguracionCotizacionLabel">
+                            <i class="bi bi-gear"></i>
+                            Configuración de cotización
+                        </h5>
+
+                        <small class="text-muted">
+                            Ajustes comerciales de {{ cotizacion.folio }}.
+                        </small>
+                    </div>
+
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Cerrar">
+                    </button>
+
+                </div>
+
+
+                <div class="modal-body">
+
+                    <div id="cotizacionConfiguracionError"
+                         class="cotizacion-config-error d-none">
+                    </div>
+
+
+                    <!-- ==================================================
+                         INFORMACIÓN GENERAL
+                    =================================================== -->
+
+                    <section class="cotizacion-config-section">
+
+                        <div class="cotizacion-config-section-title">
+                            <i class="bi bi-file-text"></i>
+
+                            <div>
+                                <strong>Información general</strong>
+                                <span>
+                                    Datos impresos y comerciales de la cotización.
+                                </span>
+                            </div>
+                        </div>
+
+
+                        <div class="cotizacion-config-grid">
+
+                            <div class="cotizacion-config-field config-col-full">
+                                <label for="configCotizacionAsunto"
+                                       class="form-label">
+                                    Asunto
+                                </label>
+
+                                <textarea id="configCotizacionAsunto"
+                                          name="asunto"
+                                          class="form-control"
+                                          rows="2"
+                                          maxlength="250"
+                                          required>{{ cotizacion.asunto }}</textarea>
+                            </div>
+
+
+                            <div class="cotizacion-config-field">
+                                <label for="configCotizacionCondicionPago"
+                                       class="form-label">
+                                    Condición de pago
+                                </label>
+
+                                <select id="configCotizacionCondicionPago"
+                                        name="condicion_pago"
+                                        class="form-select">
+
+                                    {% for valor, etiqueta in condiciones_pago_cotizacion %}
+                                        <option value="{{ valor }}"
+                                            {% if cotizacion.condicion_pago == valor %}
+                                                selected
+                                            {% endif %}>
+                                            {{ etiqueta }}
+                                        </option>
+                                    {% endfor %}
+
+                                </select>
+                            </div>
+
+
+                            <div class="cotizacion-config-field">
+                                <label for="configCotizacionTiempoEntrega"
+                                       class="form-label">
+                                    Tiempo de entrega
+                                </label>
+
+                                <input type="text"
+                                       id="configCotizacionTiempoEntrega"
+                                       name="tiempo_entrega"
+                                       class="form-control"
+                                       maxlength="150"
+                                       value="{{ cotizacion.tiempo_entrega|default_if_none:'' }}"
+                                       placeholder="Ej. Programado">
+                            </div>
+
+                        </div>
+
+                    </section>
+
+
+                    <!-- ==================================================
+                         IMPORTES Y GANANCIA
+                    =================================================== -->
+
+                    <section class="cotizacion-config-section">
+
+                        <div class="cotizacion-config-section-title">
+                            <i class="bi bi-percent"></i>
+
+                            <div>
+                                <strong>Ganancia e impuestos</strong>
+                                <span>
+                                    Parámetros utilizados para calcular la cotización.
+                                </span>
+                            </div>
+                        </div>
+
+
+                        <div class="cotizacion-config-grid config-grid-three">
+
+                            <div class="cotizacion-config-field">
+                                <label for="configCotizacionGanancia"
+                                       class="form-label">
+                                    Ganancia predeterminada
+                                </label>
+
+                                <div class="input-group">
+                                    <input type="number"
+                                           id="configCotizacionGanancia"
+                                           name="porcentaje_ganancia"
+                                           class="form-control"
+                                           value="{{ cotizacion.porcentaje_ganancia }}"
+                                           min="0"
+                                           max="999.99"
+                                           step="0.01"
+                                           required>
+
+                                    <span class="input-group-text">%</span>
+                                </div>
+                            </div>
+
+
+                            <div class="cotizacion-config-field">
+                                <label for="configCotizacionIVA"
+                                       class="form-label">
+                                    IVA
+                                </label>
+
+                                <div class="input-group">
+                                    <input type="number"
+                                           id="configCotizacionIVA"
+                                           name="iva_porcentaje"
+                                           class="form-control"
+                                           value="{{ cotizacion.iva_porcentaje }}"
+                                           min="0"
+                                           max="999.99"
+                                           step="0.01"
+                                           required>
+
+                                    <span class="input-group-text">%</span>
+                                </div>
+                            </div>
+
+
+                            <div class="cotizacion-config-field">
+                                <label for="configCotizacionVigencia"
+                                       class="form-label">
+                                    Vigencia
+                                </label>
+
+                                <div class="input-group">
+                                    <input type="number"
+                                           id="configCotizacionVigencia"
+                                           name="vigencia_dias_habiles"
+                                           class="form-control"
+                                           value="{{ cotizacion.vigencia_dias_habiles }}"
+                                           min="1"
+                                           step="1"
+                                           required>
+
+                                    <span class="input-group-text">
+                                        días
+                                    </span>
+                                </div>
+                            </div>
+
+                        </div>
+
+
+                        <label class="cotizacion-config-ganancia-check">
+
+                            <input type="checkbox"
+                                   class="form-check-input"
+                                   id="configAplicarGananciaPartidas"
+                                   name="aplicar_ganancia_partidas"
+                                   value="1">
+
+                            <span>
+                                <strong>
+                                    Aplicar la ganancia a las partidas actuales
+                                </strong>
+
+                                <small>
+                                    Recalculará precio unitario e importe de todas
+                                    las partidas existentes.
+                                </small>
+                            </span>
+
+                        </label>
+
+                    </section>
+
+
+                    <!-- ==================================================
+                         CONDICIONES COMERCIALES
+                    =================================================== -->
+
+                    <section class="cotizacion-config-section">
+
+                        <div class="cotizacion-config-section-title
+                                    cotizacion-config-section-title-actions">
+
+                            <div class="cotizacion-config-title-main">
+                                <i class="bi bi-card-text"></i>
+
+                                <div>
+                                    <strong>Condiciones comerciales</strong>
+                                    <span>
+                                        Texto que aparecerá en la cotización.
+                                    </span>
+                                </div>
+                            </div>
+
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="btnRestaurarCondicionesCotizacion">
+                                <i class="bi bi-arrow-counterclockwise"></i>
+                                Restaurar predeterminadas
+                            </button>
+
+                        </div>
+
+
+                        <textarea id="configCotizacionCondiciones"
+                                  name="condiciones_comerciales"
+                                  class="form-control cotizacion-config-condiciones"
+                                  rows="7">{{ cotizacion.condiciones_comerciales }}</textarea>
+
+
+                        <!-- Plantilla utilizada por JavaScript -->
+                        <textarea id="cotizacionCondicionesPredeterminadas"
+                                  class="d-none"
+                                  aria-hidden="true">{{ condiciones_comerciales_plantilla }}</textarea>
+
+                    </section>
+
+
+                    <div class="cotizacion-config-warning">
+                        <i class="bi bi-info-circle"></i>
+
+                        <span>
+                            Al modificar la configuración, una cotización
+                            previamente validada deberá validarse nuevamente.
+                        </span>
+                    </div>
+
+                </div>
+
+
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+
+                    <button type="submit"
+                            class="btn btn-primary"
+                            id="btnGuardarConfiguracionCotizacion">
+
+                        <span class="js-config-save-normal">
+                            <i class="bi bi-floppy"></i>
+                            Guardar cambios
+                        </span>
+
+                        <span class="js-config-save-loading d-none">
+                            <span class="spinner-border spinner-border-sm"></span>
+                            Guardando...
+                        </span>
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
+{% endif %}
+
+
+{% if puede_editar_cotizacion %}
+<div class="modal fade"
+     id="modalValidacionCotizacion"
+     tabindex="-1"
+     aria-labelledby="modalValidacionCotizacionLabel"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content cotizador-validacion-modal">
+
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title cotizador-validacion-modal-title"
+                        id="modalValidacionCotizacionLabel">
+                        <i class="bi bi-clipboard-check"></i>
+                        Validación de cotización
+                    </h5>
+
+                    <small class="text-muted">
+                        Revisión previa al envío para autorización de Dirección.
+                    </small>
+                </div>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Cerrar">
+                </button>
+            </div>
+
+            <div class="modal-body">
+
+                <div id="cotizacionValidacionLoading"
+                     class="cotizador-validacion-loading d-none">
+                    <div class="spinner-border spinner-border-sm"
+                         role="status">
+                    </div>
+                    Revisando la cotización...
+                </div>
+
+                <div id="cotizacionValidacionError"
+                     class="cotizador-validacion-error d-none">
+                </div>
+
+                <div id="cotizacionValidacionContenido"
+                     class="d-none">
+
+                    <div id="cotizacionValidacionResumen"
+                         class="cotizador-validacion-resumen">
+                    </div>
+
+                    <div id="cotizacionValidacionEstado">
+                    </div>
+
+                    <div id="cotizacionValidacionErrores">
+                    </div>
+
+                    <div id="cotizacionValidacionAdvertencias">
+                    </div>
+
+                    <div id="cotizacionValidacionDuplicados">
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        data-bs-dismiss="modal">
+                    Cerrar
+                </button>
+
+                <button type="button"
+                        class="btn btn-primary"
+                        id="btnValidarCotizacionNuevamente">
+                    <i class="bi bi-arrow-clockwise"></i>
+                    Validar nuevamente
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endif %}
+
 {% if puede_editar_cotizacion %}
 <div class="modal fade"
      id="modalClaveSAT"
@@ -692,11 +1434,13 @@
             <div class="modal-header">
                 <div>
                     <h5 class="modal-title" id="modalClaveSATLabel">
-                        <i class="bi bi-stars"></i>
-                        Buscar clave SAT con IA
+                        <i class="bi bi-search"></i>
+                        Buscar clave SAT
                     </h5>
+
                     <small class="text-muted">
-                        La IA buscará posibles claves c_ClaveProdServ en internet. El cotizador debe validar la clave antes de facturar.
+                        Busca claves c_ClaveProdServ dentro del catálogo SAT cargado en SiPREs.
+                        Verifica que la descripción corresponda al producto antes de usarla.
                     </small>
                 </div>
 
@@ -709,6 +1453,38 @@
                         Texto de búsqueda
                     </label>
 
+                    <div class="alert alert-warning py-2 px-3 mb-3" role="alert">
+                        <div class="d-flex align-items-start gap-2">
+                            <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+
+                            <div>
+                                <strong>
+                                    Describe el producto o servicio de forma específica.
+                                </strong>
+
+                                <div class="small mt-1">
+                                    Las búsquedas demasiado generales, como
+                                    <strong>“equipo”</strong>,
+                                    <strong>“material”</strong>,
+                                    <strong>“servicio”</strong> o
+                                    <strong>“accesorio”</strong>,
+                                    pueden generar resultados poco precisos.
+                                    La búsqueda semántica local intentará interpretar
+                                    el concepto, pero debes verificar que la clave SAT
+                                    seleccionada corresponda a lo cotizado.
+                                </div>
+
+                                <div class="small mt-2">
+                                    <strong>Ejemplo recomendado:</strong>
+                                    Cámara IP domo 4MP
+                                    &nbsp;·&nbsp;
+                                    <strong>Evita:</strong>
+                                    Equipo
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="input-group">
                         <span class="input-group-text">
                             <i class="bi bi-search"></i>
@@ -719,9 +1495,11 @@
                             class="form-control"
                             placeholder="Ej. configuración de cámara IP, instalación de CCTV, cable UTP...">
 
-                        <button type="button" class="btn btn-primary" id="btnBuscarClaveSATIA">
-                            <i class="bi bi-stars"></i>
-                            Buscar con IA
+                        <button type="button"
+                                class="btn btn-primary"
+                                id="btnBuscarClaveSAT">
+                            <i class="bi bi-search"></i>
+                            Buscar
                         </button>
                     </div>
 
@@ -793,11 +1571,6 @@
                             {{ manual_form.unidad }}
                         </div>
 
-                        <div class="col-12 col-lg-3">
-                            <label class="form-label">Precio unitario</label>
-                            {{ manual_form.precio_unitario }}
-                        </div>
-
                         <div class="col-12">
                             <label class="form-label">Descripción</label>
                             {{ manual_form.descripcion }}
@@ -831,6 +1604,25 @@
                                 </label>
                             </div>
                         </div>
+                        <div class="col-12">
+                            <div class="form-check">
+
+                                {{ manual_form.guardar_en_catalogo }}
+
+                                <label class="form-check-label"
+                                    for="{{ manual_form.guardar_en_catalogo.id_for_label }}">
+
+                                    <strong>Guardar en catálogo</strong>
+
+                                </label>
+
+                                <div class="form-text ms-4">
+                                    Úsalo si este producto, material o servicio
+                                    probablemente se utilizará en futuras cotizaciones.
+                                </div>
+
+                            </div>
+                        </div>
                     </div>
 
                 </div>
@@ -852,34 +1644,355 @@
 </div>
 {% for detalle in detalles %}
 {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
-<div class="modal fade" id="modalProductoPartida{{ detalle.pk }}" tabindex="-1" aria-hidden="true">
+
+<div class="modal fade"
+     id="modalProductoPartida{{ detalle.pk }}"
+     tabindex="-1"
+     aria-hidden="true">
+
     <div class="modal-dialog modal-xl modal-dialog-centered">
+
         <div class="modal-content cotizador-image-modal">
 
             <div class="modal-header">
+
                 <div>
                     <h5 class="modal-title">
                         {{ detalle.producto_cotizable.nombre }}
                     </h5>
+
                     <div class="text-muted small">
-                        {{ detalle.producto_cotizable.get_tipo_display }} · {{ detalle.unidad }}
+                        {{ detalle.producto_cotizable.get_tipo_display }}
+                        ·
+                        {{ detalle.unidad }}
                     </div>
                 </div>
 
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Cerrar">
+                </button>
+
             </div>
+
 
             <div class="modal-body">
-                <img src="{{ detalle.producto_cotizable.imagen.url }}" alt="{{ detalle.producto_cotizable.nombre }}"
-                    class="cotizador-image-modal-img">
+
+                <img src="{{ detalle.producto_cotizable.imagen.url }}"
+                     alt="{{ detalle.producto_cotizable.nombre }}"
+                     class="cotizador-image-modal-img">
+
             </div>
 
+
+            {% if puede_editar_cotizacion and not detalle.es_servicio %}
+
+            <div class="modal-footer cotizador-image-admin-footer">
+
+                <button type="button"
+                        class="btn btn-outline-danger js-product-image-delete"
+                        data-product-name="{{ detalle.producto_cotizable.nombre|escape }}"
+                        data-delete-url="{% url 'ventas:cotizacion_producto_imagen_eliminar_ajax' detalle.pk %}">
+
+                    <i class="bi bi-trash"></i>
+                    Eliminar imagen
+
+                </button>
+
+
+                <div class="d-flex gap-2">
+
+                    <button type="button"
+                            class="btn btn-outline-primary js-product-image-editor-open"
+                            data-product-name="{{ detalle.producto_cotizable.nombre|escape }}"
+                            data-save-url="{% url 'ventas:cotizacion_producto_imagen_guardar_ajax' detalle.pk %}"
+                            data-delete-url="{% url 'ventas:cotizacion_producto_imagen_eliminar_ajax' detalle.pk %}"
+                            data-current-image="{{ detalle.producto_cotizable.imagen.url }}">
+
+                        <i class="bi bi-crop"></i>
+                        Editar / reemplazar
+
+                    </button>
+
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+
+                        Cerrar
+
+                    </button>
+
+                </div>
+
+            </div>
+
+            {% endif %}
+
         </div>
+
     </div>
+
 </div>
+
 {% endif %}
 {% endfor %}
 
+
+{% for detalle in detalles %}
+
+{% if detalle.imagen_manual and not detalle.es_servicio %}
+
+<div class="modal fade"
+     id="modalConceptoManualImagen{{ detalle.pk }}"
+     tabindex="-1"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+
+        <div class="modal-content cotizador-image-modal">
+
+            <div class="modal-header">
+
+                <div>
+                    <h5 class="modal-title">
+                        {{ detalle.nombre_concepto|default:detalle.descripcion }}
+                    </h5>
+
+                    <div class="text-muted small">
+                        Concepto manual · {{ detalle.unidad }}
+                    </div>
+                </div>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Cerrar">
+                </button>
+
+            </div>
+
+
+            <div class="modal-body">
+
+                <img src="{{ detalle.imagen_manual.url }}"
+                     alt="{{ detalle.nombre_concepto|default:detalle.descripcion }}"
+                     class="cotizador-image-modal-img">
+
+            </div>
+
+
+            {% if puede_editar_cotizacion %}
+
+            <div class="modal-footer cotizador-image-admin-footer">
+
+                <button type="button"
+                        class="btn btn-outline-danger js-product-image-delete"
+                        data-product-name="{{ detalle.nombre_concepto|default:detalle.descripcion|striptags|escape }}"
+                        data-delete-url="{% url 'ventas:cotizacion_producto_imagen_eliminar_ajax' detalle.pk %}">
+
+                    <i class="bi bi-trash"></i>
+                    Eliminar imagen
+
+                </button>
+
+
+                <div class="d-flex gap-2">
+
+                    <button type="button"
+                            class="btn btn-outline-primary js-product-image-editor-open"
+                            data-product-name="{{ detalle.nombre_concepto|default:detalle.descripcion|striptags|escape }}"
+                            data-save-url="{% url 'ventas:cotizacion_producto_imagen_guardar_ajax' detalle.pk %}"
+                            data-delete-url="{% url 'ventas:cotizacion_producto_imagen_eliminar_ajax' detalle.pk %}"
+                            data-current-image="{{ detalle.imagen_manual.url }}">
+
+                        <i class="bi bi-crop"></i>
+                        Editar / reemplazar
+
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Cerrar
+                    </button>
+
+                </div>
+
+            </div>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endif %}
+
+{% endfor %}
+
+
+{% if puede_editar_cotizacion %}
+
+<div class="modal fade"
+     id="modalProductoImagenEditor"
+     tabindex="-1"
+     aria-labelledby="modalProductoImagenEditorLabel"
+     aria-hidden="true">
+
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+
+        <div class="modal-content product-image-editor-modal">
+
+            <div class="modal-header">
+
+                <div>
+
+                    <h5 class="modal-title"
+                        id="modalProductoImagenEditorLabel">
+
+                        <i class="bi bi-image"></i>
+                        Imagen del producto
+
+                    </h5>
+
+                    <div class="small text-muted"
+                         id="productoImagenEditorNombre">
+                    </div>
+
+                </div>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Cerrar">
+                </button>
+
+            </div>
+
+
+            <div class="modal-body">
+
+                <input type="file"
+                       id="productoImagenInput"
+                       accept="image/*"
+                       hidden>
+
+
+                <div id="productoImagenDropzone"
+                     class="product-image-dropzone">
+
+                    <div class="product-image-dropzone-content">
+
+                        <div class="product-image-dropzone-icon">
+                            <i class="bi bi-cloud-arrow-up"></i>
+                        </div>
+
+                        <h6>
+                            Arrastra una imagen aquí
+                        </h6>
+
+                        <p>
+                            También puedes seleccionarla desde tu equipo.
+                            La imagen se convertirá automáticamente a PNG.
+                        </p>
+
+                        <button type="button"
+                                class="btn btn-primary"
+                                id="btnProductoImagenSeleccionar">
+
+                            <i class="bi bi-folder2-open"></i>
+                            Seleccionar imagen
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+                <div id="productoImagenEditorStage"
+                     class="product-image-editor-stage">
+
+                    <div class="product-image-crop-shell">
+
+                        <canvas id="productoImagenCanvas"
+                                width="1000"
+                                height="1000">
+                        </canvas>
+
+                        <div class="product-image-crop-guide"></div>
+
+                    </div>
+
+
+                    <div class="product-image-editor-help">
+                        Arrastra la imagen para acomodarla dentro del recorte.
+                    </div>
+
+
+                    <div class="product-image-controls">
+
+                        <div class="product-image-zoom-row">
+
+                            <i class="bi bi-zoom-out"></i>
+
+                            <input type="range"
+                                   id="productoImagenZoom"
+                                   min="1"
+                                   max="3"
+                                   step="0.01"
+                                   value="1">
+
+                            <i class="bi bi-zoom-in"></i>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="product-image-editor-actions">
+
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                id="btnProductoImagenCambiar">
+
+                            <i class="bi bi-arrow-repeat"></i>
+                            Elegir otra imagen
+
+                        </button>
+
+
+                        <button type="button"
+                                class="btn btn-primary"
+                                id="btnProductoImagenGuardar">
+
+                            <i class="bi bi-check2-circle"></i>
+                            Guardar imagen
+
+                        </button>
+
+                    </div>
+
+
+                    <div id="productoImagenEditorStatus"
+                         class="product-image-editor-status">
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endif %}
 
 {% for producto in productos %}
 {% if producto.imagen %}
@@ -1121,7 +2234,15 @@ document.addEventListener("DOMContentLoaded", function () {
 <script>
     window.SIPRES_COTIZADOR_CSRF = "{{ csrf_token }}";
 </script>
-<script src="{% static 'js/modules/ventas/cotizador.js' %}?v=reordenar-ghost-2"></script>
-<script src="{% static 'js/modules/ventas/cotizaciones/sat_buscador.js' %}?v=3"></script>
+<script src="{% static 'js/modules/ventas/cotizador.js' %}?v=reordenar-scroll-1"></script>
 
+<script src="{% static 'js/modules/ventas/cotizaciones/duplicar_partida.js' %}?v=1"></script>
+
+<script src="{% static 'js/modules/ventas/cotizaciones/producto_imagen.js' %}?v=1"></script>
+
+<script src="{% static 'js/modules/ventas/cotizaciones/sat_buscador.js' %}?v=local-sat-1"></script>
+
+<script src="{% static 'js/modules/ventas/cotizacion_validacion.js' %}?v=5"></script>
+
+<script src="{% static 'js/modules/ventas/cotizacion_configuracion.js' %}?v=2"></script>
 {% endblock %}

@@ -10,7 +10,15 @@
     <style>
         @page {
             size: letter;
-            margin: 1.15cm 1.25cm 1.25cm 1.25cm;
+
+            /*
+            * Superior:
+            * espacio reservado para los logos repetidos.
+            *
+            * Inferior:
+            * espacio reservado para los dos footers.
+            */
+            margin: 2.05cm 1.25cm 2.15cm 1.25cm;
         }
 
         body {
@@ -20,10 +28,29 @@
             margin: 0;
         }
 
+        /* =========================================================
+   HEADER REPETIDO EN TODAS LAS PÁGINAS
+========================================================= */
+
         .top-header {
+            position: fixed;
+
+            /*
+     * Lo colocamos dentro del margen superior reservado
+     * por @page y fuera del área donde fluye el contenido.
+     */
+            top: -1.55cm;
+            left: 0;
+            right: 0;
+
             display: table;
             width: 100%;
-            margin-bottom: 28px;
+            height: 1.15cm;
+
+            margin: 0;
+            padding: 0;
+
+            z-index: 20;
         }
 
         .top-left,
@@ -42,13 +69,15 @@
         }
 
         .logo-gds {
-            width: 125px;
-            height: auto;
+            width: auto;
+            max-width: 125px;
+            max-height: 1.15cm;
         }
 
         .logo-right {
-            width: 92px;
-            height: auto;
+            width: auto;
+            max-width: 92px;
+            max-height: 1.05cm;
         }
 
         .info-header {
@@ -200,10 +229,15 @@
 
         .resumen-final {
             display: table;
+
             width: 100%;
-            margin-top: 22px;
+
+            margin-top: 14px;
             padding-top: 10px;
+
             border-top: 2px solid #111111;
+
+            break-inside: avoid;
             page-break-inside: avoid;
         }
 
@@ -282,38 +316,72 @@
             page-break-after: auto;
         }
 
+        /* =========================================================
+   FOOTER REPETIDO
+========================================================= */
+
         .servicios-footer {
             position: fixed;
+
             left: 0;
             right: 0;
-            bottom: 0.55cm;
+
+            /*
+     * Valores negativos porque el footer vive dentro
+     * del margen inferior reservado por @page.
+     */
+            bottom: -1.18cm;
 
             border-top: 1px solid #9ca3af;
             border-bottom: 1px solid #9ca3af;
-            padding: 6px 0;
+
+            padding: 5px 0;
+
             text-align: center;
-            font-size: 7.4px;
+
+            font-size: 7.2px;
             color: #1f2937;
-            line-height: 1.45;
+            line-height: 1.35;
+
+            z-index: 20;
         }
 
         .footer {
             position: fixed;
+
             left: 0;
             right: 0;
-            bottom: 0.08cm;
 
-            font-size: 6.4px;
+            bottom: -1.72cm;
+
+            font-size: 6.2px;
             color: #111827;
+
             text-align: center;
-            line-height: 1.25;
+            line-height: 1.2;
+
+            z-index: 20;
         }
 
+        /* =========================================================
+   PAGINACIÓN DE PARTIDAS
+========================================================= */
+
         table.partidas {
+            width: 100%;
+            max-width: 100%;
+
+            border-collapse: collapse;
+            table-layout: fixed;
+
             page-break-inside: auto;
         }
 
         table.partidas thead {
+            /*
+     * Repite los títulos de columnas cuando la tabla
+     * continúa en otra página.
+     */
             display: table-header-group;
         }
 
@@ -321,9 +389,15 @@
             display: table-row-group;
         }
 
-        table.partidas tr {
+        table.partidas tbody tr {
+            break-inside: avoid;
             page-break-inside: avoid;
             page-break-after: auto;
+        }
+
+        table.partidas tbody td {
+            break-inside: avoid;
+            page-break-inside: avoid;
         }
 
         /* =========================
@@ -461,12 +535,19 @@
                         {{ detalle.descripcion }}
                     </div>
 
-                    {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
-                    <div class="producto-img-wrap">
-                        <img src="{{ detalle.producto_cotizable.imagen.url }}" class="producto-img"
-                            alt="{{ detalle.nombre_concepto|default:detalle.descripcion }}">
-                    </div>
-                    {% endif %}
+                    {% with imagen=detalle.imagen_cotizacion %}
+
+                        {% if imagen %}
+                        <div class="producto-img-wrap">
+
+                            <img src="{{ imagen.url }}"
+                                class="producto-img"
+                                alt="{{ detalle.nombre_concepto|default:detalle.descripcion }}">
+
+                        </div>
+                        {% endif %}
+
+                    {% endwith %}
                 </td>
 
                 <td class="col-unidad">{{ detalle.unidad }}</td>

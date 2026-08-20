@@ -1,0 +1,766 @@
+document.addEventListener("DOMContentLoaded", function () {
+    const modalEl = document.getElementById("modalProductoImagenEditor");
+
+    if (!modalEl) {
+        return;
+    }
+
+    const modalEditor = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+    const nombreProducto = document.getElementById(
+        "productoImagenEditorNombre"
+    );
+
+    const input = document.getElementById(
+        "productoImagenInput"
+    );
+
+    const dropzone = document.getElementById(
+        "productoImagenDropzone"
+    );
+
+    const stage = document.getElementById(
+        "productoImagenEditorStage"
+    );
+
+    const canvas = document.getElementById(
+        "productoImagenCanvas"
+    );
+
+    const ctx = canvas.getContext("2d");
+
+    const zoomInput = document.getElementById(
+        "productoImagenZoom"
+    );
+
+    const btnSeleccionar = document.getElementById(
+        "btnProductoImagenSeleccionar"
+    );
+
+    const btnCambiar = document.getElementById(
+        "btnProductoImagenCambiar"
+    );
+
+    const btnGuardar = document.getElementById(
+        "btnProductoImagenGuardar"
+    );
+
+    const status = document.getElementById(
+        "productoImagenEditorStatus"
+    );
+
+
+    let saveUrl = "";
+    let deleteUrl = "";
+
+    let image = null;
+
+    let baseScale = 1;
+    let zoom = 1;
+
+    let offsetX = 0;
+    let offsetY = 0;
+
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let offsetStartX = 0;
+    let offsetStartY = 0;
+
+
+    function getCookie(name) {
+        let cookieValue = null;
+
+        if (document.cookie && document.cookie !== "") {
+            const cookies = document.cookie.split(";");
+
+            for (let cookie of cookies) {
+                cookie = cookie.trim();
+
+                if (cookie.startsWith(name + "=")) {
+                    cookieValue = decodeURIComponent(
+                        cookie.substring(name.length + 1)
+                    );
+
+                    break;
+                }
+            }
+        }
+
+        return cookieValue;
+    }
+
+
+    function setStatus(message, type = "") {
+        status.textContent = message || "";
+
+        status.classList.remove(
+            "text-danger",
+            "text-success",
+            "text-muted"
+        );
+
+        if (type === "error") {
+            status.classList.add("text-danger");
+        } else if (type === "success") {
+            status.classList.add("text-success");
+        } else {
+            status.classList.add("text-muted");
+        }
+    }
+
+
+    function resetEditor() {
+        input.value = "";
+
+        image = null;
+
+        baseScale = 1;
+        zoom = 1;
+
+        offsetX = 0;
+        offsetY = 0;
+
+        zoomInput.value = "1";
+
+        ctx.clearRect(
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+        dropzone.style.display = "";
+        stage.classList.remove("is-active");
+
+        setStatus("");
+    }
+
+
+    function constrainOffsets() {
+        if (!image) {
+            return;
+        }
+
+        const scale = baseScale * zoom;
+
+        const width = image.naturalWidth * scale;
+        const height = image.naturalHeight * scale;
+
+        const minX = canvas.width - width;
+        const minY = canvas.height - height;
+
+        offsetX = Math.min(
+            0,
+            Math.max(minX, offsetX)
+        );
+
+        offsetY = Math.min(
+            0,
+            Math.max(minY, offsetY)
+        );
+    }
+
+
+    function draw() {
+        if (!image) {
+            return;
+        }
+
+        constrainOffsets();
+
+        ctx.clearRect(
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+        const scale = baseScale * zoom;
+
+        const width = image.naturalWidth * scale;
+        const height = image.naturalHeight * scale;
+
+        ctx.drawImage(
+            image,
+            offsetX,
+            offsetY,
+            width,
+            height
+        );
+    }
+
+
+    function initializeImage(img) {
+        image = img;
+
+        baseScale = Math.max(
+            canvas.width / image.naturalWidth,
+            canvas.height / image.naturalHeight
+        );
+
+        zoom = 1;
+        zoomInput.value = "1";
+
+        const width = image.naturalWidth * baseScale;
+        const height = image.naturalHeight * baseScale;
+
+        offsetX = (canvas.width - width) / 2;
+        offsetY = (canvas.height - height) / 2;
+
+        dropzone.style.display = "none";
+        stage.classList.add("is-active");
+
+        draw();
+    }
+
+
+    function loadFile(file) {
+        if (!file) {
+            return;
+        }
+
+        if (!file.type.startsWith("image/")) {
+            setStatus(
+                "Selecciona un archivo de imagen válido.",
+                "error"
+            );
+
+            return;
+        }
+
+        if (file.size > 12 * 1024 * 1024) {
+            setStatus(
+                "La imagen no puede superar los 12 MB.",
+                "error"
+            );
+
+            return;
+        }
+
+        const reader = new FileReader();
+
+        reader.onload = function (event) {
+            const img = new Image();
+
+            img.onload = function () {
+                initializeImage(img);
+            };
+
+            img.onerror = function () {
+                setStatus(
+                    "No se pudo leer la imagen seleccionada.",
+                    "error"
+                );
+            };
+
+            img.src = event.target.result;
+        };
+
+        reader.readAsDataURL(file);
+    }
+
+
+    function loadExistingImage(url) {
+        if (!url) {
+            return;
+        }
+
+        const img = new Image();
+
+        img.onload = function () {
+            initializeImage(img);
+        };
+
+        img.onerror = function () {
+            resetEditor();
+
+            setStatus(
+                "No se pudo cargar la imagen actual. " +
+                "Puedes seleccionar una nueva.",
+                "error"
+            );
+        };
+
+        img.src = url;
+    }
+
+
+    function openEditor(button) {
+        const productName = (
+            button.dataset.productName || "Producto"
+        );
+
+        saveUrl = button.dataset.saveUrl || "";
+        deleteUrl = button.dataset.deleteUrl || "";
+
+        const currentImage = (
+            button.dataset.currentImage || ""
+        );
+
+        nombreProducto.textContent = productName;
+
+        resetEditor();
+
+        const parentModal = button.closest(".modal");
+
+        const showEditor = function () {
+            modalEditor.show();
+
+            if (currentImage) {
+                loadExistingImage(currentImage);
+            }
+        };
+
+        if (
+            parentModal
+            && parentModal.id !== "modalProductoImagenEditor"
+        ) {
+            const parentInstance = bootstrap.Modal.getInstance(
+                parentModal
+            );
+
+            parentModal.addEventListener(
+                "hidden.bs.modal",
+                showEditor,
+                { once: true }
+            );
+
+            if (parentInstance) {
+                parentInstance.hide();
+            } else {
+                showEditor();
+            }
+
+            return;
+        }
+
+        showEditor();
+    }
+
+
+    document.addEventListener(
+        "click",
+        function (event) {
+            const button = event.target.closest(
+                ".js-product-image-editor-open"
+            );
+
+            if (!button) {
+                return;
+            }
+
+            event.preventDefault();
+
+            openEditor(button);
+        }
+    );
+
+
+    btnSeleccionar.addEventListener(
+        "click",
+        function (event) {
+            event.stopPropagation();
+
+            input.click();
+        }
+    );
+
+
+    btnCambiar.addEventListener(
+        "click",
+        function () {
+            input.click();
+        }
+    );
+
+
+    dropzone.addEventListener(
+        "click",
+        function (event) {
+            if (
+                event.target.closest(
+                    "#btnProductoImagenSeleccionar"
+                )
+            ) {
+                return;
+            }
+
+            input.click();
+        }
+    );
+
+
+    input.addEventListener(
+        "change",
+        function () {
+            const file = input.files[0];
+
+            if (file) {
+                loadFile(file);
+            }
+        }
+    );
+
+
+    ["dragenter", "dragover"].forEach(function (eventName) {
+        dropzone.addEventListener(
+            eventName,
+            function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+
+                dropzone.classList.add(
+                    "is-dragging"
+                );
+            }
+        );
+    });
+
+
+    ["dragleave", "drop"].forEach(function (eventName) {
+        dropzone.addEventListener(
+            eventName,
+            function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+
+                dropzone.classList.remove(
+                    "is-dragging"
+                );
+            }
+        );
+    });
+
+
+    dropzone.addEventListener(
+        "drop",
+        function (event) {
+            const file = (
+                event.dataTransfer.files[0]
+            );
+
+            if (file) {
+                loadFile(file);
+            }
+        }
+    );
+
+
+    zoomInput.addEventListener(
+        "input",
+        function () {
+            if (!image) {
+                return;
+            }
+
+            const oldScale = baseScale * zoom;
+
+            const imageCenterX =
+                (canvas.width / 2 - offsetX) / oldScale;
+
+            const imageCenterY =
+                (canvas.height / 2 - offsetY) / oldScale;
+
+            zoom = Number(
+                zoomInput.value
+            );
+
+            const newScale = baseScale * zoom;
+
+            offsetX =
+                canvas.width / 2
+                - imageCenterX * newScale;
+
+            offsetY =
+                canvas.height / 2
+                - imageCenterY * newScale;
+
+            draw();
+        }
+    );
+
+
+    canvas.addEventListener(
+        "pointerdown",
+        function (event) {
+            if (!image) {
+                return;
+            }
+
+            dragging = true;
+
+            canvas.classList.add(
+                "is-dragging"
+            );
+
+            canvas.setPointerCapture(
+                event.pointerId
+            );
+
+            dragStartX = event.clientX;
+            dragStartY = event.clientY;
+
+            offsetStartX = offsetX;
+            offsetStartY = offsetY;
+        }
+    );
+
+
+    canvas.addEventListener(
+        "pointermove",
+        function (event) {
+            if (!dragging || !image) {
+                return;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+
+            const scaleX =
+                canvas.width / rect.width;
+
+            const scaleY =
+                canvas.height / rect.height;
+
+            offsetX =
+                offsetStartX
+                + (event.clientX - dragStartX)
+                * scaleX;
+
+            offsetY =
+                offsetStartY
+                + (event.clientY - dragStartY)
+                * scaleY;
+
+            draw();
+        }
+    );
+
+
+    function stopDragging() {
+        dragging = false;
+
+        canvas.classList.remove(
+            "is-dragging"
+        );
+    }
+
+
+    canvas.addEventListener(
+        "pointerup",
+        stopDragging
+    );
+
+    canvas.addEventListener(
+        "pointercancel",
+        stopDragging
+    );
+
+
+    btnGuardar.addEventListener(
+        "click",
+        async function () {
+            if (!image) {
+                setStatus(
+                    "Selecciona una imagen antes de guardar.",
+                    "error"
+                );
+
+                return;
+            }
+
+            if (!saveUrl) {
+                setStatus(
+                    "No se encontró la ruta para guardar la imagen.",
+                    "error"
+                );
+
+                return;
+            }
+
+            btnGuardar.disabled = true;
+
+            btnGuardar.innerHTML =
+                '<span class="spinner-border spinner-border-sm"></span> Guardando...';
+
+            setStatus(
+                "Procesando imagen..."
+            );
+
+            canvas.toBlob(
+                async function (blob) {
+                    if (!blob) {
+                        setStatus(
+                            "No se pudo procesar la imagen.",
+                            "error"
+                        );
+
+                        btnGuardar.disabled = false;
+
+                        btnGuardar.innerHTML =
+                            '<i class="bi bi-check2-circle"></i> Guardar imagen';
+
+                        return;
+                    }
+
+                    const formData = new FormData();
+
+                    formData.append(
+                        "imagen",
+                        blob,
+                        "producto.png"
+                    );
+
+                    try {
+                        const response = await fetch(
+                            saveUrl,
+                            {
+                                method: "POST",
+
+                                headers: {
+                                    "X-CSRFToken": getCookie(
+                                        "csrftoken"
+                                    ),
+                                    "X-Requested-With":
+                                        "XMLHttpRequest",
+                                },
+
+                                body: formData,
+                            }
+                        );
+
+                        const data = await response.json();
+
+                        if (!response.ok || !data.ok) {
+                            throw new Error(
+                                data.error
+                                || "No se pudo guardar la imagen."
+                            );
+                        }
+
+                        setStatus(
+                            "Imagen guardada correctamente.",
+                            "success"
+                        );
+
+                        setTimeout(
+                            function () {
+                                window.location.reload();
+                            },
+                            350
+                        );
+
+                    } catch (error) {
+                        console.error(error);
+
+                        setStatus(
+                            error.message
+                            || "No se pudo guardar la imagen.",
+                            "error"
+                        );
+
+                        btnGuardar.disabled = false;
+
+                        btnGuardar.innerHTML =
+                            '<i class="bi bi-check2-circle"></i> Guardar imagen';
+                    }
+
+                },
+                "image/png",
+                1
+            );
+        }
+    );
+
+
+    document.addEventListener(
+        "click",
+        async function (event) {
+            const button = event.target.closest(
+                ".js-product-image-delete"
+            );
+
+            if (!button) {
+                return;
+            }
+
+            event.preventDefault();
+
+            const productName = (
+                button.dataset.productName
+                || "este producto"
+            );
+
+            const url = (
+                button.dataset.deleteUrl
+                || ""
+            );
+
+            if (!url) {
+                return;
+            }
+
+            const confirmed = window.confirm(
+                `¿Eliminar la imagen de "${productName}"?\n\n`
+                + "También dejará de mostrarse en futuras cotizaciones."
+            );
+
+            if (!confirmed) {
+                return;
+            }
+
+            button.disabled = true;
+
+            try {
+                const response = await fetch(
+                    url,
+                    {
+                        method: "POST",
+
+                        headers: {
+                            "X-CSRFToken": getCookie(
+                                "csrftoken"
+                            ),
+                            "X-Requested-With":
+                                "XMLHttpRequest",
+                        },
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || !data.ok) {
+                    throw new Error(
+                        data.error
+                        || "No se pudo eliminar la imagen."
+                    );
+                }
+
+                window.location.reload();
+
+            } catch (error) {
+                console.error(error);
+
+                alert(
+                    error.message
+                    || "No se pudo eliminar la imagen."
+                );
+
+                button.disabled = false;
+            }
+        }
+    );
+
+
+    modalEl.addEventListener(
+        "hidden.bs.modal",
+        function () {
+            resetEditor();
+
+            saveUrl = "";
+            deleteUrl = "";
+
+            nombreProducto.textContent = "";
+        }
+    );
+});

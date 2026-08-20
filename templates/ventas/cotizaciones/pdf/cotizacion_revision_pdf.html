@@ -10,7 +10,12 @@
     <style>
         @page {
             size: letter;
-            margin: 1.05cm 0.75cm 1.25cm 0.75cm;
+
+            /*
+     * Superior: espacio reservado para los logos.
+     * Inferior: espacio reservado para los dos footers.
+     */
+            margin: 1.90cm 0.75cm 2.10cm 0.75cm;
         }
 
         * {
@@ -20,14 +25,30 @@
         body {
             font-family: Arial, Helvetica, sans-serif;
             color: #000000;
-            font-size: 7.2px;
+            font-size: 8px;
             margin: 0;
         }
 
+        /* =========================================================
+   HEADER REPETIDO EN TODAS LAS PÁGINAS
+========================================================= */
+
         .top-header {
+            position: fixed;
+
+            top: -1.45cm;
+            left: 0;
+            right: 0;
+
             display: table;
+
             width: 100%;
-            margin-bottom: 20px;
+            height: 1.05cm;
+
+            margin: 0;
+            padding: 0;
+
+            z-index: 20;
         }
 
         .top-left,
@@ -46,13 +67,15 @@
         }
 
         .logo-gds {
-            width: 118px;
-            height: auto;
+            width: auto;
+            max-width: 118px;
+            max-height: 1.05cm;
         }
 
         .logo-right {
-            width: 82px;
-            height: auto;
+            width: auto;
+            max-width: 82px;
+            max-height: 0.95cm;
         }
 
         .info-header {
@@ -138,15 +161,21 @@
             display: table-row-group;
         }
 
-        table.partidas tr {
+        table.partidas tbody tr {
+            break-inside: avoid;
             page-break-inside: avoid;
             page-break-after: auto;
+        }
+
+        table.partidas tbody td {
+            break-inside: avoid;
+            page-break-inside: avoid;
         }
 
         table.partidas thead th {
             background: #b7cde8;
             color: #000000;
-            font-size: 5.8px;
+            font-size: 7px;
             text-transform: uppercase;
             padding: 5px 2px;
             text-align: center;
@@ -157,7 +186,7 @@
         table.partidas tbody td {
             padding: 4px 2px;
             vertical-align: top;
-            font-size: 5.9px;
+            font-size: 7px;
             border-bottom: 0;
             overflow-wrap: break-word;
             word-wrap: break-word;
@@ -248,10 +277,15 @@
 
         .resumen-final {
             display: table;
+
             width: 100%;
-            margin-top: 18px;
+
+            margin-top: 14px;
             padding-top: 8px;
+
             border-top: 2px solid #111111;
+
+            break-inside: avoid;
             page-break-inside: avoid;
         }
 
@@ -392,31 +426,50 @@
             background: #ffffff;
         }
 
+        /* =========================================================
+   FOOTER REPETIDO
+========================================================= */
+
         .servicios-footer {
             position: fixed;
+
             left: 0;
             right: 0;
-            bottom: 0.48cm;
+
+            /*
+     * Se coloca dentro del margen inferior reservado.
+     */
+            bottom: -1.13cm;
 
             border-top: 1px solid #9ca3af;
             border-bottom: 1px solid #9ca3af;
-            padding: 6px 0;
+
+            padding: 5px 0;
+
             text-align: center;
+
             font-size: 6.4px;
             color: #1f2937;
-            line-height: 1.45;
+            line-height: 1.35;
+
+            z-index: 20;
         }
 
         .footer {
             position: fixed;
+
             left: 0;
             right: 0;
-            bottom: 0.01cm;
+
+            bottom: -1.66cm;
 
             font-size: 5.7px;
             color: #111827;
+
             text-align: center;
-            line-height: 1.25;
+            line-height: 1.20;
+
+            z-index: 20;
         }
 
         /* =========================
@@ -568,12 +621,19 @@
                         {{ detalle.descripcion }}
                     </div>
 
-                    {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
-                    <div class="producto-img-wrap">
-                        <img src="{{ detalle.producto_cotizable.imagen.url }}" class="producto-img"
-                            alt="{{ detalle.nombre_concepto|default:detalle.descripcion }}">
-                    </div>
-                    {% endif %}
+                    {% with imagen=detalle.imagen_cotizacion %}
+
+                        {% if imagen %}
+                        <div class="producto-img-wrap">
+
+                            <img src="{{ imagen.url }}"
+                                class="producto-img"
+                                alt="{{ detalle.nombre_concepto|default:detalle.descripcion }}">
+
+                        </div>
+                        {% endif %}
+
+                    {% endwith %}
                 </td>
 
                 <td class="col-unidad">{{ detalle.unidad }}</td>

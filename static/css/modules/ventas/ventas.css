@@ -1818,3 +1818,14 @@
         width: fit-content;
     }
 }
+
+.cotizador-row-duplicated {
+    outline: 2px solid rgba(13, 110, 253, .45);
+    outline-offset: -2px;
+
+    background: rgba(13, 110, 253, .06);
+
+    transition:
+        background .35s ease,
+        outline-color .35s ease;
+}

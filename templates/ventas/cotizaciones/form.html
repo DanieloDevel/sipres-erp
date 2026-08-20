@@ -6,123 +6,300 @@
 {% block content %}
 
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_form.css' %}?v=2">
 
-<div class="rh-page ventas-page">
+<div class="rh-page ventas-page cotizacion-form-page">
 
-    <div class="rh-header">
+    <div class="rh-header cotizacion-form-header">
         <div>
             <span class="rh-eyebrow">
                 <i class="bi bi-receipt-cutoff"></i>
                 Ventas
             </span>
+
             <h1>{{ titulo }}</h1>
+
             <p>
-                Expediente {{ expediente.folio }} · {{ expediente.cliente.nombre_comercial }}
+                Expediente {{ expediente.folio }}
+                ·
+                {{ expediente.cliente.nombre_comercial }}
             </p>
         </div>
 
         <div class="rh-header-actions">
             {% if desde_site_survey and site_survey %}
                 <a href="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1"
-                class="btn btn-outline-secondary">
+                   class="btn btn-outline-secondary">
                     <i class="bi bi-arrow-left"></i>
                     Volver
                 </a>
             {% else %}
                 <a href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1"
-                class="btn btn-outline-secondary">
+                   class="btn btn-outline-secondary">
                     <i class="bi bi-arrow-left"></i>
                     Volver
                 </a>
             {% endif %}
         </div>
     </div>
+
+
     {% if desde_site_survey and site_survey %}
-        <div class="alert alert-info border-0 rounded-4 mb-3">
-            <strong>
-                <i class="bi bi-clipboard-data"></i>
-                Cotización desde Site Survey
-            </strong>
-            <br>
-            Se usará la información del levantamiento
-            <strong>{{ site_survey.folio_externo }}</strong>
-            para crear una cotización base en borrador.
+        <div class="cotizacion-site-survey-info">
+            <i class="bi bi-clipboard2-data"></i>
+
+            <div>
+                <strong>Cotización desde Site Survey</strong>
+
+                <span>
+                    Se utilizará la información del levantamiento
+                    <strong>{{ site_survey.folio_externo }}</strong>
+                    como base de la cotización.
+                </span>
+            </div>
         </div>
     {% endif %}
 
-    <div class="rh-card">
+
+    <div class="rh-card cotizacion-form-card">
+
         <form method="post" novalidate>
             {% csrf_token %}
 
-            <div class="row g-3">
-                <div class="col-12 col-lg-4">
-                    <label class="form-label">Tipo de formato</label>
+            <div class="cotizacion-form-grid">
+
+                <!-- Tipo de formato -->
+                <div class="cotizacion-form-field">
+                    <label class="form-label">
+                        Tipo de formato
+                    </label>
+
                     {{ form.tipo_formato }}
                     {{ form.tipo_formato.errors }}
                 </div>
 
-                <div class="col-12 col-lg-4">
-                    <label class="form-label">Condición de pago</label>
+
+                <!-- Condición de pago -->
+                <div class="cotizacion-form-field">
+                    <label class="form-label">
+                        Condición de pago
+                    </label>
+
                     {{ form.condicion_pago }}
                     {{ form.condicion_pago.errors }}
                 </div>
 
-                <div class="col-12 col-lg-4">
-                    <label class="form-label">Fecha</label>
-                    {{ form.fecha }}
+
+                <!-- Fecha -->
+                <div class="cotizacion-form-field cotizacion-form-fecha">
+                    <label class="form-label">
+                        Fecha
+                    </label>
+
+                    <div class="input-group">
+                        {{ form.fecha }}
+
+                        <button type="button"
+                                class="btn btn-outline-primary"
+                                id="btnCotizacionFechaHoy"
+                                title="Usar la fecha de hoy">
+                            <i class="bi bi-calendar-check"></i>
+                            Hoy
+                        </button>
+                    </div>
+
                     {{ form.fecha.errors }}
                 </div>
 
-                <div class="col-12">
-                    <label class="form-label">Asunto</label>
+
+                <!-- Asunto -->
+                <div class="cotizacion-form-field cotizacion-form-asunto">
+
+                    <div class="cotizacion-form-label-row">
+                        <label class="form-label">
+                            Asunto
+                        </label>
+
+                        {% if sugerencias_asunto %}
+                            <button type="button"
+                                    class="btn cotizacion-btn-sugerir-asunto"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalSugerirAsunto">
+                                <i class="bi bi-stars"></i>
+                                Sugerir asunto
+                            </button>
+                        {% endif %}
+                    </div>
+
                     {{ form.asunto }}
                     {{ form.asunto.errors }}
+
                 </div>
 
-                <div class="col-12 col-lg-4">
-                    <label class="form-label">Ganancia predeterminada (%)</label>
-                    {{ form.porcentaje_ganancia }}
+                <!-- Ganancia -->
+                <div class="cotizacion-form-field">
+                    <label class="form-label">
+                        Ganancia predeterminada
+                    </label>
+
+                    <div class="input-group">
+                        {{ form.porcentaje_ganancia }}
+
+                        <span class="input-group-text">
+                            %
+                        </span>
+                    </div>
+
                     {{ form.porcentaje_ganancia.errors }}
                 </div>
 
-                <div class="col-12 col-lg-4">
-                    <label class="form-label">Vigencia en días hábiles</label>
-                    {{ form.vigencia_dias_habiles }}
-                    {{ form.vigencia_dias_habiles.errors }}
-                </div>
 
-                <div class="col-12 col-lg-4">
-                    <label class="form-label">Tiempo de entrega</label>
+                <!-- Tiempo de entrega -->
+                <div class="cotizacion-form-field">
+                    <label class="form-label">
+                        Tiempo de entrega
+                    </label>
+
                     {{ form.tiempo_entrega }}
                     {{ form.tiempo_entrega.errors }}
                 </div>
 
-                <div class="col-12">
-                    <label class="form-label">Condiciones comerciales</label>
-                    {{ form.condiciones_comerciales }}
-                    {{ form.condiciones_comerciales.errors }}
-                </div>
 
-                <div class="col-12">
-                    <label class="form-label">Observaciones internas</label>
+                <!-- Observaciones -->
+                <div class="cotizacion-form-field cotizacion-form-observaciones">
+                    <label class="form-label">
+                        Observaciones internas
+                    </label>
+
                     {{ form.observaciones_internas }}
                     {{ form.observaciones_internas.errors }}
+
+                    <small class="cotizacion-form-help">
+                        Estas observaciones son internas y no se muestran al cliente.
+                    </small>
                 </div>
+
             </div>
 
-            <div class="rh-form-actions mt-4">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save"></i>
+
+            <div class="cotizacion-form-footer">
+
+                <a href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1"
+                   class="btn btn-outline-secondary">
+                    Cancelar
+                </a>
+
+                <button type="submit"
+                        class="btn btn-primary">
+                    <i class="bi bi-check2-square"></i>
                     Crear cotización
                 </button>
 
-                <a href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1" class="btn btn-outline-secondary">
-                    Cancelar
-                </a>
             </div>
+
         </form>
+
     </div>
 
+    {% if sugerencias_asunto %}
+    <div class="modal fade"
+        id="modalSugerirAsunto"
+        tabindex="-1"
+        aria-labelledby="modalSugerirAsuntoLabel"
+        aria-hidden="true">
+
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content cotizacion-asunto-modal">
+
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title"
+                            id="modalSugerirAsuntoLabel">
+                            <i class="bi bi-stars"></i>
+                            Sugerir asunto
+                        </h5>
+
+                        <small class="text-muted">
+                            Elige el título que mejor represente el proyecto.
+                        </small>
+                    </div>
+
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Cerrar">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="cotizacion-asunto-sugerencias">
+
+                        {% for sugerencia in sugerencias_asunto %}
+                            <label class="cotizacion-asunto-opcion"
+                                for="sugerenciaAsunto{{ forloop.counter }}">
+
+                                <input type="radio"
+                                    class="form-check-input js-sugerencia-asunto"
+                                    name="sugerencia_asunto"
+                                    id="sugerenciaAsunto{{ forloop.counter }}"
+                                    value="{{ sugerencia }}"
+                                    {% if forloop.first %}checked{% endif %}>
+
+                                <span class="cotizacion-asunto-opcion-icon">
+                                    <i class="bi bi-lightbulb"></i>
+                                </span>
+
+                                <span class="cotizacion-asunto-opcion-texto">
+                                    <strong>
+                                        Opción {{ forloop.counter }}
+                                    </strong>
+
+                                    <span>
+                                        {{ sugerencia }}
+                                    </span>
+                                </span>
+
+                            </label>
+                        {% endfor %}
+
+                    </div>
+
+                    <div class="cotizacion-asunto-aviso">
+                        <i class="bi bi-info-circle"></i>
+
+                        <span>
+                            La sugerencia solo reemplazará el campo Asunto.
+                            Después puedes editar el texto manualmente.
+                        </span>
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-primary"
+                            id="btnUsarSugerenciaAsunto">
+                        <i class="bi bi-check2"></i>
+                        Usar seleccionado
+                    </button>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
 </div>
+
+<script src="{% static 'js/modules/ventas/cotizacion_form.js' %}?v=2"></script>
 
 {% endblock %}
