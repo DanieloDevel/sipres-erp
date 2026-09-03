@@ -9,21 +9,27 @@
 
     <div class="rh-header almacen-productos-header">
         <div>
-            <span class="rh-section-label">Almacén</span>
 
-            <h1>Productos de almacén</h1>
+            <div class="almacen-modulo-label">
+                <i class="bi bi-box-seam-fill"></i>
+                Almacén
+            </div>
 
-            <p>
-                Catálogo real de materiales, equipos, herramientas y productos disponibles
-                para validación de requisiciones, entradas, salidas y reservas.
+            <h1 class="almacen-page-title">
+                Inventario
+            </h1>
+
+            <p class="almacen-page-description">
+                Consulta los productos registrados, su disponibilidad
+                y la información necesaria para identificar cada material.
             </p>
-        </div>
 
+        </div>
         <div class="almacen-productos-header-actions">
             <a href="{% url 'almacen:producto_create' %}?embed=1"
                class="btn btn-primary">
-                <i class="bi bi-plus-circle"></i>
-                Nuevo producto
+               <i class="bi bi-plus-circle"></i>
+                Agregar producto
             </a>
         </div>
     </div>
@@ -33,12 +39,12 @@
             <input type="hidden" name="embed" value="1">
 
             <div>
-                <label>Buscar producto</label>
+                <label>¿Que producto buscas?</label>
                 <input type="text"
                        name="q"
                        value="{{ q }}"
                        class="form-control"
-                       placeholder="Código, nombre, marca, modelo, categoría o descripción">
+                       placeholder="Código, nombre, marca o modelo">
             </div>
 
             <div class="almacen-productos-filter-actions">

@@ -12,3 +12,58 @@
     gap: 6px;
     flex-wrap: wrap;
 }
+
+/* ============================================================
+   IDENTIDAD VISUAL DEL MÓDULO ALMACÉN
+============================================================ */
+
+.almacen-modulo-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+
+    width: fit-content;
+
+    margin-bottom: 5px;
+    padding: 5px 9px;
+
+    background: #e0f2fe;
+
+    border: 1px solid #bae6fd;
+    border-radius: 8px;
+
+    color: #0369a1;
+
+    font-size: .72rem;
+    font-weight: 800;
+
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+.almacen-modulo-label i {
+    font-size: .85rem;
+}
+
+
+.almacen-page-title {
+    margin: 0;
+
+    color: #0f172a;
+
+    font-size: 1.85rem;
+    font-weight: 800;
+
+    letter-spacing: -0.035em;
+}
+
+
+.almacen-page-description {
+    max-width: 760px;
+
+    margin: 3px 0 0;
+
+    color: #64748b;
+
+    font-size: .88rem;
+}

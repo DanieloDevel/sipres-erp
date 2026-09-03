@@ -2,40 +2,690 @@
 {% load static %}
 
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
-<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/index.css' %}?v=1">
 
-<div class="rh-page almacen-page">
-    <div class="rh-header">
-        <div>
-            <span class="rh-section-label">Almacén</span>
-            <h1>Panel de almacén</h1>
-            <p>
-                Gestión de requisiciones de material, existencias, entradas, salidas,
-                devoluciones y validación de materiales solicitados por Ventas.
-            </p>
-        </div>
-    </div>
+<link rel="stylesheet"
+      href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 
-    <div class="row g-3">
-        <div class="col-md-4">
-            <div class="rh-card almacen-kpi-card">
-                <span>Requisiciones pendientes</span>
-                <strong>{{ total_pendientes }}</strong>
-                <p>Solicitudes enviadas por Ventas pendientes de validación.</p>
+<link rel="stylesheet"
+      href="{% static 'css/modules/almacen/pages/index.css' %}?v=3">
 
-                <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
-                   class="btn btn-primary btn-sm"
-                   data-open-tab="true"
-                   data-tab-id="almacen-requisiciones"
-                   data-tab-title="Requisiciones almacén"
-                   data-tab-icon="bi-box-seam"
-                   data-tab-url="{% url 'almacen:requisiciones_pendientes' %}?embed=1">
-                    <i class="bi bi-box-seam"></i>
-                    Ver requisiciones
-                </a>
+
+<div class="rh-page almacen-page almacen-home">
+
+
+    <!-- =========================================================
+         ENCABEZADO
+    ========================================================== -->
+
+    <header class="almacen-home-header">
+
+        <div class="almacen-home-header-copy">
+
+            <div class="almacen-modulo-label">
+                <i class="bi bi-box-seam-fill"></i>
+                Almacén
             </div>
+
+            <h1 class="almacen-page-title">
+                Panel principal
+            </h1>
+
+            <p class="almacen-page-description">
+                Selecciona lo que necesitas hacer.
+                SiPREs te mostrará primero el trabajo que requiere atención.
+            </p>
+
         </div>
+
+    </header>
+
+
+
+    <!-- =========================================================
+         MODO OPERATIVO
+    ========================================================== -->
+
+    <section class="almacen-operacion">
+
+        <div class="almacen-seccion-header">
+
+            <div>
+                <span class="almacen-seccion-etiqueta">
+                    Modo operativo
+                </span>
+
+                <h2>
+                    ¿Qué necesitas hacer?
+                </h2>
+
+                <p>
+                    Acciones rápidas para trabajar desde computadora o tablet.
+                </p>
+            </div>
+
+        </div>
+
+
+        <div class="almacen-operacion-grid">
+
+
+            <!-- REQUISICIONES -->
+
+            <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
+               class="almacen-operacion-card almacen-operacion-principal"
+               data-open-tab="true"
+               data-tab-id="almacen-requisiciones"
+               data-tab-title="Requisiciones almacén"
+               data-tab-icon="bi-clipboard-check"
+               data-tab-url="{% url 'almacen:requisiciones_pendientes' %}?embed=1">
+
+                <div class="almacen-operacion-icono">
+                    <i class="bi bi-clipboard-check"></i>
+                </div>
+
+                <div class="almacen-operacion-contenido">
+
+                    <span class="almacen-operacion-estado">
+                        {{ total_por_atender }} por atender
+                    </span>
+
+                    <h3>
+                        Revisar solicitudes
+                    </h3>
+
+                    <p>
+                        Consulta lo que pidió Ventas y revisa
+                        si el material está disponible.
+                    </p>
+
+                </div>
+
+                <div class="almacen-operacion-flecha">
+                    <i class="bi bi-arrow-right"></i>
+                </div>
+
+            </a>
+
+
+
+            <!-- INVENTARIO -->
+
+            <a href="{% url 'almacen:productos' %}?embed=1"
+               class="almacen-operacion-card"
+               data-open-tab="true"
+               data-tab-id="almacen-inventario"
+               data-tab-title="Inventario"
+               data-tab-icon="bi-boxes"
+               data-tab-url="{% url 'almacen:productos' %}?embed=1">
+
+                <div class="almacen-operacion-icono">
+                    <i class="bi bi-search"></i>
+                </div>
+
+                <div class="almacen-operacion-contenido">
+
+                    <h3>
+                        Buscar material
+                    </h3>
+
+                    <p>
+                        Consulta productos, disponibilidad
+                        y ubicación dentro del almacén.
+                    </p>
+
+                </div>
+
+                <div class="almacen-operacion-flecha">
+                    <i class="bi bi-arrow-right"></i>
+                </div>
+
+            </a>
+
+
+
+            <!-- EXISTENCIAS -->
+
+            <a href="{% url 'almacen:existencias' %}?embed=1"
+               class="almacen-operacion-card"
+               data-open-tab="true"
+               data-tab-id="almacen-existencias"
+               data-tab-title="Existencias"
+               data-tab-icon="bi-boxes"
+               data-tab-url="{% url 'almacen:existencias' %}?embed=1">
+
+                <div class="almacen-operacion-icono">
+                    <i class="bi bi-boxes"></i>
+                </div>
+
+                <div class="almacen-operacion-contenido">
+
+                    <h3>
+                        Consultar existencias
+                    </h3>
+
+                    <p>
+                        Revisa cuánto material hay,
+                        cuánto está disponible y dónde se encuentra.
+                    </p>
+
+                </div>
+
+                <div class="almacen-operacion-flecha">
+                    <i class="bi bi-arrow-right"></i>
+                </div>
+
+            </a>
+
+
+
+            <!-- UBICACIONES -->
+
+            <a href="{% url 'almacen:ubicaciones' %}?embed=1"
+               class="almacen-operacion-card"
+               data-open-tab="true"
+               data-tab-id="almacen-ubicaciones"
+               data-tab-title="Ubicaciones"
+               data-tab-icon="bi-geo-alt"
+               data-tab-url="{% url 'almacen:ubicaciones' %}?embed=1">
+
+                <div class="almacen-operacion-icono">
+                    <i class="bi bi-geo-alt"></i>
+                </div>
+
+                <div class="almacen-operacion-contenido">
+
+                    <h3>
+                        Ver ubicaciones
+                    </h3>
+
+                    <p>
+                        Consulta la organización física
+                        y las ubicaciones registradas del almacén.
+                    </p>
+
+                </div>
+
+                <div class="almacen-operacion-flecha">
+                    <i class="bi bi-arrow-right"></i>
+                </div>
+
+            </a>
+
+
+        </div>
+
+    </section>
+
+
+
+    <!-- =========================================================
+         ASISTENTE + RESUMEN
+    ========================================================== -->
+
+    <div class="almacen-panel-grid">
+
+
+        <!-- =====================================================
+             ASISTENTE
+        ====================================================== -->
+
+        <!-- =====================================================
+            ASISTENTE
+        ====================================================== -->
+
+        <section class="almacen-asistente">
+
+            <div class="almacen-asistente-header">
+
+                <div class="almacen-asistente-titulo">
+
+                    <div class="almacen-asistente-avatar">
+                        <i class="bi bi-stars"></i>
+                    </div>
+
+                    <div>
+                        <span>
+                            Asistente de Almacén
+                        </span>
+
+                        <h2>
+                            Lo siguiente que debes hacer
+                        </h2>
+                    </div>
+
+                </div>
+
+
+                {% if total_asistente %}
+
+                    <span class="almacen-asistente-contador">
+                        {{ total_asistente }}
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+
+
+            <div class="almacen-asistente-body">
+
+                {% for requisicion in requisiciones_atencion %}
+
+                    <article class="almacen-asistente-item">
+
+
+                        <!-- =============================================
+                            ICONO
+                        ============================================== -->
+
+                        <div class="almacen-asistente-item-icono
+                                    {% if requisicion.asistente_estado == 'LISTA_PREPARAR' %}preparar
+                                    {% elif requisicion.asistente_estado == 'ESPERANDO_VENTAS' or requisicion.asistente_estado == 'ESPERANDO_COMPRA' %}espera
+                                    {% endif %}">
+
+                            {% if requisicion.asistente_estado == "NUEVA" %}
+
+                                <i class="bi bi-inbox-fill"></i>
+
+                            {% elif requisicion.asistente_estado == "EN_REVISION" %}
+
+                                <i class="bi bi-arrow-repeat"></i>
+
+                            {% elif requisicion.asistente_estado == "ESPERANDO_VENTAS" %}
+
+                                <i class="bi bi-hourglass-split"></i>
+
+                            {% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
+
+                                <i class="bi bi-clipboard-check-fill"></i>
+
+                            {% elif requisicion.asistente_estado == "ESPERANDO_COMPRA" %}
+
+                                <i class="bi bi-cart3"></i>
+
+                            {% else %}
+
+                                <i class="bi bi-info-circle-fill"></i>
+
+                            {% endif %}
+
+                        </div>
+
+
+
+                        <!-- =============================================
+                            INFORMACIÓN
+                        ============================================== -->
+
+                        <div class="almacen-asistente-item-info">
+
+                            <div class="almacen-asistente-item-superior">
+
+
+                                {% if requisicion.asistente_estado == "NUEVA" %}
+
+                                    <span class="almacen-estado almacen-estado-nuevo">
+                                        Nueva solicitud
+                                    </span>
+
+
+                                {% elif requisicion.asistente_estado == "EN_REVISION" %}
+
+                                    <span class="almacen-estado almacen-estado-revision">
+                                        Revisión iniciada
+                                    </span>
+
+
+                                {% elif requisicion.asistente_estado == "ESPERANDO_VENTAS" %}
+
+                                    <span class="almacen-estado almacen-estado-espera">
+                                        Esperando a Ventas
+                                    </span>
+
+
+                                {% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
+
+                                    <span class="almacen-estado almacen-estado-preparar">
+                                        Orden de preparación
+                                    </span>
+
+
+                                {% elif requisicion.asistente_estado == "ESPERANDO_COMPRA" %}
+
+                                    <span class="almacen-estado almacen-estado-compra">
+                                        Pendiente de compra
+                                    </span>
+
+
+                                {% else %}
+
+                                    <span class="almacen-estado almacen-estado-info">
+                                        Ventas revisó
+                                    </span>
+
+                                {% endif %}
+
+
+                                <small>
+                                    {{ requisicion.folio }}
+                                </small>
+
+                            </div>
+
+
+
+                            <h3>
+                                {{ requisicion.cliente.nombre_comercial }}
+                            </h3>
+
+
+                            <p class="almacen-asistente-descripcion">
+                                {{ requisicion.cotizacion.asunto|default:"Solicitud de materiales"|truncatechars:100 }}
+                            </p>
+
+
+
+                            <!-- =========================================
+                                MENSAJE DEL ASISTENTE
+                            ========================================== -->
+
+                            <div class="almacen-asistente-mensaje">
+
+                                {% if requisicion.asistente_estado == "NUEVA" %}
+
+                                    <i class="bi bi-info-circle-fill"></i>
+
+                                    <span>
+                                        Ventas envió esta solicitud.
+                                        Revisa qué materiales están disponibles
+                                        y cuáles necesitan atención.
+                                    </span>
+
+
+                                {% elif requisicion.asistente_estado == "EN_REVISION" %}
+
+                                    <i class="bi bi-arrow-repeat"></i>
+
+                                    <span>
+                                        Ya empezaste esta revisión.
+                                        Continúa con los materiales pendientes
+                                        antes de enviar el resultado a Ventas.
+                                    </span>
+
+
+                                {% elif requisicion.asistente_estado == "ESPERANDO_VENTAS" %}
+
+                                    <i class="bi bi-hourglass-split"></i>
+
+                                    <span>
+                                        Ya enviaste el resultado a Ventas.
+                                        Por ahora no necesitas hacer nada.
+                                        Estamos esperando su decisión.
+                                    </span>
+
+
+                                {{% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
+
+                                    <i class="bi bi-clipboard-check-fill"></i>
+
+                                    <span>
+                                        Ventas confirmó las decisiones de materiales.
+                                        Revisa qué debes preparar ahora, qué material
+                                        espera compra y qué partidas no se utilizarán.
+                                    </span>
+
+
+                                {% elif requisicion.asistente_estado == "ESPERANDO_COMPRA" %}
+
+                                    <i class="bi bi-cart3"></i>
+
+                                    <span>
+                                        Hay material pendiente de compra.
+                                        Almacén debe esperar su recepción
+                                        antes de completar la preparación.
+                                    </span>
+
+
+                                {% else %}
+
+                                    <i class="bi bi-info-circle-fill"></i>
+
+                                    <span>
+                                        Ventas ya revisó esta solicitud.
+                                        Todavía necesita seguimiento antes
+                                        de continuar con la preparación.
+                                    </span>
+
+                                {% endif %}
+
+                            </div>
+
+
+
+                            <!-- =========================================
+                                REFERENCIAS
+                            ========================================== -->
+
+                            <div class="almacen-asistente-meta">
+
+                                <span>
+                                    <i class="bi bi-file-earmark-text"></i>
+                                    {{ requisicion.cotizacion.folio }}
+                                </span>
+
+
+                                {% if requisicion.fecha_envio_almacen %}
+
+                                    <span>
+                                        <i class="bi bi-clock"></i>
+                                        {{ requisicion.fecha_envio_almacen|date:"d/m/Y H:i" }}
+                                    </span>
+
+                                {% endif %}
+
+                            </div>
+
+                        </div>
+
+
+
+                        <!-- =============================================
+                            ACCIÓN
+                        ============================================== -->
+
+                        <div class="almacen-asistente-item-accion">
+
+
+                            {% if requisicion.asistente_estado == "NUEVA" %}
+
+                                <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
+                                class="btn btn-primary">
+
+                                    <i class="bi bi-play-fill"></i>
+                                    Empezar revisión
+
+                                </a>
+
+
+                            {% elif requisicion.asistente_estado == "EN_REVISION" %}
+
+                                <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
+                                class="btn btn-primary">
+
+                                    <i class="bi bi-arrow-right-circle"></i>
+                                    Continuar
+
+                                </a>
+
+
+                            {% elif requisicion.asistente_estado == "ESPERANDO_VENTAS" %}
+
+                                <span class="almacen-asistente-sin-accion">
+                                    <i class="bi bi-clock"></i>
+                                    Sin acción por ahora
+                                </span>
+
+
+                            {% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
+
+                                <a href="{% url 'almacen:orden_preparacion_servicio' requisicion.pk %}?embed=1"
+                                class="btn btn-success">
+
+                                    <i class="bi bi-clipboard-check"></i>
+                                    Ver orden
+
+                                </a>
+
+
+                            {% elif requisicion.asistente_estado == "ESPERANDO_COMPRA" %}
+
+                                <span class="almacen-asistente-sin-accion">
+                                    <i class="bi bi-clock"></i>
+                                    Esperando material
+                                </span>
+
+
+                            {% else %}
+
+                                <span class="almacen-asistente-sin-accion">
+                                    <i class="bi bi-info-circle"></i>
+                                    Requiere seguimiento
+                                </span>
+
+                            {% endif %}
+
+                        </div>
+
+
+                    </article>
+
+
+                {% empty %}
+
+
+                    <div class="almacen-asistente-vacio">
+
+                        <div class="almacen-asistente-vacio-icono">
+                            <i class="bi bi-check-circle-fill"></i>
+                        </div>
+
+                        <h3>
+                            Todo al día
+                        </h3>
+
+                        <p>
+                            No hay solicitudes activas
+                            que necesiten seguimiento en este momento.
+                        </p>
+
+                        <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
+                        class="btn btn-outline-secondary">
+
+                            <i class="bi bi-clock-history"></i>
+                            Consultar requisiciones
+
+                        </a>
+
+                    </div>
+
+
+                {% endfor %}
+
+            </div>
+
+        </section>
+
+
+
+        <!-- =====================================================
+             ESTADO DEL TRABAJO
+        ====================================================== -->
+
+        <aside class="almacen-estado-trabajo">
+
+            <div class="almacen-estado-trabajo-header">
+
+                <span>
+                    Estado del trabajo
+                </span>
+
+                <i class="bi bi-activity"></i>
+
+            </div>
+
+
+            <div class="almacen-estado-trabajo-total">
+
+                <strong>
+                    {{ total_por_atender }}
+                </strong>
+
+                <span>
+                    solicitudes activas
+                </span>
+
+            </div>
+
+
+            <div class="almacen-estado-trabajo-lista">
+
+
+                <div class="almacen-estado-trabajo-item">
+
+                    <div class="almacen-estado-trabajo-icono nuevo">
+                        <i class="bi bi-inbox-fill"></i>
+                    </div>
+
+                    <div>
+                        <span>
+                            Nuevas
+                        </span>
+
+                        <strong>
+                            {{ total_nuevas }}
+                        </strong>
+                    </div>
+
+                </div>
+
+
+
+                <div class="almacen-estado-trabajo-item">
+
+                    <div class="almacen-estado-trabajo-icono revision">
+                        <i class="bi bi-search"></i>
+                    </div>
+
+                    <div>
+                        <span>
+                            En revisión
+                        </span>
+
+                        <strong>
+                            {{ total_en_revision }}
+                        </strong>
+                    </div>
+
+                </div>
+
+
+            </div>
+
+
+            <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
+               class="btn btn-outline-primary almacen-estado-trabajo-btn">
+
+                Ver todas las solicitudes
+
+            </a>
+
+        </aside>
+
+
     </div>
+
+
 </div>
+
 {% endblock %}

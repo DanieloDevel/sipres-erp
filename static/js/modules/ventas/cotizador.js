@@ -568,54 +568,164 @@ document.addEventListener("DOMContentLoaded", function () {
             document.body.classList.remove("cotizador-row-dnd-active");
         }
 
-        function guardarOrden() {
+        async function guardarOrden() {
+
             if (ordenGuardandose) {
                 return;
             }
 
-            const orden = obtenerOrdenActual();
+
+            const orden =
+                obtenerOrdenActual();
+
 
             if (!orden.length) {
+
                 limpiarReordenamiento();
+
                 return;
             }
 
+
             ordenGuardandose = true;
-            tabla.classList.add("is-saving-order");
 
-            fetch(reorderUrl, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": window.SIPRES_COTIZADOR_CSRF || "",
-                },
-                body: JSON.stringify({
-                    orden: orden,
-                }),
-            })
-                .then(function (response) {
-                    if (!response.ok) {
-                        throw new Error("No se pudo guardar el orden.");
+            tabla.classList.add(
+                "is-saving-order"
+            );
+
+
+            try {
+
+                /* =============================================
+                   1. GUARDAR CAMBIOS PENDIENTES
+                   ============================================= */
+
+                const sistemaGuardado =
+                    window.SiPRESCotizacionGuardado;
+
+
+                if (
+                    sistemaGuardado
+                    && sistemaGuardado.hayCambiosPendientes()
+                ) {
+
+                    const guardadoCorrecto =
+                        await sistemaGuardado.guardarCambios({
+                            recargar: false,
+                        });
+
+
+                    if (!guardadoCorrecto) {
+
+                        throw new Error(
+                            "No se pudo guardar el nuevo orden porque existen cambios pendientes que no pudieron guardarse."
+                        );
+
                     }
 
-                    return response.json();
-                })
-                .then(function (data) {
-                    if (!data.ok) {
-                        throw new Error(data.message || "No se pudo guardar el orden.");
-                    }
+                }
 
-                    window.location.reload();
-                })
-                .catch(function (error) {
-                    console.error(error);
-                    alert("No se pudo guardar el nuevo orden de partidas.");
-                    window.location.reload();
-                })
-                .finally(function () {
-                    ordenGuardandose = false;
-                    tabla.classList.remove("is-saving-order");
-                });
+
+                /* =============================================
+                   2. GUARDAR NUEVO ORDEN
+                   ============================================= */
+
+                const response =
+                    await fetch(
+                        reorderUrl,
+                        {
+                            method: "POST",
+
+                            headers: {
+                                "Content-Type":
+                                    "application/json",
+
+                                "X-CSRFToken":
+                                    window.SIPRES_COTIZADOR_CSRF
+                                    || "",
+
+                                "X-Requested-With":
+                                    "XMLHttpRequest",
+                            },
+
+                            body: JSON.stringify({
+                                orden: orden,
+                            }),
+                        }
+                    );
+
+
+                let data = {};
+
+
+                try {
+
+                    data =
+                        await response.json();
+
+                } catch (errorJSON) {
+
+                    throw new Error(
+                        "El servidor devolvió una respuesta no válida al guardar el orden."
+                    );
+
+                }
+
+
+                if (
+                    !response.ok
+                    || !data.ok
+                ) {
+
+                    throw new Error(
+                        data.message
+                        || data.error
+                        || "No se pudo guardar el nuevo orden de partidas."
+                    );
+
+                }
+
+
+                /* =============================================
+                   3. RECARGAR
+                   ============================================= */
+
+                window.location.reload();
+
+
+            } catch (error) {
+
+                console.error(
+                    error
+                );
+
+
+                alert(
+                    error.message
+                    || "No se pudo guardar el nuevo orden de partidas."
+                );
+
+
+                /*
+                 * Importante:
+                 *
+                 * Aquí NO recargamos automáticamente.
+                 *
+                 * Si el problema fue que había algún dato
+                 * inválido sin guardar, recargar ocasionaría
+                 * que el usuario perdiera lo que escribió.
+                 */
+
+            } finally {
+
+                ordenGuardandose = false;
+
+                tabla.classList.remove(
+                    "is-saving-order"
+                );
+
+            }
+
         }
 
         document.addEventListener("mousedown", function (event) {

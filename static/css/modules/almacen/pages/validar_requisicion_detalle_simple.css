@@ -1,0 +1,788 @@
+/* ============================================================
+   ALMACÉN - DETALLE SIMPLE DE VALIDACIÓN
+============================================================ */
+
+.validar-detalle-simple {
+    width: 100%;
+    max-width: none;
+    padding-bottom: 40px;
+}
+
+
+/* HEADER */
+
+.validar-detalle-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+
+    margin-bottom: 15px;
+}
+
+.validar-detalle-header h1 {
+    margin: 3px 0 4px;
+
+    font-size: 2rem;
+    font-weight: 750;
+
+    color: #0f172a;
+}
+
+.validar-detalle-header p {
+    max-width: 700px;
+    margin: 0;
+
+    color: #64748b;
+}
+
+
+/* REFERENCIA */
+
+.validar-detalle-referencia {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 30px;
+
+    margin-bottom: 15px;
+    padding: 12px 15px;
+
+    background: #f8fafc;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.validar-detalle-referencia span {
+    display: block;
+
+    color: #94a3b8;
+
+    font-size: .67rem;
+}
+
+.validar-detalle-referencia strong {
+    display: block;
+
+    color: #334155;
+
+    font-size: .8rem;
+}
+
+
+/* CARDS */
+
+.validar-detalle-card {
+    margin-bottom: 14px;
+    padding: 18px;
+
+    background: #fff;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+}
+
+.resultado-card {
+    border-color: #bfdbfe;
+}
+
+
+/* TÍTULO */
+
+.validar-detalle-card-title {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+
+    margin-bottom: 16px;
+}
+
+.validar-detalle-title-icon {
+    width: 42px;
+    height: 42px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex: 0 0 42px;
+
+    border-radius: 11px;
+
+    font-size: 1.1rem;
+}
+
+.validar-detalle-title-icon.solicitud {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.validar-detalle-title-icon.resultado {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.validar-detalle-card-title span {
+    display: block;
+
+    color: #94a3b8;
+
+    font-size: .68rem;
+    font-weight: 650;
+}
+
+.validar-detalle-card-title h2 {
+    margin: 1px 0 0;
+
+    color: #0f172a;
+
+    font-size: 1.02rem;
+}
+
+
+/* SOLICITADO */
+
+.validar-detalle-solicitado {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.validar-detalle-producto-img {
+    width: 90px;
+    height: 90px;
+
+    flex: 0 0 90px;
+}
+
+.validar-detalle-producto-img img,
+.validar-detalle-img-placeholder {
+    width: 100%;
+    height: 100%;
+
+    object-fit: contain;
+
+    background: #f8fafc;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+}
+
+.validar-detalle-img-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    color: #94a3b8;
+
+    font-size: 1.6rem;
+}
+
+.validar-detalle-solicitado-info>span {
+    display: block;
+
+    color: #94a3b8;
+
+    font-size: .7rem;
+}
+
+.validar-detalle-solicitado-info>strong {
+    display: block;
+
+    margin-bottom: 10px;
+
+    color: #334155;
+
+    font-size: .88rem;
+}
+
+.validar-detalle-necesitan span {
+    display: block;
+
+    color: #64748b;
+
+    font-size: .72rem;
+}
+
+.validar-detalle-necesitan strong {
+    font-size: 1.7rem;
+
+    color: #0f172a;
+}
+
+.validar-detalle-necesitan small {
+    margin-left: 3px;
+
+    color: #64748b;
+}
+
+
+/* NOTA */
+
+.validar-detalle-nota {
+    display: flex;
+    gap: 9px;
+
+    margin-top: 15px;
+    padding: 10px 12px;
+
+    background: #f8fafc;
+
+    border-radius: 9px;
+}
+
+.validar-detalle-nota p {
+    margin: 1px 0 0;
+
+    color: #64748b;
+
+    font-size: .78rem;
+}
+
+
+/* ESTADO */
+
+.resultado-estado {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    margin-bottom: 17px;
+    padding: 13px 14px;
+
+    border-radius: 11px;
+}
+
+.resultado-estado>i {
+    font-size: 1.45rem;
+}
+
+.resultado-estado strong,
+.resultado-estado span {
+    display: block;
+}
+
+.resultado-estado strong {
+    font-size: .9rem;
+}
+
+.resultado-estado span {
+    margin-top: 1px;
+
+    font-size: .75rem;
+}
+
+.resultado-ok {
+    background: #f0fdf4;
+    color: #166534;
+}
+
+.resultado-parcial {
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.resultado-alternativa {
+    background: #ecfeff;
+    color: #155e75;
+}
+
+.resultado-error {
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+.resultado-pendiente {
+    background: #f8fafc;
+    color: #475569;
+}
+
+
+/* PRODUCTO ENCONTRADO */
+
+.validar-detalle-encontrado {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+
+    margin-bottom: 16px;
+    padding: 12px 13px;
+
+    background: #f8fafc;
+
+    border-radius: 10px;
+}
+
+.validar-detalle-encontrado-icono {
+    width: 38px;
+    height: 38px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 9px;
+
+    background: #e2e8f0;
+
+    color: #475569;
+}
+
+.validar-detalle-encontrado span,
+.validar-detalle-encontrado small {
+    display: block;
+
+    color: #94a3b8;
+
+    font-size: .68rem;
+}
+
+.validar-detalle-encontrado strong {
+    display: block;
+
+    margin: 1px 0;
+
+    color: #334155;
+
+    font-size: .84rem;
+}
+
+
+/* CANTIDADES */
+
+.validar-detalle-cantidades {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    gap: 10px;
+
+    margin-bottom: 16px;
+}
+
+.validar-detalle-cantidades>div {
+    padding: 13px;
+
+    text-align: center;
+
+    background: #f8fafc;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.validar-detalle-cantidades span {
+    display: block;
+
+    margin-bottom: 2px;
+
+    color: #64748b;
+
+    font-size: .68rem;
+}
+
+.validar-detalle-cantidades strong {
+    display: block;
+
+    color: #0f172a;
+
+    font-size: 1.35rem;
+}
+
+.cantidad-faltante {
+    color: #dc2626 !important;
+}
+
+.cantidad-completa {
+    color: #16a34a !important;
+}
+
+
+/* EXPLICACIÓN */
+
+.validar-detalle-explicacion {
+    display: flex;
+    gap: 10px;
+
+    margin-bottom: 16px;
+    padding: 11px 12px;
+
+    background: #eff6ff;
+
+    border-radius: 10px;
+
+    color: #1e3a8a;
+}
+
+.validar-detalle-explicacion p {
+    margin: 2px 0 0;
+
+    font-size: .76rem;
+}
+
+
+/* UBICACIONES */
+
+.validar-detalle-ubicaciones {
+    margin-top: 17px;
+}
+
+.validar-detalle-ubicaciones h3 {
+    margin-bottom: 9px;
+
+    color: #334155;
+
+    font-size: .86rem;
+}
+
+.validar-detalle-ubicaciones-lista {
+    display: flex;
+    flex-direction: column;
+
+    gap: 6px;
+}
+
+.validar-detalle-ubicacion-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 20px;
+
+    padding: 10px 12px;
+
+    background: #f8fafc;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+}
+
+.validar-detalle-ubicacion-item span,
+.validar-detalle-ubicacion-item p {
+    display: block;
+
+    margin: 0;
+
+    color: #64748b;
+
+    font-size: .69rem;
+}
+
+.validar-detalle-ubicacion-item strong {
+    display: block;
+
+    color: #334155;
+
+    font-size: .8rem;
+}
+
+.validar-detalle-tomar {
+    min-width: 70px;
+
+    text-align: right;
+}
+
+.validar-detalle-tomar strong {
+    font-size: 1.2rem;
+
+    color: #2563eb;
+}
+
+.validar-detalle-simulacion {
+    margin-top: 8px;
+
+    color: #64748b;
+
+    font-size: .69rem;
+}
+
+
+/* AJUSTE MANUAL */
+
+.validar-ajuste-manual {
+    margin: 18px 0;
+
+    background: #fff;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 13px;
+}
+
+.validar-ajuste-manual summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 15px;
+
+    padding: 15px 16px;
+
+    cursor: pointer;
+
+    list-style: none;
+}
+
+.validar-ajuste-manual summary::-webkit-details-marker {
+    display: none;
+}
+
+.validar-ajuste-manual summary>div {
+    display: grid;
+    grid-template-columns: auto 1fr;
+
+    column-gap: 9px;
+}
+
+.validar-ajuste-manual summary>div>i {
+    grid-row: 1 / 3;
+
+    margin-top: 3px;
+
+    color: #d97706;
+}
+
+.validar-ajuste-manual summary span {
+    color: #64748b;
+
+    font-size: .7rem;
+}
+
+.validar-ajuste-manual summary strong {
+    color: #334155;
+
+    font-size: .83rem;
+}
+
+.validar-ajuste-manual[open] .validar-ajuste-chevron {
+    transform: rotate(180deg);
+}
+
+.validar-ajuste-chevron {
+    transition: transform .15s ease;
+}
+
+.validar-ajuste-contenido {
+    padding: 0 16px 16px;
+
+    border-top: 1px solid #e2e8f0;
+}
+
+.validar-ajuste-aviso {
+    margin: 14px 0;
+    padding: 10px 12px;
+
+    background: #fffbeb;
+
+    border-radius: 9px;
+
+    color: #92400e;
+
+    font-size: .75rem;
+}
+
+.validar-ajuste-footer {
+    display: flex;
+    justify-content: flex-end;
+
+    margin-top: 16px;
+}
+
+
+/* CONFIRMAR */
+
+.validar-confirmar-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 24px;
+
+    margin-top: 18px;
+    padding: 18px;
+
+    background: #f0fdf4;
+
+    border: 1px solid #bbf7d0;
+    border-radius: 14px;
+}
+
+.validar-confirmar-card h3 {
+    margin: 0 0 3px;
+
+    color: #166534;
+
+    font-size: .95rem;
+}
+
+.validar-confirmar-card p {
+    margin: 0;
+
+    max-width: 650px;
+
+    color: #4b5563;
+
+    font-size: .78rem;
+}
+
+.validar-confirmar-card .btn {
+    white-space: nowrap;
+
+    font-size: .84rem;
+}
+
+
+/* RESPONSIVE */
+
+@media (max-width: 800px) {
+
+    .validar-detalle-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .validar-detalle-cantidades {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .validar-confirmar-card {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .validar-confirmar-card .btn {
+        width: 100%;
+    }
+
+}
+
+
+@media (max-width: 500px) {
+
+    .validar-detalle-solicitado {
+        align-items: flex-start;
+    }
+
+    .validar-detalle-producto-img {
+        width: 65px;
+        height: 65px;
+        flex-basis: 65px;
+    }
+
+    .validar-detalle-cantidades {
+        grid-template-columns: 1fr 1fr;
+    }
+
+}
+
+/* ============================================================
+   DISTRIBUCIÓN PRINCIPAL - PANTALLAS GRANDES
+============================================================ */
+
+.validar-detalle-form {
+    display: grid;
+
+    grid-template-columns:
+        minmax(340px, 0.72fr) minmax(620px, 1.55fr);
+
+    grid-template-areas:
+        "solicitud resultado"
+        "ajuste resultado"
+        "confirmacion resultado";
+
+    gap: 16px;
+
+    align-items: start;
+}
+
+
+/* ============================================================
+   ASIGNACIÓN DE ÁREAS
+============================================================ */
+
+/* Ventas solicitó */
+.validar-detalle-form>.validar-detalle-card:first-of-type {
+    grid-area: solicitud;
+    margin: 0;
+}
+
+
+/* Resultado de SiPREs */
+.validar-detalle-form>.resultado-card {
+    grid-area: resultado;
+    margin: 0;
+}
+
+
+/* Ajuste manual */
+.validar-detalle-form>.validar-ajuste-manual {
+    grid-area: ajuste;
+    margin: 0;
+}
+
+
+/* Confirmación */
+.validar-detalle-form>.validar-confirmar-card {
+    grid-area: confirmacion;
+    margin: 0;
+}
+
+
+/* ============================================================
+   COLUMNA IZQUIERDA MÁS COMPACTA
+============================================================ */
+
+.validar-detalle-form>.validar-detalle-card:first-of-type .validar-detalle-solicitado {
+    align-items: flex-start;
+}
+
+
+/* ============================================================
+   CONFIRMACIÓN VERTICAL EN COLUMNA IZQUIERDA
+============================================================ */
+
+.validar-detalle-form>.validar-confirmar-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+}
+
+
+/* Botón completo y fácil de presionar */
+
+.validar-detalle-form>.validar-confirmar-card .btn {
+    width: 100%;
+    justify-content: center;
+}
+
+
+/* ============================================================
+   RESULTADO
+============================================================ */
+
+.resultado-card {
+    min-width: 0;
+}
+
+
+.resultado-card .validar-detalle-cantidades {
+    grid-template-columns:
+        repeat(4, minmax(100px, 1fr));
+}
+
+
+/* ============================================================
+   RESPONSIVE
+============================================================ */
+
+@media (max-width: 1150px) {
+
+    .validar-detalle-form {
+        grid-template-columns: 1fr;
+
+        grid-template-areas:
+            "solicitud"
+            "resultado"
+            "ajuste"
+            "confirmacion";
+    }
+
+}

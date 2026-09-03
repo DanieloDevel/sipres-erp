@@ -1,0 +1,356 @@
+.preparacion-page {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.preparacion-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+}
+
+.preparacion-header p {
+    margin: 0;
+    color: #64748b;
+}
+
+.preparacion-header-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.preparacion-referencia {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.preparacion-referencia>div {
+    padding: 14px 16px;
+    border-right: 1px solid #e2e8f0;
+}
+
+.preparacion-referencia span {
+    display: block;
+    color: #64748b;
+    font-size: .68rem;
+}
+
+.preparacion-referencia strong {
+    display: block;
+    color: #0f172a;
+    font-size: .82rem;
+}
+
+.preparacion-progreso {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 13px 16px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.preparacion-progreso strong {
+    font-size: 1rem;
+    color: #0f172a;
+}
+
+.preparacion-progreso span {
+    color: #64748b;
+    font-size: .72rem;
+}
+
+.preparacion-pendientes {
+    color: #c2410c;
+    font-size: .72rem;
+}
+
+.preparacion-tabla-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.preparacion-tabla {
+    margin-bottom: 0;
+}
+
+.preparacion-tabla thead th {
+    padding: 11px 12px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: .67rem;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    white-space: nowrap;
+}
+
+.preparacion-tabla td {
+    padding: 11px 12px;
+    font-size: .74rem;
+}
+
+.preparacion-producto-img,
+.preparacion-img-placeholder {
+    width: 52px;
+    height: 52px;
+    border-radius: 9px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.preparacion-producto-img {
+    object-fit: contain;
+}
+
+.preparacion-img-placeholder {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #94a3b8;
+    font-size: 1.2rem;
+}
+
+.preparacion-material strong {
+    display: block;
+    color: #0f172a;
+}
+
+.preparacion-material small {
+    display: block;
+    color: #64748b;
+}
+
+.preparacion-material-tags {
+    margin-bottom: 4px;
+}
+
+.prep-tag,
+.prep-tipo {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 6px;
+    border-radius: 999px;
+    font-size: .58rem;
+    font-weight: 800;
+}
+
+.tag-cotizacion {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.tag-extra {
+    background: #fff7ed;
+    color: #c2410c;
+}
+
+.tag-herramienta {
+    background: #f5f3ff;
+    color: #6d28d9;
+}
+
+.tipo-consumible {
+    background: #ecfdf5;
+    color: #15803d;
+}
+
+.tipo-retornable {
+    background: #f5f3ff;
+    color: #6d28d9;
+}
+
+.tipo-sin-clasificar {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.preparacion-cantidad-apartar {
+    font-size: .92rem;
+}
+
+.preparacion-ubicacion {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.preparacion-ubicacion i {
+    color: #2563eb;
+}
+
+.preparacion-ubicacion small,
+.preparacion-ubicacion strong {
+    display: block;
+}
+
+.texto-stock-bajo {
+    color: #dc2626 !important;
+}
+
+.fila-apartada {
+    background: #f0fdf4;
+    opacity: .75;
+}
+
+.fila-espera {
+    background: #fffaf0;
+}
+
+.preparacion-check {
+    transform: scale(1.25);
+}
+
+.preparacion-check-espera {
+    color: #ea580c;
+}
+
+.preparacion-omitidos {
+    padding: 12px 14px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.preparacion-omitidos summary {
+    cursor: pointer;
+    color: #64748b;
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+
+/* MODAL */
+
+.preparacion-modal-toolbar {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 15px;
+}
+
+.preparacion-modal-filtros {
+    display: flex;
+    gap: 6px;
+}
+
+.preparacion-productos-modal {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.preparacion-producto-modal {
+    display: grid;
+    grid-template-columns: 70px minmax(0, 1fr) 160px;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+}
+
+.preparacion-producto-modal-img {
+    width: 70px;
+    height: 70px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    border-radius: 9px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.preparacion-producto-modal-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.preparacion-producto-modal-info {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.preparacion-producto-modal-info h4 {
+    margin: 5px 0 2px;
+    font-size: .82rem;
+}
+
+.preparacion-producto-modal-info p {
+    margin: 0;
+    color: #64748b;
+    font-size: .68rem;
+}
+
+.preparacion-producto-modal-stock {
+    min-width: 110px;
+}
+
+.preparacion-producto-modal-stock span,
+.preparacion-producto-modal-stock small {
+    display: block;
+    color: #64748b;
+    font-size: .62rem;
+}
+
+.preparacion-producto-modal-stock strong {
+    display: block;
+    font-size: 1rem;
+}
+
+.preparacion-producto-modal-accion {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.preparacion-producto-modal-accion label,
+.preparacion-producto-modal-accion small {
+    color: #64748b;
+    font-size: .62rem;
+}
+
+
+@media (max-width: 900px) {
+
+    .preparacion-referencia {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .preparacion-producto-modal {
+        grid-template-columns: 55px minmax(0, 1fr);
+    }
+
+    .preparacion-producto-modal-accion {
+        grid-column: 1 / -1;
+    }
+
+}
+
+@media (max-width: 650px) {
+
+    .preparacion-header,
+    .preparacion-modal-toolbar {
+        flex-direction: column;
+    }
+
+    .preparacion-referencia {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+.preparacion-producto-form {
+    display: contents;
+}

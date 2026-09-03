@@ -506,7 +506,7 @@
 
 .cotizador-workspace {
     display: grid;
-    grid-template-columns: minmax(600px, 1fr) 430px 310px;
+    grid-template-columns: minmax(600px, 1fr) 370px 310px;
     gap: 12px;
     align-items: start;
 }
@@ -591,7 +591,7 @@
 }
 
 .cotizador-costos {
-    min-width: 430px;
+    min-width: 370px;
 }
 
 .cotizador-costos .table-responsive {
@@ -894,7 +894,7 @@
 
 @media (max-width: 1550px) {
     .cotizador-workspace {
-        grid-template-columns: minmax(560px, 1fr) 430px 300px;
+        grid-template-columns: minmax(560px, 1fr) 370px 300px;
     }
 
     .cotizador-desc-cell {
@@ -1445,7 +1445,7 @@
 ========================= */
 
 .cotizador-drop-hint-placeholder {
-    height: 37px;
+    height: 38px;
     margin: 8px 0 10px;
     visibility: hidden;
 }

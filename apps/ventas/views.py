@@ -46,6 +46,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 from django.views.decorators.http import require_POST
 
@@ -2459,6 +2460,25 @@ def cotizacion_detail(request, pk):
         obtener_servicios_sugeridos(cotizacion) if puede_editar else []
     )
     origen = request.GET.get("origen", "").strip()
+    
+        # =========================================================
+    # CONTROL DE ANTICIPO / CONDICIÓN DE PAGO
+    # =========================================================
+
+    try:
+        control_anticipo_obj = cotizacion.control_anticipo
+    except ControlAnticipoCotizacion.DoesNotExist:
+        control_anticipo_obj = None
+
+
+    # =========================================================
+    # REQUISICIÓN DE MATERIAL / ALMACÉN
+    # =========================================================
+
+    try:
+        requisicion_material_obj = cotizacion.requisicion_material
+    except RequisicionMaterialVenta.DoesNotExist:
+        requisicion_material_obj = None
 
     context = {
         "cotizacion": cotizacion,
@@ -2473,6 +2493,8 @@ def cotizacion_detail(request, pk):
         "servicios_sugeridos": servicios_sugeridos,
         "productos_agregados_ids": productos_agregados_ids,
         "origen": origen,
+        "control_anticipo_obj": control_anticipo_obj,
+        "requisicion_material_obj": requisicion_material_obj,
         "site_survey_origen": site_survey_origen,
         "sugerencias_site_survey": sugerencias_site_survey,
         "total_sugerencias_site_survey": total_sugerencias_site_survey,
@@ -3043,6 +3065,282 @@ def cotizacion_detalle_inline_update(request, pk):
 
 
 @login_required
+@permiso_modulo_required("VENTAS", "editar")
+@require_POST
+@transaction.atomic
+def cotizacion_detalles_guardar_cambios_ajax(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion,
+        pk=pk,
+        activo=True,
+    )
+
+    if not cotizacion_puede_editar(cotizacion):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "La cotización ya no se puede editar.",
+            },
+            status=403,
+        )
+
+    try:
+        payload = json.loads(
+            request.body.decode("utf-8")
+        )
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "La información enviada no es válida.",
+            },
+            status=400,
+        )
+
+    datos_detalles = payload.get("detalles") or []
+
+    if not isinstance(datos_detalles, list):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": "El formato de las partidas no es válido.",
+            },
+            status=400,
+        )
+
+    if not datos_detalles:
+        return JsonResponse(
+            {
+                "ok": True,
+                "message": "No hay cambios pendientes.",
+                "actualizados": 0,
+            }
+        )
+
+    ids = []
+
+    for item in datos_detalles:
+        try:
+            detalle_id = int(
+                item.get("id")
+            )
+        except (TypeError, ValueError):
+            return JsonResponse(
+                {
+                    "ok": False,
+                    "error": "Se recibió una partida inválida.",
+                },
+                status=400,
+            )
+
+        ids.append(
+            detalle_id
+        )
+
+    detalles = {
+        detalle.pk: detalle
+        for detalle in (
+            cotizacion.detalles
+            .select_related(
+                "producto_cotizable"
+            )
+            .filter(
+                pk__in=ids,
+                activo=True,
+            )
+        )
+    }
+
+    if len(detalles) != len(set(ids)):
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": (
+                    "Una o más partidas no pertenecen "
+                    "a esta cotización."
+                ),
+            },
+            status=400,
+        )
+
+    errores = []
+    detalles_actualizar = []
+
+    ahora = timezone.now()
+
+    for item in datos_detalles:
+        detalle_id = int(
+            item["id"]
+        )
+
+        detalle = detalles[
+            detalle_id
+        ]
+
+        cantidad = limpiar_decimal_post(
+            item.get("cantidad"),
+            detalle.cantidad,
+        )
+
+        costo_unitario = limpiar_decimal_post(
+            item.get("costo_unitario"),
+            detalle.costo_unitario,
+        )
+
+        porcentaje_ganancia = limpiar_decimal_post(
+            item.get("porcentaje_ganancia"),
+            detalle.porcentaje_ganancia,
+        )
+
+        if cantidad is None or cantidad <= Decimal("0.00"):
+            errores.append(
+                {
+                    "detalle_id": detalle.pk,
+                    "partida": detalle.partida,
+                    "campo": "cantidad",
+                    "error": (
+                        "La cantidad debe ser mayor a cero."
+                    ),
+                }
+            )
+            continue
+
+        if (
+            costo_unitario is None
+            or costo_unitario < Decimal("0.00")
+        ):
+            errores.append(
+                {
+                    "detalle_id": detalle.pk,
+                    "partida": detalle.partida,
+                    "campo": "costo_unitario",
+                    "error": (
+                        "El costo unitario no puede ser negativo."
+                    ),
+                }
+            )
+            continue
+
+        if (
+            porcentaje_ganancia is None
+            or porcentaje_ganancia < Decimal("0.00")
+        ):
+            errores.append(
+                {
+                    "detalle_id": detalle.pk,
+                    "partida": detalle.partida,
+                    "campo": "porcentaje_ganancia",
+                    "error": (
+                        "El porcentaje de ganancia "
+                        "no puede ser negativo."
+                    ),
+                }
+            )
+            continue
+
+        detalle.cantidad = cantidad
+        detalle.costo_unitario = costo_unitario
+        detalle.porcentaje_ganancia = porcentaje_ganancia
+
+        detalle.clave_sat = str(
+            item.get(
+                "clave_sat",
+                detalle.clave_sat or "",
+            )
+        ).strip()
+
+        # Servicios y conceptos independientes
+        # permiten modificar nombre y descripción.
+        if (
+            detalle.es_servicio
+            or not detalle.producto_cotizable_id
+        ):
+            nombre_concepto = str(
+                item.get(
+                    "nombre_concepto",
+                    "",
+                )
+            ).strip()
+
+            descripcion = str(
+                item.get(
+                    "descripcion",
+                    "",
+                )
+            ).strip()
+
+            if nombre_concepto:
+                detalle.nombre_concepto = (
+                    nombre_concepto[:180]
+                )
+
+            if descripcion:
+                detalle.descripcion = descripcion
+
+        # Mismo cálculo que CotizacionDetalle.save(),
+        # pero sin recalcular toda la cotización
+        # después de cada partida.
+        detalle.precio_unitario = (
+            detalle.calcular_precio_unitario()
+        )
+
+        detalle.importe = (
+            detalle.cantidad
+            * detalle.precio_unitario
+        )
+
+        detalle.actualizado_en = ahora
+
+        detalles_actualizar.append(
+            detalle
+        )
+
+    if errores:
+        return JsonResponse(
+            {
+                "ok": False,
+                "error": (
+                    "Hay partidas con datos inválidos."
+                ),
+                "errores": errores,
+            },
+            status=400,
+        )
+
+    CotizacionDetalle.objects.bulk_update(
+        detalles_actualizar,
+        [
+            "cantidad",
+            "nombre_concepto",
+            "descripcion",
+            "clave_sat",
+            "costo_unitario",
+            "porcentaje_ganancia",
+            "precio_unitario",
+            "importe",
+            "actualizado_en",
+        ],
+    )
+
+    # Una sola invalidación.
+    cotizacion.invalidar_validacion()
+
+    # Un solo recálculo para toda la cotización.
+    cotizacion.recalcular_totales()
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "message": "Cambios guardados correctamente.",
+            "actualizados": len(
+                detalles_actualizar
+            ),
+        }
+    )
+
+
+
+@login_required
 @permiso_modulo_required("VENTAS", "ver")
 def cotizacion_revision_pdf(request, pk):
     cotizacion = get_object_or_404(
@@ -3182,6 +3480,13 @@ def cotizacion_enviar_revision(request, pk):
             request, "No puedes enviar a autorización una cotización sin partidas."
         )
         return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+    
+    if not cotizacion.validada:
+        messages.error(
+            request,
+            "No puedes enviar a autorización una cotización que no ha sido validada.",
+        )
+        return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
 
     cotizacion.recalcular_totales()
 
@@ -3297,6 +3602,13 @@ def cotizacion_autorizacion_aprobar(request, pk):
         messages.error(
             request,
             "Solo se pueden aprobar cotizaciones que estén en revisión de Dirección.",
+        )
+        return redirect("ventas:cotizacion_autorizacion_detail", pk=cotizacion.pk)
+    
+    if not cotizacion.validada:
+        messages.error(
+            request,
+            "No puedes aprobar una cotización que no ha sido validada.",
         )
         return redirect("ventas:cotizacion_autorizacion_detail", pk=cotizacion.pk)
 
@@ -3950,7 +4262,10 @@ def cotizacion_envio_confirmar(request, pk):
             messages.error(
                 request, "No se pudo confirmar el envío porque no hay un medio válido."
             )
-            return redirect("ventas:cotizaciones_envio")
+            return redirect(
+                f"/ventas/cotizaciones/{cotizacion.pk}/"
+                f"?embed=1&origen=envio&actualizar=1"
+            )
 
         cotizacion.estado = Cotizacion.EstadoCotizacion.ENVIADA_CLIENTE
 
@@ -4015,7 +4330,10 @@ def cotizacion_cliente_acepta(request, pk):
             f"La cotización {cotizacion.folio} fue marcada como aceptada por el cliente.",
         )
 
-    return redirect("ventas:cotizaciones_envio")
+    return redirect(
+        f"/ventas/cotizaciones/{cotizacion.pk}/"
+        f"?embed=1&origen=envio&actualizar=1"
+    )
 
 
 @login_required
@@ -4058,8 +4376,10 @@ def cotizacion_cliente_rechaza(request, pk):
             f"La cotización {cotizacion.folio} fue marcada como rechazada por el cliente.",
         )
 
-    return redirect("ventas:cotizaciones_envio")
-
+    return redirect(
+        f"/ventas/cotizaciones/{cotizacion.pk}/"
+        f"?embed=1&origen=envio&actualizar=1"
+    )
 
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
@@ -4137,6 +4457,11 @@ def cotizacion_registrar_anticipo(request, pk):
         forma_pago = request.POST.get("forma_pago", "").strip()
         referencia_pago = request.POST.get("referencia_pago", "").strip()
         observaciones = request.POST.get("observaciones", "").strip()
+        fecha_pago_texto = request.POST.get("fecha_pago", "").strip()
+        
+        fecha_pago =(
+            parse_date (fecha_pago_texto) if fecha_pago_texto else None
+        )
         no_requiere_anticipo = request.POST.get("no_requiere_anticipo") == "on"
 
         if porcentaje_requerido is None or porcentaje_requerido < Decimal("0.00"):
@@ -4166,11 +4491,11 @@ def cotizacion_registrar_anticipo(request, pk):
             and control.monto_recibido >= control.monto_requerido
         ):
             control.estado = ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO
-            control.fecha_pago = timezone.localdate()
+            control.fecha_pago = fecha_pago or timezone.localdate()
 
         elif control.monto_recibido > Decimal("0.00"):
             control.estado = ControlAnticipoCotizacion.EstadoAnticipo.PARCIAL
-            control.fecha_pago = timezone.localdate()
+            control.fecha_pago = fecha_pago or timezone.localdate()
 
         elif control.porcentaje_requerido > Decimal("0.00"):
             control.estado = ControlAnticipoCotizacion.EstadoAnticipo.SOLICITADO
@@ -4512,63 +4837,223 @@ def requisicion_material_pdf(request, pk):
         )
 
     return response
+def obtener_decisiones_ventas_permitidas(validacion):
+    """
+    Devuelve únicamente las decisiones que tienen sentido
+    según el resultado reportado por Almacén.
+    """
+
+    D = ValidacionRequisicionAlmacen.DecisionVentas
+    E = ValidacionRequisicionAlmacen.EstadoValidacion
+
+
+    if validacion.estado == E.DISPONIBLE_EXACTO:
+
+        return [
+            D.USAR_EXISTENCIA,
+            D.COMPRAR_TODO,
+        ]
+
+
+    if validacion.estado == E.DISPONIBLE_PARCIAL:
+
+        return [
+            D.USAR_PARCIAL_Y_COMPRAR,
+            D.COMPRAR_TODO,
+            D.CONTINUAR_CON_DISPONIBLE,
+            D.CONTINUAR_SIN_MATERIAL,
+        ]
+
+
+    if validacion.estado == E.ALTERNATIVA_PROPUESTA:
+
+        return [
+            D.ACEPTAR_ALTERNATIVA,
+            D.COMPRAR_SOLICITADO,
+            D.CONTINUAR_SIN_MATERIAL,
+        ]
+
+
+    if validacion.estado in [
+        E.NO_DISPONIBLE,
+        E.NO_REGISTRADO,
+        E.ENVIAR_A_COMPRAS,
+    ]:
+
+        return [
+            D.COMPRAR_SOLICITADO,
+            D.CONTINUAR_SIN_MATERIAL,
+        ]
+
+
+    return []
+
+def normalizar_decision_ventas_anterior(validacion, decision):
+    """
+    Convierte decisiones antiguas al nuevo esquema operacional.
+    Esto permite conservar compatibilidad con registros y formularios
+    anteriores mientras terminamos el rediseño.
+    """
+
+    D = ValidacionRequisicionAlmacen.DecisionVentas
+    E = ValidacionRequisicionAlmacen.EstadoValidacion
+
+
+    if decision == D.SIN_ACCION:
+
+        if validacion.estado == E.DISPONIBLE_EXACTO:
+            return D.USAR_EXISTENCIA
+
+        if validacion.cantidad_cubierta > 0:
+            return D.CONTINUAR_CON_DISPONIBLE
+
+        return D.CONTINUAR_SIN_MATERIAL
+
+
+    if decision == D.RECHAZAR_ALTERNATIVA:
+
+        return D.COMPRAR_SOLICITADO
+
+
+    if decision == D.ENVIAR_A_COMPRAS:
+
+        if validacion.estado == E.DISPONIBLE_PARCIAL:
+            return D.USAR_PARCIAL_Y_COMPRAR
+
+        return D.COMPRAR_SOLICITADO
+
+
+    if decision == D.CONTINUAR:
+
+        if validacion.cantidad_cubierta > 0:
+            return D.CONTINUAR_CON_DISPONIBLE
+
+        return D.CONTINUAR_SIN_MATERIAL
+
+
+    return decision
+
 
 
 def actualizar_estado_requisicion_por_decisiones_ventas(requisicion):
-    validaciones = ValidacionRequisicionAlmacen.objects.filter(
-        requisicion=requisicion,
-        detalle_requisicion__activo=True,
+
+    validaciones = list(
+        ValidacionRequisicionAlmacen.objects.filter(
+            requisicion=requisicion,
+            detalle_requisicion__activo=True,
+        )
     )
 
-    if not validaciones.exists():
-        return
+    if not validaciones:
+        return False
 
-    estados = list(validaciones.values_list("estado", flat=True))
-    decisiones = list(validaciones.values_list("decision_ventas", flat=True))
 
-    hay_alternativas_pendientes = validaciones.filter(
-        estado=ValidacionRequisicionAlmacen.EstadoValidacion.ALTERNATIVA_PROPUESTA,
-        decision_ventas=ValidacionRequisicionAlmacen.DecisionVentas.PENDIENTE,
-    ).exists()
+    D = ValidacionRequisicionAlmacen.DecisionVentas
+    E = ValidacionRequisicionAlmacen.EstadoValidacion
 
-    hay_compras = validaciones.filter(
-        decision_ventas__in=[
-            ValidacionRequisicionAlmacen.DecisionVentas.ENVIAR_A_COMPRAS,
-            ValidacionRequisicionAlmacen.DecisionVentas.RECHAZAR_ALTERNATIVA,
-        ]
-    ).exists()
 
-    hay_faltantes = validaciones.filter(cantidad_a_comprar__gt=0).exists()
+    # ============================================================
+    # REVISAR SI TODAVÍA HAY DECISIONES PENDIENTES
+    # ============================================================
 
-    hay_no_registrados = (
-        ValidacionRequisicionAlmacen.EstadoValidacion.NO_REGISTRADO in estados
-    )
+    pendientes = []
 
-    if hay_alternativas_pendientes:
-        requisicion.estado = (
-            RequisicionMaterialVenta.EstadoRequisicion.CON_ALTERNATIVAS_PENDIENTES
+    for validacion in validaciones:
+
+        # Una existencia exacta puede considerarse resuelta
+        # automáticamente si Ventas todavía no eligió otra acción.
+        if (
+            validacion.estado == E.DISPONIBLE_EXACTO
+            and validacion.decision_ventas == D.PENDIENTE
+        ):
+            continue
+
+        if validacion.decision_ventas == D.PENDIENTE:
+            pendientes.append(validacion)
+
+
+    # ============================================================
+    # TODAVÍA FALTA QUE VENTAS DECIDA
+    # ============================================================
+
+    if pendientes:
+
+        tiene_alternativas_pendientes = any(
+            validacion.estado == E.ALTERNATIVA_PROPUESTA
+            for validacion in pendientes
         )
 
-    elif hay_compras or hay_faltantes or hay_no_registrados:
-        requisicion.estado = (
-            RequisicionMaterialVenta.EstadoRequisicion.LISTA_PARA_COMPRAS
-        )
+        if tiene_alternativas_pendientes:
 
-    elif all(
-        decision
-        in [
-            ValidacionRequisicionAlmacen.DecisionVentas.SIN_ACCION,
-            ValidacionRequisicionAlmacen.DecisionVentas.CONTINUAR,
-            ValidacionRequisicionAlmacen.DecisionVentas.ACEPTAR_ALTERNATIVA,
-        ]
-        for decision in decisiones
-    ):
-        requisicion.estado = RequisicionMaterialVenta.EstadoRequisicion.COMPLETA
+            requisicion.estado = (
+                RequisicionMaterialVenta
+                .EstadoRequisicion
+                .CON_ALTERNATIVAS_PENDIENTES
+            )
+
+        else:
+
+            requisicion.estado = (
+                RequisicionMaterialVenta
+                .EstadoRequisicion
+                .VALIDADA_ALMACEN
+            )
+
+        revision_completa = False
+
+
+    # ============================================================
+    # TODAS LAS INCIDENCIAS YA FUERON RESUELTAS
+    # ============================================================
 
     else:
-        requisicion.estado = RequisicionMaterialVenta.EstadoRequisicion.VALIDADA_ALMACEN
 
-    requisicion.save(update_fields=["estado", "actualizado_en"])
+        decisiones_compra = {
+            D.USAR_PARCIAL_Y_COMPRAR,
+            D.COMPRAR_TODO,
+            D.COMPRAR_SOLICITADO,
+
+            # Compatibilidad histórica
+            D.ENVIAR_A_COMPRAS,
+            D.RECHAZAR_ALTERNATIVA,
+        }
+
+
+        requiere_compra = any(
+            validacion.decision_ventas in decisiones_compra
+            for validacion in validaciones
+        )
+
+
+        if requiere_compra:
+
+            requisicion.estado = (
+                RequisicionMaterialVenta
+                .EstadoRequisicion
+                .LISTA_PARA_COMPRAS
+            )
+
+        else:
+
+            requisicion.estado = (
+                RequisicionMaterialVenta
+                .EstadoRequisicion
+                .COMPLETA
+            )
+
+
+        revision_completa = True
+
+
+    requisicion.save(
+        update_fields=[
+            "estado",
+            "actualizado_en",
+        ]
+    )
+
+
+    return revision_completa
 
 
 @login_required
@@ -4608,58 +5093,243 @@ def requisicion_material_resultado_almacen(request, pk):
         )
     )
 
-    resumen = {
-        "total": validaciones.count(),
-        "completas": 0,
-        "faltantes": 0,
-        "alternativas": 0,
-        "no_registradas": 0,
-        "comprar": 0,
+    # Convertimos el queryset a lista porque vamos a enriquecer
+    # cada validación con información visual para Ventas.
+    validaciones = list(validaciones)
+
+    D = ValidacionRequisicionAlmacen.DecisionVentas
+    E = ValidacionRequisicionAlmacen.EstadoValidacion
+
+
+    # ============================================================
+    # GRUPOS VISUALES DE VENTAS
+    # ============================================================
+
+    validaciones_pendientes = []
+    validaciones_resueltas = []
+    validaciones_disponibles = []
+
+
+    # ============================================================
+    # DECISIONES QUE IMPLICAN COMPRA
+    # ============================================================
+
+    decisiones_compra = {
+        D.USAR_PARCIAL_Y_COMPRAR,
+        D.COMPRAR_TODO,
+        D.COMPRAR_SOLICITADO,
+
+        # Compatibilidad temporal
+        D.ENVIAR_A_COMPRAS,
+        D.RECHAZAR_ALTERNATIVA,
     }
 
-    for validacion in validaciones:
-        sugerencias = list(validacion.sugerencias_toma.all())
 
-        validacion.primera_sugerencia = sugerencias[0] if sugerencias else None
-        validacion.producto_resultado = (
-            validacion.producto_exacto or validacion.producto_alternativo
+    # ============================================================
+    # DECISIONES QUE PERMITEN PREPARAR MATERIAL DE ALMACÉN
+    # ============================================================
+
+    decisiones_preparables = {
+        D.USAR_EXISTENCIA,
+        D.USAR_PARCIAL_Y_COMPRAR,
+        D.ACEPTAR_ALTERNATIVA,
+        D.CONTINUAR_CON_DISPONIBLE,
+
+        # Compatibilidad temporal
+        D.SIN_ACCION,
+    }
+
+
+    # ============================================================
+    # RESUMEN PARA LA NUEVA INTERFAZ
+    # ============================================================
+
+    resumen = {
+        "total": len(validaciones),
+
+        "pendientes": 0,
+        "resueltas": 0,
+        "disponibles": 0,
+
+        "faltantes_almacen": 0,
+        "alternativas": 0,
+        "no_registradas": 0,
+
+        "comprar": 0,
+        "preparables": 0,
+    }
+
+
+    for validacion in validaciones:
+
+        # ========================================================
+        # DATOS AUXILIARES DEL RESULTADO DE ALMACÉN
+        # ========================================================
+
+        sugerencias = list(
+            validacion.sugerencias_toma.all()
         )
 
+        validacion.primera_sugerencia = (
+            sugerencias[0]
+            if sugerencias
+            else None
+        )
+
+
+        validacion.producto_resultado = (
+            validacion.producto_exacto
+            or validacion.producto_alternativo
+        )
+
+
         if validacion.producto_exacto:
-            validacion.disponible_visual = validacion.cantidad_disponible_exacta
+
+            validacion.disponible_visual = (
+                validacion.cantidad_disponible_exacta
+            )
+
         elif validacion.producto_alternativo:
-            validacion.disponible_visual = validacion.cantidad_disponible_alternativa
+
+            validacion.disponible_visual = (
+                validacion.cantidad_disponible_alternativa
+            )
+
         else:
+
             validacion.disponible_visual = 0
 
-        if (
-            validacion.estado
-            == ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_EXACTO
-        ):
-            resumen["completas"] += 1
+
+        # ========================================================
+        # OPCIONES QUE VENTAS PUEDE ELEGIR EN ESTA PARTIDA
+        # ========================================================
+
+        decisiones_permitidas = (
+            obtener_decisiones_ventas_permitidas(
+                validacion
+            )
+        )
+
+        validacion.decisiones_permitidas_ui = [
+            {
+                "value": decision.value,
+                "label": decision.label,
+            }
+            for decision in decisiones_permitidas
+        ]
+
+
+        # ========================================================
+        # DECISIÓN ACTUAL
+        # ========================================================
+
+        validacion.decision_actual_label = (
+            validacion.get_decision_ventas_display()
+        )
+
+
+        # ========================================================
+        # DISPONIBLE EXACTO SIN DECISIÓN MANUAL
+        #
+        # Este caso se considera resoluble automáticamente.
+        # En el cierre final lo convertiremos a USAR_EXISTENCIA.
+        # ========================================================
+
+        validacion.es_disponible_automatico = (
+            validacion.estado == E.DISPONIBLE_EXACTO
+            and validacion.decision_ventas == D.PENDIENTE
+        )
+
+
+        # ========================================================
+        # ¿VENTAS TIENE QUE TOMAR UNA DECISIÓN?
+        # ========================================================
+
+        validacion.esta_pendiente_ventas = (
+            validacion.decision_ventas == D.PENDIENTE
+            and not validacion.es_disponible_automatico
+        )
+
+
+        # ========================================================
+        # AGRUPAR PARA LA INTERFAZ
+        # ========================================================
+
+        if validacion.esta_pendiente_ventas:
+
+            validaciones_pendientes.append(
+                validacion
+            )
+
+            resumen["pendientes"] += 1
+
+
+        elif validacion.es_disponible_automatico:
+
+            validaciones_disponibles.append(
+                validacion
+            )
+
+            resumen["disponibles"] += 1
+            resumen["resueltas"] += 1
+            resumen["preparables"] += 1
+
+
+        else:
+
+            validaciones_resueltas.append(
+                validacion
+            )
+
+            resumen["resueltas"] += 1
+
+
+            if (
+                validacion.decision_ventas
+                in decisiones_compra
+            ):
+                resumen["comprar"] += 1
+
+
+            if (
+                validacion.decision_ventas
+                in decisiones_preparables
+            ):
+                resumen["preparables"] += 1
+
+
+        # ========================================================
+        # INFORMACIÓN DEL RESULTADO ORIGINAL DE ALMACÉN
+        # ========================================================
 
         if validacion.cantidad_a_comprar > 0:
-            resumen["faltantes"] += 1
-            resumen["comprar"] += 1
+            resumen["faltantes_almacen"] += 1
 
-        if (
-            validacion.estado
-            == ValidacionRequisicionAlmacen.EstadoValidacion.ALTERNATIVA_PROPUESTA
-        ):
+
+        if validacion.estado == E.ALTERNATIVA_PROPUESTA:
             resumen["alternativas"] += 1
 
-        if (
-            validacion.estado
-            == ValidacionRequisicionAlmacen.EstadoValidacion.NO_REGISTRADO
-        ):
+
+        if validacion.estado == E.NO_REGISTRADO:
             resumen["no_registradas"] += 1
+            
+            
     origen = request.GET.get("origen", "").strip()
 
     context = {
         "requisicion": requisicion,
+
+        # Temporalmente lo conservamos para que la pantalla
+        # vieja siga funcionando mientras hacemos el rediseño.
         "validaciones": validaciones,
-        "resumen": resumen,
         "decisiones_ventas": ValidacionRequisicionAlmacen.DecisionVentas.choices,
+
+        # Nueva interfaz
+        "validaciones_pendientes": validaciones_pendientes,
+        "validaciones_resueltas": validaciones_resueltas,
+        "validaciones_disponibles": validaciones_disponibles,
+
+        "resumen": resumen,
         "origen": origen,
     }
 
@@ -4686,38 +5356,67 @@ def requisicion_material_decidir_validacion(request, pk, validacion_pk):
         return redirect(
             f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
         )
+    if requisicion.ventas_reviso_resultado_almacen:
 
-    decision = request.POST.get("decision_ventas", "").strip()
-    observaciones = request.POST.get("observaciones_ventas", "").strip()
+        messages.warning(
+            request,
+            (
+                "Las decisiones de esta requisición ya fueron confirmadas "
+                "y no pueden modificarse desde esta pantalla."
+            ),
+        )
 
-    decisiones_validas = dict(ValidacionRequisicionAlmacen.DecisionVentas.choices)
-
-    if decision not in decisiones_validas:
-        messages.error(request, "La decisión seleccionada no es válida.")
         return redirect(
             f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
         )
+
+    decision = request.POST.get("decision_ventas", "").strip()
+    observaciones = request.POST.get("observaciones_ventas", "").strip()
+    
+    decision = normalizar_decision_ventas_anterior(
+        validacion,
+        decision,
+    )
+    
+    decisiones_permitidas = obtener_decisiones_ventas_permitidas(
+        validacion
+    )
+
+
+    if decision not in decisiones_permitidas:
+
+        messages.error(
+            request,
+            "La decisión seleccionada no corresponde con la situación actual del material.",
+        )
+
+        return redirect(
+            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+        )
+
 
     validacion.decision_ventas = decision
     validacion.decision_ventas_por = request.user
     validacion.fecha_decision_ventas = timezone.now()
     validacion.observaciones_ventas = observaciones or None
 
-    if decision in [
-        ValidacionRequisicionAlmacen.DecisionVentas.ACEPTAR_ALTERNATIVA,
-        ValidacionRequisicionAlmacen.DecisionVentas.RECHAZAR_ALTERNATIVA,
-        ValidacionRequisicionAlmacen.DecisionVentas.ENVIAR_A_COMPRAS,
-        ValidacionRequisicionAlmacen.DecisionVentas.CONTINUAR,
-        ValidacionRequisicionAlmacen.DecisionVentas.SIN_ACCION,
-    ]:
-        validacion.requiere_decision_ventas = False
+    validacion.requiere_decision_ventas = False
 
     validacion.save()
 
-    actualizar_estado_requisicion_por_decisiones_ventas(requisicion)
-    requisicion.ventas_reviso_resultado_almacen = True
-    requisicion.fecha_revision_resultado_ventas = timezone.now()
-    requisicion.resultado_ventas_revisado_por = request.user
+    revision_completa = actualizar_estado_requisicion_por_decisiones_ventas(
+        requisicion
+    )
+
+    # ============================================================
+    # GUARDAR UNA DECISIÓN NO CIERRA TODAVÍA LA REVISIÓN DE VENTAS
+    # El cierre ocurrirá con "Confirmar decisiones".
+    # ============================================================
+
+    requisicion.ventas_reviso_resultado_almacen = False
+    requisicion.fecha_revision_resultado_ventas = None
+    requisicion.resultado_ventas_revisado_por = None
+
     requisicion.save(
         update_fields=[
             "ventas_reviso_resultado_almacen",
@@ -4727,15 +5426,281 @@ def requisicion_material_decidir_validacion(request, pk, validacion_pk):
         ]
     )
 
-    messages.success(
-        request,
-        f"Se guardó la decisión de Ventas para la partida {validacion.detalle_requisicion.partida}.",
+    requisicion.save(
+        update_fields=[
+            "ventas_reviso_resultado_almacen",
+            "fecha_revision_resultado_ventas",
+            "resultado_ventas_revisado_por",
+            "actualizado_en",
+        ]
     )
+    if revision_completa:
+
+        messages.success(
+            request,
+            (
+                f"Se guardó la decisión de la partida "
+                f"{validacion.detalle_requisicion.partida}. "
+                "Todas las partidas ya están resueltas; revisa el resultado "
+                "antes de confirmar las decisiones."
+            ),
+        )
+
+    else:
+
+        messages.success(
+            request,
+            (
+                f"Se guardó la decisión de la partida "
+                f"{validacion.detalle_requisicion.partida}."
+            ),
+        )
 
     return redirect(
         f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
     )
 
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+@transaction.atomic
+def requisicion_material_confirmar_decisiones(request, pk):
+
+    requisicion = get_object_or_404(
+        RequisicionMaterialVenta.objects.select_for_update(),
+        pk=pk,
+        activo=True,
+    )
+
+    if request.method != "POST":
+        return redirect(
+            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+        )
+
+
+    # ============================================================
+    # ALMACÉN DEBE HABER ENVIADO PRIMERO SU RESULTADO
+    # ============================================================
+
+    if not requisicion.resultado_almacen_enviado:
+
+        messages.error(
+            request,
+            "Almacén todavía no ha enviado el resultado de esta requisición.",
+        )
+
+        return redirect(
+            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+        )
+
+
+    # ============================================================
+    # EVITAR CONFIRMAR DOS VECES
+    # ============================================================
+
+    if requisicion.ventas_reviso_resultado_almacen:
+
+        messages.info(
+            request,
+            "Las decisiones de esta requisición ya fueron confirmadas.",
+        )
+
+        return redirect(
+            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+        )
+
+
+    validaciones = list(
+        ValidacionRequisicionAlmacen.objects
+        .select_for_update()
+        .select_related(
+            "detalle_requisicion",
+            "producto_exacto",
+            "producto_alternativo",
+        )
+        .filter(
+            requisicion=requisicion,
+            detalle_requisicion__activo=True,
+        )
+        .order_by(
+            "detalle_requisicion__partida",
+            "detalle_requisicion__id",
+        )
+    )
+
+
+    if not validaciones:
+
+        messages.error(
+            request,
+            "La requisición no tiene validaciones de Almacén.",
+        )
+
+        return redirect(
+            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+        )
+
+
+    D = ValidacionRequisicionAlmacen.DecisionVentas
+    E = ValidacionRequisicionAlmacen.EstadoValidacion
+
+    pendientes = []
+
+
+    # ============================================================
+    # VALIDAR Y NORMALIZAR TODAS LAS PARTIDAS
+    # ============================================================
+
+    for validacion in validaciones:
+
+        decision = normalizar_decision_ventas_anterior(
+            validacion,
+            validacion.decision_ventas,
+        )
+
+
+        # --------------------------------------------------------
+        # MATERIAL EXACTO Y SUFICIENTE
+        #
+        # Si Ventas no cambió nada, la acción natural es utilizar
+        # la existencia reportada por Almacén.
+        # --------------------------------------------------------
+
+        if (
+            validacion.estado == E.DISPONIBLE_EXACTO
+            and decision == D.PENDIENTE
+        ):
+
+            decision = D.USAR_EXISTENCIA
+
+
+        # --------------------------------------------------------
+        # CUALQUIER OTRO PENDIENTE IMPIDE CONFIRMAR
+        # --------------------------------------------------------
+
+        elif decision == D.PENDIENTE:
+
+            pendientes.append(
+                str(validacion.detalle_requisicion.partida)
+            )
+
+            continue
+
+
+        # --------------------------------------------------------
+        # LA DECISIÓN DEBE SER VÁLIDA PARA ESA SITUACIÓN
+        # --------------------------------------------------------
+
+        decisiones_permitidas = obtener_decisiones_ventas_permitidas(
+            validacion
+        )
+
+        if decision not in decisiones_permitidas:
+
+            messages.error(
+                request,
+                (
+                    f"La decisión de la partida "
+                    f"{validacion.detalle_requisicion.partida} "
+                    "ya no corresponde con el resultado actual de Almacén."
+                ),
+            )
+
+            return redirect(
+                f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+            )
+
+
+        # --------------------------------------------------------
+        # GUARDAR LA DECISIÓN NORMALIZADA / AUTOMÁTICA
+        # --------------------------------------------------------
+
+        ValidacionRequisicionAlmacen.objects.filter(
+            pk=validacion.pk
+        ).update(
+            decision_ventas=decision,
+            decision_ventas_por=request.user,
+            fecha_decision_ventas=timezone.now(),
+            requiere_decision_ventas=False,
+        )
+
+
+    # ============================================================
+    # SI FALTA ALGO, NO CERRAMOS VENTAS
+    # ============================================================
+
+    if pendientes:
+
+        messages.error(
+            request,
+            (
+                "No puedes confirmar todavía. "
+                "Falta decidir la"
+                + ("s" if len(pendientes) != 1 else "")
+                + " partida"
+                + ("s" if len(pendientes) != 1 else "")
+                + f": {', '.join(pendientes)}."
+            ),
+        )
+
+        return redirect(
+            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+        )
+
+
+    # ============================================================
+    # RECALCULAR ESTADO FINAL DE LA REQUISICIÓN
+    # ============================================================
+
+    revision_completa = (
+        actualizar_estado_requisicion_por_decisiones_ventas(
+            requisicion
+        )
+    )
+
+
+    if not revision_completa:
+
+        messages.error(
+            request,
+            "Todavía existen partidas pendientes de resolver.",
+        )
+
+        return redirect(
+            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+        )
+
+
+    # ============================================================
+    # CIERRE FORMAL DE VENTAS
+    # ============================================================
+
+    requisicion.ventas_reviso_resultado_almacen = True
+    requisicion.fecha_revision_resultado_ventas = timezone.now()
+    requisicion.resultado_ventas_revisado_por = request.user
+
+    requisicion.save(
+        update_fields=[
+            "ventas_reviso_resultado_almacen",
+            "fecha_revision_resultado_ventas",
+            "resultado_ventas_revisado_por",
+            "actualizado_en",
+        ]
+    )
+
+
+    messages.success(
+        request,
+        (
+            "Las decisiones fueron confirmadas correctamente. "
+            "La requisición quedó lista para continuar con "
+            "Preparación y, cuando corresponda, Compras."
+        ),
+    )
+
+    return redirect(
+        f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+    )
 
 @login_required
 @permiso_modulo_required("VENTAS", "ver")

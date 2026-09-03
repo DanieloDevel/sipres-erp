@@ -36,6 +36,11 @@ urlpatterns = [
         name="validar_requisicion_detalle",
     ),
     path(
+        "requisiciones/<int:pk>/validar/<int:validacion_pk>/reabrir/",
+        views.reabrir_validacion_requisicion,
+        name="reabrir_validacion_requisicion",
+    ),
+    path(
         "requisiciones/<int:pk>/recalcular-validacion/",
         views.recalcular_validacion_requisicion,
         name="recalcular_validacion_requisicion",
@@ -44,5 +49,25 @@ urlpatterns = [
         "requisiciones/<int:pk>/finalizar-validacion/",
         views.finalizar_validacion_requisicion,
         name="finalizar_validacion_requisicion",
+    ),
+    path(
+        "requisiciones/<int:pk>/orden-preparacion/",
+        views.orden_preparacion_servicio,
+        name="orden_preparacion_servicio",
+    ),
+    path(
+        "preparaciones/<int:pk>/agregar-elemento/",
+        views.agregar_elemento_preparacion,
+        name="agregar_elemento_preparacion",
+    ),
+    path(
+        "requisiciones/<int:pk>/iniciar-preparacion/",
+        views.iniciar_preparacion_servicio,
+        name="iniciar_preparacion_servicio",
+    ),
+    path(
+        "preparaciones/<int:pk>/",
+        views.preparacion_servicio,
+        name="preparacion_servicio",
     ),
 ]

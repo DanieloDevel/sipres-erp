@@ -1,0 +1,106 @@
+/* =========================================================
+   COTIZADOR - MENÚ DE ACCIONES POR PARTIDA
+   ========================================================= */
+
+.cotizador-acciones-cell {
+    width: 46px;
+    min-width: 46px;
+    max-width: 46px;
+
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+
+    text-align: center !important;
+}
+
+
+/* =========================================================
+   BOTÓN
+   ========================================================= */
+
+.cotizador-acciones-toggle {
+    width: 32px;
+    height: 32px;
+
+    padding: 0;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 8px;
+}
+
+
+.cotizador-acciones-toggle i {
+    font-size: .9rem;
+}
+
+
+/* =========================================================
+   MENÚ
+   ========================================================= */
+
+.cotizador-acciones-menu {
+    min-width: 205px;
+
+    padding: 6px;
+
+    border-color: #dbe3ed;
+    border-radius: 10px;
+
+    box-shadow:
+        0 10px 30px rgba(15, 23, 42, .14);
+}
+
+
+.cotizador-acciones-menu .dropdown-item {
+    min-height: 34px;
+
+    display: flex;
+    align-items: center;
+
+    gap: 9px;
+
+    padding: 7px 9px;
+
+    border-radius: 7px;
+
+    font-size: .78rem;
+}
+
+
+.cotizador-acciones-menu .dropdown-item i {
+    width: 18px;
+
+    text-align: center;
+
+    font-size: .9rem;
+}
+
+
+/* Guardar catálogo */
+
+.cotizador-acciones-menu .cotizador-accion-catalogo {
+    color: #15803d;
+}
+
+
+.cotizador-acciones-menu .cotizador-accion-catalogo:hover {
+    color: #166534;
+    background: #f0fdf4;
+}
+
+
+/* El form de eliminar no debe introducir márgenes */
+
+.cotizador-acciones-menu form {
+    margin: 0;
+}
+
+
+/* Separador más compacto */
+
+.cotizador-acciones-menu .dropdown-divider {
+    margin: 5px 2px;
+}

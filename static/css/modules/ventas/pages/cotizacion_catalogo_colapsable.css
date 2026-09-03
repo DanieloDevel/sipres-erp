@@ -1,0 +1,177 @@
+/* =========================================================
+   COTIZADOR - CATÁLOGO COLAPSABLE
+   ========================================================= */
+
+
+/* ---------------------------------------------------------
+   Transición general del workspace
+   --------------------------------------------------------- */
+
+.cotizador-workspace {
+    transition: grid-template-columns 0.2s ease;
+}
+
+
+/* ---------------------------------------------------------
+   Workspace con catálogo cerrado
+   --------------------------------------------------------- */
+
+.cotizador-workspace.is-catalog-collapsed {
+    grid-template-columns:
+        minmax(600px, 1fr)
+        370px
+        44px;
+}
+
+
+/* ---------------------------------------------------------
+   Panel normal
+   --------------------------------------------------------- */
+
+.cotizador-catalogo-panel {
+    min-width: 0;
+}
+
+
+/* ---------------------------------------------------------
+   Botón para cerrar
+   --------------------------------------------------------- */
+
+.cotizador-catalogo-collapse-btn {
+    width: 30px;
+    height: 30px;
+
+    flex: 0 0 30px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+
+    border-radius: 8px;
+}
+
+
+/* ---------------------------------------------------------
+   Rail cerrado
+   --------------------------------------------------------- */
+
+.cotizador-catalogo-rail {
+    display: none;
+
+    width: 44px;
+    min-height: 180px;
+
+    padding: 10px 0;
+
+    border: 1px solid #dbe3ed;
+    border-radius: 12px;
+
+    background: #ffffff;
+    color: #475569;
+
+    cursor: pointer;
+
+    align-items: center;
+    justify-content: flex-start;
+    flex-direction: column;
+
+    gap: 9px;
+
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+
+    transition:
+        border-color 0.18s ease,
+        background 0.18s ease,
+        color 0.18s ease;
+}
+
+.cotizador-catalogo-rail:hover {
+    color: #0d6efd;
+    border-color: rgba(13, 110, 253, 0.45);
+    background: #f8fbff;
+}
+
+.cotizador-catalogo-rail i {
+    font-size: 0.95rem;
+}
+
+
+/* Texto vertical */
+
+.cotizador-catalogo-rail span {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+
+/* ---------------------------------------------------------
+   Estado cerrado
+   --------------------------------------------------------- */
+
+.cotizador-workspace.is-catalog-collapsed
+.cotizador-side {
+    min-width: 44px;
+    width: 44px;
+}
+
+.cotizador-workspace.is-catalog-collapsed
+.cotizador-catalogo-panel {
+    display: none;
+}
+
+.cotizador-workspace.is-catalog-collapsed
+.cotizador-catalogo-rail {
+    display: flex;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 1550px) {
+
+    .cotizador-workspace.is-catalog-collapsed {
+        grid-template-columns:
+            minmax(560px, 1fr)
+            370px
+            44px;
+    }
+
+}
+
+
+/*
+   Debajo de 1300 px el cotizador ya cambia a una sola
+   columna. Ahí no tiene sentido ocultar el catálogo.
+*/
+
+@media (max-width: 1300px) {
+
+    .cotizador-catalogo-collapse-btn,
+    .cotizador-catalogo-rail {
+        display: none !important;
+    }
+
+    .cotizador-workspace.is-catalog-collapsed {
+        grid-template-columns: 1fr;
+    }
+
+    .cotizador-workspace.is-catalog-collapsed
+    .cotizador-side {
+        width: auto;
+        min-width: 0;
+    }
+
+    .cotizador-workspace.is-catalog-collapsed
+    .cotizador-catalogo-panel {
+        display: block;
+    }
+
+}

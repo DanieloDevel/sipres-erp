@@ -1,0 +1,646 @@
+  {% load humanize %}
+
+  {% if request.GET.actualizar == "1" %}
+        <div class="modal fade"
+             id="modalAsistenteFlujoCotizacion"
+             tabindex="-1"
+             aria-labelledby="modalAsistenteFlujoCotizacionLabel"
+             aria-hidden="true"
+             data-auto-open="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <!-- =====================================================
+                 HEADER
+            ====================================================== -->
+                    <div class="modal-header">
+                        <div>
+                            <h5 class="modal-title" id="modalAsistenteFlujoCotizacionLabel">
+                                <i class="bi bi-signpost-split"></i>
+                                Estado de la cotización
+                            </h5>
+                            <small class="text-muted">{{ cotizacion.folio }}</small>
+                        </div>
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="Cerrar"></button>
+                    </div>
+                    <!-- =====================================================
+                 CONTENIDO
+            ====================================================== -->
+                    <div class="modal-body">
+                        <!-- =================================================
+                     APROBADA POR DIRECCIÓN
+                ================================================== -->
+                        {% if cotizacion.estado == "APROBADA" %}
+                            <div class="text-center py-3">
+                                <div class="fs-1 text-success mb-3">
+                                    <i class="bi bi-patch-check-fill"></i>
+                                </div>
+                                <h4 class="mb-2">Cotización aprobada</h4>
+                                <p class="text-muted mb-3">
+                                    Dirección autorizó esta cotización.
+                                    Ya puedes continuar con el proceso comercial.
+                                </p>
+                                {% if cotizacion.aprobada_por %}
+                                    <div class="small text-muted mb-3">
+                                        Aprobada por
+                                        <strong>
+                                            {% if cotizacion.aprobada_por.get_full_name %}
+                                                {{ cotizacion.aprobada_por.get_full_name }}
+                                            {% else %}
+                                                {{ cotizacion.aprobada_por.username }}
+                                            {% endif %}
+                                        </strong>
+                                        {% if cotizacion.fecha_aprobacion %}
+                                            ·
+                                            {{ cotizacion.fecha_aprobacion|date:"d/m/Y H:i" }}
+                                        {% endif %}
+                                    </div>
+                                {% endif %}
+                                {% if cotizacion.observaciones_direccion %}
+                                    <div class="alert alert-light text-start mb-3">
+                                        <strong>Observaciones de Dirección</strong>
+                                        <div class="mt-1">{{ cotizacion.observaciones_direccion|linebreaksbr }}</div>
+                                    </div>
+                                {% endif %}
+                                <div class="alert alert-success text-start mb-0">
+                                    <strong>
+                                        <i class="bi bi-arrow-right-circle-fill"></i>
+                                        ¿Qué sigue?
+                                    </strong>
+                                    <div class="mt-1">
+                                        Preparar y enviar la cotización
+                                        autorizada al cliente.
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- =================================================
+                     CORRECCIÓN DE DIRECCIÓN
+                ================================================== -->
+                        {% elif cotizacion.estado == "CORRECCION_SOLICITADA" %}
+                            <div class="text-center py-3">
+                                <div class="fs-1 text-warning mb-3">
+                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                </div>
+                                <h4 class="mb-2">Dirección solicitó correcciones</h4>
+                                <p class="text-muted mb-3">
+                                    La cotización volvió a quedar disponible
+                                    para edición.
+                                </p>
+                                {% if cotizacion.observaciones_direccion %}
+                                    <div class="alert alert-warning text-start mb-0">
+                                        <strong>Corrección solicitada</strong>
+                                        <div class="mt-2">{{ cotizacion.observaciones_direccion|linebreaksbr }}</div>
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <!-- =================================================
+                     EN REVISIÓN DE DIRECCIÓN
+                ================================================== -->
+                        {% elif cotizacion.estado == "EN_REVISION_DIRECCION" %}
+                            <div class="text-center py-3">
+                                <div class="fs-1 text-warning mb-3">
+                                    <i class="bi bi-hourglass-split"></i>
+                                </div>
+                                <h4 class="mb-2">Continúa en revisión</h4>
+                                <p class="text-muted mb-0">
+                                    Dirección todavía no ha aprobado la cotización
+                                    ni ha solicitado correcciones.
+                                </p>
+                            </div>
+                            <!-- =================================================
+                     ENVIADA AL CLIENTE
+                ================================================== -->
+                        {% elif cotizacion.estado == "ENVIADA_CLIENTE" %}
+                            <div class="text-center py-3">
+                                <div class="fs-1 text-primary mb-3">
+                                    <i class="bi bi-send-check-fill"></i>
+                                </div>
+                                <h4 class="mb-2">Cotización enviada al cliente</h4>
+                                <p class="text-muted mb-3">
+                                    La cotización fue enviada correctamente
+                                    y se encuentra esperando respuesta.
+                                </p>
+                                {% if cotizacion.fecha_envio %}
+                                    <div class="small text-muted mb-3">
+                                        Enviada el
+                                        <strong>{{ cotizacion.fecha_envio|date:"d/m/Y H:i" }}</strong>
+                                        {% if cotizacion.medio_envio != "SIN_MEDIO" %}
+                                            · {{ cotizacion.get_medio_envio_display }}
+                                        {% endif %}
+                                    </div>
+                                {% endif %}
+                                <div class="alert alert-info text-start mb-0">
+                                    <strong>
+                                        <i class="bi bi-hourglass-split"></i>
+                                        ¿Qué sigue?
+                                    </strong>
+                                    <div class="mt-1">
+                                        Esperar la respuesta del cliente.
+                                        Cuando responda, registra si aceptó
+                                        o rechazó la propuesta.
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- =================================================
+                     ACEPTADA POR EL CLIENTE
+                    ================================================== -->
+                    {% elif cotizacion.estado == "ACEPTADA" %}
+
+                        <!-- =========================================================
+                            TODAVÍA NO HAY CONTROL DE ANTICIPO
+                        ========================================================== -->
+                        {% if not control_anticipo_obj %}
+
+                            <div class="text-center py-3">
+
+                                <div class="fs-1 text-success mb-3">
+                                    <i class="bi bi-hand-thumbs-up-fill"></i>
+                                </div>
+
+                                <h4 class="mb-2">
+                                    Cotización aceptada
+                                </h4>
+
+                                <p class="text-muted mb-3">
+                                    El cliente aceptó la propuesta comercial.
+                                </p>
+
+                                <div class="alert alert-warning text-start mb-0">
+
+                                    <strong>
+                                        <i class="bi bi-cash-coin"></i>
+                                        ¿Qué sigue?
+                                    </strong>
+
+                                    <div class="mt-1">
+                                        Registra el anticipo o la condición de pago
+                                        antes de preparar los materiales del proyecto.
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                        <!-- =========================================================
+                            ANTICIPO TODAVÍA PENDIENTE
+                        ========================================================== -->
+                        {% elif control_anticipo_obj.estado != "RECIBIDO" and control_anticipo_obj.estado != "NO_REQUIERE" %}
+
+                            <div class="text-center py-3">
+
+                                <div class="fs-1 text-warning mb-3">
+                                    <i class="bi bi-hourglass-split"></i>
+                                </div>
+
+                                <h4 class="mb-2">
+                                    Pago pendiente
+                                </h4>
+
+                                <p class="text-muted mb-3">
+                                    La cotización fue aceptada, pero todavía no
+                                    se cumple la condición necesaria para liberar
+                                    la operación.
+                                </p>
+
+
+                                <div class="alert alert-light border text-start mb-3">
+
+                                    <div class="d-flex justify-content-between">
+                                        <span>Anticipo requerido</span>
+
+                                        <strong>
+                                            ${{ control_anticipo_obj.monto_requerido|floatformat:2|intcomma }}
+                                        </strong>
+                                    </div>
+
+                                    <div class="d-flex justify-content-between mt-2">
+                                        <span>Recibido</span>
+
+                                        <strong>
+                                            ${{ control_anticipo_obj.monto_recibido|floatformat:2|intcomma }}
+                                        </strong>
+                                    </div>
+
+                                    <div class="d-flex justify-content-between mt-2">
+                                        <span>Restante por pagar</span>
+
+                                        <strong>
+                                            ${{ control_anticipo_obj.saldo_pendiente|floatformat:2|intcomma }}
+                                        </strong>
+                                    </div>
+
+                                </div>
+
+
+                                <div class="alert alert-warning text-start mb-0">
+
+                                    <strong>
+                                        ¿Qué sigue?
+                                    </strong>
+
+                                    <div class="mt-1">
+                                        Completar el anticipo o registrar
+                                        la condición de pago correspondiente.
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                        <!-- =========================================================
+                            PAGO LISTO PERO TODAVÍA NO HAY REQUISICIÓN
+                        ========================================================== -->
+                        {% elif not requisicion_material_obj %}
+
+                            <div class="text-center py-3">
+
+                                <div class="fs-1 text-success mb-3">
+                                    <i class="bi bi-check-circle-fill"></i>
+                                </div>
+
+                                <h4 class="mb-2">
+                                    Pago listo
+                                </h4>
+
+                                <p class="text-muted mb-3">
+
+                                    {% if control_anticipo_obj.estado == "NO_REQUIERE" %}
+
+                                        La condición de pago permite continuar
+                                        sin anticipo.
+
+                                    {% else %}
+
+                                        El anticipo requerido ya fue recibido.
+
+                                    {% endif %}
+
+                                </p>
+
+
+                                <div class="alert alert-success text-start mb-0">
+
+                                    <strong>
+                                        <i class="bi bi-box-seam"></i>
+                                        ¿Qué sigue?
+                                    </strong>
+
+                                    <div class="mt-1">
+                                        Preparar la lista de materiales necesarios
+                                        para que Almacén valide las existencias.
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                        <!-- =========================================================
+                            REQUISICIÓN ENVIADA, ALMACÉN TODAVÍA NO RESPONDE
+                        ========================================================== -->
+                        {% elif not requisicion_material_obj.resultado_almacen_enviado %}
+
+                            <div class="text-center py-3">
+
+                                <div class="fs-1 text-warning mb-3">
+                                    <i class="bi bi-hourglass-split"></i>
+                                </div>
+
+                                <h4 class="mb-2">
+                                    Esperando respuesta de Almacén
+                                </h4>
+
+                                <p class="text-muted mb-3">
+                                    Los requerimientos de materiales ya fueron
+                                    enviados a Almacén.
+                                </p>
+
+
+                                <div class="alert alert-light border text-start mb-3">
+
+                                    <div>
+                                        <strong>Requisición:</strong>
+                                        {{ requisicion_material_obj.folio }}
+                                    </div>
+
+                                    <div class="mt-1">
+                                        <strong>Estado:</strong>
+                                        {{ requisicion_material_obj.get_estado_display }}
+                                    </div>
+
+                                </div>
+
+
+                                <div class="alert alert-info text-start mb-0">
+
+                                    <strong>
+                                        <i class="bi bi-clock-history"></i>
+                                        En espera
+                                    </strong>
+
+                                    <div class="mt-1">
+                                        Almacén está revisando existencias,
+                                        faltantes y posibles alternativas.
+                                        No se requiere ninguna acción de Ventas
+                                        por el momento.
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                        <!-- =========================================================
+                            ALMACÉN YA RESPONDIÓ
+                        ========================================================== -->
+                        {% else %}
+
+                            <div class="text-center py-3">
+
+                                <div class="fs-1 text-primary mb-3">
+                                    <i class="bi bi-clipboard-check-fill"></i>
+                                </div>
+
+                                <h4 class="mb-2">
+                                    Resultado de Almacén disponible
+                                </h4>
+
+                                <p class="text-muted mb-3">
+                                    Almacén terminó la revisión de los materiales
+                                    solicitados para esta cotización.
+                                </p>
+
+
+                                <div class="alert alert-light border text-start mb-3">
+
+                                    <div>
+                                        <strong>Requisición:</strong>
+                                        {{ requisicion_material_obj.folio }}
+                                    </div>
+
+                                    <div class="mt-1">
+                                        <strong>Estado:</strong>
+                                        {{ requisicion_material_obj.get_estado_display }}
+                                    </div>
+
+                                </div>
+
+
+                                <div class="alert alert-primary text-start mb-0">
+
+                                    <strong>
+                                        <i class="bi bi-arrow-right-circle-fill"></i>
+                                        ¿Qué sigue?
+                                    </strong>
+
+                                    <div class="mt-1">
+                                        Revisa el resultado enviado por Almacén
+                                        para conocer existencias, faltantes o
+                                        alternativas propuestas.
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        {% endif %}
+
+                        {% elif cotizacion.estado == "RECHAZADA" %}
+                            <div class="text-center py-3">
+                                <div class="fs-1 text-danger mb-3">
+                                    <i class="bi bi-x-circle-fill"></i>
+                                </div>
+                                <h4 class="mb-2">Cotización rechazada</h4>
+                                <p class="text-muted mb-3">
+                                    El cliente no aceptó esta versión
+                                    de la cotización.
+                                </p>
+                                {% if cotizacion.observaciones_internas %}
+                                    <div class="alert alert-light text-start mb-3">{{ cotizacion.observaciones_internas|linebreaksbr }}</div>
+                                {% endif %}
+                                <div class="alert alert-warning text-start mb-0">
+                                    <strong>
+                                        <i class="bi bi-files"></i>
+                                        ¿Qué sigue?
+                                    </strong>
+                                    <div class="mt-1">
+                                        Si el cliente requiere ajustes,
+                                        puedes crear una nueva versión editable.
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- =================================================
+                     OTRO ESTADO
+                ================================================== -->
+                        {% else %}
+                            <div class="text-center py-3">
+                                <div class="fs-1 text-secondary mb-3">
+                                    <i class="bi bi-info-circle"></i>
+                                </div>
+                                <h4>{{ cotizacion.get_estado_display }}</h4>
+                            </div>
+                        {% endif %}
+                    </div>
+                    <!-- =====================================================
+                 FOOTER / ACCIÓN SIGUIENTE
+            ====================================================== -->
+                    <div class="modal-footer">
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                data-bs-dismiss="modal">Cerrar</button>
+                        <!-- APROBADA -->
+                        {% if cotizacion.estado == "APROBADA" %}
+                            <a href="{% url 'ventas:cotizaciones_envio' %}?q={{ cotizacion.folio|urlencode }}&embed=1"
+                               class="btn btn-success">
+                                <i class="bi bi-send"></i>
+                                Enviar al cliente
+                            </a>
+                            <!-- CORRECCIÓN -->
+                        {% elif cotizacion.estado == "CORRECCION_SOLICITADA" %}
+                            <button type="button" class="btn btn-warning" data-bs-dismiss="modal">
+                                <i class="bi bi-pencil-square"></i>
+                                Realizar correcciones
+                            </button>
+                            <!-- ESPERANDO RESPUESTA -->
+                        {% elif cotizacion.estado == "ENVIADA_CLIENTE" %}
+                            <form method="post"
+                                  action="{% url 'ventas:cotizacion_cliente_acepta' cotizacion.pk %}"
+                                  class="d-inline"
+                                  onsubmit="return confirm('¿Confirmas que el cliente aceptó esta cotización?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-success">
+                                    <i class="bi bi-hand-thumbs-up"></i>
+                                    Cliente aceptó
+                                </button>
+                            </form>
+                            <button type="button"
+                                    class="btn btn-outline-danger"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalRechazoClienteAsistente">
+                                <i class="bi bi-hand-thumbs-down"></i>
+                                Cliente rechazó
+                            </button>
+                            <!-- ACEPTADA -->
+                        {% elif cotizacion.estado == "ACEPTADA" %}
+                        <!-- =========================================================
+                            ANTICIPO / PAGO PENDIENTE
+                        ========================================================== -->
+
+                        {% if not control_anticipo_obj %}
+
+                            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?q={{ cotizacion.folio|urlencode }}&embed=1"
+                            class="btn btn-success">
+
+                                <i class="bi bi-cash-coin"></i>
+                                Registrar anticipo
+
+                            </a>
+
+
+                        {% elif control_anticipo_obj.estado != "RECIBIDO" and control_anticipo_obj.estado != "NO_REQUIERE" %}
+
+                            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?q={{ cotizacion.folio|urlencode }}&embed=1"
+                            class="btn btn-warning">
+
+                                <i class="bi bi-cash-coin"></i>
+                                Completar pago
+
+                            </a>
+
+
+                        <!-- =========================================================
+                            PAGO LISTO → CREAR / ENVIAR REQUISICIÓN
+                        ========================================================== -->
+
+                        {% elif not requisicion_material_obj %}
+
+                            <form method="post"
+                                action="{% url 'ventas:cotizacion_generar_requisicion_material' cotizacion.pk %}"
+                                class="d-inline"
+                                onsubmit="return confirm('¿Deseas preparar la lista de materiales y enviarla a Almacén?');">
+
+                                {% csrf_token %}
+
+                                <button type="submit"
+                                        class="btn btn-success">
+
+                                    <i class="bi bi-box-seam"></i>
+                                    Preparar materiales
+
+                                </button>
+
+                            </form>
+
+
+                        <!-- =========================================================
+                            ESPERANDO ALMACÉN
+                        ========================================================== -->
+
+                        {% elif not requisicion_material_obj.resultado_almacen_enviado %}
+
+                            <button type="button"
+                                    class="btn btn-outline-warning"
+                                    disabled>
+
+                                <i class="bi bi-hourglass-split"></i>
+                                Esperando Almacén
+
+                            </button>
+
+
+                            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?q={{ cotizacion.folio|urlencode }}&embed=1"
+                            class="btn btn-primary">
+
+                                <i class="bi bi-list-check"></i>
+                                Ir a cotizaciones aceptadas
+
+                            </a>
+
+
+                        <!-- =========================================================
+                            ALMACÉN RESPONDIÓ
+                        ========================================================== -->
+
+                        {% else %}
+
+                            <a href="{% url 'ventas:requisicion_material_resultado_almacen' requisicion_material_obj.pk %}?embed=1"
+                            class="btn btn-info">
+
+                                <i class="bi bi-clipboard-data"></i>
+                                Ver resultado de Almacén
+
+                            </a>
+
+                        {% endif %}
+                            <!-- RECHAZADA -->
+                        {% elif cotizacion.estado == "RECHAZADA" %}
+                            <form method="post"
+                                  action="{% url 'ventas:cotizacion_copiar_nueva_version' cotizacion.pk %}"
+                                  onsubmit="return confirm('¿Deseas crear una nueva versión editable?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-files"></i>
+                                    Crear nueva versión
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- =============================================================
+     MODAL DE RECHAZO DEL CLIENTE
+     IMPORTANTE: está FUERA del modal principal.
+============================================================= -->
+        {% if cotizacion.estado == "ENVIADA_CLIENTE" %}
+            <div class="modal fade"
+                 id="modalRechazoClienteAsistente"
+                 tabindex="-1"
+                 aria-labelledby="modalRechazoClienteAsistenteLabel"
+                 aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <form method="post"
+                              action="{% url 'ventas:cotizacion_cliente_rechaza' cotizacion.pk %}">
+                            {% csrf_token %}
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="modalRechazoClienteAsistenteLabel">
+                                    <i class="bi bi-hand-thumbs-down"></i>
+                                    Cliente rechazó la cotización
+                                </h5>
+                                <button type="button"
+                                        class="btn-close"
+                                        data-bs-dismiss="modal"
+                                        aria-label="Cerrar"></button>
+                            </div>
+                            <div class="modal-body">
+                                <label class="form-label">Motivo del rechazo</label>
+                                <textarea name="motivo_rechazo"
+                                          class="form-control"
+                                          rows="4"
+                                          required
+                                          placeholder="Ej. solicitó ajuste de precio, cambió el alcance o canceló la solicitud."></textarea>
+                                <div class="form-text mt-2">
+                                    El motivo quedará registrado
+                                    en la cotización.
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button"
+                                        class="btn btn-outline-secondary"
+                                        data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn btn-danger">
+                                    <i class="bi bi-x-circle"></i>
+                                    Registrar rechazo
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    {% endif %} 

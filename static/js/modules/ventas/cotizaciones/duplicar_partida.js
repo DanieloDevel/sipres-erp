@@ -58,6 +58,41 @@ document.addEventListener("DOMContentLoaded", function () {
             `;
 
             try {
+
+                /* =================================================
+                   GUARDAR CAMBIOS PENDIENTES ANTES DE DUPLICAR
+                   ================================================= */
+
+                const sistemaGuardado =
+                    window.SiPRESCotizacionGuardado;
+
+
+                if (
+                    sistemaGuardado
+                    && sistemaGuardado.hayCambiosPendientes()
+                ) {
+
+                    const guardadoCorrecto =
+                        await sistemaGuardado.guardarCambios({
+                            recargar: false,
+                        });
+
+
+                    if (!guardadoCorrecto) {
+
+                        throw new Error(
+                            "No se duplicó la partida porque existen cambios que no pudieron guardarse."
+                        );
+
+                    }
+
+                }
+
+
+                /* =================================================
+                   DUPLICAR
+                   ================================================= */
+
                 const response = await fetch(
                     url,
                     {

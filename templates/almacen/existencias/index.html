@@ -9,20 +9,28 @@
 
     <div class="rh-header almacen-existencias-header">
         <div>
-            <span class="rh-section-label">Almacén</span>
 
-            <h1>Existencias</h1>
+            <div class="almacen-modulo-label">
+                <i class="bi bi-box-seam-fill"></i>
+                Almacén
+            </div>
 
-            <p>
-                Control de stock real por producto y ubicación física dentro de los almacenes GDS y OSFRA.
+            <h1 class="almacen-page-title">
+                Existencias por ubicación
+            </h1>
+
+            <p class="almacen-page-description">
+                Consulta cuánto material hay disponible
+                y en qué lugar físico se encuentra.
             </p>
+
         </div>
 
         <div class="almacen-existencias-header-actions">
             <a href="{% url 'almacen:existencia_create' %}?embed=1"
                class="btn btn-primary">
                 <i class="bi bi-plus-circle"></i>
-                Nueva existencia
+                Registrar existencia
             </a>
         </div>
     </div>
@@ -32,12 +40,12 @@
             <input type="hidden" name="embed" value="1">
 
             <div>
-                <label>Buscar existencia</label>
+                <label>¿Que material buscas?</label>
                 <input type="text"
                        name="q"
                        value="{{ q }}"
                        class="form-control"
-                       placeholder="Producto, código, marca, modelo o ubicación">
+                       placeholder="Producto, código o ubicación">
             </div>
 
             <div class="almacen-existencias-filter-actions">

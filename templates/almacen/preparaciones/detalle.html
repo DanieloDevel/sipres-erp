@@ -1,0 +1,1007 @@
+{% extends 'base/base_embed.html' %}
+{% load static humanize %}
+
+{% block content %}
+
+<link rel="stylesheet"
+      href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+
+<link rel="stylesheet"
+      href="{% static 'css/modules/almacen/pages/preparacion_servicio.css' %}?v=1">
+
+
+<div class="rh-page almacen-page preparacion-page">
+
+
+    <!-- =========================================================
+         HEADER
+    ========================================================== -->
+
+    <div class="preparacion-header">
+
+        <div>
+
+            <span class="rh-section-label">
+                Almacén
+            </span>
+
+            <h1>
+                Preparación del servicio
+            </h1>
+
+            <p>
+                Reúne físicamente el material y las herramientas
+                que saldrán con los instaladores.
+            </p>
+
+        </div>
+
+
+        <div class="preparacion-header-actions">
+
+            <button type="button"
+                    class="btn btn-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalAgregarPreparacion">
+
+                <i class="bi bi-plus-lg"></i>
+                Agregar material o herramienta
+
+            </button>
+
+
+            <a href="{% url 'almacen:index' %}?embed=1"
+               class="btn btn-outline-secondary">
+
+                <i class="bi bi-arrow-left"></i>
+                Volver
+
+            </a>
+
+        </div>
+
+    </div>
+
+
+
+    <!-- =========================================================
+         REFERENCIA
+    ========================================================== -->
+
+    <div class="preparacion-referencia">
+
+        <div>
+            <span>Cliente</span>
+            <strong>{{ requisicion.cliente.nombre_comercial }}</strong>
+        </div>
+
+        <div>
+            <span>Servicio</span>
+            <strong>
+                {{ requisicion.cotizacion.asunto|default:"Servicio" }}
+            </strong>
+        </div>
+
+        <div>
+            <span>Requisición</span>
+            <strong>{{ requisicion.folio }}</strong>
+        </div>
+
+        <div>
+            <span>Estado</span>
+            <strong>{{ preparacion.get_estado_display }}</strong>
+        </div>
+
+    </div>
+
+
+
+    <!-- =========================================================
+         PROGRESO
+    ========================================================== -->
+
+    <div class="preparacion-progreso">
+
+        <div>
+
+            <strong>
+                {{ total_apartadas }} de {{ total_partidas }}
+            </strong>
+
+            <span>
+                elementos apartados físicamente
+            </span>
+
+        </div>
+
+
+        {% if total_pendientes_material %}
+
+            <div class="preparacion-pendientes">
+
+                <i class="bi bi-hourglass-split"></i>
+
+                {{ total_pendientes_material }}
+                pendiente{{ total_pendientes_material|pluralize:"s" }}
+                de material
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+
+
+    <!-- =========================================================
+         CHECKLIST
+    ========================================================== -->
+
+    <div class="preparacion-tabla-card">
+
+        <div class="table-responsive">
+
+            <table class="table preparacion-tabla align-middle">
+
+                <thead>
+
+                    <tr>
+
+                        <th class="col-check">
+                            Listo
+                        </th>
+
+                        <th class="col-imagen">
+                            Imagen
+                        </th>
+
+                        <th>
+                            Material
+                        </th>
+
+                        <th>
+                            Apartar
+                        </th>
+
+                        <th>
+                            Disponible
+                        </th>
+
+                        <th>
+                            Quedará
+                        </th>
+
+                        <th>
+                            Ubicación
+                        </th>
+
+                        <th>
+                            Tipo
+                        </th>
+
+                    </tr>
+
+                </thead>
+
+
+                <tbody>
+
+
+                    {% for detalle in detalles %}
+
+
+                        {% if detalle.estado != "OMITIDO" %}
+
+
+                            <tr class="
+                                {% if detalle.estado == 'APARTADO' %}
+                                    fila-apartada
+                                {% elif detalle.estado == 'PENDIENTE_MATERIAL' %}
+                                    fila-espera
+                                {% endif %}
+                            ">
+
+
+                                <!-- CHECK -->
+
+                                <td class="text-center">
+
+                                    {% if detalle.estado == "PENDIENTE_MATERIAL" %}
+
+                                        <span class="preparacion-check-espera"
+                                              title="Esperando material">
+
+                                            <i class="bi bi-hourglass-split"></i>
+
+                                        </span>
+
+                                    {% else %}
+
+                                        <input type="checkbox"
+                                               class="form-check-input preparacion-check"
+                                               {% if detalle.estado == "APARTADO" %}checked{% endif %}
+                                               disabled>
+
+                                    {% endif %}
+
+                                </td>
+
+                                <!-- IMAGEN --> 
+                                 <td>
+
+                                    {% if detalle.producto and detalle.producto.imagen %}
+
+                                        <img src="{{ detalle.producto.imagen.url }}"
+                                            alt="{{ detalle.producto.nombre }}"
+                                            class="preparacion-producto-img">
+
+
+                                    {% elif detalle.detalle_requisicion and detalle.detalle_requisicion.producto_cotizable and detalle.detalle_requisicion.producto_cotizable.imagen %}
+
+                                        <img src="{{ detalle.detalle_requisicion.producto_cotizable.imagen.url }}"
+                                            alt="{{ detalle.detalle_requisicion.descripcion }}"
+                                            class="preparacion-producto-img">
+
+
+                                    {% elif detalle.detalle_requisicion and detalle.detalle_requisicion.cotizacion_detalle and detalle.detalle_requisicion.cotizacion_detalle.imagen_manual %}
+
+                                        <img src="{{ detalle.detalle_requisicion.cotizacion_detalle.imagen_manual.url }}"
+                                            alt="{{ detalle.detalle_requisicion.descripcion }}"
+                                            class="preparacion-producto-img">
+
+
+                                    {% else %}
+
+                                        <div class="preparacion-img-placeholder">
+                                            <i class="bi bi-box-seam"></i>
+                                        </div>
+
+                                    {% endif %}
+
+                                </td>
+
+
+
+                                <!-- MATERIAL -->
+
+                                <td>
+
+                                    <div class="preparacion-material">
+
+
+                                        <div class="preparacion-material-tags">
+
+                                            {% if detalle.origen == "COTIZACION" %}
+
+                                                <span class="prep-tag tag-cotizacion">
+                                                    Cotización
+                                                </span>
+
+                                            {% elif detalle.origen == "EXTRA" %}
+
+                                                <span class="prep-tag tag-extra">
+                                                    Extra
+                                                </span>
+
+                                            {% elif detalle.origen == "HERRAMIENTA" %}
+
+                                                <span class="prep-tag tag-herramienta">
+                                                    Herramienta
+                                                </span>
+
+                                            {% endif %}
+
+                                        </div>
+
+
+                                        <strong>
+
+                                            {% if detalle.producto %}
+                                                {{ detalle.producto.nombre }}
+                                            {% elif detalle.detalle_requisicion %}
+                                                {{ detalle.detalle_requisicion.descripcion }}
+                                            {% else %}
+                                                Elemento sin producto
+                                            {% endif %}
+
+                                        </strong>
+
+
+                                        {% if detalle.producto %}
+
+                                            <small>
+
+                                                {% if detalle.producto.marca %}
+                                                    {{ detalle.producto.marca }}
+                                                {% endif %}
+
+                                                {% if detalle.producto.marca and detalle.producto.modelo %}
+                                                    ·
+                                                {% endif %}
+
+                                                {% if detalle.producto.modelo %}
+                                                    {{ detalle.producto.modelo }}
+                                                {% endif %}
+
+                                            </small>
+
+                                        {% endif %}
+
+
+                                        {% if detalle.observaciones %}
+
+                                            <span class="preparacion-observacion">
+                                                {{ detalle.observaciones }}
+                                            </span>
+
+                                        {% endif %}
+
+                                    </div>
+
+                                </td>
+
+
+
+                                <!-- APARTAR -->
+
+                                <td>
+
+                                    <strong class="preparacion-cantidad-apartar">
+                                        {{ detalle.cantidad_apartar|floatformat:2 }}
+                                    </strong>
+
+                                    {% if detalle.producto %}
+                                        <small>
+                                            {{ detalle.producto.unidad.abreviatura|default:detalle.producto.unidad.nombre }}
+                                        </small>
+                                    {% elif detalle.detalle_requisicion %}
+                                        <small>
+                                            {{ detalle.detalle_requisicion.unidad|default:"" }}
+                                        </small>
+                                    {% endif %}
+
+                                </td>
+
+
+
+                                <!-- DISPONIBLE -->
+
+                                <td>
+
+                                    {% if detalle.producto %}
+
+                                        <strong>
+                                            {{ detalle.disponible_actual|floatformat:2 }}
+                                        </strong>
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            —
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+
+                                <!-- QUEDARÁ -->
+
+                                <td>
+
+                                    {% if detalle.producto %}
+
+                                        <strong class="
+                                            {% if detalle.cantidad_quedaria <= detalle.producto.stock_minimo %}
+                                                texto-stock-bajo
+                                            {% endif %}
+                                        ">
+
+                                            {{ detalle.cantidad_quedaria|floatformat:2 }}
+
+                                        </strong>
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            —
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+
+                                <!-- UBICACIÓN -->
+
+                                <td>
+
+                                    {% if detalle.ubicacion_visual %}
+
+                                        <div class="preparacion-ubicacion">
+
+                                            <i class="bi bi-geo-alt-fill"></i>
+
+                                            <div>
+
+                                                {% if detalle.almacen_visual %}
+                                                    <small>
+                                                        {{ detalle.almacen_visual }}
+                                                    </small>
+                                                {% endif %}
+
+                                                <strong>
+                                                    {{ detalle.ubicacion_visual }}
+                                                </strong>
+
+                                            </div>
+
+                                        </div>
+
+                                    {% else %}
+
+                                        <span class="text-muted">
+                                            Sin ubicación
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+
+                                <!-- TIPO -->
+
+                                <td>
+
+                                    {% if detalle.producto.tipo_control == "RETORNABLE" %}
+
+                                        <span class="prep-tipo tipo-retornable">
+
+                                            <i class="bi bi-arrow-return-left"></i>
+                                            Retornable
+
+                                        </span>
+
+                                    {% elif detalle.producto.tipo_control == "CONSUMIBLE" %}
+
+                                        <span class="prep-tipo tipo-consumible">
+
+                                            <i class="bi bi-box-arrow-right"></i>
+                                            Consumible
+
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="prep-tipo tipo-sin-clasificar">
+
+                                            <i class="bi bi-question-circle"></i>
+                                            Sin clasificar
+
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                            </tr>
+
+
+                        {% endif %}
+
+
+                    {% empty %}
+
+                        <tr>
+
+                            <td colspan="8"
+                                class="text-center text-muted py-5">
+
+                                No hay materiales en esta preparación.
+
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+
+
+    <!-- =========================================================
+         MATERIAL OMITIDO
+    ========================================================== -->
+
+    {% if total_omitidas %}
+
+        <details class="preparacion-omitidos">
+
+            <summary>
+
+                <i class="bi bi-dash-circle"></i>
+
+                {{ total_omitidas }}
+                elemento{{ total_omitidas|pluralize:"s" }}
+                que no se utilizarán
+
+            </summary>
+
+
+            <div class="preparacion-omitidos-lista">
+
+                {% for detalle in detalles %}
+
+                    {% if detalle.estado == "OMITIDO" %}
+
+                        <div>
+
+                            <strong>
+                                {% if detalle.detalle_requisicion %}
+                                    {{ detalle.detalle_requisicion.descripcion }}
+                                {% elif detalle.producto %}
+                                    {{ detalle.producto.nombre }}
+                                {% endif %}
+                            </strong>
+
+                        </div>
+
+                    {% endif %}
+
+                {% endfor %}
+
+            </div>
+
+        </details>
+
+    {% endif %}
+
+
+
+    <!-- =========================================================
+         MODAL AGREGAR
+    ========================================================== -->
+
+    <div class="modal fade"
+         id="modalAgregarPreparacion"
+         tabindex="-1"
+         aria-hidden="true">
+
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+
+            <div class="modal-content">
+
+
+                <div class="modal-header">
+
+                    <div>
+
+                        <h5 class="modal-title">
+                            Agregar material o herramienta
+                        </h5>
+
+                        <small class="text-muted">
+                            Agrega elementos adicionales necesarios
+                            para realizar el servicio.
+                        </small>
+
+                    </div>
+
+
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal">
+                    </button>
+
+                </div>
+
+
+
+                <div class="modal-body">
+
+
+                    <div class="preparacion-modal-toolbar">
+
+                        <div class="input-group">
+
+                            <span class="input-group-text">
+                                <i class="bi bi-search"></i>
+                            </span>
+
+                            <input type="search"
+                                   id="buscarProductoPreparacion"
+                                   class="form-control"
+                                   placeholder="Buscar nombre, código, marca o modelo...">
+
+                        </div>
+
+
+                        <div class="preparacion-modal-filtros">
+
+                            <button type="button"
+                                    class="btn btn-sm btn-primary"
+                                    data-filtro="TODOS">
+
+                                Todos
+
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    data-filtro="CONSUMIBLE">
+
+                                Consumibles
+
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    data-filtro="RETORNABLE">
+
+                                Herramientas
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+
+
+                    <div class="preparacion-productos-modal">
+
+
+                        {% for producto in productos_agregables %}
+
+
+                            <article class="preparacion-producto-modal"
+                                     data-tipo="{{ producto.tipo_control }}"
+                                     data-busqueda="{{ producto.codigo }} {{ producto.nombre }} {{ producto.marca|default:'' }} {{ producto.modelo|default:'' }}">
+
+                                     <form method="post"
+                                        action="{% url 'almacen:agregar_elemento_preparacion' preparacion.pk %}?embed=1"
+                                        class="preparacion-producto-form">
+
+                                        {% csrf_token %}
+
+                                        <input type="hidden"
+                                            name="producto_id"
+                                            value="{{ producto.pk }}">
+
+
+                                <div class="preparacion-producto-modal-img">
+
+                                    {% if producto.imagen %}
+
+                                        <img src="{{ producto.imagen.url }}"
+                                             alt="{{ producto.nombre }}">
+
+                                    {% else %}
+
+                                        <i class="bi bi-box-seam"></i>
+
+                                    {% endif %}
+
+                                </div>
+
+
+
+                                <div class="preparacion-producto-modal-info">
+
+
+                                    <div>
+
+                                        {% if producto.tipo_control == "RETORNABLE" %}
+
+                                            <span class="prep-tipo tipo-retornable">
+                                                Herramienta retornable
+                                            </span>
+
+                                        {% elif producto.tipo_control == "CONSUMIBLE" %}
+
+                                            <span class="prep-tipo tipo-consumible">
+                                                Consumible
+                                            </span>
+
+                                        {% else %}
+
+                                            <span class="prep-tipo tipo-sin-clasificar">
+                                                Sin clasificar
+                                            </span>
+
+                                        {% endif %}
+
+
+                                        <h4>
+                                            {{ producto.nombre }}
+                                        </h4>
+
+
+                                        <p>
+
+                                            {% if producto.marca %}
+                                                {{ producto.marca }}
+                                            {% endif %}
+
+                                            {% if producto.marca and producto.modelo %}
+                                                ·
+                                            {% endif %}
+
+                                            {% if producto.modelo %}
+                                                {{ producto.modelo }}
+                                            {% endif %}
+
+                                        </p>
+
+                                    </div>
+
+
+
+                                    <div class="preparacion-producto-modal-stock">
+
+                                        <span>
+                                            Disponible
+                                        </span>
+
+                                        <strong>
+                                            {{ producto.disponible_visual|floatformat:2 }}
+                                        </strong>
+
+
+                                        <small>
+                                            <i class="bi bi-geo-alt"></i>
+
+                                            {{ producto.ubicacion_visual|default:"Sin ubicación" }}
+                                        </small>
+
+                                    </div>
+
+
+                                </div>
+
+
+
+                                <div class="preparacion-producto-modal-accion">
+
+                                    <label>
+                                        Cantidad
+                                    </label>
+
+                                    <input type="number"
+                                            name="cantidad"
+                                            min="0.01"
+                                            max="{{ producto.disponible_visual }}"
+                                            step="0.01"
+                                            value="1"
+                                            class="form-control form-control-sm cantidad-agregar"
+                                            data-disponible="{{ producto.disponible_visual }}"
+                                            {% if producto.tipo_control == "SIN_CLASIFICAR" or producto.disponible_visual <= 0 %}disabled{% endif %}>
+
+
+                                        <small class="cantidad-quedara">
+                                            Quedarán:
+                                            <strong>{{ producto.disponible_visual|floatformat:2 }}</strong>
+                                        </small>
+
+
+                                        {% if producto.tipo_control == "SIN_CLASIFICAR" %}
+
+                                            <small class="text-warning">
+                                                <i class="bi bi-exclamation-triangle"></i>
+                                                Clasifica primero este producto
+                                            </small>
+
+                                            <button type="button"
+                                                    class="btn btn-sm btn-secondary"
+                                                    disabled>
+
+                                                Agregar
+
+                                            </button>
+
+
+                                        {% elif producto.disponible_visual <= 0 %}
+
+                                            <small class="text-danger">
+                                                Sin existencia disponible
+                                            </small>
+
+                                            <button type="button"
+                                                    class="btn btn-sm btn-secondary"
+                                                    disabled>
+
+                                                Agregar
+
+                                            </button>
+
+
+                                        {% else %}
+
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-primary">
+
+                                                <i class="bi bi-plus-lg"></i>
+                                                Agregar
+
+                                            </button>
+
+                                        {% endif %}
+
+                                </div>
+                                </form>
+                            </article>
+
+
+                        {% endfor %}
+
+
+                    </div>
+
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+</div>
+
+
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const buscador = document.getElementById(
+        "buscarProductoPreparacion"
+    );
+
+    const productos = Array.from(
+        document.querySelectorAll(
+            ".preparacion-producto-modal"
+        )
+    );
+
+    const filtros = document.querySelectorAll(
+        "[data-filtro]"
+    );
+
+    let filtroActual = "TODOS";
+
+
+    function aplicarFiltros() {
+
+        const texto = (
+            buscador?.value || ""
+        ).toLowerCase().trim();
+
+
+        productos.forEach(producto => {
+
+            const busqueda = (
+                producto.dataset.busqueda || ""
+            ).toLowerCase();
+
+            const tipo = producto.dataset.tipo;
+
+
+            const coincideTexto = (
+                !texto
+                || busqueda.includes(texto)
+            );
+
+
+            const coincideTipo = (
+                filtroActual === "TODOS"
+                || tipo === filtroActual
+            );
+
+
+            producto.style.display = (
+                coincideTexto && coincideTipo
+                ? ""
+                : "none"
+            );
+
+        });
+
+    }
+
+
+    buscador?.addEventListener(
+        "input",
+        aplicarFiltros
+    );
+
+
+    filtros.forEach(boton => {
+
+        boton.addEventListener("click", function () {
+
+            filtroActual = this.dataset.filtro;
+
+
+            filtros.forEach(item => {
+
+                item.classList.remove(
+                    "btn-primary"
+                );
+
+                item.classList.add(
+                    "btn-outline-secondary"
+                );
+
+            });
+
+
+            this.classList.remove(
+                "btn-outline-secondary"
+            );
+
+            this.classList.add(
+                "btn-primary"
+            );
+
+
+            aplicarFiltros();
+
+        });
+
+    });
+
+document.querySelectorAll(
+    ".cantidad-agregar"
+).forEach(input => {
+
+    input.addEventListener("input", function () {
+
+        const disponible = parseFloat(
+            this.dataset.disponible || "0"
+        );
+
+        const cantidad = parseFloat(
+            this.value || "0"
+        );
+
+        const quedara = Math.max(
+            disponible - cantidad,
+            0
+        );
+
+
+        const contenedor = this.closest(
+            ".preparacion-producto-modal-accion"
+        );
+
+        const salida = contenedor?.querySelector(
+            ".cantidad-quedara strong"
+        );
+
+
+        if (salida) {
+            salida.textContent = quedara.toFixed(2);
+        }
+
+    });
+
+});
+});
+
+</script>
+
+
+{% endblock %}

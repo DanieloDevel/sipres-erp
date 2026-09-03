@@ -1,196 +1,910 @@
-/* =========================
-   VENTAS - RESULTADO ALMACÉN
-========================= */
+/* ============================================================
+   RESULTADO DE ALMACÉN - VENTAS
+============================================================ */
 
 .ventas-resultado-almacen-page {
-    padding-bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
 }
 
+
+/* ============================================================
+   HEADER
+============================================================ */
+
 .ventas-resultado-header {
-    display: grid !important;
-    grid-template-columns: minmax(320px, 1fr) auto;
-    align-items: end !important;
-    gap: 16px;
-    margin-bottom: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
 }
 
 .ventas-resultado-header h1 {
-    margin-bottom: 4px;
-    color: #0f172a;
-    font-size: 2rem;
-    font-weight: 900;
+    margin-bottom: 6px;
 }
 
 .ventas-resultado-header p {
-    margin-bottom: 0;
-    color: #475569;
+    margin: 0;
+    max-width: 720px;
+    color: #64748b;
 }
 
 .ventas-resultado-actions {
     display: flex;
-    justify-content: flex-end;
+    gap: 8px;
 }
 
-.ventas-resultado-kpis,
-.ventas-resultado-resumen {
+
+/* ============================================================
+   REFERENCIA
+============================================================ */
+
+.ventas-resultado-referencia {
     display: grid;
-    gap: 12px;
-    margin-bottom: 14px;
-}
-
-.ventas-resultado-kpis {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.ventas-resultado-resumen {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-.ventas-kpi,
-.ventas-resultado-resumen div {
-    padding: 12px;
-    background: #ffffff;
+    background: #fff;
     border: 1px solid #e2e8f0;
-    border-radius: 16px;
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+    border-radius: 14px;
+    overflow: hidden;
 }
 
-.ventas-kpi span,
-.ventas-resultado-resumen span {
+.ventas-resultado-referencia>div {
+    padding: 15px 18px;
+    border-right: 1px solid #e2e8f0;
+}
+
+.ventas-resultado-referencia>div:last-child {
+    border-right: 0;
+}
+
+.ventas-resultado-referencia span {
     display: block;
+    margin-bottom: 3px;
     color: #64748b;
-    font-size: 0.72rem;
-    font-weight: 900;
-    text-transform: uppercase;
+    font-size: .76rem;
+    font-weight: 600;
 }
 
-.ventas-kpi strong,
-.ventas-resultado-resumen strong {
+.ventas-resultado-referencia strong {
     display: block;
-    margin-top: 4px;
     color: #0f172a;
-    font-size: 1rem;
-    font-weight: 900;
+    font-size: .91rem;
 }
 
-.ventas-resultado-card {
-    padding: 14px;
-    background: #ffffff;
+
+/* ============================================================
+   RESUMEN
+============================================================ */
+
+.ventas-resultado-resumen-nuevo {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.ventas-resumen-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 17px;
+    background: #fff;
     border: 1px solid #e2e8f0;
-    border-radius: 18px;
-    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.07);
+    border-radius: 13px;
 }
 
-.ventas-resultado-table {
-    margin-bottom: 0;
-}
-
-.ventas-resultado-table thead th {
-    background: #0f8faf;
-    color: #ffffff;
-    font-size: 0.72rem;
-    font-weight: 900;
-    text-transform: uppercase;
-    white-space: nowrap;
-    vertical-align: middle;
-    border-bottom: none;
-}
-
-.ventas-resultado-table tbody td {
-    vertical-align: middle;
-    font-size: 0.84rem;
-}
-
-.ventas-resultado-table tbody tr:hover {
-    background: #f8fafc;
-}
-
-.ventas-resultado-img,
-.ventas-resultado-img-placeholder {
-    width: 52px;
-    height: 52px;
-    border-radius: 12px;
-    flex: 0 0 52px;
-}
-
-.ventas-resultado-img {
-    object-fit: cover;
-    border: 1px solid #e2e8f0;
-    background: #ffffff;
-}
-
-.ventas-resultado-img-placeholder {
-    display: inline-flex;
+.ventas-resumen-icono {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    display: flex;
     align-items: center;
     justify-content: center;
-    color: #94a3b8;
-    background: #f1f5f9;
-    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 1.1rem;
 }
 
-.ventas-material-nombre {
+.ventas-resumen-item strong {
+    display: block;
     color: #0f172a;
-    font-weight: 900;
+    font-size: 1.18rem;
+    line-height: 1;
+    margin-bottom: 4px;
 }
 
-.ventas-cantidades {
+.ventas-resumen-item span {
+    color: #64748b;
+    font-size: .77rem;
+}
+
+.resumen-resuelto .ventas-resumen-icono {
+    background: #ecfdf5;
+    color: #16a34a;
+}
+
+.resumen-pendiente .ventas-resumen-icono {
+    background: #fff7ed;
+    color: #ea580c;
+}
+
+.resumen-compra .ventas-resumen-icono {
+    background: #fef2f2;
+    color: #dc2626;
+}
+
+
+/* ============================================================
+   SECCIONES
+============================================================ */
+
+.ventas-materiales-seccion {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.ventas-seccion-header,
+.ventas-seccion-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.ventas-seccion-header h2,
+.ventas-seccion-summary h2 {
+    margin: 0 0 4px;
+    color: #0f172a;
+    font-size: 1rem;
+    font-weight: 750;
+}
+
+.ventas-seccion-header p,
+.ventas-seccion-summary p {
+    margin: 0;
+    color: #64748b;
+    font-size: .82rem;
+}
+
+.ventas-seccion-pendientes .ventas-seccion-header h2 i {
+    color: #f59e0b;
+}
+
+.ventas-seccion-summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 4px 0;
+}
+
+.ventas-seccion-summary::-webkit-details-marker {
+    display: none;
+}
+
+.ventas-seccion-summary h2 i {
+    color: #16a34a;
+}
+
+.ventas-seccion-contador {
+    min-width: 33px;
+    height: 28px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: .77rem;
+    font-weight: 800;
+}
+
+.contador-pendiente {
+    background: #fff7ed;
+    color: #c2410c;
+}
+
+.contador-disponible,
+.contador-resuelto {
+    background: #ecfdf5;
+    color: #15803d;
+}
+
+.ventas-materiales-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+
+/* ============================================================
+   TARJETA MATERIAL
+============================================================ */
+
+.ventas-material-card {
     display: grid;
-    gap: 5px;
+    grid-template-columns: 115px minmax(0, 1fr);
+    gap: 18px;
+
+    padding: 18px;
+
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 15px;
+
+    transition:
+        border-color .18s ease,
+        box-shadow .18s ease;
 }
 
-.ventas-cantidades div {
-    padding: 6px 8px;
+.ventas-material-pendiente {
+    border-left: 4px solid #f59e0b;
+}
+
+.ventas-material-disponible {
+    border-left: 4px solid #22c55e;
+}
+
+.ventas-material-resuelto {
+    border-left: 4px solid #3b82f6;
+}
+
+.ventas-material-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .05);
+}
+
+
+/* ============================================================
+   IMAGEN
+============================================================ */
+
+.ventas-material-imagen {
+    width: 115px;
+    height: 115px;
+    border-radius: 12px;
+    overflow: hidden;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
-    border-radius: 10px;
 }
 
-.ventas-cantidades span {
+.ventas-material-imagen img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.ventas-material-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #94a3b8;
+    font-size: 2rem;
+}
+
+
+/* ============================================================
+   MATERIAL
+============================================================ */
+
+.ventas-material-contenido {
+    min-width: 0;
+}
+
+.ventas-material-encabezado {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 15px;
+}
+
+.ventas-material-partida {
     display: block;
     color: #64748b;
-    font-size: 0.65rem;
-    font-weight: 900;
+    font-size: .7rem;
+    font-weight: 800;
     text-transform: uppercase;
+    letter-spacing: .04em;
+    margin-bottom: 3px;
 }
 
-.ventas-cantidades strong {
+.ventas-material-encabezado h3 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 1rem;
+    line-height: 1.35;
+}
+
+.ventas-material-estado {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    padding: 6px 9px;
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 750;
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.estado-disponible {
+    background: #ecfdf5;
+    color: #15803d;
+}
+
+.estado-parcial {
+    background: #fff7ed;
+    color: #c2410c;
+}
+
+.estado-alternativa {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.estado-sin-stock {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+
+/* ============================================================
+   RESULTADO ALMACÉN
+============================================================ */
+
+.ventas-material-resultado {
+    margin-top: 14px;
+    padding: 14px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.ventas-resultado-titulo {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #475569;
+    font-size: .75rem;
+    font-weight: 800;
+    margin-bottom: 11px;
+}
+
+.ventas-material-cantidades {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.ventas-material-cantidades>div {
+    padding: 9px 11px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+}
+
+.ventas-material-cantidades span,
+.ventas-material-cantidades small {
+    display: block;
+    color: #64748b;
+    font-size: .67rem;
+}
+
+.ventas-material-cantidades strong {
+    display: inline-block;
+    color: #0f172a;
+    font-size: 1rem;
+    margin-top: 2px;
+}
+
+.ventas-material-cantidades .cantidad-alerta {
+    color: #dc2626;
+}
+
+
+/* ============================================================
+   PRODUCTO / UBICACIÓN
+============================================================ */
+
+.ventas-producto-encontrado,
+.ventas-ubicacion-material {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-top: 10px;
+}
+
+.ventas-producto-encontrado>i,
+.ventas-ubicacion-material>i {
+    margin-top: 2px;
+    color: #2563eb;
+}
+
+.ventas-producto-encontrado span,
+.ventas-ubicacion-material span {
+    display: block;
+    color: #64748b;
+    font-size: .68rem;
+}
+
+.ventas-producto-encontrado strong,
+.ventas-ubicacion-material strong {
+    display: block;
+    color: #334155;
+    font-size: .78rem;
+}
+
+.ventas-producto-encontrado small {
+    display: block;
+    color: #94a3b8;
+    font-size: .67rem;
+}
+
+
+/* ============================================================
+   EXPLICACIÓN
+============================================================ */
+
+.ventas-material-explicacion {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin-top: 10px;
+    color: #64748b;
+    font-size: .73rem;
+}
+
+.ventas-material-explicacion i {
+    margin-top: 1px;
+}
+
+
+/* ============================================================
+   DECISIÓN AUTOMÁTICA / GUARDADA
+============================================================ */
+
+.ventas-decision-automatica,
+.ventas-decision-guardada {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 11px;
+}
+
+.ventas-decision-automatica {
+    background: #ecfdf5;
+    border: 1px solid #bbf7d0;
+}
+
+.ventas-decision-guardada {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+}
+
+.ventas-decision-automatica-icono {
+    width: 27px;
+    height: 27px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex: 0 0 27px;
+    border-radius: 50%;
+    background: #16a34a;
+    color: #fff;
+}
+
+.ventas-decision-guardada>i {
+    color: #2563eb;
+}
+
+.ventas-decision-automatica strong,
+.ventas-decision-guardada strong {
     display: block;
     color: #0f172a;
-    font-size: 0.88rem;
-    font-weight: 900;
+    font-size: .8rem;
 }
+
+.ventas-decision-automatica p,
+.ventas-decision-guardada p {
+    margin: 2px 0 0;
+    color: #64748b;
+    font-size: .72rem;
+}
+
+.ventas-decision-guardada span {
+    display: block;
+    color: #64748b;
+    font-size: .65rem;
+    margin-bottom: 2px;
+}
+
+
+/* ============================================================
+   OPCIONES VENTAS
+============================================================ */
 
 .ventas-decision-form {
+    margin-top: 14px;
+}
+
+.ventas-decision-pregunta {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-bottom: 10px;
+}
+
+.ventas-decision-pregunta-icono {
+    color: #f59e0b;
+}
+
+.ventas-decision-pregunta strong {
+    display: block;
+    color: #0f172a;
+    font-size: .8rem;
+}
+
+.ventas-decision-pregunta p {
+    margin: 1px 0 0;
+    color: #64748b;
+    font-size: .7rem;
+}
+
+.decision-secundaria {
+    margin-top: 12px;
+}
+
+.ventas-opciones-decision {
     display: grid;
-    gap: 6px;
-    min-width: 240px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
 }
 
-.ventas-decision-form textarea {
+.ventas-opcion-decision {
+    position: relative;
+
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+
+    width: 100%;
+    min-height: 70px;
+
+    padding: 11px 12px;
+
+    text-align: left;
+
+    background: #fff;
+    border: 1px solid #dbe3ed;
+    border-radius: 10px;
+
+    cursor: pointer;
+
+    transition:
+        border-color .15s ease,
+        background .15s ease,
+        transform .15s ease;
+}
+
+.ventas-opcion-decision:hover {
+    border-color: #2563eb;
+    background: #f8fbff;
+    transform: translateY(-1px);
+}
+
+.ventas-opcion-icono {
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    flex: 0 0 30px;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.ventas-opcion-texto {
+    min-width: 0;
+}
+
+.ventas-opcion-texto strong {
+    display: block;
+    color: #0f172a;
+    font-size: .75rem;
+}
+
+.ventas-opcion-texto small {
+    display: block;
+    color: #64748b;
+    font-size: .66rem;
+    line-height: 1.35;
+    margin-top: 2px;
+}
+
+.ventas-opcion-texto em {
+    display: inline-block;
+    margin-top: 5px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: #ecfdf5;
+    color: #15803d;
+    font-size: .6rem;
+    font-style: normal;
+    font-weight: 800;
+}
+
+.ventas-opcion-decision.opcion-seleccionada {
+    border-color: #2563eb;
+    background: #eff6ff;
+}
+
+.ventas-opcion-check {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    color: #2563eb;
+}
+
+
+/* ============================================================
+   OBSERVACIONES
+============================================================ */
+
+.ventas-observacion-decision {
+    margin-top: 10px;
+}
+
+.ventas-observacion-decision label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 5px;
+    color: #334155;
+    font-size: .7rem;
+    font-weight: 750;
+}
+
+.ventas-observacion-decision label span {
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.ventas-observacion-decision textarea {
     resize: vertical;
+    font-size: .75rem;
 }
 
-@media (max-width: 1200px) {
-    .ventas-resultado-kpis {
+
+/* ============================================================
+   CAMBIAR DECISIÓN
+============================================================ */
+
+.ventas-cambiar-decision {
+    margin-top: 12px;
+}
+
+.ventas-cambiar-decision summary {
+    cursor: pointer;
+    color: #2563eb;
+    font-size: .72rem;
+    font-weight: 750;
+}
+
+.ventas-cambiar-decision-contenido {
+    margin-top: 10px;
+}
+
+
+/* ============================================================
+   CIERRE
+============================================================ */
+
+.ventas-cierre-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 25px;
+
+    padding: 18px 20px;
+
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+}
+
+.ventas-cierre-card h3 {
+    margin: 5px 0 3px;
+    color: #0f172a;
+    font-size: .95rem;
+}
+
+.ventas-cierre-card p {
+    margin: 0;
+    color: #64748b;
+    font-size: .75rem;
+}
+
+.ventas-cierre-estado {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: .66rem;
+    font-weight: 800;
+}
+
+.cierre-pendiente {
+    background: #fff7ed;
+    color: #c2410c;
+}
+
+.cierre-listo {
+    background: #ecfdf5;
+    color: #15803d;
+}
+
+.ventas-cierre-resumen {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ventas-cierre-resumen>div {
+    min-width: 80px;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border-radius: 9px;
+    text-align: center;
+}
+
+.ventas-cierre-resumen span {
+    display: block;
+    color: #64748b;
+    font-size: .62rem;
+}
+
+.ventas-cierre-resumen strong {
+    display: block;
+    color: #0f172a;
+    font-size: .9rem;
+}
+
+
+/* ============================================================
+   RESPONSIVE
+============================================================ */
+
+@media (max-width: 1000px) {
+
+    .ventas-resultado-referencia,
+    .ventas-resultado-resumen-nuevo {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .ventas-resultado-resumen {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 768px) {
-    .ventas-resultado-header {
-        grid-template-columns: 1fr !important;
+    .ventas-resultado-referencia>div {
+        border-bottom: 1px solid #e2e8f0;
     }
 
-    .ventas-resultado-actions {
-        justify-content: flex-start;
-    }
-
-    .ventas-resultado-kpis,
-    .ventas-resultado-resumen {
+    .ventas-opciones-decision {
         grid-template-columns: 1fr;
     }
+
+    .ventas-cierre-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+}
+
+
+@media (max-width: 700px) {
+
+    .ventas-resultado-header {
+        flex-direction: column;
+    }
+
+    .ventas-resultado-referencia,
+    .ventas-resultado-resumen-nuevo {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-material-card {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-material-imagen {
+        width: 85px;
+        height: 85px;
+    }
+
+    .ventas-material-encabezado {
+        flex-direction: column;
+    }
+
+    .ventas-material-cantidades {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-cierre-resumen {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+}
+
+/* ============================================================
+   CONFIRMACIÓN FINAL DE VENTAS
+============================================================ */
+
+.ventas-cierre-accion {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+
+.ventas-cierre-accion .btn {
+    white-space: nowrap;
+}
+
+.ventas-confirmar-ayuda {
+    color: #94a3b8;
+    font-size: .67rem;
+    text-align: right;
+}
+
+.ventas-confirmacion-final {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    padding: 10px 13px;
+
+    background: #ecfdf5;
+    border: 1px solid #bbf7d0;
+    border-radius: 10px;
+}
+
+.ventas-confirmacion-final>i {
+    color: #16a34a;
+    font-size: 1.2rem;
+}
+
+.ventas-confirmacion-final strong {
+    display: block;
+    color: #166534;
+    font-size: .76rem;
+}
+
+.ventas-confirmacion-final span {
+    display: block;
+    margin-top: 1px;
+    color: #64748b;
+    font-size: .65rem;
+}
+
+
+@media (max-width: 1000px) {
+
+    .ventas-cierre-accion {
+        width: 100%;
+        align-items: stretch;
+    }
+
+    .ventas-cierre-accion .btn {
+        width: 100%;
+    }
+
+    .ventas-confirmar-ayuda {
+        text-align: left;
+    }
+
 }

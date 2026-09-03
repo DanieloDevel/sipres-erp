@@ -1,0 +1,625 @@
+{% extends 'base/base_embed.html' %}
+{% load static humanize %}
+
+{% block content %}
+
+<link rel="stylesheet"
+      href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+
+<link rel="stylesheet"
+      href="{% static 'css/modules/almacen/pages/orden_preparacion.css' %}?v=1">
+
+
+<div class="rh-page almacen-page orden-preparacion-page">
+
+
+    <!-- =========================================================
+         ENCABEZADO
+    ========================================================== -->
+
+    <div class="orden-header">
+
+        <div>
+
+            <span class="rh-section-label">
+                Almacén
+            </span>
+
+            <h1>
+                Orden de preparación
+            </h1>
+
+            <p>
+                Ventas confirmó qué materiales deben prepararse,
+                cuáles esperan compra y cuáles no se utilizarán.
+            </p>
+
+        </div>
+
+
+        <a href="{% url 'almacen:index' %}?embed=1"
+           class="btn btn-outline-secondary">
+
+            <i class="bi bi-arrow-left"></i>
+            Volver
+
+        </a>
+
+    </div>
+
+
+
+    <!-- =========================================================
+         REFERENCIA
+    ========================================================== -->
+
+    <div class="orden-referencia">
+
+        <div>
+            <span>Cliente</span>
+            <strong>{{ requisicion.cliente.nombre_comercial }}</strong>
+        </div>
+
+        <div>
+            <span>Requisición</span>
+            <strong>{{ requisicion.folio }}</strong>
+        </div>
+
+        <div>
+            <span>Cotización</span>
+            <strong>{{ requisicion.cotizacion.folio }}</strong>
+        </div>
+
+        <div>
+            <span>Servicio</span>
+            <strong>
+                {{ requisicion.cotizacion.asunto|default:"Servicio sin título" }}
+            </strong>
+        </div>
+
+    </div>
+
+
+
+    <!-- =========================================================
+         RESUMEN
+    ========================================================== -->
+
+    <div class="orden-resumen">
+
+        <div class="orden-resumen-item">
+
+            <div class="orden-resumen-icono">
+                <i class="bi bi-box-seam"></i>
+            </div>
+
+            <div>
+                <strong>{{ total_materiales }}</strong>
+                <span>Materiales</span>
+            </div>
+
+        </div>
+
+
+        <div class="orden-resumen-item resumen-preparar">
+
+            <div class="orden-resumen-icono">
+                <i class="bi bi-box-arrow-in-down"></i>
+            </div>
+
+            <div>
+                <strong>{{ total_preparar }}</strong>
+                <span>Preparar ahora</span>
+            </div>
+
+        </div>
+
+
+        <div class="orden-resumen-item resumen-compra">
+
+            <div class="orden-resumen-icono">
+                <i class="bi bi-cart3"></i>
+            </div>
+
+            <div>
+                <strong>{{ total_esperando_compra }}</strong>
+                <span>Esperando compra</span>
+            </div>
+
+        </div>
+
+
+        <div class="orden-resumen-item resumen-omitido">
+
+            <div class="orden-resumen-icono">
+                <i class="bi bi-dash-circle"></i>
+            </div>
+
+            <div>
+                <strong>{{ total_omitidos }}</strong>
+                <span>No se utilizarán</span>
+            </div>
+
+        </div>
+
+    </div>
+
+
+
+    <!-- =========================================================
+         MENSAJE OPERATIVO
+    ========================================================== -->
+
+    {% if preparar_ahora %}
+
+        <div class="orden-aviso orden-aviso-preparar">
+
+            <i class="bi bi-box-seam-fill"></i>
+
+            <div>
+
+                <strong>
+                    Ya hay material que puedes preparar.
+                </strong>
+
+                <p>
+                    Los materiales pendientes de compra no impiden
+                    comenzar con lo que ya está disponible.
+                </p>
+
+            </div>
+
+        </div>
+
+    {% elif esperando_compra %}
+
+        <div class="orden-aviso orden-aviso-espera">
+
+            <i class="bi bi-hourglass-split"></i>
+
+            <div>
+
+                <strong>
+                    Esta orden depende completamente de material por comprar.
+                </strong>
+
+                <p>
+                    Por ahora no hay material disponible que preparar.
+                </p>
+
+            </div>
+
+        </div>
+
+    {% endif %}
+
+
+
+    <!-- =========================================================
+         PREPARAR AHORA
+    ========================================================== -->
+
+    {% if preparar_ahora %}
+
+        <section class="orden-seccion">
+
+            <div class="orden-seccion-header">
+
+                <div>
+
+                    <h2>
+                        <i class="bi bi-box-seam-fill"></i>
+                        Preparar ahora
+                    </h2>
+
+                    <p>
+                        Estos materiales pueden comenzar a apartarse
+                        cuando inicies la preparación.
+                    </p>
+
+                </div>
+
+                <span class="orden-contador contador-preparar">
+                    {{ total_preparar }}
+                </span>
+
+            </div>
+
+
+            <div class="orden-lista">
+
+                {% for item in preparar_ahora %}
+
+                    <article class="orden-material-card material-preparar">
+
+
+                        <div class="orden-material-numero">
+                            {{ item.detalle.partida }}
+                        </div>
+
+
+                        <div class="orden-material-info">
+
+                            <div class="orden-material-superior">
+
+                                <h3>
+                                    {{ item.detalle.descripcion }}
+                                </h3>
+
+                                <span class="orden-estado estado-preparar">
+                                    <i class="bi bi-check-circle-fill"></i>
+                                    Preparar
+                                </span>
+
+                            </div>
+
+
+                            {% if item.producto %}
+
+                                <div class="orden-producto">
+
+                                    <span>
+                                        Producto en Almacén
+                                    </span>
+
+                                    <strong>
+                                        {{ item.producto.nombre }}
+                                    </strong>
+
+                                    {% if item.producto.codigo %}
+                                        <small>
+                                            {{ item.producto.codigo }}
+                                        </small>
+                                    {% endif %}
+
+                                </div>
+
+                            {% endif %}
+
+
+                            <div class="orden-cantidades">
+
+                                <div>
+                                    <span>Solicitado</span>
+
+                                    <strong>
+                                        {{ item.cantidad_solicitada|floatformat:2 }}
+                                    </strong>
+
+                                    <small>{{ item.unidad }}</small>
+                                </div>
+
+
+                                <div class="cantidad-destacada">
+                                    <span>Preparar ahora</span>
+
+                                    <strong>
+                                        {{ item.cantidad_preparar|floatformat:2 }}
+                                    </strong>
+
+                                    <small>{{ item.unidad }}</small>
+                                </div>
+
+
+                                {% if item.cantidad_compra > 0 %}
+
+                                    <div class="cantidad-compra">
+                                        <span>Pendiente compra</span>
+
+                                        <strong>
+                                            {{ item.cantidad_compra|floatformat:2 }}
+                                        </strong>
+
+                                        <small>{{ item.unidad }}</small>
+                                    </div>
+
+                                {% endif %}
+
+                            </div>
+
+
+                            <div class="orden-decision">
+
+                                <i class="bi bi-person-check"></i>
+
+                                <span>
+                                    Ventas decidió:
+                                    <strong>{{ item.decision_label }}</strong>
+                                </span>
+
+                            </div>
+
+
+                            {% if item.validacion.observaciones_ventas %}
+
+                                <div class="orden-observacion">
+
+                                    <i class="bi bi-chat-left-text"></i>
+
+                                    <span>
+                                        {{ item.validacion.observaciones_ventas }}
+                                    </span>
+
+                                </div>
+
+                            {% endif %}
+
+                        </div>
+
+                    </article>
+
+                {% endfor %}
+
+            </div>
+
+        </section>
+
+    {% endif %}
+
+
+
+    <!-- =========================================================
+         ESPERANDO COMPRA
+    ========================================================== -->
+
+    {% if esperando_compra %}
+
+        <section class="orden-seccion">
+
+            <details open>
+
+                <summary class="orden-seccion-summary">
+
+                    <div>
+
+                        <h2>
+                            <i class="bi bi-cart3"></i>
+                            Esperando compra
+                        </h2>
+
+                        <p>
+                            Estas cantidades todavía no están disponibles
+                            para completar el servicio.
+                        </p>
+
+                    </div>
+
+
+                    <span class="orden-contador contador-compra">
+                        {{ total_esperando_compra }}
+                    </span>
+
+                </summary>
+
+
+                <div class="orden-lista">
+
+                    {% for item in esperando_compra %}
+
+                        <article class="orden-material-card material-compra">
+
+
+                            <div class="orden-material-numero">
+                                {{ item.detalle.partida }}
+                            </div>
+
+
+                            <div class="orden-material-info">
+
+                                <div class="orden-material-superior">
+
+                                    <h3>
+                                        {{ item.detalle.descripcion }}
+                                    </h3>
+
+                                    <span class="orden-estado estado-compra">
+                                        <i class="bi bi-cart3"></i>
+                                        Pendiente compra
+                                    </span>
+
+                                </div>
+
+
+                                <div class="orden-cantidades">
+
+                                    <div>
+                                        <span>Solicitado</span>
+
+                                        <strong>
+                                            {{ item.cantidad_solicitada|floatformat:2 }}
+                                        </strong>
+
+                                        <small>{{ item.unidad }}</small>
+                                    </div>
+
+
+                                    <div class="cantidad-compra">
+                                        <span>Falta comprar</span>
+
+                                        <strong>
+                                            {{ item.cantidad_compra|floatformat:2 }}
+                                        </strong>
+
+                                        <small>{{ item.unidad }}</small>
+                                    </div>
+
+
+                                    {% if item.cantidad_preparar > 0 %}
+
+                                        <div>
+                                            <span>Ya disponible</span>
+
+                                            <strong>
+                                                {{ item.cantidad_preparar|floatformat:2 }}
+                                            </strong>
+
+                                            <small>{{ item.unidad }}</small>
+                                        </div>
+
+                                    {% endif %}
+
+                                </div>
+
+
+                                <div class="orden-decision">
+
+                                    <i class="bi bi-person-check"></i>
+
+                                    <span>
+                                        Ventas decidió:
+                                        <strong>{{ item.decision_label }}</strong>
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+                        </article>
+
+                    {% endfor %}
+
+                </div>
+
+            </details>
+
+        </section>
+
+    {% endif %}
+
+
+
+    <!-- =========================================================
+         OMITIDOS
+    ========================================================== -->
+
+    {% if omitidos %}
+
+        <section class="orden-seccion">
+
+            <details>
+
+                <summary class="orden-seccion-summary">
+
+                    <div>
+
+                        <h2>
+                            <i class="bi bi-dash-circle"></i>
+                            No se utilizarán
+                        </h2>
+
+                        <p>
+                            Ventas indicó que estas partidas no deben
+                            prepararse ni generar compra.
+                        </p>
+
+                    </div>
+
+
+                    <span class="orden-contador contador-omitido">
+                        {{ total_omitidos }}
+                    </span>
+
+                </summary>
+
+
+                <div class="orden-lista">
+
+                    {% for item in omitidos %}
+
+                        <article class="orden-material-card material-omitido">
+
+                            <div class="orden-material-numero">
+                                {{ item.detalle.partida }}
+                            </div>
+
+
+                            <div class="orden-material-info">
+
+                                <div class="orden-material-superior">
+
+                                    <h3>
+                                        {{ item.detalle.descripcion }}
+                                    </h3>
+
+                                    <span class="orden-estado estado-omitido">
+                                        <i class="bi bi-dash-circle"></i>
+                                        No preparar
+                                    </span>
+
+                                </div>
+
+
+                                <div class="orden-decision">
+
+                                    <i class="bi bi-person-check"></i>
+
+                                    <span>
+                                        Ventas decidió:
+                                        <strong>{{ item.decision_label }}</strong>
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+                        </article>
+
+                    {% endfor %}
+
+                </div>
+
+            </details>
+
+        </section>
+
+    {% endif %}
+
+
+
+    <!-- =========================================================
+         ACCIÓN FINAL
+    ========================================================== -->
+
+    <div class="orden-final-card">
+
+        <div>
+
+            <span class="orden-final-estado">
+                <i class="bi bi-clipboard-check-fill"></i>
+                Orden recibida
+            </span>
+
+            <h3>
+                ¿Comenzar la preparación física?
+            </h3>
+
+            <p>
+                Al iniciar, SiPREs generará el control interno
+                de preparación para estos materiales.
+            </p>
+
+        </div>
+
+
+        <form method="post"
+              action="{% url 'almacen:iniciar_preparacion_servicio' requisicion.pk %}?embed=1"
+              onsubmit="return confirm('¿Deseas iniciar la preparación de este servicio?');">
+
+            {% csrf_token %}
+
+            <button type="submit"
+                    class="btn btn-success btn-lg">
+
+                <i class="bi bi-play-fill"></i>
+                Iniciar preparación
+
+            </button>
+
+        </form>
+
+    </div>
+
+
+</div>
+
+{% endblock %}

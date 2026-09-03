@@ -9,13 +9,21 @@
 
     <div class="rh-header almacen-ubicaciones-header">
         <div>
-            <span class="rh-section-label">Almacén</span>
 
-            <h1>Ubicaciones</h1>
+            <div class="almacen-modulo-label">
+                <i class="bi bi-box-seam-fill"></i>
+                Almacén
+            </div>
 
-            <p>
-                Control de almacenes físicos, racks, espacios, niveles y zonas donde se resguarda el material.
+            <h1 class="almacen-page-title">
+                Ubicaciones
+            </h1>
+
+            <p class="almacen-page-description">
+                Administra las áreas, racks, espacios y niveles
+                donde se guarda físicamente el material.
             </p>
+
         </div>
 
         <div class="almacen-ubicaciones-header-actions">
@@ -32,12 +40,12 @@
             <input type="hidden" name="embed" value="1">
 
             <div>
-                <label>Buscar ubicación</label>
+                <label>¿Que ubicación buscas?</label>
                 <input type="text"
                        name="q"
                        value="{{ q }}"
                        class="form-control"
-                       placeholder="Almacén, rack, espacio, tipo o descripción">
+                       placeholder="Almacén, rack, espacio o área">
             </div>
 
             <div class="almacen-ubicaciones-filter-actions">

@@ -668,52 +668,123 @@
             modal.show();
 
             try {
+
+                /* =============================================
+                   GUARDAR CAMBIOS PENDIENTES ANTES DE VALIDAR
+                ============================================= */
+
+                const sistemaGuardado =
+                    window.SiPRESCotizacionGuardado;
+
+
+                if (
+                    sistemaGuardado
+                    && sistemaGuardado.hayCambiosPendientes()
+                ) {
+
+                    const guardadoCorrecto =
+                        await sistemaGuardado.guardarCambios({
+                            recargar: false,
+                        });
+
+
+                    if (!guardadoCorrecto) {
+
+                        mostrarError(
+                            "No se validó la cotización porque " +
+                            "existen cambios que no pudieron guardarse."
+                        );
+
+                        return;
+                    }
+
+                }
+
+
+                /* =============================================
+                   VALIDAR COTIZACIÓN
+                ============================================= */
+
                 const respuesta = await fetch(
                     botonValidar.dataset.validarUrl,
                     {
                         method: "POST",
                         credentials: "same-origin",
+
                         headers: {
-                            "X-CSRFToken": obtenerCookie("csrftoken"),
-                            "X-Requested-With": "XMLHttpRequest",
-                            "Accept": "application/json",
+                            "X-CSRFToken":
+                                obtenerCookie("csrftoken"),
+
+                            "X-Requested-With":
+                                "XMLHttpRequest",
+
+                            "Accept":
+                                "application/json",
                         },
                     }
                 );
 
+
                 let datos = {};
 
+
                 try {
-                    datos = await respuesta.json();
+
+                    datos =
+                        await respuesta.json();
+
                 } catch (errorJSON) {
+
                     throw new Error(
                         "El servidor devolvió una respuesta no válida."
                     );
+
                 }
 
-                if (!respuesta.ok || !datos.ok) {
+
+                if (
+                    !respuesta.ok
+                    || !datos.ok
+                ) {
+
                     throw new Error(
-                        datos.error ||
-                        "No se pudo completar la validación."
+                        datos.error
+                        || "No se pudo completar la validación."
                     );
+
                 }
 
-                renderizarResultado(datos.resultado);
+
+                renderizarResultado(
+                    datos.resultado
+                );
+
 
                 actualizarBoton(
                     datos.validada,
                     datos.resultado.resumen
                 );
+
+
             } catch (error) {
-                console.error(error);
+
+                console.error(
+                    error
+                );
+
 
                 mostrarError(
-                    error.message ||
-                    "Ocurrió un error inesperado."
+                    error.message
+                    || "Ocurrió un error inesperado."
                 );
+
+
             } finally {
+
                 validando = false;
+
                 ocultarCarga();
+
             }
         }
 

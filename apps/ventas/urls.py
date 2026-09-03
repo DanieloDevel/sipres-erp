@@ -171,6 +171,11 @@ urlpatterns = [
         name="cotizacion_validar_ajax",
     ),
     path(
+        "ajax/cotizaciones/<int:pk>/detalles/guardar-cambios/",
+        views.cotizacion_detalles_guardar_cambios_ajax,
+        name="cotizacion_detalles_guardar_cambios_ajax",
+    ),
+    path(
         "ajax/cotizaciones/<int:pk>/duplicados/aceptar/",
         views.cotizacion_duplicado_aceptar_ajax,
         name="cotizacion_duplicado_aceptar_ajax",
@@ -239,6 +244,11 @@ urlpatterns = [
         "requisiciones/material/<int:pk>/resultado-almacen/<int:validacion_pk>/decidir/",
         views.requisicion_material_decidir_validacion,
         name="requisicion_material_decidir_validacion",
+    ),
+    path(
+        "requisiciones/material/<int:pk>/resultado-almacen/confirmar/",
+        views.requisicion_material_confirmar_decisiones,
+        name="requisicion_material_confirmar_decisiones",
     ),
     path(
         "resultados-almacen/", views.resultados_almacen_index, name="resultados_almacen"

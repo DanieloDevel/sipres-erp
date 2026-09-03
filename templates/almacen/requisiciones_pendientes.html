@@ -2,189 +2,557 @@
 {% load static %}
 
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
-<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/requisiciones_pendientes.css' %}?v=3">
+
+<link rel="stylesheet"
+      href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+
+<link rel="stylesheet"
+      href="{% static 'css/modules/almacen/pages/requisiciones_pendientes.css' %}?v=4">
+
 
 <div class="rh-page almacen-page almacen-requisiciones-page">
 
-    <div class="rh-header almacen-header-compacto">
+
+    <!-- =========================================================
+         ENCABEZADO
+    ========================================================== -->
+
+    <div class="almacen-requisiciones-header">
+
         <div>
-            <span class="rh-section-label">Almacén</span>
-            <h1>Requisiciones de almacén</h1>
-            <p>
-    Requisiciones generadas por Ventas para validar existencia, faltantes, alternativas y compras necesarias.
-</p>
-        </div>
-
-        <form method="get" class="almacen-filtros-compactos">
-            <input type="hidden" name="embed" value="1">
-
-            <div>
-                <label>Buscar</label>
-                <input type="text"
-                       name="q"
-                       value="{{ q }}"
-                       class="form-control"
-                       placeholder="Folio, cliente, cotización o expediente">
+            <div class="almacen-modulo-label">
+                <i class="bi bi-box-seam-fill"></i>
+                Almacén
             </div>
 
-            <div class="almacen-filter-actions">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-search"></i>
-                    Filtrar
+            <h1 class="almacen-page-title">
+                Requisiciones
+            </h1>
+
+            <p class="almacen-page-description">
+                Solicitudes de material enviadas por Ventas.
+                Revisa primero las que todavía requieren atención.
+            </p>
+        </div>
+
+
+        <!-- BUSCADOR -->
+
+        <form method="get"
+              class="almacen-requisiciones-buscador">
+
+            <input type="hidden"
+                   name="embed"
+                   value="1">
+
+
+            <div class="almacen-busqueda-campo">
+
+                <label>
+                    Buscar solicitud
+                </label>
+
+                <div class="input-group">
+
+                    <span class="input-group-text">
+                        <i class="bi bi-search"></i>
+                    </span>
+
+                    <input type="text"
+                           name="q"
+                           value="{{ q }}"
+                           class="form-control"
+                           placeholder="Cliente, folio o cotización">
+
+                </div>
+
+            </div>
+
+
+            <div class="almacen-busqueda-acciones">
+
+                <button type="submit"
+                        class="btn btn-primary">
+
+                    Buscar
+
                 </button>
 
-                <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
-                   class="btn btn-outline-secondary">
-                    Limpiar
-                </a>
+
+                {% if q %}
+
+                    <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
+                       class="btn btn-outline-secondary">
+
+                        Limpiar
+
+                    </a>
+
+                {% endif %}
+
             </div>
+
         </form>
+
     </div>
 
-<div class="almacen-table-card">
-        <div class="table-responsive">
-            <table class="table rh-table almacen-requisiciones-table align-middle">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Requisición</th>
-                        <th>Cotización</th>
-                        <th>Cliente</th>
-                        <th>Expediente</th>
-                        <th>Fecha envío</th>
-                        <th>Generada por</th>
-                        <th>Seguimiento</th>
-                        <th>Estado</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
 
-                <tbody>
-                    {% for requisicion in requisiciones %}
-                    <tr>
-                        <td>{{ forloop.counter }}</td>
 
-                        <td>
-                            <strong class="almacen-requisicion-folio">{{ requisicion.folio }}</strong>
-                            <div class="small text-muted">
-                                Material solicitado por Ventas
-                            </div>
-                        </td>
+    <!-- =========================================================
+         RESULTADO DE BÚSQUEDA
+    ========================================================== -->
 
-                        <td>
-                            <strong>{{ requisicion.cotizacion.folio }}</strong>
-                            <div class="small text-muted">
-                                {{ requisicion.cotizacion.asunto|default:"Sin asunto" }}
-                            </div>
-                        </td>
+    {% if q %}
 
-                        <td>
-                            {{ requisicion.cliente.nombre_comercial }}
-                        </td>
+        <div class="almacen-busqueda-activa">
 
-                        <td>
-                            {% if requisicion.expediente %}
-                                <strong>{{ requisicion.expediente.folio }}</strong>
-                                <div class="small text-muted">
-                                    {{ requisicion.expediente.get_estado_display }}
-                                </div>
-                            {% else %}
-                                <span class="text-muted">Sin expediente</span>
-                            {% endif %}
-                        </td>
+            <i class="bi bi-funnel"></i>
 
-                        <td>
-                            {% if requisicion.fecha_envio_almacen %}
-                                {{ requisicion.fecha_envio_almacen|date:"d/m/Y H:i" }}
-                            {% else %}
-                                <span class="text-muted">Sin fecha</span>
-                            {% endif %}
-                        </td>
+            Mostrando resultados para:
 
-                        <td>
-                            {% if requisicion.generada_por %}
-                                {{ requisicion.generada_por.get_full_name|default:requisicion.generada_por.username }}
-                            {% else %}
-                                <span class="text-muted">Sin dato</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if requisicion.resultado_almacen_enviado and requisicion.ventas_reviso_resultado_almacen %}
-                                <span class="badge bg-success">
-                                    Ventas revisó resultado
-                                </span>
+            <strong>
+                "{{ q }}"
+            </strong>
 
-                                {% if requisicion.fecha_revision_resultado_ventas %}
-                                <div class="small text-muted">
-                                    {{ requisicion.fecha_revision_resultado_ventas|date:"d/m/Y H:i" }}
-                                </div>
-                                {% endif %}
-
-                            {% elif requisicion.resultado_almacen_enviado %}
-                                <span class="badge bg-info text-dark">
-                                    Resultado enviado a Ventas
-                                </span>
-
-                                {% if requisicion.fecha_resultado_almacen_enviado %}
-                                <div class="small text-muted">
-                                    {{ requisicion.fecha_resultado_almacen_enviado|date:"d/m/Y H:i" }}
-                                </div>
-                                {% endif %}
-
-                            {% elif requisicion.validaciones_almacen.exists %}
-                                <span class="badge bg-warning text-dark">
-                                    En validación
-                                </span>
-
-                            {% else %}
-                                <span class="badge bg-secondary">
-                                    Pendiente de validar
-                                </span>
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            <span class="badge bg-info text-dark">
-                                {{ requisicion.get_estado_display }}
-                            </span>
-                        </td>
-
-                        <td>
-                            <div class="almacen-actions">
-                                <a href="{% url 'ventas:requisicion_material_detail' requisicion.pk %}?embed=1&origen=almacen"
-                                class="btn btn-sm btn-outline-secondary"
-                                title="Ver requisición generada por Ventas">
-                                    <i class="bi bi-eye"></i>
-                                </a>
-
-                                <a href="{% url 'ventas:requisicion_material_pdf' requisicion.pk %}?modo=inline"
-                                   target="_blank"
-                                   class="btn btn-sm btn-outline-danger"
-                                   title="Ver PDF de requisición">
-                                    <i class="bi bi-file-earmark-pdf"></i>
-                                </a>
-
-                                <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
-                                class="btn btn-sm btn-primary"
-                                title="Validar existencia contra stock real">
-                                    <i class="bi bi-clipboard-check"></i>
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-
-                    {% empty %}
-                    <tr>
-                        <td colspan="10" class="text-center text-muted py-4">
-                            No hay requisiciones pendientes de validación.
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
         </div>
+
+    {% endif %}
+
+
+
+    <!-- =========================================================
+         LISTADO
+    ========================================================== -->
+
+    <div class="almacen-requisiciones-lista">
+
+
+        {% for requisicion in requisiciones %}
+
+
+            <article class="almacen-requisicion-card">
+
+
+                <!-- =================================================
+                     ESTADO VISUAL
+                ================================================== -->
+
+                <div class="almacen-requisicion-estado-icono">
+
+
+                    {% if requisicion.resultado_almacen_enviado and requisicion.ventas_reviso_resultado_almacen %}
+
+                        <div class="almacen-icono-circulo estado-revisado">
+                            <i class="bi bi-check2-all"></i>
+                        </div>
+
+
+                    {% elif requisicion.resultado_almacen_enviado %}
+
+                        <div class="almacen-icono-circulo estado-enviado">
+                            <i class="bi bi-send-check"></i>
+                        </div>
+
+
+                    {% elif requisicion.validaciones_almacen.exists %}
+
+                        <div class="almacen-icono-circulo estado-revision">
+                            <i class="bi bi-search"></i>
+                        </div>
+
+
+                    {% else %}
+
+                        <div class="almacen-icono-circulo estado-nuevo">
+                            <i class="bi bi-inbox-fill"></i>
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+
+
+                <!-- =================================================
+                     INFORMACIÓN PRINCIPAL
+                ================================================== -->
+
+                <div class="almacen-requisicion-contenido">
+
+
+                    <!-- ESTADO + FOLIO -->
+
+                    <div class="almacen-requisicion-superior">
+
+
+                        {% if requisicion.resultado_almacen_enviado and requisicion.ventas_reviso_resultado_almacen %}
+
+                            <span class="almacen-requisicion-estado estado-revisado">
+                                <i class="bi bi-check-circle"></i>
+                                Ventas revisó el resultado
+                            </span>
+
+
+                        {% elif requisicion.resultado_almacen_enviado %}
+
+                            <span class="almacen-requisicion-estado estado-enviado">
+                                <i class="bi bi-send-check"></i>
+                                Enviada a Ventas
+                            </span>
+
+
+                        {% elif requisicion.validaciones_almacen.exists %}
+
+                            <span class="almacen-requisicion-estado estado-revision">
+                                <i class="bi bi-search"></i>
+                                En revisión
+                            </span>
+
+
+                        {% else %}
+
+                            <span class="almacen-requisicion-estado estado-nuevo">
+                                <i class="bi bi-stars"></i>
+                                Nueva solicitud
+                            </span>
+
+                        {% endif %}
+
+
+                        <span class="almacen-requisicion-folio">
+                            {{ requisicion.folio }}
+                        </span>
+
+                    </div>
+
+
+
+                    <!-- CLIENTE -->
+
+                    <h2 class="almacen-requisicion-cliente">
+                        {{ requisicion.cliente.nombre_comercial }}
+                    </h2>
+
+
+
+                    <!-- ASUNTO -->
+
+                    <p class="almacen-requisicion-asunto">
+                        {{ requisicion.cotizacion.asunto|default:"Solicitud de materiales" }}
+                    </p>
+
+
+
+                    <!-- DATOS ÚTILES -->
+
+                    <div class="almacen-requisicion-datos">
+
+
+                        <div class="almacen-requisicion-dato">
+
+                            <i class="bi bi-file-earmark-text"></i>
+
+                            <div>
+                                <span>
+                                    Cotización
+                                </span>
+
+                                <strong>
+                                    {{ requisicion.cotizacion.folio }}
+                                </strong>
+                            </div>
+
+                        </div>
+
+
+
+                        <div class="almacen-requisicion-dato">
+
+                            <i class="bi bi-box-seam"></i>
+
+                            <div>
+                                <span>
+                                    Materiales
+                                </span>
+
+                                <strong>
+                                    {{ requisicion.detalles.count }}
+                                </strong>
+                            </div>
+
+                        </div>
+
+
+
+                        <div class="almacen-requisicion-dato">
+
+                            <i class="bi bi-calendar3"></i>
+
+                            <div>
+                                <span>
+                                    Recibida
+                                </span>
+
+                                <strong>
+
+                                    {% if requisicion.fecha_envio_almacen %}
+
+                                        {{ requisicion.fecha_envio_almacen|date:"d/m/Y H:i" }}
+
+                                    {% else %}
+
+                                        Sin fecha
+
+                                    {% endif %}
+
+                                </strong>
+                            </div>
+
+                        </div>
+
+
+                    </div>
+
+
+
+                    <!-- =================================================
+                         INFORMACIÓN SECUNDARIA
+                    ================================================== -->
+
+                    <details class="almacen-requisicion-mas-info">
+
+                        <summary>
+                            <i class="bi bi-info-circle"></i>
+                            Más información
+                        </summary>
+
+
+                        <div class="almacen-requisicion-extra">
+
+
+                            {% if requisicion.expediente %}
+
+                                <div>
+
+                                    <span>
+                                        Expediente
+                                    </span>
+
+                                    <strong>
+                                        {{ requisicion.expediente.folio }}
+                                    </strong>
+
+                                    <small>
+                                        {{ requisicion.expediente.get_estado_display }}
+                                    </small>
+
+                                </div>
+
+                            {% endif %}
+
+
+
+                            <div>
+
+                                <span>
+                                    Estado interno
+                                </span>
+
+                                <strong>
+                                    {{ requisicion.get_estado_display }}
+                                </strong>
+
+                            </div>
+
+
+
+                            {% if requisicion.generada_por %}
+
+                                <div>
+
+                                    <span>
+                                        Enviada por
+                                    </span>
+
+                                    <strong>
+                                        {{ requisicion.generada_por.get_full_name|default:requisicion.generada_por.username }}
+                                    </strong>
+
+                                </div>
+
+                            {% endif %}
+
+
+
+                            {% if requisicion.fecha_resultado_almacen_enviado %}
+
+                                <div>
+
+                                    <span>
+                                        Resultado enviado
+                                    </span>
+
+                                    <strong>
+                                        {{ requisicion.fecha_resultado_almacen_enviado|date:"d/m/Y H:i" }}
+                                    </strong>
+
+                                </div>
+
+                            {% endif %}
+
+
+                        </div>
+
+                    </details>
+
+
+                </div>
+
+
+
+                <!-- =================================================
+                     ACCIONES
+                ================================================== -->
+
+                <div class="almacen-requisicion-acciones">
+
+
+                    <!-- ACCIÓN PRINCIPAL -->
+
+                    {% if requisicion.resultado_almacen_enviado %}
+
+                        <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
+                           class="btn btn-outline-success almacen-accion-principal">
+
+                            <i class="bi bi-eye"></i>
+                            Ver resultado
+
+                        </a>
+
+
+                    {% elif requisicion.validaciones_almacen.exists %}
+
+                        <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
+                           class="btn btn-primary almacen-accion-principal">
+
+                            <i class="bi bi-arrow-right-circle"></i>
+                            Continuar revisión
+
+                        </a>
+
+
+                    {% else %}
+
+                        <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
+                           class="btn btn-primary almacen-accion-principal">
+
+                            <i class="bi bi-search"></i>
+                            Revisar materiales
+
+                        </a>
+
+                    {% endif %}
+
+
+
+                    <!-- ACCIONES SECUNDARIAS -->
+
+                    <div class="almacen-requisicion-secundarias">
+
+
+                        <a href="{% url 'ventas:requisicion_material_detail' requisicion.pk %}?embed=1&origen=almacen"
+                           class="btn btn-sm btn-outline-secondary">
+
+                            <i class="bi bi-file-text"></i>
+                            Ver solicitud
+
+                        </a>
+
+
+                        <a href="{% url 'ventas:requisicion_material_pdf' requisicion.pk %}?modo=inline"
+                           target="_blank"
+                           class="btn btn-sm btn-outline-secondary">
+
+                            <i class="bi bi-file-earmark-pdf"></i>
+                            PDF
+
+                        </a>
+
+                    </div>
+
+
+                </div>
+
+
+            </article>
+
+
+        {% empty %}
+
+
+            <!-- =================================================
+                 VACÍO
+            ================================================== -->
+
+            <div class="almacen-requisiciones-vacio">
+
+                <div class="almacen-requisiciones-vacio-icono">
+
+                    {% if q %}
+
+                        <i class="bi bi-search"></i>
+
+                    {% else %}
+
+                        <i class="bi bi-check-circle-fill"></i>
+
+                    {% endif %}
+
+                </div>
+
+
+                {% if q %}
+
+                    <h3>
+                        No encontramos esa solicitud
+                    </h3>
+
+                    <p>
+                        Prueba buscando por cliente,
+                        requisición o folio de cotización.
+                    </p>
+
+
+                    <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
+                       class="btn btn-outline-secondary">
+
+                        Mostrar todas
+
+                    </a>
+
+
+                {% else %}
+
+                    <h3>
+                        No hay requisiciones
+                    </h3>
+
+                    <p>
+                        Cuando Ventas envíe una solicitud de materiales,
+                        aparecerá aquí.
+                    </p>
+
+                {% endif %}
+
+            </div>
+
+
+        {% endfor %}
+
+
     </div>
+
 
 </div>
+
 {% endblock %}

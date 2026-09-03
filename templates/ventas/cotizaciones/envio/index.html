@@ -144,9 +144,9 @@
                         <td>
                             <div class="ventas-envio-actions">
                                 <a href="{% url 'ventas:cotizacion_envio_whatsapp' cotizacion.pk %}"
-                                   target="_blank"
-                                   class="btn btn-sm btn-outline-success"
-                                   title="Preparar envío por WhatsApp">
+                                target="_blank"
+                                class="btn btn-sm btn-outline-success js-cotizacion-envio-whatsapp"
+                                title="Preparar envío por WhatsApp">
                                     <i class="bi bi-whatsapp"></i>
                                 </a>
 
@@ -290,4 +290,6 @@
 </div>
 {% endif %}
 {% endfor %}
+
+<script src="{% static 'js/modules/ventas/cotizaciones/envio_regreso_whatsapp.js' %}?v=1"></script>
 {% endblock %}

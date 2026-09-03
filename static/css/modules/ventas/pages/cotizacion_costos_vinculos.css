@@ -1,0 +1,132 @@
+/* =========================================================
+   COTIZADOR - RELACIÓN VISUAL PARTIDA / COSTO
+   ========================================================= */
+
+.cotizador-workspace {
+    position: relative;
+}
+
+
+/* =========================================================
+   CAPA DE FLECHAS
+   ========================================================= */
+
+.cotizador-cost-connectors {
+    position: absolute;
+    inset: 0;
+
+    z-index: 6;
+
+    pointer-events: none;
+}
+
+
+/* Flecha entre Partidas y Costos */
+
+.cotizador-cost-connector {
+    position: absolute;
+
+    height: 0;
+
+    border-top: 1px solid #94a3b8;
+
+    color: #94a3b8;
+
+    opacity: .72;
+
+    transform: translateY(-50%);
+
+    transition:
+        border-color .15s ease,
+        color .15s ease,
+        opacity .15s ease,
+        border-width .15s ease;
+}
+
+
+/* Punta */
+
+.cotizador-cost-connector::after {
+    content: "";
+
+    position: absolute;
+
+    right: 0;
+    top: -4px;
+
+    width: 7px;
+    height: 7px;
+
+    border-top: 1px solid currentColor;
+    border-right: 1px solid currentColor;
+
+    transform: rotate(45deg);
+}
+
+
+/* =========================================================
+   HOVER RELACIONADO
+   ========================================================= */
+
+.js-cotizador-cliente-row>td,
+.js-cotizador-costo-row>td {
+    transition:
+        background-color .15s ease,
+        box-shadow .15s ease;
+}
+
+
+.js-cotizador-cliente-row.is-cost-linked>td,
+.js-cotizador-costo-row.is-cost-linked>td {
+    background-color: rgba(13, 110, 253, .05) !important;
+}
+
+
+.js-cotizador-cliente-row.is-cost-linked>td:first-child {
+    box-shadow:
+        inset 3px 0 0 rgba(13, 110, 253, .60);
+}
+
+
+.js-cotizador-costo-row.is-cost-linked>td:last-child {
+    box-shadow:
+        inset -3px 0 0 rgba(13, 110, 253, .60);
+}
+
+
+.cotizador-cost-connector.is-active {
+    color: #0d6efd;
+    border-color: #0d6efd;
+    border-top-width: 2px;
+    opacity: 1;
+}
+
+
+/* =========================================================
+   COSTOS INTERNOS - 3 COLUMNAS
+   ========================================================= */
+
+.cotizador-tabla-costos th:nth-child(1),
+.cotizador-tabla-costos td:nth-child(1) {
+    width: 125px !important;
+}
+
+.cotizador-tabla-costos th:nth-child(2),
+.cotizador-tabla-costos td:nth-child(2) {
+    width: 125px !important;
+}
+
+.cotizador-tabla-costos th:nth-child(3),
+.cotizador-tabla-costos td:nth-child(3) {
+    width: 95px !important;
+}
+
+/* En layout vertical ya no tiene sentido dibujar flechas */
+
+@media (max-width: 1300px) {
+
+    .cotizador-cost-connectors {
+        display: none;
+    }
+
+}
