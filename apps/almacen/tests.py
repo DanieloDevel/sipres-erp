@@ -444,6 +444,35 @@ class ReservaMaterialServiceTests(TestCase):
 
         self.assertEqual(respuesta.status_code, 405)
 
+    def test_no_reserva_partida_que_espera_compra_con_stock_disponible(self):
+        self.detalle.estado = PreparacionServicioDetalle.Estado.PENDIENTE_MATERIAL
+        self.detalle.save(update_fields=["estado", "actualizado_en"])
+        with self.assertRaisesMessage(ErrorReservaMaterial, "espera material adquirido"):
+            reservar_material_detalle(self.detalle.pk, self.usuario)
+        self.assertFalse(ReservaMaterialAlmacen.objects.exists())
+        self.assertEqual(self.producto.stock_reservado, Decimal("0.00"))
+        self.assertEqual(self.producto.stock_disponible, Decimal("5.00"))
+        self.detalle.refresh_from_db()
+        self.assertEqual(self.detalle.estado, PreparacionServicioDetalle.Estado.PENDIENTE_MATERIAL)
+
+    def test_post_directo_no_reserva_partida_que_espera_compra(self):
+        self.detalle.estado = PreparacionServicioDetalle.Estado.PENDIENTE_MATERIAL
+        self.detalle.save(update_fields=["estado", "actualizado_en"])
+        self.client.force_login(self.usuario)
+        respuesta = self.client.post(
+            reverse(
+                "almacen:actualizar_apartado_preparacion",
+                args=[self.preparacion.pk, self.detalle.pk],
+            ),
+            {"accion": "reservar"},
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertFalse(ReservaMaterialAlmacen.objects.exists())
+        self.assertEqual(self.producto.stock_reservado, Decimal("0.00"))
+        self.detalle.refresh_from_db()
+        self.assertEqual(self.detalle.estado, PreparacionServicioDetalle.Estado.PENDIENTE_MATERIAL)
+
     def test_pantalla_muestra_control_y_desglose_de_reservas(self):
         reservar_material_detalle(self.detalle.pk, self.usuario)
         self.client.force_login(self.usuario)

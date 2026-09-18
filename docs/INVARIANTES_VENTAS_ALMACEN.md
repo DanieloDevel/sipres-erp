@@ -44,6 +44,11 @@ cantidad_disponible = cantidad_total - cantidad_reservada
 
 ## Reserva
 
+- Una partida `PENDIENTE_MATERIAL` no admite apartado de existencia actual,
+  ni desde la interfaz ni mediante POST directo. Las decisiones de comprar todo
+  o comprar solicitado no equivalen a autorizar el uso del stock existente.
+- La recepción de compras y habilitación de estas partidas sigue pendiente de
+  integración; no se libera la espera automáticamente por encontrar stock.
 - Reservar no descuenta existencia física total.
 - La reserva se asigna a una `ExistenciaAlmacen`, por lo tanto a una ubicación concreta.
 - Crear o liberar reservas debe usar `transaction.atomic()` y `select_for_update()`.

@@ -43,6 +43,11 @@ def _validar_preparacion_modificable(detalle, para_reservar=True):
     if not para_reservar:
         return
 
+    if detalle.estado == PreparacionServicioDetalle.Estado.PENDIENTE_MATERIAL:
+        raise ErrorReservaMaterial(
+            "La partida espera material adquirido; no puede apartarse la existencia actual."
+        )
+
     if detalle.estado == PreparacionServicioDetalle.Estado.OMITIDO:
         raise ErrorReservaMaterial("La partida está omitida de la preparación.")
 

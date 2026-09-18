@@ -1,5 +1,18 @@
 # Historial de desarrollo de SiPREs
 
+## 2026-09-18 — Espera de compras protegida en el apartado
+
+- Se detectó y cerró un desacuerdo entre interfaz y servicio: la pantalla no
+  permitía apartar partidas `PENDIENTE_MATERIAL`, pero el servicio aceptaba un
+  POST directo y podía utilizar stock que Ventas había decidido no usar.
+- El servicio ahora bloquea ese apartado sin modificar inventario ni estado.
+  Se añadieron pruebas del servicio y del endpoint con stock disponible.
+- Verificación: 209 pruebas aprobadas con `config.settings_test`, `check` y
+  `git diff --check` limpios. No se ejecutaron migraciones sobre la base actual.
+- No se implementó recepción de compras ni aprobación técnica de Proyectos.
+  Las alternativas siguen siendo decididas por Ventas en el flujo existente;
+  aceptar una alternativa prepara únicamente la cantidad cubierta reportada.
+
 ## 2026-09-18 — Protección de transiciones de Ventas y Site Survey
 
 - Ambas entradas de creación de cotizaciones validan expediente activo, no
