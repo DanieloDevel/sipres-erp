@@ -318,6 +318,9 @@ def recibir_site_survey_api(request):
                 )
 
             if expediente:
+                from .services.flujo_expediente import ESTADOS_LEVANTAMIENTO
+                expediente = ExpedienteServicio.objects.select_for_update().get(pk=expediente.pk)
+            if expediente and expediente.estado in ESTADOS_LEVANTAMIENTO:
                 cotizador = resolver_cotizador_por_nombre(
                     obtener_valor(payload, "cotizador_nombre", "personal.cotizador_nombre")
                 )

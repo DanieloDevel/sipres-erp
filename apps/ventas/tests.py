@@ -4,6 +4,9 @@ from decimal import Decimal
 
 from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+from django.utils import timezone
 
 from apps.ventas.models import (
     Cliente,
@@ -25,6 +28,156 @@ from apps.ventas.services.responsables import (
     obtener_responsable_ventas_fijo,
 )
 from apps.sistema.models import PerfilUsuarioSistema, RolSistema
+from apps.ventas.services.flujo_expediente import (
+    validar_expediente_para_cotizar,
+    marcar_expediente_cotizado,
+)
+
+
+@override_settings(SITE_SURVEY_API_KEY="clave-prueba")
+class TransicionesFlujoVentasTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_superuser(
+            username="admin-flujo", password="prueba", email="admin@example.com",
+        )
+        rol = RolSistema.objects.create(
+            nombre="Cotizador flujo", area="VENTAS", jerarquia="OPERATIVO_AREA",
+        )
+        self.cotizador = get_user_model().objects.create_user(username="cotizador-flujo")
+        PerfilUsuarioSistema.objects.create(usuario=self.cotizador, rol=rol)
+        self.cliente = Cliente.objects.create(nombre_comercial="Cliente flujo")
+        self.expediente = ExpedienteServicio.objects.create(
+            cliente=self.cliente, descripcion_solicitud="Servicio de prueba",
+            requiere_site_survey=False, site_survey_externo_id="SS-FLUJO",
+            estado=ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR,
+            cotizador_responsable=self.cotizador,
+        )
+        self.site = SiteSurveyEntrada.objects.create(
+            sistema_origen="pruebas", folio_externo="SS-FLUJO",
+            titulo_proyecto="Proyecto", cliente_nombre="Cliente",
+            cliente_direccion="Sitio", expediente=self.expediente,
+            cliente_vinculado=self.cliente, fecha_revision=timezone.now(),
+            estado=SiteSurveyEntrada.Estado.EXPEDIENTE_CREADO,
+        )
+        self.client.force_login(self.usuario)
+
+    def rutas_creacion(self):
+        return [
+            reverse("ventas:cotizacion_create", args=[self.expediente.pk]),
+            reverse("ventas:site_survey_crear_cotizacion", args=[self.site.pk]),
+        ]
+
+    def test_ambas_rutas_exigen_cotizador_vigente(self):
+        self.cotizador.is_active = False
+        self.cotizador.save(update_fields=["is_active"])
+        for ruta in self.rutas_creacion():
+            for metodo in (self.client.get, self.client.post):
+                with self.subTest(ruta=ruta, metodo=metodo.__name__):
+                    self.assertEqual(metodo(ruta).status_code, 302)
+        self.assertFalse(Cotizacion.objects.exists())
+
+    def test_ambas_rutas_bloquean_levantamiento_pendiente(self):
+        self.expediente.requiere_site_survey = True
+        self.expediente.save(update_fields=["requiere_site_survey"])
+        for ruta in self.rutas_creacion():
+            for metodo in (self.client.get, self.client.post):
+                self.assertEqual(metodo(ruta).status_code, 302)
+        self.assertFalse(Cotizacion.objects.exists())
+
+    def test_ambas_rutas_permiten_expediente_validado(self):
+        for ruta in self.rutas_creacion():
+            self.assertEqual(self.client.get(ruta).status_code, 200)
+
+    def test_bloquea_expedientes_terminales_y_folio_ausente(self):
+        for estado in ("CERRADO", "CANCELADO"):
+            self.expediente.estado = estado
+            with self.assertRaises(ValidationError):
+                validar_expediente_para_cotizar(self.expediente)
+        self.expediente.estado = "LISTO_PARA_COTIZAR"
+        self.expediente.site_survey_externo_id = ""
+        with self.assertRaises(ValidationError):
+            validar_expediente_para_cotizar(self.expediente)
+
+    def test_cotizacion_adicional_no_retrocede_operacion(self):
+        self.expediente.estado = "LISTO_PARA_OPERACION"
+        self.expediente.save(update_fields=["estado"])
+        validar_expediente_para_cotizar(self.expediente)
+        marcar_expediente_cotizado(self.expediente)
+        self.expediente.refresh_from_db()
+        self.assertEqual(self.expediente.estado, "LISTO_PARA_OPERACION")
+
+    def test_revisar_nuevamente_conserva_estado_y_auditoria(self):
+        fecha = self.site.fecha_revision
+        self.expediente.estado = "COTIZADO"
+        self.expediente.save(update_fields=["estado"])
+        self.client.post(reverse("ventas:site_survey_marcar_revisado", args=[self.site.pk]))
+        self.site.refresh_from_db()
+        self.expediente.refresh_from_db()
+        self.assertEqual(self.site.estado, "EXPEDIENTE_CREADO")
+        self.assertEqual(self.site.fecha_revision, fecha)
+        self.assertEqual(self.expediente.estado, "COTIZADO")
+
+    def test_primera_revision_de_otro_site_no_retrocede_operacion(self):
+        self.site.fecha_revision = None
+        self.site.estado = "RECIBIDO"
+        self.site.save(update_fields=["fecha_revision", "estado"])
+        self.expediente.estado = "LISTO_PARA_OPERACION"
+        self.expediente.save(update_fields=["estado"])
+        self.client.post(reverse("ventas:site_survey_marcar_revisado", args=[self.site.pk]))
+        self.expediente.refresh_from_db()
+        self.site.refresh_from_db()
+        self.assertEqual(self.expediente.estado, "LISTO_PARA_OPERACION")
+        self.assertIsNotNone(self.site.fecha_revision)
+
+    def test_api_conserva_expediente_avanzado_y_reintento_no_duplica(self):
+        self.expediente.estado = "CERRADO"
+        self.expediente.save(update_fields=["estado"])
+        payload = {
+            "sistema_origen": "pruebas", "folio_externo": "SS-NUEVO",
+            "expediente_sipres_folio": self.expediente.folio,
+            "titulo_proyecto": "Otro levantamiento",
+            "cliente": {"nombre": "Cliente", "direccion": "Sitio"},
+            "levantamiento": {"descripcion": "Descripción", "materiales_sugeridos": "Cable"},
+        }
+        for esperado in (201, 200):
+            respuesta = self.client.post(
+                "/api/site-surveys/recibir/", data=json.dumps(payload),
+                content_type="application/json", HTTP_X_SIPRES_API_KEY="clave-prueba",
+            )
+            self.assertEqual(respuesta.status_code, esperado)
+        self.expediente.refresh_from_db()
+        self.assertEqual(self.expediente.estado, "CERRADO")
+        self.assertEqual(self.expediente.site_survey_externo_id, "SS-FLUJO")
+        self.assertEqual(self.expediente.cotizador_responsable, self.cotizador)
+        self.assertEqual(SiteSurveyEntrada.objects.filter(folio_externo="SS-NUEVO").count(), 1)
+
+    def test_reenviar_requisicion_conserva_cierre_fechas_y_partidas(self):
+        cotizacion = Cotizacion.objects.create(
+            expediente=self.expediente, cliente=self.cliente,
+            asunto="Cotización", estado="ACEPTADA",
+        )
+        requisicion, _ = generar_requisicion_material_desde_cotizacion(cotizacion)
+        fecha = timezone.now()
+        requisicion.estado = "COMPLETA"
+        requisicion.fecha_envio_almacen = fecha
+        requisicion.resultado_almacen_enviado = True
+        requisicion.ventas_reviso_resultado_almacen = True
+        requisicion.save()
+        self.expediente.estado = "LISTO_PARA_OPERACION"
+        self.expediente.save(update_fields=["estado"])
+        for _ in range(2):
+            respuesta = self.client.post(reverse(
+                "ventas:cotizacion_generar_requisicion_material", args=[cotizacion.pk],
+            ))
+            self.assertEqual(respuesta.status_code, 302)
+        requisicion.refresh_from_db()
+        self.expediente.refresh_from_db()
+        self.assertEqual(requisicion.estado, "COMPLETA")
+        self.assertEqual(requisicion.fecha_envio_almacen, fecha)
+        self.assertTrue(requisicion.ventas_reviso_resultado_almacen)
+        self.assertTrue(requisicion.resultado_almacen_enviado)
+        self.assertEqual(self.expediente.estado, "LISTO_PARA_OPERACION")
+        self.assertEqual(RequisicionMaterialVenta.objects.count(), 1)
 
 
 class GeneracionRequisicionTests(TestCase):

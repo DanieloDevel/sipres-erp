@@ -44,6 +44,7 @@ from django.shortcuts import (
 from django.template.loader import render_to_string
 
 from django.urls import reverse
+from django.core.exceptions import ValidationError
 
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -2344,15 +2345,21 @@ def cotizaciones_index(request):
 
 @login_required
 @permiso_modulo_required("VENTAS", "crear")
+@transaction.atomic
 def cotizacion_create(request, expediente_pk):
+    from .services.flujo_expediente import (
+        validar_expediente_para_cotizar, marcar_expediente_cotizado,
+    )
     expediente = get_object_or_404(
-        ExpedienteServicio.objects.select_related("cliente"),
+        ExpedienteServicio.objects.select_for_update().select_related("cliente"),
         pk=expediente_pk,
     )
-    if not expediente.cotizador_responsable_id:
+    try:
+        validar_expediente_para_cotizar(expediente)
+    except ValidationError as error:
         messages.warning(
             request,
-            "Asigna un cotizador responsable al expediente antes de crear la cotización.",
+            "; ".join(error.messages),
         )
         return redirect(
             f"{reverse('ventas:expediente_update', args=[expediente.pk])}?embed=1"
@@ -2383,13 +2390,7 @@ def cotizacion_create(request, expediente_pk):
             cotizacion.estado = Cotizacion.EstadoCotizacion.BORRADOR
             cotizacion.save()
 
-            expediente.estado = ExpedienteServicio.EstadoExpediente.COTIZADO
-            expediente.save(
-                update_fields=[
-                    "estado",
-                    "actualizado_en",
-                ]
-            )
+            marcar_expediente_cotizado(expediente)
 
             messages.success(
                 request,
@@ -4796,6 +4797,10 @@ def cotizacion_generar_requisicion_material(request, pk):
     )
 
     if request.method == "POST":
+        existente = RequisicionMaterialVenta.objects.filter(cotizacion=cotizacion).first()
+        if existente:
+            messages.info(request, f"La requisición {existente.folio} ya existe; su proceso no fue reiniciado.")
+            return redirect("ventas:cotizaciones_aceptadas")
         try:
             control = cotizacion.control_anticipo
         except ControlAnticipoCotizacion.DoesNotExist:
@@ -6622,9 +6627,10 @@ def site_survey_vincular_instalador(request, pk, asignacion_pk):
 
 @login_required
 @permiso_modulo_required("VENTAS", "editar")
+@transaction.atomic
 def site_survey_marcar_revisado(request, pk):
     site_survey = get_object_or_404(
-        SiteSurveyEntrada,
+        SiteSurveyEntrada.objects.select_for_update(),
         pk=pk,
         activo=True,
     )
@@ -6643,6 +6649,10 @@ def site_survey_marcar_revisado(request, pk):
             f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
         )
 
+    if site_survey.fecha_revision:
+        messages.info(request, "El Site Survey ya fue revisado; su proceso no fue reiniciado.")
+        return redirect(f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1")
+
     site_survey.estado = SiteSurveyEntrada.Estado.DATOS_REVISADOS
     site_survey.revisado_por = request.user
     site_survey.fecha_revision = timezone.now()
@@ -6656,7 +6666,10 @@ def site_survey_marcar_revisado(request, pk):
     )
 
     if site_survey.expediente_id:
-        expediente = site_survey.expediente
+        from .services.flujo_expediente import ESTADOS_LEVANTAMIENTO
+        expediente = ExpedienteServicio.objects.select_for_update().get(pk=site_survey.expediente_id)
+        if expediente.estado not in ESTADOS_LEVANTAMIENTO:
+            return redirect(f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1")
         expediente.requiere_site_survey = False
         expediente.site_survey_externo_id = site_survey.folio_externo
         expediente.site_survey_estado = "Validado"
@@ -7109,6 +7122,9 @@ def site_survey_crear_expediente(request, pk):
 @permiso_modulo_required("VENTAS", "crear")
 @transaction.atomic
 def site_survey_crear_cotizacion(request, pk):
+    from .services.flujo_expediente import (
+        validar_expediente_para_cotizar, marcar_expediente_cotizado,
+    )
     site_survey = get_object_or_404(
         SiteSurveyEntrada.objects.select_related(
             "cliente_vinculado",
@@ -7165,7 +7181,12 @@ def site_survey_crear_cotizacion(request, pk):
             f"{reverse('ventas:cotizacion_detail', args=[site_survey.cotizacion_id])}?embed=1&origen=site_survey"
         )
 
-    expediente = site_survey.expediente
+    expediente = ExpedienteServicio.objects.select_for_update().get(pk=site_survey.expediente_id)
+    try:
+        validar_expediente_para_cotizar(expediente)
+    except ValidationError as error:
+        messages.warning(request, "; ".join(error.messages))
+        return redirect(f"{reverse('ventas:expediente_update', args=[expediente.pk])}?embed=1")
     cliente = expediente.cliente
 
     sugerencias_asunto = generar_sugerencias_asunto_site_survey(site_survey)
@@ -7205,13 +7226,7 @@ def site_survey_crear_cotizacion(request, pk):
             cotizacion.medio_envio = Cotizacion.MedioEnvio.SIN_MEDIO
             cotizacion.save()
 
-            expediente.estado = ExpedienteServicio.EstadoExpediente.COTIZADO
-            expediente.save(
-                update_fields=[
-                    "estado",
-                    "actualizado_en",
-                ]
-            )
+            marcar_expediente_cotizado(expediente)
 
             site_survey.cotizacion = cotizacion
             site_survey.estado = SiteSurveyEntrada.Estado.COTIZACION_GENERADA

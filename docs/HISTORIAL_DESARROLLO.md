@@ -1,5 +1,21 @@
 # Historial de desarrollo de SiPREs
 
+## 2026-09-18 — Protección de transiciones de Ventas y Site Survey
+
+- Ambas entradas de creación de cotizaciones validan expediente activo, no
+  cerrado/cancelado, levantamiento validado con folio y cotizador vigente.
+- Crear una cotización adicional no hace retroceder un expediente avanzado.
+- Repetir la revisión de un Site Survey conserva su revisión y avance. Revisar
+  uno nuevo o recibirlo por API no reinicia un expediente fuera del levantamiento
+  ni sobrescribe sus responsables o referencia de levantamiento.
+- Repetir la generación de una requisición existente conserva su estado,
+  validaciones y el estado del expediente, sin reenviarla ni duplicarla.
+- Se añadieron nueve pruebas de regresión. La suite completa aprobó 207 pruebas
+  con `config.settings_test` (SQLite aislado); `check` y
+  `makemigrations --check --dry-run` limpios. No se modificaron migraciones ni
+  datos de la base actual. Este bloque no implica el cierre del flujo completo
+  Proyectos–Ventas–Almacén.
+
 ## 2026-09-17 — Cuenta automática y primer acceso de trabajadores
 
 - El alta de RRHH crea automáticamente un `User` activo, genera un username

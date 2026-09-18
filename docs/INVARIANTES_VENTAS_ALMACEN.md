@@ -4,6 +4,14 @@ Estas reglas son el contrato mínimo antes de ampliar la operación física de A
 
 ## Cierre comercial
 
+- Ambas rutas de creación de cotizaciones exigen expediente activo y no terminal,
+  Site Survey validado (bandera de pendiente desactivada y folio registrado) y
+  cotizador responsable vigente.
+- Una cotización adicional no reinicia el estado operativo del expediente.
+- La recepción/revisión de Site Survey sólo actualiza el estado global durante
+  el levantamiento; no debe hacer retroceder un expediente avanzado.
+- Revisar nuevamente un Site Survey ya revisado conserva los datos de revisión.
+
 - Guardar una decisión de Ventas por partida no cierra la requisición.
 - El cierre ocurre cuando `ventas_reviso_resultado_almacen=True`.
 - Después del cierre no se permite la reapertura normal de una validación.
@@ -15,6 +23,8 @@ Estas reglas son el contrato mínimo antes de ampliar la operación física de A
 - Crear la requisición, copiar sus partidas, marcarla enviada y actualizar el expediente forman una operación atómica.
 - Un error intermedio no debe conservar una requisición parcial.
 - Repetir la acción no debe duplicar requisición ni partidas.
+- Si la requisición ya existe, repetir su generación tampoco reinicia sus
+  validaciones, su estado ni el estado del expediente.
 
 ## Existencias
 
