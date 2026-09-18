@@ -7,6 +7,7 @@ from django.utils import timezone
 from docx import Document
 
 from apps.recursos_humanos.models import PlantillaDocumento, RenunciaVoluntaria
+from .plantillas_service import empresa_del_trabajador, obtener_plantilla_para_empresa
 
 
 MESES = {
@@ -45,46 +46,31 @@ def limpiar_nombre_archivo(texto):
     return ''.join(resultado).replace('__', '_').strip('_') or 'RENUNCIA_VOLUNTARIA'
 
 
-def obtener_plantilla_renuncia():
-    plantilla = PlantillaDocumento.objects.filter(
-        activa=True,
-        es_predeterminada=True,
-        tipo_documento=PlantillaDocumento.TipoDocumento.RENUNCIA_VOLUNTARIA
-    ).first()
-
-    if plantilla:
-        return plantilla
-
-    plantilla = PlantillaDocumento.objects.filter(
-        activa=True,
-        tipo_documento=PlantillaDocumento.TipoDocumento.RENUNCIA_VOLUNTARIA
-    ).order_by('nombre').first()
-
-    if plantilla:
-        return plantilla
-
-    raise ValidationError(
-        'No existe una plantilla activa de tipo Renuncia voluntaria.'
+def obtener_plantilla_renuncia(renuncia):
+    return obtener_plantilla_para_empresa(
+        tipo_documento=PlantillaDocumento.TipoDocumento.RENUNCIA_VOLUNTARIA,
+        empresa=empresa_del_trabajador(renuncia.trabajador),
+        plantilla=renuncia.plantilla if renuncia.plantilla_id else None,
     )
 
 
 def construir_variables_renuncia(renuncia):
     return {
-        '{{lugar_fecha}}': f'{renuncia.lugar_firma or "Xalapa, Ver."}; a {fecha_larga(renuncia.fecha_renuncia)}',
-        '{{empresa_nombre}}': renuncia.empresa_nombre or '',
-        '{{empresa_domicilio}}': renuncia.empresa_domicilio or '',
-        '{{empresa_rfc}}': renuncia.empresa_rfc or '',
-        '{{representante_nombre}}': renuncia.representante_nombre or '',
-        '{{representante_cargo}}': renuncia.representante_cargo or '',
-        '{{trabajador_nombre}}': renuncia.trabajador_nombre or '',
-        '{{trabajador_curp}}': renuncia.trabajador_curp or '',
-        '{{trabajador_puesto}}': renuncia.trabajador_puesto or '',
-        '{{trabajador_area}}': renuncia.trabajador_area or '',
-        '{{fecha_renuncia_larga}}': fecha_larga(renuncia.fecha_renuncia),
-        '{{fecha_baja_larga}}': fecha_larga(renuncia.fecha_baja),
-        '{{motivo_renuncia}}': renuncia.motivo or '',
-        '{{testigo_1}}': renuncia.testigo_1 or '',
-        '{{testigo_2}}': renuncia.testigo_2 or '',
+        '{{lugar_fecha}}': f'{renuncia.lugar_firma or "XALAPA, VER."}; A {fecha_larga(renuncia.fecha_renuncia)}'.upper(),
+        '{{empresa_nombre}}': (renuncia.empresa_nombre or '').upper(),
+        '{{empresa_domicilio}}': (renuncia.empresa_domicilio or '').upper(),
+        '{{empresa_rfc}}': (renuncia.empresa_rfc or '').upper(),
+        '{{representante_nombre}}': (renuncia.representante_nombre or '').upper(),
+        '{{representante_cargo}}': (renuncia.representante_cargo or '').upper(),
+        '{{trabajador_nombre}}': (renuncia.trabajador_nombre or '').upper(),
+        '{{trabajador_curp}}': (renuncia.trabajador_curp or '').upper(),
+        '{{trabajador_puesto}}': (renuncia.trabajador_puesto or '').upper(),
+        '{{trabajador_area}}': (renuncia.trabajador_area or '').upper(),
+        '{{fecha_renuncia_larga}}': fecha_larga(renuncia.fecha_renuncia).upper(),
+        '{{fecha_baja_larga}}': fecha_larga(renuncia.fecha_baja).upper(),
+        '{{motivo_renuncia}}': (renuncia.motivo or '').upper(),
+        '{{testigo_1}}': (renuncia.testigo_1 or '').upper(),
+        '{{testigo_2}}': (renuncia.testigo_2 or '').upper(),
     }
 
 
@@ -94,13 +80,22 @@ def reemplazar_texto_parrafo(parrafo, variables):
     if not texto_original:
         return
 
-    texto_nuevo = texto_original
+    if not any(variable in texto_original for variable in variables):
+        return
 
+    # Conserva el formato del marcador cuando Word lo mantiene en un solo run.
+    for run in parrafo.runs:
+        for variable, valor in variables.items():
+            run.text = run.text.replace(variable, str(valor))
+
+    texto_intermedio = ''.join(run.text for run in parrafo.runs)
+    if not any(variable in texto_intermedio for variable in variables):
+        return
+
+    # Compatibilidad con plantillas antiguas que tienen marcadores divididos.
+    texto_nuevo = texto_intermedio
     for variable, valor in variables.items():
         texto_nuevo = texto_nuevo.replace(variable, str(valor))
-
-    if texto_nuevo == texto_original:
-        return
 
     for run in parrafo.runs:
         run.text = ''
@@ -128,7 +123,7 @@ def generar_renuncia_voluntaria_docx(renuncia):
             'Primero debes guardar la renuncia antes de generar el documento.'
         )
 
-    plantilla = obtener_plantilla_renuncia()
+    plantilla = obtener_plantilla_renuncia(renuncia)
 
     if not plantilla.archivo:
         raise ValidationError(

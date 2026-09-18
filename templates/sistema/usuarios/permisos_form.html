@@ -3,14 +3,16 @@
 
 {% block title %}Permisos adicionales | Sistema{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-key"></i>
@@ -19,14 +21,14 @@
             <p>{{ usuario_obj.username }} · {{ usuario_obj.get_full_name|default:"Sin nombre registrado" }}</p>
         </div>
 
-        <a href="{% url 'sistema:usuario_detail' usuario_obj.id %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'sistema:usuario_detail' usuario_obj.id %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <div class="rh-card mb-3">
-        <div class="rh-empty">
+    <div class="ui-card mb-3">
+        <div class="ui-empty">
             <i class="bi bi-info-circle"></i>
             <h4>Permisos adicionales por usuario</h4>
             <p>
@@ -37,7 +39,7 @@
     </div>
 
     <form method="post"
-          class="rh-card"
+          class="ui-card"
           data-loader="true"
           data-loader-title="Guardando permisos..."
           data-loader-text="Actualizando permisos adicionales del usuario.">
@@ -50,8 +52,8 @@
             Si una casilla aparece marcada y bloqueada, significa que viene del rol base.
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Módulo</th>
@@ -60,6 +62,7 @@
                         <th>Editar</th>
                         <th>Eliminar</th>
                         <th>Autorizar</th>
+                        <th>Enviar</th>
                     </tr>
                 </thead>
 
@@ -75,9 +78,9 @@
                             <small class="text-muted">{{ item.permiso.modulo.clave }}</small>
 
                             {% if item.permiso_rol %}
-                                {% if item.rol_puede_ver or item.rol_puede_crear or item.rol_puede_editar or item.rol_puede_eliminar or item.rol_puede_autorizar %}
+                                {% if item.rol_puede_ver or item.rol_puede_crear or item.rol_puede_editar or item.rol_puede_eliminar or item.rol_puede_autorizar or item.rol_puede_enviar %}
                                     <br>
-                                    <span class="rh-badge muted">Permiso por rol</span>
+                                    <span class="ui-badge muted">Permiso por rol</span>
                                 {% endif %}
                             {% endif %}
                         </td>
@@ -125,11 +128,20 @@
                                    {% if item.permiso.puede_autorizar or item.rol_puede_autorizar %}checked{% endif %}
                                    {% if item.rol_puede_autorizar %}disabled title="Este permiso viene del rol base"{% endif %}>
                         </td>
+
+                        <td>
+                            <input type="checkbox"
+                                   name="permiso_{{ item.permiso.id }}_enviar"
+                                   class="form-check-input permiso-extra"
+                                   data-ver-name="permiso_{{ item.permiso.id }}_ver"
+                                   {% if item.permiso.puede_enviar or item.rol_puede_enviar %}checked{% endif %}
+                                   {% if item.rol_puede_enviar %}disabled title="Este permiso viene del rol base"{% endif %}>
+                        </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6">
-                            <div class="rh-empty">
+                        <td colspan="7">
+                            <div class="ui-empty">
                                 <i class="bi bi-grid"></i>
                                 <h4>Sin módulos</h4>
                                 <p>No hay módulos activos registrados.</p>
@@ -142,12 +154,12 @@
             </table>
         </div>
 
-        <div class="rh-form-actions">
-            <a href="{% url 'sistema:usuario_detail' usuario_obj.id %}?embed=1" class="rh-btn-light">
+        <div class="ui-form-actions">
+            <a href="{% url 'sistema:usuario_detail' usuario_obj.id %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-save"></i>
                 Guardar permisos adicionales
             </button>

@@ -3,15 +3,17 @@
 
 {% block title %}{{ producto.nombre }}{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<div class="ui-page ventas-page">
 
-<div class="rh-page ventas-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-box-seam"></i>
                 Producto / servicio cotizable
             </span>
@@ -19,7 +21,7 @@
             <p>{{ producto.codigo_interno|default:"Sin código interno" }}</p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             <a href="{% url 'ventas:producto_update' producto.pk %}?embed=1"
                class="btn btn-primary">
                 <i class="bi bi-pencil-square"></i>
@@ -40,33 +42,33 @@
         </div>
     </div>
 
-    <div class="rh-kpi-grid">
-        <div class="rh-kpi-card">
+    <div class="ui-kpi-grid">
+        <div class="ui-kpi-card">
             <span>Tipo</span>
             <strong>{{ producto.get_tipo_display }}</strong>
             <i class="bi bi-tag"></i>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <span>Costo vigente</span>
             <strong>${{ producto.costo_vigente|floatformat:2 }}</strong>
             <i class="bi bi-cash"></i>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <span>Precio vigente</span>
             <strong>${{ producto.precio_unitario_vigente|floatformat:2 }}</strong>
             <i class="bi bi-currency-dollar"></i>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <span>Margen</span>
             <strong>{{ producto.margen_predeterminado|floatformat:2 }}%</strong>
             <i class="bi bi-graph-up-arrow"></i>
         </div>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
         <div class="row g-4">
             <div class="col-12 col-lg-4">
                 {% if producto.imagen %}
@@ -82,7 +84,7 @@
             </div>
 
             <div class="col-12 col-lg-8">
-                <div class="rh-section-header">
+                <div class="ui-section-header">
                     <div>
                         <h2>Descripción para cotización</h2>
                         <p>Este texto será usado como base al agregar el producto a una cotización.</p>
@@ -100,8 +102,8 @@
         </div>
     </div>
 
-    <div class="rh-card">
-        <div class="rh-section-header">
+    <div class="ui-card">
+        <div class="ui-section-header">
             <div>
                 <h2>Datos SAT</h2>
                 <p>Claves fiscales asociadas al producto o servicio.</p>
@@ -145,8 +147,8 @@
         </div>
     </div>
 
-    <div class="rh-card">
-        <div class="rh-section-header">
+    <div class="ui-card">
+        <div class="ui-section-header">
             <div>
                 <h2>Características</h2>
                 <p>Información técnica del producto o servicio.</p>
@@ -208,8 +210,8 @@
         </div>
     </div>
 
-    <div class="rh-card">
-        <div class="rh-section-header">
+    <div class="ui-card">
+        <div class="ui-section-header">
             <div>
                 <h2>Historial de precios</h2>
                 <p>Precios registrados para este producto o servicio.</p>
@@ -223,7 +225,7 @@
         </div>
 
         <div class="table-responsive">
-            <table class="table rh-table align-middle">
+            <table class="table ui-table align-middle">
                 <thead>
                     <tr>
                         <th>Costo</th>

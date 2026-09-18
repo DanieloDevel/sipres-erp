@@ -1,16 +1,19 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}{{ usuario_obj.username }} | Sistema{% endblock %}
 
-{% block content %}
-
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+{% endblock %}
 
-<section class="rh-page">
+{% block content %}
+{% tiene_permiso user "SISTEMA" "autorizar" as puede_autorizar_sistema %}
 
-    <div class="rh-header">
+<section class="ui-page">
+
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-person-gear"></i>
@@ -20,60 +23,60 @@
         </div>
 
         <div class="d-flex gap-2 flex-wrap">
-            <a href="{% url 'sistema:usuario_update' usuario_obj.id %}?embed=1" class="rh-btn-primary">
+            <a href="{% url 'sistema:usuario_update' usuario_obj.id %}?embed=1" class="ui-btn-primary">
                 <i class="bi bi-pencil-square"></i>
                 Editar
             </a>
 
-            <a href="{% url 'sistema:usuario_password_update' usuario_obj.id %}?embed=1" class="rh-btn-light">
+            {% if puede_autorizar_sistema %}<a href="{% url 'sistema:usuario_password_update' usuario_obj.id %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-key"></i>
                 Cambiar contraseña
-            </a>
+            </a>{% endif %}
 
-            <a href="{% url 'sistema:usuarios' %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'sistema:usuarios' %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-arrow-left"></i>
                 Volver
             </a>
-            <a href="{% url 'sistema:usuario_permisos_update' usuario_obj.id %}?embed=1" class="rh-btn-light">
+            {% if puede_autorizar_sistema %}<a href="{% url 'sistema:usuario_permisos_update' usuario_obj.id %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-key"></i>
                 Permisos adicionales
-            </a>
+            </a>{% endif %}
         </div>
     </div>
 
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-person"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ usuario_obj.get_full_name|default:usuario_obj.username }}</h3>
             <p>{{ usuario_obj.email|default:"Sin correo registrado" }}</p>
 
-            <div class="rh-profile-badges">
+            <div class="ui-profile-badges">
                 {% if usuario_obj.is_active %}
-                    <span class="rh-badge success">Usuario activo</span>
+                    <span class="ui-badge success">Usuario activo</span>
                 {% else %}
-                    <span class="rh-badge danger">Usuario inactivo</span>
+                    <span class="ui-badge danger">Usuario inactivo</span>
                 {% endif %}
 
                 {% if usuario_obj.is_superuser %}
-                    <span class="rh-badge danger">Superusuario</span>
+                    <span class="ui-badge danger">Superusuario</span>
                 {% endif %}
 
                 {% if usuario_obj.is_staff %}
-                    <span class="rh-badge muted">Staff Django</span>
+                    <span class="ui-badge muted">Staff Django</span>
                 {% endif %}
 
                 {% if perfil and perfil.activo %}
-                    <span class="rh-badge success">Perfil activo</span>
+                    <span class="ui-badge success">Perfil activo</span>
                 {% else %}
-                    <span class="rh-badge danger">Perfil inactivo o no creado</span>
+                    <span class="ui-badge danger">Perfil inactivo o no creado</span>
                 {% endif %}
             </div>
         </div>
 
-        <div class="rh-profile-meta">
+        <div class="ui-profile-meta">
             <div>
                 <small>Último acceso</small>
                 <strong>{{ usuario_obj.last_login|date:"d/m/Y H:i"|default:"N/A" }}</strong>
@@ -86,15 +89,15 @@
         </div>
     </div>
 
-    <div class="rh-detail-grid">
+    <div class="ui-detail-grid">
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-person-vcard"></i>
                 <h3>Datos del usuario</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div>
                     <span>Usuario</span>
                     <strong>{{ usuario_obj.username }}</strong>
@@ -127,14 +130,14 @@
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-shield-lock"></i>
                 <h3>Perfil del sistema</h3>
             </div>
 
             {% if perfil %}
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div class="full">
                     <span>Rol</span>
                     <strong>{{ perfil.rol.nombre|default:"Sin rol" }}</strong>
@@ -163,7 +166,7 @@
                 </div>
             </div>
             {% else %}
-            <div class="rh-empty">
+            <div class="ui-empty">
                 <i class="bi bi-shield-x"></i>
                 <h4>Sin perfil del sistema</h4>
                 <p>Este usuario todavía no tiene un perfil de acceso configurado.</p>
@@ -171,14 +174,14 @@
             {% endif %}
         </div>
 
-        <div class="rh-detail-card rh-detail-card-wide">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card ui-detail-card-wide">
+            <div class="ui-detail-title">
                 <i class="bi bi-person-lines-fill"></i>
                 <h3>Trabajador vinculado</h3>
             </div>
 
             {% if perfil and perfil.trabajador %}
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div class="full">
                     <span>Trabajador</span>
                     <strong>{{ perfil.trabajador.nombre_completo }}</strong>
@@ -200,7 +203,7 @@
                 </div>
             </div>
             {% else %}
-            <div class="rh-empty">
+            <div class="ui-empty">
                 <i class="bi bi-person-x"></i>
                 <h4>Sin trabajador vinculado</h4>
                 <p>Este usuario no está relacionado con ningún trabajador.</p>
@@ -208,14 +211,14 @@
             {% endif %}
         </div>
 
-        <div class="rh-detail-card rh-detail-card-wide">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card ui-detail-card-wide">
+            <div class="ui-detail-title">
                 <i class="bi bi-key"></i>
                 <h3>Permisos adicionales</h3>
             </div>
 
-            <div class="rh-table-wrap">
-                <table class="rh-table">
+            <div class="ui-table-wrap">
+                <table class="ui-table">
                     <thead>
                         <tr>
                             <th>Módulo</th>
@@ -224,12 +227,13 @@
                             <th>Editar</th>
                             <th>Eliminar</th>
                             <th>Autorizar</th>
+                            <th>Enviar</th>
                         </tr>
                     </thead>
 
                     <tbody>
                         {% for permiso in permisos_individuales %}
-                            {% if permiso.puede_ver or permiso.puede_crear or permiso.puede_editar or permiso.puede_eliminar or permiso.puede_autorizar %}
+                            {% if permiso.puede_ver or permiso.puede_crear or permiso.puede_editar or permiso.puede_eliminar or permiso.puede_autorizar or permiso.puede_enviar %}
                             <tr>
                                 <td>
                                     <strong>
@@ -239,17 +243,18 @@
                                     <small>{{ permiso.modulo.clave }}</small>
                                 </td>
 
-                                <td>{% if permiso.puede_ver %}<span class="rh-badge success">Sí</span>{% else %}<span class="rh-badge muted">No</span>{% endif %}</td>
-                                <td>{% if permiso.puede_crear %}<span class="rh-badge success">Sí</span>{% else %}<span class="rh-badge muted">No</span>{% endif %}</td>
-                                <td>{% if permiso.puede_editar %}<span class="rh-badge success">Sí</span>{% else %}<span class="rh-badge muted">No</span>{% endif %}</td>
-                                <td>{% if permiso.puede_eliminar %}<span class="rh-badge danger">Sí</span>{% else %}<span class="rh-badge muted">No</span>{% endif %}</td>
-                                <td>{% if permiso.puede_autorizar %}<span class="rh-badge success">Sí</span>{% else %}<span class="rh-badge muted">No</span>{% endif %}</td>
+                                <td>{% if permiso.puede_ver %}<span class="ui-badge success">Sí</span>{% else %}<span class="ui-badge muted">No</span>{% endif %}</td>
+                                <td>{% if permiso.puede_crear %}<span class="ui-badge success">Sí</span>{% else %}<span class="ui-badge muted">No</span>{% endif %}</td>
+                                <td>{% if permiso.puede_editar %}<span class="ui-badge success">Sí</span>{% else %}<span class="ui-badge muted">No</span>{% endif %}</td>
+                                <td>{% if permiso.puede_eliminar %}<span class="ui-badge danger">Sí</span>{% else %}<span class="ui-badge muted">No</span>{% endif %}</td>
+                                <td>{% if permiso.puede_autorizar %}<span class="ui-badge success">Sí</span>{% else %}<span class="ui-badge muted">No</span>{% endif %}</td>
+                                <td>{% if permiso.puede_enviar %}<span class="ui-badge success">Sí</span>{% else %}<span class="ui-badge muted">No</span>{% endif %}</td>
                             </tr>
                             {% endif %}
                         {% empty %}
                         <tr>
-                            <td colspan="6">
-                                <div class="rh-empty">
+                            <td colspan="7">
+                                <div class="ui-empty">
                                     <i class="bi bi-key"></i>
                                     <h4>Sin permisos adicionales</h4>
                                     <p>Este usuario solo usa los permisos heredados de su rol principal.</p>
@@ -262,8 +267,8 @@
             </div>
         </div>
 
-        <div class="rh-card mt-4">
-            <div class="rh-section-title">
+        <div class="ui-card mt-4">
+            <div class="ui-section-title">
                 <div>
                     <h3>
                         <i class="bi bi-unlock"></i>
@@ -273,8 +278,8 @@
                 </div>
             </div>
 
-            <div class="rh-table-wrap">
-                <table class="rh-table">
+            <div class="ui-table-wrap">
+                <table class="ui-table">
                     <thead>
                         <tr>
                             <th>Módulo</th>
@@ -294,42 +299,46 @@
 
                             <td>
                                 {% if acceso.origen == 'Usuario' %}
-                                    <span class="rh-badge warning">Usuario</span>
+                                    <span class="ui-badge warning">Usuario</span>
                                 {% elif acceso.origen == 'Rol + Usuario' %}
-                                    <span class="rh-badge success">Rol + Usuario</span>
+                                    <span class="ui-badge success">Rol + Usuario</span>
                                 {% elif acceso.origen == 'Superusuario' %}
-                                    <span class="rh-badge danger">Superusuario</span>
+                                    <span class="ui-badge danger">Superusuario</span>
                                 {% else %}
-                                    <span class="rh-badge muted">Rol</span>
+                                    <span class="ui-badge muted">Rol</span>
                                 {% endif %}
                             </td>
 
                             <td>
                                 {% if acceso.puede_ver %}
-                                    <span class="rh-badge success">Ver</span>
+                                    <span class="ui-badge success">Ver</span>
                                 {% endif %}
 
                                 {% if acceso.puede_crear %}
-                                    <span class="rh-badge muted">Crear</span>
+                                    <span class="ui-badge muted">Crear</span>
                                 {% endif %}
 
                                 {% if acceso.puede_editar %}
-                                    <span class="rh-badge muted">Editar</span>
+                                    <span class="ui-badge muted">Editar</span>
                                 {% endif %}
 
                                 {% if acceso.puede_eliminar %}
-                                    <span class="rh-badge danger">Eliminar</span>
+                                    <span class="ui-badge danger">Eliminar</span>
                                 {% endif %}
 
                                 {% if acceso.puede_autorizar %}
-                                    <span class="rh-badge warning">Autorizar</span>
+                                    <span class="ui-badge warning">Autorizar</span>
+                                {% endif %}
+
+                                {% if acceso.puede_enviar %}
+                                    <span class="ui-badge success">Enviar</span>
                                 {% endif %}
                             </td>
                         </tr>
                         {% empty %}
                         <tr>
                             <td colspan="3">
-                                <div class="rh-empty">
+                                <div class="ui-empty">
                                     <i class="bi bi-lock"></i>
                                     <h4>Sin accesos activos</h4>
                                     <p>Este usuario no tiene permisos activos por rol ni permisos individuales.</p>

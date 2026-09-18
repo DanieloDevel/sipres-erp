@@ -3,26 +3,83 @@ from apps.recursos_humanos.constants import (
     obtener_documentos_obligatorios_expediente,
     obtener_nombre_documento,
 )
+from apps.recursos_humanos.models import DocumentoTrabajador
 
 
 DOCUMENTOS_REPORTE_EXPEDIENTE = obtener_documentos_obligatorios_expediente()
 
 
-def obtener_claves_documentos_reporte():
-    return [item['clave'] for item in DOCUMENTOS_REPORTE_EXPEDIENTE]
+
+
+def obtener_documentos_expediente_trabajador(trabajador):
+    documentos = []
+
+    for item in DOCUMENTOS_EXPEDIENTE:
+        item_trabajador = item.copy()
+
+        if (
+            item['clave']
+            == DocumentoTrabajador.TipoDocumento.LICENCIA_CONDUCIR
+        ):
+            if trabajador.es_chofer_operativo:
+                item_trabajador['requerido'] = True
+                item_trabajador['grupo'] = 'obligatorio'
+                item_trabajador['descripcion'] = (
+                    'Licencia de conducir vigente obligatoria '
+                    'para personal con funciones de chofer.'
+                )
+
+            elif trabajador.tiene_licencia_conducir:
+                item_trabajador['requerido'] = False
+                item_trabajador['grupo'] = 'opcional'
+                item_trabajador['descripcion'] = (
+                    'Licencia de conducir vigente declarada '
+                    'por el trabajador.'
+                )
+
+            else:
+                continue
+
+        documentos.append(item_trabajador)
+
+    return documentos
+
+
+def obtener_claves_documentos_reporte(trabajador=None):
+    claves = [
+        item['clave']
+        for item in DOCUMENTOS_REPORTE_EXPEDIENTE
+    ]
+
+    if (
+        trabajador
+        and trabajador.es_chofer_operativo
+        and DocumentoTrabajador.TipoDocumento.LICENCIA_CONDUCIR
+        not in claves
+    ):
+        claves.append(
+            DocumentoTrabajador.TipoDocumento.LICENCIA_CONDUCIR
+        )
+
+    return claves
 
 
 def obtener_nombre_documento_por_clave(clave):
     return obtener_nombre_documento(clave)
 
 
-def normalizar_documentos_seleccionados(documentos_seleccionados):
+def normalizar_documentos_seleccionados(
+    documentos_seleccionados,
+    trabajador=None,
+):
     """
     Si no seleccionan documentos, se revisan todos los documentos obligatorios.
     Cartilla militar y Otro no se toman como obligatorios.
     """
 
-    documentos_validos = obtener_claves_documentos_reporte()
+    documentos_validos = obtener_claves_documentos_reporte(
+        trabajador=trabajador
+    )
 
     if not documentos_seleccionados:
         return documentos_validos
@@ -36,7 +93,8 @@ def normalizar_documentos_seleccionados(documentos_seleccionados):
 
 def obtener_estado_documental_trabajador(trabajador, documentos_requeridos=None):
     documentos_requeridos = normalizar_documentos_seleccionados(
-        documentos_requeridos
+        documentos_requeridos,
+        trabajador=trabajador,
     )
 
     documentos_cargados = set(
@@ -111,7 +169,7 @@ def obtener_estado_expediente_completo(trabajador):
     total_obligatorios_cargados = 0
     faltantes = []
 
-    for item in DOCUMENTOS_EXPEDIENTE:
+    for item in obtener_documentos_expediente_trabajador(trabajador):
         documento_cargado = documentos_por_tipo.get(item['clave'])
 
         item_estado = {

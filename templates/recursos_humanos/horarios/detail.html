@@ -3,13 +3,16 @@
 
 {% block title %}Horario laboral | RH{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-clock-history"></i>
@@ -19,53 +22,53 @@
         </div>
 
         <div class="d-flex gap-2 flex-wrap">
-            <a href="{% url 'recursos_humanos:horario_detalle_update' horario.id %}?embed=1" class="rh-btn-primary">
+            <a href="{% url 'recursos_humanos:horario_detalle_update' horario.id %}?embed=1" class="ui-btn-primary">
                 <i class="bi bi-calendar-week"></i>
                 Editar días
             </a>
 
-            <a href="{% url 'recursos_humanos:horario_update' horario.id %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:horario_update' horario.id %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-pencil-square"></i>
                 Editar horario
             </a>
 
-            <a href="{% url 'recursos_humanos:horarios' %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:horarios' %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-arrow-left"></i>
                 Volver
             </a>
         </div>
     </div>
 
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-clock-history"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ horario.nombre }}</h3>
             <p>{{ horario.descripcion|default:"Sin descripción" }}</p>
 
-            <div class="rh-profile-badges">
+            <div class="ui-profile-badges">
                 {% if horario.activo %}
-                    <span class="rh-badge success">Activo</span>
+                    <span class="ui-badge success">Activo</span>
                 {% else %}
-                    <span class="rh-badge danger">Inactivo</span>
+                    <span class="ui-badge danger">Inactivo</span>
                 {% endif %}
-                <span class="rh-badge muted">{{ detalles.count }} día(s) configurado(s)</span>
+                <span class="ui-badge muted">{{ detalles.count }} día(s) configurado(s)</span>
             </div>
         </div>
     </div>
 
-    <div class="rh-detail-grid">
+    <div class="ui-detail-grid">
 
-        <div class="rh-detail-card rh-detail-card-wide">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card ui-detail-card-wide">
+            <div class="ui-detail-title">
                 <i class="bi bi-calendar-week"></i>
                 <h3>Días y horas configuradas</h3>
             </div>
 
-            <div class="rh-table-wrap">
-                <table class="rh-table">
+            <div class="ui-table-wrap">
+                <table class="ui-table">
                     <thead>
                         <tr>
                             <th>Día</th>
@@ -85,9 +88,9 @@
 
                             <td>
                                 {% if detalle.labora %}
-                                    <span class="rh-badge success">Sí labora</span>
+                                    <span class="ui-badge success">Sí labora</span>
                                 {% else %}
-                                    <span class="rh-badge muted">Descanso</span>
+                                    <span class="ui-badge muted">Descanso</span>
                                 {% endif %}
                             </td>
 
@@ -109,18 +112,18 @@
 
                             <td>
                                 {% if detalle.labora and detalle.hora_entrada and detalle.hora_salida %}
-                                    <span class="rh-badge muted">
+                                    <span class="ui-badge muted">
                                         {{ detalle.hora_entrada|time:"H:i" }} - {{ detalle.hora_salida|time:"H:i" }}
                                     </span>
                                 {% else %}
-                                    <span class="rh-badge muted">No laborable</span>
+                                    <span class="ui-badge muted">No laborable</span>
                                 {% endif %}
                             </td>
                         </tr>
                         {% empty %}
                         <tr>
                             <td colspan="5">
-                                <div class="rh-empty">
+                                <div class="ui-empty">
                                     <i class="bi bi-calendar-x"></i>
                                     <h4>Sin días configurados</h4>
                                     <p>Este horario aún no tiene días laborales registrados.</p>
@@ -136,14 +139,14 @@
 
 
 
-<div class="rh-detail-card rh-detail-card-wide">
-    <div class="rh-detail-title">
+<div class="ui-detail-card ui-detail-card-wide">
+    <div class="ui-detail-title">
         <i class="bi bi-people"></i>
         <h3>Trabajadores asignados</h3>
     </div>
 
-    <div class="rh-table-wrap">
-        <table class="rh-table">
+    <div class="ui-table-wrap">
+        <table class="ui-table">
             <thead>
                 <tr>
                     <th>Trabajador</th>
@@ -172,22 +175,22 @@
 
                     <td>
                         {% if trabajador.estado_laboral == 'ACTIVO' %}
-                            <span class="rh-badge success">
+                            <span class="ui-badge success">
                                 {{ trabajador.get_estado_laboral_display }}
                             </span>
                         {% elif trabajador.estado_laboral == 'BAJA' %}
-                            <span class="rh-badge danger">
+                            <span class="ui-badge danger">
                                 {{ trabajador.get_estado_laboral_display }}
                             </span>
                         {% else %}
-                            <span class="rh-badge muted">
+                            <span class="ui-badge muted">
                                 {{ trabajador.get_estado_laboral_display }}
                             </span>
                         {% endif %}
                     </td>
 
-                    <td class="rh-actions">
-                        <div class="rh-actions-inner">
+                    <td class="ui-actions">
+                        <div class="ui-actions-inner">
                             <a href="{% url 'recursos_humanos:trabajador_detail' trabajador.id %}?embed=1"
                                title="Ver trabajador">
                                 <i class="bi bi-person-badge"></i>
@@ -203,7 +206,7 @@
                 {% empty %}
                 <tr>
                     <td colspan="5">
-                        <div class="rh-empty">
+                        <div class="ui-empty">
                             <i class="bi bi-person-x"></i>
                             <h4>Sin trabajadores asignados</h4>
                             <p>Este horario todavía no tiene trabajadores asignados.</p>
@@ -219,13 +222,13 @@
 
 
 
-        <div class="rh-detail-card rh-detail-card-wide">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card ui-detail-card-wide">
+            <div class="ui-detail-title">
                 <i class="bi bi-toggle-on"></i>
                 <h3>Estado del horario</h3>
             </div>
 
-            <p class="rh-muted">
+            <p class="ui-muted">
                 Puedes activar o desactivar este horario. Los horarios inactivos se conservan como historial, pero no deberían asignarse a nuevos trabajadores.
             </p>
 
@@ -233,12 +236,12 @@
                 {% csrf_token %}
 
                 {% if horario.activo %}
-                <button type="submit" class="rh-btn-light">
+                <button type="submit" class="ui-btn-light">
                     <i class="bi bi-toggle-off"></i>
                     Desactivar horario
                 </button>
                 {% else %}
-                <button type="submit" class="rh-btn-primary">
+                <button type="submit" class="ui-btn-primary">
                     <i class="bi bi-toggle-on"></i>
                     Activar horario
                 </button>

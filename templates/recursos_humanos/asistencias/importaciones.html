@@ -4,13 +4,16 @@
 
 {% block title %}Importaciones biométricas | RH{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-file-earmark-spreadsheet"></i>
@@ -19,15 +22,15 @@
             <p>Historial de archivos Excel importados desde el biométrico.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:asistencias_importar_excel' %}?embed=1" class="rh-btn-primary">
+        <a href="{% url 'recursos_humanos:asistencias_importar_excel' %}?embed=1" class="ui-btn-primary">
             <i class="bi bi-cloud-arrow-up"></i>
             Importar Excel
         </a>
     </div>
 
-    <div class="rh-card mt-3">
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+    <div class="ui-card mt-3">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Archivo</th>
@@ -54,7 +57,7 @@
                             {% if importacion.periodo_inicio and importacion.periodo_fin %}
                                 {{ importacion.periodo_inicio|date:"d/m/Y" }} - {{ importacion.periodo_fin|date:"d/m/Y" }}
                             {% else %}
-                                <span class="rh-badge muted">Sin periodo</span>
+                                <span class="ui-badge muted">Sin periodo</span>
                             {% endif %}
                         </td>
 
@@ -66,16 +69,16 @@
 
                         <td>
                             {% if importacion.estado == 'PROCESADO' %}
-                                <span class="rh-badge success">{{ importacion.get_estado_display }}</span>
+                                <span class="ui-badge success">{{ importacion.get_estado_display }}</span>
                             {% elif importacion.estado == 'CON_ERRORES' %}
-                                <span class="rh-badge warning">{{ importacion.get_estado_display }}</span>
+                                <span class="ui-badge warning">{{ importacion.get_estado_display }}</span>
                             {% else %}
-                                <span class="rh-badge danger">{{ importacion.get_estado_display }}</span>
+                                <span class="ui-badge danger">{{ importacion.get_estado_display }}</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:asistencias_importacion_detalle' importacion.id %}?embed=1" title="Ver detalle">
                                     <i class="bi bi-eye"></i>
                                 </a>
@@ -96,7 +99,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="9">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-file-earmark-x"></i>
                                 <h4>Sin importaciones</h4>
                                 <p>Aún no se ha importado ningún archivo biométrico.</p>

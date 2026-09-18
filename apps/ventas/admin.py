@@ -421,6 +421,7 @@ class ExpedienteServicioAdmin(admin.ModelAdmin):
         "site_survey_estado",
         "estado",
         "responsable_ventas",
+        "cotizador_responsable",
         "creado_en",
     )
 

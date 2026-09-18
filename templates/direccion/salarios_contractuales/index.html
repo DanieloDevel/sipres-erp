@@ -1,0 +1,11 @@
+{% extends 'base/base_embed.html' %}
+{% load static permisos_tags %}
+{% block title %}Configuración salarial | Dirección{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}"><link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">{% endblock %}
+{% block content %}{% tiene_permiso user "DIRECCION" "autorizar" as puede_autorizar %}
+<section class="ui-page"><div class="ui-header"><div><h2><i class="bi bi-cash-coin"></i> Configuración salarial contractual</h2><p>Valores con vigencia utilizados al generar nuevos contratos.</p></div>{% if puede_autorizar %}<a href="{% url 'direccion:salario_contractual_create' %}?embed=1" class="ui-btn-primary"><i class="bi bi-plus-circle"></i> Nueva vigencia</a>{% endif %}</div>
+<div class="alert alert-info">El monto se copia al contrato al generarlo. Cambiar una vigencia no modifica contratos históricos ni el salario real del trabajador.</div>
+<div class="ui-card"><div class="ui-table-wrap"><table class="ui-table"><thead><tr><th>Referencia</th><th>Monto diario</th><th>Vigencia</th><th>Estado</th><th>Registró</th><th></th></tr></thead><tbody>
+{% for item in configuraciones %}<tr><td><strong>{{ item.nombre }}</strong><small>{{ item.fundamento_observaciones|default:'Sin observaciones' }}</small></td><td><strong>${{ item.monto_diario }}</strong></td><td>{{ item.vigencia_inicio|date:'d/m/Y' }} — {{ item.vigencia_fin|date:'d/m/Y'|default:'Sin fecha final' }}</td><td>{% if item.vigente_hoy %}<span class="ui-badge success">Vigente</span>{% elif item.activa %}<span class="ui-badge warning">Programada o vencida</span>{% else %}<span class="ui-badge muted">Inactiva</span>{% endif %}</td><td>{% if item.creado_por %}{{ item.creado_por.get_full_name|default:item.creado_por.username }}{% else %}Sistema{% endif %}</td><td>{% if puede_autorizar %}<a href="{% url 'direccion:salario_contractual_update' item.id %}?embed=1" title="Editar"><i class="bi bi-pencil-square"></i></a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6"><div class="ui-empty"><i class="bi bi-cash-stack"></i><h4>Sin configuración salarial</h4><p>No podrán generarse contratos nuevos hasta registrar una vigencia.</p></div></td></tr>{% endfor %}</tbody></table></div></div></section>
+{% endblock %}

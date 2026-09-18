@@ -3,15 +3,17 @@
 
 {% block title %}{{ expediente.folio }}{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<div class="ui-page ventas-page">
 
-<div class="rh-page ventas-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-folder2-open"></i>
                 Expediente de servicio
             </span>
@@ -19,7 +21,7 @@
             <p>{{ expediente.cliente.nombre_comercial }}</p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             <a href="{% url 'ventas:expediente_update' expediente.pk %}?embed=1"
                class="btn btn-primary">
                 <i class="bi bi-pencil-square"></i>
@@ -34,20 +36,20 @@
         </div>
     </div>
 
-    <div class="rh-kpi-grid">
-        <div class="rh-kpi-card">
+    <div class="ui-kpi-grid">
+        <div class="ui-kpi-card">
             <span>Estado</span>
             <strong>{{ expediente.get_estado_display }}</strong>
             <i class="bi bi-flag"></i>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <span>Origen</span>
             <strong>{{ expediente.get_origen_solicitud_display }}</strong>
             <i class="bi bi-inbox"></i>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <span>Site Survey</span>
             <strong>
                 {% if expediente.requiere_site_survey %}
@@ -59,15 +61,15 @@
             <i class="bi bi-clipboard-data"></i>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <span>Cotizaciones</span>
             <strong>{{ cotizaciones|length }}</strong>
             <i class="bi bi-receipt"></i>
         </div>
     </div>
 
-    <div class="rh-card">
-        <div class="rh-section-header">
+    <div class="ui-card">
+        <div class="ui-section-header">
             <div>
                 <h2>Datos del cliente</h2>
                 <p>Información comercial relacionada con este expediente.</p>
@@ -81,17 +83,13 @@
             </div>
 
             <div class="col-12 col-lg-4">
-                <span class="text-muted small">Contacto</span>
-                <div><strong>{{ expediente.contacto.nombre|default:"Sin contacto" }}</strong></div>
+                <span class="text-muted small">Cotizador responsable</span>
+                <div><strong>{% if expediente.cotizador_responsable %}{{ expediente.cotizador_responsable.get_full_name|default:expediente.cotizador_responsable.username }}{% else %}Pendiente de asignar{% endif %}</strong></div>
             </div>
 
             <div class="col-12 col-lg-4">
-                <span class="text-muted small">Responsable ventas</span>
-                <div>
-                    <strong>
-                        {{ expediente.responsable_ventas.get_full_name|default:expediente.responsable_ventas.username|default:"Sin responsable" }}
-                    </strong>
-                </div>
+                <span class="text-muted small">Contacto</span>
+                <div><strong>{{ expediente.contacto.nombre|default:"Sin contacto" }}</strong></div>
             </div>
 
             <div class="col-12 col-lg-4">
@@ -120,10 +118,15 @@
                 </div>
             </div>
         </div>
+        <div class="mt-3 pt-3 border-top">
+            <small class="text-muted">Supervisión comercial:</small>
+            <span class="badge bg-secondary ms-1">Jefatura de Ventas</span>
+            <span class="small ms-1">{% if expediente.responsable_ventas %}{{ expediente.responsable_ventas.get_full_name|default:expediente.responsable_ventas.username }}{% else %}Sin jefatura asignada{% endif %}</span>
+        </div>
     </div>
 
-    <div class="rh-card">
-        <div class="rh-section-header">
+    <div class="ui-card">
+        <div class="ui-section-header">
             <div>
                 <h2>Solicitud</h2>
                 <p>Descripción recibida por ventas.</p>
@@ -142,39 +145,47 @@
         {% endif %}
     </div>
 
-    <div class="rh-card">
-        <div class="rh-section-header">
+    <div class="ui-card">
+        <div class="ui-section-header">
             <div>
-                <h2>Site Survey validado</h2>
-                <p>Referencia del levantamiento técnico utilizado para elaborar la cotización.</p>
+                <h2>Site Survey</h2>
+                <p>Solicitud y referencia del levantamiento técnico de este servicio.</p>
             </div>
         </div>
 
         <div class="row g-3">
             <div class="col-12 col-lg-6">
-                <span class="text-muted small">Folio / ID Site Survey</span>
-                <div><strong>{{ expediente.site_survey_externo_id|default:"Sin referencia capturada" }}</strong></div>
+                <span class="text-muted small">Referencia para solicitar el levantamiento</span>
+                <div><strong>{{ expediente.folio }}</strong></div>
+                <small class="text-muted">El sistema externo debe devolver este valor como <code>expediente_sipres_folio</code>.</small>
             </div>
 
             <div class="col-12 col-lg-6">
                 <span class="text-muted small">Estado</span>
                 <div>
-                    <span class="badge bg-success-subtle text-success">
-                        Validado por Proyectos
-                    </span>
+                    {% if expediente.estado == 'REQUIERE_SITE_SURVEY' %}
+                        <span class="badge bg-warning-subtle text-warning">Pendiente de solicitar/recibir</span>
+                    {% elif expediente.estado == 'SITE_SURVEY_EN_PROCESO' %}
+                        <span class="badge bg-info-subtle text-info">Recibido; pendiente de revisión</span>
+                    {% elif expediente.site_survey_externo_id %}
+                        <span class="badge bg-success-subtle text-success">{{ expediente.site_survey_estado|default:"Validado" }}</span>
+                        <div class="small mt-1">Folio externo: {{ expediente.site_survey_externo_id }}</div>
+                    {% else %}
+                        <span class="badge bg-secondary">No requerido</span>
+                    {% endif %}
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="rh-card">
-        <div class="rh-section-header">
+    <div class="ui-card">
+        <div class="ui-section-header">
             <div>
                 <h2>Cotizaciones</h2>
                 <p>Cotizaciones generadas desde este expediente.</p>
             </div>
 
-            <a href="{% url 'ventas:cotizacion_create' expediente.pk %}?embed=1"
+            {% if expediente.estado == 'LISTO_PARA_COTIZAR' or cotizaciones %}<a href="{% url 'ventas:cotizacion_create' expediente.pk %}?embed=1"
             class="btn btn-sm btn-primary"
             data-open-tab="true"
             data-tab-id="ventas-cotizacion-nueva-exp-{{ expediente.pk }}"
@@ -183,11 +194,11 @@
             data-tab-url="{% url 'ventas:cotizacion_create' expediente.pk %}?embed=1">
                 <i class="bi bi-plus-circle"></i>
                 Nueva cotización
-            </a>
+            </a>{% else %}<span class="text-muted">La cotización se habilitará cuando el Site Survey quede revisado.</span>{% endif %}
         </div>
 
         <div class="table-responsive">
-            <table class="table rh-table align-middle">
+            <table class="table ui-table align-middle">
                 <thead>
                     <tr>
                         <th>Folio</th>

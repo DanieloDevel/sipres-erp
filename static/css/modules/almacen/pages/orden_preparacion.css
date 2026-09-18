@@ -25,7 +25,7 @@
 .orden-header p {
     margin: 0;
     max-width: 720px;
-    color: #64748b;
+    color: var(--color-text-muted);
 }
 
 
@@ -35,15 +35,15 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
 
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 14px;
     overflow: hidden;
 }
 
 .orden-referencia > div {
     padding: 15px 18px;
-    border-right: 1px solid #e2e8f0;
+    border-right: 1px solid var(--color-border);
 }
 
 .orden-referencia > div:last-child {
@@ -52,14 +52,14 @@
 
 .orden-referencia span {
     display: block;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .72rem;
     margin-bottom: 3px;
 }
 
 .orden-referencia strong {
     display: block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: .88rem;
 }
 
@@ -79,8 +79,8 @@
 
     padding: 14px 16px;
 
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 13px;
 }
 
@@ -95,35 +95,35 @@
 
     border-radius: 10px;
 
-    background: #eff6ff;
-    color: #2563eb;
+    background: var(--color-info-soft);
+    color: var(--color-info);
 }
 
 .orden-resumen-item strong {
     display: block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 1.1rem;
 }
 
 .orden-resumen-item span {
     display: block;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .72rem;
 }
 
 .resumen-preparar .orden-resumen-icono {
-    background: #ecfdf5;
+    background: var(--color-success-soft);
     color: #16a34a;
 }
 
 .resumen-compra .orden-resumen-icono {
-    background: #fff7ed;
+    background: var(--color-warning-soft);
     color: #ea580c;
 }
 
 .resumen-omitido .orden-resumen-icono {
-    background: #f1f5f9;
-    color: #64748b;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-muted);
 }
 
 
@@ -146,18 +146,18 @@
 
 .orden-aviso strong {
     display: block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: .82rem;
 }
 
 .orden-aviso p {
     margin: 2px 0 0;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .73rem;
 }
 
 .orden-aviso-preparar {
-    background: #ecfdf5;
+    background: var(--color-success-soft);
     border: 1px solid #bbf7d0;
 }
 
@@ -166,7 +166,7 @@
 }
 
 .orden-aviso-espera {
-    background: #fff7ed;
+    background: var(--color-warning-soft);
     border: 1px solid #fed7aa;
 }
 
@@ -203,14 +203,14 @@
 .orden-seccion-header h2,
 .orden-seccion-summary h2 {
     margin: 0 0 3px;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: .98rem;
 }
 
 .orden-seccion-header p,
 .orden-seccion-summary p {
     margin: 0;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .75rem;
 }
 
@@ -230,18 +230,18 @@
 }
 
 .contador-preparar {
-    background: #ecfdf5;
-    color: #15803d;
+    background: var(--color-success-soft);
+    color: var(--color-success);
 }
 
 .contador-compra {
-    background: #fff7ed;
+    background: var(--color-warning-soft);
     color: #c2410c;
 }
 
 .contador-omitido {
-    background: #f1f5f9;
-    color: #475569;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-secondary);
 }
 
 
@@ -264,8 +264,8 @@
 
     padding: 15px;
 
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 13px;
 }
 
@@ -278,7 +278,7 @@
 }
 
 .material-omitido {
-    border-left: 4px solid #94a3b8;
+    border-left: 4px solid var(--color-text-subtle);
 }
 
 .orden-material-numero {
@@ -291,8 +291,8 @@
 
     border-radius: 10px;
 
-    background: #f1f5f9;
-    color: #334155;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-strong);
 
     font-weight: 800;
 }
@@ -310,7 +310,7 @@
 
 .orden-material-superior h3 {
     margin: 0;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: .9rem;
 }
 
@@ -333,18 +333,18 @@
 }
 
 .estado-preparar {
-    background: #ecfdf5;
-    color: #15803d;
+    background: var(--color-success-soft);
+    color: var(--color-success);
 }
 
 .estado-compra {
-    background: #fff7ed;
+    background: var(--color-warning-soft);
     color: #c2410c;
 }
 
 .estado-omitido {
-    background: #f1f5f9;
-    color: #475569;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-secondary);
 }
 
 
@@ -357,13 +357,13 @@
 .orden-producto span,
 .orden-producto small {
     display: block;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .66rem;
 }
 
 .orden-producto strong {
     display: block;
-    color: #334155;
+    color: var(--color-text-strong);
     font-size: .77rem;
 }
 
@@ -380,33 +380,33 @@
 .orden-cantidades > div {
     padding: 9px 10px;
 
-    background: #f8fafc;
+    background: var(--color-surface-muted);
     border-radius: 9px;
 }
 
 .orden-cantidades span,
 .orden-cantidades small {
     display: block;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .64rem;
 }
 
 .orden-cantidades strong {
     display: inline-block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: .95rem;
 }
 
 .orden-cantidades .cantidad-destacada {
-    background: #ecfdf5;
+    background: var(--color-success-soft);
 }
 
 .orden-cantidades .cantidad-destacada strong {
-    color: #15803d;
+    color: var(--color-success);
 }
 
 .orden-cantidades .cantidad-compra {
-    background: #fff7ed;
+    background: var(--color-warning-soft);
 }
 
 .orden-cantidades .cantidad-compra strong {
@@ -424,22 +424,22 @@
 
     margin-top: 9px;
 
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .69rem;
 }
 
 .orden-decision i {
-    color: #2563eb;
+    color: var(--color-info);
 }
 
 .orden-decision strong {
-    color: #334155;
+    color: var(--color-text-strong);
 }
 
 .orden-observacion {
     padding: 8px 10px;
 
-    background: #f8fafc;
+    background: var(--color-surface-muted);
     border-radius: 8px;
 }
 
@@ -454,8 +454,8 @@
 
     padding: 18px 20px;
 
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 14px;
 }
 
@@ -466,7 +466,7 @@
 
     padding: 4px 8px;
 
-    background: #eff6ff;
+    background: var(--color-info-soft);
     color: #1d4ed8;
 
     border-radius: 999px;
@@ -477,13 +477,13 @@
 
 .orden-final-card h3 {
     margin: 5px 0 3px;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: .95rem;
 }
 
 .orden-final-card p {
     margin: 0;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .72rem;
 }
 

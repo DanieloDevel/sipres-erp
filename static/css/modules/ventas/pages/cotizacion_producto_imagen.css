@@ -6,9 +6,9 @@
     width: 84px;
     height: 74px;
     padding: 0;
-    border: 1px dashed #cbd5e1;
+    border: 1px dashed var(--color-border-strong);
     border-radius: 8px;
-    background: #f8fafc;
+    background: var(--color-surface-muted);
     position: relative;
     overflow: hidden;
     cursor: pointer;
@@ -20,7 +20,7 @@
 
 .cotizador-product-image-empty-btn:hover {
     border-color: #0d6efd;
-    background: #eff6ff;
+    background: var(--color-info-soft);
     box-shadow: 0 0 0 3px rgba(13, 110, 253, .08);
 }
 
@@ -38,7 +38,7 @@
 }
 
 .cotizador-product-image-empty-icon {
-    color: #94a3b8;
+    color: var(--color-text-subtle);
     font-size: 1.4rem;
 }
 
@@ -74,7 +74,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #cbd5e1;
+    color: var(--color-border-strong);
     font-size: .85rem;
 }
 
@@ -89,9 +89,9 @@
 
 .product-image-dropzone {
     min-height: 220px;
-    border: 2px dashed #cbd5e1;
+    border: 2px dashed var(--color-border-strong);
     border-radius: 12px;
-    background: #f8fafc;
+    background: var(--color-surface-muted);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -105,7 +105,7 @@
 .product-image-dropzone:hover,
 .product-image-dropzone.is-dragging {
     border-color: #0d6efd;
-    background: #eff6ff;
+    background: var(--color-info-soft);
 }
 
 .product-image-dropzone-content {
@@ -115,7 +115,7 @@
 
 .product-image-dropzone-icon {
     font-size: 2.2rem;
-    color: #64748b;
+    color: var(--color-text-muted);
     margin-bottom: .65rem;
 }
 
@@ -126,7 +126,7 @@
 
 .product-image-dropzone p {
     margin-bottom: 1rem;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .85rem;
 }
 
@@ -187,7 +187,7 @@
 
 .product-image-editor-help {
     text-align: center;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .78rem;
     margin-top: .6rem;
 }
@@ -210,7 +210,7 @@
 }
 
 .product-image-zoom-row i {
-    color: #64748b;
+    color: var(--color-text-muted);
 }
 
 .product-image-zoom-row input[type="range"] {

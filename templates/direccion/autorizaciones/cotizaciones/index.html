@@ -3,13 +3,16 @@
 
 {% block title %}Cotizaciones | Autorizaciones{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-cash-coin"></i>
@@ -19,14 +22,14 @@
         </div>
 
         <a href="{% url 'direccion:autorizaciones' %}?embed=1"
-           class="rh-btn-light">
+           class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Autorizaciones
         </a>
     </div>
 
-    <div class="rh-card mt-3">
-        <form method="get" class="rh-filters-form">
+    <div class="ui-card mt-3">
+        <form method="get" class="ui-filters-form">
             <div class="row g-2">
 
                 <div class="col-12 col-lg-7">
@@ -62,8 +65,8 @@
         </form>
     </div>
 
-    <div class="rh-card mt-4">
-        <div class="rh-section-title">
+    <div class="ui-card mt-4">
+        <div class="ui-section-title">
             <div>
                 <h3>
                     <i class="bi bi-list-check"></i>
@@ -73,8 +76,8 @@
             </div>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Folio</th>
@@ -108,13 +111,13 @@
 
                         <td>
                             {% if cotizacion.estado == 'EN_REVISION_DIRECCION' %}
-                                <span class="rh-badge warning">En revisión</span>
+                                <span class="ui-badge warning">En revisión</span>
                             {% elif cotizacion.estado == 'APROBADA' %}
-                                <span class="rh-badge success">Aprobada</span>
+                                <span class="ui-badge success">Aprobada</span>
                             {% elif cotizacion.estado == 'CORRECCION_SOLICITADA' %}
-                                <span class="rh-badge danger">Corrección solicitada</span>
+                                <span class="ui-badge danger">Corrección solicitada</span>
                             {% else %}
-                                <span class="rh-badge muted">{{ cotizacion.get_estado_display }}</span>
+                                <span class="ui-badge muted">{{ cotizacion.get_estado_display }}</span>
                             {% endif %}
                         </td>
 
@@ -152,7 +155,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="9">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-cash-coin"></i>
                                 <h4>Sin cotizaciones para autorización</h4>
                                 <p>No hay cotizaciones pendientes o registradas con los filtros actuales.</p>

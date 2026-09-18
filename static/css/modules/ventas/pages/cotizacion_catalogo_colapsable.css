@@ -68,8 +68,8 @@
     border: 1px solid #dbe3ed;
     border-radius: 12px;
 
-    background: #ffffff;
-    color: #475569;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
 
     cursor: pointer;
 

@@ -3,13 +3,16 @@
 
 {% block title %}{{ titulo }} | RH{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-hospital"></i>
@@ -18,13 +21,13 @@
             <p>Captura el periodo de incapacidad y sube el comprobante emitido por IMSS.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:incapacidades' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:incapacidades' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <form method="post" enctype="multipart/form-data" class="rh-card rh-form-card" novalidate>
+    <form method="post" enctype="multipart/form-data" class="ui-card ui-form-card" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -35,8 +38,8 @@
         </div>
         {% endif %}
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-person-lines-fill"></i>
                 <div>
                     <h3>Trabajador</h3>
@@ -55,8 +58,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-calendar2-week"></i>
                 <div>
                     <h3>Periodo de incapacidad</h3>
@@ -96,8 +99,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-file-earmark-medical"></i>
                 <div>
                     <h3>Comprobante</h3>
@@ -149,12 +152,12 @@
             </div>
         </div>
 
-        <div class="rh-form-actions">
-            <a href="{% url 'recursos_humanos:incapacidades' %}?embed=1" class="rh-btn-light">
+        <div class="ui-form-actions">
+            <a href="{% url 'recursos_humanos:incapacidades' %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-save"></i>
                 Guardar incapacidad
             </button>

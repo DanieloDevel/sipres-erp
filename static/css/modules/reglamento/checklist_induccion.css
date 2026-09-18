@@ -1,10 +1,10 @@
-    .rh-page {
+    .ui-page {
         padding: 1px;
         background: #f1f4f8;
         min-height: 100%;
     }
 
-    .rh-header {
+    .ui-header {
         display: flex;
         justify-content: space-between;
         align-items: flex-start;
@@ -17,20 +17,20 @@
         box-shadow: 0 12px 32px rgba(18, 21, 24, 0.06);
     }
 
-    .rh-header h1 {
+    .ui-header h1 {
         margin: 2px 0 4px;
         color: #121518;
         font-size: 30px;
         font-weight: 800;
     }
 
-    .rh-header p {
+    .ui-header p {
         margin: 0;
         color: #4d5257;
         font-size: 14px;
     }
 
-    .rh-kicker {
+    .ui-kicker {
         display: inline-flex;
         align-items: center;
         gap: 6px;
@@ -41,24 +41,24 @@
         letter-spacing: 0.04em;
     }
 
-    .rh-header-actions {
+    .ui-header-actions {
         display: flex;
         align-items: center;
         gap: 10px;
         flex-wrap: wrap;
     }
 
-    .rh-grid {
+    .ui-grid {
         display: grid;
         gap: 14px;
         margin-bottom: 14px;
     }
 
-    .rh-grid-2 {
+    .ui-grid-2 {
         grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr);
     }
 
-    .rh-card {
+    .ui-card {
         background: #ffffff;
         border: 1px solid #dde0e6;
         border-radius: 18px;
@@ -67,7 +67,7 @@
         box-shadow: 0 12px 32px rgba(18, 21, 24, 0.06);
     }
 
-    .rh-card-header {
+    .ui-card-header {
         display: flex;
         justify-content: space-between;
         align-items: flex-start;
@@ -77,38 +77,38 @@
         border-bottom: 1px solid #dde0e6;
     }
 
-    .rh-card-header h2 {
+    .ui-card-header h2 {
         margin: 0 0 4px;
         color: #121518;
         font-size: 20px;
         font-weight: 800;
     }
 
-    .rh-card-header p {
+    .ui-card-header p {
         margin: 0;
         color: #696f77;
         font-size: 13px;
     }
 
-    .rh-form {
+    .ui-form {
         display: grid;
         gap: 12px;
     }
 
-    .rh-form-group {
+    .ui-form-group {
         display: grid;
         gap: 4px;
     }
 
-    .rh-form-group label {
+    .ui-form-group label {
         color: #20272a;
         font-size: 13px;
         font-weight: 700;
     }
 
-    .rh-form-group input,
-    .rh-form-group select,
-    .rh-form-group textarea {
+    .ui-form-group input,
+    .ui-form-group select,
+    .ui-form-group textarea {
         width: 100%;
         border: 1px solid #c1c6cd;
         border-radius: 10px;
@@ -119,20 +119,20 @@
         transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
 
-    .rh-form-group input:focus,
-    .rh-form-group select:focus,
-    .rh-form-group textarea:focus {
+    .ui-form-group input:focus,
+    .ui-form-group select:focus,
+    .ui-form-group textarea:focus {
         border-color: #0f61ff;
         box-shadow: 0 0 0 4px rgba(15, 97, 255, 0.12);
     }
 
-    .rh-field-error {
+    .ui-field-error {
         color: #dc3545;
         font-size: 12px;
         font-weight: 700;
     }
 
-    .rh-actions {
+    .ui-actions {
         display: flex;
         justify-content: flex-end;
         align-items: center;
@@ -140,12 +140,12 @@
         margin-top: 4px;
     }
 
-    .rh-info-list {
+    .ui-info-list {
         display: grid;
         gap: 10px;
     }
 
-    .rh-info-item {
+    .ui-info-item {
         display: flex;
         align-items: flex-start;
         gap: 10px;
@@ -157,18 +157,18 @@
         font-size: 13px;
     }
 
-    .rh-info-item i {
+    .ui-info-item i {
         color: #001d6c;
         font-size: 18px;
         margin-top: 1px;
     }
 
-    .rh-table-responsive {
+    .ui-table-responsive {
         width: 100%;
         overflow-x: auto;
     }
 
-    .rh-table {
+    .ui-table {
         width: 100%;
         border-collapse: separate;
         border-spacing: 0;
@@ -178,7 +178,7 @@
         background: #ffffff;
     }
 
-    .rh-table th {
+    .ui-table th {
         padding: 10px;
         background: #001d6c;
         color: #ffffff;
@@ -188,7 +188,7 @@
         white-space: nowrap;
     }
 
-    .rh-table td {
+    .ui-table td {
         padding: 10px;
         border-top: 1px solid #dde0e6;
         color: #20272a;
@@ -196,29 +196,29 @@
         vertical-align: top;
     }
 
-    .rh-table tbody tr:hover {
+    .ui-table tbody tr:hover {
         background: #f1f4f8;
     }
 
-    .rh-muted {
+    .ui-muted {
         color: #696f77;
         font-size: 12px;
     }
 
-    .rh-detail-grid {
+    .ui-detail-grid {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 12px;
     }
 
-    .rh-detail-grid>div {
+    .ui-detail-grid>div {
         padding: 12px;
         background: #f1f4f8;
         border: 1px solid #dde0e6;
         border-radius: 14px;
     }
 
-    .rh-label {
+    .ui-label {
         display: block;
         margin-bottom: 4px;
         color: #696f77;
@@ -226,14 +226,14 @@
         font-weight: 700;
     }
 
-    .rh-panel {
+    .ui-panel {
         padding: 14px;
         background: #f1f4f8;
         border: 1px solid #dde0e6;
         border-radius: 16px;
     }
 
-    .rh-panel h3 {
+    .ui-panel h3 {
         margin: 0 0 8px;
         color: #001d6c;
         font-size: 17px;
@@ -277,76 +277,76 @@
     }
 
     @media (max-width: 1100px) {
-        .rh-grid-2 {
+        .ui-grid-2 {
             grid-template-columns: 1fr;
         }
 
-        .rh-detail-grid {
+        .ui-detail-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px;
         }
 
-        .rh-card {
+        .ui-card {
             padding: 14px;
         }
 
-        .rh-card-header {
+        .ui-card-header {
             margin-bottom: 10px;
             padding-bottom: 8px;
         }
     }
 
     @media (max-width: 700px) {
-        .rh-page {
+        .ui-page {
             padding: 10px;
         }
 
-        .rh-header {
+        .ui-header {
             flex-direction: column;
             gap: 8px;
             padding: 12px;
             margin-bottom: 10px;
         }
 
-        .rh-header h1 {
+        .ui-header h1 {
             font-size: 22px;
             margin: 0 0 2px;
         }
 
-        .rh-grid {
+        .ui-grid {
             gap: 10px;
             margin-bottom: 10px;
         }
 
-        .rh-card {
+        .ui-card {
             padding: 12px;
             margin-bottom: 10px;
         }
 
-        .rh-card-header {
+        .ui-card-header {
             gap: 8px;
             margin-bottom: 8px;
             padding-bottom: 8px;
         }
 
-        .rh-form {
+        .ui-form {
             gap: 10px;
         }
 
-        .rh-info-list {
+        .ui-info-list {
             gap: 8px;
         }
 
-        .rh-info-item {
+        .ui-info-item {
             padding: 8px;
         }
 
-        .rh-detail-grid {
+        .ui-detail-grid {
             grid-template-columns: 1fr;
             gap: 8px;
         }
 
-        .rh-panel {
+        .ui-panel {
             padding: 12px;
         }
     }

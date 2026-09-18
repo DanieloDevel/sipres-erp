@@ -3,13 +3,16 @@
 
 {% block title %}Dashboard Ejecutivo | Dirección{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-speedometer2"></i>
@@ -18,7 +21,7 @@
             <p>Indicadores calculados con base en el periodo importado o filtros seleccionados.</p>
         </div>
 
-        <a href="{% url 'direccion:asistencias_diarias' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'direccion:asistencias_diarias' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-calendar-week"></i>
             Ver asistencias
         </a>
@@ -33,7 +36,7 @@
     </div>
     {% endif %}
 
-    <div class="rh-card mt-3">
+    <div class="ui-card mt-3">
         <form method="get" class="row g-3" data-loader="true" data-loader-title="Cargando dashboard..."
             data-loader-text="Consultando indicadores ejecutivos.">
 
@@ -62,7 +65,7 @@
             </div>
 
             <div class="col-md-2 d-flex align-items-end">
-                <button type="submit" class="rh-btn-primary w-100">
+                <button type="submit" class="ui-btn-primary w-100">
                     <i class="bi bi-funnel"></i>
                     Filtrar
                 </button>
@@ -71,9 +74,9 @@
         </form>
     </div>
 
-    <div class="rh-dashboard-grid mt-3">
+    <div class="ui-dashboard-grid mt-3">
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-people"></i>
             <div>
                 <span>Trabajadores activos</span>
@@ -82,7 +85,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-table"></i>
             <div>
                 <span>Total registros</span>
@@ -91,7 +94,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-check-circle"></i>
             <div>
                 <span>Completas</span>
@@ -100,7 +103,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-exclamation-triangle"></i>
             <div>
                 <span>Incidencias</span>
@@ -111,9 +114,9 @@
 
     </div>
 
-    <div class="rh-dashboard-grid mt-3">
+    <div class="ui-dashboard-grid mt-3">
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-calendar-x"></i>
             <div>
                 <span>Faltas</span>
@@ -122,7 +125,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-clock-history"></i>
             <div>
                 <span>Retardos</span>
@@ -131,7 +134,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-box-arrow-left"></i>
             <div>
                 <span>Salidas anticipadas</span>
@@ -140,7 +143,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-heart-pulse"></i>
             <div>
                 <span>Incapacidades activas</span>
@@ -154,8 +157,8 @@
     <div class="row g-4 mt-1">
 
         <div class="col-xl-4">
-            <div class="rh-card h-100">
-                <div class="rh-section-title">
+            <div class="ui-card h-100">
+                <div class="ui-section-title">
                     <div>
                         <h3>
                             <i class="bi bi-pie-chart"></i>
@@ -172,8 +175,8 @@
         </div>
 
         <div class="col-xl-4">
-            <div class="rh-card h-100">
-                <div class="rh-section-title">
+            <div class="ui-card h-100">
+                <div class="ui-section-title">
                     <div>
                         <h3>
                             <i class="bi bi-bar-chart"></i>
@@ -190,8 +193,8 @@
         </div>
 
         <div class="col-xl-4">
-            <div class="rh-card h-100">
-                <div class="rh-section-title">
+            <div class="ui-card h-100">
+                <div class="ui-section-title">
                     <div>
                         <h3>
                             <i class="bi bi-graph-up"></i>
@@ -209,8 +212,8 @@
 
     </div>
 
-    <div class="rh-card mt-4">
-        <div class="rh-section-title">
+    <div class="ui-card mt-4">
+        <div class="ui-section-title">
             <div>
                 <h3>
                     <i class="bi bi-building"></i>
@@ -220,8 +223,8 @@
             </div>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Empresa</th>
@@ -247,43 +250,43 @@
                         <td>{{ item.trabajadores }}</td>
                         <td>{{ item.registros }}</td>
                         <td>
-                            <span class="rh-badge success">{{ item.completas }}</span>
+                            <span class="ui-badge success">{{ item.completas }}</span>
                         </td>
                         <td>
                             {% if item.faltas > 0 %}
-                            <span class="rh-badge danger">{{ item.faltas }}</span>
+                            <span class="ui-badge danger">{{ item.faltas }}</span>
                             {% else %}
-                            <span class="rh-badge muted">0</span>
+                            <span class="ui-badge muted">0</span>
                             {% endif %}
                         </td>
                         <td>
                             {% if item.retardos > 0 %}
-                            <span class="rh-badge warning">{{ item.retardos }}</span>
+                            <span class="ui-badge warning">{{ item.retardos }}</span>
                             {% else %}
-                            <span class="rh-badge muted">0</span>
+                            <span class="ui-badge muted">0</span>
                             {% endif %}
                         </td>
                         <td>
                             {% if item.salidas > 0 %}
-                            <span class="rh-badge warning">{{ item.salidas }}</span>
+                            <span class="ui-badge warning">{{ item.salidas }}</span>
                             {% else %}
-                            <span class="rh-badge muted">0</span>
+                            <span class="ui-badge muted">0</span>
                             {% endif %}
                         </td>
                         <td>{{ item.incompletas }}</td>
                         <td>{{ item.incapacidades }}</td>
                         <td>
                             {% if item.incidencias > 0 %}
-                            <span class="rh-badge danger">{{ item.incidencias }}</span>
+                            <span class="ui-badge danger">{{ item.incidencias }}</span>
                             {% else %}
-                            <span class="rh-badge success">0</span>
+                            <span class="ui-badge success">0</span>
                             {% endif %}
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
                         <td colspan="10">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-building-x"></i>
                                 <h4>Sin empresas</h4>
                                 <p>No hay empresas activas registradas.</p>
@@ -298,8 +301,8 @@
     </div>
 
     {% if top_trabajadores %}
-    <details class="rh-card mt-4">
-        <summary class="rh-section-title" style="cursor: pointer;">
+    <details class="ui-card mt-4">
+        <summary class="ui-section-title" style="cursor: pointer;">
             <div>
                 <h3>
                     <i class="bi bi-person-lines-fill"></i>
@@ -309,8 +312,8 @@
             </div>
         </summary>
 
-        <div class="rh-table-wrap mt-2">
-            <table class="rh-table">
+        <div class="ui-table-wrap mt-2">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
@@ -355,7 +358,7 @@
                         <td>{{ item.faltas }}</td>
                         <td>{{ item.retardos }}</td>
                         <td>
-                            <span class="rh-badge danger">{{ item.total }}</span>
+                            <span class="ui-badge danger">{{ item.total }}</span>
                         </td>
                     </tr>
                     {% endfor %}
@@ -366,8 +369,8 @@
     </details>
     {% endif %}
 
-    <details class="rh-card mt-4">
-        <summary class="rh-section-title" style="cursor: pointer;">
+    <details class="ui-card mt-4">
+        <summary class="ui-section-title" style="cursor: pointer;">
             <div>
                 <h3>
                     <i class="bi bi-exclamation-circle"></i>
@@ -380,8 +383,8 @@
         <div class="row g-4 mt-2">
 
             <div class="col-xl-7">
-                <div class="rh-card h-100">
-                    <div class="rh-section-title">
+                <div class="ui-card h-100">
+                    <div class="ui-section-title">
                         <div>
                             <h3>
                                 <i class="bi bi-exclamation-circle"></i>
@@ -391,8 +394,8 @@
                         </div>
                     </div>
 
-                    <div class="rh-table-wrap">
-                        <table class="rh-table">
+                    <div class="ui-table-wrap">
+                        <table class="ui-table">
                             <thead>
                                 <tr>
                                     <th>Fecha</th>
@@ -425,21 +428,21 @@
 
                                     <td>
                                         {% if asistencia.estado == 'FALTA' %}
-                                            <span class="rh-badge danger">{{ asistencia.get_estado_display }}</span>
+                                            <span class="ui-badge danger">{{ asistencia.get_estado_display }}</span>
                                         {% elif asistencia.estado == 'RETARDO' %}
-                                            <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+                                            <span class="ui-badge warning">{{ asistencia.get_estado_display }}</span>
                                         {% elif asistencia.estado == 'SALIDA_ANTICIPADA' %}
-                                            <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+                                            <span class="ui-badge warning">{{ asistencia.get_estado_display }}</span>
                                         {% elif asistencia.estado == 'RETARDO_Y_SALIDA_ANTICIPADA' %}
-                                            <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+                                            <span class="ui-badge warning">{{ asistencia.get_estado_display }}</span>
                                         {% elif asistencia.estado == 'REGISTRO_INCOMPLETO' %}
-                                            <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+                                            <span class="ui-badge warning">{{ asistencia.get_estado_display }}</span>
                                         {% elif asistencia.estado == 'SIN_TRABAJADOR' %}
-                                            <span class="rh-badge danger">{{ asistencia.get_estado_display }}</span>
+                                            <span class="ui-badge danger">{{ asistencia.get_estado_display }}</span>
                                         {% elif asistencia.estado == 'SIN_HORARIO' %}
-                                            <span class="rh-badge warning">{{ asistencia.get_estado_display }}</span>
+                                            <span class="ui-badge warning">{{ asistencia.get_estado_display }}</span>
                                         {% else %}
-                                            <span class="rh-badge muted">{{ asistencia.get_estado_display }}</span>
+                                            <span class="ui-badge muted">{{ asistencia.get_estado_display }}</span>
                                         {% endif %}
                                     </td>
 
@@ -450,7 +453,7 @@
                                 {% empty %}
                                 <tr>
                                     <td colspan="4">
-                                        <div class="rh-empty">
+                                        <div class="ui-empty">
                                             <i class="bi bi-check-circle"></i>
                                             <h4>Sin incidencias recientes</h4>
                                             <p>No se encontraron incidencias en el periodo.</p>
@@ -466,8 +469,8 @@
             </div>
 
             <div class="col-xl-5">
-                <div class="rh-card h-100">
-                    <div class="rh-section-title">
+                <div class="ui-card h-100">
+                    <div class="ui-section-title">
                         <div>
                             <h3>
                                 <i class="bi bi-heart-pulse"></i>
@@ -477,8 +480,8 @@
                         </div>
                     </div>
 
-                    <div class="rh-table-wrap">
-                        <table class="rh-table">
+                    <div class="ui-table-wrap">
+                        <table class="ui-table">
                             <thead>
                                 <tr>
                                     <th>Trabajador</th>
@@ -518,7 +521,7 @@
                                 {% empty %}
                                 <tr>
                                     <td colspan="3">
-                                        <div class="rh-empty">
+                                        <div class="ui-empty">
                                             <i class="bi bi-check-circle"></i>
                                             <h4>Sin incapacidades activas</h4>
                                             <p>No hay incapacidades activas en el periodo.</p>

@@ -35,6 +35,10 @@ class Command(BaseCommand):
             ('LICITACIONES', 'JEFE_AREA'),
             ('LICITACIONES', 'OPERATIVO_AREA'),
             ('LICITACIONES', 'AUXILIAR_AREA'),
+
+            ('RRHH', 'JEFE_AREA'),
+            ('RRHH', 'OPERATIVO_AREA'),
+            ('RRHH', 'AUXILIAR_AREA'),
             
             ('TECNICOS', 'OPERATIVO_AREA'),
             ('CHOFERES', 'OPERATIVO_AREA'),
@@ -189,6 +193,17 @@ class Command(BaseCommand):
         roles = RolSistema.objects.filter(activo=True)
         modulos = ModuloSistema.objects.filter(activo=True)
 
+        modulo_por_area = {
+            RolSistema.AreaSistema.ALMACENISTA: 'ALMACEN',
+            RolSistema.AreaSistema.VENTAS: 'VENTAS',
+            RolSistema.AreaSistema.PROYECTOS: 'PROYECTOS',
+            RolSistema.AreaSistema.CONTADURIA: 'FINANZAS',
+            RolSistema.AreaSistema.MESA_AYUDA: 'MESA_AYUDA',
+            RolSistema.AreaSistema.DIRECCION: 'DIRECCION',
+            RolSistema.AreaSistema.LICITACIONES: 'LICITACIONES',
+            RolSistema.AreaSistema.RRHH: 'RRHH',
+        }
+
         for rol in roles:
             for modulo in modulos:
                 permiso, creado = PermisoRolModulo.objects.get_or_create(
@@ -200,12 +215,31 @@ class Command(BaseCommand):
                 if modulo.clave in ['DASHBOARD', 'MI_ESPACIO']:
                     permiso.puede_ver = True
 
+                # Jerarquía común dentro del módulo propio. No toca accesos
+                # cruzados ni excepciones individuales configuradas a usuarios.
+                if modulo.clave == modulo_por_area.get(rol.area):
+                    permiso.puede_ver = True
+                    permiso.puede_crear = True
+                    permiso.puede_editar = rol.jerarquia in (
+                        RolSistema.Jerarquia.OPERATIVO_AREA,
+                        RolSistema.Jerarquia.JEFE_AREA,
+                    )
+                    permiso.puede_autorizar = (
+                        rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
+                    )
+                    permiso.puede_enviar = (
+                        rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
+                    )
+
                 # Dirección para área Dirección.
                 if rol.area == RolSistema.AreaSistema.DIRECCION:
                     if modulo.clave in ['DIRECCION']:
                         permiso.puede_ver = True
                     if modulo.clave == 'DIRECCION':
-                        permiso.puede_autorizar = True
+                        permiso.puede_crear = True
+                        permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
+                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
+                        permiso.puede_enviar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
 
                 # Contaduría solo con Finanzas por defecto.
                 # Si una contadora necesita acceso a RRHH, se asigna por permiso individual de usuario.
@@ -213,42 +247,57 @@ class Command(BaseCommand):
                     if modulo.clave == 'FINANZAS':
                         permiso.puede_ver = True
                         permiso.puede_crear = True
-                        permiso.puede_editar = True
+                        permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
+                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
 
                 # Almacén.
                 if rol.area == RolSistema.AreaSistema.ALMACENISTA:
                     if modulo.clave in ['ALMACEN']:
                         permiso.puede_ver = True
-                        permiso.puede_crear = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
+                        permiso.puede_crear = True
                         permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
+                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
 
                 # Ventas.
                 if rol.area == RolSistema.AreaSistema.VENTAS:
                     if modulo.clave in ['VENTAS']:
                         permiso.puede_ver = True
                         permiso.puede_crear = True
-                        permiso.puede_editar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
+                        permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
+                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
+                        permiso.puede_enviar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
 
                 # Proyectos.
                 if rol.area == RolSistema.AreaSistema.PROYECTOS:
                     if modulo.clave in ['PROYECTOS']:
                         permiso.puede_ver = True
                         permiso.puede_crear = True
-                        permiso.puede_editar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
+                        permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
+                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
 
                 # Mesa de ayuda.
                 if rol.area == RolSistema.AreaSistema.MESA_AYUDA:
                     if modulo.clave in ['MESA_AYUDA']:
                         permiso.puede_ver = True
                         permiso.puede_crear = True
-                        permiso.puede_editar = True
+                        permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
+                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
 
                 # Licitaciones.
                 if rol.area == RolSistema.AreaSistema.LICITACIONES:
                     if modulo.clave in ['LICITACIONES']:
                         permiso.puede_ver = True
                         permiso.puede_crear = True
-                        permiso.puede_editar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
+                        permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
+                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
+
+                # Recursos Humanos.
+                if rol.area == RolSistema.AreaSistema.RRHH and modulo.clave == 'RRHH':
+                    permiso.puede_ver = True
+                    permiso.puede_crear = True
+                    permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
+                    permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
+                    permiso.puede_enviar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
 
                 # Sistema solo para Dirección - Jefe de área por defecto.
                 if (
@@ -261,6 +310,7 @@ class Command(BaseCommand):
                     permiso.puede_editar = True
                     permiso.puede_eliminar = True
                     permiso.puede_autorizar = True
+                    permiso.puede_enviar = True
                     
                     
                     # Accesos externos.

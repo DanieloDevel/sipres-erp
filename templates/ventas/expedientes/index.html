@@ -3,15 +3,17 @@
 
 {% block title %}Expedientes de servicio{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<div class="ui-page ventas-page">
 
-<div class="rh-page ventas-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-folder2-open"></i>
                 Ventas
             </span>
@@ -21,7 +23,7 @@
             </p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             <a href="{% url 'ventas:expediente_create' %}?embed=1"
                class="btn btn-primary"
                data-open-tab="true"
@@ -35,9 +37,9 @@
         </div>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
-        <form method="get" class="rh-filters-form js-ventas-expedientes-filtros">
+        <form method="get" class="ui-filters-form js-ventas-expedientes-filtros">
             <div class="row g-2 align-items-end">
                 <div class="col-12 col-lg-5">
                     <label class="form-label">Buscar</label>
@@ -82,7 +84,7 @@
         </form>
 
         <div class="table-responsive mt-3">
-            <table class="table rh-table align-middle">
+            <table class="table ui-table align-middle">
                 <thead>
                     <tr>
                         <th>Folio</th>
@@ -90,7 +92,7 @@
                         <th>Origen</th>
                         <th>Site Survey</th>
                         <th>Estado</th>
-                        <th>Responsable</th>
+                        <th>Cotizador responsable</th>
                         <th>Fecha</th>
                         <th class="text-end">Acciones</th>
                     </tr>
@@ -131,7 +133,11 @@
                         </td>
 
                         <td>
-                            {{ expediente.responsable_ventas.get_full_name|default:expediente.responsable_ventas.username|default:"Sin responsable" }}
+                            {% if expediente.cotizador_responsable %}
+                                {{ expediente.cotizador_responsable.get_full_name|default:expediente.cotizador_responsable.username }}
+                            {% else %}
+                                <span class="badge bg-warning-subtle text-warning">Pendiente de asignar</span>
+                            {% endif %}
                         </td>
 
                         <td>{{ expediente.creado_en|date:"d/m/Y" }}</td>
@@ -151,7 +157,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="8">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-folder2-open"></i>
                                 <h4>No hay expedientes registrados</h4>
                                 <p>Crea el primer expediente de servicio para comenzar el flujo comercial.</p>

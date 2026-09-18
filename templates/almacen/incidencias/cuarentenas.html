@@ -1,0 +1,18 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=2">{% endblock %}
+{% load permisos_tags %}
+{% block content %}
+{% tiene_permiso user "ALMACEN" "autorizar" as puede_autorizar %}
+<div class="almacen-page">
+  <h1>Cuarentena de Almacén</h1><p>Material no disponible hasta resolver su revisión.</p>
+  <p><a href="{% url 'almacen:index' %}?embed=1" class="btn btn-outline-secondary">Volver</a> <a href="?embed=1&estado=ABIERTAS" class="btn btn-outline-primary">Abiertas</a> <a href="{% url 'almacen:bajas' %}?embed=1" class="btn btn-outline-danger">Relaciones de baja</a></p>
+  {% for item in cuarentenas %}<article class="card mb-3"><div class="card-body">
+    <h2 class="h5">{{ item.producto.nombre }} — {{ item.cantidad }} {{ item.producto.unidad.nombre|default:"" }}</h2>
+    <p>{{ item.detalle_devolucion.get_condicion_display }} · {{ item.detalle_devolucion.devolucion.vale.folio }} · <strong>{{ item.get_estado_display }}</strong></p><p>{{ item.observaciones|default:"Sin observaciones" }}</p>
+    {% if item.resolucion %}<div class="alert alert-secondary">{{ item.resolucion }}</div>{% endif %}
+    {% if item.solicitud_baja %}<div class="alert alert-warning">Incluido en <a href="{% url 'almacen:baja_detalle' item.solicitud_baja.baja.pk %}?embed=1">{{ item.solicitud_baja.baja.folio|default:"una relación de baja en preparación" }}</a>.</div>
+    {% elif item.estado == 'PENDIENTE_REVISION' or item.estado == 'REPARACION' %}{% if puede_autorizar %}<form method="post" action="{% url 'almacen:cuarentena_resolver' item.pk %}">{% csrf_token %}<textarea name="resolucion" class="form-control mb-2" placeholder="Dictamen y motivo" required></textarea><button name="accion" value="REPARACION" class="btn btn-warning">Enviar a reparación</button> <button name="accion" value="REINTEGRAR" class="btn btn-success" onclick="return confirm('¿Reintegrar al inventario?')">Reintegrar</button> <button formaction="{% url 'almacen:baja_solicitar' item.pk %}" class="btn btn-danger">Solicitar baja</button></form>{% endif %}{% endif %}
+  </div></article>{% empty %}<div class="alert alert-info">No hay cuarentenas pendientes.</div>{% endfor %}
+</div>
+{% endblock %}

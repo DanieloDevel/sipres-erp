@@ -1,16 +1,26 @@
 #apps/recursos_humanos/models.py
+from decimal import Decimal, InvalidOperation
+
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.conf import settings
 from apps.direccion.models import Empresa
-from datetime import time 
+from datetime import time
 
 
 class Area(models.Model):
     nombre = models.CharField(max_length=120, unique=True)
     descripcion = models.TextField(blank=True, null=True)
     activa = models.BooleanField(default=True)
+
+    area_sistema = models.CharField(
+        max_length=40,
+        blank=True,
+        null=True,
+        verbose_name='Área en SiPREs',
+        help_text='Código del área utilizado para determinar el rol del usuario.',
+    )
 
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
@@ -28,6 +38,14 @@ class Puesto(models.Model):
     nombre = models.CharField(max_length=120, unique=True)
     descripcion = models.TextField(blank=True, null=True)
     activo = models.BooleanField(default=True)
+
+    jerarquia_sistema = models.CharField(
+        max_length=40,
+        blank=True,
+        null=True,
+        verbose_name='Jerarquía en SiPREs',
+        help_text='Jerarquía utilizada para determinar el rol del usuario.',
+    )
 
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
@@ -68,7 +86,7 @@ class Trabajador(models.Model):
         PRESENTADA = 'PRESENTADA', 'Presentada'
         LIBERADA = 'LIBERADA', 'Liberada'
         NO_PRESENTADA = 'NO_PRESENTADA', 'No presentada'
-    
+
 
     # Datos personales
     nombre = models.CharField(max_length=120)
@@ -83,8 +101,8 @@ class Trabajador(models.Model):
         blank=True,
         null=True
     )
-    
-    
+
+
 
     curp = models.CharField(max_length=18, unique=True)
     rfc = models.CharField(max_length=13, unique=True)
@@ -98,6 +116,12 @@ class Trabajador(models.Model):
     telefono = models.CharField(max_length=20, blank=True, null=True)
     correo = models.EmailField(blank=True, null=True)
     domicilio = models.TextField(blank=True, null=True)
+    foto = models.ImageField(
+        upload_to='recursos_humanos/trabajadores/fotos/',
+        blank=True,
+        null=True,
+        verbose_name='Fotografía del trabajador',
+    )
 
     conyuge_hijos = models.TextField(
         blank=True,
@@ -136,6 +160,10 @@ class Trabajador(models.Model):
         on_delete=models.PROTECT,
         related_name='trabajadores'
     )
+    tiene_licencia_conducir = models.BooleanField(
+        default=False,
+        verbose_name='Cuenta con licencia de conducir vigente',
+    )
     horario_laboral = models.ForeignKey(
         'HorarioLaboral',
         on_delete=models.SET_NULL,
@@ -165,7 +193,11 @@ class Trabajador(models.Model):
         null=True,
         help_text='Ejemplo: 8 horas diarias de lunes a sábado.'
     )
-    salario_diario = models.DecimalField(max_digits=10, decimal_places=2)
+    salario_real_diario = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        verbose_name='Salario real diario',
+    )
 
     estado_laboral = models.CharField(
         max_length=30,
@@ -180,7 +212,7 @@ class Trabajador(models.Model):
         related_name='trabajador_profile',
         verbose_name='Usuario del sistema'
     )
-    
+
 
     # INFONAVIT
     tiene_credito_infonavit = models.BooleanField(default=False)
@@ -232,8 +264,30 @@ class Trabajador(models.Model):
     def tiene_infonavit_texto(self):
         return 'sí' if self.tiene_credito_infonavit else 'no'
 
+    @property
+    def es_chofer_operativo(self):
+        area_sistema = (
+            self.area.area_sistema
+            if self.area_id and self.area
+            else None
+        )
+
+        jerarquia_sistema = (
+            self.puesto.jerarquia_sistema
+            if self.puesto_id and self.puesto
+            else None
+        )
+
+        return (
+            area_sistema == 'CHOFERES'
+            and jerarquia_sistema == 'OPERATIVO_AREA'
+        )
+
     def clean(self):
         errores = {}
+
+        if self.salario_real_diario is not None and self.salario_real_diario <= 0:
+            errores['salario_real_diario'] = 'El salario real diario debe ser mayor que cero.'
 
         if self.curp:
             self.curp = self.curp.upper().strip()
@@ -258,6 +312,18 @@ class Trabajador(models.Model):
             errores['numero_credito_infonavit'] = (
                 'Debe capturar el número de crédito INFONAVIT.'
             )
+        elif not self.tiene_credito_infonavit:
+            self.numero_credito_infonavit = None
+            self.descuento_infonavit = None
+
+        if self.descuento_infonavit is not None and self.descuento_infonavit <= 0:
+            errores['descuento_infonavit'] = 'El descuento INFONAVIT debe ser mayor que cero.'
+
+        if self.es_chofer_operativo and not self.tiene_licencia_conducir:
+            errores['tiene_licencia_conducir'] = (
+                'Para personal con funciones de chofer es obligatorio '
+                'manifestar que cuenta con licencia de conducir vigente.'
+            )
 
         if errores:
             raise ValidationError(errores)
@@ -272,6 +338,9 @@ class PlantillaDocumento(models.Model):
         CONTRATO_PRUEBA_30_DIAS = 'CONTRATO_PRUEBA_30_DIAS', 'Contrato prueba 30 días'
         CONTRATO_1_ANIO = 'CONTRATO_1_ANIO', 'Contrato 1 año'
         RESGUARDO = 'RESGUARDO', 'Resguardo'
+        RESGUARDO_COLECTIVO = 'RESGUARDO_COLECTIVO', 'Resguardo colectivo'
+        RESGUARDO_COLECTIVO_COMPARTIDO = ('RESGUARDO_COLECTIVO_COMPARTIDO', 'Resguardo colectivo de uso compartido')
+        RESGUARDO_COLECTIVO_INDIVIDUAL = ('RESGUARDO_COLECTIVO_INDIVIDUAL', 'Resguardo colectivo de asignación individual')
         FINIQUITO = 'FINIQUITO', 'Finiquito'
         CARTA_VACACIONES = 'CARTA_VACACIONES', 'Carta de vacaciones'
         CONSTANCIA_LABORAL = 'CONSTANCIA_LABORAL', 'Constancia laboral'
@@ -282,6 +351,12 @@ class PlantillaDocumento(models.Model):
         OTRO = 'OTRO', 'Otro'
 
     nombre = models.CharField(max_length=160)
+    empresa = models.ForeignKey(
+        Empresa,
+        on_delete=models.PROTECT,
+        related_name='plantillas_rrhh',
+        verbose_name='Empresa',
+    )
     tipo_documento = models.CharField(
         max_length=40,
         choices=TipoDocumento.choices
@@ -307,7 +382,7 @@ class PlantillaDocumento(models.Model):
         ordering = ['tipo_documento', 'nombre']
 
     def __str__(self):
-        return f'{self.nombre} - {self.get_tipo_documento_display()}'
+        return f'{self.empresa.nombre_comercial} - {self.nombre} - {self.get_tipo_documento_display()}'
 
     def clean(self):
         errores = {}
@@ -317,12 +392,23 @@ class PlantillaDocumento(models.Model):
             if not nombre_archivo.endswith('.docx'):
                 errores['archivo'] = 'Solo se permiten plantillas en formato .docx.'
 
+        if self.es_predeterminada and self.empresa_id and self.tipo_documento:
+            duplicada = PlantillaDocumento.objects.filter(
+                empresa_id=self.empresa_id,
+                tipo_documento=self.tipo_documento,
+                es_predeterminada=True,
+            ).exclude(pk=self.pk).exists()
+            if duplicada:
+                errores['es_predeterminada'] = (
+                    'Ya existe una plantilla predeterminada para esta empresa y tipo de documento.'
+                )
+
         if errores:
             raise ValidationError(errores)
 
     def save(self, *args, **kwargs):
         self.full_clean()
-        super().save(*args, **kwargs)   
+        super().save(*args, **kwargs)
 
 class ContratoTrabajador(models.Model):
 
@@ -336,7 +422,7 @@ class ContratoTrabajador(models.Model):
         FIRMADO = 'FIRMADO', 'Firmado'
         ARCHIVADO = 'ARCHIVADO', 'Archivado'
         CANCELADO = 'CANCELADO', 'Cancelado'
-    
+
     class TipoFirma(models.TextChoices):
         AUTOGRAFA_ESCANEADA = 'AUTOGRAFA_ESCANEADA', 'Autógrafa escaneada'
         DIGITAL = 'DIGITAL', 'Digital / e.firma'
@@ -376,14 +462,25 @@ class ContratoTrabajador(models.Model):
         verbose_name='Fecha de término del contrato'
     )
 
-    archivo_generado = models.FileField(
-        upload_to='recursos_humanos/contratos/generados/',
+    configuracion_salarial = models.ForeignKey(
+        'direccion.ConfiguracionSalarioContractual',
+        on_delete=models.PROTECT,
         blank=True,
-        null=True
+        null=True,
+        related_name='contratos',
+        verbose_name='Configuración salarial aplicada',
+    )
+    salario_contractual_diario = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        blank=True,
+        null=True,
+        verbose_name='Salario diario aplicado al contrato',
+        help_text='Copia histórica del monto utilizado al generar el contrato.',
     )
 
-    archivo_firmado = models.FileField(
-        upload_to='recursos_humanos/contratos/firmados/',
+    archivo_generado = models.FileField(
+        upload_to='recursos_humanos/contratos/generados/',
         blank=True,
         null=True
     )
@@ -399,8 +496,6 @@ class ContratoTrabajador(models.Model):
         blank=True,
         null=True
     )
-
-    fecha_firma = models.DateField(blank=True, null=True)
 
     # Campos preparados para firma digital / e.firma futura
     folio_firma_digital = models.CharField(max_length=120, blank=True, null=True)
@@ -713,6 +808,24 @@ class Memorandum(models.Model):
         verbose_name='Dirigido a'
     )
 
+    folio = models.CharField(
+        max_length=30,
+        unique=True,
+        blank=True,
+        null=True,
+        editable=False,
+        verbose_name='Folio',
+    )
+
+    dia_no_laborable = models.OneToOneField(
+        'DiaNoLaborable',
+        on_delete=models.PROTECT,
+        related_name='memorandum',
+        blank=True,
+        null=True,
+        verbose_name='Día no laborable relacionado',
+    )
+
     fecha_emision = models.DateField(
         default=timezone.now,
         verbose_name='Fecha de emisión'
@@ -732,7 +845,7 @@ class Memorandum(models.Model):
         null=True,
         verbose_name='Fecha relacionada'
     )
-    
+
     fecha_fin_periodo = models.DateField(
         blank=True,
         null=True,
@@ -879,6 +992,9 @@ class Memorandum(models.Model):
         if not empresa_base and self.trabajador_id and self.trabajador and self.trabajador.empresa:
             empresa_base = self.trabajador.empresa
 
+        if empresa_base and not self.empresa_id:
+            self.empresa = empresa_base
+
         if empresa_base:
             self.empresa_nombre = (
                 getattr(empresa_base, 'razon_social', None)
@@ -900,10 +1016,24 @@ class Memorandum(models.Model):
             self.empresa_correo = getattr(empresa_base, 'correo', None) or self.empresa_correo or ''
             self.empresa_telefono = getattr(empresa_base, 'telefono', None) or self.empresa_telefono or ''
             self.empresa_web = getattr(empresa_base, 'sitio_web', None) or self.empresa_web or ''
+            self.representante_nombre = (
+                getattr(empresa_base, 'representante_legal', None)
+                or self.representante_nombre
+            )
 
         self.full_clean()
         super().save(*args, **kwargs)
-    
+
+        if not self.folio:
+            anio = self.fecha_emision.year if self.fecha_emision else timezone.localdate().year
+            self.folio = f'MEM-{anio}-{self.pk:04d}'
+            type(self).objects.filter(pk=self.pk).update(folio=self.folio)
+
+        if self.dia_no_laborable_id:
+            DiaNoLaborable.objects.filter(pk=self.dia_no_laborable_id).update(
+                referencia=self.folio
+            )
+
 class CartaRecomendacion(models.Model):
 
     class TipoPersona(models.TextChoices):
@@ -1124,6 +1254,10 @@ class IntencionRenuncia(models.Model):
     class EstadoIntencion(models.TextChoices):
         PENDIENTE = 'PENDIENTE', 'Pendiente'
         CONTACTADO = 'CONTACTADO', 'Contactado'
+        AUTORIZADO_RECEPCION_RH = (
+            'AUTORIZADO_RECEPCION_RH',
+            'Autorizado para recepción por RH',
+        )
         DESCARTADO = 'DESCARTADO', 'Descartado'
         CONVERTIDO_RENUNCIA = 'CONVERTIDO_RENUNCIA', 'Convertido en renuncia'
 
@@ -1192,6 +1326,33 @@ class IntencionRenuncia(models.Model):
     @property
     def esta_pendiente(self):
         return self.estado == self.EstadoIntencion.PENDIENTE
+
+    def clean(self):
+        super().clean()
+        if self.trabajador_id and self.estado in {
+            self.EstadoIntencion.PENDIENTE,
+            self.EstadoIntencion.CONTACTADO,
+            self.EstadoIntencion.AUTORIZADO_RECEPCION_RH,
+        }:
+            duplicada = IntencionRenuncia.objects.filter(
+                trabajador_id=self.trabajador_id,
+                activo=True,
+                estado__in=[
+                    self.EstadoIntencion.PENDIENTE,
+                    self.EstadoIntencion.CONTACTADO,
+                    self.EstadoIntencion.AUTORIZADO_RECEPCION_RH,
+                ],
+            )
+            if self.pk:
+                duplicada = duplicada.exclude(pk=self.pk)
+            if duplicada.exists():
+                raise ValidationError(
+                    {'trabajador': 'El trabajador ya tiene una intención de renuncia abierta.'}
+                )
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
 
 class RenunciaVoluntaria(models.Model):
 
@@ -1477,6 +1638,331 @@ class DocumentoTrabajador(models.Model):
     def __str__(self):
         return f'{self.nombre} - {self.trabajador.nombre_completo}'
 
+
+class CreditoInfonavit(models.Model):
+    class Estado(models.TextChoices):
+        DECLARADO = 'DECLARADO', 'Declarado por el trabajador'
+        VERIFICADO = 'VERIFICADO', 'Verificado en portal'
+        ACTIVO = 'ACTIVO', 'Con retención activa'
+        SUSPENDIDO = 'SUSPENDIDO', 'Suspendido'
+        FINALIZADO = 'FINALIZADO', 'Finalizado'
+
+    trabajador = models.ForeignKey(
+        Trabajador,
+        on_delete=models.PROTECT,
+        related_name='creditos_infonavit',
+    )
+    numero_credito = models.CharField(
+        max_length=80,
+        blank=True,
+        null=True,
+        unique=True,
+        verbose_name='Número de crédito',
+    )
+    estado = models.CharField(
+        max_length=20,
+        choices=Estado.choices,
+        default=Estado.DECLARADO,
+    )
+    fecha_declaracion = models.DateField(default=timezone.localdate)
+    verificado_portal = models.BooleanField(default=False)
+    fecha_verificacion = models.DateField(blank=True, null=True)
+    verificado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='creditos_infonavit_verificados',
+        blank=True,
+        null=True,
+    )
+    observaciones = models.TextField(blank=True, null=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Crédito Infonavit'
+        verbose_name_plural = 'Créditos Infonavit'
+        ordering = ['-actualizado_en']
+        indexes = [
+            models.Index(fields=['trabajador', 'estado']),
+            models.Index(fields=['verificado_portal']),
+        ]
+
+    def __str__(self):
+        numero = self.numero_credito or 'pendiente de capturar'
+        return f'{self.trabajador.nombre_completo} - {numero}'
+
+    def clean(self):
+        errores = {}
+        self.numero_credito = (self.numero_credito or '').strip() or None
+
+        if self.verificado_portal:
+            if not self.numero_credito:
+                errores['numero_credito'] = 'Capture el número antes de verificar el crédito.'
+            if not self.fecha_verificacion:
+                errores['fecha_verificacion'] = 'Indique cuándo se verificó en el portal.'
+            if not self.verificado_por:
+                errores['verificado_por'] = 'Indique quién realizó la verificación.'
+        elif self.fecha_verificacion or self.verificado_por:
+            errores['verificado_portal'] = (
+                'Marque el crédito como verificado para registrar fecha y responsable.'
+            )
+
+        estados_abiertos = [self.Estado.DECLARADO, self.Estado.VERIFICADO, self.Estado.ACTIVO]
+        if self.estado in estados_abiertos and self.trabajador_id:
+            duplicado = CreditoInfonavit.objects.filter(
+                trabajador_id=self.trabajador_id,
+                estado__in=estados_abiertos,
+            )
+            if self.pk:
+                duplicado = duplicado.exclude(pk=self.pk)
+            if duplicado.exists():
+                errores['trabajador'] = 'El trabajador ya tiene un expediente Infonavit abierto.'
+
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+class AvisoInfonavit(models.Model):
+    class Tipo(models.TextChoices):
+        RETENCION = 'RETENCION', 'Aviso de retención'
+        SUSPENSION = 'SUSPENSION', 'Aviso de suspensión'
+        MODIFICACION = 'MODIFICACION', 'Aviso de modificación'
+
+    class Periodicidad(models.TextChoices):
+        QUINCENAL = 'QUINCENAL', 'Quincenal'
+        MENSUAL = 'MENSUAL', 'Mensual'
+        BIMESTRAL = 'BIMESTRAL', 'Bimestral'
+        OTRA = 'OTRA', 'Otra'
+
+    class Estado(models.TextChoices):
+        PENDIENTE = 'PENDIENTE', 'Pendiente de aplicar'
+        VIGENTE = 'VIGENTE', 'Vigente'
+        SUSTITUIDO = 'SUSTITUIDO', 'Sustituido por otro aviso'
+        CANCELADO = 'CANCELADO', 'Cancelado'
+
+    credito = models.ForeignKey(
+        CreditoInfonavit,
+        on_delete=models.PROTECT,
+        related_name='avisos',
+    )
+    tipo = models.CharField(max_length=20, choices=Tipo.choices)
+    fecha_aviso = models.DateField()
+    fecha_inicio_aplicacion = models.DateField()
+    archivo = models.FileField(upload_to='recursos_humanos/infonavit/avisos/')
+    cuota_aviso = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        blank=True,
+        null=True,
+        help_text='Cuota total indicada en el documento fuente.',
+    )
+    periodicidad = models.CharField(
+        max_length=20,
+        choices=Periodicidad.choices,
+        blank=True,
+        null=True,
+    )
+    numero_descuentos = models.PositiveSmallIntegerField(blank=True, null=True)
+    descuento_quincenal = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        blank=True,
+        null=True,
+        help_text='Importe informativo confirmado por RRHH para cada quincena.',
+    )
+    estado = models.CharField(
+        max_length=20,
+        choices=Estado.choices,
+        default=Estado.PENDIENTE,
+    )
+    observaciones = models.TextField(blank=True, null=True)
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='avisos_infonavit_registrados',
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Aviso Infonavit'
+        verbose_name_plural = 'Avisos Infonavit'
+        ordering = ['-fecha_aviso', '-creado_en']
+        indexes = [
+            models.Index(fields=['credito', 'estado']),
+            models.Index(fields=['tipo', 'fecha_inicio_aplicacion']),
+        ]
+
+    def __str__(self):
+        return f'{self.get_tipo_display()} - {self.credito.trabajador.nombre_completo}'
+
+    def clean(self):
+        errores = {}
+        campos_descuento = {
+            'cuota_aviso': self.cuota_aviso,
+            'periodicidad': self.periodicidad,
+            'numero_descuentos': self.numero_descuentos,
+            'descuento_quincenal': self.descuento_quincenal,
+        }
+
+        if self.tipo in [self.Tipo.RETENCION, self.Tipo.MODIFICACION]:
+            for campo, valor in campos_descuento.items():
+                if valor in [None, '']:
+                    errores[campo] = 'Este dato es obligatorio para una retención o modificación.'
+        elif self.tipo == self.Tipo.SUSPENSION and any(
+            valor not in [None, ''] for valor in campos_descuento.values()
+        ):
+            errores['tipo'] = 'Un aviso de suspensión no debe registrar importes de descuento.'
+
+        for campo in ['cuota_aviso', 'descuento_quincenal']:
+            valor = getattr(self, campo)
+            if valor is not None and valor <= 0:
+                errores[campo] = 'El importe debe ser mayor que cero.'
+
+        if self.numero_descuentos is not None and self.numero_descuentos <= 0:
+            errores['numero_descuentos'] = 'Debe indicar al menos un descuento.'
+
+        if self.fecha_aviso and self.fecha_inicio_aplicacion:
+            if self.fecha_inicio_aplicacion < self.fecha_aviso:
+                errores['fecha_inicio_aplicacion'] = (
+                    'La aplicación no puede comenzar antes de la fecha del aviso.'
+                )
+
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+class DescuentoProgramadoInfonavit(models.Model):
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente"
+        CONFIRMADO = "CONFIRMADO", "Confirmado en nómina"
+        OMITIDO = "OMITIDO", "Omitido"
+        CANCELADO = "CANCELADO", "Cancelado"
+
+    aviso = models.ForeignKey(
+        AvisoInfonavit,
+        on_delete=models.PROTECT,
+        related_name="descuentos_programados",
+    )
+
+    numero_parcialidad = models.PositiveSmallIntegerField(
+        verbose_name="Número de parcialidad",
+    )
+
+    fecha_programada = models.DateField(
+        verbose_name="Fecha programada",
+    )
+
+    importe = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        verbose_name="Importe esperado",
+    )
+
+    estado = models.CharField(
+        max_length=20,
+        choices=Estado.choices,
+        default=Estado.PENDIENTE,
+    )
+
+    gestionado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="descuentos_infonavit_gestionados",
+        blank=True,
+        null=True,
+    )
+
+    gestionado_en = models.DateTimeField(
+        blank=True,
+        null=True,
+    )
+
+    observaciones = models.TextField(
+        blank=True,
+        null=True,
+    )
+
+    creado_en = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    actualizado_en = models.DateTimeField(
+        auto_now=True,
+    )
+
+    class Meta:
+        verbose_name = "Descuento programado Infonavit"
+        verbose_name_plural = "Descuentos programados Infonavit"
+        ordering = [
+            "fecha_programada",
+            "numero_parcialidad",
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    "aviso",
+                    "numero_parcialidad",
+                ],
+                name="rrhh_infonavit_aviso_parcialidad_unica",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(importe__gt=0),
+                name="rrhh_infonavit_importe_positivo",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=[
+                    "estado",
+                    "fecha_programada",
+                ],
+                name="rrhh_inf_desc_estado_fecha",
+            ),
+            models.Index(
+                fields=[
+                    "aviso",
+                    "estado",
+                ],
+                name="rrhh_inf_desc_aviso_estado",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.aviso.credito.trabajador.nombre_completo} - "
+            f"Parcialidad {self.numero_parcialidad} - "
+            f"{self.fecha_programada:%d/%m/%Y}"
+        )
+
+    def clean(self):
+        errores = {}
+        gestionado = self.estado != self.Estado.PENDIENTE
+
+        if gestionado and not self.gestionado_por_id:
+            errores['gestionado_por'] = 'Un descuento resuelto debe indicar quién lo gestionó.'
+        if gestionado and not self.gestionado_en:
+            errores['gestionado_en'] = 'Un descuento resuelto debe indicar cuándo se gestionó.'
+        if not gestionado and (self.gestionado_por_id or self.gestionado_en):
+            errores['estado'] = 'Un descuento pendiente no puede tener datos de gestión.'
+        if self.estado == self.Estado.OMITIDO and not (self.observaciones or '').strip():
+            errores['observaciones'] = 'Debe indicar el motivo de la omisión.'
+
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
 class ResguardoTrabajador(models.Model):
 
     class EstadoResguardo(models.TextChoices):
@@ -1487,6 +1973,7 @@ class ResguardoTrabajador(models.Model):
         DANADO = 'DANADO', 'Dañado'
         EXTRAVIADO = 'EXTRAVIADO', 'Extraviado'
         CANCELADO = 'CANCELADO', 'Cancelado'
+        CERRADO = "CERRADO", "Cerrado"
 
     trabajador = models.ForeignKey(
         Trabajador,
@@ -1564,6 +2051,19 @@ class ResguardoTrabajador(models.Model):
 
 
 class DetalleResguardoTrabajador(models.Model):
+    class TipoControl(models.TextChoices):
+        POR_CLASIFICAR = (
+            "POR_CLASIFICAR",
+            "Por clasificar",
+        )
+        RETORNABLE = (
+            "RETORNABLE",
+            "Requiere devolución física",
+        )
+        DESGASTE_USO = (
+            "DESGASTE_USO",
+            "Se consume o desgasta por uso",
+        )
 
     class TipoArticulo(models.TextChoices):
         CELULAR = 'CELULAR', 'Celular'
@@ -1575,6 +2075,13 @@ class DetalleResguardoTrabajador(models.Model):
         EQUIPO_TRABAJO = 'EQUIPO_TRABAJO', 'Equipo de trabajo'
         VEHICULO = 'VEHICULO', 'Vehículo'
         OTRO = 'OTRO', 'Otro'
+
+    tipo_control = models.CharField(
+        max_length=30,
+        choices=TipoControl.choices,
+        default=TipoControl.POR_CLASIFICAR,
+        verbose_name="Tipo de control",
+    )
 
     resguardo = models.ForeignKey(
         ResguardoTrabajador,
@@ -1614,6 +2121,925 @@ class DetalleResguardoTrabajador(models.Model):
 
     def __str__(self):
         return f'{self.cantidad} - {self.nombre_articulo}'
+
+
+class CierreResguardoTrabajador(models.Model):
+
+    resguardo = models.ForeignKey(
+        ResguardoTrabajador,
+        on_delete=models.PROTECT,
+        related_name="cierres",
+    )
+
+    fecha_cierre = models.DateField(
+        default=timezone.now,
+        verbose_name="Fecha de cierre",
+    )
+
+    recibido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="resguardos_recibidos",
+        verbose_name="Recibido / confirmado por",
+    )
+
+    observaciones = models.TextField(
+        blank=True,
+        null=True,
+        verbose_name="Observaciones generales",
+    )
+
+    evidencia = models.FileField(
+        upload_to="recursos_humanos/resguardos/cierres/",
+        blank=True,
+        null=True,
+        verbose_name="Evidencia general del cierre",
+    )
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Cierre de resguardo"
+        verbose_name_plural = "Cierres de resguardos"
+        ordering = ["-fecha_cierre", "-id"]
+
+    def __str__(self):
+        return f"Cierre resguardo #{self.resguardo_id}"
+
+
+class DetalleCierreResguardoTrabajador(models.Model):
+
+    class Resultado(models.TextChoices):
+        DEVUELTO = "DEVUELTO", "Devuelto"
+        FIN_VIDA_USO = "FIN_VIDA_USO", "Fin de vida por uso"
+        DANADO = "DANADO", "Dañado"
+        EXTRAVIADO = "EXTRAVIADO", "Extraviado"
+        CANCELADO = "CANCELADO", "Cancelado"
+
+    class Causa(models.TextChoices):
+        DEVOLUCION_NORMAL = (
+            "DEVOLUCION_NORMAL",
+            "Devolución normal",
+        )
+        DESGASTE_NORMAL = (
+            "DESGASTE_NORMAL",
+            "Desgaste normal por uso",
+        )
+        ACCIDENTE_OPERATIVO = (
+            "ACCIDENTE_OPERATIVO",
+            "Accidente operativo",
+        )
+        DESCUIDO = (
+            "DESCUIDO",
+            "Descuido",
+        )
+        USO_INADECUADO = (
+            "USO_INADECUADO",
+            "Uso inadecuado",
+        )
+        DANIO_INTENCIONAL = (
+            "DANIO_INTENCIONAL",
+            "Daño intencional",
+        )
+        EXTRAVIO = (
+            "EXTRAVIO",
+            "Pérdida o extravío",
+        )
+        POR_DETERMINAR = (
+            "POR_DETERMINAR",
+            "Por determinar",
+        )
+        OTRA = "OTRA", "Otra"
+
+
+    class Responsabilidad(models.TextChoices):
+        NO_APLICA = (
+            "NO_APLICA",
+            "No aplica",
+        )
+        POR_DETERMINAR = (
+            "POR_DETERMINAR",
+            "Por determinar",
+        )
+        SIN_RESPONSABILIDAD_ATRIBUIDA = (
+            "SIN_RESPONSABILIDAD_ATRIBUIDA",
+            "Sin responsabilidad atribuida",
+        )
+        TRABAJADOR = (
+            "TRABAJADOR",
+            "Responsabilidad del trabajador",
+        )
+        TERCERO = (
+            "TERCERO",
+            "Responsabilidad de tercero",
+        )
+        COMPARTIDA = (
+            "COMPARTIDA",
+            "Responsabilidad compartida",
+        )
+
+    cierre = models.ForeignKey(
+        CierreResguardoTrabajador,
+        on_delete=models.CASCADE,
+        related_name="detalles",
+    )
+
+    detalle_resguardo = models.ForeignKey(
+        DetalleResguardoTrabajador,
+        on_delete=models.PROTECT,
+        related_name="detalles_cierre",
+    )
+
+    cantidad = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=1,
+        verbose_name="Cantidad",
+    )
+
+    resultado = models.CharField(
+        max_length=20,
+        choices=Resultado.choices,
+    )
+
+    observaciones = models.TextField(
+        blank=True,
+        null=True,
+    )
+
+    evidencia = models.FileField(
+        upload_to="recursos_humanos/resguardos/cierres/detalles/",
+        blank=True,
+        null=True,
+    )
+    causa = models.CharField(
+        max_length=40,
+        choices=Causa.choices,
+        default=Causa.POR_DETERMINAR,
+        verbose_name="Causa",
+    )
+
+    recibido_fisicamente = models.BooleanField(
+        default=False,
+        verbose_name="Recibido físicamente",
+    )
+
+    responsabilidad = models.CharField(
+        max_length=40,
+        choices=Responsabilidad.choices,
+        default=Responsabilidad.POR_DETERMINAR,
+        verbose_name="Responsabilidad",
+    )
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Detalle de cierre de resguardo"
+        verbose_name_plural = "Detalles de cierre de resguardo"
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(cantidad__gt=0),
+                name="rrhh_cierre_resguardo_cantidad_positiva",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.cantidad} - "
+            f"{self.detalle_resguardo.nombre_articulo} - "
+            f"{self.get_resultado_display()}"
+        )
+
+
+class ResguardoColectivo(models.Model):
+    """Resguardo emitido para un área o grupo de personas."""
+
+    class TipoGrupo(models.TextChoices):
+        AREA = "AREA", "Área"
+        GRUPO_PERSONALIZADO = "GRUPO_PERSONALIZADO", "Grupo personalizado"
+        PERSONAL_EXTERNO = "PERSONAL_EXTERNO", "Personal externo"
+
+    class EstadoResguardo(models.TextChoices):
+        BORRADOR = "BORRADOR", "Borrador"
+        GENERADO = "GENERADO", "Generado"
+        ACTIVO = "ACTIVO", "Activo"
+        CANCELADO = "CANCELADO", "Cancelado"
+        CERRADO = "CERRADO", "Cerrado"
+
+    class ModalidadUso(models.TextChoices):
+        USO_COMPARTIDO = "USO_COMPARTIDO", "Uso compartido"
+        ASIGNACION_INDIVIDUAL = "ASIGNACION_INDIVIDUAL", "Asignación individual"
+
+    empresa = models.ForeignKey(
+        Empresa,
+        on_delete=models.PROTECT,
+        related_name="resguardos_colectivos",
+        verbose_name="Empresa propietaria",
+    )
+    tipo_grupo = models.CharField(
+        max_length=30,
+        choices=TipoGrupo.choices,
+    )
+    area = models.ForeignKey(
+        Area,
+        on_delete=models.PROTECT,
+        related_name="resguardos_colectivos",
+        blank=True,
+        null=True,
+    )
+    nombre_grupo = models.CharField(
+        max_length=180,
+        blank=True,
+        verbose_name="Nombre del grupo",
+    )
+    plantilla = models.ForeignKey(
+        PlantillaDocumento,
+        on_delete=models.PROTECT,
+        related_name="resguardos_colectivos_generados",
+        blank=True,
+        null=True,
+    )
+    responsable_entrega = models.CharField(
+        max_length=180,
+        blank=True,
+    )
+    fecha_entrega = models.DateField()
+    modalidad_uso = models.CharField(
+        max_length=30,
+        choices=ModalidadUso.choices,
+        default=ModalidadUso.USO_COMPARTIDO,
+        verbose_name="Modalidad del resguardo",
+    )
+    estado = models.CharField(
+        max_length=30,
+        choices=EstadoResguardo.choices,
+        default=EstadoResguardo.BORRADOR,
+    )
+    documento_generado = models.FileField(
+        upload_to="recursos_humanos/resguardos_colectivos/generados/",
+        blank=True,
+        null=True,
+    )
+    documento_firmado = models.FileField(
+        upload_to="recursos_humanos/resguardos_colectivos/firmados/",
+        blank=True,
+        null=True,
+    )
+    fecha_firma = models.DateField(blank=True, null=True)
+    evidencia_fotografica_1 = models.ImageField(
+        upload_to="recursos_humanos/resguardos_colectivos/evidencias/",
+        blank=True,
+        null=True,
+    )
+    evidencia_fotografica_2 = models.ImageField(
+        upload_to="recursos_humanos/resguardos_colectivos/evidencias/",
+        blank=True,
+        null=True,
+    )
+    evidencia_fotografica_3 = models.ImageField(
+        upload_to="recursos_humanos/resguardos_colectivos/evidencias/",
+        blank=True,
+        null=True,
+    )
+    observaciones = models.TextField(blank=True)
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Resguardo colectivo"
+        verbose_name_plural = "Resguardos colectivos"
+        ordering = ["-fecha_entrega", "-id"]
+        indexes = [
+            models.Index(
+                fields=["estado", "fecha_entrega"],
+                name="rrhh_res_col_estado_fecha",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.tipo_grupo == self.TipoGrupo.AREA and not self.area_id:
+            raise ValidationError({"area": "Selecciona el área responsable."})
+        if self.tipo_grupo != self.TipoGrupo.AREA and not self.nombre_grupo.strip():
+            raise ValidationError(
+                {"nombre_grupo": "Indica el nombre del grupo responsable."}
+            )
+
+    @property
+    def nombre_colectivo(self):
+        if self.tipo_grupo == self.TipoGrupo.AREA and self.area_id:
+            return self.area.nombre
+        return self.nombre_grupo
+
+    def __str__(self):
+        return f"Resguardo colectivo #{self.pk} - {self.nombre_colectivo}"
+
+
+class ParticipanteResguardoColectivo(models.Model):
+    """Persona incluida en el documento; conserva una instantánea de su nombre."""
+    class EstadoParticipante(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente de activación"
+        ACTIVO = "ACTIVO", "Activo en el resguardo"
+        SALIO = "SALIO", "Salió del grupo"
+        CANCELADO = "CANCELADO", "Cancelado"
+
+    estado = models.CharField(
+        max_length=20,
+        choices=EstadoParticipante.choices,
+        default=EstadoParticipante.PENDIENTE,
+        verbose_name="Estado en el resguardo",
+    )
+
+    resguardo = models.ForeignKey(
+        ResguardoColectivo,
+        on_delete=models.CASCADE,
+        related_name="participantes",
+    )
+    trabajador = models.ForeignKey(
+        Trabajador,
+        on_delete=models.PROTECT,
+        related_name="participaciones_resguardos_colectivos",
+        blank=True,
+        null=True,
+    )
+    nombre_externo = models.CharField(max_length=220, blank=True)
+    empresa_externa = models.CharField(max_length=180, blank=True)
+    nombre_snapshot = models.CharField(
+        max_length=220,
+        editable=False,
+        verbose_name="Nombre al momento de la entrega",
+    )
+    area_snapshot = models.CharField(
+        max_length=180,
+        blank=True,
+        editable=False,
+        verbose_name="Área al momento de la entrega",
+    )
+    orden = models.PositiveIntegerField(default=1)
+    observaciones = models.TextField(blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Participante de resguardo colectivo"
+        verbose_name_plural = "Participantes de resguardos colectivos"
+        ordering = ["orden", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(trabajador__isnull=False, nombre_externo="")
+                    | (
+                        models.Q(trabajador__isnull=True)
+                        & ~models.Q(nombre_externo="")
+                    )
+                ),
+                name="rrhh_res_col_participante_origen",
+            ),
+            models.UniqueConstraint(
+                fields=["resguardo", "trabajador"],
+                name="rrhh_res_col_trabajador_unico",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if bool(self.trabajador_id) == bool(self.nombre_externo.strip()):
+            raise ValidationError(
+                "Selecciona un trabajador o captura una persona externa, no ambos."
+            )
+        if self.trabajador_id and self.resguardo_id:
+            if (
+                self.resguardo.tipo_grupo == ResguardoColectivo.TipoGrupo.AREA
+                and self.trabajador.area_id != self.resguardo.area_id
+            ):
+                raise ValidationError(
+                    {"trabajador": "El trabajador no pertenece al área del resguardo."}
+                )
+        if (
+            self.resguardo_id
+            and self.resguardo.tipo_grupo == ResguardoColectivo.TipoGrupo.AREA
+            and not self.trabajador_id
+        ):
+            raise ValidationError(
+                {"trabajador": "Los resguardos por área requieren trabajadores registrados."}
+            )
+
+    def preparar_snapshot(self):
+        if self.pk and self.nombre_snapshot:
+            return
+        if self.trabajador_id:
+            self.nombre_snapshot = self.trabajador.nombre_completo
+            self.area_snapshot = self.trabajador.area.nombre if self.trabajador.area_id else ""
+        else:
+            self.nombre_snapshot = self.nombre_externo.strip()
+
+    def save(self, *args, **kwargs):
+        self.preparar_snapshot()
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.nombre_snapshot
+
+
+class DetalleResguardoColectivo(models.Model):
+    class ModalidadUso(models.TextChoices):
+        USO_COMPARTIDO = "USO_COMPARTIDO", "Uso compartido"
+        ASIGNACION_INDIVIDUAL = (
+            "ASIGNACION_INDIVIDUAL",
+            "Asignación individual",
+        )
+
+    resguardo = models.ForeignKey(
+        ResguardoColectivo,
+        on_delete=models.CASCADE,
+        related_name="detalles",
+    )
+    tipo_articulo = models.CharField(
+        max_length=120,
+        verbose_name="Tipo de artículo",
+    )
+    tipo_control = models.CharField(
+        max_length=30,
+        choices=DetalleResguardoTrabajador.TipoControl.choices,
+        default=DetalleResguardoTrabajador.TipoControl.POR_CLASIFICAR,
+    )
+    modalidad_uso = models.CharField(
+        max_length=30,
+        choices=ModalidadUso.choices,
+    )
+    nombre_articulo = models.CharField(max_length=180)
+    cantidad = models.DecimalField(max_digits=10, decimal_places=2, default=1)
+    talla = models.CharField(max_length=80, blank=True)
+    color = models.CharField(max_length=80, blank=True)
+    marca = models.CharField(max_length=120, blank=True)
+    modelo = models.CharField(max_length=120, blank=True)
+    numero_serie = models.CharField(max_length=120, blank=True)
+    descripcion = models.TextField(blank=True)
+    evidencia_entrega = models.ImageField(
+        upload_to="recursos_humanos/resguardos_colectivos/articulos/",
+        blank=True,
+        null=True,
+        verbose_name="Fotografía del artículo compartido",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Detalle de resguardo colectivo"
+        verbose_name_plural = "Detalles de resguardos colectivos"
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(cantidad__gt=0),
+                name="rrhh_res_col_cantidad_positiva",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.resguardo_id:
+            if self.modalidad_uso != self.resguardo.modalidad_uso:
+                raise ValidationError(
+                    {"modalidad_uso": "La modalidad debe coincidir con la del resguardo."}
+                )
+            duplicado = self.resguardo.detalles.exclude(pk=self.pk).exists()
+            if duplicado:
+                raise ValidationError(
+                    "Cada resguardo colectivo solo puede contener un tipo de artículo."
+                )
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.cantidad} - {self.nombre_articulo}"
+
+
+class AsignacionDetalleResguardoColectivo(models.Model):
+    """Relaciona una unidad o cantidad identificable con un participante."""
+    class EstadoAsignacion(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente de entrega"
+        ACTIVA = "ACTIVA", "Activa"
+        PARCIAL = "PARCIAL", "Parcialmente resuelta"
+        CERRADA = "CERRADA", "Cerrada"
+        CANCELADA = "CANCELADA", "Cancelada"
+
+    estado = models.CharField(
+        max_length=20,
+        choices=EstadoAsignacion.choices,
+        default=EstadoAsignacion.PENDIENTE,
+        verbose_name="Estado de la asignación",
+    )
+
+    detalle = models.ForeignKey(
+        DetalleResguardoColectivo,
+        on_delete=models.CASCADE,
+        related_name="asignaciones",
+    )
+    participante = models.ForeignKey(
+        ParticipanteResguardoColectivo,
+        on_delete=models.PROTECT,
+        related_name="asignaciones",
+    )
+    asignacion_origen = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="reposiciones",
+        blank=True,
+        null=True,
+        verbose_name="Asignación que origina esta reposición",
+    )
+    identificador = models.CharField(
+        max_length=120,
+        blank=True,
+        verbose_name="Etiqueta o identificador",
+    )
+    cantidad = models.DecimalField(max_digits=10, decimal_places=2, default=1)
+    observaciones = models.TextField(blank=True)
+    talla = models.CharField(max_length=80, blank=True)
+    color = models.CharField(max_length=80, blank=True)
+    marca = models.CharField(max_length=120, blank=True)
+    modelo = models.CharField(max_length=120, blank=True)
+    numero_serie = models.CharField(max_length=120, blank=True)
+    descripcion = models.TextField(blank=True)
+    evidencia_entrega = models.ImageField(
+        upload_to="recursos_humanos/resguardos_colectivos/asignaciones/",
+        blank=True,
+        null=True,
+        verbose_name="Fotografía del artículo asignado",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Asignación de artículo colectivo"
+        verbose_name_plural = "Asignaciones de artículos colectivos"
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(cantidad__gt=0),
+                name="rrhh_res_col_asig_cantidad_pos",
+            ),
+            models.UniqueConstraint(
+                fields=["detalle", "participante", "identificador"],
+                name="rrhh_res_col_asignacion_unica",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.detalle_id and self.participante_id:
+            if self.detalle.resguardo_id != self.participante.resguardo_id:
+                raise ValidationError(
+                    "El artículo y el participante deben pertenecer al mismo resguardo."
+                )
+            if self.asignacion_origen_id:
+                if self.asignacion_origen.detalle_id != self.detalle_id:
+                    raise ValidationError(
+                        {
+                            "asignacion_origen": (
+                                "La asignación de origen debe pertenecer "
+                                "al mismo artículo."
+                            )
+                        }
+                    )
+
+                if (
+                    self.asignacion_origen.participante_id
+                    != self.participante_id
+                ):
+                    raise ValidationError(
+                        {
+                            "asignacion_origen": (
+                                "La reposición debe conservar al participante "
+                                "de la asignación original."
+                            )
+                        }
+                    )
+            if (
+                self.detalle.modalidad_uso
+                != DetalleResguardoColectivo.ModalidadUso.ASIGNACION_INDIVIDUAL
+            ):
+                raise ValidationError(
+                    "Solo los artículos de asignación individual se reparten por persona."
+                )
+
+            try:
+                cantidad_detalle = Decimal(str(self.detalle.cantidad or "0"))
+                cantidad_propia = Decimal(str(self.cantidad or "0"))
+            except (InvalidOperation, TypeError, ValueError):
+                raise ValidationError(
+                    {"cantidad": "La cantidad indicada no es válida."}
+                )
+
+            estados_vigentes = {
+                self.EstadoAsignacion.PENDIENTE,
+                self.EstadoAsignacion.ACTIVA,
+                self.EstadoAsignacion.PARCIAL,
+            }
+            tipos_resolutivos = {
+                "DEVOLUCION",
+                "FIN_VIDA_USO",
+                "DANADO",
+                "EXTRAVIADO",
+            }
+
+            cantidad_vigente = Decimal("0")
+            asignaciones = self.detalle.asignaciones.exclude(pk=self.pk)
+
+            for asignacion in asignaciones:
+                if asignacion.estado not in estados_vigentes:
+                    continue
+
+                cantidad_resuelta = (
+                    asignacion.movimientos
+                    .filter(tipo_movimiento__in=tipos_resolutivos)
+                    .aggregate(total=models.Sum("cantidad"))
+                    .get("total")
+                    or Decimal("0")
+                )
+                pendiente = Decimal(str(asignacion.cantidad)) - cantidad_resuelta
+                cantidad_vigente += max(pendiente, Decimal("0"))
+
+            if self.estado in estados_vigentes:
+                cantidad_resuelta_propia = Decimal("0")
+                if self.pk:
+                    cantidad_resuelta_propia = (
+                        self.movimientos
+                        .filter(tipo_movimiento__in=tipos_resolutivos)
+                        .aggregate(total=models.Sum("cantidad"))
+                        .get("total")
+                        or Decimal("0")
+                    )
+                cantidad_vigente += max(
+                    cantidad_propia - cantidad_resuelta_propia,
+                    Decimal("0"),
+                )
+
+            if cantidad_vigente > cantidad_detalle:
+                raise ValidationError(
+                    {
+                        "cantidad": (
+                            "La suma de asignaciones vigentes supera la "
+                            "cantidad disponible del artículo."
+                        )
+                    }
+                )
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        etiqueta = f" ({self.identificador})" if self.identificador else ""
+        return f"{self.detalle.nombre_articulo}{etiqueta} - {self.participante}"
+
+
+class MovimientoParticipanteResguardoColectivo(models.Model):
+
+    class TipoMovimiento(models.TextChoices):
+        INCORPORACION = (
+            "INCORPORACION",
+            "Incorporación al grupo",
+        )
+        SALIDA_RENUNCIA = (
+            "SALIDA_RENUNCIA",
+            "Salida por renuncia",
+        )
+        SALIDA_BAJA = (
+            "SALIDA_BAJA",
+            "Salida por baja laboral",
+        )
+        CAMBIO_AREA = (
+            "CAMBIO_AREA",
+            "Salida por cambio de área",
+        )
+        SALIDA_GRUPO = (
+            "SALIDA_GRUPO",
+            "Salida del grupo",
+        )
+        REINCORPORACION = (
+            "REINCORPORACION",
+            "Reincorporación al grupo",
+        )
+
+    participante = models.ForeignKey(
+        ParticipanteResguardoColectivo,
+        on_delete=models.PROTECT,
+        related_name="movimientos",
+    )
+
+    tipo_movimiento = models.CharField(
+        max_length=30,
+        choices=TipoMovimiento.choices,
+    )
+
+    fecha_movimiento = models.DateField(
+        default=timezone.now,
+        verbose_name="Fecha del movimiento",
+    )
+
+    observaciones = models.TextField(
+        blank=True,
+    )
+
+    evidencia = models.FileField(
+        upload_to=(
+            "recursos_humanos/"
+            "resguardos_colectivos/"
+            "movimientos_participantes/"
+        ),
+        blank=True,
+        null=True,
+    )
+
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="movimientos_participantes_resguardo_colectivo",
+    )
+
+    creado_en = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        verbose_name = "Movimiento de participante de resguardo colectivo"
+        verbose_name_plural = "Movimientos de participantes de resguardo colectivo"
+        ordering = ["-fecha_movimiento", "-id"]
+
+    def __str__(self):
+        return (
+            f"{self.participante.nombre_snapshot} - "
+            f"{self.get_tipo_movimiento_display()}"
+        )
+
+class MovimientoArticuloResguardoColectivo(models.Model):
+
+    class TipoMovimiento(models.TextChoices):
+        ENTREGA = (
+            "ENTREGA",
+            "Entrega",
+        )
+        DEVOLUCION = (
+            "DEVOLUCION",
+            "Devolución",
+        )
+        FIN_VIDA_USO = (
+            "FIN_VIDA_USO",
+            "Fin de vida por uso",
+        )
+        DANADO = (
+            "DANADO",
+            "Dañado",
+        )
+        EXTRAVIADO = (
+            "EXTRAVIADO",
+            "Extraviado",
+        )
+        REPOSICION = (
+            "REPOSICION",
+            "Reposición",
+        )
+
+    detalle = models.ForeignKey(
+        DetalleResguardoColectivo,
+        on_delete=models.PROTECT,
+        related_name="movimientos",
+    )
+
+    asignacion = models.ForeignKey(
+        AsignacionDetalleResguardoColectivo,
+        on_delete=models.PROTECT,
+        related_name="movimientos",
+        blank=True,
+        null=True,
+    )
+
+    tipo_movimiento = models.CharField(
+        max_length=30,
+        choices=TipoMovimiento.choices,
+    )
+
+    cantidad = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=1,
+    )
+
+    fecha_movimiento = models.DateField(
+        default=timezone.now,
+        verbose_name="Fecha del movimiento",
+    )
+
+    causa = models.CharField(
+        max_length=40,
+        choices=DetalleCierreResguardoTrabajador.Causa.choices,
+        default=DetalleCierreResguardoTrabajador.Causa.POR_DETERMINAR,
+    )
+
+    recibido_fisicamente = models.BooleanField(
+        default=False,
+        verbose_name="Recibido físicamente",
+    )
+
+    responsabilidad = models.CharField(
+        max_length=40,
+        choices=DetalleCierreResguardoTrabajador.Responsabilidad.choices,
+        default=(
+            DetalleCierreResguardoTrabajador
+            .Responsabilidad
+            .POR_DETERMINAR
+        ),
+    )
+
+    observaciones = models.TextField(
+        blank=True,
+    )
+
+    evidencia = models.FileField(
+        upload_to=(
+            "recursos_humanos/"
+            "resguardos_colectivos/"
+            "movimientos_articulos/"
+        ),
+        blank=True,
+        null=True,
+    )
+
+    movimiento_origen = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="movimientos_derivados",
+        blank=True,
+        null=True,
+        help_text="Movimiento relacionado, por ejemplo una reposición.",
+    )
+
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="movimientos_articulos_resguardo_colectivo",
+    )
+
+    creado_en = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        verbose_name = "Movimiento de artículo de resguardo colectivo"
+        verbose_name_plural = "Movimientos de artículos de resguardo colectivo"
+        ordering = ["-fecha_movimiento", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(cantidad__gt=0),
+                name="rrhh_res_col_mov_cantidad_pos",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if self.asignacion_id:
+            if self.asignacion.detalle_id != self.detalle_id:
+                raise ValidationError(
+                    "La asignación no pertenece al artículo indicado."
+                )
+
+        if (
+            self.detalle_id
+            and self.detalle.modalidad_uso
+            == DetalleResguardoColectivo.ModalidadUso.ASIGNACION_INDIVIDUAL
+            and not self.asignacion_id
+        ):
+            raise ValidationError(
+                "Los artículos de asignación individual requieren "
+                "indicar la asignación correspondiente."
+            )
+
+        if (
+            self.detalle_id
+            and self.detalle.modalidad_uso
+            == DetalleResguardoColectivo.ModalidadUso.USO_COMPARTIDO
+            and self.asignacion_id
+        ):
+            raise ValidationError(
+                "Los artículos de uso compartido no deben tener "
+                "una asignación individual."
+            )
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return (
+            f"{self.detalle.nombre_articulo} - "
+            f"{self.get_tipo_movimiento_display()} - "
+            f"{self.cantidad}"
+        )
 
 class SolicitudVacaciones(models.Model):
 
@@ -1747,9 +3173,19 @@ class SolicitudVacaciones(models.Model):
     def save(self, *args, **kwargs):
         self.full_clean()
         super().save(*args, **kwargs)
-        
-        
+
+
 class BajaTrabajador(models.Model):
+
+    class AlcanceCancelacion(models.TextChoices):
+        CORRECCION_ADMINISTRATIVA = (
+            'CORRECCION_ADMINISTRATIVA',
+            'Cancelar sólo esta baja para corregirla',
+        )
+        DESISTIMIENTO_RENUNCIA = (
+            'DESISTIMIENTO_RENUNCIA',
+            'Cancelar todo el proceso de renuncia',
+        )
 
     class TipoBaja(models.TextChoices):
         RENUNCIA_VOLUNTARIA = 'RENUNCIA_VOLUNTARIA', 'Renuncia voluntaria'
@@ -1765,6 +3201,15 @@ class BajaTrabajador(models.Model):
         Trabajador,
         on_delete=models.PROTECT,
         related_name='bajas_laborales'
+    )
+
+    renuncia_origen = models.ForeignKey(
+        RenunciaVoluntaria,
+        on_delete=models.PROTECT,
+        related_name='bajas_laborales_origen',
+        blank=True,
+        null=True,
+        verbose_name='Renuncia que originó la baja',
     )
 
     tipo_baja = models.CharField(
@@ -1827,6 +3272,15 @@ class BajaTrabajador(models.Model):
         null=True
     )
 
+    alcance_cancelacion = models.CharField(
+        max_length=40,
+        choices=AlcanceCancelacion.choices,
+        blank=True,
+        null=True,
+    )
+
+    motivo_cancelacion = models.TextField(blank=True, null=True)
+
     observaciones = models.TextField(
         blank=True,
         null=True
@@ -1854,11 +3308,18 @@ class BajaTrabajador(models.Model):
     def clean(self):
         errores = {}
 
-        if self.fecha_baja:
-            hoy = timezone.now().date()
-
-            if self.fecha_baja > hoy:
-                errores['fecha_baja'] = 'La fecha de baja no puede ser futura.'
+        if self.renuncia_origen_id:
+            if self.tipo_baja != self.TipoBaja.RENUNCIA_VOLUNTARIA:
+                errores['tipo_baja'] = (
+                    'Una baja vinculada con renuncia debe ser de tipo renuncia voluntaria.'
+                )
+            if (
+                self.trabajador_id
+                and self.renuncia_origen.trabajador_id != self.trabajador_id
+            ):
+                errores['renuncia_origen'] = (
+                    'La renuncia y la baja deben pertenecer al mismo trabajador.'
+                )
 
         if self.trabajador_id:
             baja_existente = BajaTrabajador.objects.filter(
@@ -1882,8 +3343,8 @@ class BajaTrabajador(models.Model):
     def save(self, *args, **kwargs):
         self.full_clean()
         super().save(*args, **kwargs)
-        
-    
+
+
 class ConstanciaLaboral(models.Model):
 
     class EstadoConstancia(models.TextChoices):
@@ -1954,7 +3415,7 @@ class ConstanciaLaboral(models.Model):
 
     def __str__(self):
         return f'Constancia #{self.id} - {self.trabajador.nombre_completo}'
-    
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -1970,6 +3431,12 @@ class IncapacidadTrabajador(models.Model):
     class Estado(models.TextChoices):
         REGISTRADA = 'REGISTRADA', 'Registrada'
         CANCELADA = 'CANCELADA', 'Cancelada'
+
+    class EstadoReincorporacion(models.TextChoices):
+        PENDIENTE = 'PENDIENTE', 'Pendiente de confirmar'
+        REINCORPORADO = 'REINCORPORADO', 'Se reincorporó'
+        NO_REINCORPORADO = 'NO_REINCORPORADO', 'No se reincorporó'
+        NO_APLICA = 'NO_APLICA', 'No aplica'
 
     trabajador = models.ForeignKey(
         'Trabajador',
@@ -2015,6 +3482,22 @@ class IncapacidadTrabajador(models.Model):
         null=True,
         related_name='incapacidades_registradas'
     )
+
+    estado_reincorporacion = models.CharField(
+        max_length=30,
+        choices=EstadoReincorporacion.choices,
+        default=EstadoReincorporacion.PENDIENTE,
+    )
+    fecha_reincorporacion = models.DateField(blank=True, null=True)
+    observaciones_reincorporacion = models.TextField(blank=True, null=True)
+    reincorporacion_confirmada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='reincorporaciones_incapacidad_confirmadas',
+    )
+    fecha_confirmacion_reincorporacion = models.DateTimeField(blank=True, null=True)
 
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
@@ -2095,7 +3578,7 @@ class DetalleHorarioLaboral(models.Model):
 
     def __str__(self):
         return f'{self.horario.nombre} - {self.get_dia_semana_display()}'
-    
+
 class ImportacionAsistencia(models.Model):
     ESTADO_CHOICES = [
         ('PENDIENTE', 'Pendiente'),
@@ -2210,7 +3693,7 @@ class AsistenciaDiaria(models.Model):
     def __str__(self):
         trabajador = self.trabajador.nombre_completo if self.trabajador else self.nombre_biometrico
         return f'{trabajador} - {self.fecha} - {self.get_estado_display()}'
-    
+
 class DiaNoLaborable(models.Model):
     TIPO_CHOICES = [
         ('FESTIVO_OFICIAL', 'Festivo oficial'),

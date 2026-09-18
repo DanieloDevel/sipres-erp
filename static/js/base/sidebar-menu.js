@@ -2,6 +2,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const sidebar = document.querySelector(".app-sidebar");
     const groups = document.querySelectorAll(".sidebar-group");
     const sidebarLinks = document.querySelectorAll(".sidebar-link");
+    const moduleToggles = document.querySelectorAll(".sidebar-module-toggle");
     const mobileSidebarToggle = document.getElementById("mobileSidebarToggle");
 
     let mobileOverlay = document.querySelector(".sidebar-mobile-overlay");
@@ -60,6 +61,38 @@ document.addEventListener("DOMContentLoaded", () => {
             toggle.classList.remove("active");
         });
     }
+
+    function setModuleOpen(toggle, isOpen) {
+        const items = toggle.nextElementSibling;
+
+        if (!items?.classList.contains("sidebar-module-items")) return;
+
+        toggle.setAttribute("aria-expanded", String(isOpen));
+        items.hidden = !isOpen;
+    }
+
+    moduleToggles.forEach((toggle) => {
+        const module = toggle.closest("[data-sidebar-module]");
+        const moduleName = module?.dataset.sidebarModule;
+        const storageKey = moduleName ? `sipres.sidebar.rrhh.${moduleName}` : null;
+        const savedState = storageKey ? window.localStorage.getItem(storageKey) : null;
+
+        if (savedState !== null) {
+            setModuleOpen(toggle, savedState === "open");
+        }
+
+        toggle.addEventListener("click", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            const isOpen = toggle.getAttribute("aria-expanded") === "true";
+            setModuleOpen(toggle, !isOpen);
+
+            if (storageKey) {
+                window.localStorage.setItem(storageKey, isOpen ? "closed" : "open");
+            }
+        });
+    });
 
     function normalizarTexto(texto) {
         return (texto || "")
@@ -197,6 +230,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
         submenu.querySelectorAll(".sidebar-sublink").forEach((sublink) => {
             sublink.addEventListener("click", () => {
+                if (sublink.getAttribute("aria-disabled") === "true") return;
+
+                const module = sublink.closest("[data-sidebar-module]");
+                if (module?.dataset.sidebarModule) {
+                    window.localStorage.setItem(
+                        `sipres.sidebar.rrhh.${module.dataset.sidebarModule}`,
+                        "open"
+                    );
+                }
+
                 clearSidebarActive();
                 toggle.classList.add("active");
                 closeAllMenus();
@@ -351,4 +394,3 @@ document.addEventListener("DOMContentLoaded", () => {
         sincronizarSidebarConPestanaActiva();
     }, 100);
 });
-

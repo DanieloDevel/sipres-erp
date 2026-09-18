@@ -16,7 +16,7 @@
 
 .ventas-resultados-header h1 {
     margin-bottom: 4px;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 2.05rem;
     font-weight: 950;
     letter-spacing: -0.04em;
@@ -25,7 +25,7 @@
 .ventas-resultados-header p {
     max-width: 760px;
     margin-bottom: 0;
-    color: #475569;
+    color: var(--color-text-secondary);
     font-size: 0.94rem;
 }
 
@@ -35,7 +35,7 @@
     align-items: end;
     gap: 8px;
     padding: 12px;
-    background: #ffffff;
+    background: var(--color-surface);
     border: 1px solid #dbe4ef;
     border-radius: 18px;
     box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
@@ -44,7 +44,7 @@
 .ventas-resultados-filtros label {
     display: block;
     margin-bottom: 5px;
-    color: #334155;
+    color: var(--color-text-strong);
     font-size: 0.72rem;
     font-weight: 900;
     text-transform: uppercase;
@@ -55,7 +55,7 @@
     min-height: 38px;
     border-color: #d5dfec;
     border-radius: 12px;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 0.88rem;
 }
 
@@ -78,7 +78,7 @@
 .ventas-resultados-table-card {
     overflow: hidden;
     padding: 0;
-    background: #ffffff;
+    background: var(--color-surface);
     border: 1px solid #dbe4ef;
     border-radius: 18px;
     box-shadow: 0 16px 34px rgba(15, 23, 42, 0.08);
@@ -96,7 +96,7 @@
     z-index: 2;
     padding: 11px 10px;
     background: linear-gradient(135deg, #0f8faf, #087891);
-    color: #ffffff;
+    color: var(--color-surface);
     font-size: 0.7rem;
     font-weight: 950;
     text-transform: uppercase;
@@ -109,7 +109,7 @@
 .ventas-resultados-table tbody td {
     padding: 10px;
     vertical-align: middle;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 0.84rem;
     border-bottom: 1px solid #e8eef6;
 }
@@ -119,13 +119,13 @@
 }
 
 .ventas-resultado-folio {
-    color: #0f172a;
+    color: var(--color-text);
     font-weight: 950;
 }
 
 .ventas-resultados-table .small,
 .ventas-resultados-table .text-muted {
-    color: #64748b !important;
+    color: var(--color-text-muted) !important;
     font-size: 0.76rem;
 }
 
@@ -147,20 +147,20 @@
     align-items: center;
     gap: 6px;
     padding: 5px 8px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
     border-radius: 999px;
 }
 
 .ventas-partidas-mini span {
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: 0.68rem;
     font-weight: 900;
     text-transform: uppercase;
 }
 
 .ventas-partidas-mini strong {
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 0.88rem;
     font-weight: 950;
 }
@@ -174,14 +174,14 @@
 
 .ventas-incidencias-grid div {
     padding: 5px 7px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
     border-radius: 10px;
 }
 
 .ventas-incidencias-grid span {
     display: block;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: 0.62rem;
     font-weight: 900;
     text-transform: uppercase;
@@ -189,18 +189,18 @@
 
 .ventas-incidencias-grid strong {
     display: block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 0.86rem;
     font-weight: 950;
 }
 
 .ventas-incidencias-grid .is-danger {
-    background: #fef2f2;
+    background: var(--color-danger-soft);
     border-color: #fecaca;
 }
 
 .ventas-incidencias-grid .is-danger strong {
-    color: #dc2626;
+    color: var(--color-danger);
 }
 
 .ventas-incidencias-grid .is-info {

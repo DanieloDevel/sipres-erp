@@ -1,12 +1,17 @@
 # apps/recursos_humanos/views.py
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from io import BytesIO
+from pathlib import Path
+import re
+import zipfile
 from django.http import JsonResponse
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import FieldError, ValidationError
+from django.forms.utils import ErrorList
 from django.db import transaction
-from django.db.models import Q, F
+from django.db.models import Q, F, Prefetch, Count
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -20,6 +25,9 @@ from apps.sistema.decorators import (
     permiso_modulo_required,
     permiso_cualquier_modulo_required,
 )
+from apps.sistema.models import NotificacionSistema
+from apps.sistema.services.notificaciones_service import crear_notificacion_sistema
+from apps.sistema.services.permisos_service import usuario_tiene_permiso
 
 from .forms import (
     ConstanciaLaboralFirmadaForm,
@@ -39,6 +47,7 @@ from .forms import (
     SolicitudVacacionesForm,
     TrabajadorForm,
     BajaTrabajadorForm,
+    CancelacionBajaForm,
     DocumentoExpedienteTipoForm,
     ActaAdministrativaFirmadaForm,
     ActaAdministrativaForm,
@@ -47,6 +56,23 @@ from .forms import (
     CartaRecomendacionForm,
     CartaRecomendacionFirmadaForm,
     RenunciaVoluntariaFirmadaForm,
+    CierreResguardoForm,
+    MovimientoCierreResguardoFormSet,
+    ResguardoColectivoForm,
+    ParticipanteResguardoColectivoFormSet,
+    DetalleResguardoColectivoFormSet,
+    AsignacionDetalleResguardoColectivoFormSet,
+    crear_asignacion_detalle_resguardo_colectivo_formset,
+    ResguardoColectivoFirmadoForm,
+    MovimientoArticuloColectivoForm,
+    ReposicionIndividualColectivaForm,
+    ReposicionCompartidaForm,
+    SalidaParticipanteColectivoForm,
+    ReincorporacionParticipanteColectivoForm,
+    SeguimientoIntencionRenunciaForm,
+    ConfirmacionReincorporacionIncapacidadForm,
+    AvisoInfonavitForm,
+    VerificacionCreditoInfonavitForm,
 )
 from .models import (
     Area,
@@ -60,7 +86,11 @@ from .models import (
     ImportacionAsistencia,
     IncapacidadTrabajador,
     PlantillaDocumento,
+    Puesto,
     ResguardoTrabajador,
+    DetalleResguardoTrabajador,
+    CierreResguardoTrabajador,
+    DetalleCierreResguardoTrabajador,
     SolicitudVacaciones,
     Trabajador,
     BajaTrabajador,
@@ -69,7 +99,34 @@ from .models import (
     CartaRecomendacion,
     IntencionRenuncia,
     RenunciaVoluntaria,
+    ResguardoColectivo,
+    ParticipanteResguardoColectivo,
+    DetalleResguardoColectivo,
+    AsignacionDetalleResguardoColectivo,
+    MovimientoArticuloResguardoColectivo,
+    AvisoInfonavit,
+    CreditoInfonavit,
+    DescuentoProgramadoInfonavit,
 )
+from .services.resguardos_cierre_service import (
+    cantidad_pendiente_detalle,
+    cantidad_resuelta_detalle,
+    registrar_cierre_resguardo,
+)
+from .services.resguardos_colectivos_service import (
+    cantidad_pendiente_detalle_colectivo,
+    cerrar_resguardo_colectivo,
+    registrar_movimiento_articulo_colectivo,
+    registrar_reincorporacion_participante_colectivo,
+    registrar_reposicion_asignacion_colectiva,
+    registrar_reposicion_compartida,
+    registrar_salida_participante_colectivo,
+)
+from .services.resguardos_colectivos_documento_service import (
+    generar_resguardo_colectivo_docx,
+    tipo_plantilla_resguardo_colectivo,
+)
+from .services.plantillas_service import obtener_plantilla_para_empresa
 from .services.constancias_service import generar_constancia_docx
 from .services.contratos_service import generar_contrato_docx
 from .services.resguardos_service import generar_resguardo_docx
@@ -86,7 +143,22 @@ from .services.vacaciones_documentos_service import generar_documento_vacaciones
 from .services.bajas_service import (
     confirmar_baja_trabajador,
     cancelar_baja_trabajador,
+    obtener_participaciones_colectivas_pendientes,
     obtener_resguardos_pendientes_devolucion,
+    recibir_renuncia_firmada,
+)
+from .services.intenciones_renuncia_service import registrar_seguimiento_intencion
+from .services.infonavit_service import (
+    registrar_aviso_infonavit,
+    sincronizar_declaracion_trabajador,
+    verificar_credito_infonavit,
+    confirmar_descuento_programado,
+    omitir_descuento_programado,
+    sincronizar_notificaciones_descuentos_infonavit,
+)
+from .services.incapacidades_service import (
+    confirmar_reincorporacion_incapacidad,
+    incapacidades_pendientes_reincorporacion,
 )
 
 from .services.expedientes_service import (
@@ -96,16 +168,53 @@ from .services.expedientes_service import (
 )
 from .services.expedientes_service import obtener_estado_expediente_completo
 from .constants import obtener_documentos_expediente
-from .services.vacaciones_service import obtener_resumen_vacaciones_trabajador
+from .services.vacaciones_service import calcular_resumen_vacaciones
 from django.db.models import Case, When, Value, IntegerField
 
 from .services.contratos_flujo_service import preparar_contrato_flujo
 from .services.actas_service import generar_acta_administrativa_docx
 from .services.memorandums_service import generar_memorandum_docx
 from .services.cartas_recomendacion_service import generar_carta_recomendacion_docx
+from .services.documentos_trabajador_service import guardar_documento_trabajador
+
+from apps.recursos_humanos.services.cuentas_trabajador_service import (
+    actualizar_rol_cuenta_trabajador,
+    crear_cuenta_trabajador,
+)
+
+from django.views.decorators.http import require_POST
+
+
+def _preparar_resguardo_para_consulta(resguardo):
+    """Calcula el avance del resguardo sin persistir información."""
+    total_entregado = 0
+    total_resuelto = 0
+    tiene_pendientes = False
+    tiene_articulos_por_clasificar = False
+
+    for detalle in resguardo.detalles.all():
+        resuelto = cantidad_resuelta_detalle(detalle)
+        pendiente = cantidad_pendiente_detalle(detalle)
+        detalle.cantidad_resuelta_visual = resuelto
+        detalle.cantidad_pendiente_visual = pendiente
+        total_entregado += detalle.cantidad
+        total_resuelto += resuelto
+        tiene_pendientes = tiene_pendientes or pendiente > 0
+        tiene_articulos_por_clasificar = (
+            tiene_articulos_por_clasificar
+            or detalle.tipo_control == detalle.TipoControl.POR_CLASIFICAR
+        )
+
+    resguardo.total_entregado_visual = total_entregado
+    resguardo.total_resuelto_visual = total_resuelto
+    resguardo.total_pendiente_visual = total_entregado - total_resuelto
+    resguardo.tiene_pendientes_visual = tiene_pendientes
+    resguardo.tiene_articulos_por_clasificar_visual = tiene_articulos_por_clasificar
+    return resguardo
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def renuncias_notificaciones(request):
     total_pendientes = IntencionRenuncia.objects.filter(
         activo=True, estado=IntencionRenuncia.EstadoIntencion.PENDIENTE
@@ -212,10 +321,22 @@ def renuncia_subir_firmada(request, pk):
             "trabajador__empresa",
             "trabajador__area",
             "trabajador__puesto",
+            "intencion_renuncia",
         ),
         pk=pk,
         activo=True,
     )
+
+    if (
+        not renuncia.intencion_renuncia_id
+        or renuncia.intencion_renuncia.estado
+        != IntencionRenuncia.EstadoIntencion.AUTORIZADO_RECEPCION_RH
+    ):
+        messages.error(
+            request,
+            "Dirección todavía no ha dado luz verde para que RH reciba esta renuncia.",
+        )
+        return redirect("/recursos-humanos/renuncias/?embed=1")
 
     if request.method == "POST":
         form = RenunciaVoluntariaFirmadaForm(
@@ -223,12 +344,25 @@ def renuncia_subir_firmada(request, pk):
         )
 
         if form.is_valid():
-            renuncia = form.save(commit=False)
-            renuncia.estado = RenunciaVoluntaria.EstadoRenuncia.FIRMADA
-            renuncia.save()
-
-            messages.success(request, "Renuncia firmada guardada correctamente.")
-            return redirect(f"/recursos-humanos/renuncias/?embed=1")
+            try:
+                with transaction.atomic():
+                    renuncia = form.save(commit=False)
+                    renuncia.estado = RenunciaVoluntaria.EstadoRenuncia.FIRMADA
+                    renuncia.save()
+                    baja, creada = recibir_renuncia_firmada(
+                        renuncia=renuncia,
+                        usuario_recibe=request.user,
+                    )
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                mensaje = "Renuncia recibida por RH correctamente."
+                if creada:
+                    mensaje += " Se preparó la baja laboral para su revisión."
+                else:
+                    mensaje += " La baja laboral existente fue vinculada al flujo."
+                messages.success(request, mensaje)
+                return redirect(f"/recursos-humanos/bajas/{baja.id}/?embed=1")
     else:
         form = RenunciaVoluntariaFirmadaForm(instance=renuncia)
 
@@ -274,9 +408,27 @@ def renuncias_index(request):
             "intencion_renuncia",
             "registrado_por",
         )
+        .prefetch_related(
+            Prefetch(
+                "bajas_laborales_origen",
+                queryset=BajaTrabajador.objects.filter(
+                    activo=True,
+                    estado__in=[
+                        BajaTrabajador.EstadoBaja.REGISTRADA,
+                        BajaTrabajador.EstadoBaja.CONFIRMADA,
+                    ],
+                ).order_by("-fecha_baja", "-id"),
+                to_attr="bajas_vigentes",
+            )
+        )
         .filter(activo=True)
         .order_by("-fecha_renuncia", "-id")
     )
+
+    for renuncia in renuncias:
+        renuncia.baja_laboral = (
+            renuncia.bajas_vigentes[0] if renuncia.bajas_vigentes else None
+        )
 
     return render(
         request,
@@ -285,6 +437,97 @@ def renuncias_index(request):
             "intenciones": intenciones,
             "renuncias": renuncias,
         },
+    )
+
+
+@login_required
+@permiso_modulo_required("DIRECCION", "editar")
+def intencion_renuncia_seguimiento(request, pk):
+    intencion = get_object_or_404(
+        IntencionRenuncia.objects.select_related(
+            "trabajador",
+            "trabajador__empresa",
+            "trabajador__area",
+            "trabajador__puesto",
+            "atendido_por",
+        ),
+        pk=pk,
+        activo=True,
+    )
+
+    if intencion.estado not in {
+        IntencionRenuncia.EstadoIntencion.PENDIENTE,
+        IntencionRenuncia.EstadoIntencion.CONTACTADO,
+        IntencionRenuncia.EstadoIntencion.AUTORIZADO_RECEPCION_RH,
+    }:
+        messages.info(request, "La intención ya tiene un resultado definitivo.")
+        return redirect("/recursos-humanos/renuncias/?embed=1")
+
+    if request.method == "POST":
+        form = SeguimientoIntencionRenunciaForm(request.POST, instance=intencion)
+        if form.is_valid():
+            estado_nuevo = form.cleaned_data["estado"]
+            if (
+                estado_nuevo
+                == IntencionRenuncia.EstadoIntencion.AUTORIZADO_RECEPCION_RH
+                and not usuario_tiene_permiso(request.user, "DIRECCION", "autorizar")
+            ):
+                form.add_error(
+                    "estado",
+                    "Dar luz verde a RH requiere autorización de Dirección.",
+                )
+            else:
+                try:
+                    registrar_seguimiento_intencion(
+                        intencion=intencion,
+                        estado=estado_nuevo,
+                        observaciones=form.cleaned_data.get("observaciones_rh"),
+                        usuario=request.user,
+                    )
+                except ValidationError as error:
+                    form.add_error(None, error)
+                else:
+                    if (
+                        estado_nuevo
+                        == IntencionRenuncia.EstadoIntencion.AUTORIZADO_RECEPCION_RH
+                    ):
+                        crear_notificacion_sistema(
+                            titulo="Renuncia autorizada para recepción",
+                            mensaje=(
+                                f"Dirección autorizó a RH recibir la renuncia de "
+                                f"{intencion.trabajador.nombre_completo}."
+                            ),
+                            tipo=NotificacionSistema.TipoNotificacion.ALERTA,
+                            modulo_origen="DIRECCION",
+                            modulo_destino=NotificacionSistema.ModuloDestino.RRHH,
+                            url_destino="/recursos-humanos/renuncias/?embed=1",
+                            tab_id="rh-renuncias-voluntarias",
+                            tab_title="RH - Renuncias voluntarias",
+                            tab_icon="bi-file-earmark-check",
+                            referencia_modelo="IntencionRenuncia",
+                            referencia_id=intencion.id,
+                        )
+                    messages.success(request, "Seguimiento de intención registrado.")
+                    return redirect("/recursos-humanos/renuncias/?embed=1")
+    else:
+        estado_inicial = (
+            intencion.estado
+            if intencion.estado
+            in {
+                IntencionRenuncia.EstadoIntencion.CONTACTADO,
+                IntencionRenuncia.EstadoIntencion.AUTORIZADO_RECEPCION_RH,
+            }
+            else IntencionRenuncia.EstadoIntencion.CONTACTADO
+        )
+        form = SeguimientoIntencionRenunciaForm(
+            instance=intencion,
+            initial={"estado": estado_inicial},
+        )
+
+    return render(
+        request,
+        "recursos_humanos/renuncias/seguimiento_intencion.html",
+        {"form": form, "intencion": intencion},
     )
 
 
@@ -300,27 +543,213 @@ def render_rh_page(request, title, subtitle, icon):
     )
 
 
+def _trabajador_tiene_expediente_historico(trabajador):
+    return not trabajador.activo or trabajador.estado_laboral in {
+        Trabajador.EstadoLaboral.BAJA,
+        Trabajador.EstadoLaboral.FINIQUITADO,
+    }
+
+
+def _bloquear_operacion_expediente_historico(request, trabajador):
+    if not _trabajador_tiene_expediente_historico(trabajador):
+        return None
+    messages.error(
+        request,
+        "El expediente es histórico y no admite nuevas operaciones.",
+    )
+    return redirect(f"/recursos-humanos/expedientes/{trabajador.id}/?embed=1")
+
+
+def _trabajadores_filtrados(request, *, solo_bajas=False):
+    trabajadores = Trabajador.objects.select_related(
+        "empresa", "area", "puesto"
+    ).order_by("apellido_paterno", "apellido_materno", "nombre")
+
+    busqueda = request.GET.get("q", "").strip()
+    sexo = request.GET.get("sexo", "").strip()
+    empresa_id = request.GET.get("empresa", "").strip()
+    area_id = request.GET.get("area", "").strip()
+    puesto_id = request.GET.get("puesto", "").strip()
+    estado_laboral = request.GET.get("estado_laboral", "").strip()
+
+    if solo_bajas:
+        trabajadores = trabajadores.filter(
+            Q(estado_laboral=Trabajador.EstadoLaboral.BAJA)
+            | Q(estado_laboral=Trabajador.EstadoLaboral.FINIQUITADO)
+            | Q(activo=False)
+        )
+    elif estado_laboral:
+        trabajadores = trabajadores.filter(estado_laboral=estado_laboral)
+    else:
+        trabajadores = trabajadores.filter(activo=True).exclude(
+            estado_laboral__in=[
+                Trabajador.EstadoLaboral.BAJA,
+                Trabajador.EstadoLaboral.FINIQUITADO,
+            ]
+        )
+
+    if busqueda:
+        trabajadores = trabajadores.filter(
+            Q(nombre__icontains=busqueda)
+            | Q(apellido_paterno__icontains=busqueda)
+            | Q(apellido_materno__icontains=busqueda)
+            | Q(curp__icontains=busqueda)
+            | Q(rfc__icontains=busqueda)
+            | Q(nss__icontains=busqueda)
+        )
+    if sexo:
+        trabajadores = trabajadores.filter(sexo=sexo)
+    if empresa_id:
+        trabajadores = trabajadores.filter(empresa_id=empresa_id)
+    if area_id:
+        trabajadores = trabajadores.filter(area_id=area_id)
+    if puesto_id:
+        trabajadores = trabajadores.filter(puesto_id=puesto_id)
+    return trabajadores
+
+
+def _contexto_catalogos_trabajadores(request, trabajadores, *, solo_bajas=False):
+    return {
+        "trabajadores": trabajadores,
+        "empresas": Empresa.objects.filter(activa=True).order_by("nombre_comercial"),
+        "areas": Area.objects.filter(activa=True).order_by("nombre"),
+        "puestos": Puesto.objects.filter(activo=True).order_by("nombre"),
+        "estados_laborales": Trabajador.EstadoLaboral.choices,
+        "sexos": Trabajador.Sexo.choices,
+        "solo_bajas": solo_bajas,
+        "filtros": request.GET,
+    }
+
+
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def trabajadores_index(request):
-    trabajadores = Trabajador.objects.select_related("area", "puesto").all()
+    trabajadores = _trabajadores_filtrados(request)
 
     return render(
         request,
         "recursos_humanos/trabajadores/index.html",
-        {
-            "trabajadores": trabajadores,
-        },
+        _contexto_catalogos_trabajadores(request, trabajadores),
     )
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
+def trabajadores_bajas(request):
+    trabajadores = _trabajadores_filtrados(request, solo_bajas=True)
+    return render(
+        request,
+        "recursos_humanos/trabajadores/index.html",
+        _contexto_catalogos_trabajadores(request, trabajadores, solo_bajas=True),
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+def trabajadores_exportar(request):
+    solo_bajas = request.GET.get("solo_bajas") == "1"
+    trabajadores = _trabajadores_filtrados(request, solo_bajas=solo_bajas)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Trabajadores"
+    encabezados = [
+        "ID",
+        "TRABAJADOR",
+        "EMPRESA",
+        "ÁREA",
+        "PUESTO",
+        "SEXO",
+        "FECHA DE INGRESO",
+        "FECHA DE BAJA",
+        "ESTADO LABORAL",
+        "ACTIVO",
+        "TELÉFONO",
+        "CORREO",
+    ]
+    ws.append(encabezados)
+    for trabajador in trabajadores:
+        ws.append(
+            [
+                trabajador.pk,
+                trabajador.nombre_completo,
+                getattr(trabajador.empresa, "nombre_comercial", "") or "",
+                trabajador.area.nombre,
+                trabajador.puesto.nombre,
+                trabajador.get_sexo_display(),
+                trabajador.fecha_ingreso,
+                trabajador.fecha_baja,
+                trabajador.get_estado_laboral_display(),
+                "SÍ" if trabajador.activo else "NO",
+                trabajador.telefono or "",
+                trabajador.correo or "",
+            ]
+        )
+    fill = PatternFill("solid", fgColor="17365D")
+    for cell in ws[1]:
+        cell.font = Font(color="FFFFFF", bold=True)
+        cell.fill = fill
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = ws.dimensions
+    anchos = [10, 34, 24, 24, 24, 16, 18, 18, 20, 12, 18, 32]
+    for indice, ancho in enumerate(anchos, 1):
+        ws.column_dimensions[get_column_letter(indice)].width = ancho
+    for fila in ws.iter_rows(min_row=2):
+        for cell in fila:
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    output = BytesIO()
+    wb.save(output)
+    nombre = "trabajadores_bajas" if solo_bajas else "trabajadores"
+    response = HttpResponse(
+        output.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = (
+        f'attachment; filename="{nombre}_{timezone.localdate():%Y-%m-%d}.xlsx"'
+    )
+    return response
+
+
+@login_required
+@permiso_modulo_required("RRHH", "crear")
 def trabajador_create(request):
     if request.method == "POST":
-        form = TrabajadorForm(request.POST)
+        form = TrabajadorForm(request.POST, request.FILES)
 
         if form.is_valid():
-            form.save()
-            return redirect("/recursos-humanos/trabajadores/?embed=1")
+            try:
+                with transaction.atomic():
+                    trabajador = form.save(commit=False)
+                    trabajador.estado_laboral = Trabajador.EstadoLaboral.REGISTRADO
+                    trabajador.activo = True
+                    trabajador.fecha_baja = None
+                    trabajador.usuario = None
+                    trabajador.save()
+
+                    cuenta = crear_cuenta_trabajador(trabajador)
+
+                    credito, creado = sincronizar_declaracion_trabajador(trabajador)
+
+            except ValidationError as error:
+                for mensaje in error.messages:
+                    form.add_error(None, mensaje)
+
+            else:
+                return render(
+                    request,
+                    "recursos_humanos/trabajadores/credenciales.html",
+                    {
+                        "trabajador": trabajador,
+                        "username": cuenta["username"],
+                        "password_temporal": cuenta["password_temporal"],
+                        "rol": cuenta["rol"],
+                        "credito_infonavit": credito if creado else None,
+                    },
+                )
+
     else:
         form = TrabajadorForm()
 
@@ -336,15 +765,34 @@ def trabajador_create(request):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "editar")
 def trabajador_update(request, pk):
     trabajador = get_object_or_404(Trabajador, pk=pk)
 
     if request.method == "POST":
-        form = TrabajadorForm(request.POST, instance=trabajador)
+        form = TrabajadorForm(request.POST, request.FILES, instance=trabajador)
 
         if form.is_valid():
-            form.save()
-            return redirect("/recursos-humanos/trabajadores/?embed=1")
+            try:
+                with transaction.atomic():
+                    trabajador = form.save()
+
+                    actualizar_rol_cuenta_trabajador(trabajador)
+
+                    credito, creado = sincronizar_declaracion_trabajador(trabajador)
+            except ValidationError as error:
+                for mensaje in error.messages:
+                    form.add_error(None, mensaje)
+            else:
+                if creado:
+                    messages.info(
+                        request,
+                        "Se abrió el expediente Infonavit. Falta verificarlo en el portal.",
+                    )
+                    return redirect(
+                        f"/recursos-humanos/infonavit/{credito.id}/?embed=1"
+                    )
+                return redirect("/recursos-humanos/trabajadores/?embed=1")
     else:
         form = TrabajadorForm(instance=trabajador)
 
@@ -361,6 +809,7 @@ def trabajador_update(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def trabajador_detail(request, pk):
     trabajador = get_object_or_404(
         Trabajador.objects.select_related(
@@ -387,6 +836,9 @@ def trabajador_detail(request, pk):
 @permiso_modulo_required("RRHH", "editar")
 def expediente_documento_tipo_upload(request, trabajador_id, tipo_documento):
     trabajador = get_object_or_404(Trabajador, pk=trabajador_id)
+    bloqueo = _bloquear_operacion_expediente_historico(request, trabajador)
+    if bloqueo:
+        return bloqueo
 
     documentos_validos = [
         documento["clave"] for documento in obtener_documentos_expediente()
@@ -404,7 +856,10 @@ def expediente_documento_tipo_upload(request, trabajador_id, tipo_documento):
         return redirect(f"/recursos-humanos/expedientes/{trabajador.id}/?embed=1")
 
     form = DocumentoExpedienteTipoForm(
-        request.POST, request.FILES, tipo_documento=tipo_documento
+        request.POST,
+        request.FILES,
+        tipo_documento=tipo_documento,
+        trabajador=trabajador,
     )
 
     if form.is_valid():
@@ -415,16 +870,7 @@ def expediente_documento_tipo_upload(request, trabajador_id, tipo_documento):
         if not documento.nombre:
             documento.nombre = obtener_nombre_documento_por_clave(tipo_documento)
 
-        documento.activo = True
-
-        # Para documentos base del expediente, solo debe quedar uno activo por tipo.
-        # Si se reemplaza, el anterior queda histórico/inactivo.
-        if tipo_documento != DocumentoTrabajador.TipoDocumento.OTRO:
-            DocumentoTrabajador.objects.filter(
-                trabajador=trabajador, tipo_documento=tipo_documento, activo=True
-            ).update(activo=False)
-
-        documento.save()
+        guardar_documento_trabajador(documento=documento, trabajador=trabajador)
 
         messages.success(
             request,
@@ -440,6 +886,7 @@ def expediente_documento_tipo_upload(request, trabajador_id, tipo_documento):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def expedientes_index(request):
     trabajadores = (
         Trabajador.objects.select_related(
@@ -742,6 +1189,9 @@ def expediente_documentos_manage(request, trabajador_id):
         ),
         pk=trabajador_id,
     )
+    bloqueo = _bloquear_operacion_expediente_historico(request, trabajador)
+    if bloqueo:
+        return bloqueo
 
     estado_expediente = obtener_estado_expediente_completo(trabajador)
 
@@ -756,6 +1206,7 @@ def expediente_documentos_manage(request, trabajador_id):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def expediente_detail(request, trabajador_id):
     trabajador = get_object_or_404(
         Trabajador.objects.select_related("area", "puesto").prefetch_related(
@@ -771,7 +1222,13 @@ def expediente_detail(request, trabajador_id):
 
     contratos = trabajador.contratos.select_related("plantilla").all()
     documentos = trabajador.documentos.all()
-    resguardos = trabajador.resguardos.prefetch_related("detalles").all()
+    resguardos = trabajador.resguardos.prefetch_related(
+        "detalles",
+        "cierres",
+        "cierres__detalles",
+    ).all()
+    for resguardo in resguardos:
+        _preparar_resguardo_para_consulta(resguardo)
     constancias = trabajador.constancias_laborales.select_related("plantilla").all()
     incapacidades = trabajador.incapacidades.all()
     actas_administrativas = trabajador.actas_administrativas.all()
@@ -835,21 +1292,27 @@ def expediente_detail(request, trabajador_id):
             "constancias": constancias,
             "incapacidades": incapacidades,
             "actas_administrativas": actas_administrativas,
+            "es_expediente_historico": _trabajador_tiene_expediente_historico(
+                trabajador
+            ),
         },
     )
 
 
 @login_required
+@permiso_modulo_required("RRHH", "crear")
 def documento_trabajador_create(request, trabajador_id):
     trabajador = get_object_or_404(Trabajador, pk=trabajador_id)
+    bloqueo = _bloquear_operacion_expediente_historico(request, trabajador)
+    if bloqueo:
+        return bloqueo
 
     if request.method == "POST":
         form = DocumentoTrabajadorForm(request.POST, request.FILES)
 
         if form.is_valid():
             documento = form.save(commit=False)
-            documento.trabajador = trabajador
-            documento.save()
+            guardar_documento_trabajador(documento=documento, trabajador=trabajador)
 
             return redirect(f"/recursos-humanos/expedientes/{trabajador.id}/?embed=1")
     else:
@@ -867,6 +1330,7 @@ def documento_trabajador_create(request, trabajador_id):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def documento_trabajador_download(request, pk):
     documento = get_object_or_404(DocumentoTrabajador, pk=pk)
 
@@ -880,20 +1344,176 @@ def documento_trabajador_download(request, pk):
     )
 
 
+def _nombre_seguro_archivo(nombre):
+    base = re.sub(r"[^A-Za-z0-9._-]+", "_", nombre).strip("._")
+    return base or "documento"
+
+
+def _archivos_expediente_laboral(trabajador):
+    """Construye el inventario descargable completo del expediente histórico."""
+    archivos = []
+
+    def agregar(carpeta, etiqueta, instancia, campo):
+        archivo = getattr(instancia, campo, None)
+        if archivo:
+            archivos.append((carpeta, etiqueta, archivo))
+
+    for documento in trabajador.documentos.filter(activo=True).order_by(
+        "tipo_documento", "id"
+    ):
+        agregar(
+            "01_documentos_personales",
+            f"{documento.get_tipo_documento_display()}_{documento.nombre}",
+            documento,
+            "archivo",
+        )
+    for contrato in trabajador.contratos.all().order_by("id"):
+        etiqueta = f"contrato_{contrato.pk}_{contrato.get_tipo_contrato_display()}"
+        agregar("02_contratos", f"{etiqueta}_generado", contrato, "archivo_generado")
+        agregar("02_contratos", f"{etiqueta}_firmado", contrato, "archivo_firmado")
+    for renuncia in trabajador.renuncias_voluntarias.all().order_by("id"):
+        agregar(
+            "03_renuncias_y_bajas",
+            f"renuncia_{renuncia.pk}_generada",
+            renuncia,
+            "documento_generado",
+        )
+        agregar(
+            "03_renuncias_y_bajas",
+            f"renuncia_{renuncia.pk}_firmada",
+            renuncia,
+            "documento_firmado",
+        )
+    for baja in trabajador.bajas_laborales.all().order_by("id"):
+        agregar(
+            "03_renuncias_y_bajas",
+            f"baja_{baja.pk}_{baja.get_estado_display()}",
+            baja,
+            "documento_baja",
+        )
+    for resguardo in trabajador.resguardos.all().order_by("id"):
+        agregar(
+            "04_resguardos",
+            f"resguardo_{resguardo.pk}_generado",
+            resguardo,
+            "documento_generado",
+        )
+        agregar(
+            "04_resguardos",
+            f"resguardo_{resguardo.pk}_firmado",
+            resguardo,
+            "documento_firmado",
+        )
+    for acta in trabajador.actas_administrativas.all().order_by("id"):
+        agregar("05_actas", f"acta_{acta.pk}_generada", acta, "documento_generado")
+        agregar("05_actas", f"acta_{acta.pk}_firmada", acta, "documento_firmado")
+    for constancia in trabajador.constancias_laborales.all().order_by("id"):
+        agregar(
+            "06_constancias",
+            f"constancia_{constancia.pk}_generada",
+            constancia,
+            "documento_generado",
+        )
+        agregar(
+            "06_constancias",
+            f"constancia_{constancia.pk}_firmada",
+            constancia,
+            "documento_firmado",
+        )
+    for incapacidad in trabajador.incapacidades.all().order_by("id"):
+        agregar(
+            "07_incapacidades",
+            f"incapacidad_{incapacidad.pk}_comprobante",
+            incapacidad,
+            "comprobante",
+        )
+    for vacaciones in trabajador.solicitudes_vacaciones.all().order_by("id"):
+        agregar(
+            "08_vacaciones",
+            f"vacaciones_{vacaciones.pk}_generada",
+            vacaciones,
+            "documento_generado",
+        )
+        agregar(
+            "08_vacaciones",
+            f"vacaciones_{vacaciones.pk}_firmada",
+            vacaciones,
+            "documento_firmado",
+        )
+    for credito in trabajador.creditos_infonavit.all().order_by("id"):
+        for aviso in credito.avisos.all().order_by("id"):
+            agregar(
+                "09_infonavit",
+                f"credito_{credito.pk}_{aviso.get_tipo_display()}_{aviso.fecha_aviso:%Y-%m-%d}",
+                aviso,
+                "archivo",
+            )
+    return archivos
+
+
 @login_required
+@permiso_modulo_required("RRHH", "editar")
+def expediente_documentos_zip(request, trabajador_id):
+    trabajador = get_object_or_404(Trabajador, pk=trabajador_id)
+    archivos = _archivos_expediente_laboral(trabajador)
+    if not archivos:
+        messages.warning(request, "El expediente no tiene archivos para descargar.")
+        return redirect(f"/recursos-humanos/expedientes/{trabajador.id}/?embed=1")
+
+    output = BytesIO()
+    indice = [f"EXPEDIENTE: {trabajador.nombre_completo}", "", "DOCUMENTOS INCLUIDOS:"]
+    usados = set()
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archivo_zip:
+        for numero, (carpeta, etiqueta, archivo_campo) in enumerate(archivos, 1):
+            extension = Path(archivo_campo.name).suffix.lower()
+            nombre_archivo = (
+                f"{numero:02d}_{_nombre_seguro_archivo(etiqueta)}{extension}"
+            )
+            nombre = f"{carpeta}/{nombre_archivo}"
+            while nombre in usados:
+                nombre_archivo = f"{Path(nombre_archivo).stem}_{numero}{extension}"
+                nombre = f"{carpeta}/{nombre_archivo}"
+            usados.add(nombre)
+            try:
+                with archivo_campo.open("rb") as archivo:
+                    archivo_zip.writestr(nombre, archivo.read())
+                indice.append(f"{numero}. {etiqueta} - {nombre}")
+            except (FileNotFoundError, OSError):
+                indice.append(f"{numero}. NO DISPONIBLE EN ALMACENAMIENTO - {etiqueta}")
+        archivo_zip.writestr("INDICE_DOCUMENTOS.txt", "\n".join(indice).encode("utf-8"))
+    output.seek(0)
+    nombre_trabajador = _nombre_seguro_archivo(trabajador.nombre_completo)
+    return FileResponse(
+        output,
+        as_attachment=True,
+        filename=f"expediente_{nombre_trabajador}.zip",
+        content_type="application/zip",
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "ver")
 def plantillas_index(request):
-    plantillas = PlantillaDocumento.objects.all()
+    plantillas = PlantillaDocumento.objects.select_related("empresa").all()
+    empresa_id = request.GET.get("empresa", "").strip()
+    if empresa_id:
+        plantillas = plantillas.filter(empresa_id=empresa_id)
 
     return render(
         request,
         "recursos_humanos/plantillas/index.html",
         {
             "plantillas": plantillas,
+            "empresas": Empresa.objects.filter(activa=True).order_by(
+                "nombre_comercial"
+            ),
+            "empresa_seleccionada": empresa_id,
         },
     )
 
 
 @login_required
+@permiso_modulo_required("RRHH", "crear")
 def plantilla_create(request):
     if request.method == "POST":
         form = PlantillaDocumentoForm(request.POST, request.FILES)
@@ -916,6 +1536,7 @@ def plantilla_create(request):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "editar")
 def plantilla_update(request, pk):
     plantilla = get_object_or_404(PlantillaDocumento, pk=pk)
 
@@ -941,6 +1562,7 @@ def plantilla_update(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def plantilla_download(request, pk):
     plantilla = get_object_or_404(PlantillaDocumento, pk=pk)
 
@@ -955,9 +1577,10 @@ def plantilla_download(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def contratos_index(request):
     contratos = ContratoTrabajador.objects.select_related(
-        "trabajador", "plantilla"
+        "trabajador", "plantilla", "configuracion_salarial"
     ).all()
 
     return render(
@@ -970,6 +1593,7 @@ def contratos_index(request):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "crear")
 def contrato_create(request):
     if request.method == "POST":
         form = ContratoTrabajadorForm(request.POST)
@@ -1025,6 +1649,7 @@ def contrato_create(request):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def contrato_download(request, pk):
     contrato = get_object_or_404(ContratoTrabajador, pk=pk)
 
@@ -1043,6 +1668,7 @@ def contrato_download(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def contrato_firmado_download(request, pk):
     contrato = get_object_or_404(ContratoTrabajador, pk=pk)
 
@@ -1057,6 +1683,7 @@ def contrato_firmado_download(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def resguardos_index(request):
     resguardos = (
         ResguardoTrabajador.objects.select_related(
@@ -1079,6 +1706,816 @@ def resguardos_index(request):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
+def resguardos_colectivos_index(request):
+    resguardos = (
+        ResguardoColectivo.objects.select_related("empresa", "area", "plantilla")
+        .prefetch_related("participantes", "detalles")
+        .all()
+    )
+
+    estado = request.GET.get("estado", "").strip()
+    if estado:
+        resguardos = resguardos.filter(estado=estado)
+
+    return render(
+        request,
+        "recursos_humanos/resguardos_colectivos/index.html",
+        {
+            "resguardos": resguardos,
+            "estados": ResguardoColectivo.EstadoResguardo.choices,
+            "estado_seleccionado": estado,
+        },
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "ver")
+def resguardo_colectivo_trabajadores_area(request, area_id):
+    trabajadores = Trabajador.objects.filter(
+        area_id=area_id,
+        activo=True,
+    ).order_by("nombre", "apellido_paterno", "apellido_materno")
+    return JsonResponse(
+        {
+            "trabajadores": [
+                {"id": trabajador.pk, "nombre": trabajador.nombre_completo}
+                for trabajador in trabajadores
+            ]
+        }
+    )
+
+
+def _guardar_formsets_resguardo_colectivo(
+    resguardo,
+    participantes_formset,
+    detalles_formset,
+):
+    participantes_formset.instance = resguardo
+    participantes = participantes_formset.save(commit=False)
+    participantes_eliminados = participantes_formset.deleted_objects
+    for participante in participantes_eliminados:
+        participante.asignaciones.filter(
+            estado=AsignacionDetalleResguardoColectivo.EstadoAsignacion.PENDIENTE
+        ).delete()
+        participante.delete()
+
+    for orden, participante in enumerate(participantes, start=1):
+        if not participante.pk:
+            participante.estado = (
+                ParticipanteResguardoColectivo.EstadoParticipante.PENDIENTE
+            )
+        participante.resguardo = resguardo
+        participante.orden = orden
+        participante.save()
+
+    detalles_formset.instance = resguardo
+    detalles = detalles_formset.save(commit=False)
+    for eliminado in detalles_formset.deleted_objects:
+        eliminado.delete()
+    for detalle in detalles:
+        detalle.resguardo = resguardo
+        detalle.modalidad_uso = resguardo.modalidad_uso
+        if (
+            resguardo.modalidad_uso
+            == ResguardoColectivo.ModalidadUso.ASIGNACION_INDIVIDUAL
+        ):
+            detalle.evidencia_entrega = None
+        detalle.save()
+
+    detalle = resguardo.detalles.order_by("pk").first()
+    if (
+        detalle
+        and resguardo.modalidad_uso
+        == ResguardoColectivo.ModalidadUso.ASIGNACION_INDIVIDUAL
+    ):
+        for participante_form in participantes_formset.forms:
+            if (
+                not participante_form.cleaned_data
+                or participante_form.cleaned_data.get("DELETE")
+            ):
+                continue
+            participante = participante_form.instance
+            asignacion = (
+                participante.asignaciones.filter(
+                    detalle=detalle,
+                    asignacion_origen__isnull=True,
+                )
+                .order_by("pk")
+                .first()
+            )
+            if asignacion is None:
+                asignacion = AsignacionDetalleResguardoColectivo(
+                    detalle=detalle,
+                    participante=participante,
+                    estado=AsignacionDetalleResguardoColectivo.EstadoAsignacion.PENDIENTE,
+                )
+            asignacion.identificador = (
+                participante_form.cleaned_data.get("articulo_identificador") or ""
+            )
+            asignacion.cantidad = (
+                participante_form.cleaned_data.get("articulo_cantidad") or 1
+            )
+            asignacion.talla = (
+                participante_form.cleaned_data.get("articulo_talla") or ""
+            )
+            asignacion.color = (
+                participante_form.cleaned_data.get("articulo_color") or ""
+            )
+            asignacion.marca = (
+                participante_form.cleaned_data.get("articulo_marca") or ""
+            )
+            asignacion.modelo = (
+                participante_form.cleaned_data.get("articulo_modelo") or ""
+            )
+            asignacion.numero_serie = (
+                participante_form.cleaned_data.get("articulo_numero_serie") or ""
+            )
+            asignacion.descripcion = (
+                participante_form.cleaned_data.get("articulo_descripcion") or ""
+            )
+            evidencia = participante_form.cleaned_data.get("articulo_evidencia")
+            if evidencia:
+                asignacion.evidencia_entrega = evidencia
+            asignacion.save()
+
+
+def _validar_cantidad_asignada_resguardo_colectivo(
+    resguardo,
+    participantes_formset,
+    detalles_formset,
+):
+    """Valida la distribución individual antes de persistir el borrador."""
+    if resguardo.modalidad_uso != ResguardoColectivo.ModalidadUso.ASIGNACION_INDIVIDUAL:
+        return
+
+    detalles = [
+        form.cleaned_data
+        for form in detalles_formset.forms
+        if form.cleaned_data and not form.cleaned_data.get("DELETE")
+    ]
+    if not detalles:
+        return
+
+    cantidad_total = Decimal(str(detalles[0].get("cantidad") or "0"))
+    cantidad_asignada = sum(
+        (
+            Decimal(str(form.cleaned_data.get("articulo_cantidad") or "0"))
+            for form in participantes_formset.forms
+            if form.cleaned_data and not form.cleaned_data.get("DELETE")
+        ),
+        Decimal("0"),
+    )
+    if cantidad_asignada != cantidad_total:
+        raise ValidationError(
+            "La suma de las cantidades asignadas a los participantes "
+            f"({cantidad_asignada}) debe ser igual a la cantidad total "
+            f"del artículo ({cantidad_total})."
+        )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "crear")
+@transaction.atomic
+def resguardo_colectivo_create(request):
+    if request.method == "POST":
+        form = ResguardoColectivoForm(request.POST, request.FILES)
+        resguardo_temporal = form.save(commit=False) if form.is_valid() else None
+        participantes_formset = ParticipanteResguardoColectivoFormSet(
+            request.POST,
+            request.FILES,
+            prefix="participantes",
+            instance=resguardo_temporal,
+        )
+        detalles_formset = DetalleResguardoColectivoFormSet(
+            request.POST,
+            request.FILES,
+            prefix="detalles",
+            instance=resguardo_temporal,
+        )
+
+        if (
+            resguardo_temporal is not None
+            and participantes_formset.is_valid()
+            and detalles_formset.is_valid()
+        ):
+            try:
+                _validar_cantidad_asignada_resguardo_colectivo(
+                    resguardo_temporal,
+                    participantes_formset,
+                    detalles_formset,
+                )
+            except ValidationError as error:
+                participantes_formset._non_form_errors = ErrorList(error.messages)
+            else:
+                try:
+                    with transaction.atomic():
+                        resguardo_temporal.estado = (
+                            ResguardoColectivo.EstadoResguardo.BORRADOR
+                        )
+                        resguardo_temporal.activo = True
+                        try:
+                            resguardo_temporal.plantilla = (
+                                obtener_plantilla_para_empresa(
+                                    tipo_documento=tipo_plantilla_resguardo_colectivo(
+                                        resguardo_temporal
+                                    ),
+                                    empresa=resguardo_temporal.empresa,
+                                )
+                            )
+                        except ValidationError:
+                            # La generación avisará si falta configurar la plantilla.
+                            resguardo_temporal.plantilla = None
+                        resguardo_temporal.save()
+                        _guardar_formsets_resguardo_colectivo(
+                            resguardo_temporal,
+                            participantes_formset,
+                            detalles_formset,
+                        )
+                except ValidationError as error:
+                    # Respaldo ante concurrencia o datos manipulados: el savepoint
+                    # evita conservar un encabezado o participantes incompletos.
+                    resguardo_temporal = form.save(commit=False)
+                    participantes_formset = ParticipanteResguardoColectivoFormSet(
+                        request.POST,
+                        request.FILES,
+                        prefix="participantes",
+                        instance=resguardo_temporal,
+                    )
+                    detalles_formset = DetalleResguardoColectivoFormSet(
+                        request.POST,
+                        request.FILES,
+                        prefix="detalles",
+                        instance=resguardo_temporal,
+                    )
+                    participantes_formset.is_valid()
+                    detalles_formset.is_valid()
+                    participantes_formset._non_form_errors = ErrorList(error.messages)
+                else:
+                    messages.success(
+                        request, "El resguardo colectivo fue creado en borrador."
+                    )
+                    if (
+                        resguardo_temporal.modalidad_uso
+                        == ResguardoColectivo.ModalidadUso.ASIGNACION_INDIVIDUAL
+                    ):
+                        return redirect(
+                            f"/recursos-humanos/resguardos-colectivos/"
+                            f"{resguardo_temporal.pk}/asignaciones/?embed=1"
+                        )
+                    return redirect(
+                        f"/recursos-humanos/resguardos-colectivos/"
+                        f"{resguardo_temporal.pk}/?embed=1"
+                    )
+    else:
+        form = ResguardoColectivoForm(initial={"fecha_entrega": timezone.localdate()})
+        participantes_formset = ParticipanteResguardoColectivoFormSet(
+            prefix="participantes"
+        )
+        detalles_formset = DetalleResguardoColectivoFormSet(prefix="detalles")
+
+    return render(
+        request,
+        "recursos_humanos/resguardos_colectivos/form.html",
+        {
+            "form": form,
+            "participantes_formset": participantes_formset,
+            "detalles_formset": detalles_formset,
+            "titulo": "Nuevo resguardo colectivo",
+        },
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+@transaction.atomic
+def resguardo_colectivo_update(request, pk):
+    resguardo = get_object_or_404(
+        ResguardoColectivo.objects.select_for_update(),
+        pk=pk,
+    )
+
+    if resguardo.estado != ResguardoColectivo.EstadoResguardo.BORRADOR:
+        messages.error(
+            request,
+            "Solo se puede editar un resguardo colectivo en borrador.",
+        )
+        return redirect(
+            f"/recursos-humanos/resguardos-colectivos/{resguardo.pk}/?embed=1"
+        )
+
+    if request.method == "POST":
+        form = ResguardoColectivoForm(
+            request.POST,
+            request.FILES,
+            instance=resguardo,
+        )
+        participantes_formset = ParticipanteResguardoColectivoFormSet(
+            request.POST,
+            request.FILES,
+            prefix="participantes",
+            instance=resguardo,
+        )
+        detalles_formset = DetalleResguardoColectivoFormSet(
+            request.POST,
+            request.FILES,
+            prefix="detalles",
+            instance=resguardo,
+        )
+
+        if (
+            form.is_valid()
+            and participantes_formset.is_valid()
+            and detalles_formset.is_valid()
+        ):
+            resguardo = form.save(commit=False)
+            try:
+                resguardo.plantilla = obtener_plantilla_para_empresa(
+                    tipo_documento=tipo_plantilla_resguardo_colectivo(resguardo),
+                    empresa=resguardo.empresa,
+                )
+            except ValidationError:
+                resguardo.plantilla = None
+            resguardo.save()
+            _guardar_formsets_resguardo_colectivo(
+                resguardo,
+                participantes_formset,
+                detalles_formset,
+            )
+            messages.success(request, "El borrador colectivo fue actualizado.")
+            return redirect(
+                f"/recursos-humanos/resguardos-colectivos/{resguardo.pk}/?embed=1"
+            )
+    else:
+        form = ResguardoColectivoForm(instance=resguardo)
+        participantes_formset = ParticipanteResguardoColectivoFormSet(
+            prefix="participantes",
+            instance=resguardo,
+        )
+        detalles_formset = DetalleResguardoColectivoFormSet(
+            prefix="detalles",
+            instance=resguardo,
+        )
+
+    return render(
+        request,
+        "recursos_humanos/resguardos_colectivos/form.html",
+        {
+            "form": form,
+            "participantes_formset": participantes_formset,
+            "detalles_formset": detalles_formset,
+            "resguardo": resguardo,
+            "titulo": f"Editar resguardo colectivo #{resguardo.pk}",
+        },
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "ver")
+def resguardo_colectivo_detail(request, pk):
+    resguardo = get_object_or_404(
+        ResguardoColectivo.objects.select_related(
+            "empresa", "area", "plantilla"
+        ).prefetch_related(
+            "participantes__trabajador__area",
+            "participantes__movimientos__registrado_por",
+            "detalles__asignaciones__participante",
+            "detalles__movimientos__registrado_por",
+        ),
+        pk=pk,
+    )
+
+    for detalle in resguardo.detalles.all():
+        detalle.cantidad_pendiente_visual = cantidad_pendiente_detalle_colectivo(
+            detalle
+        )
+
+    tiene_detalles_individuales = any(
+        detalle.modalidad_uso
+        == DetalleResguardoColectivo.ModalidadUso.ASIGNACION_INDIVIDUAL
+        for detalle in resguardo.detalles.all()
+    )
+
+    return render(
+        request,
+        "recursos_humanos/resguardos_colectivos/detail.html",
+        {
+            "resguardo": resguardo,
+            "tiene_detalles_individuales": tiene_detalles_individuales,
+        },
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+@transaction.atomic
+def resguardo_colectivo_asignaciones(request, pk):
+    resguardo = get_object_or_404(
+        ResguardoColectivo.objects.select_for_update().prefetch_related(
+            "participantes",
+            "detalles__asignaciones__participante",
+        ),
+        pk=pk,
+    )
+
+    if resguardo.estado != ResguardoColectivo.EstadoResguardo.BORRADOR:
+        messages.error(
+            request,
+            "Las asignaciones iniciales solo pueden editarse en borrador.",
+        )
+        return redirect(
+            f"/recursos-humanos/resguardos-colectivos/{resguardo.pk}/?embed=1"
+        )
+
+    detalles = list(
+        resguardo.detalles.filter(
+            modalidad_uso=(DetalleResguardoColectivo.ModalidadUso.ASIGNACION_INDIVIDUAL)
+        ).order_by("pk")
+    )
+
+    if not detalles:
+        messages.info(
+            request,
+            "Este resguardo no tiene artículos de asignación individual.",
+        )
+        return redirect(
+            f"/recursos-humanos/resguardos-colectivos/{resguardo.pk}/?embed=1"
+        )
+
+    formsets = []
+    todos_validos = True
+    for detalle in detalles:
+        participantes = list(resguardo.participantes.order_by("orden", "pk"))
+        sin_asignaciones = not detalle.asignaciones.exists()
+        formset_class = AsignacionDetalleResguardoColectivoFormSet
+        initial = None
+        if request.method == "GET" and sin_asignaciones:
+            formset_class = crear_asignacion_detalle_resguardo_colectivo_formset(
+                extra=len(participantes)
+            )
+            initial = [
+                {"participante": participante, "cantidad": 1}
+                for participante in participantes
+            ]
+        formset = formset_class(
+            request.POST if request.method == "POST" else None,
+            request.FILES if request.method == "POST" else None,
+            instance=detalle,
+            prefix=f"detalle-{detalle.pk}",
+            form_kwargs={"resguardo": resguardo},
+            initial=initial,
+        )
+        formsets.append((detalle, formset))
+        if request.method == "POST" and not formset.is_valid():
+            todos_validos = False
+
+    if request.method == "POST" and todos_validos:
+        for detalle, formset in formsets:
+            asignaciones = formset.save(commit=False)
+            for eliminada in formset.deleted_objects:
+                eliminada.delete()
+            for asignacion in asignaciones:
+                asignacion.detalle = detalle
+                asignacion.estado = (
+                    AsignacionDetalleResguardoColectivo.EstadoAsignacion.PENDIENTE
+                )
+                asignacion.asignacion_origen = None
+                asignacion.save()
+
+        messages.success(
+            request,
+            "La distribución individual fue guardada correctamente.",
+        )
+        return redirect(
+            f"/recursos-humanos/resguardos-colectivos/{resguardo.pk}/?embed=1"
+        )
+
+    return render(
+        request,
+        "recursos_humanos/resguardos_colectivos/asignaciones.html",
+        {
+            "resguardo": resguardo,
+            "formsets": formsets,
+        },
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+def resguardo_colectivo_generar_documento(request, pk):
+    resguardo = get_object_or_404(
+        ResguardoColectivo.objects.select_related(
+            "empresa", "plantilla"
+        ).prefetch_related("participantes", "detalles__asignaciones"),
+        pk=pk,
+    )
+    try:
+        generar_resguardo_colectivo_docx(resguardo)
+    except (ValidationError, ValueError) as error:
+        messages.error(
+            request,
+            "; ".join(error.messages) if hasattr(error, "messages") else str(error),
+        )
+    else:
+        messages.success(request, "El documento colectivo fue generado.")
+    return redirect(f"/recursos-humanos/resguardos-colectivos/{resguardo.pk}/?embed=1")
+
+
+@login_required
+@permiso_modulo_required("RRHH", "ver")
+def resguardo_colectivo_download(request, pk, campo):
+    resguardo = get_object_or_404(ResguardoColectivo, pk=pk)
+    archivos = {
+        "generado": resguardo.documento_generado,
+        "firmado": resguardo.documento_firmado,
+    }
+    archivo = archivos.get(campo)
+    if not archivo:
+        raise Http404("El archivo solicitado no está disponible.")
+    return FileResponse(
+        archivo.open("rb"),
+        as_attachment=True,
+        filename=archivo.name.split("/")[-1],
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+@transaction.atomic
+def resguardo_colectivo_subir_firmado(request, pk):
+    resguardo = get_object_or_404(
+        ResguardoColectivo.objects.select_for_update().prefetch_related(
+            "participantes", "detalles__asignaciones"
+        ),
+        pk=pk,
+    )
+    if resguardo.estado != ResguardoColectivo.EstadoResguardo.GENERADO:
+        messages.error(request, "Solo puede activarse un documento colectivo generado.")
+        return redirect(
+            f"/recursos-humanos/resguardos-colectivos/{resguardo.pk}/?embed=1"
+        )
+
+    if request.method == "POST":
+        form = ResguardoColectivoFirmadoForm(
+            request.POST, request.FILES, instance=resguardo
+        )
+        if form.is_valid():
+            resguardo = form.save(commit=False)
+            resguardo.estado = ResguardoColectivo.EstadoResguardo.ACTIVO
+            resguardo.save()
+            resguardo.participantes.filter(
+                estado=ParticipanteResguardoColectivo.EstadoParticipante.PENDIENTE
+            ).update(estado=ParticipanteResguardoColectivo.EstadoParticipante.ACTIVO)
+            for detalle in resguardo.detalles.all():
+                if (
+                    detalle.modalidad_uso
+                    == DetalleResguardoColectivo.ModalidadUso.USO_COMPARTIDO
+                ):
+                    MovimientoArticuloResguardoColectivo.objects.create(
+                        detalle=detalle,
+                        asignacion=None,
+                        tipo_movimiento=MovimientoArticuloResguardoColectivo.TipoMovimiento.ENTREGA,
+                        cantidad=detalle.cantidad,
+                        fecha_movimiento=resguardo.fecha_entrega,
+                        responsabilidad=DetalleCierreResguardoTrabajador.Responsabilidad.NO_APLICA,
+                        registrado_por=request.user,
+                    )
+                else:
+                    for asignacion in detalle.asignaciones.filter(
+                        estado=AsignacionDetalleResguardoColectivo.EstadoAsignacion.PENDIENTE
+                    ):
+                        asignacion.estado = (
+                            AsignacionDetalleResguardoColectivo.EstadoAsignacion.ACTIVA
+                        )
+                        asignacion.save(update_fields=["estado"])
+                        MovimientoArticuloResguardoColectivo.objects.create(
+                            detalle=detalle,
+                            asignacion=asignacion,
+                            tipo_movimiento=MovimientoArticuloResguardoColectivo.TipoMovimiento.ENTREGA,
+                            cantidad=asignacion.cantidad,
+                            fecha_movimiento=resguardo.fecha_entrega,
+                            responsabilidad=DetalleCierreResguardoTrabajador.Responsabilidad.NO_APLICA,
+                            registrado_por=request.user,
+                        )
+            messages.success(request, "El resguardo colectivo quedó activo.")
+            return redirect(
+                f"/recursos-humanos/resguardos-colectivos/{resguardo.pk}/?embed=1"
+            )
+    else:
+        form = ResguardoColectivoFirmadoForm(
+            instance=resguardo,
+            initial={"fecha_firma": timezone.localdate()},
+        )
+    return render(
+        request,
+        "recursos_humanos/resguardos_colectivos/subir_firmado.html",
+        {"resguardo": resguardo, "form": form},
+    )
+
+
+def _mensaje_error_validacion(error):
+    return "; ".join(error.messages) if hasattr(error, "messages") else str(error)
+
+
+def _render_operacion_colectiva(request, resguardo, form, titulo, descripcion):
+    return render(
+        request,
+        "recursos_humanos/resguardos_colectivos/operacion.html",
+        {
+            "resguardo": resguardo,
+            "form": form,
+            "titulo": titulo,
+            "descripcion": descripcion,
+        },
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+def resguardo_colectivo_movimiento_articulo(request, pk):
+    resguardo = get_object_or_404(ResguardoColectivo, pk=pk)
+    form = MovimientoArticuloColectivoForm(
+        request.POST or None, request.FILES or None, resguardo=resguardo
+    )
+    if request.method == "POST" and form.is_valid():
+        datos = form.cleaned_data
+        try:
+            registrar_movimiento_articulo_colectivo(
+                detalle=datos["detalle"],
+                asignacion=datos["asignacion"],
+                tipo_movimiento=datos["tipo_movimiento"],
+                cantidad=datos["cantidad"],
+                fecha_movimiento=datos["fecha_movimiento"],
+                causa=datos["causa"] or None,
+                responsabilidad=datos["responsabilidad"] or None,
+                observaciones=datos["observaciones"],
+                evidencia=datos["evidencia"],
+                registrado_por=request.user,
+            )
+        except ValidationError as error:
+            form.add_error(None, _mensaje_error_validacion(error))
+        else:
+            messages.success(request, "El resultado del artículo fue registrado.")
+            return redirect(f"/recursos-humanos/resguardos-colectivos/{pk}/?embed=1")
+    return _render_operacion_colectiva(
+        request,
+        resguardo,
+        form,
+        "Registrar resultado de artículo",
+        "Devolución, fin de vida, daño o extravío.",
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+def resguardo_colectivo_reposicion_individual(request, pk):
+    resguardo = get_object_or_404(ResguardoColectivo, pk=pk)
+    form = ReposicionIndividualColectivaForm(
+        request.POST or None, request.FILES or None, resguardo=resguardo
+    )
+    if request.method == "POST" and form.is_valid():
+        datos = form.cleaned_data
+        origen = datos["asignacion_origen"]
+        try:
+            registrar_reposicion_asignacion_colectiva(
+                detalle=origen.detalle,
+                asignacion_origen=origen,
+                cantidad=datos["cantidad"],
+                identificador=datos["identificador"],
+                fecha_movimiento=datos["fecha_movimiento"],
+                observaciones=datos["observaciones"],
+                evidencia=datos["evidencia"],
+                registrado_por=request.user,
+            )
+        except ValidationError as error:
+            form.add_error(None, _mensaje_error_validacion(error))
+        else:
+            messages.success(request, "La reposición individual fue registrada.")
+            return redirect(f"/recursos-humanos/resguardos-colectivos/{pk}/?embed=1")
+    return _render_operacion_colectiva(
+        request,
+        resguardo,
+        form,
+        "Reposición individual",
+        "Crea una asignación sustituta sin alterar el historial anterior.",
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+def resguardo_colectivo_reposicion_compartida(request, pk):
+    resguardo = get_object_or_404(ResguardoColectivo, pk=pk)
+    form = ReposicionCompartidaForm(
+        request.POST or None, request.FILES or None, resguardo=resguardo
+    )
+    if request.method == "POST" and form.is_valid():
+        datos = form.cleaned_data
+        origen = datos["movimiento_origen"]
+        try:
+            registrar_reposicion_compartida(
+                detalle=origen.detalle,
+                movimiento_origen=origen,
+                cantidad=datos["cantidad"],
+                fecha_movimiento=datos["fecha_movimiento"],
+                observaciones=datos["observaciones"],
+                evidencia=datos["evidencia"],
+                registrado_por=request.user,
+            )
+        except ValidationError as error:
+            form.add_error(None, _mensaje_error_validacion(error))
+        else:
+            messages.success(request, "La reposición compartida fue registrada.")
+            return redirect(f"/recursos-humanos/resguardos-colectivos/{pk}/?embed=1")
+    return _render_operacion_colectiva(
+        request,
+        resguardo,
+        form,
+        "Reposición compartida",
+        "Repone una cantidad liberada por un movimiento anterior.",
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+def resguardo_colectivo_salida_participante(request, pk):
+    resguardo = get_object_or_404(ResguardoColectivo, pk=pk)
+    form = SalidaParticipanteColectivoForm(
+        request.POST or None, request.FILES or None, resguardo=resguardo
+    )
+    if request.method == "POST" and form.is_valid():
+        datos = form.cleaned_data
+        try:
+            registrar_salida_participante_colectivo(
+                participante=datos["participante"],
+                tipo_salida=datos["tipo_salida"],
+                fecha_movimiento=datos["fecha_movimiento"],
+                observaciones=datos["observaciones"],
+                evidencia=datos["evidencia"],
+                registrado_por=request.user,
+            )
+        except ValidationError as error:
+            form.add_error(None, _mensaje_error_validacion(error))
+        else:
+            messages.success(request, "La salida del participante fue registrada.")
+            return redirect(f"/recursos-humanos/resguardos-colectivos/{pk}/?embed=1")
+    return _render_operacion_colectiva(
+        request,
+        resguardo,
+        form,
+        "Salida de participante",
+        "Primero deben resolverse todas sus asignaciones individuales.",
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+def resguardo_colectivo_reincorporar_participante(request, pk):
+    resguardo = get_object_or_404(ResguardoColectivo, pk=pk)
+    form = ReincorporacionParticipanteColectivoForm(
+        request.POST or None, request.FILES or None, resguardo=resguardo
+    )
+    if request.method == "POST" and form.is_valid():
+        datos = form.cleaned_data
+        try:
+            registrar_reincorporacion_participante_colectivo(
+                participante=datos["participante"],
+                fecha_movimiento=datos["fecha_movimiento"],
+                observaciones=datos["observaciones"],
+                evidencia=datos["evidencia"],
+                registrado_por=request.user,
+            )
+        except ValidationError as error:
+            form.add_error(None, _mensaje_error_validacion(error))
+        else:
+            messages.success(request, "El participante fue reincorporado.")
+            return redirect(f"/recursos-humanos/resguardos-colectivos/{pk}/?embed=1")
+    return _render_operacion_colectiva(
+        request,
+        resguardo,
+        form,
+        "Reincorporar participante",
+        "No se reactivarán sus asignaciones históricas.",
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+@transaction.atomic
+def resguardo_colectivo_cerrar(request, pk):
+    if request.method != "POST":
+        return redirect(f"/recursos-humanos/resguardos-colectivos/{pk}/?embed=1")
+    resguardo = get_object_or_404(ResguardoColectivo, pk=pk)
+    try:
+        cerrar_resguardo_colectivo(resguardo=resguardo)
+    except ValidationError as error:
+        messages.error(request, _mensaje_error_validacion(error))
+    else:
+        messages.success(request, "El resguardo colectivo quedó cerrado.")
+    return redirect(f"/recursos-humanos/resguardos-colectivos/{pk}/?embed=1")
+
+
+@login_required
+@permiso_modulo_required("RRHH", "crear")
 def resguardo_create(request):
     if request.method == "POST":
         form = ResguardoTrabajadorForm(request.POST, request.FILES)
@@ -1086,12 +2523,17 @@ def resguardo_create(request):
 
         if form.is_valid() and formset.is_valid():
             resguardo = form.save(commit=False)
+
+            resguardo.estado = ResguardoTrabajador.EstadoResguardo.BORRADOR
+            resguardo.activo = True
+
             resguardo.save()
 
             formset.instance = resguardo
             formset.save()
 
             return redirect("/recursos-humanos/resguardos/?embed=1")
+
     else:
         form = ResguardoTrabajadorForm()
         formset = DetalleResguardoFormSet()
@@ -1109,10 +2551,14 @@ def resguardo_create(request):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "crear")
 def resguardo_create_trabajador(request, trabajador_id):
     trabajador = get_object_or_404(
         Trabajador.objects.select_related("area", "puesto"), pk=trabajador_id
     )
+    bloqueo = _bloquear_operacion_expediente_historico(request, trabajador)
+    if bloqueo:
+        return bloqueo
 
     if request.method == "POST":
         form = ResguardoTrabajadorForm(
@@ -1122,13 +2568,18 @@ def resguardo_create_trabajador(request, trabajador_id):
 
         if form.is_valid() and formset.is_valid():
             resguardo = form.save(commit=False)
+
             resguardo.trabajador = trabajador
+            resguardo.estado = ResguardoTrabajador.EstadoResguardo.BORRADOR
+            resguardo.activo = True
+
             resguardo.save()
 
             formset.instance = resguardo
             formset.save()
 
             return redirect(f"/recursos-humanos/expedientes/{trabajador.id}/?embed=1")
+
     else:
         form = ResguardoTrabajadorForm(trabajador=trabajador)
         formset = DetalleResguardoFormSet()
@@ -1147,10 +2598,18 @@ def resguardo_create_trabajador(request, trabajador_id):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "editar")
 def resguardo_update(request, pk):
     resguardo = get_object_or_404(
         ResguardoTrabajador.objects.select_related("trabajador"), pk=pk
     )
+
+    if resguardo.estado != ResguardoTrabajador.EstadoResguardo.BORRADOR:
+        messages.error(
+            request,
+            "Solo se puede editar un resguardo mientras está en borrador.",
+        )
+        return redirect(f"/recursos-humanos/resguardos/{resguardo.id}/?embed=1")
 
     if request.method == "POST":
         form = ResguardoTrabajadorForm(
@@ -1191,6 +2650,7 @@ def resguardo_update(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def resguardo_detail(request, pk):
     resguardo = get_object_or_404(
         ResguardoTrabajador.objects.select_related(
@@ -1198,9 +2658,15 @@ def resguardo_detail(request, pk):
             "trabajador__area",
             "trabajador__puesto",
             "plantilla",
-        ).prefetch_related("detalles"),
+        ).prefetch_related(
+            "detalles",
+            "cierres__recibido_por",
+            "cierres__detalles__detalle_resguardo",
+        ),
         pk=pk,
     )
+
+    _preparar_resguardo_para_consulta(resguardo)
 
     return render(
         request,
@@ -1212,6 +2678,84 @@ def resguardo_detail(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "editar")
+@transaction.atomic
+def resguardo_clasificar_articulos(request, pk):
+    resguardo = get_object_or_404(
+        ResguardoTrabajador.objects.select_for_update().prefetch_related(
+            "detalles",
+            "detalles__detalles_cierre",
+        ),
+        pk=pk,
+    )
+
+    if resguardo.estado != ResguardoTrabajador.EstadoResguardo.ACTIVO:
+        messages.error(
+            request,
+            "La clasificación controlada solo está disponible para "
+            "resguardos activos.",
+        )
+        return redirect(f"/recursos-humanos/resguardos/{resguardo.id}/?embed=1")
+
+    detalles_por_clasificar = [
+        detalle
+        for detalle in resguardo.detalles.all()
+        if detalle.tipo_control == DetalleResguardoTrabajador.TipoControl.POR_CLASIFICAR
+    ]
+
+    if not detalles_por_clasificar:
+        messages.info(request, "Todos los artículos ya están clasificados.")
+        return redirect(f"/recursos-humanos/resguardos/{resguardo.id}/?embed=1")
+
+    if request.method == "POST":
+        errores = []
+        cambios = []
+        permitidos = {
+            DetalleResguardoTrabajador.TipoControl.RETORNABLE,
+            DetalleResguardoTrabajador.TipoControl.DESGASTE_USO,
+        }
+
+        for detalle in detalles_por_clasificar:
+            valor = request.POST.get(f"tipo_control_{detalle.id}", "")
+            if valor not in permitidos:
+                errores.append(
+                    f'Selecciona el tipo de control de "{detalle.nombre_articulo}".'
+                )
+            elif detalle.detalles_cierre.exists():
+                errores.append(
+                    f'No se puede reclasificar "{detalle.nombre_articulo}" porque '
+                    "ya tiene movimientos registrados."
+                )
+            else:
+                detalle.tipo_control = valor
+                cambios.append(detalle)
+
+        if errores:
+            for error in errores:
+                messages.error(request, error)
+        else:
+            DetalleResguardoTrabajador.objects.bulk_update(
+                cambios,
+                ["tipo_control"],
+            )
+            messages.success(
+                request,
+                "Los artículos históricos fueron clasificados correctamente.",
+            )
+            return redirect(f"/recursos-humanos/resguardos/{resguardo.id}/?embed=1")
+
+    return render(
+        request,
+        "recursos_humanos/resguardos/clasificar.html",
+        {
+            "resguardo": resguardo,
+            "detalles_por_clasificar": detalles_por_clasificar,
+        },
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "ver")
 def resguardo_download_file(request, pk, campo):
     resguardo = get_object_or_404(ResguardoTrabajador, pk=pk)
 
@@ -1234,34 +2778,33 @@ def resguardo_download_file(request, pk, campo):
 
 
 @login_required
-def resguardo_generar_documento(request, pk):
-    resguardo = get_object_or_404(
-        ResguardoTrabajador.objects.select_related(
-            "trabajador", "plantilla"
-        ).prefetch_related("detalles"),
-        pk=pk,
-    )
-
-    generar_resguardo_docx(resguardo)
-
-    return redirect(f"/recursos-humanos/resguardos/{resguardo.id}/?embed=1")
-
-
-@login_required
-def resguardo_download_generado(request, pk):
-    resguardo = get_object_or_404(ResguardoTrabajador, pk=pk)
-
-    if not resguardo.documento_generado:
-        raise Http404("El resguardo no tiene documento generado.")
-
+@permiso_modulo_required("RRHH", "ver")
+def resguardo_cierre_download_file(request, pk):
+    cierre = get_object_or_404(CierreResguardoTrabajador, pk=pk)
+    if not cierre.evidencia:
+        raise Http404("El cierre no tiene evidencia general.")
     return FileResponse(
-        resguardo.documento_generado.open("rb"),
+        cierre.evidencia.open("rb"),
         as_attachment=True,
-        filename=resguardo.documento_generado.name.split("/")[-1],
+        filename=cierre.evidencia.name.split("/")[-1],
     )
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
+def resguardo_movimiento_download_file(request, pk):
+    movimiento = get_object_or_404(DetalleCierreResguardoTrabajador, pk=pk)
+    if not movimiento.evidencia:
+        raise Http404("El movimiento no tiene evidencia individual.")
+    return FileResponse(
+        movimiento.evidencia.open("rb"),
+        as_attachment=True,
+        filename=movimiento.evidencia.name.split("/")[-1],
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
 def resguardo_subir_firmado(request, pk):
     resguardo = get_object_or_404(
         ResguardoTrabajador.objects.select_related(
@@ -1269,6 +2812,14 @@ def resguardo_subir_firmado(request, pk):
         ).prefetch_related("detalles"),
         pk=pk,
     )
+
+    if resguardo.estado != ResguardoTrabajador.EstadoResguardo.GENERADO:
+        messages.error(
+            request,
+            "El documento firmado solo puede cargarse cuando el resguardo "
+            "está generado.",
+        )
+        return redirect(f"/recursos-humanos/resguardos/{resguardo.id}/?embed=1")
 
     if request.method == "POST":
         form = ResguardoFirmadoForm(request.POST, request.FILES, instance=resguardo)
@@ -1300,6 +2851,154 @@ def resguardo_subir_firmado(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "editar")
+def resguardo_registrar_cierre(request, pk):
+    resguardo = get_object_or_404(
+        ResguardoTrabajador.objects.select_related(
+            "trabajador",
+            "trabajador__area",
+            "trabajador__puesto",
+        ).prefetch_related(
+            "detalles",
+            "cierres",
+            "cierres__detalles",
+        ),
+        pk=pk,
+    )
+    for detalle in resguardo.detalles.all():
+        detalle.cantidad_resuelta_visual = cantidad_resuelta_detalle(detalle)
+        detalle.cantidad_pendiente_visual = cantidad_pendiente_detalle(detalle)
+
+    if resguardo.estado != ResguardoTrabajador.EstadoResguardo.ACTIVO:
+        messages.error(
+            request,
+            "Solo se pueden registrar devoluciones o cierres "
+            "sobre resguardos activos.",
+        )
+        return redirect(f"/recursos-humanos/resguardos/{resguardo.id}/?embed=1")
+
+    if request.method == "POST":
+        form = CierreResguardoForm(
+            request.POST,
+            request.FILES,
+            prefix="cierre",
+        )
+
+        formset = MovimientoCierreResguardoFormSet(
+            request.POST,
+            request.FILES,
+            prefix="movimientos",
+            form_kwargs={
+                "resguardo": resguardo,
+            },
+        )
+
+        if form.is_valid() and formset.is_valid():
+
+            movimientos = []
+
+            for movimiento_form in formset:
+
+                if not movimiento_form.cleaned_data:
+                    continue
+
+                if movimiento_form.cleaned_data.get("DELETE"):
+                    continue
+
+                detalle = movimiento_form.cleaned_data.get("detalle")
+
+                if not detalle:
+                    continue
+
+                movimientos.append(
+                    {
+                        "detalle_id": detalle.pk,
+                        "cantidad": (movimiento_form.cleaned_data.get("cantidad")),
+                        "resultado": (movimiento_form.cleaned_data.get("resultado")),
+                        "causa": (movimiento_form.cleaned_data.get("causa")),
+                        "recibido_fisicamente": (
+                            movimiento_form.cleaned_data.get(
+                                "recibido_fisicamente",
+                                False,
+                            )
+                        ),
+                        "responsabilidad": (
+                            movimiento_form.cleaned_data.get("responsabilidad")
+                        ),
+                        "observaciones": (
+                            movimiento_form.cleaned_data.get(
+                                "observaciones",
+                                "",
+                            )
+                        ),
+                        "evidencia": (movimiento_form.cleaned_data.get("evidencia")),
+                    }
+                )
+
+            try:
+                resultado = registrar_cierre_resguardo(
+                    resguardo=resguardo,
+                    recibido_por=request.user,
+                    movimientos=movimientos,
+                    fecha_cierre=form.cleaned_data["fecha_cierre"],
+                    observaciones=form.cleaned_data.get(
+                        "observaciones",
+                        "",
+                    ),
+                    evidencia_general=form.cleaned_data.get("evidencia_general"),
+                )
+
+            except ValidationError as error:
+                form.add_error(
+                    None,
+                    error,
+                )
+
+            else:
+                if resultado["cerrado"]:
+                    messages.success(
+                        request,
+                        "Recepción registrada correctamente. "
+                        "Todas las partidas fueron resueltas y "
+                        "el resguardo quedó cerrado.",
+                    )
+
+                else:
+                    messages.success(
+                        request,
+                        "Recepción parcial registrada correctamente. "
+                        "El resguardo continúa activo porque todavía "
+                        "existen artículos pendientes.",
+                    )
+
+                return redirect(
+                    f"/recursos-humanos/resguardos/" f"{resguardo.id}/?embed=1"
+                )
+
+    else:
+        form = CierreResguardoForm(prefix="cierre")
+
+        formset = MovimientoCierreResguardoFormSet(
+            prefix="movimientos",
+            form_kwargs={
+                "resguardo": resguardo,
+            },
+        )
+
+    return render(
+        request,
+        "recursos_humanos/resguardos/cerrar.html",
+        {
+            "resguardo": resguardo,
+            "form": form,
+            "formset": formset,
+            "titulo": "Registrar devolución / cierre",
+        },
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "ver")
 def resguardo_download_firmado(request, pk):
     resguardo = get_object_or_404(ResguardoTrabajador, pk=pk)
 
@@ -1314,6 +3013,7 @@ def resguardo_download_firmado(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def nomina_index(request):
     return render_rh_page(
         request,
@@ -1324,6 +3024,7 @@ def nomina_index(request):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def vacaciones_index(request):
     solicitudes = (
         SolicitudVacaciones.objects.select_related(
@@ -1355,8 +3056,7 @@ def vacaciones_index(request):
     )
 
     resumen_vacaciones_trabajadores = [
-        obtener_resumen_vacaciones_trabajador(trabajador)
-        for trabajador in trabajadores_resumen
+        calcular_resumen_vacaciones(trabajador) for trabajador in trabajadores_resumen
     ]
 
     return render(
@@ -1462,6 +3162,7 @@ def vacaciones_update(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def vacaciones_detail(request, pk):
     solicitud = get_object_or_404(
         SolicitudVacaciones.objects.select_related(
@@ -1607,12 +3308,250 @@ def vacaciones_generar_documento(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def imss_infonavit_index(request):
-    return render_rh_page(
+    creditos = CreditoInfonavit.objects.select_related(
+        "trabajador", "trabajador__area", "trabajador__empresa", "verificado_por"
+    ).annotate(total_avisos=Count("avisos"))
+    busqueda = request.GET.get("q", "").strip()
+    estado = request.GET.get("estado", "").strip()
+    if busqueda:
+        creditos = creditos.filter(
+            Q(trabajador__nombre__icontains=busqueda)
+            | Q(trabajador__apellido_paterno__icontains=busqueda)
+            | Q(trabajador__apellido_materno__icontains=busqueda)
+            | Q(numero_credito__icontains=busqueda)
+        )
+    if estado in CreditoInfonavit.Estado.values:
+        creditos = creditos.filter(estado=estado)
+
+    return render(
         request,
-        "IMSS / INFONAVIT",
-        "Datos de seguridad social, crédito INFONAVIT y documentación relacionada.",
-        "bi-hospital",
+        "recursos_humanos/infonavit/index.html",
+        {
+            "creditos": creditos,
+            "busqueda": busqueda,
+            "estado_seleccionado": estado,
+            "estados": CreditoInfonavit.Estado.choices,
+        },
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "ver")
+def infonavit_detail(request, pk):
+    credito = get_object_or_404(
+        CreditoInfonavit.objects.select_related(
+            "trabajador",
+            "trabajador__area",
+            "trabajador__empresa",
+            "verificado_por",
+        ).prefetch_related(
+            "avisos__registrado_por",
+        ),
+        pk=pk,
+    )
+
+    descuentos = (
+        DescuentoProgramadoInfonavit.objects.filter(
+            aviso__credito=credito,
+        )
+        .select_related(
+            "aviso",
+            "gestionado_por",
+        )
+        .order_by(
+            "fecha_programada",
+            "numero_parcialidad",
+            "id",
+        )
+    )
+
+    return render(
+        request,
+        "recursos_humanos/infonavit/detail.html",
+        {
+            "credito": credito,
+            "descuentos": descuentos,
+            "puede_autorizar": usuario_tiene_permiso(
+                request.user,
+                "RRHH",
+                "autorizar",
+            ),
+            "puede_crear": usuario_tiene_permiso(
+                request.user,
+                "RRHH",
+                "crear",
+            ),
+            "puede_editar": usuario_tiene_permiso(
+                request.user,
+                "RRHH",
+                "editar",
+            ),
+            "hoy": timezone.localdate(),
+        },
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "autorizar")
+def infonavit_verificar(request, pk):
+    credito = get_object_or_404(CreditoInfonavit, pk=pk)
+    initial = {
+        "numero_credito": credito.numero_credito,
+        "fecha_verificacion": credito.fecha_verificacion or timezone.localdate(),
+        "observaciones": credito.observaciones,
+    }
+    if request.method == "POST":
+        form = VerificacionCreditoInfonavitForm(request.POST)
+        if form.is_valid():
+            try:
+                verificar_credito_infonavit(
+                    credito=credito,
+                    numero_credito=form.cleaned_data["numero_credito"],
+                    fecha_verificacion=form.cleaned_data["fecha_verificacion"],
+                    usuario=request.user,
+                    observaciones=form.cleaned_data["observaciones"],
+                )
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                messages.success(
+                    request, "Crédito verificado en el portal correctamente."
+                )
+                return redirect(f"/recursos-humanos/infonavit/{credito.id}/?embed=1")
+    else:
+        form = VerificacionCreditoInfonavitForm(initial=initial)
+    return render(
+        request,
+        "recursos_humanos/infonavit/form.html",
+        {"form": form, "credito": credito, "titulo": "Verificar crédito en portal"},
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "crear")
+def infonavit_aviso_create(request, pk):
+    credito = get_object_or_404(CreditoInfonavit, pk=pk)
+    if request.method == "POST":
+        form = AvisoInfonavitForm(request.POST, request.FILES)
+        if form.is_valid():
+            try:
+                registrar_aviso_infonavit(
+                    credito=credito,
+                    usuario=request.user,
+                    datos=form.cleaned_data,
+                )
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                messages.success(request, "Aviso Infonavit registrado correctamente.")
+                return redirect(f"/recursos-humanos/infonavit/{credito.id}/?embed=1")
+    else:
+        form = AvisoInfonavitForm(
+            initial={
+                "fecha_aviso": timezone.localdate(),
+                "fecha_inicio_aplicacion": timezone.localdate(),
+            }
+        )
+    return render(
+        request,
+        "recursos_humanos/infonavit/form.html",
+        {"form": form, "credito": credito, "titulo": "Registrar aviso Infonavit"},
+    )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "ver")
+def infonavit_aviso_download(request, pk):
+    aviso = get_object_or_404(AvisoInfonavit, pk=pk)
+    if not aviso.archivo:
+        raise Http404("El aviso no tiene documento asociado.")
+    return FileResponse(
+        aviso.archivo.open("rb"),
+        as_attachment=True,
+        filename=Path(aviso.archivo.name).name,
+    )
+
+
+@login_required
+@require_POST
+@permiso_modulo_required("RRHH", "editar")
+def infonavit_descuento_confirmar(request, pk):
+    descuento = get_object_or_404(
+        DescuentoProgramadoInfonavit.objects.select_related(
+            "aviso",
+            "aviso__credito",
+        ),
+        pk=pk,
+    )
+
+    try:
+        confirmar_descuento_programado(
+            descuento=descuento,
+            usuario=request.user,
+            observaciones=request.POST.get(
+                "observaciones",
+                "",
+            ),
+        )
+
+    except ValidationError as error:
+        messages.error(
+            request,
+            " ".join(error.messages),
+        )
+
+    else:
+        messages.success(
+            request,
+            (
+                f"Parcialidad #{descuento.numero_parcialidad} "
+                "confirmada como capturada en nómina."
+            ),
+        )
+
+    return redirect(
+        f"/recursos-humanos/infonavit/" f"{descuento.aviso.credito_id}/?embed=1"
+    )
+
+
+@login_required
+@require_POST
+@permiso_modulo_required("RRHH", "editar")
+def infonavit_descuento_omitir(request, pk):
+    descuento = get_object_or_404(
+        DescuentoProgramadoInfonavit.objects.select_related(
+            "aviso",
+            "aviso__credito",
+        ),
+        pk=pk,
+    )
+
+    try:
+        omitir_descuento_programado(
+            descuento=descuento,
+            usuario=request.user,
+            observaciones=request.POST.get(
+                "observaciones",
+                "",
+            ),
+        )
+
+    except ValidationError as error:
+        messages.error(
+            request,
+            " ".join(error.messages),
+        )
+
+    else:
+        messages.warning(
+            request,
+            (f"Parcialidad #{descuento.numero_parcialidad} " "marcada como omitida."),
+        )
+
+    return redirect(
+        f"/recursos-humanos/infonavit/" f"{descuento.aviso.credito_id}/?embed=1"
     )
 
 
@@ -1631,6 +3570,7 @@ def memorandums_index(request):
         "trabajador__puesto",
         "plantilla",
         "registrado_por",
+        "dia_no_laborable",
     ).all()
 
     return render(
@@ -1645,8 +3585,8 @@ def memorandums_index(request):
 @login_required
 @permiso_cualquier_modulo_required(
     [
-        ("RRHH", "ver"),
-        ("DIRECCION", "ver"),
+        ("RRHH", "crear"),
+        ("DIRECCION", "crear"),
     ]
 )
 def memorandum_create(request):
@@ -1671,6 +3611,19 @@ def memorandum_create(request):
             "form": form,
             "titulo": "Nuevo memorándum",
             "modo": "crear",
+            "dias_no_laborables_data": list(
+                DiaNoLaborable.objects.filter(activo=True).values(
+                    "id", "empresa_id", "fecha_inicio", "fecha_fin", "nombre"
+                )
+            ),
+            "empresas_memorandum_data": list(
+                Empresa.objects.filter(activa=True).values(
+                    "id", "razon_social", "representante_legal", "lugar_firma"
+                )
+            ),
+            "trabajadores_memorandum_data": list(
+                Trabajador.objects.filter(activo=True).values("id", "empresa_id")
+            ),
         },
     )
 
@@ -1678,8 +3631,8 @@ def memorandum_create(request):
 @login_required
 @permiso_cualquier_modulo_required(
     [
-        ("RRHH", "ver"),
-        ("DIRECCION", "ver"),
+        ("RRHH", "editar"),
+        ("DIRECCION", "editar"),
     ]
 )
 def memorandum_update(request, pk):
@@ -1721,6 +3674,19 @@ def memorandum_update(request, pk):
             "memorandum": memorandum,
             "titulo": "Editar memorándum",
             "modo": "editar",
+            "dias_no_laborables_data": list(
+                DiaNoLaborable.objects.filter(activo=True).values(
+                    "id", "empresa_id", "fecha_inicio", "fecha_fin", "nombre"
+                )
+            ),
+            "empresas_memorandum_data": list(
+                Empresa.objects.filter(activa=True).values(
+                    "id", "razon_social", "representante_legal", "lugar_firma"
+                )
+            ),
+            "trabajadores_memorandum_data": list(
+                Trabajador.objects.filter(activo=True).values("id", "empresa_id")
+            ),
         },
     )
 
@@ -1741,6 +3707,7 @@ def memorandum_detail(request, pk):
             "trabajador__puesto",
             "plantilla",
             "registrado_por",
+            "dia_no_laborable",
         ),
         pk=pk,
     )
@@ -1757,8 +3724,8 @@ def memorandum_detail(request, pk):
 @login_required
 @permiso_cualquier_modulo_required(
     [
-        ("RRHH", "ver"),
-        ("DIRECCION", "ver"),
+        ("RRHH", "editar"),
+        ("DIRECCION", "editar"),
     ]
 )
 def memorandum_generar_documento(request, pk):
@@ -1826,8 +3793,8 @@ def memorandum_download_firmado(request, pk):
 @login_required
 @permiso_cualquier_modulo_required(
     [
-        ("RRHH", "ver"),
-        ("DIRECCION", "ver"),
+        ("RRHH", "editar"),
+        ("DIRECCION", "editar"),
     ]
 )
 def memorandum_subir_firmado(request, pk):
@@ -1867,8 +3834,8 @@ def memorandum_subir_firmado(request, pk):
 @login_required
 @permiso_cualquier_modulo_required(
     [
-        ("RRHH", "ver"),
-        ("DIRECCION", "ver"),
+        ("RRHH", "autorizar"),
+        ("DIRECCION", "autorizar"),
     ]
 )
 def memorandum_cancelar(request, pk):
@@ -1886,8 +3853,8 @@ def memorandum_cancelar(request, pk):
 @login_required
 @permiso_cualquier_modulo_required(
     [
-        ("RRHH", "ver"),
-        ("DIRECCION", "ver"),
+        ("RRHH", "crear"),
+        ("DIRECCION", "crear"),
     ]
 )
 def cartas_recomendacion_index(request):
@@ -1911,8 +3878,8 @@ def cartas_recomendacion_index(request):
 @login_required
 @permiso_cualquier_modulo_required(
     [
-        ("RRHH", "ver"),
-        ("DIRECCION", "ver"),
+        ("RRHH", "crear"),
+        ("DIRECCION", "crear"),
     ]
 )
 def carta_recomendacion_create(request):
@@ -1948,8 +3915,8 @@ def carta_recomendacion_create(request):
 @login_required
 @permiso_cualquier_modulo_required(
     [
-        ("RRHH", "ver"),
-        ("DIRECCION", "ver"),
+        ("RRHH", "editar"),
+        ("DIRECCION", "editar"),
     ]
 )
 def carta_recomendacion_update(request, pk):
@@ -2029,8 +3996,8 @@ def carta_recomendacion_detail(request, pk):
 @login_required
 @permiso_cualquier_modulo_required(
     [
-        ("RRHH", "ver"),
-        ("DIRECCION", "ver"),
+        ("RRHH", "editar"),
+        ("DIRECCION", "editar"),
     ]
 )
 def carta_recomendacion_generar_documento(request, pk):
@@ -2099,8 +4066,8 @@ def carta_recomendacion_download_firmada(request, pk):
 @login_required
 @permiso_cualquier_modulo_required(
     [
-        ("RRHH", "ver"),
-        ("DIRECCION", "ver"),
+        ("RRHH", "editar"),
+        ("DIRECCION", "editar"),
     ]
 )
 def carta_recomendacion_subir_firmada(request, pk):
@@ -2143,8 +4110,8 @@ def carta_recomendacion_subir_firmada(request, pk):
 @login_required
 @permiso_cualquier_modulo_required(
     [
-        ("RRHH", "ver"),
-        ("DIRECCION", "ver"),
+        ("RRHH", "autorizar"),
+        ("DIRECCION", "autorizar"),
     ]
 )
 def carta_recomendacion_cancelar(request, pk):
@@ -2232,7 +4199,7 @@ def baja_create(request):
 
 
 @login_required
-@permiso_modulo_required("RRHH", "ver")
+@permiso_cualquier_modulo_required([("RRHH", "ver"), ("DIRECCION", "ver")])
 def baja_detail(request, pk):
     baja = get_object_or_404(
         BajaTrabajador.objects.select_related(
@@ -2240,6 +4207,7 @@ def baja_detail(request, pk):
             "trabajador__area",
             "trabajador__puesto",
             "trabajador__empresa",
+            "renuncia_origen",
             "registrado_por",
             "confirmado_por",
             "cancelado_por",
@@ -2252,6 +4220,22 @@ def baja_detail(request, pk):
         .select_related("trabajador")
         .prefetch_related("detalles")
     )
+    participaciones_colectivas_pendientes = (
+        obtener_participaciones_colectivas_pendientes(baja.trabajador)
+        .select_related("resguardo", "resguardo__area", "resguardo__empresa")
+        .prefetch_related("resguardo__detalles")
+    )
+    total_resguardos_individuales = resguardos_pendientes.count()
+    total_resguardos_colectivos = participaciones_colectivas_pendientes.count()
+    puede_corregir_baja = usuario_tiene_permiso(request.user, "RRHH", "editar")
+    puede_cancelar_proceso = usuario_tiene_permiso(
+        request.user, "DIRECCION", "autorizar"
+    )
+    cancelacion_form = CancelacionBajaForm(
+        puede_corregir=puede_corregir_baja,
+        puede_cancelar_proceso=puede_cancelar_proceso,
+        tiene_renuncia=bool(baja.renuncia_origen_id),
+    )
 
     return render(
         request,
@@ -2259,13 +4243,25 @@ def baja_detail(request, pk):
         {
             "baja": baja,
             "resguardos_pendientes": resguardos_pendientes,
-            "total_resguardos_pendientes": resguardos_pendientes.count(),
+            "participaciones_colectivas_pendientes": (
+                participaciones_colectivas_pendientes
+            ),
+            "total_resguardos_individuales": total_resguardos_individuales,
+            "total_resguardos_colectivos": total_resguardos_colectivos,
+            "total_resguardos_pendientes": (
+                total_resguardos_individuales + total_resguardos_colectivos
+            ),
+            "cancelacion_form": cancelacion_form,
+            "puede_cancelar_baja": (
+                puede_corregir_baja
+                or (puede_cancelar_proceso and baja.renuncia_origen_id)
+            ),
         },
     )
 
 
 @login_required
-@permiso_modulo_required("RRHH", "editar")
+@permiso_modulo_required("RRHH", "autorizar")
 def baja_confirmar(request, pk):
     baja = get_object_or_404(
         BajaTrabajador.objects.select_related(
@@ -2291,20 +4287,73 @@ def baja_confirmar(request, pk):
 
 
 @login_required
-@permiso_modulo_required("RRHH", "editar")
+@permiso_cualquier_modulo_required([("RRHH", "editar"), ("DIRECCION", "autorizar")])
 def baja_cancelar(request, pk):
-    baja = get_object_or_404(BajaTrabajador, pk=pk)
+    baja = get_object_or_404(
+        BajaTrabajador.objects.select_related(
+            "renuncia_origen",
+            "renuncia_origen__intencion_renuncia",
+        ),
+        pk=pk,
+    )
 
     if request.method == "POST":
-        try:
-            cancelar_baja_trabajador(baja=baja, usuario_cancela=request.user)
-
-            messages.success(request, "Baja laboral cancelada correctamente.")
-
-        except ValidationError as error:
-            messages.error(request, error)
+        puede_corregir = usuario_tiene_permiso(request.user, "RRHH", "editar")
+        puede_cancelar_proceso = usuario_tiene_permiso(
+            request.user, "DIRECCION", "autorizar"
+        )
+        form = CancelacionBajaForm(
+            request.POST,
+            puede_corregir=puede_corregir,
+            puede_cancelar_proceso=puede_cancelar_proceso,
+            tiene_renuncia=bool(baja.renuncia_origen_id),
+        )
+        if form.is_valid():
+            try:
+                cancelar_baja_trabajador(
+                    baja=baja,
+                    usuario_cancela=request.user,
+                    alcance=form.cleaned_data["alcance"],
+                    motivo=form.cleaned_data["motivo"],
+                )
+            except ValidationError as error:
+                messages.error(request, error)
+            else:
+                messages.success(request, "Baja laboral cancelada correctamente.")
+        else:
+            messages.error(
+                request,
+                "No fue posible cancelar: revisa el alcance y captura el motivo.",
+            )
 
     return redirect(f"/recursos-humanos/bajas/{baja.id}/?embed=1")
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+def renuncia_preparar_baja(request, pk):
+    renuncia = get_object_or_404(
+        RenunciaVoluntaria.objects.select_related(
+            "trabajador",
+            "intencion_renuncia",
+        ),
+        pk=pk,
+        activo=True,
+        estado=RenunciaVoluntaria.EstadoRenuncia.RECIBIDA_RH,
+    )
+    if request.method == "POST":
+        try:
+            baja, creada = recibir_renuncia_firmada(
+                renuncia=renuncia,
+                usuario_recibe=request.user,
+            )
+        except ValidationError as error:
+            messages.error(request, error)
+        else:
+            if creada:
+                messages.success(request, "Se preparó una nueva baja corregida.")
+            return redirect(f"/recursos-humanos/bajas/{baja.id}/?embed=1")
+    return redirect("/recursos-humanos/renuncias/?embed=1")
 
 
 @login_required
@@ -2532,7 +4581,7 @@ def acta_subir_firmada(request, pk):
 
 
 @login_required
-@permiso_modulo_required("RRHH", "editar")
+@permiso_modulo_required("RRHH", "autorizar")
 def acta_cancelar(request, pk):
     acta = get_object_or_404(ActaAdministrativa, pk=pk)
 
@@ -2546,6 +4595,7 @@ def acta_cancelar(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def finiquitos_index(request):
     return render_rh_page(
         request,
@@ -2556,6 +4606,7 @@ def finiquitos_index(request):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def reportes_index(request):
     return render_rh_page(
         request,
@@ -2566,6 +4617,7 @@ def reportes_index(request):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "editar")
 def contrato_subir_firmado(request, pk):
     contrato = get_object_or_404(
         ContratoTrabajador.objects.select_related("trabajador", "plantilla"), pk=pk
@@ -2595,6 +4647,7 @@ def contrato_subir_firmado(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "editar")
 def resguardo_generar_documento(request, pk):
     resguardo = get_object_or_404(
         ResguardoTrabajador.objects.select_related(
@@ -2603,12 +4656,20 @@ def resguardo_generar_documento(request, pk):
         pk=pk,
     )
 
+    if resguardo.estado != ResguardoTrabajador.EstadoResguardo.BORRADOR:
+        messages.error(
+            request,
+            "Solo se puede generar el documento de un resguardo en borrador.",
+        )
+        return redirect(f"/recursos-humanos/resguardos/{resguardo.id}/?embed=1")
+
     generar_resguardo_docx(resguardo)
 
     return redirect(f"/recursos-humanos/resguardos/{resguardo.id}/?embed=1")
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def resguardo_download_generado(request, pk):
     resguardo = get_object_or_404(ResguardoTrabajador, pk=pk)
 
@@ -2623,151 +4684,7 @@ def resguardo_download_generado(request, pk):
 
 
 @login_required
-def constancias_index(request):
-    constancias = ConstanciaLaboral.objects.select_related(
-        "trabajador",
-        "trabajador__area",
-        "trabajador__puesto",
-        "plantilla",
-    ).all()
-
-    return render(
-        request,
-        "recursos_humanos/constancias/index.html",
-        {
-            "constancias": constancias,
-        },
-    )
-
-
-@login_required
-def constancia_create(request):
-    if request.method == "POST":
-        form = ConstanciaLaboralForm(request.POST)
-
-        if form.is_valid():
-            form.save()
-            return redirect("/recursos-humanos/constancias/?embed=1")
-    else:
-        form = ConstanciaLaboralForm()
-
-    return render(
-        request,
-        "recursos_humanos/constancias/form.html",
-        {
-            "form": form,
-            "titulo": "Nueva constancia laboral",
-            "modo": "crear",
-        },
-    )
-
-
-@login_required
-def constancia_create_trabajador(request, trabajador_id):
-    trabajador = get_object_or_404(
-        Trabajador.objects.select_related("area", "puesto"), pk=trabajador_id
-    )
-
-    if request.method == "POST":
-        form = ConstanciaLaboralForm(request.POST, trabajador=trabajador)
-
-        if form.is_valid():
-            constancia = form.save(commit=False)
-            constancia.trabajador = trabajador
-            constancia.save()
-
-            return redirect(f"/recursos-humanos/expedientes/{trabajador.id}/?embed=1")
-    else:
-        form = ConstanciaLaboralForm(trabajador=trabajador)
-
-    return render(
-        request,
-        "recursos_humanos/constancias/form.html",
-        {
-            "form": form,
-            "trabajador": trabajador,
-            "titulo": "Nueva constancia laboral",
-            "modo": "crear",
-        },
-    )
-
-
-@login_required
-def constancia_update(request, pk):
-    constancia = get_object_or_404(
-        ConstanciaLaboral.objects.select_related("trabajador"), pk=pk
-    )
-
-    if request.method == "POST":
-        form = ConstanciaLaboralForm(
-            request.POST, instance=constancia, trabajador=constancia.trabajador
-        )
-
-        if form.is_valid():
-            constancia_actualizada = form.save(commit=False)
-            constancia_actualizada.trabajador = constancia.trabajador
-            constancia_actualizada.save()
-
-            return redirect("/recursos-humanos/constancias/?embed=1")
-    else:
-        form = ConstanciaLaboralForm(
-            instance=constancia, trabajador=constancia.trabajador
-        )
-
-    return render(
-        request,
-        "recursos_humanos/constancias/form.html",
-        {
-            "form": form,
-            "constancia": constancia,
-            "trabajador": constancia.trabajador,
-            "titulo": "Editar constancia laboral",
-            "modo": "editar",
-        },
-    )
-
-
-@login_required
-def constancia_detail(request, pk):
-    constancia = get_object_or_404(
-        ConstanciaLaboral.objects.select_related(
-            "trabajador",
-            "trabajador__area",
-            "trabajador__puesto",
-            "plantilla",
-        ),
-        pk=pk,
-    )
-
-    return render(
-        request,
-        "recursos_humanos/constancias/detail.html",
-        {
-            "constancia": constancia,
-        },
-    )
-
-
-@login_required
-def constancia_download_file(request, pk, campo):
-    constancia = get_object_or_404(ConstanciaLaboral, pk=pk)
-
-    campos_permitidos = {
-        "generado": constancia.documento_generado,
-        "firmado": constancia.documento_firmado,
-    }
-
-    archivo = campos_permitidos.get(campo)
-
-    if not archivo:
-        raise Http404("Archivo no disponible.")
-
-    return FileResponse(
-        archivo.open("rb"), as_attachment=True, filename=archivo.name.split("/")[-1]
-    )
-
-
-@login_required
+@permiso_modulo_required("RRHH", "editar")
 def constancia_generar_documento(request, pk):
     constancia = get_object_or_404(
         ConstanciaLaboral.objects.select_related(
@@ -2785,6 +4702,7 @@ def constancia_generar_documento(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "editar")
 def constancia_subir_firmada(request, pk):
     constancia = get_object_or_404(
         ConstanciaLaboral.objects.select_related(
@@ -2827,6 +4745,7 @@ def constancia_subir_firmada(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def constancias_index(request):
     constancias = ConstanciaLaboral.objects.select_related(
         "trabajador",
@@ -2845,6 +4764,7 @@ def constancias_index(request):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "crear")
 def constancia_create(request):
     if request.method == "POST":
         form = ConstanciaLaboralForm(request.POST)
@@ -2867,6 +4787,7 @@ def constancia_create(request):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "crear")
 def constancia_create_trabajador(request, trabajador_id):
     trabajador = get_object_or_404(
         Trabajador.objects.select_related("area", "puesto"), pk=trabajador_id
@@ -2897,6 +4818,7 @@ def constancia_create_trabajador(request, trabajador_id):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "editar")
 def constancia_update(request, pk):
     constancia = get_object_or_404(
         ConstanciaLaboral.objects.select_related("trabajador"), pk=pk
@@ -2932,6 +4854,7 @@ def constancia_update(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def constancia_detail(request, pk):
     constancia = get_object_or_404(
         ConstanciaLaboral.objects.select_related(
@@ -2953,6 +4876,7 @@ def constancia_detail(request, pk):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "ver")
 def constancia_download_file(request, pk, campo):
     constancia = get_object_or_404(ConstanciaLaboral, pk=pk)
 
@@ -2976,7 +4900,9 @@ def constancia_download_file(request, pk, campo):
 def rh_dashboard(request):
     hoy = timezone.localdate()
     hace_30_dias = hoy - timedelta(days=30)
-
+    sincronizar_notificaciones_descuentos_infonavit(
+        hoy=hoy,
+    )
     # =========================
     # TRABAJADORES
     # =========================
@@ -3127,6 +5053,13 @@ def rh_dashboard(request):
         )
         .order_by("fecha_fin")[:8]
     )
+    reincorporaciones_pendientes_qs = (
+        incapacidades_pendientes_reincorporacion(hoy)
+        .select_related("trabajador", "trabajador__area", "trabajador__puesto")
+        .order_by("fecha_fin")
+    )
+    reincorporaciones_pendientes = reincorporaciones_pendientes_qs.count()
+    lista_reincorporaciones_pendientes = reincorporaciones_pendientes_qs[:8]
 
     # =========================
     # BAJAS LABORALES
@@ -3177,6 +5110,60 @@ def rh_dashboard(request):
     lista_expedientes_incompletos = reporte_expedientes["filas"][:8]
 
     # =========================
+    # INFONAVIT
+    # =========================
+
+    descuentos_infonavit_pendientes_qs = (
+        DescuentoProgramadoInfonavit.objects.filter(
+            estado=DescuentoProgramadoInfonavit.Estado.PENDIENTE,
+        )
+        .select_related(
+            "aviso",
+            "aviso__credito",
+            "aviso__credito__trabajador",
+            "aviso__credito__trabajador__area",
+            "aviso__credito__trabajador__empresa",
+        )
+        .order_by(
+            "fecha_programada",
+            "id",
+        )
+    )
+
+    total_descuentos_infonavit_pendientes = descuentos_infonavit_pendientes_qs.count()
+
+    total_descuentos_infonavit_hoy = descuentos_infonavit_pendientes_qs.filter(
+        fecha_programada=hoy
+    ).count()
+
+    total_descuentos_infonavit_vencidos = descuentos_infonavit_pendientes_qs.filter(
+        fecha_programada__lt=hoy
+    ).count()
+
+    proximos_descuentos_infonavit = list(descuentos_infonavit_pendientes_qs[:8])
+
+    for descuento in proximos_descuentos_infonavit:
+        diferencia = (descuento.fecha_programada - hoy).days
+
+        descuento.dias_restantes = max(
+            diferencia,
+            0,
+        )
+
+        descuento.dias_vencido = max(
+            -diferencia,
+            0,
+        )
+
+        if diferencia < 0:
+            descuento.estado_temporal = "VENCIDO"
+
+        elif diferencia == 0:
+            descuento.estado_temporal = "HOY"
+
+        else:
+            descuento.estado_temporal = "PROXIMO"
+    # =========================
     # TOTAL ALERTAS
     # =========================
     total_alertas_rh = (
@@ -3186,6 +5173,8 @@ def rh_dashboard(request):
         + total_bajas_pendientes_confirmar
         + resguardos_pendientes_firma
         + contratos_pendientes_firma
+        + total_descuentos_infonavit_hoy
+        + total_descuentos_infonavit_vencidos
     )
 
     return render(
@@ -3229,6 +5218,8 @@ def rh_dashboard(request):
             "incapacidades_activas": incapacidades_activas,
             "ultimas_incapacidades": ultimas_incapacidades,
             "lista_incapacidades_activas": lista_incapacidades_activas,
+            "reincorporaciones_pendientes": reincorporaciones_pendientes,
+            "lista_reincorporaciones_pendientes": lista_reincorporaciones_pendientes,
             # Bajas
             "bajas_recientes": bajas_recientes,
             "total_bajas_recientes": total_bajas_recientes,
@@ -3237,6 +5228,15 @@ def rh_dashboard(request):
             # Expedientes
             "expedientes_incompletos": expedientes_incompletos,
             "lista_expedientes_incompletos": lista_expedientes_incompletos,
+            # Infonavit
+            "proximos_descuentos_infonavit": proximos_descuentos_infonavit,
+            "total_descuentos_infonavit_pendientes": (
+                total_descuentos_infonavit_pendientes
+            ),
+            "total_descuentos_infonavit_hoy": (total_descuentos_infonavit_hoy),
+            "total_descuentos_infonavit_vencidos": (
+                total_descuentos_infonavit_vencidos
+            ),
             # Alertas
             "total_alertas_rh": total_alertas_rh,
         },
@@ -3317,8 +5317,43 @@ def incapacidad_detail(request, pk):
         "recursos_humanos/incapacidades/detail.html",
         {
             "incapacidad": incapacidad,
+            "puede_confirmar_reincorporacion": (
+                incapacidad.estado == IncapacidadTrabajador.Estado.REGISTRADA
+                and incapacidad.estado_reincorporacion
+                == IncapacidadTrabajador.EstadoReincorporacion.PENDIENTE
+                and incapacidad.fecha_fin < timezone.localdate()
+                and incapacidad.trabajador.activo
+            ),
+            "reincorporacion_form": ConfirmacionReincorporacionIncapacidadForm(
+                initial={"fecha_reincorporacion": timezone.localdate()}
+            ),
         },
     )
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+def incapacidad_confirmar_reincorporacion(request, pk):
+    incapacidad = get_object_or_404(IncapacidadTrabajador, pk=pk)
+    if request.method != "POST":
+        return redirect(f"/recursos-humanos/incapacidades/{pk}/?embed=1")
+    form = ConfirmacionReincorporacionIncapacidadForm(request.POST)
+    if form.is_valid():
+        try:
+            confirmar_reincorporacion_incapacidad(
+                incapacidad=incapacidad,
+                resultado=form.cleaned_data["resultado"],
+                fecha_reincorporacion=form.cleaned_data["fecha_reincorporacion"],
+                observaciones=form.cleaned_data["observaciones"],
+                usuario=request.user,
+            )
+        except ValidationError as error:
+            messages.error(request, error)
+        else:
+            messages.success(request, "Seguimiento de reincorporación registrado.")
+    else:
+        messages.error(request, "Revisa el resultado, la fecha y las observaciones.")
+    return redirect(f"/recursos-humanos/incapacidades/{pk}/?embed=1")
 
 
 @login_required
@@ -3337,6 +5372,21 @@ def incapacidad_update(request, pk):
             fecha_fin_anterior = incapacidad.fecha_fin
 
             incapacidad = form.save()
+
+            if (
+                incapacidad.trabajador_id != trabajador_anterior.id
+                or incapacidad.fecha_inicio != fecha_inicio_anterior
+                or incapacidad.fecha_fin != fecha_fin_anterior
+            ):
+                IncapacidadTrabajador.objects.filter(pk=incapacidad.pk).update(
+                    estado_reincorporacion=(
+                        IncapacidadTrabajador.EstadoReincorporacion.PENDIENTE
+                    ),
+                    fecha_reincorporacion=None,
+                    observaciones_reincorporacion=None,
+                    reincorporacion_confirmada_por=None,
+                    fecha_confirmacion_reincorporacion=None,
+                )
 
             recalcular_rango_asistencia_trabajador(
                 trabajador_anterior, fecha_inicio_anterior, fecha_fin_anterior
@@ -3373,7 +5423,12 @@ def incapacidad_cancelar(request, pk):
         fecha_fin = incapacidad.fecha_fin
 
         incapacidad.estado = IncapacidadTrabajador.Estado.CANCELADA
-        incapacidad.save(update_fields=["estado", "actualizado_en"])
+        incapacidad.estado_reincorporacion = (
+            IncapacidadTrabajador.EstadoReincorporacion.NO_APLICA
+        )
+        incapacidad.save(
+            update_fields=["estado", "estado_reincorporacion", "actualizado_en"]
+        )
 
         recalcular_rango_asistencia_trabajador(trabajador, fecha_inicio, fecha_fin)
 
@@ -5192,23 +7247,106 @@ def dias_no_laborables(request):
 @login_required
 @permiso_modulo_required("RRHH", "crear")
 def dia_no_laborable_create(request):
-    if request.method == "POST":
-        form = DiaNoLaborableForm(request.POST)
+    memorandum = None
 
-        if form.is_valid():
-            dia = form.save()
-            messages.success(request, "Día no laborable registrado correctamente.")
-            return redirect("recursos_humanos:dia_no_laborable_detail", pk=dia.id)
+    memorandum_id = request.POST.get("memorandum_id") or request.GET.get("memorandum")
+
+    if memorandum_id:
+        memorandum = get_object_or_404(
+            Memorandum.objects.select_related(
+                "empresa",
+                "dia_no_laborable",
+            ),
+            pk=memorandum_id,
+        )
+
+        if memorandum.estado == Memorandum.EstadoMemorandum.CANCELADO:
+            messages.error(
+                request,
+                "No se puede registrar un día no laborable "
+                "desde un memorándum cancelado.",
+            )
+            return redirect(
+                "recursos_humanos:memorandum_detail",
+                pk=memorandum.pk,
+            )
+
+        if memorandum.dia_no_laborable_id:
+            messages.info(
+                request, "Este memorándum ya tiene un día no laborable relacionado."
+            )
+            return redirect(
+                "recursos_humanos:dia_no_laborable_detail",
+                pk=memorandum.dia_no_laborable_id,
+            )
+
+    initial = {}
+
+    if memorandum:
+        initial = {
+            "nombre": memorandum.asunto,
+            "tipo": "MEMORANDUM_INTERNO",
+            "fecha_inicio": memorandum.fecha_relacionada,
+            "fecha_fin": (memorandum.fecha_fin_periodo or memorandum.fecha_relacionada),
+            "empresa": memorandum.empresa_id,
+            "referencia": memorandum.folio,
+            "activo": True,
+        }
+
+    if request.method == "POST":
+        form = DiaNoLaborableForm(
+            request.POST,
+            initial=initial,
+        )
     else:
-        form = DiaNoLaborableForm()
+        form = DiaNoLaborableForm(
+            initial=initial,
+        )
+
+    if memorandum:
+        form.fields["tipo"].disabled = True
+        form.fields["empresa"].disabled = True
+        form.fields["referencia"].disabled = True
+
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            dia = form.save(commit=False)
+
+            if memorandum:
+                dia.tipo = "MEMORANDUM_INTERNO"
+                dia.empresa = memorandum.empresa
+                dia.referencia = memorandum.folio
+
+            dia.save()
+
+            if memorandum:
+                memorandum.dia_no_laborable = dia
+                memorandum.save(
+                    update_fields=[
+                        "dia_no_laborable",
+                        "actualizado_en",
+                    ]
+                )
+
+        messages.success(request, "Día no laborable registrado correctamente.")
+
+        return redirect(
+            "recursos_humanos:dia_no_laborable_detail",
+            pk=dia.id,
+        )
 
     return render(
         request,
         "recursos_humanos/asistencias/dia_no_laborable_form.html",
         {
             "form": form,
-            "titulo": "Nuevo día no laborable",
+            "titulo": (
+                "Registrar día no laborable desde memorándum"
+                if memorandum
+                else "Nuevo día no laborable"
+            ),
             "modo": "crear",
+            "memorandum": memorandum,
         },
     )
 

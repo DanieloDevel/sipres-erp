@@ -3,13 +3,15 @@
 
 {% block title %}Generar renuncia voluntaria | Mi espacio{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-file-earmark-text"></i>
@@ -18,18 +20,18 @@
             <p>La renuncia se generará únicamente a nombre del trabajador autenticado.</p>
         </div>
 
-        <a href="{% url 'mi_espacio:renuncia_inicio' %}" class="rh-btn-light">
+        <a href="{% url 'mi_espacio:renuncia_inicio' %}" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-person"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ trabajador.nombre_completo }}</h3>
             <p>
                 {{ trabajador.empresa|default:"Sin empresa" }}
@@ -37,14 +39,14 @@
                 {{ trabajador.puesto|default:"Sin puesto" }}
             </p>
 
-            <div class="rh-profile-badges">
-                <span class="rh-badge warning">Proceso sensible</span>
-                <span class="rh-badge muted">Mi espacio</span>
+            <div class="ui-profile-badges">
+                <span class="ui-badge warning">Proceso sensible</span>
+                <span class="ui-badge muted">Mi espacio</span>
             </div>
         </div>
     </div>
 
-    <form method="post" class="rh-card rh-form-card mt-4" novalidate>
+    <form method="post" class="ui-card ui-form-card mt-4" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -66,8 +68,8 @@
             </p>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-calendar-event"></i>
                 <div>
                     <h3>Fechas de renuncia</h3>
@@ -96,8 +98,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-card-text"></i>
                 <div>
                     <h3>Motivo</h3>
@@ -118,8 +120,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-people"></i>
                 <div>
                     <h3>Testigos</h3>
@@ -148,12 +150,12 @@
             </div>
         </div>
 
-        <div class="rh-form-actions">
-            <a href="{% url 'mi_espacio:renuncia_inicio' %}" class="rh-btn-light">
+        <div class="ui-form-actions">
+            <a href="{% url 'mi_espacio:renuncia_inicio' %}" class="ui-btn-light">
                 Cancelar
             </a>
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-file-earmark-arrow-down"></i>
                 Generar renuncia
             </button>

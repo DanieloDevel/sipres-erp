@@ -35,7 +35,7 @@
     flex-wrap: wrap;
 }
 
-.rh-expediente-summary {
+.ui-expediente-summary {
     display: flex;
     justify-content: space-between;
     gap: 16px;
@@ -43,13 +43,13 @@
     align-items: flex-start;
 }
 
-.rh-expediente-summary p {
+.ui-expediente-summary p {
     margin: 8px 0 0;
     color: #667085;
     font-size: 0.9rem;
 }
 
-.rh-expediente-faltantes {
+.ui-expediente-faltantes {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -57,13 +57,13 @@
     max-width: 720px;
 }
 
-.rh-document-grid {
+.ui-document-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
     gap: 14px;
 }
 
-.rh-document-card {
+.ui-document-card {
     border: 1px solid #dde0e6;
     border-radius: 18px;
     padding: 16px;
@@ -71,28 +71,28 @@
     box-shadow: 0 10px 26px rgba(18, 21, 24, 0.04);
 }
 
-.rh-document-card.is-loaded {
+.ui-document-card.is-loaded {
     border-color: #b7e4cc;
     background: #fbfffd;
 }
 
-.rh-document-card.is-missing {
+.ui-document-card.is-missing {
     border-color: #ffd6a5;
     background: #fffdf8;
 }
 
-.rh-document-card.is-optional {
+.ui-document-card.is-optional {
     border-color: #dde0e6;
     background: #ffffff;
 }
 
-.rh-document-card-header {
+.ui-document-card-header {
     display: flex;
     gap: 12px;
     align-items: flex-start;
 }
 
-.rh-document-icon {
+.ui-document-icon {
     width: 38px;
     height: 38px;
     min-width: 38px;
@@ -105,37 +105,37 @@
     font-size: 1.1rem;
 }
 
-.rh-document-card.is-loaded .rh-document-icon {
+.ui-document-card.is-loaded .ui-document-icon {
     background: #d1fADF;
     color: #039855;
 }
 
-.rh-document-card.is-missing .rh-document-icon {
+.ui-document-card.is-missing .ui-document-icon {
     background: #fef0c7;
     color: #dc6803;
 }
 
-.rh-document-card-header h4 {
+.ui-document-card-header h4 {
     margin: 0;
     font-size: 0.98rem;
     font-weight: 800;
     color: #121518;
 }
 
-.rh-document-card-header p {
+.ui-document-card-header p {
     margin: 3px 0 0;
     font-size: 0.78rem;
     color: #667085;
 }
 
-.rh-document-status-row {
+.ui-document-status-row {
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
     margin: 12px 0;
 }
 
-.rh-document-current {
+.ui-document-current {
     border-radius: 14px;
     background: #f8fafc;
     border: 1px solid #eaecf0;
@@ -145,27 +145,27 @@
     gap: 3px;
 }
 
-.rh-document-current small {
+.ui-document-current small {
     color: #667085;
     font-weight: 700;
 }
 
-.rh-document-current strong {
+.ui-document-current strong {
     color: #121518;
     font-size: 0.86rem;
 }
 
-.rh-document-current span {
+.ui-document-current span {
     color: #667085;
     font-size: 0.78rem;
 }
 
-.rh-document-upload-form {
+.ui-document-upload-form {
     border-top: 1px solid #eaecf0;
     padding-top: 12px;
 }
 
-.rh-document-upload-form .form-label {
+.ui-document-upload-form .form-label {
     font-size: 0.78rem;
     font-weight: 700;
     color: #344054;
@@ -175,13 +175,13 @@
    ADMINISTRAR DOCUMENTOS
 ========================= */
 
-.rh-doc-manage-list {
+.ui-doc-manage-list {
     display: flex;
     flex-direction: column;
     gap: 12px;
 }
 
-.rh-doc-manage-item {
+.ui-doc-manage-item {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 16px;
@@ -193,29 +193,29 @@
     box-shadow: 0 10px 26px rgba(18, 21, 24, 0.04);
 }
 
-.rh-doc-manage-item.is-loaded {
+.ui-doc-manage-item.is-loaded {
     border-color: #b7e4cc;
     background: #fbfffd;
 }
 
-.rh-doc-manage-item.is-missing {
+.ui-doc-manage-item.is-missing {
     border-color: #ffd6a5;
     background: #fffdf8;
 }
 
-.rh-doc-manage-item.is-optional {
+.ui-doc-manage-item.is-optional {
     border-color: #dde0e6;
     background: #ffffff;
 }
 
-.rh-doc-manage-main {
+.ui-doc-manage-main {
     display: flex;
     align-items: flex-start;
     gap: 12px;
     min-width: 0;
 }
 
-.rh-doc-manage-icon {
+.ui-doc-manage-icon {
     width: 38px;
     height: 38px;
     min-width: 38px;
@@ -228,40 +228,40 @@
     font-size: 1.1rem;
 }
 
-.rh-doc-manage-item.is-loaded .rh-doc-manage-icon {
+.ui-doc-manage-item.is-loaded .ui-doc-manage-icon {
     background: #d1fadf;
     color: #039855;
 }
 
-.rh-doc-manage-item.is-missing .rh-doc-manage-icon {
+.ui-doc-manage-item.is-missing .ui-doc-manage-icon {
     background: #fef0c7;
     color: #dc6803;
 }
 
-.rh-doc-manage-info {
+.ui-doc-manage-info {
     min-width: 0;
 }
 
-.rh-doc-manage-info h4 {
+.ui-doc-manage-info h4 {
     margin: 0;
     font-size: 0.98rem;
     font-weight: 800;
     color: #121518;
 }
 
-.rh-doc-manage-info p {
+.ui-doc-manage-info p {
     margin: 3px 0 8px;
     font-size: 0.78rem;
     color: #667085;
 }
 
-.rh-doc-manage-badges {
+.ui-doc-manage-badges {
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
 }
 
-.rh-doc-file-name {
+.ui-doc-file-name {
     display: block;
     margin-top: 8px;
     color: #667085;
@@ -269,7 +269,7 @@
     word-break: break-word;
 }
 
-.rh-doc-manage-actions {
+.ui-doc-manage-actions {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -277,7 +277,7 @@
     flex-wrap: wrap;
 }
 
-.rh-doc-inline-form {
+.ui-doc-inline-form {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -285,22 +285,22 @@
     justify-content: flex-end;
 }
 
-.rh-doc-inline-form input[type="file"] {
+.ui-doc-inline-form input[type="file"] {
     width: 260px;
     max-width: 100%;
 }
 
 @media (max-width: 992px) {
-    .rh-doc-manage-item {
+    .ui-doc-manage-item {
         grid-template-columns: 1fr;
     }
 
-    .rh-doc-manage-actions,
-    .rh-doc-inline-form {
+    .ui-doc-manage-actions,
+    .ui-doc-inline-form {
         justify-content: flex-start;
     }
 
-    .rh-doc-inline-form input[type="file"] {
+    .ui-doc-inline-form input[type="file"] {
         width: 100%;
     }
 }

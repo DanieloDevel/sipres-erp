@@ -3,14 +3,17 @@
 
 {% block title %}Administrar documentos | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/expedientes.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/expedientes.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-folder-plus"></i>
@@ -19,27 +22,27 @@
             <p>{{ trabajador.nombre_completo }} · {{ trabajador.puesto.nombre }} · {{ trabajador.area.nombre }}</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver al expediente
         </a>
     </div>
 
-    <div class="rh-detail-card rh-detail-card-wide">
-        <div class="rh-detail-title">
+    <div class="ui-detail-card ui-detail-card-wide">
+        <div class="ui-detail-title">
             <i class="bi bi-card-checklist"></i>
             <h3>Resumen documental</h3>
         </div>
 
-        <div class="rh-expediente-summary">
+        <div class="ui-expediente-summary">
             <div>
                 {% if estado_expediente.completo %}
-                    <span class="rh-badge success">
+                    <span class="ui-badge success">
                         <i class="bi bi-check-circle"></i>
                         Expediente completo
                     </span>
                 {% else %}
-                    <span class="rh-badge warning">
+                    <span class="ui-badge warning">
                         <i class="bi bi-exclamation-triangle"></i>
                         Expediente incompleto
                     </span>
@@ -54,28 +57,28 @@
             </div>
 
             {% if estado_expediente.faltantes %}
-            <div class="rh-expediente-faltantes">
+            <div class="ui-expediente-faltantes">
                 <strong>Faltantes:</strong>
                 {% for faltante in estado_expediente.faltantes %}
-                    <span class="rh-badge danger">{{ faltante }}</span>
+                    <span class="ui-badge danger">{{ faltante }}</span>
                 {% endfor %}
             </div>
             {% endif %}
         </div>
     </div>
 
-    <div class="rh-detail-card rh-detail-card-wide">
-        <div class="rh-detail-title">
+    <div class="ui-detail-card ui-detail-card-wide">
+        <div class="ui-detail-title">
             <i class="bi bi-paperclip"></i>
             <h3>Documentos obligatorios</h3>
         </div>
 
-        <div class="rh-doc-manage-list">
+        <div class="ui-doc-manage-list">
             {% for item in estado_expediente.documentos_obligatorios %}
-            <div class="rh-doc-manage-item {% if item.cargado %}is-loaded{% else %}is-missing{% endif %}">
+            <div class="ui-doc-manage-item {% if item.cargado %}is-loaded{% else %}is-missing{% endif %}">
 
-                <div class="rh-doc-manage-main">
-                    <div class="rh-doc-manage-icon">
+                <div class="ui-doc-manage-main">
+                    <div class="ui-doc-manage-icon">
                         {% if item.cargado %}
                             <i class="bi bi-check-circle-fill"></i>
                         {% else %}
@@ -83,31 +86,31 @@
                         {% endif %}
                     </div>
 
-                    <div class="rh-doc-manage-info">
+                    <div class="ui-doc-manage-info">
                         <h4>{{ item.nombre }}</h4>
                         <p>{{ item.descripcion }}</p>
 
-                        <div class="rh-doc-manage-badges">
+                        <div class="ui-doc-manage-badges">
                             {% if item.cargado %}
-                                <span class="rh-badge success">Cargado</span>
+                                <span class="ui-badge success">Cargado</span>
                             {% else %}
-                                <span class="rh-badge danger">Faltante</span>
+                                <span class="ui-badge danger">Faltante</span>
                             {% endif %}
-                            <span class="rh-badge muted">Obligatorio</span>
+                            <span class="ui-badge muted">Obligatorio</span>
                         </div>
 
                         {% if item.documento %}
-                            <small class="rh-doc-file-name">
+                            <small class="ui-doc-file-name">
                                 Archivo actual: {{ item.documento.nombre }}
                             </small>
                         {% endif %}
                     </div>
                 </div>
 
-                <div class="rh-doc-manage-actions">
+                <div class="ui-doc-manage-actions">
                     {% if item.documento %}
                         <a href="{% url 'recursos_humanos:documento_trabajador_download' item.documento.id %}"
-                           class="rh-btn-light">
+                           class="ui-btn-light">
                             <i class="bi bi-download"></i>
                             Descargar
                         </a>
@@ -116,7 +119,7 @@
                     <form method="post"
                           enctype="multipart/form-data"
                           action="{% url 'recursos_humanos:expediente_documento_tipo_upload' trabajador.id item.clave %}"
-                          class="rh-doc-inline-form"
+                          class="ui-doc-inline-form"
                           data-loader="true"
                           data-loader-title="Guardando documento..."
                           data-loader-text="Actualizando expediente del trabajador.">
@@ -129,7 +132,38 @@
                                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
                                required>
 
-                        <button type="submit" class="rh-btn-primary">
+
+                        {% if item.clave == 'INE' or item.clave == 'LICENCIA_CONDUCIR' %}
+                            <div class="mt-2">
+                                <label class="form-label small fw-semibold">
+                                    Fecha de vencimiento
+                                </label>
+
+                                <input
+                                    type="date"
+                                    name="fecha_vencimiento"
+                                    class="form-control"
+                                    value="{% if item.documento and item.documento.fecha_vencimiento %}{{ item.documento.fecha_vencimiento|date:'Y-m-d' }}{% endif %}"
+                                    required
+                                >
+                            </div>
+                        {% elif item.clave == 'COMPROBANTE_DOMICILIO' or item.clave == 'EXAMEN_MEDICO' %}
+                            <div class="mt-2">
+                                <label class="form-label small fw-semibold">
+                                    Fecha del documento
+                                </label>
+
+                                <input
+                                    type="date"
+                                    name="fecha_documento"
+                                    class="form-control"
+                                    value="{% if item.documento and item.documento.fecha_documento %}{{ item.documento.fecha_documento|date:'Y-m-d' }}{% endif %}"
+                                    required
+                                >
+                            </div>
+                        {% endif %}
+
+                        <button type="submit" class="ui-btn-primary">
                             <i class="bi bi-upload"></i>
                             {% if item.cargado %}
                                 Reemplazar
@@ -145,18 +179,18 @@
         </div>
     </div>
 
-    <div class="rh-detail-card rh-detail-card-wide">
-        <div class="rh-detail-title">
+    <div class="ui-detail-card ui-detail-card-wide">
+        <div class="ui-detail-title">
             <i class="bi bi-folder-plus"></i>
             <h3>Documentos opcionales / adicionales</h3>
         </div>
 
-        <div class="rh-doc-manage-list">
+        <div class="ui-doc-manage-list">
             {% for item in estado_expediente.documentos_opcionales %}
-            <div class="rh-doc-manage-item {% if item.cargado %}is-loaded{% else %}is-optional{% endif %}">
+            <div class="ui-doc-manage-item {% if item.cargado %}is-loaded{% else %}is-optional{% endif %}">
 
-                <div class="rh-doc-manage-main">
-                    <div class="rh-doc-manage-icon">
+                <div class="ui-doc-manage-main">
+                    <div class="ui-doc-manage-icon">
                         {% if item.cargado %}
                             <i class="bi bi-check-circle-fill"></i>
                         {% else %}
@@ -164,30 +198,30 @@
                         {% endif %}
                     </div>
 
-                    <div class="rh-doc-manage-info">
+                    <div class="ui-doc-manage-info">
                         <h4>{{ item.nombre }}</h4>
                         <p>{{ item.descripcion }}</p>
 
-                        <div class="rh-doc-manage-badges">
+                        <div class="ui-doc-manage-badges">
                             {% if item.cargado %}
-                                <span class="rh-badge success">Cargado</span>
+                                <span class="ui-badge success">Cargado</span>
                             {% else %}
-                                <span class="rh-badge muted">Opcional</span>
+                                <span class="ui-badge muted">Opcional</span>
                             {% endif %}
                         </div>
 
                         {% if item.documento %}
-                            <small class="rh-doc-file-name">
+                            <small class="ui-doc-file-name">
                                 Archivo actual: {{ item.documento.nombre }}
                             </small>
                         {% endif %}
                     </div>
                 </div>
 
-                <div class="rh-doc-manage-actions">
+                <div class="ui-doc-manage-actions">
                     {% if item.documento %}
                         <a href="{% url 'recursos_humanos:documento_trabajador_download' item.documento.id %}"
-                           class="rh-btn-light">
+                           class="ui-btn-light">
                             <i class="bi bi-download"></i>
                             Descargar
                         </a>
@@ -196,7 +230,7 @@
                     <form method="post"
                           enctype="multipart/form-data"
                           action="{% url 'recursos_humanos:expediente_documento_tipo_upload' trabajador.id item.clave %}"
-                          class="rh-doc-inline-form"
+                          class="ui-doc-inline-form"
                           data-loader="true"
                           data-loader-title="Guardando documento..."
                           data-loader-text="Actualizando expediente del trabajador.">
@@ -209,7 +243,37 @@
                                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
                                required>
 
-                        <button type="submit" class="rh-btn-light">
+                        {% if item.clave == 'INE' or item.clave == 'LICENCIA_CONDUCIR' %}
+                            <div class="mt-2">
+                                <label class="form-label small fw-semibold">
+                                    Fecha de vencimiento
+                                </label>
+
+                                <input
+                                    type="date"
+                                    name="fecha_vencimiento"
+                                    class="form-control"
+                                    value="{% if item.documento and item.documento.fecha_vencimiento %}{{ item.documento.fecha_vencimiento|date:'Y-m-d' }}{% endif %}"
+                                    required
+                                >
+                            </div>
+                        {% elif item.clave == 'COMPROBANTE_DOMICILIO' or item.clave == 'EXAMEN_MEDICO' %}
+                            <div class="mt-2">
+                                <label class="form-label small fw-semibold">
+                                    Fecha del documento
+                                </label>
+
+                                <input
+                                    type="date"
+                                    name="fecha_documento"
+                                    class="form-control"
+                                    value="{% if item.documento and item.documento.fecha_documento %}{{ item.documento.fecha_documento|date:'Y-m-d' }}{% endif %}"
+                                    required
+                                >
+                            </div>
+                        {% endif %}
+
+                        <button type="submit" class="ui-btn-light">
                             <i class="bi bi-upload"></i>
                             {% if item.cargado %}
                                 Reemplazar

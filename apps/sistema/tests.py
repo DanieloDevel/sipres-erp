@@ -1,3 +1,388 @@
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.core.management import call_command
+from django.template import Context, Template
+
+from apps.sistema.models import (
+    ModuloSistema,
+    PerfilUsuarioSistema,
+    PermisoRolModulo,
+    PermisoUsuarioModulo,
+    RolSistema,
+)
+from apps.sistema.services.permisos_service import (
+    obtener_accesos_efectivos_usuario,
+    usuario_tiene_permiso,
+)
+from datetime import date
+
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 
+from apps.recursos_humanos.models import Area, Puesto, Trabajador
+from apps.sistema.forms import (
+    UsuarioSistemaCreateForm,
+    UsuarioSistemaUpdateForm,
+)
+from apps.sistema.models import PerfilUsuarioSistema, RolSistema
+
+
+
+class PermisoEnviarTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user(
+            username="ventas-prueba",
+            password="prueba",
+        )
+        self.rol = RolSistema.objects.create(
+            nombre="Ventas prueba",
+            area=RolSistema.AreaSistema.VENTAS,
+            jerarquia=RolSistema.Jerarquia.JEFE_AREA,
+        )
+        self.modulo = ModuloSistema.objects.create(
+            clave="VENTAS",
+            nombre="Ventas",
+        )
+        self.perfil = PerfilUsuarioSistema.objects.create(
+            usuario=self.usuario,
+            rol=self.rol,
+        )
+        self.permiso_rol = PermisoRolModulo.objects.create(
+            rol=self.rol,
+            modulo=self.modulo,
+            puede_ver=True,
+        )
+
+    def test_enviar_no_se_confunde_con_editar(self):
+        self.permiso_rol.puede_editar = True
+        self.permiso_rol.save(update_fields=["puede_editar"])
+
+        self.assertFalse(usuario_tiene_permiso(self.usuario, "VENTAS", "enviar"))
+
+    def test_permiso_enviar_puede_venir_del_rol(self):
+        self.permiso_rol.puede_enviar = True
+        self.permiso_rol.save(update_fields=["puede_enviar"])
+
+        self.assertTrue(usuario_tiene_permiso(self.usuario, "VENTAS", "enviar"))
+        acceso = obtener_accesos_efectivos_usuario(self.usuario)[0]
+        self.assertTrue(acceso["puede_enviar"])
+
+    def test_permiso_enviar_puede_ser_adicional(self):
+        PermisoUsuarioModulo.objects.create(
+            perfil=self.perfil,
+            modulo=self.modulo,
+            puede_enviar=True,
+        )
+
+        self.assertTrue(usuario_tiene_permiso(self.usuario, "VENTAS", "enviar"))
+
+
+class MatrizJerarquiaTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("cargar_sistema_base", verbosity=0)
+
+    def permiso(self, area, jerarquia, modulo):
+        return PermisoRolModulo.objects.get(
+            rol__area=area,
+            rol__jerarquia=jerarquia,
+            modulo__clave=modulo,
+        )
+
+    def test_jefe_gestiona_y_autoriza_su_modulo(self):
+        permiso = self.permiso("ALMACENISTA", "JEFE_AREA", "ALMACEN")
+        self.assertTrue(permiso.puede_ver)
+        self.assertTrue(permiso.puede_crear)
+        self.assertTrue(permiso.puede_editar)
+        self.assertTrue(permiso.puede_autorizar)
+
+    def test_operativo_ejecuta_sin_autorizar(self):
+        permiso = self.permiso("VENTAS", "OPERATIVO_AREA", "VENTAS")
+        self.assertTrue(permiso.puede_ver)
+        self.assertTrue(permiso.puede_crear)
+        self.assertTrue(permiso.puede_editar)
+        self.assertFalse(permiso.puede_autorizar)
+        self.assertFalse(permiso.puede_enviar)
+
+    def test_auxiliar_captura_sin_editar_ni_autorizar(self):
+        permiso = self.permiso("PROYECTOS", "AUXILIAR_AREA", "PROYECTOS")
+        self.assertTrue(permiso.puede_ver)
+        self.assertTrue(permiso.puede_crear)
+        self.assertFalse(permiso.puede_editar)
+        self.assertFalse(permiso.puede_autorizar)
+
+    def test_recursos_humanos_tiene_roles_formales(self):
+        self.assertEqual(RolSistema.objects.filter(area="RRHH").count(), 3)
+        permiso = self.permiso("RRHH", "JEFE_AREA", "RRHH")
+        self.assertTrue(permiso.puede_autorizar)
+
+
+class PermisosPlantillaTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user(username="operativo-ui")
+        self.rol = RolSistema.objects.create(
+            nombre="Operativo UI",
+            area=RolSistema.AreaSistema.ALMACENISTA,
+            jerarquia=RolSistema.Jerarquia.OPERATIVO_AREA,
+        )
+        self.modulo = ModuloSistema.objects.create(clave="ALMACEN", nombre="Almacén")
+        self.perfil = PerfilUsuarioSistema.objects.create(usuario=self.usuario, rol=self.rol)
+        PermisoRolModulo.objects.create(
+            rol=self.rol,
+            modulo=self.modulo,
+            puede_ver=True,
+            puede_editar=True,
+        )
+
+    def render_permiso(self):
+        plantilla = Template(
+            '{% load permisos_tags %}'
+            '{% tiene_permiso usuario "ALMACEN" "autorizar" as autorizado %}'
+            '{% if autorizado %}AUTORIZA{% else %}NO_AUTORIZA{% endif %}'
+        )
+        return plantilla.render(Context({"usuario": self.usuario}))
+
+    def test_oculta_accion_si_el_rol_no_autoriza(self):
+        self.assertEqual(self.render_permiso(), "NO_AUTORIZA")
+
+    def test_muestra_accion_con_excepcion_individual(self):
+        PermisoUsuarioModulo.objects.create(
+            perfil=self.perfil,
+            modulo=self.modulo,
+            puede_autorizar=True,
+        )
+        self.assertEqual(self.render_permiso(), "AUTORIZA")
+
 # Create your tests here.
+
+User = get_user_model()
+
+
+class UsuarioSistemaTrabajadorSyncTests(TestCase):
+
+    def setUp(self):
+        self.area = Area.objects.create(
+            nombre='Área pruebas usuarios',
+            area_sistema='PROYECTOS',
+        )
+
+        self.puesto = Puesto.objects.create(
+            nombre='Puesto pruebas usuarios',
+            jerarquia_sistema='OPERATIVO_AREA',
+        )
+
+        self.rol = RolSistema.objects.create(
+            nombre='Rol pruebas usuarios',
+            area='PROYECTOS',
+            jerarquia='OPERATIVO_AREA',
+            activo=True,
+        )
+
+    def crear_trabajador(
+        self,
+        nombre,
+        apellido,
+        curp,
+        rfc,
+    ):
+        return Trabajador.objects.create(
+            nombre=nombre,
+            apellido_paterno=apellido,
+            nacionalidad='Mexicana',
+            sexo=Trabajador.Sexo.MASCULINO,
+            curp=curp,
+            rfc=rfc,
+            area=self.area,
+            puesto=self.puesto,
+            fecha_ingreso=date(2026, 9, 17),
+            salario_real_diario=350,
+            estado_laboral=Trabajador.EstadoLaboral.REGISTRADO,
+            estado_cartilla_militar=Trabajador.EstadoCartilla.PENDIENTE,
+        )
+
+    def test_crear_usuario_sincroniza_trabajador_y_perfil(self):
+        trabajador = self.crear_trabajador(
+            nombre='Juan',
+            apellido='Prueba',
+            curp='JUPR900101HVZNBN01',
+            rfc='JUPR900101AB1',
+        )
+
+        form = UsuarioSistemaCreateForm(
+            data={
+                'username': 'juan.prueba',
+                'first_name': 'Juan',
+                'last_name': 'Prueba',
+                'email': 'juan@example.com',
+                'is_active': 'on',
+                'password1': 'Temporal123*',
+                'password2': 'Temporal123*',
+                'rol': self.rol.pk,
+                'trabajador': trabajador.pk,
+                'perfil_activo': 'on',
+            }
+        )
+
+        self.assertTrue(
+            form.is_valid(),
+            form.errors.as_json(),
+        )
+
+        usuario = form.save()
+
+        trabajador.refresh_from_db()
+
+        perfil = PerfilUsuarioSistema.objects.get(
+            usuario=usuario
+        )
+
+        self.assertEqual(
+            trabajador.usuario_id,
+            usuario.pk,
+        )
+
+        self.assertEqual(
+            perfil.trabajador_id,
+            trabajador.pk,
+        )
+
+    def test_editar_usuario_reasigna_trabajador(self):
+        trabajador_anterior = self.crear_trabajador(
+            nombre='Pedro',
+            apellido='Anterior',
+            curp='PEAN900101HVZNND01',
+            rfc='PEAN900101AB1',
+        )
+
+        trabajador_nuevo = self.crear_trabajador(
+            nombre='Luis',
+            apellido='Nuevo',
+            curp='LUNU900101HVZNVV01',
+            rfc='LUNU900101AB1',
+        )
+
+        usuario = User.objects.create_user(
+            username='usuario.reasignar',
+            password='Temporal123*',
+            first_name='Pedro',
+            last_name='Anterior',
+        )
+
+        PerfilUsuarioSistema.objects.create(
+            usuario=usuario,
+            rol=self.rol,
+            trabajador=trabajador_anterior,
+            activo=True,
+        )
+
+        trabajador_anterior.usuario = usuario
+        trabajador_anterior.save(
+            update_fields=[
+                'usuario',
+                'actualizado_en',
+            ]
+        )
+
+        form = UsuarioSistemaUpdateForm(
+            instance=usuario,
+            data={
+                'username': usuario.username,
+                'first_name': usuario.first_name,
+                'last_name': usuario.last_name,
+                'email': usuario.email,
+                'is_active': 'on',
+                'rol': self.rol.pk,
+                'trabajador': trabajador_nuevo.pk,
+                'perfil_activo': 'on',
+            }
+        )
+
+        self.assertTrue(
+            form.is_valid(),
+            form.errors.as_json(),
+        )
+
+        form.save()
+
+        trabajador_anterior.refresh_from_db()
+        trabajador_nuevo.refresh_from_db()
+
+        perfil = PerfilUsuarioSistema.objects.get(
+            usuario=usuario
+        )
+
+        self.assertIsNone(
+            trabajador_anterior.usuario_id
+        )
+
+        self.assertEqual(
+            trabajador_nuevo.usuario_id,
+            usuario.pk,
+        )
+
+        self.assertEqual(
+            perfil.trabajador_id,
+            trabajador_nuevo.pk,
+        )
+
+    def test_editar_usuario_permite_desvincular_trabajador(self):
+        trabajador = self.crear_trabajador(
+            nombre='Mario',
+            apellido='Desvincular',
+            curp='MADE900101HVZRSN01',
+            rfc='MADE900101AB1',
+        )
+
+        usuario = User.objects.create_user(
+            username='usuario.desvincular',
+            password='Temporal123*',
+            first_name='Mario',
+            last_name='Desvincular',
+        )
+
+        perfil = PerfilUsuarioSistema.objects.create(
+            usuario=usuario,
+            rol=self.rol,
+            trabajador=trabajador,
+            activo=True,
+        )
+
+        trabajador.usuario = usuario
+        trabajador.save(
+            update_fields=[
+                'usuario',
+                'actualizado_en',
+            ]
+        )
+
+        form = UsuarioSistemaUpdateForm(
+            instance=usuario,
+            data={
+                'username': usuario.username,
+                'first_name': usuario.first_name,
+                'last_name': usuario.last_name,
+                'email': usuario.email,
+                'is_active': 'on',
+                'rol': self.rol.pk,
+                'trabajador': '',
+                'perfil_activo': 'on',
+            }
+        )
+
+        self.assertTrue(
+            form.is_valid(),
+            form.errors.as_json(),
+        )
+
+        form.save()
+
+        trabajador.refresh_from_db()
+        perfil.refresh_from_db()
+
+        self.assertIsNone(
+            trabajador.usuario_id
+        )
+
+        self.assertIsNone(
+            perfil.trabajador_id
+        )

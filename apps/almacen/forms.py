@@ -139,6 +139,7 @@ class ProductoAlmacenForm(forms.ModelForm):
             'categoria',
             'unidad',
             'ubicacion_predeterminada',
+            'tipo_control',
             'imagen',
             'stock_minimo',
             'maneja_caducidad',
@@ -192,6 +193,9 @@ class ProductoAlmacenForm(forms.ModelForm):
             'ubicacion_predeterminada': forms.Select(attrs={
                 'class': 'form-select'
             }),
+            'tipo_control': forms.Select(attrs={
+                'class': 'form-select'
+            }),
             'imagen': forms.ClearableFileInput(attrs={
                 'class': 'form-control'
             }),
@@ -222,6 +226,21 @@ class ProductoAlmacenForm(forms.ModelForm):
             }),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['tipo_control'].required = True
+        self.fields['tipo_control'].choices = [
+            ('', 'Selecciona el tipo de control'),
+            (
+                ProductoAlmacen.TipoControl.CONSUMIBLE,
+                ProductoAlmacen.TipoControl.CONSUMIBLE.label,
+            ),
+            (
+                ProductoAlmacen.TipoControl.RETORNABLE,
+                ProductoAlmacen.TipoControl.RETORNABLE.label,
+            ),
+        ]
+
 
 class ExistenciaAlmacenForm(forms.ModelForm):
     class Meta:
@@ -230,7 +249,6 @@ class ExistenciaAlmacenForm(forms.ModelForm):
             'producto',
             'ubicacion',
             'cantidad_total',
-            'cantidad_reservada',
             'observaciones',
             'activo',
         ]
@@ -243,11 +261,6 @@ class ExistenciaAlmacenForm(forms.ModelForm):
                 'class': 'form-select'
             }),
             'cantidad_total': forms.NumberInput(attrs={
-                'class': 'form-control',
-                'min': '0',
-                'step': '0.01'
-            }),
-            'cantidad_reservada': forms.NumberInput(attrs={
                 'class': 'form-control',
                 'min': '0',
                 'step': '0.01'

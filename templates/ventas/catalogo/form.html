@@ -3,16 +3,18 @@
 
 {% block title %}{{ titulo }}{% endblock %}
 
-{% block content %}
-
+{% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/ventas/pages/catalogo_form.css' %}?v=1">
+{% endblock %}
 
-<div class="rh-page ventas-page">
+{% block content %}
 
-    <div class="rh-header">
+<div class="ui-page ventas-page">
+
+    <div class="ui-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-box-seam"></i>
                 Ventas
             </span>
@@ -22,7 +24,7 @@
             </p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             <a href="{% url 'ventas:catalogo' %}?embed=1" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i>
                 Volver
@@ -33,8 +35,8 @@
     <form method="post" enctype="multipart/form-data" novalidate>
         {% csrf_token %}
 
-        <div class="rh-card">
-            <div class="rh-section-header">
+        <div class="ui-card">
+            <div class="ui-section-header">
                 <div>
                     <h2>Datos principales</h2>
                     <p>Información base que se usará para localizar y cotizar el concepto.</p>
@@ -80,8 +82,8 @@
             </div>
         </div>
 
-        <div class="rh-card">
-            <div class="rh-section-header">
+        <div class="ui-card">
+            <div class="ui-section-header">
                 <div>
                     <h2>Datos SAT y relación con almacén</h2>
                     <p>
@@ -189,8 +191,8 @@
             </div>
         </div>
 
-        <div class="rh-card">
-            <div class="rh-section-header">
+        <div class="ui-card">
+            <div class="ui-section-header">
                 <div>
                     <h2>Características</h2>
                     <p>Datos técnicos y visuales para identificar lo que se está vendiendo.</p>
@@ -246,8 +248,8 @@
             </div>
         </div>
 
-        <div class="rh-card">
-            <div class="rh-section-header">
+        <div class="ui-card">
+            <div class="ui-section-header">
                 <div>
                     <h2>Control comercial</h2>
                     <p>Margen y estado del concepto cotizable.</p>
@@ -278,7 +280,7 @@
             </div>
         </div>
 
-        <div class="rh-form-actions mb-4">
+        <div class="ui-form-actions mb-4">
             <button type="submit" class="btn btn-primary">
                 <i class="bi bi-save"></i>
                 Guardar producto/servicio

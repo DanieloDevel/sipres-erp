@@ -3,14 +3,17 @@
 
 {% block title %}Vacaciones | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/vacaciones.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/vacaciones.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-calendar-check"></i>
@@ -20,9 +23,9 @@
         </div>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
-        <button class="rh-vacaciones-toggle"
+        <button class="ui-vacaciones-toggle"
                 type="button"
                 data-bs-toggle="collapse"
                 data-bs-target="#collapseSolicitudesVacaciones"
@@ -41,8 +44,8 @@
 
         <div class="collapse show" id="collapseSolicitudesVacaciones">
 
-            <div class="rh-toolbar mt-3">
-                <div class="rh-search">
+            <div class="ui-toolbar mt-3">
+                <div class="ui-search">
                     <i class="bi bi-search"></i>
                     <input 
                         type="text" 
@@ -53,15 +56,15 @@
                 </div>
             </div>
 
-            <div class="rh-vacaciones-list">
+            <div class="ui-vacaciones-list">
 
                 {% for solicitud in solicitudes %}
-                <div class="rh-vacacion-row {% if solicitud.estado == 'SOLICITADA' %}is-pending{% else %}is-attended{% endif %}"
+                <div class="ui-vacacion-row {% if solicitud.estado == 'SOLICITADA' %}is-pending{% else %}is-attended{% endif %}"
                     data-search="{{ solicitud.trabajador.nombre_completo }} {{ solicitud.get_estado_display }} {{ solicitud.autorizado_por }} {{ solicitud.rango_fechas }}">
 
-                    <div class="rh-vacacion-main">
+                    <div class="ui-vacacion-main">
 
-                        <div class="rh-vacacion-worker">
+                        <div class="ui-vacacion-worker">
                             <strong>{{ solicitud.trabajador.nombre_completo }}</strong>
                             <small>
                                 {{ solicitud.trabajador.puesto.nombre|default:"Sin puesto" }}
@@ -86,15 +89,15 @@
                             <small>Estado</small>
 
                             {% if solicitud.estado == 'SOLICITADA' %}
-                                <span class="rh-badge success">Por atender</span>
+                                <span class="ui-badge success">Por atender</span>
                             {% elif solicitud.estado == 'APROBADA' %}
-                                <span class="rh-badge success">{{ solicitud.get_estado_display }}</span>
+                                <span class="ui-badge success">{{ solicitud.get_estado_display }}</span>
                             {% elif solicitud.estado == 'AUTORIZADA' or solicitud.estado == 'DISFRUTADA' %}
-                                <span class="rh-badge success">{{ solicitud.get_estado_display }}</span>
+                                <span class="ui-badge success">{{ solicitud.get_estado_display }}</span>
                             {% elif solicitud.estado == 'RECHAZADA' or solicitud.estado == 'CANCELADA' %}
-                                <span class="rh-badge danger">{{ solicitud.get_estado_display }}</span>
+                                <span class="ui-badge danger">{{ solicitud.get_estado_display }}</span>
                             {% else %}
-                                <span class="rh-badge muted">{{ solicitud.get_estado_display }}</span>
+                                <span class="ui-badge muted">{{ solicitud.get_estado_display }}</span>
                             {% endif %}
                         </div>
 
@@ -107,26 +110,26 @@
                         <div>
                             <small>Documento</small>
                             {% if solicitud.documento_firmado %}
-                                <span class="rh-badge success">Firmado</span>
+                                <span class="ui-badge success">Firmado</span>
                             {% elif solicitud.documento_generado %}
-                                <span class="rh-badge muted">Generado</span>
+                                <span class="ui-badge muted">Generado</span>
                             {% else %}
-                                <span class="rh-badge muted">Pendiente</span>
+                                <span class="ui-badge muted">Pendiente</span>
                             {% endif %}
                         </div>
 
                     </div>
 
-                    <div class="rh-vacacion-actions">
+                    <div class="ui-vacacion-actions">
                         <a href="{% url 'recursos_humanos:vacaciones_detail' solicitud.id %}?embed=1"
-                        class="rh-btn-light"
+                        class="ui-btn-light"
                         title="Ver solicitud">
                             <i class="bi bi-eye"></i>
                             Ver
                         </a>
 
                         <a href="{% url 'recursos_humanos:vacaciones_update' solicitud.id %}?embed=1"
-                        class="rh-btn-light"
+                        class="ui-btn-light"
                         title="Editar solicitud">
                             <i class="bi bi-pencil-square"></i>
                             Editar
@@ -135,7 +138,7 @@
 
                 </div>
                 {% empty %}
-                <div class="rh-empty">
+                <div class="ui-empty">
                     <i class="bi bi-calendar-x"></i>
                     <h4>Sin solicitudes registradas</h4>
                     <p>No hay solicitudes de vacaciones registradas.</p>
@@ -147,18 +150,18 @@
         </div>
 
     </div>
-    <div class="rh-card mt-4">
-        <div class="rh-detail-title">
+    <div class="ui-card mt-4">
+        <div class="ui-detail-title">
             <i class="bi bi-calendar2-check"></i>
             <h3>Resumen de vacaciones por trabajador</h3>
         </div>
 
-        <p class="rh-observations">
+        <p class="ui-observations">
             Consulta la antigüedad, días correspondientes, días utilizados y días restantes de cada trabajador activo.
         </p>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
@@ -215,24 +218,24 @@
                         </td>
 
                         <td>
-                            <span class="rh-badge muted">
+                            <span class="ui-badge muted">
                                 {{ item.dias_correspondientes }} día(s)
                             </span>
                         </td>
 
                         <td>
-                            <span class="rh-badge warning">
+                            <span class="ui-badge warning">
                                 {{ item.dias_utilizados }} usado(s)
                             </span>
                         </td>
 
                         <td>
                             {% if item.dias_restantes > 0 %}
-                                <span class="rh-badge success">
+                                <span class="ui-badge success">
                                     {{ item.dias_restantes }} restante(s)
                                 </span>
                             {% else %}
-                                <span class="rh-badge danger">
+                                <span class="ui-badge danger">
                                     {{ item.dias_restantes }} restante(s)
                                 </span>
                             {% endif %}
@@ -240,16 +243,16 @@
 
                         <td>
                             {% if item.tiene_derecho %}
-                                <span class="rh-badge success">Con derecho</span>
+                                <span class="ui-badge success">Con derecho</span>
                             {% else %}
-                                <span class="rh-badge muted">Aún no cumple año</span>
+                                <span class="ui-badge muted">Aún no cumple año</span>
                             {% endif %}
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
                         <td colspan="9">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-calendar-x"></i>
                                 <h4>Sin trabajadores</h4>
                                 <p>No hay trabajadores activos para calcular vacaciones.</p>

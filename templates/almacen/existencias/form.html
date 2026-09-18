@@ -1,15 +1,17 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
 
-{% block content %}
+{% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/existencias_form.css' %}?v=1">
+{% endblock %}
 
-<div class="rh-page almacen-page almacen-existencia-form-page">
+{% block content %}
+<div class="almacen-page almacen-existencia-form-page">
 
-    <div class="rh-header almacen-existencia-form-header">
+    <div class="almacen-existencia-form-header">
         <div>
-            <span class="rh-section-label">Almacén</span>
+            <span class="almacen-modulo-label">Almacén</span>
 
             <h1>{{ titulo }}</h1>
 

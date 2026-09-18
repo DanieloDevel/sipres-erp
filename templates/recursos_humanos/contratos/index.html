@@ -3,13 +3,16 @@
 
 {% block title %}Contratos | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-file-earmark-text"></i>
@@ -18,29 +21,30 @@
             <p>Generación e historial de contratos laborales de trabajadores.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:contrato_create' %}?embed=1" class="rh-btn-primary">
+        <a href="{% url 'recursos_humanos:contrato_create' %}?embed=1" class="ui-btn-primary">
             <i class="bi bi-plus-circle"></i>
             Generar contrato
         </a>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
-        <div class="rh-toolbar">
-            <div class="rh-search">
+        <div class="ui-toolbar">
+            <div class="ui-search">
                 <i class="bi bi-search"></i>
                 <input type="text" id="contratoSearch" placeholder="Buscar por trabajador, tipo, plantilla o estado"
                     autocomplete="off">
             </div>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
                         <th>Tipo</th>
                         <th>Vigencia</th>
+                        <th>Salario contractual</th>
                         <th>Plantilla</th>
                         <th>Estado</th>
                         <th>Generado</th>
@@ -65,18 +69,27 @@
                             <strong>{{ contrato.vigencia_texto }}</strong>
                         </td>
 
+                        <td>
+                            {% if contrato.salario_contractual_diario is not None %}
+                            <strong>${{ contrato.salario_contractual_diario }}</strong>
+                            <small>Copia histórica</small>
+                            {% else %}
+                            <span class="ui-badge warning">Histórico sin dato verificable</span>
+                            {% endif %}
+                        </td>
+
                         <td>{{ contrato.plantilla.nombre }}</td>
 
                         <td>
-                            <span class="rh-badge">
+                            <span class="ui-badge">
                                 {{ contrato.get_estado_display }}
                             </span>
                         </td>
 
                         <td>{{ contrato.fecha_generacion|date:"d/m/Y H:i" }}</td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 {% if contrato.archivo_generado %}
                                 <a href="{% url 'recursos_humanos:contrato_download' contrato.id %}"
                                     title="Descargar contrato generado">
@@ -100,8 +113,8 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="7">
-                            <div class="rh-empty">
+                        <td colspan="8">
+                            <div class="ui-empty">
                                 <i class="bi bi-file-earmark-x"></i>
                                 <h4>Sin contratos generados</h4>
                                 <p>Genera el primer contrato laboral desde una plantilla registrada.</p>

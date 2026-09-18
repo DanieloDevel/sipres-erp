@@ -49,6 +49,12 @@
             navLinks: true,
             dayMaxEvents: 2,
             eventDisplay: 'block',
+            eventOrder: function (a, b) {
+                const prioridad = { vacaciones: 0, cumpleanos: 1 };
+                const prioridadA = prioridad[a.extendedProps.tipo] ?? 5;
+                const prioridadB = prioridad[b.extendedProps.tipo] ?? 5;
+                return prioridadA - prioridadB;
+            },
 
             headerToolbar: {
                 left: 'prev,next today',

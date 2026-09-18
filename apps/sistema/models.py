@@ -9,12 +9,15 @@ class RolSistema(models.Model):
         ALMACENISTA = 'ALMACENISTA', 'Almacenista'
         VENTAS = 'VENTAS', 'Ventas'
         PROYECTOS = 'PROYECTOS', 'Proyectos'
-        CONTADURIA = 'CONTADURIA', 'Contaduría'
+        CONTADURIA = 'CONTADURIA', 'Área contable'
         MESA_AYUDA = 'MESA_AYUDA', 'Mesa de ayuda'
         DIRECCION = 'DIRECCION', 'Dirección'
         LICITACIONES = 'LICITACIONES', 'Licitaciones'
+        RRHH = 'RRHH', 'Recursos Humanos'
         TECNICOS = 'TECNICOS', 'Técnicos'
         CHOFERES = 'CHOFERES', 'Choferes'
+        COCINA = 'COCINA', 'Cocina'
+        SOPORTE_TECNICO = 'SOPORTE_TECNICO', 'Soporte técnico'
 
     class Jerarquia(models.TextChoices):
         JEFE_AREA = 'JEFE_AREA', 'Jefe de área'
@@ -78,6 +81,7 @@ class PermisoRolModulo(models.Model):
     puede_editar = models.BooleanField(default=False)
     puede_eliminar = models.BooleanField(default=False)
     puede_autorizar = models.BooleanField(default=False)
+    puede_enviar = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = 'Permiso por rol y módulo'
@@ -114,13 +118,18 @@ class PerfilUsuarioSistema(models.Model):
 
     activo = models.BooleanField(default=True)
 
+    debe_cambiar_password = models.BooleanField(
+        default=False,
+        verbose_name='Debe cambiar contraseña',
+    )
+
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = 'Perfil de usuario del sistema'
         verbose_name_plural = 'Perfiles de usuario del sistema'
-        
+
     def tiene_permiso(self, modulo_clave, permiso='ver'):
         if not self.activo:
             return False
@@ -134,6 +143,7 @@ class PerfilUsuarioSistema(models.Model):
             'editar': 'puede_editar',
             'eliminar': 'puede_eliminar',
             'autorizar': 'puede_autorizar',
+            'enviar': 'puede_enviar',
         }.get(permiso)
 
         if not campo_permiso:
@@ -161,7 +171,7 @@ class PerfilUsuarioSistema(models.Model):
     def __str__(self):
         return self.usuario.username
 
-    
+
 class PermisoUsuarioModulo(models.Model):
     perfil = models.ForeignKey(
         PerfilUsuarioSistema,
@@ -180,6 +190,7 @@ class PermisoUsuarioModulo(models.Model):
     puede_editar = models.BooleanField(default=False)
     puede_eliminar = models.BooleanField(default=False)
     puede_autorizar = models.BooleanField(default=False)
+    puede_enviar = models.BooleanField(default=False)
 
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
@@ -192,7 +203,7 @@ class PermisoUsuarioModulo(models.Model):
 
     def __str__(self):
         return f'{self.perfil.usuario.username} → {self.modulo.nombre}'
-    
+
 
 class NotificacionSistema(models.Model):
 
@@ -312,6 +323,12 @@ class NotificacionSistema(models.Model):
         verbose_name = 'Notificación del sistema'
         verbose_name_plural = 'Notificaciones del sistema'
         ordering = ['-creado_en', '-id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['modulo_destino', 'referencia_modelo', 'referencia_id'],
+                name='sistema_notificacion_referencia_unica',
+            ),
+        ]
 
     def __str__(self):
         return f'{self.titulo} - {self.get_modulo_destino_display()}'

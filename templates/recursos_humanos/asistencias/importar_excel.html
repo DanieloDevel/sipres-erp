@@ -4,13 +4,16 @@
 
 {% block title %}Importar Excel biométrico | RH{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-cloud-arrow-up"></i>
@@ -19,13 +22,13 @@
             <p>Sube el archivo semanal exportado desde el biométrico.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <div class="rh-card mt-3">
+    <div class="ui-card mt-3">
 
         <form method="post"
             enctype="multipart/form-data"
@@ -56,11 +59,11 @@
             </div>
 
             <div class="col-md-12 d-flex justify-content-end gap-2">
-                <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1" class="rh-btn-light">
+                <a href="{% url 'recursos_humanos:asistencias_importaciones' %}?embed=1" class="ui-btn-light">
                     Cancelar
                 </a>
 
-                <button type="submit" class="rh-btn-primary">
+                <button type="submit" class="ui-btn-primary">
                     <i class="bi bi-cloud-arrow-up"></i>
                     Procesar archivo
                 </button>

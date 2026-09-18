@@ -1,3 +1,244 @@
-from django.test import TestCase
+from datetime import date
+from decimal import Decimal
 
-# Create your tests here.
+from django.core.exceptions import ValidationError
+import tempfile
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from apps.recursos_humanos.models import ContratoTrabajador
+
+from .models import ConfiguracionSalarioContractual, Empresa
+
+from .services.salarios_service import (
+    asignar_salario_contractual,
+    obtener_configuracion_salarial_vigente,
+)
+
+
+class ConfiguracionSalarioContractualTests(TestCase):
+    def crear_configuracion(self, **kwargs):
+        datos = {
+            'nombre': 'Valor de prueba 2026',
+            'monto_diario': Decimal('315.04'),
+            'vigencia_inicio': date(2026, 1, 1),
+            'vigencia_fin': date(2026, 12, 31),
+            'activa': True,
+        }
+        datos.update(kwargs)
+        return ConfiguracionSalarioContractual.objects.create(**datos)
+
+    def test_rechaza_vigencias_activas_traslapadas(self):
+        self.crear_configuracion()
+        with self.assertRaises(ValidationError):
+            self.crear_configuracion(
+                nombre='Valor alterno',
+                vigencia_inicio=date(2026, 6, 1),
+                vigencia_fin=None,
+            )
+
+    def test_selecciona_configuracion_segun_fecha_del_contrato(self):
+        configuracion = self.crear_configuracion()
+        encontrada = obtener_configuracion_salarial_vigente(date(2026, 8, 1))
+        self.assertEqual(encontrada, configuracion)
+
+    def test_falla_si_no_hay_configuracion_para_la_fecha(self):
+        with self.assertRaisesMessage(ValidationError, 'No existe una configuración'):
+            obtener_configuracion_salarial_vigente(date(2026, 8, 1))
+
+    def test_asignacion_congela_monto_en_contrato(self):
+        configuracion = self.crear_configuracion()
+        contrato = ContratoTrabajador(fecha_inicio=date(2026, 8, 1))
+
+        asignar_salario_contractual(contrato)
+
+        self.assertEqual(contrato.configuracion_salarial, configuracion)
+        self.assertEqual(contrato.salario_contractual_diario, Decimal('315.04'))
+
+class OrganigramaEmpresaTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.usuario = get_user_model().objects.create_superuser(
+            username='admin-organigrama',
+            password='prueba',
+            email='admin@organigrama.test',
+        )
+
+        cls.empresa = Empresa.objects.create(
+            nombre_comercial='EMPRESA ORGANIGRAMA',
+            razon_social='EMPRESA ORGANIGRAMA, S.A. DE C.V.',
+        )
+
+    def setUp(self):
+        self.media_root = tempfile.TemporaryDirectory()
+        self.media_override = override_settings(
+            MEDIA_ROOT=self.media_root.name
+        )
+        self.media_override.enable()
+
+        self.addCleanup(
+            self.media_override.disable
+        )
+        self.addCleanup(
+            self.media_root.cleanup
+        )
+
+        self.client.force_login(
+            self.usuario
+        )
+
+    def test_direccion_puede_subir_organigrama_pdf(self):
+        archivo = SimpleUploadedFile(
+            'organigrama.pdf',
+            b'%PDF-1.4\nORGANIGRAMA DE PRUEBA\n%%EOF',
+            content_type='application/pdf',
+        )
+
+        respuesta = self.client.post(
+            reverse(
+                'direccion:empresa_organigrama_update',
+                args=[self.empresa.pk],
+            ),
+            {
+                'organigrama_pdf': archivo,
+            },
+        )
+
+        self.assertEqual(
+            respuesta.status_code,
+            302,
+        )
+
+        self.empresa.refresh_from_db()
+
+        self.assertTrue(
+            self.empresa.organigrama_pdf
+        )
+
+        self.assertEqual(
+            self.empresa.organigrama_actualizado_por_id,
+            self.usuario.pk,
+        )
+
+        self.assertIsNotNone(
+            self.empresa.organigrama_actualizado_en
+        )
+
+        self.assertTrue(
+            self.empresa.organigrama_pdf.storage.exists(
+                self.empresa.organigrama_pdf.name
+            )
+        )
+
+    def test_rechaza_archivo_falso_renombrado_como_pdf(self):
+        archivo = SimpleUploadedFile(
+            'organigrama.pdf',
+            b'ESTO NO ES UN PDF',
+            content_type='application/pdf',
+        )
+
+        respuesta = self.client.post(
+            reverse(
+                'direccion:empresa_organigrama_update',
+                args=[self.empresa.pk],
+            ),
+            {
+                'organigrama_pdf': archivo,
+            },
+        )
+
+        self.assertEqual(
+            respuesta.status_code,
+            200,
+        )
+
+        self.assertContains(
+            respuesta,
+            'no contiene una estructura PDF válida',
+        )
+
+        self.empresa.refresh_from_db()
+
+        self.assertFalse(
+            bool(self.empresa.organigrama_pdf)
+        )
+
+    def test_reemplazar_organigrama_elimina_archivo_anterior(self):
+        primer_archivo = SimpleUploadedFile(
+            'organigrama_primero.pdf',
+            b'%PDF-1.4\nPRIMER ORGANIGRAMA\n%%EOF',
+            content_type='application/pdf',
+        )
+
+        self.client.post(
+            reverse(
+                'direccion:empresa_organigrama_update',
+                args=[self.empresa.pk],
+            ),
+            {
+                'organigrama_pdf': primer_archivo,
+            },
+        )
+
+        self.empresa.refresh_from_db()
+
+        nombre_anterior = (
+            self.empresa.organigrama_pdf.name
+        )
+
+        almacenamiento = (
+            self.empresa.organigrama_pdf.storage
+        )
+
+        self.assertTrue(
+            almacenamiento.exists(
+                nombre_anterior
+            )
+        )
+
+        segundo_archivo = SimpleUploadedFile(
+            'organigrama_segundo.pdf',
+            b'%PDF-1.4\nSEGUNDO ORGANIGRAMA\n%%EOF',
+            content_type='application/pdf',
+        )
+
+        respuesta = self.client.post(
+            reverse(
+                'direccion:empresa_organigrama_update',
+                args=[self.empresa.pk],
+            ),
+            {
+                'organigrama_pdf': segundo_archivo,
+            },
+        )
+
+        self.assertEqual(
+            respuesta.status_code,
+            302,
+        )
+
+        self.empresa.refresh_from_db()
+
+        nombre_nuevo = (
+            self.empresa.organigrama_pdf.name
+        )
+
+        self.assertNotEqual(
+            nombre_anterior,
+            nombre_nuevo,
+        )
+
+        self.assertFalse(
+            almacenamiento.exists(
+                nombre_anterior
+            )
+        )
+
+        self.assertTrue(
+            almacenamiento.exists(
+                nombre_nuevo
+            )
+        )

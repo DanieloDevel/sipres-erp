@@ -3,13 +3,16 @@
 
 {% block title %}Plantillas | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-file-earmark-richtext"></i>
@@ -18,27 +21,33 @@
             <p>Administración de plantillas .docx para contratos, resguardos y documentos laborales.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:plantilla_create' %}?embed=1" class="rh-btn-primary">
+        <a href="{% url 'recursos_humanos:plantilla_create' %}?embed=1" class="ui-btn-primary">
             <i class="bi bi-plus-circle"></i>
             Nueva plantilla
         </a>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
-        <div class="rh-toolbar">
-            <div class="rh-search">
+        <div class="ui-toolbar">
+            <div class="ui-search">
                 <i class="bi bi-search"></i>
                 <input type="text" id="plantillaSearch" placeholder="Buscar por nombre, tipo o variables"
                     autocomplete="off">
             </div>
+            <form method="get" class="d-flex gap-2 align-items-end">
+                <input type="hidden" name="embed" value="1">
+                <div><label class="form-label small">Empresa</label><select name="empresa" class="form-select"><option value="">Todas</option>{% for empresa in empresas %}<option value="{{ empresa.id }}" {% if empresa_seleccionada == empresa.id|stringformat:'s' %}selected{% endif %}>{{ empresa.nombre_comercial }}</option>{% endfor %}</select></div>
+                <button class="ui-btn-light" type="submit"><i class="bi bi-funnel"></i> Filtrar</button>
+            </form>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Plantilla</th>
+                        <th>Empresa</th>
                         <th>Tipo</th>
                         <th>Estado</th>
                         <th>Predeterminada</th>
@@ -50,34 +59,35 @@
                 <tbody>
                     {% for plantilla in plantillas %}
                     <tr
-                        data-search="{{ plantilla.nombre }} {{ plantilla.get_tipo_documento_display }} {{ plantilla.descripcion }} {{ plantilla.variables_detectadas }}">
+                        data-search="{{ plantilla.empresa.nombre_comercial }} {{ plantilla.nombre }} {{ plantilla.get_tipo_documento_display }} {{ plantilla.descripcion }} {{ plantilla.variables_detectadas }}">
                         <td>
                             <strong>{{ plantilla.nombre }}</strong>
                             <small>{{ plantilla.descripcion|default:"Sin descripción" }}</small>
                         </td>
 
+                        <td><span class="ui-badge">{{ plantilla.empresa.nombre_comercial }}</span></td>
                         <td>{{ plantilla.get_tipo_documento_display }}</td>
 
                         <td>
                             {% if plantilla.activa %}
-                            <span class="rh-badge success">Activa</span>
+                            <span class="ui-badge success">Activa</span>
                             {% else %}
-                            <span class="rh-badge danger">Inactiva</span>
+                            <span class="ui-badge danger">Inactiva</span>
                             {% endif %}
                         </td>
 
                         <td>
                             {% if plantilla.es_predeterminada %}
-                            <span class="rh-badge">Sí</span>
+                            <span class="ui-badge">Sí</span>
                             {% else %}
-                            <span class="rh-badge muted">No</span>
+                            <span class="ui-badge muted">No</span>
                             {% endif %}
                         </td>
 
                         <td>{{ plantilla.actualizado_en|date:"d/m/Y H:i" }}</td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:plantilla_download' plantilla.id %}" title="Descargar">
                                     <i class="bi bi-download"></i>
                                 </a>
@@ -90,8 +100,8 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6">
-                            <div class="rh-empty">
+                        <td colspan="7">
+                            <div class="ui-empty">
                                 <i class="bi bi-file-earmark-x"></i>
                                 <h4>Sin plantillas registradas</h4>
                                 <p>Agrega una plantilla .docx para generar documentos laborales.</p>

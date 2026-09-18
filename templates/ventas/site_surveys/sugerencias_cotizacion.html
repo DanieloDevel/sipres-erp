@@ -1,9 +1,11 @@
 {% extends "base/base_embed.html" %}
 {% load static %}
 
-{% block content %}
+{% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/pages/site_surveys.css' %}?v=3">
+{% endblock %}
 
+{% block content %}
 <div class="site-survey-page">
     <div class="site-survey-header">
         <div>

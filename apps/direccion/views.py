@@ -4,7 +4,7 @@ from datetime import date
 from io import BytesIO
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db.models import Q, Count
 from django.http import HttpResponse
@@ -33,8 +33,13 @@ from apps.recursos_humanos.views import (
 )
 from apps.sistema.decorators import permiso_modulo_required
 
-from .forms import EmpresaForm
-from .models import Empresa
+from .forms import (
+    ConfiguracionSalarioContractualForm,
+    EmpresaForm,
+    OrganigramaEmpresaForm,
+)
+
+from .models import Empresa, ConfiguracionSalarioContractual
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -45,18 +50,13 @@ from django.utils import timezone
 from apps.sistema.decorators import permiso_modulo_required
 from apps.ventas.models import Cotizacion
 
-
-
-def es_usuario_direccion(user):
-    """
-    Temporalmente permitimos staff o superusuario.
-    Después podemos cambiarlo por grupo/permiso específico: Dirección.
-    """
-    return user.is_authenticated and (user.is_staff or user.is_superuser)
+from django.contrib import messages
+from django.http import FileResponse, Http404
+from django.utils import timezone
 
 
 @login_required
-@user_passes_test(es_usuario_direccion)
+@permiso_modulo_required('DIRECCION', 'ver')
 def direccion_index(request):
     vacaciones_pendientes = SolicitudVacaciones.objects.filter(
         estado=SolicitudVacaciones.EstadoSolicitud.SOLICITADA,
@@ -69,7 +69,54 @@ def direccion_index(request):
 
 
 @login_required
-@user_passes_test(es_usuario_direccion)
+@permiso_modulo_required('DIRECCION', 'ver')
+def salarios_contractuales_index(request):
+    configuraciones = ConfiguracionSalarioContractual.objects.select_related(
+        'creado_por'
+    ).all()
+    return render(request, 'direccion/salarios_contractuales/index.html', {
+        'configuraciones': configuraciones,
+        'hoy': timezone.localdate(),
+    })
+
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'autorizar')
+def salario_contractual_create(request):
+    form = ConfiguracionSalarioContractualForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        configuracion = form.save(commit=False)
+        configuracion.creado_por = request.user
+        configuracion.save()
+        messages.success(request, 'Configuración salarial registrada correctamente.')
+        return redirect('/direccion/salarios-contractuales/?embed=1')
+    return render(request, 'direccion/salarios_contractuales/form.html', {
+        'form': form,
+        'titulo': 'Nueva configuración salarial',
+    })
+
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'autorizar')
+def salario_contractual_update(request, pk):
+    configuracion = get_object_or_404(ConfiguracionSalarioContractual, pk=pk)
+    form = ConfiguracionSalarioContractualForm(
+        request.POST or None,
+        instance=configuracion,
+    )
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Configuración salarial actualizada.')
+        return redirect('/direccion/salarios-contractuales/?embed=1')
+    return render(request, 'direccion/salarios_contractuales/form.html', {
+        'form': form,
+        'configuracion': configuracion,
+        'titulo': 'Editar configuración salarial',
+    })
+
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'autorizar')
 def autorizaciones_index(request):
     vacaciones_pendientes = SolicitudVacaciones.objects.filter(
         estado=SolicitudVacaciones.EstadoSolicitud.SOLICITADA,
@@ -91,7 +138,7 @@ def autorizaciones_index(request):
 
 
 @login_required
-@user_passes_test(es_usuario_direccion)
+@permiso_modulo_required('DIRECCION', 'autorizar')
 def vacaciones_pendientes(request):
     solicitudes = SolicitudVacaciones.objects.select_related(
         'trabajador',
@@ -108,7 +155,7 @@ def vacaciones_pendientes(request):
 
 
 @login_required
-@user_passes_test(es_usuario_direccion)
+@permiso_modulo_required('DIRECCION', 'autorizar')
 def vacaciones_detail(request, pk):
     solicitud = get_object_or_404(
         SolicitudVacaciones.objects.select_related(
@@ -288,6 +335,107 @@ def empresa_update(request, pk):
         'modo': 'editar',
     })
 
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'editar')
+def empresa_organigrama_update(request, pk):
+    empresa = get_object_or_404(
+        Empresa,
+        pk=pk,
+    )
+
+    archivo_anterior = (
+        empresa.organigrama_pdf.name
+        if empresa.organigrama_pdf
+        else None
+    )
+
+    almacenamiento = (
+        empresa._meta
+        .get_field('organigrama_pdf')
+        .storage
+    )
+
+    if request.method == 'POST':
+        form = OrganigramaEmpresaForm(
+            request.POST,
+            request.FILES,
+            instance=empresa,
+        )
+
+        if form.is_valid():
+            empresa = form.save(
+                commit=False
+            )
+
+            empresa.organigrama_actualizado_por = (
+                request.user
+            )
+
+            empresa.organigrama_actualizado_en = (
+                timezone.now()
+            )
+
+            empresa.save()
+
+            if (
+                archivo_anterior
+                and archivo_anterior
+                != empresa.organigrama_pdf.name
+            ):
+                almacenamiento.delete(
+                    archivo_anterior
+                )
+
+            messages.success(
+                request,
+                'Organigrama actualizado correctamente.'
+            )
+
+            return redirect(
+                f'/direccion/empresas/{empresa.id}/'
+                '?embed=1'
+            )
+
+    else:
+        form = OrganigramaEmpresaForm(
+            instance=empresa
+        )
+
+    return render(
+        request,
+        'direccion/empresas/organigrama_form.html',
+        {
+            'empresa': empresa,
+            'form': form,
+            'titulo': (
+                'Reemplazar organigrama'
+                if empresa.organigrama_pdf
+                else 'Subir organigrama'
+            ),
+        },
+    )
+
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'ver')
+def empresa_organigrama_archivo(request, pk):
+    empresa = get_object_or_404(
+        Empresa,
+        pk=pk,
+    )
+
+    if not empresa.organigrama_pdf:
+        raise Http404(
+            'Esta empresa no tiene un organigrama registrado.'
+        )
+
+    return FileResponse(
+        empresa.organigrama_pdf.open('rb'),
+        content_type='application/pdf',
+        as_attachment=False,
+        filename=f'organigrama_{empresa.nombre_comercial}.pdf',
+    )
 
 @login_required
 @permiso_modulo_required('DIRECCION', 'editar')
@@ -975,7 +1123,7 @@ def dashboard_ejecutivo(request):
             'incapacidades': asistencias_empresa.filter(estado='INCAPACIDAD').count(),
             'incidencias': incidencias_empresa,
         })
-        
+
     grafica_empresas = {
         'labels': [
             item['empresa'].nombre_comercial for item in resumen_empresas
@@ -1049,7 +1197,7 @@ def dashboard_ejecutivo(request):
         )
 
     total_incapacidades_activas = incapacidades_activas.count()
-    
+
     tendencia_por_fecha = {}
 
     for asistencia in asistencias.order_by('fecha'):
@@ -1084,7 +1232,7 @@ def dashboard_ejecutivo(request):
         'fecha_inicio': fecha_inicio,
         'fecha_fin': fecha_fin,
         'empresa_id': empresa_id,
-        
+
         'ultima_importacion': ultima_importacion,
         'usando_ultimo_periodo': usando_ultimo_periodo,
 
@@ -1098,7 +1246,7 @@ def dashboard_ejecutivo(request):
         'total_salidas_anticipadas': total_salidas_anticipadas,
         'total_incompletas': total_incompletas,
         'total_incapacidades': total_incapacidades,
-        
+
         'total_no_laborables': total_no_laborables,
         'total_sin_trabajador': total_sin_trabajador,
         'total_sin_horario': total_sin_horario,
@@ -1113,7 +1261,7 @@ def dashboard_ejecutivo(request):
         'grafica_empresas_json': grafica_empresas,
         'grafica_tendencia_json': grafica_tendencia,
     })
-    
+
 @login_required
 @permiso_modulo_required('DIRECCION', 'ver')
 def reportes_ejecutivos(request):
@@ -1267,7 +1415,7 @@ def reportes_ejecutivos(request):
         'resumen_empresas': resumen_empresas,
         'top_incidencias': top_incidencias,
     })
-    
+
 @login_required
 @permiso_modulo_required('DIRECCION', 'autorizar')
 def cotizaciones_autorizacion_index(request):

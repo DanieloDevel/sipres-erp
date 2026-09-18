@@ -3,15 +3,17 @@
 
 {% block title %}{{ titulo }}{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<div class="ui-page ventas-page">
 
-<div class="rh-page ventas-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-folder-plus"></i>
                 Ventas
                 
@@ -22,7 +24,7 @@
             </p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             {% if desde_site_survey and site_survey %}
                 <a href="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1"
                 class="btn btn-outline-secondary">
@@ -39,12 +41,13 @@
         </div>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
         <form method="post"
             enctype="multipart/form-data"
             data-expediente-form="true"
             data-cliente-opciones-url="{% url 'ventas:cliente_opciones_ajax' %}">
             {% csrf_token %}
+            {% if desde_asistente %}<input type="hidden" name="asistente" value="1">{% endif %}
 
             <div class="row g-3">
                 <div class="col-12 col-lg-4">
@@ -96,13 +99,33 @@
                 </div>
 
                 <div class="col-12 col-lg-6">
-                    <label class="form-label">Responsable de ventas</label>
-                    {{ form.responsable_ventas }}
-                    {{ form.responsable_ventas.errors }}
+                    <label class="form-label">Cotizador responsable</label>
+                    {{ form.cotizador_responsable }}
+                    {{ form.cotizador_responsable.errors }}
+                    <div class="form-text">Puede asignarse al recibir el Site Survey; será obligatorio para crear la cotización.</div>
+                </div>
+
+                <div class="col-12 col-lg-6 d-flex align-items-end">
+                    <div class="alert alert-light border mb-0 w-100 py-2">
+                        <small class="text-muted d-block">Supervisión comercial</small>
+                        <span class="badge bg-secondary">Jefatura de Ventas</span>
+                        <strong class="ms-1">{{ responsable_ventas_fijo.get_full_name|default:responsable_ventas_fijo.username }}</strong>
+                    </div>
                 </div>
 
                 <div class="col-12">
                     <hr>
+                </div>
+
+                <div class="col-12">
+                    <div class="form-check">
+                        {{ form.requiere_site_survey }}
+                        <label class="form-check-label" for="{{ form.requiere_site_survey.id_for_label }}">
+                            Todavía se requiere realizar el levantamiento / Site Survey
+                        </label>
+                    </div>
+                    {{ form.requiere_site_survey.errors }}
+                    <div class="form-text">Si el levantamiento ya está validado, desmarca esta opción y captura su folio.</div>
                 </div>
 
                 <div class="col-12 col-lg-6">
@@ -112,12 +135,6 @@
                     <div class="form-text">
                         Este dato corresponde al levantamiento técnico ya validado por Proyectos.
                     </div>
-                </div>
-
-                <div class="col-12 col-lg-6">
-                    <label class="form-label">Estado del expediente</label>
-                    {{ form.estado }}
-                    {{ form.estado.errors }}
                 </div>
 
                 <div class="col-12 col-lg-6">
@@ -131,7 +148,7 @@
                 </div>
             </div>
 
-            <div class="rh-form-actions mt-4">
+            <div class="ui-form-actions mt-4">
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-save"></i>
                     Guardar expediente

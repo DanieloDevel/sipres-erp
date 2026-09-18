@@ -3,13 +3,16 @@
 
 {% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-file-earmark-text"></i>
@@ -18,13 +21,13 @@
             <p>Selecciona un trabajador y una plantilla para generar el contrato en formato Word.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <form method="post" class="rh-card rh-form-card" novalidate>
+    <form method="post" class="ui-card ui-form-card" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -35,8 +38,8 @@
         </div>
         {% endif %}
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-person-vcard"></i>
                 <div>
                     <h3>Datos del contrato</h3>
@@ -45,6 +48,17 @@
             </div>
 
             <div class="row g-3">
+
+                <div class="col-12">
+                    <div class="alert alert-info mb-0">
+                        <strong>Salario contractual por vigencia</strong>
+                        <div class="small mt-1">
+                            Al generar el contrato, el sistema tomará automáticamente el monto
+                            configurado por Dirección para la fecha de inicio y conservará una copia
+                            histórica. El salario real del expediente interno no se imprime aquí.
+                        </div>
+                    </div>
+                </div>
 
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">{{ form.trabajador.label }}</label>
@@ -80,12 +94,12 @@
             </div>
         </div>
 
-        <div class="rh-form-actions">
-            <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="rh-btn-light">
+        <div class="ui-form-actions">
+            <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-file-earmark-arrow-down"></i>
                 Generar contrato
             </button>

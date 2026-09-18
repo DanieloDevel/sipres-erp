@@ -3,13 +3,16 @@
 
 {% block title %}Vacaciones pendientes | Dirección{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-calendar-check"></i>
@@ -18,15 +21,15 @@
             <p>Solicitudes de vacaciones pendientes de autorización por Dirección.</p>
         </div>
 
-        <a href="{% url 'direccion:autorizaciones' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'direccion:autorizaciones' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <div class="rh-dashboard-grid mt-3">
+    <div class="ui-dashboard-grid mt-3">
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-hourglass-split"></i>
             <div>
                 <span>Solicitudes pendientes</span>
@@ -35,7 +38,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-building-check"></i>
             <div>
                 <span>Responsable</span>
@@ -44,7 +47,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-calendar-range"></i>
             <div>
                 <span>Tipo de solicitud</span>
@@ -53,7 +56,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-check2-square"></i>
             <div>
                 <span>Acción requerida</span>
@@ -64,8 +67,8 @@
 
     </div>
 
-    <div class="rh-card mt-4">
-        <div class="rh-section-title">
+    <div class="ui-card mt-4">
+        <div class="ui-section-title">
             <div>
                 <h3>
                     <i class="bi bi-list-check"></i>
@@ -75,8 +78,8 @@
             </div>
         </div>
 
-        <div class="rh-toolbar">
-            <div class="rh-search-box">
+        <div class="ui-toolbar">
+            <div class="ui-search-box">
                 <i class="bi bi-search"></i>
                 <input type="text"
                        id="buscarVacacionesPendientes"
@@ -84,8 +87,8 @@
             </div>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table" id="tablaVacacionesPendientes">
+        <div class="ui-table-wrap">
+            <table class="ui-table" id="tablaVacacionesPendientes">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
@@ -123,7 +126,7 @@
                         </td>
 
                         <td>
-                            <span class="rh-badge muted">
+                            <span class="ui-badge muted">
                                 {{ solicitud.dias_solicitados }} día(s)
                             </span>
                         </td>
@@ -134,13 +137,13 @@
                         </td>
 
                         <td>
-                            <span class="rh-badge warning">
+                            <span class="ui-badge warning">
                                 {{ solicitud.get_estado_display }}
                             </span>
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'direccion:autorizaciones_vacaciones_detail' solicitud.id %}?embed=1"
                                    title="Revisar solicitud">
                                     <i class="bi bi-eye"></i>
@@ -151,7 +154,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="6">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-calendar-check"></i>
                                 <h4>Sin solicitudes pendientes</h4>
                                 <p>No hay solicitudes de vacaciones esperando autorización.</p>

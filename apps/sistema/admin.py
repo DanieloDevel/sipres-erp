@@ -35,6 +35,7 @@ class PermisoRolModuloAdmin(admin.ModelAdmin):
         'puede_editar',
         'puede_eliminar',
         'puede_autorizar',
+        'puede_enviar',
     )
     list_filter = (
         'puede_ver',
@@ -42,6 +43,7 @@ class PermisoRolModuloAdmin(admin.ModelAdmin):
         'puede_editar',
         'puede_eliminar',
         'puede_autorizar',
+        'puede_enviar',
         'rol__area',
         'rol__jerarquia',
         'modulo',
@@ -73,6 +75,7 @@ class PermisoUsuarioModuloAdmin(admin.ModelAdmin):
         'puede_editar',
         'puede_eliminar',
         'puede_autorizar',
+        'puede_enviar',
     )
 
     list_filter = (
@@ -81,6 +84,7 @@ class PermisoUsuarioModuloAdmin(admin.ModelAdmin):
         'puede_editar',
         'puede_eliminar',
         'puede_autorizar',
+        'puede_enviar',
         'modulo',
         'perfil__rol__area',
         'perfil__rol__jerarquia',

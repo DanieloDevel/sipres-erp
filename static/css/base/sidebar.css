@@ -173,6 +173,101 @@
     color: var(--primary-hover);
 }
 
+.sidebar-module-label {
+    padding: 5px 10px 2px;
+    color: var(--text-secondary);
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.sidebar-module {
+    border-top: 1px solid var(--border-color);
+    padding-top: 4px;
+}
+
+.sidebar-module-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-primary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-align: left;
+}
+
+.sidebar-module-toggle:hover,
+.sidebar-module-toggle[aria-expanded="true"] {
+    background: var(--color-brand-soft);
+    color: var(--primary-hover);
+}
+
+.sidebar-module-toggle > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sidebar-module-toggle > span > i {
+    width: 18px;
+    color: var(--primary);
+    text-align: center;
+}
+
+.sidebar-module-chevron {
+    flex-shrink: 0;
+    font-size: 0.72rem;
+    transition: transform 0.18s ease;
+}
+
+.sidebar-module-toggle[aria-expanded="true"] .sidebar-module-chevron {
+    transform: rotate(180deg);
+}
+
+.sidebar-module-items {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 3px 0 7px 8px;
+}
+
+.sidebar-module-items[hidden] {
+    display: none !important;
+}
+
+.sidebar-module-items .sidebar-sublink {
+    min-height: 34px;
+    padding-left: 10px;
+    font-size: 0.8rem;
+}
+
+.sidebar-sublink-pending {
+    cursor: not-allowed;
+    opacity: 0.58;
+}
+
+.sidebar-sublink-pending:hover {
+    background: transparent;
+    color: var(--text-primary);
+}
+
+.sidebar-sublink-pending small {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 0.62rem;
+    font-weight: 700;
+}
+
 /* Estado visual cuando un grupo está abierto */
 .sidebar-group.open>.sidebar-link {
     background: rgba(15, 97, 255, 0.16);

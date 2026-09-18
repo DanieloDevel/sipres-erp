@@ -1,6 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
     const searchInput = document.getElementById("contratoSearch");
-    const rows = document.querySelectorAll(".rh-table tbody tr[data-search]");
+    const rows = document.querySelectorAll(".ui-table tbody tr[data-search]");
 
     if (!searchInput || !rows.length) return;
 

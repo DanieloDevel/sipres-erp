@@ -23,7 +23,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const debeMostrarAdvertencia = esContratoAnual && trabajadorId && !tienePruebaPrevia;
 
-        confirmarBox.classList.toggle("rh-hidden", !debeMostrarAdvertencia);
+        confirmarBox.classList.toggle("ui-hidden", !debeMostrarAdvertencia);
 
         if (!debeMostrarAdvertencia && confirmarCheck) {
             confirmarCheck.checked = false;

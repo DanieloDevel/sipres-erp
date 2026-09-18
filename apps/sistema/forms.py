@@ -1,5 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.db.models import Q
 
 from apps.recursos_humanos.models import Trabajador
 from apps.sistema.models import PerfilUsuarioSistema, RolSistema
@@ -62,8 +64,13 @@ class UsuarioSistemaCreateForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         self.fields['trabajador'].queryset = Trabajador.objects.filter(
-            perfil_sistema__isnull=True
-        ).order_by('nombre', 'apellido_paterno', 'apellido_materno')
+            perfil_sistema__isnull=True,
+            usuario__isnull=True,
+        ).order_by(
+            'nombre',
+            'apellido_paterno',
+            'apellido_materno',
+        )
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.CheckboxInput):
@@ -78,24 +85,64 @@ class UsuarioSistemaCreateForm(forms.ModelForm):
 
         password1 = cleaned_data.get('password1')
         password2 = cleaned_data.get('password2')
+        trabajador = cleaned_data.get('trabajador')
 
         if password1 and password2 and password1 != password2:
-            self.add_error('password2', 'Las contraseñas no coinciden.')
+            self.add_error(
+                'password2',
+                'Las contraseñas no coinciden.'
+            )
+
+        if trabajador:
+            if trabajador.usuario_id:
+                self.add_error(
+                    'trabajador',
+                    'Este trabajador ya tiene un usuario vinculado.'
+                )
+
+            if PerfilUsuarioSistema.objects.filter(
+                trabajador=trabajador
+            ).exists():
+                self.add_error(
+                    'trabajador',
+                    'Este trabajador ya está vinculado a otro perfil del sistema.'
+                )
 
         return cleaned_data
 
+    @transaction.atomic
     def save(self, commit=True):
         user = super().save(commit=False)
-        user.set_password(self.cleaned_data['password1'])
+        user.set_password(
+            self.cleaned_data['password1']
+        )
 
-        if commit:
-            user.save()
+        if not commit:
+            return user
 
-            PerfilUsuarioSistema.objects.create(
-                usuario=user,
-                rol=self.cleaned_data.get('rol'),
-                trabajador=self.cleaned_data.get('trabajador'),
-                activo=self.cleaned_data.get('perfil_activo', True)
+        user.save()
+
+        trabajador = self.cleaned_data.get(
+            'trabajador'
+        )
+
+        PerfilUsuarioSistema.objects.create(
+            usuario=user,
+            rol=self.cleaned_data.get('rol'),
+            trabajador=trabajador,
+            activo=self.cleaned_data.get(
+                'perfil_activo',
+                True
+            ),
+        )
+
+        if trabajador:
+            trabajador.usuario = user
+            trabajador.save(
+                update_fields=[
+                    'usuario',
+                    'actualizado_en',
+                ]
             )
 
         return user
@@ -156,12 +203,17 @@ class UsuarioSistemaUpdateForm(forms.ModelForm):
             self.fields['perfil_activo'].initial = True
 
         trabajadores_disponibles = Trabajador.objects.filter(
-            perfil_sistema__isnull=True
+            perfil_sistema__isnull=True,
+            usuario__isnull=True,
         )
 
         if trabajador_actual:
-            trabajadores_disponibles = trabajadores_disponibles | Trabajador.objects.filter(
-                pk=trabajador_actual.pk
+            trabajadores_disponibles = Trabajador.objects.filter(
+                Q(
+                    perfil_sistema__isnull=True,
+                    usuario__isnull=True,
+                )
+                | Q(pk=trabajador_actual.pk)
             )
 
         self.fields['trabajador'].queryset = trabajadores_disponibles.distinct().order_by(
@@ -178,20 +230,110 @@ class UsuarioSistemaUpdateForm(forms.ModelForm):
             else:
                 field.widget.attrs.update({'class': 'form-control'})
 
+    def clean(self):
+        cleaned_data = super().clean()
+
+        trabajador = cleaned_data.get(
+            'trabajador'
+        )
+
+        if not trabajador:
+            return cleaned_data
+
+        if (
+            trabajador.usuario_id
+            and trabajador.usuario_id
+            != self.usuario_actual.pk
+        ):
+            self.add_error(
+                'trabajador',
+                'Este trabajador ya tiene otro usuario vinculado.'
+            )
+
+        existe_otro_perfil = (
+            PerfilUsuarioSistema.objects
+            .filter(
+                trabajador=trabajador
+            )
+            .exclude(
+                usuario=self.usuario_actual
+            )
+            .exists()
+        )
+
+        if existe_otro_perfil:
+            self.add_error(
+                'trabajador',
+                'Este trabajador ya está vinculado a otro perfil del sistema.'
+            )
+
+        return cleaned_data
+
+    @transaction.atomic
     def save(self, commit=True):
         user = super().save(commit=False)
 
-        if commit:
-            user.save()
+        if not commit:
+            return user
 
-            perfil, creado = PerfilUsuarioSistema.objects.get_or_create(
+        user.save()
+
+        perfil, creado = (
+            PerfilUsuarioSistema.objects
+            .select_for_update()
+            .get_or_create(
                 usuario=user
             )
+        )
 
-            perfil.rol = self.cleaned_data.get('rol')
-            perfil.trabajador = self.cleaned_data.get('trabajador')
-            perfil.activo = self.cleaned_data.get('perfil_activo', True)
-            perfil.save()
+        trabajador_anterior = perfil.trabajador
+
+        trabajador_nuevo = (
+            self.cleaned_data.get(
+                'trabajador'
+            )
+        )
+
+        if (
+            trabajador_anterior
+            and (
+                not trabajador_nuevo
+                or trabajador_anterior.pk
+                != trabajador_nuevo.pk
+            )
+            and trabajador_anterior.usuario_id
+            == user.pk
+        ):
+            trabajador_anterior.usuario = None
+            trabajador_anterior.save(
+                update_fields=[
+                    'usuario',
+                    'actualizado_en',
+                ]
+            )
+
+        perfil.rol = self.cleaned_data.get(
+            'rol'
+        )
+        perfil.trabajador = trabajador_nuevo
+        perfil.activo = self.cleaned_data.get(
+            'perfil_activo',
+            True
+        )
+        perfil.save()
+
+        if (
+            trabajador_nuevo
+            and trabajador_nuevo.usuario_id
+            != user.pk
+        ):
+            trabajador_nuevo.usuario = user
+            trabajador_nuevo.save(
+                update_fields=[
+                    'usuario',
+                    'actualizado_en',
+                ]
+            )
 
         return user
 

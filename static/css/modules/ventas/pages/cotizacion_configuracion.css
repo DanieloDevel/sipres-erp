@@ -37,7 +37,7 @@
 .cotizacion-config-modal .modal-footer {
     flex: 0 0 auto;
 
-    background: #ffffff;
+    background: var(--color-surface);
     border-top: 1px solid #e8edf4;
 }
 
@@ -54,7 +54,7 @@
 }
 
 .cotizacion-config-modal .modal-title i {
-    color: #2563eb;
+    color: var(--color-info);
 }
 
 
@@ -90,8 +90,8 @@
 
     flex: 0 0 auto;
 
-    color: #2563eb;
-    background: #eff6ff;
+    color: var(--color-info);
+    background: var(--color-info-soft);
     border-radius: 8px;
 }
 
@@ -102,14 +102,14 @@
 }
 
 .cotizacion-config-section-title strong {
-    color: #0f172a;
+    color: var(--color-text);
 
     font-size: 0.78rem;
     font-weight: 850;
 }
 
 .cotizacion-config-section-title span {
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: 0.67rem;
 }
 
@@ -154,7 +154,7 @@
 .cotizacion-config-field .form-label {
     margin-bottom: 4px;
 
-    color: #334155;
+    color: var(--color-text-strong);
 
     font-size: 0.69rem;
     font-weight: 800;
@@ -175,8 +175,8 @@
 }
 
 .cotizacion-config-modal .input-group-text {
-    color: #64748b;
-    background: #f8fafc;
+    color: var(--color-text-muted);
+    background: var(--color-surface-muted);
 
     font-weight: 750;
 }
@@ -194,8 +194,8 @@
     margin-top: 11px;
     padding: 9px 10px;
 
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
     border-radius: 9px;
 
     cursor: pointer;
@@ -211,7 +211,7 @@
 }
 
 .cotizacion-config-ganancia-check strong {
-    color: #334155;
+    color: var(--color-text-strong);
 
     font-size: 0.72rem;
     font-weight: 800;
@@ -220,7 +220,7 @@
 .cotizacion-config-ganancia-check small {
     margin-top: 2px;
 
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: 0.64rem;
 }
 
@@ -248,15 +248,15 @@
     margin-top: 12px;
     padding: 8px 10px;
 
-    color: #475569;
-    background: #f8fafc;
+    color: var(--color-text-secondary);
+    background: var(--color-surface-muted);
     border-radius: 8px;
 
     font-size: 0.66rem;
 }
 
 .cotizacion-config-warning i {
-    color: #2563eb;
+    color: var(--color-info);
 }
 
 
@@ -269,7 +269,7 @@
     padding: 9px 11px;
 
     color: #991b1b;
-    background: #fef2f2;
+    background: var(--color-danger-soft);
 
     border: 1px solid #fecaca;
     border-radius: 9px;

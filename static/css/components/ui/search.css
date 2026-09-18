@@ -1,0 +1,31 @@
+.ui-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.ui-search {
+    flex: 1;
+    height: 42px;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    background: var(--color-white);
+}
+
+.ui-search i {
+    color: var(--text-secondary);
+}
+
+.ui-search input {
+    width: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 0.92rem;
+}

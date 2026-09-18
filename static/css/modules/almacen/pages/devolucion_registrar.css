@@ -1,0 +1,364 @@
+.devolucion-page {
+    padding-bottom: 40px;
+}
+
+.devolucion-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+
+.devolucion-header h1 {
+    margin-bottom: 4px;
+}
+
+.devolucion-header p {
+    margin: 0;
+    color: var(--bs-secondary-color);
+}
+
+
+/* ============================================================
+   RESUMEN
+============================================================ */
+
+.devolucion-resumen {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.devolucion-resumen > div {
+    border: 1px solid var(--bs-border-color);
+    border-radius: 10px;
+    padding: 14px 16px;
+    background: var(--bs-body-bg);
+}
+
+.devolucion-resumen span {
+    display: block;
+    font-size: .78rem;
+    color: var(--bs-secondary-color);
+}
+
+.devolucion-resumen strong {
+    display: block;
+    margin-top: 3px;
+    font-size: 1.35rem;
+}
+
+
+/* ============================================================
+   FOTO GENERAL
+============================================================ */
+
+.devolucion-general-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
+    gap: 24px;
+    padding: 20px;
+    margin-bottom: 20px;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 12px;
+    background: var(--bs-body-bg);
+}
+
+.devolucion-general-card h2 {
+    margin: 0 0 6px;
+    font-size: 1.05rem;
+}
+
+.devolucion-general-card p {
+    margin: 0;
+    color: var(--bs-secondary-color);
+}
+
+.devolucion-preview {
+    display: block;
+    width: 100%;
+    max-height: 220px;
+    margin-top: 12px;
+    object-fit: contain;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 8px;
+}
+
+
+/* ============================================================
+   PARTIDAS
+============================================================ */
+
+.devolucion-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.devolucion-item {
+    border: 1px solid var(--bs-border-color);
+    border-radius: 12px;
+    background: var(--bs-body-bg);
+    overflow: hidden;
+}
+
+.devolucion-item-resuelto {
+    opacity: .82;
+}
+
+.devolucion-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 18px 20px 12px;
+}
+
+.devolucion-item-header h3 {
+    margin: 2px 0 4px;
+    font-size: 1.05rem;
+}
+
+.devolucion-partida {
+    display: block;
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--bs-secondary-color);
+}
+
+.devolucion-tipo {
+    font-size: .8rem;
+    color: var(--bs-secondary-color);
+}
+
+
+/* ============================================================
+   CANTIDADES
+============================================================ */
+
+.devolucion-cantidades {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--bs-border-color);
+    border-top: 1px solid var(--bs-border-color);
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.devolucion-cantidades > div {
+    padding: 11px 16px;
+    background: var(--bs-body-bg);
+}
+
+.devolucion-cantidades span,
+.devolucion-cantidades small {
+    display: block;
+    font-size: .72rem;
+    color: var(--bs-secondary-color);
+}
+
+.devolucion-cantidades strong {
+    display: inline-block;
+    margin-top: 2px;
+    font-size: 1.05rem;
+}
+
+.devolucion-cantidad-pendiente strong {
+    font-size: 1.2rem;
+}
+
+
+/* ============================================================
+   COMPARACIÓN DE FOTOGRAFÍAS
+============================================================ */
+
+.devolucion-comparacion {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 18px 20px;
+}
+
+.devolucion-foto-box {
+    min-width: 0;
+}
+
+.devolucion-foto-titulo {
+    display: block;
+    margin-bottom: 7px;
+    font-size: .78rem;
+    font-weight: 700;
+    color: var(--bs-secondary-color);
+}
+
+.devolucion-foto-contenedor {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 150px;
+    padding: 10px;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 10px;
+    background: var(--bs-tertiary-bg);
+}
+
+.devolucion-foto-contenedor img {
+    max-width: 100%;
+    width: 100%;
+    height: 180px;
+    object-fit: contain;
+}
+
+.devolucion-comparacion-icono {
+    text-align: center;
+    font-size: 1.3rem;
+    color: var(--bs-secondary-color);
+}
+
+.devolucion-sin-imagen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    color: var(--bs-secondary-color);
+}
+
+.devolucion-sin-imagen i {
+    font-size: 1.8rem;
+}
+
+
+/* ============================================================
+   CAPTURA
+============================================================ */
+
+.devolucion-captura {
+    display: grid;
+    grid-template-columns: 150px 190px minmax(240px, 1fr);
+    gap: 14px;
+    padding: 18px 20px;
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.devolucion-captura-observacion {
+    grid-column: 1 / -1;
+}
+
+.devolucion-condicion-aviso {
+    margin: 0 20px 18px;
+    padding: 0;
+    border-radius: 8px;
+    font-size: .86rem;
+}
+
+.devolucion-condicion-aviso:not(:empty) {
+    padding: 10px 12px;
+}
+
+.condicion-buena {
+    background: rgba(var(--bs-success-rgb), .12);
+}
+
+.condicion-incidencia {
+    background: rgba(var(--bs-warning-rgb), .16);
+}
+
+.condicion-perdida {
+    background: rgba(var(--bs-danger-rgb), .13);
+}
+
+.condicion-consumida {
+    background: rgba(var(--bs-info-rgb), .13);
+}
+
+
+/* ============================================================
+   RESUELTO / FINAL
+============================================================ */
+
+.devolucion-resuelto {
+    padding: 14px 20px 18px;
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.devolucion-observaciones-generales {
+    margin-top: 20px;
+    padding: 18px 20px;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 12px;
+    background: var(--bs-body-bg);
+}
+
+.devolucion-accion {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 7px;
+    margin-top: 20px;
+}
+
+.devolucion-accion small {
+    color: var(--bs-secondary-color);
+}
+
+
+/* ============================================================
+   TABLET / MÓVIL
+============================================================ */
+
+@media (max-width: 900px) {
+
+    .devolucion-header {
+        flex-direction: column;
+    }
+
+    .devolucion-resumen {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .devolucion-general-card {
+        grid-template-columns: 1fr;
+    }
+
+    .devolucion-captura {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .devolucion-captura-foto {
+        grid-column: 1 / -1;
+    }
+
+}
+
+@media (max-width: 650px) {
+
+    .devolucion-resumen {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .devolucion-cantidades {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .devolucion-comparacion {
+        grid-template-columns: 1fr;
+    }
+
+    .devolucion-comparacion-icono {
+        transform: rotate(90deg);
+    }
+
+    .devolucion-captura {
+        grid-template-columns: 1fr;
+    }
+
+    .devolucion-captura-foto,
+    .devolucion-captura-observacion {
+        grid-column: auto;
+    }
+
+}

@@ -21,12 +21,12 @@
     margin: 3px 0 4px;
     font-size: 2rem;
     font-weight: 750;
-    color: #0f172a;
+    color: var(--color-text);
 }
 
 .validar-simple-header p {
     margin: 0;
-    color: #64748b;
+    color: var(--color-text-muted);
 }
 
 .validar-simple-header-actions {
@@ -46,20 +46,20 @@
     padding: 13px 16px;
     margin-bottom: 14px;
 
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
     border-radius: 12px;
 }
 
 .validar-simple-referencia span {
     display: block;
     font-size: .68rem;
-    color: #94a3b8;
+    color: var(--color-text-subtle);
 }
 
 .validar-simple-referencia strong {
     font-size: .82rem;
-    color: #334155;
+    color: var(--color-text-strong);
 }
 
 
@@ -79,8 +79,8 @@
 
     padding: 14px 16px;
 
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 13px;
 }
 
@@ -103,7 +103,7 @@
 
 .resumen-ok {
     background: #dcfce7;
-    color: #15803d;
+    color: var(--color-success);
 }
 
 .resumen-atencion {
@@ -115,12 +115,12 @@
     display: block;
     font-size: 1.55rem;
     line-height: 1;
-    color: #0f172a;
+    color: var(--color-text);
 }
 
 .validar-resumen-item span {
     font-size: .76rem;
-    color: #64748b;
+    color: var(--color-text-muted);
 }
 
 
@@ -138,7 +138,7 @@
     border: 1px solid #fde68a;
     border-radius: 12px;
 
-    color: #92400e;
+    color: var(--color-warning);
 }
 
 .validar-simple-aviso>i {
@@ -182,7 +182,7 @@
 .validar-materiales-ok h2 {
     margin: 0;
     font-size: 1.08rem;
-    color: #0f172a;
+    color: var(--color-text);
 }
 
 .validar-materiales-titulo h2 i {
@@ -197,7 +197,7 @@
 .validar-materiales-ok p {
     margin: 2px 0 0;
     font-size: .8rem;
-    color: #64748b;
+    color: var(--color-text-muted);
 }
 
 .validar-contador-atencion,
@@ -216,7 +216,7 @@
 
 .validar-contador-atencion {
     background: #fef3c7;
-    color: #92400e;
+    color: var(--color-warning);
 }
 
 .validar-contador-ok {
@@ -253,8 +253,8 @@
 
     padding: 16px;
 
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 14px;
 }
 
@@ -278,10 +278,10 @@
 
     object-fit: contain;
 
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--color-border);
     border-radius: 11px;
 
-    background: #f8fafc;
+    background: var(--color-surface-muted);
 }
 
 .validar-material-placeholder {
@@ -289,7 +289,7 @@
     align-items: center;
     justify-content: center;
 
-    color: #94a3b8;
+    color: var(--color-text-subtle);
     font-size: 1.5rem;
 }
 
@@ -308,7 +308,7 @@
 .validar-partida {
     font-size: .68rem;
     font-weight: 700;
-    color: #94a3b8;
+    color: var(--color-text-subtle);
     text-transform: uppercase;
 }
 
@@ -332,7 +332,7 @@
 
 .estado-parcial {
     background: #fef3c7;
-    color: #92400e;
+    color: var(--color-warning);
 }
 
 .estado-alternativa {
@@ -346,15 +346,15 @@
 }
 
 .estado-pendiente {
-    background: #e2e8f0;
-    color: #475569;
+    background: var(--color-border);
+    color: var(--color-text-secondary);
 }
 
 .validar-material-info h3 {
     margin: 0 0 9px;
     font-size: .98rem;
     font-weight: 700;
-    color: #0f172a;
+    color: var(--color-text);
 }
 
 
@@ -370,19 +370,19 @@
 
 .validar-producto-encontrado>i {
     margin-top: 2px;
-    color: #64748b;
+    color: var(--color-text-muted);
 }
 
 .validar-producto-encontrado span,
 .validar-producto-encontrado small {
     display: block;
-    color: #94a3b8;
+    color: var(--color-text-subtle);
     font-size: .68rem;
 }
 
 .validar-producto-encontrado strong {
     display: block;
-    color: #334155;
+    color: var(--color-text-strong);
     font-size: .8rem;
 }
 
@@ -403,24 +403,24 @@
 
 .validar-material-cantidades span {
     display: block;
-    color: #94a3b8;
+    color: var(--color-text-subtle);
     font-size: .67rem;
 }
 
 .validar-material-cantidades strong {
     display: inline-block;
     font-size: 1.08rem;
-    color: #334155;
+    color: var(--color-text-strong);
 }
 
 .validar-material-cantidades small {
     margin-left: 2px;
     font-size: .67rem;
-    color: #94a3b8;
+    color: var(--color-text-subtle);
 }
 
 .texto-alerta {
-    color: #dc2626 !important;
+    color: var(--color-danger) !important;
 }
 
 .texto-ok {
@@ -437,17 +437,17 @@
     padding: 8px 10px;
     margin-top: 7px;
 
-    background: #f8fafc;
+    background: var(--color-surface-muted);
     border-radius: 9px;
 
-    color: #475569;
+    color: var(--color-text-secondary);
     font-size: .74rem;
 }
 
 .validar-explicacion i {
     flex: 0 0 auto;
     margin-top: 1px;
-    color: #64748b;
+    color: var(--color-text-muted);
 }
 
 
@@ -460,18 +460,18 @@
 
     margin-top: 9px;
 
-    color: #475569;
+    color: var(--color-text-secondary);
 }
 
 .validar-ubicacion>i {
     margin-top: 2px;
-    color: #2563eb;
+    color: var(--color-info);
 }
 
 .validar-ubicacion span,
 .validar-ubicacion small {
     display: block;
-    color: #94a3b8;
+    color: var(--color-text-subtle);
     font-size: .67rem;
 }
 
@@ -506,7 +506,7 @@
     align-items: center;
     gap: 5px;
 
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .74rem;
 }
 
@@ -522,7 +522,7 @@
     margin-top: 28px;
     padding: 19px;
 
-    background: #fff;
+    background: var(--color-surface);
     border: 1px solid #dbe4ef;
     border-radius: 14px;
 }
@@ -534,7 +534,7 @@
 
 .validar-final-info p {
     margin: 0;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .8rem;
 }
 
@@ -545,12 +545,12 @@
 
     margin-top: 10px;
 
-    color: #475569;
+    color: var(--color-text-secondary);
     font-size: .76rem;
 }
 
 .validar-final-resumen strong {
-    color: #0f172a;
+    color: var(--color-text);
 }
 
 .validar-final-card .btn-lg {
@@ -576,7 +576,7 @@
 
 .validar-final-enviado p {
     margin: 2px 0 0;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .8rem;
 }
 
@@ -664,9 +664,9 @@
 
     padding: 7px 9px;
 
-    color: #64748b;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    color: var(--color-text-muted);
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
     border-radius: 8px;
 
     font-size: .74rem;

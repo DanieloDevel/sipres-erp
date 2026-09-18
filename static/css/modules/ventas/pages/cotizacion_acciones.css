@@ -82,13 +82,13 @@
 /* Guardar catálogo */
 
 .cotizador-acciones-menu .cotizador-accion-catalogo {
-    color: #15803d;
+    color: var(--color-success);
 }
 
 
 .cotizador-acciones-menu .cotizador-accion-catalogo:hover {
-    color: #166534;
-    background: #f0fdf4;
+    color: var(--color-success-text);
+    background: var(--color-success-pale);
 }
 
 

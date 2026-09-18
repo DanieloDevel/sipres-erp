@@ -3,13 +3,17 @@
 
 {% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/pages/memorandum_form.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-megaphone"></i>
@@ -18,13 +22,13 @@
             <p>Captura la información del memorándum. La plantilla Word se tomará automáticamente desde el módulo de Plantillas.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:memorandums' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:memorandums' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <form method="post" class="rh-card rh-form-card" novalidate>
+    <form method="post" class="ui-card ui-form-card" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -35,8 +39,8 @@
         </div>
         {% endif %}
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-building"></i>
                 <div>
                     <h3>Datos generales</h3>
@@ -46,7 +50,7 @@
 
             <div class="row g-3">
 
-                <div class="col-md-6">
+                <div class="col-md-6" id="memorandumCampoEmpresa">
                     <label class="form-label fw-semibold">{{ form.empresa.label }}</label>
                     {{ form.empresa }}
                     {% for error in form.empresa.errors %}
@@ -54,7 +58,7 @@
                     {% endfor %}
                 </div>
 
-                <div class="col-md-6">
+                <div class="col-md-6" id="memorandumCampoTipo">
                     <label class="form-label fw-semibold">{{ form.tipo_destinatario.label }}</label>
                     {{ form.tipo_destinatario }}
                     {% for error in form.tipo_destinatario.errors %}
@@ -62,7 +66,7 @@
                     {% endfor %}
                 </div>
 
-                <div class="col-md-6">
+                <div class="col-md-6" id="memorandumCampoArea">
                     <label class="form-label fw-semibold">{{ form.area.label }}</label>
                     {{ form.area }}
                     <small class="text-muted d-block mt-1">
@@ -73,7 +77,7 @@
                     {% endfor %}
                 </div>
 
-                <div class="col-md-6">
+                <div class="col-md-6" id="memorandumCampoTrabajador">
                     <label class="form-label fw-semibold">{{ form.trabajador.label }}</label>
                     {{ form.trabajador }}
                     <small class="text-muted d-block mt-1">
@@ -100,8 +104,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-calendar-event"></i>
                 <div>
                     <h3>Fecha y asunto</h3>
@@ -157,23 +161,68 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-card-text"></i>
                 <div>
-                    <h3>Contenido</h3>
-                    <p>Escribe el cuerpo principal del memorándum.</p>
+                    <h3>Redacción del memorándum</h3>
+                    <p>Revisa el texto completo y captura únicamente la parte variable del comunicado.</p>
                 </div>
             </div>
 
             <div class="row g-3">
 
                 <div class="col-md-12">
-                    <label class="form-label fw-semibold">{{ form.contenido.label }}</label>
-                    {{ form.contenido }}
-                    {% for error in form.contenido.errors %}
-                        <div class="text-danger small mt-1">{{ error }}</div>
-                    {% endfor %}
+                    <article class="memorandum-editor" aria-label="Vista previa de la redacción del memorándum">
+                        <p class="memorandum-editor__fecha">
+                            <span id="previewLugar">Xalapa, Ver.</span>; a
+                            <span id="previewFechaEmision">la fecha seleccionada</span>
+                        </p>
+
+                        <p class="memorandum-editor__empresa" id="previewEmpresa">
+                            Selecciona una empresa
+                        </p>
+
+                        <p class="memorandum-editor__destinatario">
+                            <strong id="previewDestinatario">A TODO EL PERSONAL DE LA EMPRESA</strong><br>
+                            PRESENTE<br>
+                            <strong class="memorandum-editor__asunto">
+                                ASUNTO: <span id="previewAsunto">[TÍTULO O MOTIVO]</span>
+                            </strong>
+                        </p>
+
+                        <p>
+                            A través de la presente la empresa
+                            <strong id="previewEmpresaCuerpo">[EMPRESA]</strong>, mediante su representante
+                            <strong id="previewRepresentante">[REPRESENTANTE]</strong>, le informa que
+                            <strong id="previewPeriodo"></strong>
+                        </p>
+
+                        <div class="memorandum-editor__campo">
+                            <label for="{{ form.contenido.id_for_label }}">
+                                Texto que captura Recursos Humanos
+                            </label>
+                            {{ form.contenido }}
+                            <small>Escribe sólo la decisión, motivo o indicación; no repitas empresa, fecha, destinatario ni reincorporación.</small>
+                            {% for error in form.contenido.errors %}
+                                <div class="text-danger small mt-1">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+
+                        <p>
+                            Cabe mencionar que lo estipulado en el calendario oficial es
+                            <strong>Sí Laborable</strong>. Por tal motivo <strong>TODAS</strong> las áreas y
+                            departamentos deberán reincorporarse a sus actividades el
+                            <strong id="previewReincorporacion">[FECHA DE REINCORPORACIÓN]</strong>, cumpliendo su
+                            horario habitual de hora de entrada y de salida.
+                        </p>
+
+                        <p class="memorandum-editor__firma">
+                            Atentamente<br>
+                            <strong id="previewFirmaNombre">JAIME ANTONIO SÁNCHEZ ANDRADE</strong><br>
+                            Dirección General
+                        </p>
+                    </article>
                 </div>
 
                 <div class="col-md-12">
@@ -187,12 +236,12 @@
             </div>
         </div>
 
-        <div class="rh-form-actions">
-            <a href="{% url 'recursos_humanos:memorandums' %}?embed=1" class="rh-btn-light">
+        <div class="ui-form-actions">
+            <a href="{% url 'recursos_humanos:memorandums' %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-save"></i>
                 Guardar memorándum
             </button>
@@ -201,5 +250,10 @@
     </form>
 
 </section>
+
+{{ dias_no_laborables_data|json_script:"memorandumDiasNoLaborables" }}
+{{ empresas_memorandum_data|json_script:"memorandumEmpresas" }}
+{{ trabajadores_memorandum_data|json_script:"memorandumTrabajadores" }}
+<script src="{% static 'js/modules/recursos_humanos/memorandums.js' %}"></script>
 
 {% endblock %}

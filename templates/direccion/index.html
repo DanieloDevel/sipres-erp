@@ -1,15 +1,19 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}Dirección | SiPREs{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+{% endblock %}
+
 {% block content %}
+{% tiene_permiso user "DIRECCION" "autorizar" as puede_autorizar_direccion %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-building-check"></i>
@@ -19,7 +23,7 @@
         </div>
 
         <a href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1"
-           class="rh-btn-primary"
+           class="ui-btn-primary"
            data-open-tab="true"
            data-tab-id="direccion-dashboard-ejecutivo"
            data-tab-title="Dirección - Dashboard Ejecutivo"
@@ -30,9 +34,9 @@
         </a>
     </div>
 
-    <div class="rh-dashboard-grid mt-3">
+    <div class="ui-dashboard-grid mt-3">
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-calendar-check"></i>
             <div>
                 <span>Vacaciones pendientes</span>
@@ -41,7 +45,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-graph-up-arrow"></i>
             <div>
                 <span>Supervisión ejecutiva</span>
@@ -50,7 +54,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-buildings"></i>
             <div>
                 <span>Empresas</span>
@@ -59,7 +63,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-file-earmark-bar-graph"></i>
             <div>
                 <span>Reportes</span>
@@ -73,8 +77,8 @@
     <div class="row g-4 mt-1">
 
         <div class="col-xl-6">
-            <div class="rh-card h-100">
-                <div class="rh-section-title">
+            <div class="ui-card h-100">
+                <div class="ui-section-title">
                     <div>
                         <h3>
                             <i class="bi bi-speedometer2"></i>
@@ -88,7 +92,7 @@
 
                     <div class="col-md-6">
                         <a href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1"
-                           class="rh-btn-light w-100 justify-content-start"
+                           class="ui-btn-light w-100 justify-content-start"
                            data-open-tab="true"
                            data-tab-id="direccion-dashboard-ejecutivo"
                            data-tab-title="Dirección - Dashboard Ejecutivo"
@@ -101,7 +105,7 @@
 
                     <div class="col-md-6">
                         <a href="{% url 'direccion:reportes_ejecutivos' %}?embed=1"
-                           class="rh-btn-light w-100 justify-content-start"
+                           class="ui-btn-light w-100 justify-content-start"
                            data-open-tab="true"
                            data-tab-id="direccion-reportes-ejecutivos"
                            data-tab-title="Dirección - Reportes Ejecutivos"
@@ -114,7 +118,7 @@
 
                     <div class="col-md-6">
                         <a href="{% url 'direccion:asistencias_diarias' %}?embed=1"
-                           class="rh-btn-light w-100 justify-content-start"
+                           class="ui-btn-light w-100 justify-content-start"
                            data-open-tab="true"
                            data-tab-id="direccion-asistencias"
                            data-tab-title="Dirección - Asistencias"
@@ -127,7 +131,7 @@
 
                     <div class="col-md-6">
                         <a href="{% url 'direccion:empresas' %}?embed=1"
-                           class="rh-btn-light w-100 justify-content-start"
+                           class="ui-btn-light w-100 justify-content-start"
                            data-open-tab="true"
                            data-tab-id="direccion-empresas"
                            data-tab-title="Dirección - Empresas"
@@ -137,14 +141,17 @@
                             Empresas
                         </a>
                     </div>
+                    <div class="col-md-6">
+                        <a href="{% url 'direccion:salarios_contractuales' %}?embed=1" class="ui-btn-light w-100 justify-content-start" data-open-tab="true" data-tab-id="direccion-salarios-contractuales" data-tab-title="Dirección - Configuración salarial" data-tab-icon="bi-cash-coin" data-tab-url="{% url 'direccion:salarios_contractuales' %}?embed=1"><i class="bi bi-cash-coin"></i> Configuración salarial</a>
+                    </div>
 
                 </div>
             </div>
         </div>
 
         <div class="col-xl-6">
-            <div class="rh-card h-100">
-                <div class="rh-section-title">
+            <div class="ui-card h-100">
+                <div class="ui-section-title">
                     <div>
                         <h3>
                             <i class="bi bi-clipboard-check"></i>
@@ -154,9 +161,9 @@
                     </div>
                 </div>
 
-                <div class="rh-dashboard-grid">
+                <div class="ui-dashboard-grid">
 
-                    <div class="rh-kpi-card">
+                    <div class="ui-kpi-card">
                         <i class="bi bi-calendar-check"></i>
                         <div>
                             <span>Vacaciones</span>
@@ -168,8 +175,8 @@
                 </div>
 
                 <div class="mt-3 d-flex gap-2 flex-wrap">
-                    <a href="{% url 'direccion:autorizaciones' %}?embed=1"
-                       class="rh-btn-primary"
+                    {% if puede_autorizar_direccion %}<a href="{% url 'direccion:autorizaciones' %}?embed=1"
+                       class="ui-btn-primary"
                        data-open-tab="true"
                        data-tab-id="direccion-autorizaciones"
                        data-tab-title="Dirección - Autorizaciones"
@@ -177,10 +184,10 @@
                        data-tab-url="{% url 'direccion:autorizaciones' %}?embed=1">
                         <i class="bi bi-clipboard-check"></i>
                         Ver autorizaciones
-                    </a>
+                    </a>{% endif %}
 
-                    <a href="{% url 'direccion:autorizaciones_vacaciones' %}?embed=1"
-                       class="rh-btn-light"
+                    {% if puede_autorizar_direccion %}<a href="{% url 'direccion:autorizaciones_vacaciones' %}?embed=1"
+                       class="ui-btn-light"
                        data-open-tab="true"
                        data-tab-id="direccion-autorizaciones-vacaciones"
                        data-tab-title="Dirección - Vacaciones pendientes"
@@ -188,15 +195,15 @@
                        data-tab-url="{% url 'direccion:autorizaciones_vacaciones' %}?embed=1">
                         <i class="bi bi-calendar-check"></i>
                         Vacaciones pendientes
-                    </a>
+                    </a>{% endif %}
                 </div>
             </div>
         </div>
 
     </div>
 
-    <details class="rh-card mt-4">
-        <summary class="rh-section-title" style="cursor: pointer;">
+    <details class="ui-card mt-4">
+        <summary class="ui-section-title" style="cursor: pointer;">
             <div>
                 <h3>
                     <i class="bi bi-diagram-3"></i>
@@ -206,8 +213,8 @@
             </div>
         </summary>
 
-        <div class="rh-table-wrap mt-2">
-            <table class="rh-table">
+        <div class="ui-table-wrap mt-2">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Etapa</th>

@@ -1,0 +1,79 @@
+/* =========================================================
+   VENTAS.CSS - OPTIMIZADO
+   Módulo Ventas / SiPREs
+   Secciones:
+   01. Variables y base
+   02. Encabezados, cards y KPIs
+   03. Acciones, filtros, tablas y formularios
+   04. Catálogo comercial
+   05. Cotizador / mesa de trabajo
+   06. Modales
+   07. Vista previa / cotización tamaño carta
+   08. Responsive e impresión
+========================================================= */
+
+
+/* =========================================================
+   01. VARIABLES Y BASE
+========================================================= */
+
+:root {
+    --ventas-fondo-docs: #7ba7ff7d;
+    --ventas-azul: #001d6c;
+    --ventas-azul-tabla: #c7d9f1;
+    --ventas-azul-borde: #1f7fa1;
+    --ventas-texto: var(--color-text);
+    --ventas-muted: var(--color-text-muted);
+    --ventas-borde: #e5e7eb;
+    --ventas-borde-suave: #edf2f7;
+    --ventas-fondo: var(--color-surface-muted);
+    --ventas-card: var(--color-surface);
+    --ventas-sombra: 0 8px 18px rgba(15, 23, 42, 0.045);
+    --ventas-radius: 14px;
+}
+
+.ventas-page {
+    width: 100%;
+    max-width: none;
+    padding: 14px 16px;
+}
+
+.ventas-page .btn {
+    --bs-btn-padding-y: 0.34rem;
+    --bs-btn-padding-x: 0.72rem;
+    --bs-btn-font-size: 0.86rem;
+}
+
+.ventas-page .form-control,
+.ventas-page .form-select {
+    min-height: 25px;
+    padding: 0.38rem 0.62rem;
+    font-size: 0.86rem;
+}
+
+.ventas-page textarea.form-control {
+    min-height: auto;
+}
+
+.ventas-page .form-label {
+    margin-bottom: 4px;
+    color: var(--color-text-strong);
+    font-size: 0.8rem;
+    font-weight: 750;
+}
+
+.ventas-page .form-text {
+    font-size: 0.74rem;
+}
+
+.ventas-page .form-check {
+    min-height: auto;
+}
+
+.ventas-page .form-check-label {
+    font-size: 0.86rem;
+}
+
+.ventas-page hr {
+    margin: 0.65rem 0;
+}

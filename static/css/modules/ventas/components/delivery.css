@@ -1,0 +1,103 @@
+/* =========================
+   ENVIO DE COTIZACIONES
+========================= */
+
+.ventas-envio-table thead th {
+    background: #2596be !important;
+    color: var(--color-surface) !important;
+    border-bottom: 1px solid #1f7fa1 !important;
+    font-weight: 850;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+}
+
+.ventas-envio-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ventas-envio-actions form {
+    margin: 0;
+}
+
+.ventas-envio-actions .btn {
+    width: 34px;
+    height: 32px;
+    min-width: 34px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* =========================
+   CORREO PREPARADO
+========================= */
+
+.ventas-correo-preparado {
+    max-width: 560px;
+    margin: 40px auto;
+    text-align: center;
+    padding: 28px !important;
+}
+
+.ventas-correo-icon {
+    width: 62px;
+    height: 62px;
+    border-radius: 18px;
+    background: var(--color-info-muted);
+    color: #0d6efd;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    margin-bottom: 14px;
+}
+
+.ventas-correo-preparado h1 {
+    font-size: 1.35rem;
+    font-weight: 850;
+    margin-bottom: 8px;
+}
+
+.ventas-correo-actions {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 18px;
+}
+
+/* =========================
+   PRODUCTO YA AGREGADO
+========================= */
+
+.cotizador-side .btn[disabled] {
+    opacity: 0.72;
+    cursor: not-allowed;
+}
+
+.cotizador-side .btn-outline-secondary {
+    background: var(--color-surface-muted);
+    border-color: var(--color-border-strong);
+    color: var(--color-text-muted);
+}
+
+/* =========================
+   ACCIONES PDF COTIZADOR
+========================= */
+
+.cotizador-pdf-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.cotizador-pdf-actions .btn {
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}

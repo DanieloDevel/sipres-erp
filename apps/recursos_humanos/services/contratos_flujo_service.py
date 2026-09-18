@@ -4,6 +4,7 @@ from dateutil.relativedelta import relativedelta
 from django.core.exceptions import ValidationError
 
 from apps.recursos_humanos.models import ContratoTrabajador
+from apps.direccion.services.salarios_service import asignar_salario_contractual
 
 
 def obtener_contratos_validos_trabajador(trabajador):
@@ -102,5 +103,6 @@ def preparar_contrato_flujo(contrato):
 
     contrato.fecha_inicio = fecha_inicio
     contrato.fecha_fin = fecha_fin
+    asignar_salario_contractual(contrato)
 
     return contrato

@@ -3,16 +3,18 @@
 
 {% block title %}Catálogo comercial{% endblock %}
 
-{% block content %}
-
+{% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/ventas/pages/catalogo_index.css' %}?v=1">
+{% endblock %}
 
-<div class="rh-page ventas-page">
+{% block content %}
 
-    <div class="rh-header">
+<div class="ui-page ventas-page">
+
+    <div class="ui-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-box-seam"></i>
                 Ventas
             </span>
@@ -22,7 +24,7 @@
             </p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             <a href="{% url 'ventas:producto_create' %}?embed=1"
                class="btn btn-primary"
                data-open-tab="true"
@@ -36,9 +38,9 @@
         </div>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
-        <form method="get" class="rh-filters-form js-ventas-catalogo-filtros">
+        <form method="get" class="ui-filters-form js-ventas-catalogo-filtros">
             <input type="hidden" name="embed" value="1">
 
             <div class="row g-2 align-items-end">
@@ -96,7 +98,7 @@
         </form>
 
         <div class="table-responsive mt-3">
-            <table class="table rh-table ventas-catalogo-table align-middle">
+            <table class="table ui-table ventas-catalogo-table align-middle">
                 <thead>
                     <tr>
                         <th>Producto / servicio</th>
@@ -254,7 +256,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="10">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-box-seam"></i>
                                 <h4>No hay productos o servicios registrados</h4>
                                 <p>Registra el primer concepto cotizable para empezar a construir cotizaciones.</p>

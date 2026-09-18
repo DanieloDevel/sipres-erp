@@ -3,14 +3,16 @@
 
 {% block title %}Editar permisos | Sistema{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-pencil-square"></i>
@@ -19,17 +21,17 @@
             <p>{{ rol.nombre }} · {{ rol.get_area_display }} · {{ rol.get_jerarquia_display }}</p>
         </div>
 
-        <a href="{% url 'sistema:rol_detail' rol.id %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'sistema:rol_detail' rol.id %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <form method="post" class="rh-card">
+    <form method="post" class="ui-card">
         {% csrf_token %}
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Módulo</th>
@@ -38,6 +40,7 @@
                         <th>Editar</th>
                         <th>Eliminar</th>
                         <th>Autorizar</th>
+                        <th>Enviar</th>
                     </tr>
                 </thead>
 
@@ -71,6 +74,10 @@
                         <td>
                             <input type="checkbox" name="permiso_{{ permiso.id }}_autorizar" class="form-check-input" {% if permiso.puede_autorizar %}checked{% endif %}>
                         </td>
+
+                        <td>
+                            <input type="checkbox" name="permiso_{{ permiso.id }}_enviar" class="form-check-input" {% if permiso.puede_enviar %}checked{% endif %}>
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -78,12 +85,12 @@
             </table>
         </div>
 
-        <div class="rh-form-actions">
-            <a href="{% url 'sistema:rol_detail' rol.id %}?embed=1" class="rh-btn-light">
+        <div class="ui-form-actions">
+            <a href="{% url 'sistema:rol_detail' rol.id %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-save"></i>
                 Guardar permisos
             </button>

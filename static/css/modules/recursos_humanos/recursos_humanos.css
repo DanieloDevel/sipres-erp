@@ -1,0 +1,18 @@
+/* Componentes exclusivos del módulo de Recursos Humanos. */
+@import url("components/resguardos.css");
+@import url("components/media-inputs.css");
+
+.ui-worker-photo,
+.ui-worker-photo-preview {
+    width: 96px;
+    height: 96px;
+    border-radius: 14px;
+    object-fit: cover;
+    display: block;
+}
+
+.ui-worker-photo-preview {
+    width: 120px;
+    height: 120px;
+    border: 1px solid var(--ui-border, #dfe3e8);
+}

@@ -3,15 +3,17 @@
 
 {% block title %}Acceso denegado{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-card">
-        <div class="rh-empty">
+    <div class="ui-card">
+        <div class="ui-empty">
             <i class="bi bi-shield-lock"></i>
             <h4>Acceso denegado</h4>
             <p>No tienes permisos para acceder a este módulo.</p>

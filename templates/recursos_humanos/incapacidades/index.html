@@ -3,13 +3,16 @@
 
 {% block title %}Incapacidades | RH{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-hospital"></i>
@@ -18,16 +21,16 @@
             <p>Registro de incapacidades emitidas por IMSS y periodos justificados de ausencia.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:incapacidad_create' %}?embed=1" class="rh-btn-primary">
+        <a href="{% url 'recursos_humanos:incapacidad_create' %}?embed=1" class="ui-btn-primary">
             <i class="bi bi-plus-circle"></i>
             Registrar incapacidad
         </a>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
-        <div class="rh-toolbar">
-            <div class="rh-search">
+        <div class="ui-toolbar">
+            <div class="ui-search">
                 <i class="bi bi-search"></i>
                 <input
                     type="text"
@@ -38,8 +41,8 @@
             </div>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
@@ -48,6 +51,7 @@
                         <th>Días</th>
                         <th>Folio</th>
                         <th>Estado</th>
+                        <th>Reincorporación</th>
                         <th>Comprobante</th>
                         <th></th>
                     </tr>
@@ -73,31 +77,43 @@
                         </td>
 
                         <td>
-                            <span class="rh-badge muted">{{ incapacidad.dias }} día(s)</span>
+                            {% if incapacidad.estado_reincorporacion == 'REINCORPORADO' %}
+                                <span class="ui-badge success">Confirmada</span>
+                            {% elif incapacidad.estado_reincorporacion == 'NO_REINCORPORADO' %}
+                                <span class="ui-badge danger">No se reincorporó</span>
+                            {% elif incapacidad.estado_reincorporacion == 'NO_APLICA' %}
+                                <span class="ui-badge muted">No aplica</span>
+                            {% else %}
+                                <span class="ui-badge warning">Pendiente</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <span class="ui-badge muted">{{ incapacidad.dias }} día(s)</span>
                         </td>
 
                         <td>{{ incapacidad.folio|default:"N/A" }}</td>
 
                         <td>
                             {% if incapacidad.estado == 'REGISTRADA' %}
-                                <span class="rh-badge success">{{ incapacidad.get_estado_display }}</span>
+                                <span class="ui-badge success">{{ incapacidad.get_estado_display }}</span>
                             {% else %}
-                                <span class="rh-badge danger">{{ incapacidad.get_estado_display }}</span>
+                                <span class="ui-badge danger">{{ incapacidad.get_estado_display }}</span>
                             {% endif %}
                         </td>
 
                         <td>
                             {% if incapacidad.comprobante %}
-                                <a href="{{ incapacidad.comprobante.url }}" target="_blank" class="rh-badge success">
+                                <a href="{{ incapacidad.comprobante.url }}" target="_blank" class="ui-badge success">
                                     Ver comprobante
                                 </a>
                             {% else %}
-                                <span class="rh-badge muted">Sin comprobante</span>
+                                <span class="ui-badge muted">Sin comprobante</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:incapacidad_detail' incapacidad.id %}?embed=1" title="Ver incapacidad">
                                     <i class="bi bi-eye"></i>
                                 </a>
@@ -110,8 +126,8 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="8">
-                            <div class="rh-empty">
+                        <td colspan="9">
+                            <div class="ui-empty">
                                 <i class="bi bi-hospital"></i>
                                 <h4>Sin incapacidades registradas</h4>
                                 <p>Registra la primera incapacidad presentada por un trabajador.</p>

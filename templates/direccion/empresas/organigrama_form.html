@@ -1,0 +1,110 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Organigrama | Dirección{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<section class="ui-page">
+
+    <div class="ui-header">
+        <div>
+            <h2>
+                <i class="bi bi-diagram-3"></i>
+                {{ titulo }}
+            </h2>
+
+            <p>
+                {{ empresa.nombre_comercial }}
+            </p>
+        </div>
+
+        <a
+            href="{% url 'direccion:empresa_detail' empresa.id %}?embed=1"
+            class="ui-btn-light"
+        >
+            <i class="bi bi-arrow-left"></i>
+            Volver
+        </a>
+    </div>
+
+    <div class="ui-card">
+
+        <div class="ui-detail-title">
+            <i class="bi bi-file-earmark-pdf"></i>
+            <h3>Organigrama oficial</h3>
+        </div>
+
+        {% if empresa.organigrama_pdf %}
+        <div class="alert alert-info mb-4">
+            <strong>Actualmente existe un organigrama registrado.</strong>
+            <br>
+            Al guardar un nuevo PDF, el archivo vigente será reemplazado.
+        </div>
+        {% endif %}
+
+        <form
+            method="post"
+            enctype="multipart/form-data"
+        >
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger">
+                {{ form.non_field_errors }}
+            </div>
+            {% endif %}
+
+            <div class="mb-4">
+                <label class="form-label fw-semibold">
+                    {{ form.organigrama_pdf.label }}
+                </label>
+
+                {{ form.organigrama_pdf }}
+
+                <div class="form-text">
+                    Solo archivos PDF. Tamaño máximo: 15 MB.
+                </div>
+
+                {% for error in form.organigrama_pdf.errors %}
+                <div class="text-danger small mt-1">
+                    {{ error }}
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="ui-form-actions">
+
+                <a
+                    href="{% url 'direccion:empresa_detail' empresa.id %}?embed=1"
+                    class="ui-btn-light"
+                >
+                    Cancelar
+                </a>
+
+                <button
+                    type="submit"
+                    class="ui-btn-primary"
+                >
+                    <i class="bi bi-upload"></i>
+
+                    {% if empresa.organigrama_pdf %}
+                        Reemplazar organigrama
+                    {% else %}
+                        Subir organigrama
+                    {% endif %}
+                </button>
+
+            </div>
+        </form>
+
+    </div>
+
+</section>
+
+{% endblock %}

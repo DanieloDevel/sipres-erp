@@ -3,15 +3,17 @@
 
 {% block title %}{{ cliente.nombre_comercial }}{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<div class="ui-page ventas-page">
 
-<div class="rh-page ventas-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-building"></i>
                 Cliente
             </span>
@@ -21,7 +23,7 @@
             </p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             <a href="{% url 'ventas:cliente_update' cliente.pk %}?embed=1"
                class="btn btn-primary"
                data-open-tab="true"
@@ -46,34 +48,34 @@
         </div>
     </div>
 
-    <div class="rh-kpi-grid">
-        <div class="rh-kpi-card">
+    <div class="ui-kpi-grid">
+        <div class="ui-kpi-card">
             <span>Tipo de cliente</span>
             <strong>{{ cliente.get_tipo_cliente_display }}</strong>
             <i class="bi bi-person-vcard"></i>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <span>Contactos</span>
             <strong>{{ contactos|length }}</strong>
             <i class="bi bi-person-lines-fill"></i>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <span>Expedientes</span>
             <strong>{{ cliente.expedientes.count }}</strong>
             <i class="bi bi-folder2-open"></i>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <span>Cotizaciones</span>
             <strong>{{ cliente.cotizaciones.count }}</strong>
             <i class="bi bi-receipt"></i>
         </div>
     </div>
 
-    <div class="rh-card">
-        <div class="rh-section-header">
+    <div class="ui-card">
+        <div class="ui-section-header">
             <div>
                 <h2>Datos generales</h2>
                 <p>Información principal del cliente.</p>
@@ -109,8 +111,8 @@
         </div>
     </div>
 
-    <div class="rh-card">
-        <div class="rh-section-header">
+    <div class="ui-card">
+        <div class="ui-section-header">
             <div>
                 <h2>Datos fiscales</h2>
                 <p>Información tomada de la Constancia de Situación Fiscal.</p>
@@ -156,7 +158,7 @@
                 </div>
             </div>
         {% else %}
-            <div class="rh-empty">
+            <div class="ui-empty">
                 <i class="bi bi-file-earmark-text"></i>
                 <h4>Datos fiscales pendientes</h4>
                 <p>Captura la información fiscal tomada de la Constancia de Situación Fiscal.</p>
@@ -164,8 +166,8 @@
         {% endif %}
     </div>
 
-    <div class="rh-card">
-        <div class="rh-section-header">
+    <div class="ui-card">
+        <div class="ui-section-header">
             <div>
                 <h2>Contactos</h2>
                 <p>Personas relacionadas con este cliente.</p>
@@ -179,7 +181,7 @@
         </div>
 
         <div class="table-responsive">
-            <table class="table rh-table align-middle">
+            <table class="table ui-table align-middle">
                 <thead>
                     <tr>
                         <th>Nombre</th>
@@ -224,8 +226,8 @@
         </div>
     </div>
 
-    <div class="rh-card">
-        <div class="rh-section-header">
+    <div class="ui-card">
+        <div class="ui-section-header">
             <div>
                 <h2>Direcciones</h2>
                 <p>Direcciones fiscales, de oficina o de servicio relacionadas con el cliente.</p>
@@ -239,7 +241,7 @@
         </div>
 
         <div class="table-responsive">
-            <table class="table rh-table align-middle">
+            <table class="table ui-table align-middle">
                 <thead>
                     <tr>
                         <th>Tipo</th>

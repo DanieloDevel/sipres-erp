@@ -1,16 +1,19 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}{{ titulo }} | Sistema{% endblock %}
 
-{% block content %}
-
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+{% endblock %}
 
-<section class="rh-page">
+{% block content %}
+{% tiene_permiso user "SISTEMA" "autorizar" as puede_autorizar_sistema %}
 
-    <div class="rh-header">
+<section class="ui-page">
+
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-person-gear"></i>
@@ -19,13 +22,13 @@
             <p>Configura el acceso, perfil, rol y trabajador vinculado del usuario.</p>
         </div>
 
-        <a href="{% url 'sistema:usuarios' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'sistema:usuarios' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <form method="post" class="rh-card rh-form-card" novalidate>
+    <form method="post" class="ui-card ui-form-card" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -36,8 +39,8 @@
         </div>
         {% endif %}
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-person-vcard"></i>
                 <div>
                     <h3>Datos de usuario</h3>
@@ -83,8 +86,8 @@
         </div>
 
         {% if modo == 'crear' %}
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-key"></i>
                 <div>
                     <h3>Contraseña inicial</h3>
@@ -114,8 +117,8 @@
         </div>
         {% endif %}
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-shield-lock"></i>
                 <div>
                     <h3>Perfil del sistema</h3>
@@ -134,7 +137,7 @@
                 </div>
 
                 <div class="col-md-4">
-                    <div class="rh-check-box mt-4">
+                    <div class="ui-check-box mt-4">
                         {{ form.perfil_activo }}
                         <label class="form-check-label fw-semibold" for="{{ form.perfil_activo.id_for_label }}">
                             {{ form.perfil_activo.label }}
@@ -148,8 +151,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-person-lines-fill"></i>
                 <div>
                     <h3>Vinculación con trabajador</h3>
@@ -175,8 +178,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-toggles"></i>
                 <div>
                     <h3>Estado de acceso</h3>
@@ -187,7 +190,7 @@
             <div class="row g-3">
 
                 <div class="col-md-6">
-                    <div class="rh-check-box">
+                    <div class="ui-check-box">
                         {{ form.is_active }}
                         <label class="form-check-label fw-semibold" for="{{ form.is_active.id_for_label }}">
                             {{ form.is_active.label }}
@@ -199,7 +202,7 @@
                 </div>
 
                 <div class="col-md-6">
-                    <div class="rh-check-box">
+                    <div class="ui-check-box">
                         {{ form.is_staff }}
                         <label class="form-check-label fw-semibold" for="{{ form.is_staff.id_for_label }}">
                             {{ form.is_staff.label }}
@@ -216,19 +219,19 @@
             </div>
         </div>
 
-        <div class="rh-form-actions">
-            <a href="{% url 'sistema:usuarios' %}?embed=1" class="rh-btn-light">
+        <div class="ui-form-actions">
+            <a href="{% url 'sistema:usuarios' %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
 
-            {% if modo == 'editar' %}
-            <a href="{% url 'sistema:usuario_password_update' usuario_obj.id %}?embed=1" class="rh-btn-light">
+            {% if modo == 'editar' and puede_autorizar_sistema %}
+            <a href="{% url 'sistema:usuario_password_update' usuario_obj.id %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-key"></i>
                 Cambiar contraseña
             </a>
             {% endif %}
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-save"></i>
                 Guardar usuario
             </button>

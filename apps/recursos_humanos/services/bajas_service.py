@@ -4,6 +4,10 @@ from django.utils import timezone
 
 from apps.recursos_humanos.models import (
     BajaTrabajador,
+    IntencionRenuncia,
+    ParticipanteResguardoColectivo,
+    RenunciaVoluntaria,
+    ResguardoColectivo,
     ResguardoTrabajador,
     Trabajador,
 )
@@ -21,12 +25,29 @@ def obtener_resguardos_pendientes_devolucion(trabajador):
         estado__in=[
             ResguardoTrabajador.EstadoResguardo.DEVUELTO,
             ResguardoTrabajador.EstadoResguardo.CANCELADO,
+            ResguardoTrabajador.EstadoResguardo.CERRADO,
         ]
     )
 
 
 def trabajador_tiene_resguardos_pendientes(trabajador):
-    return obtener_resguardos_pendientes_devolucion(trabajador).exists()
+    return (
+        obtener_resguardos_pendientes_devolucion(trabajador).exists()
+        or obtener_participaciones_colectivas_pendientes(trabajador).exists()
+    )
+
+
+def obtener_participaciones_colectivas_pendientes(trabajador):
+    """Participaciones activas que deben cerrarse antes de una baja laboral."""
+    return ParticipanteResguardoColectivo.objects.filter(
+        trabajador=trabajador,
+        estado__in=[
+            ParticipanteResguardoColectivo.EstadoParticipante.PENDIENTE,
+            ParticipanteResguardoColectivo.EstadoParticipante.ACTIVO,
+        ],
+        resguardo__activo=True,
+        resguardo__estado=ResguardoColectivo.EstadoResguardo.ACTIVO,
+    )
 
 
 @transaction.atomic
@@ -45,9 +66,30 @@ def confirmar_baja_trabajador(baja, usuario_confirma):
     if baja.estado != BajaTrabajador.EstadoBaja.REGISTRADA:
         raise ValidationError('Solo se pueden confirmar bajas en estado REGISTRADA.')
 
+    if baja.fecha_baja > timezone.localdate():
+        raise ValidationError(
+            'La baja está programada para una fecha futura y todavía no puede confirmarse.'
+        )
+
+    if not baja.documento_baja:
+        raise ValidationError(
+            'Se requiere el documento formal de baja antes de confirmar el proceso.'
+        )
+
+    if baja.trabajador.fecha_ingreso and baja.fecha_baja < baja.trabajador.fecha_ingreso:
+        raise ValidationError(
+            'La fecha de baja no puede ser anterior a la fecha de ingreso.'
+        )
+
+    if baja.renuncia_origen_id and baja.fecha_baja < baja.renuncia_origen.fecha_renuncia:
+        raise ValidationError(
+            'La fecha de baja no puede ser anterior a la fecha de renuncia.'
+        )
+
     if trabajador_tiene_resguardos_pendientes(baja.trabajador):
         raise ValidationError(
-            'No se puede confirmar la baja porque el trabajador tiene resguardos activos pendientes de devolución.'
+            'No se puede confirmar la baja porque el trabajador tiene '
+            'resguardos individuales o colectivos pendientes de resolver.'
         )
 
     trabajador = baja.trabajador
@@ -80,7 +122,89 @@ def confirmar_baja_trabajador(baja, usuario_confirma):
 
 
 @transaction.atomic
-def cancelar_baja_trabajador(baja, usuario_cancela):
+def recibir_renuncia_firmada(renuncia, usuario_recibe):
+    """Recibe la renuncia y prepara una única baja sin desactivar al trabajador."""
+
+    if renuncia.estado == RenunciaVoluntaria.EstadoRenuncia.CANCELADA:
+        raise ValidationError('No se puede recibir una renuncia cancelada.')
+
+    if (
+        not renuncia.intencion_renuncia_id
+        or renuncia.intencion_renuncia.estado
+        not in {
+            IntencionRenuncia.EstadoIntencion.AUTORIZADO_RECEPCION_RH,
+            IntencionRenuncia.EstadoIntencion.CONVERTIDO_RENUNCIA,
+        }
+    ):
+        raise ValidationError(
+            'Dirección debe dar luz verde antes de que RH reciba la renuncia.'
+        )
+
+    if not renuncia.documento_firmado or not renuncia.fecha_firma:
+        raise ValidationError('Se requiere la renuncia firmada y su fecha de firma.')
+
+    if renuncia.fecha_firma > timezone.localdate():
+        raise ValidationError('La fecha de firma no puede ser futura.')
+
+    if renuncia.fecha_firma < renuncia.fecha_renuncia:
+        raise ValidationError(
+            'La fecha de firma no puede ser anterior a la fecha de renuncia.'
+        )
+
+    baja = BajaTrabajador.objects.filter(
+        trabajador=renuncia.trabajador,
+        activo=True,
+        estado__in=[
+            BajaTrabajador.EstadoBaja.REGISTRADA,
+            BajaTrabajador.EstadoBaja.CONFIRMADA,
+        ],
+    ).order_by('-fecha_baja', '-id').first()
+
+    creada = False
+
+    if baja:
+        if baja.tipo_baja != BajaTrabajador.TipoBaja.RENUNCIA_VOLUNTARIA:
+            raise ValidationError(
+                'El trabajador ya tiene otro proceso de baja registrado o confirmado.'
+            )
+        if baja.renuncia_origen_id not in (None, renuncia.pk):
+            raise ValidationError(
+                'La baja laboral existente ya pertenece a otra renuncia.'
+            )
+        if baja.renuncia_origen_id is None:
+            baja.renuncia_origen = renuncia
+            baja.save(update_fields=['renuncia_origen', 'actualizado_en'])
+    else:
+        baja = BajaTrabajador(
+            trabajador=renuncia.trabajador,
+            renuncia_origen=renuncia,
+            tipo_baja=BajaTrabajador.TipoBaja.RENUNCIA_VOLUNTARIA,
+            fecha_baja=renuncia.fecha_baja,
+            motivo=renuncia.motivo,
+            documento_baja=renuncia.documento_firmado.name,
+            estado=BajaTrabajador.EstadoBaja.REGISTRADA,
+            registrado_por=usuario_recibe,
+            observaciones='Baja preparada automáticamente desde la renuncia firmada.',
+        )
+        baja.save()
+        creada = True
+
+    renuncia.estado = RenunciaVoluntaria.EstadoRenuncia.RECIBIDA_RH
+    renuncia.save(update_fields=['estado', 'actualizado_en'])
+
+    if renuncia.intencion_renuncia_id:
+        IntencionRenuncia.objects.filter(pk=renuncia.intencion_renuncia_id).update(
+            estado=IntencionRenuncia.EstadoIntencion.CONVERTIDO_RENUNCIA,
+            atendido_por=usuario_recibe,
+            fecha_atencion=timezone.now(),
+            actualizado_en=timezone.now(),
+        )
+
+    return baja, creada
+
+
+@transaction.atomic
+def cancelar_baja_trabajador(baja, usuario_cancela, alcance, motivo):
     """
     Cancela una baja únicamente si todavía no fue confirmada.
     """
@@ -88,16 +212,54 @@ def cancelar_baja_trabajador(baja, usuario_cancela):
     if baja.estado != BajaTrabajador.EstadoBaja.REGISTRADA:
         raise ValidationError('Solo se pueden cancelar bajas en estado REGISTRADA.')
 
+    if alcance not in BajaTrabajador.AlcanceCancelacion.values:
+        raise ValidationError('Selecciona un alcance de cancelación válido.')
+
+    motivo = (motivo or '').strip()
+    if not motivo:
+        raise ValidationError('El motivo de cancelación es obligatorio.')
+
+    if (
+        alcance == BajaTrabajador.AlcanceCancelacion.DESISTIMIENTO_RENUNCIA
+        and not baja.renuncia_origen_id
+    ):
+        raise ValidationError(
+            'Una baja manual sin renuncia de origen sólo admite corrección administrativa.'
+        )
+
     baja.estado = BajaTrabajador.EstadoBaja.CANCELADA
     baja.cancelado_por = usuario_cancela
     baja.fecha_cancelacion = timezone.now()
+    baja.alcance_cancelacion = alcance
+    baja.motivo_cancelacion = motivo
     baja.activo = False
     baja.save(update_fields=[
         'estado',
         'cancelado_por',
         'fecha_cancelacion',
+        'alcance_cancelacion',
+        'motivo_cancelacion',
         'activo',
         'actualizado_en',
     ])
+
+    if alcance == BajaTrabajador.AlcanceCancelacion.DESISTIMIENTO_RENUNCIA:
+        renuncia = baja.renuncia_origen
+        renuncia.estado = RenunciaVoluntaria.EstadoRenuncia.CANCELADA
+        renuncia.save(update_fields=['estado', 'actualizado_en'])
+
+        if renuncia.intencion_renuncia_id:
+            intencion = renuncia.intencion_renuncia
+            intencion.estado = IntencionRenuncia.EstadoIntencion.DESCARTADO
+            intencion.observaciones_rh = motivo
+            intencion.atendido_por = usuario_cancela
+            intencion.fecha_atencion = timezone.now()
+            intencion.save(update_fields=[
+                'estado',
+                'observaciones_rh',
+                'atendido_por',
+                'fecha_atencion',
+                'actualizado_en',
+            ])
 
     return baja

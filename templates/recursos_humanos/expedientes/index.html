@@ -3,14 +3,17 @@
 
 {% block title %}Expedientes | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/expedientes.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/expedientes.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-folder"></i>
@@ -20,7 +23,7 @@
         </div>
 
         <button type="button"
-                class="rh-btn-primary"
+                class="ui-btn-primary"
                 data-bs-toggle="modal"
                 data-bs-target="#modalDocumentosFaltantes">
             <i class="bi bi-file-earmark-excel"></i>
@@ -28,18 +31,18 @@
         </button>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
-        <div class="rh-toolbar">
-            <div class="rh-search">
+        <div class="ui-toolbar">
+            <div class="ui-search">
                 <i class="bi bi-search"></i>
                 <input type="text" id="expedienteSearch"
                     placeholder="Buscar por trabajador, CURP, RFC, área, puesto o estado" autocomplete="off">
             </div>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
@@ -67,25 +70,25 @@
                         <td>{{ trabajador.puesto.nombre }}</td>
 
                         <td>
-                            <span class="rh-badge">
+                            <span class="ui-badge">
                                 {{ trabajador.get_estado_laboral_display }}
                             </span>
                         </td>
 
                         <td>
-                            <span class="rh-badge muted">
+                            <span class="ui-badge muted">
                                 {{ trabajador.contratos.count }} contrato(s)
                             </span>
                         </td>
 
                         <td>
-                            <span class="rh-badge muted">
+                            <span class="ui-badge muted">
                                 {{ trabajador.documentos.count }} documento(s)
                             </span>
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1"
                                     title="Ver expediente">
                                     <i class="bi bi-folder2-open"></i>
@@ -96,7 +99,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="8">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-folder-x"></i>
                                 <h4>Sin expedientes disponibles</h4>
                                 <p>Registra trabajadores para generar expedientes laborales.</p>
@@ -212,13 +215,13 @@
 
                         <div class="d-flex gap-2">
                             <button type="button"
-                                    class="rh-btn-light btn-sm"
+                                    class="ui-btn-light btn-sm"
                                     id="btnSeleccionarTodosDocumentos">
                                 Seleccionar todos
                             </button>
 
                             <button type="button"
-                                    class="rh-btn-light btn-sm"
+                                    class="ui-btn-light btn-sm"
                                     id="btnLimpiarDocumentos">
                                 Limpiar
                             </button>
@@ -248,12 +251,12 @@
 
                 <div class="modal-footer">
                     <button type="button"
-                            class="rh-btn-light"
+                            class="ui-btn-light"
                             data-bs-dismiss="modal">
                         Cancelar
                     </button>
 
-                    <button type="submit" class="rh-btn-primary">
+                    <button type="submit" class="ui-btn-primary">
                         <i class="bi bi-download"></i>
                         Exportar Excel
                     </button>

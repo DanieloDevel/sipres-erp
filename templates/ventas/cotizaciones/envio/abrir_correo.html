@@ -1,11 +1,13 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
 
-{% block content %}
+{% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+{% endblock %}
 
-<div class="rh-page ventas-page">
-    <div class="rh-card ventas-correo-preparado">
+{% block content %}
+<div class="ui-page ventas-page">
+    <div class="ui-card ventas-correo-preparado">
         <div class="ventas-correo-icon">
             <i class="bi bi-envelope-check"></i>
         </div>

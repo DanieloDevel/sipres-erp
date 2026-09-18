@@ -3,13 +3,16 @@
 
 {% block title %}Resguardo #{{ resguardo.id }} | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-clipboard-check"></i>
@@ -20,73 +23,101 @@
 
         <div class="d-flex gap-2 flex-wrap">
 
+            {% if resguardo.estado == 'BORRADOR' %}
             <a href="{% url 'recursos_humanos:resguardo_generar_documento' resguardo.id %}?embed=1"
-                class="rh-btn-primary">
+                class="ui-btn-primary">
                 <i class="bi bi-file-earmark-plus"></i>
                 Generar documento
             </a>
+            {% endif %}
 
             {% if resguardo.documento_generado %}
-            <a href="{% url 'recursos_humanos:resguardo_download_generado' resguardo.id %}" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:resguardo_download_generado' resguardo.id %}" class="ui-btn-light">
                 <i class="bi bi-file-earmark-word"></i>
                 Descargar generado
             </a>
             {% endif %}
 
-            <a href="{% url 'recursos_humanos:resguardo_subir_firmado' resguardo.id %}?embed=1" class="rh-btn-light">
+            {% if resguardo.estado == 'GENERADO' %}
+            <a href="{% url 'recursos_humanos:resguardo_subir_firmado' resguardo.id %}?embed=1" class="ui-btn-primary">
                 <i class="bi bi-upload"></i>
                 Subir firmado
             </a>
+            {% endif %}
 
             {% if resguardo.documento_firmado %}
-            <a href="{% url 'recursos_humanos:resguardo_download_firmado' resguardo.id %}" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:resguardo_download_firmado' resguardo.id %}" class="ui-btn-light">
                 <i class="bi bi-file-earmark-check"></i>
                 Descargar firmado
             </a>
             {% endif %}
 
-            <a href="{% url 'recursos_humanos:resguardo_update' resguardo.id %}?embed=1" class="rh-btn-light">
+            {% if resguardo.estado == 'ACTIVO' and resguardo.tiene_pendientes_visual and not resguardo.tiene_articulos_por_clasificar_visual %}
+            <a href="{% url 'recursos_humanos:resguardo_registrar_cierre' resguardo.id %}?embed=1" class="ui-btn-primary">
+                <i class="bi bi-box-arrow-in-down"></i>
+                Registrar devolución / cierre
+            </a>
+            {% endif %}
+
+            {% if resguardo.estado == 'ACTIVO' and resguardo.tiene_articulos_por_clasificar_visual %}
+            <a href="{% url 'recursos_humanos:resguardo_clasificar_articulos' resguardo.id %}?embed=1" class="ui-btn-light">
+                <i class="bi bi-tags"></i>
+                Clasificar artículos
+            </a>
+            {% endif %}
+
+            {% if resguardo.estado == 'BORRADOR' %}
+            <a href="{% url 'recursos_humanos:resguardo_update' resguardo.id %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-pencil-square"></i>
                 Editar
             </a>
+            {% endif %}
 
-            <a href="{% url 'recursos_humanos:resguardos' %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:resguardos' %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-arrow-left"></i>
                 Volver
             </a>
 
         </div>
+
     </div>
 
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    {% if resguardo.estado == 'ACTIVO' and resguardo.tiene_articulos_por_clasificar_visual %}
+    <div class="alert alert-warning">
+        Hay artículos históricos sin tipo de control. Clasifícalos antes de
+        registrar devoluciones o cierres.
+    </div>
+    {% endif %}
+
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-clipboard-check"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>Resguardo de {{ resguardo.trabajador.nombre_completo }}</h3>
             <p>{{ resguardo.trabajador.puesto.nombre }} · {{ resguardo.trabajador.area.nombre }}</p>
 
-            <div class="rh-profile-badges">
+            <div class="ui-profile-badges">
                 {% if resguardo.estado == 'ACTIVO' %}
-                <span class="rh-badge success">{{ resguardo.get_estado_display }}</span>
+                <span class="ui-badge success">{{ resguardo.get_estado_display }}</span>
                 {% elif resguardo.estado == 'DANADO' or resguardo.estado == 'EXTRAVIADO' %}
-                <span class="rh-badge danger">{{ resguardo.get_estado_display }}</span>
+                <span class="ui-badge danger">{{ resguardo.get_estado_display }}</span>
                 {% else %}
-                <span class="rh-badge muted">{{ resguardo.get_estado_display }}</span>
+                <span class="ui-badge muted">{{ resguardo.get_estado_display }}</span>
                 {% endif %}
 
                 {% if resguardo.documento_firmado %}
-                <span class="rh-badge success">Firmado</span>
+                <span class="ui-badge success">Firmado</span>
                 {% elif resguardo.documento_generado %}
-                <span class="rh-badge muted">Generado</span>
+                <span class="ui-badge muted">Generado</span>
                 {% else %}
-                <span class="rh-badge muted">Documento pendiente</span>
+                <span class="ui-badge muted">Documento pendiente</span>
                 {% endif %}
             </div>
         </div>
 
-        <div class="rh-profile-meta">
+        <div class="ui-profile-meta">
             <div>
                 <small>Entrega</small>
                 <strong>{{ resguardo.fecha_entrega|date:"d/m/Y" }}</strong>
@@ -104,15 +135,15 @@
         </div>
     </div>
 
-    <div class="rh-detail-grid">
+    <div class="ui-detail-grid">
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-person"></i>
                 <h3>Trabajador responsable</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div class="full">
                     <span>Nombre</span>
                     <strong>{{ resguardo.trabajador.nombre_completo }}</strong>
@@ -135,13 +166,13 @@
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-calendar-check"></i>
                 <h3>Datos del resguardo</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div>
                     <span>Fecha entrega</span>
                     <strong>{{ resguardo.fecha_entrega|date:"d/m/Y" }}</strong>
@@ -159,19 +190,22 @@
             </div>
         </div>
 
-        <div class="rh-detail-card rh-detail-card-wide">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card ui-detail-card-wide">
+            <div class="ui-detail-title">
                 <i class="bi bi-box-seam"></i>
                 <h3>Artículos resguardados</h3>
             </div>
 
-            <div class="rh-table-wrap">
-                <table class="rh-table">
+            <div class="ui-table-wrap">
+                <table class="ui-table">
                     <thead>
                         <tr>
                             <th>Artículo</th>
                             <th>Tipo</th>
-                            <th>Cantidad</th>
+                            <th>Control</th>
+                            <th>Entregado</th>
+                            <th>Resuelto</th>
+                            <th>Pendiente</th>
                             <th>Talla / Color</th>
                             <th>Marca / Modelo</th>
                             <th>Serie</th>
@@ -188,7 +222,19 @@
 
                             <td>{{ detalle.get_tipo_articulo_display }}</td>
 
+                            <td>
+                                {% if detalle.tipo_control == 'RETORNABLE' %}
+                                <span class="ui-badge success">Retornable</span>
+                                {% elif detalle.tipo_control == 'DESGASTE_USO' %}
+                                <span class="ui-badge muted">Desgaste por uso</span>
+                                {% else %}
+                                <span class="ui-badge danger">Por clasificar</span>
+                                {% endif %}
+                            </td>
+
                             <td>{{ detalle.cantidad }}</td>
+                            <td>{{ detalle.cantidad_resuelta_visual }}</td>
+                            <td><strong>{{ detalle.cantidad_pendiente_visual }}</strong></td>
 
                             <td>
                                 <strong>{{ detalle.talla|default:"N/A" }}</strong>
@@ -204,8 +250,8 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6">
-                                <div class="rh-empty">
+                            <td colspan="9">
+                                <div class="ui-empty">
                                     <i class="bi bi-box"></i>
                                     <h4>Sin artículos registrados</h4>
                                     <p>Este resguardo todavía no tiene artículos capturados.</p>
@@ -219,17 +265,86 @@
             </div>
         </div>
 
-        <div class="rh-detail-card rh-detail-card-wide">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card ui-detail-card-wide">
+            <div class="ui-detail-title">
+                <i class="bi bi-clock-history"></i>
+                <h3>Historial de devoluciones y cierres</h3>
+            </div>
+
+            {% for cierre in resguardo.cierres.all %}
+            <div class="resguardo-history-item">
+                <div class="resguardo-history-header">
+                    <div>
+                        <strong>Recepción del {{ cierre.fecha_cierre|date:"d/m/Y" }}</strong>
+                        <small>Registrada por {{ cierre.recibido_por.get_full_name|default:cierre.recibido_por.username }}</small>
+                    </div>
+                    {% if cierre.evidencia %}
+                    <a class="ui-btn-light" href="{% url 'recursos_humanos:resguardo_cierre_download_file' cierre.id %}">
+                        <i class="bi bi-paperclip"></i> Evidencia general
+                    </a>
+                    {% endif %}
+                </div>
+
+                <div class="ui-table-wrap">
+                    <table class="ui-table">
+                        <thead>
+                            <tr>
+                                <th>Artículo</th>
+                                <th>Cantidad</th>
+                                <th>Resultado</th>
+                                <th>Causa</th>
+                                <th>Recepción física</th>
+                                <th>Responsabilidad</th>
+                                <th>Evidencia</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for movimiento in cierre.detalles.all %}
+                            <tr>
+                                <td>
+                                    <strong>{{ movimiento.detalle_resguardo.nombre_articulo }}</strong>
+                                    <small>{{ movimiento.observaciones|default:"Sin observaciones" }}</small>
+                                </td>
+                                <td>{{ movimiento.cantidad }}</td>
+                                <td>{{ movimiento.get_resultado_display }}</td>
+                                <td>{{ movimiento.get_causa_display }}</td>
+                                <td>{{ movimiento.recibido_fisicamente|yesno:"Sí,No" }}</td>
+                                <td>{{ movimiento.get_responsabilidad_display }}</td>
+                                <td>
+                                    {% if movimiento.evidencia %}
+                                    <a href="{% url 'recursos_humanos:resguardo_movimiento_download_file' movimiento.id %}">Descargar</a>
+                                    {% else %}N/A{% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                {% if cierre.observaciones %}
+                <p class="ui-observations">{{ cierre.observaciones }}</p>
+                {% endif %}
+            </div>
+            {% empty %}
+            <div class="ui-empty">
+                <i class="bi bi-clock-history"></i>
+                <h4>Sin recepciones registradas</h4>
+                <p>El historial aparecerá cuando RH registre una devolución o cierre.</p>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="ui-detail-card ui-detail-card-wide">
+            <div class="ui-detail-title">
                 <i class="bi bi-paperclip"></i>
                 <h3>Documentos y evidencias</h3>
             </div>
 
-            <div class="rh-quick-actions">
+            <div class="ui-quick-actions">
 
                 {% if resguardo.documento_generado %}
                 <a href="{% url 'recursos_humanos:resguardo_download_file' resguardo.id 'generado' %}"
-                    class="rh-action-card">
+                    class="ui-action-card">
                     <i class="bi bi-file-earmark-word"></i>
                     <div>
                         <strong>Documento generado</strong>
@@ -240,7 +355,7 @@
 
                 {% if resguardo.documento_firmado %}
                 <a href="{% url 'recursos_humanos:resguardo_download_file' resguardo.id 'firmado' %}"
-                    class="rh-action-card">
+                    class="ui-action-card">
                     <i class="bi bi-file-earmark-check"></i>
                     <div>
                         <strong>Documento firmado</strong>
@@ -251,7 +366,7 @@
 
                 {% if resguardo.evidencia_fotografica_1 %}
                 <a href="{% url 'recursos_humanos:resguardo_download_file' resguardo.id 'foto1' %}"
-                    class="rh-action-card">
+                    class="ui-action-card">
                     <i class="bi bi-image"></i>
                     <div>
                         <strong>Evidencia 1</strong>
@@ -262,7 +377,7 @@
 
                 {% if resguardo.evidencia_fotografica_2 %}
                 <a href="{% url 'recursos_humanos:resguardo_download_file' resguardo.id 'foto2' %}"
-                    class="rh-action-card">
+                    class="ui-action-card">
                     <i class="bi bi-image"></i>
                     <div>
                         <strong>Evidencia 2</strong>
@@ -273,7 +388,7 @@
 
                 {% if resguardo.evidencia_fotografica_3 %}
                 <a href="{% url 'recursos_humanos:resguardo_download_file' resguardo.id 'foto3' %}"
-                    class="rh-action-card">
+                    class="ui-action-card">
                     <i class="bi bi-image"></i>
                     <div>
                         <strong>Evidencia 3</strong>
@@ -285,7 +400,7 @@
             </div>
 
             {% if not resguardo.documento_generado and not resguardo.documento_firmado and not resguardo.evidencia_fotografica_1 and not resguardo.evidencia_fotografica_2 and not resguardo.evidencia_fotografica_3 %}
-            <div class="rh-empty">
+            <div class="ui-empty">
                 <i class="bi bi-paperclip"></i>
                 <h4>Sin archivos adjuntos</h4>
                 <p>Este resguardo todavía no tiene documentos o evidencias cargadas.</p>
@@ -293,13 +408,13 @@
             {% endif %}
         </div>
 
-        <div class="rh-detail-card rh-detail-card-wide">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card ui-detail-card-wide">
+            <div class="ui-detail-title">
                 <i class="bi bi-chat-left-text"></i>
                 <h3>Observaciones</h3>
             </div>
 
-            <p class="rh-observations">
+            <p class="ui-observations">
                 {{ resguardo.observaciones|default:"Sin observaciones registradas." }}
             </p>
         </div>

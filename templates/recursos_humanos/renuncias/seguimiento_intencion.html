@@ -1,0 +1,62 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Seguimiento de intención | Recursos Humanos{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="ui-page">
+    <div class="ui-header">
+        <div>
+            <h2><i class="bi bi-person-check"></i> Seguimiento de Dirección</h2>
+            <p>{{ intencion.trabajador.nombre_completo }}</p>
+        </div>
+        <a href="{% url 'recursos_humanos:renuncias' %}?embed=1" class="ui-btn-light">
+            <i class="bi bi-arrow-left"></i> Volver
+        </a>
+    </div>
+
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar"><i class="bi bi-person"></i></div>
+        <div class="ui-profile-info">
+            <h3>{{ intencion.trabajador.nombre_completo }}</h3>
+            <p>{{ intencion.trabajador.area|default:"Sin área" }} · {{ intencion.trabajador.puesto|default:"Sin puesto" }}</p>
+            <div class="ui-profile-badges">
+                <span class="ui-badge warning">{{ intencion.get_estado_display }}</span>
+                <span class="ui-badge muted">Registrada {{ intencion.fecha_ingreso|date:"d/m/Y H:i" }}</span>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" class="ui-card ui-form-card mt-4">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="ui-form-section">
+            <div class="ui-section-title">
+                <i class="bi bi-clipboard-check"></i>
+                <div><h3>Resultado del contacto</h3><p>Contactado conserva el seguimiento; dar luz verde permite que RH reciba el documento firmado; descartado concluye el intento y requiere motivo.</p></div>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <label class="form-label fw-semibold" for="{{ form.estado.id_for_label }}">{{ form.estado.label }}</label>
+                    {{ form.estado }}
+                    {% for error in form.estado.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-semibold" for="{{ form.observaciones_rh.id_for_label }}">{{ form.observaciones_rh.label }}</label>
+                    {{ form.observaciones_rh }}
+                    {% for error in form.observaciones_rh.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="ui-form-actions">
+            <a href="{% url 'recursos_humanos:renuncias' %}?embed=1" class="ui-btn-light">Cancelar</a>
+            <button type="submit" class="ui-btn-primary"><i class="bi bi-save"></i> Guardar seguimiento</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

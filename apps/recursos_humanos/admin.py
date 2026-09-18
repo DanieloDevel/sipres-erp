@@ -15,8 +15,14 @@ from .models import (
     PlantillaDocumento,
     Puesto,
     ResguardoTrabajador,
+    ResguardoColectivo,
+    ParticipanteResguardoColectivo,
+    DetalleResguardoColectivo,
+    AsignacionDetalleResguardoColectivo,
     SolicitudVacaciones,
     Trabajador,
+    AvisoInfonavit,
+    CreditoInfonavit,
 )
 @admin.register(Area)
 class AreaAdmin(admin.ModelAdmin):
@@ -118,7 +124,7 @@ class TrabajadorAdmin(admin.ModelAdmin):
                 'fecha_ingreso',
                 'lugar_trabajo',
                 'jornada_horas',
-                'salario_diario',
+                'salario_real_diario',
                 'estado_laboral',
             )
         }),
@@ -142,6 +148,7 @@ class TrabajadorAdmin(admin.ModelAdmin):
 class PlantillaDocumentoAdmin(admin.ModelAdmin):
     list_display = (
         'nombre',
+        'empresa',
         'tipo_documento',
         'activa',
         'es_predeterminada',
@@ -155,6 +162,7 @@ class PlantillaDocumentoAdmin(admin.ModelAdmin):
     )
 
     list_filter = (
+        'empresa',
         'tipo_documento',
         'activa',
         'es_predeterminada',
@@ -291,6 +299,45 @@ class DetalleResguardoTrabajadorAdmin(admin.ModelAdmin):
     list_filter = (
         'tipo_articulo',
     )
+
+
+class ParticipanteResguardoColectivoInline(admin.TabularInline):
+    model = ParticipanteResguardoColectivo
+    extra = 1
+
+
+class DetalleResguardoColectivoInline(admin.TabularInline):
+    model = DetalleResguardoColectivo
+    extra = 1
+
+
+@admin.register(ResguardoColectivo)
+class ResguardoColectivoAdmin(admin.ModelAdmin):
+    inlines = [ParticipanteResguardoColectivoInline, DetalleResguardoColectivoInline]
+    list_display = (
+        'id',
+        'nombre_colectivo',
+        'empresa',
+        'tipo_grupo',
+        'fecha_entrega',
+        'estado',
+        'activo',
+    )
+    list_filter = ('empresa', 'tipo_grupo', 'estado', 'activo')
+    search_fields = ('nombre_grupo', 'area__nombre', 'responsable_entrega')
+    readonly_fields = ('creado_en', 'actualizado_en')
+
+
+@admin.register(AsignacionDetalleResguardoColectivo)
+class AsignacionDetalleResguardoColectivoAdmin(admin.ModelAdmin):
+    list_display = ('detalle', 'participante', 'identificador', 'cantidad')
+    search_fields = (
+        'detalle__nombre_articulo',
+        'participante__nombre_snapshot',
+        'identificador',
+    )
+
+
 @admin.register(SolicitudVacaciones)
 class SolicitudVacacionesAdmin(admin.ModelAdmin):
     list_display = (
@@ -488,3 +535,17 @@ class DiaNoLaborableAdmin(admin.ModelAdmin):
     list_filter = ('tipo', 'activo', 'empresa')
     search_fields = ('nombre', 'referencia', 'observaciones')
     ordering = ('-fecha_inicio', 'nombre')
+
+
+@admin.register(CreditoInfonavit)
+class CreditoInfonavitAdmin(admin.ModelAdmin):
+    list_display = ('trabajador', 'numero_credito', 'estado', 'verificado_portal', 'fecha_declaracion')
+    list_filter = ('estado', 'verificado_portal')
+    search_fields = ('numero_credito', 'trabajador__nombre', 'trabajador__apellido_paterno')
+
+
+@admin.register(AvisoInfonavit)
+class AvisoInfonavitAdmin(admin.ModelAdmin):
+    list_display = ('credito', 'tipo', 'fecha_aviso', 'fecha_inicio_aplicacion', 'estado', 'descuento_quincenal')
+    list_filter = ('tipo', 'estado', 'periodicidad')
+    search_fields = ('credito__numero_credito', 'credito__trabajador__nombre')

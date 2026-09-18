@@ -1,14 +1,16 @@
 {% extends 'base/base_embed.html' %}
 {% load static humanize %}
 
-{% block content %}
+{% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/pages/resultados_almacen_index.css' %}?v=1">
+{% endblock %}
 
-<div class="rh-page ventas-resultados-page">
+{% block content %}
+<div class="ui-page ventas-resultados-page">
 
-    <div class="rh-header ventas-resultados-header">
+    <div class="ui-header ventas-resultados-header">
         <div>
-            <span class="rh-section-label">Ventas</span>
+            <span class="ui-section-label">Ventas</span>
 
             <h1>Resultados de Almacén</h1>
 
@@ -74,7 +76,7 @@
 
     <div class="ventas-resultados-table-card">
         <div class="table-responsive">
-            <table class="table rh-table ventas-resultados-table align-middle">
+            <table class="table ui-table ventas-resultados-table align-middle">
                 <thead>
                     <tr>
                         <th>#</th>

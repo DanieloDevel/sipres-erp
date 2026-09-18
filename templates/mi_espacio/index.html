@@ -3,11 +3,12 @@
 
 {% block title %}Mi espacio{% endblock %}
 
-{% block content %}
-
+{% block extra_css %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css">
-<link rel="stylesheet" href="{% static 'css/modules/mi_espacio/calendario.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'css/modules/mi_espacio/calendario.css' %}?v=11">
+{% endblock %}
 
+{% block content %}
 <section class="mi-espacio-page">
 
     {% if trabajador %}
@@ -94,6 +95,40 @@
                         <span>Generar carta de renuncia voluntaria</span>
                     </div>
                 </a>
+                {% if trabajador and trabajador.empresa and trabajador.empresa.organigrama_pdf %}
+
+                <a
+                    href="{% url 'mi_espacio:organigrama' %}"
+                    class="mi-action-card"
+                    target="_blank"
+                >
+                    <i class="bi bi-diagram-3"></i>
+
+                    <div>
+                        <strong>Ver organigrama</strong>
+                        <span>
+                            Consultar el organigrama vigente de mi empresa
+                        </span>
+                    </div>
+                </a>
+
+                {% else %}
+
+                <div
+                    class="mi-action-card opacity-50"
+                    aria-disabled="true"
+                >
+                    <i class="bi bi-diagram-3"></i>
+
+                    <div>
+                        <strong>Ver organigrama</strong>
+                        <span>
+                            Organigrama no disponible
+                        </span>
+                    </div>
+                </div>
+
+                {% endif %}
 
             </div>
         </aside>
@@ -168,6 +203,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/locales/es.global.min.js"></script>
-<script src="{% static 'js/modules/mi_espacio/calendario.js' %}?v=10"></script>
+<script src="{% static 'js/modules/mi_espacio/calendario.js' %}?v=11"></script>
 
 {% endblock %}

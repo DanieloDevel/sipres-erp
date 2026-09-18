@@ -284,6 +284,11 @@ urlpatterns = [
         name="site_survey_marcar_revisado",
     ),
     path(
+        "site-surveys/<int:pk>/instaladores/<int:asignacion_pk>/vincular/",
+        views.site_survey_vincular_instalador,
+        name="site_survey_vincular_instalador",
+    ),
+    path(
         "site-surveys/<int:pk>/registrar-cliente/",
         views.site_survey_registrar_cliente,
         name="site_survey_registrar_cliente",

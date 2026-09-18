@@ -1,15 +1,20 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}Baja laboral | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
+{% tiene_permiso user "RRHH" "autorizar" as puede_autorizar_rh %}
+{% tiene_permiso user "RRHH" "editar" as puede_editar_rh %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-person-x"></i>
@@ -18,43 +23,43 @@
             <p>{{ baja.trabajador.nombre_completo }} · {{ baja.get_tipo_baja_display }}</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:bajas' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:bajas' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-person-x"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ baja.trabajador.nombre_completo }}</h3>
             <p>{{ baja.trabajador.puesto.nombre }} · {{ baja.trabajador.area.nombre }}</p>
 
-            <div class="rh-profile-badges">
+            <div class="ui-profile-badges">
                 {% if baja.estado == 'CONFIRMADA' %}
-                    <span class="rh-badge success">{{ baja.get_estado_display }}</span>
+                    <span class="ui-badge success">{{ baja.get_estado_display }}</span>
                 {% elif baja.estado == 'CANCELADA' %}
-                    <span class="rh-badge danger">{{ baja.get_estado_display }}</span>
+                    <span class="ui-badge danger">{{ baja.get_estado_display }}</span>
                 {% else %}
-                    <span class="rh-badge muted">{{ baja.get_estado_display }}</span>
+                    <span class="ui-badge muted">{{ baja.get_estado_display }}</span>
                 {% endif %}
 
-                <span class="rh-badge muted">{{ baja.get_tipo_baja_display }}</span>
+                <span class="ui-badge muted">{{ baja.get_tipo_baja_display }}</span>
 
                 {% if baja.documento_baja %}
-                    <span class="rh-badge success">Documento adjunto</span>
+                    <span class="ui-badge success">Documento adjunto</span>
                 {% else %}
-                    <span class="rh-badge muted">Sin documento</span>
+                    <span class="ui-badge muted">Sin documento</span>
                 {% endif %}
             </div>
 
             {% if baja.documento_baja %}
             <div class="d-flex gap-2 flex-wrap mt-3">
                 <a href="{% url 'recursos_humanos:baja_documento_download' baja.id %}"
-                   class="rh-btn-light">
+                   class="ui-btn-light">
                     <i class="bi bi-download"></i>
                     Descargar documento
                 </a>
@@ -62,7 +67,7 @@
             {% endif %}
         </div>
 
-        <div class="rh-profile-meta">
+        <div class="ui-profile-meta">
             <div>
                 <small>Fecha baja</small>
                 <strong>{{ baja.fecha_baja|date:"d/m/Y" }}</strong>
@@ -80,15 +85,15 @@
         </div>
     </div>
 
-    <div class="rh-detail-grid">
+    <div class="ui-detail-grid">
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-person"></i>
                 <h3>Trabajador</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div class="full">
                     <span>Nombre</span>
                     <strong>{{ baja.trabajador.nombre_completo }}</strong>
@@ -126,13 +131,13 @@
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-clipboard-x"></i>
                 <h3>Datos de baja</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div>
                     <span>Tipo de baja</span>
                     <strong>{{ baja.get_tipo_baja_display }}</strong>
@@ -152,16 +157,38 @@
                     <span>Observaciones</span>
                     <strong>{{ baja.observaciones|default:"Sin observaciones." }}</strong>
                 </div>
+
+                <div class="full">
+                    <span>Origen del proceso</span>
+                    {% if baja.renuncia_origen %}
+                        <strong>
+                            Renuncia voluntaria #{{ baja.renuncia_origen_id }} ·
+                            {{ baja.renuncia_origen.get_estado_display }}
+                        </strong>
+                        <div class="d-flex gap-2 flex-wrap mt-2">
+                            {% if baja.renuncia_origen.documento_generado %}
+                            <a href="{% url 'recursos_humanos:renuncia_download_generada' baja.renuncia_origen_id %}"
+                               class="ui-btn-light btn-sm">Descargar generada</a>
+                            {% endif %}
+                            {% if baja.renuncia_origen.documento_firmado %}
+                            <a href="{% url 'recursos_humanos:renuncia_download_firmada' baja.renuncia_origen_id %}"
+                               class="ui-btn-light btn-sm">Descargar firmada</a>
+                            {% endif %}
+                        </div>
+                    {% else %}
+                        <strong>Registro manual o histórico sin renuncia vinculada</strong>
+                    {% endif %}
+                </div>
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-person-check"></i>
                 <h3>Registro y confirmación</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div>
                     <span>Registrado por</span>
                     <strong>
@@ -209,6 +236,17 @@
                     <span>Fecha cancelación</span>
                     <strong>{{ baja.fecha_cancelacion|date:"d/m/Y H:i"|default:"N/A" }}</strong>
                 </div>
+
+                {% if baja.estado == 'CANCELADA' %}
+                <div>
+                    <span>Alcance de cancelación</span>
+                    <strong>{{ baja.get_alcance_cancelacion_display|default:"Histórico sin clasificación" }}</strong>
+                </div>
+                <div class="full">
+                    <span>Motivo de cancelación</span>
+                    <strong>{{ baja.motivo_cancelacion|default:"No registrado" }}</strong>
+                </div>
+                {% endif %}
             </div>
         </div>
 
@@ -216,8 +254,8 @@
 
     {% if baja.estado == 'REGISTRADA' %}
 
-    <div class="rh-card mt-3">
-        <div class="rh-detail-title">
+    <div class="ui-card mt-3">
+        <div class="ui-detail-title">
             <i class="bi bi-box-seam"></i>
             <h3>Validación de resguardos</h3>
         </div>
@@ -225,17 +263,22 @@
         {% if total_resguardos_pendientes > 0 %}
             <div class="alert alert-danger">
                 <strong>No se puede confirmar la baja.</strong>
-                El trabajador tiene {{ total_resguardos_pendientes }} resguardo(s) activo(s) pendiente(s) de devolución.
+                El trabajador tiene {{ total_resguardos_pendientes }} obligación(es) de resguardo pendiente(s):
+                {{ total_resguardos_individuales }} individual(es) y
+                {{ total_resguardos_colectivos }} colectiva(s).
             </div>
 
-            <div class="rh-table-wrap mt-3">
-                <table class="rh-table">
+            {% if total_resguardos_individuales > 0 %}
+            <h4 class="mt-3">Resguardos individuales</h4>
+            <div class="ui-table-wrap mt-3">
+                <table class="ui-table">
                     <thead>
                         <tr>
                             <th>Resguardo</th>
                             <th>Fecha entrega</th>
                             <th>Estado</th>
                             <th>Artículos</th>
+                            <th>Acción</th>
                         </tr>
                     </thead>
 
@@ -249,16 +292,58 @@
                             <td>{{ resguardo.get_estado_display }}</td>
                             <td>
                                 {% for detalle in resguardo.detalles.all %}
-                                    <span class="rh-badge muted">{{ detalle.nombre_articulo }}</span>
+                                    <span class="ui-badge muted">{{ detalle.nombre_articulo }}</span>
                                 {% empty %}
                                     <span class="text-muted">Sin artículos</span>
                                 {% endfor %}
+                            </td>
+                            <td>
+                                <a href="{% url 'recursos_humanos:resguardo_detail' resguardo.id %}?embed=1"
+                                   class="ui-btn-light btn-sm">
+                                    Revisar resguardo
+                                </a>
                             </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
+            {% endif %}
+
+            {% if total_resguardos_colectivos > 0 %}
+            <h4 class="mt-4">Participaciones en resguardos colectivos</h4>
+            <div class="ui-table-wrap mt-3">
+                <table class="ui-table">
+                    <thead>
+                        <tr>
+                            <th>Colectivo</th>
+                            <th>Grupo</th>
+                            <th>Modalidad</th>
+                            <th>Estado participante</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for participacion in participaciones_colectivas_pendientes %}
+                        <tr>
+                            <td><strong>#{{ participacion.resguardo_id }}</strong></td>
+                            <td>{{ participacion.resguardo.nombre_colectivo }}</td>
+                            <td>{{ participacion.resguardo.get_modalidad_uso_display }}</td>
+                            <td>{{ participacion.get_estado_display }}</td>
+                            <td>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <a href="{% url 'recursos_humanos:resguardo_colectivo_detail' participacion.resguardo_id %}?embed=1"
+                                       class="ui-btn-light btn-sm">Revisar colectivo</a>
+                                    <a href="{% url 'recursos_humanos:resguardo_colectivo_salida_participante' participacion.resguardo_id %}?embed=1"
+                                       class="ui-btn-light btn-sm">Registrar salida</a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
 
         {% else %}
             <div class="alert alert-success">
@@ -268,19 +353,19 @@
         {% endif %}
     </div>
 
-    <div class="rh-card mt-3">
-        <div class="rh-detail-title">
+    <div class="ui-card mt-3">
+        <div class="ui-detail-title">
             <i class="bi bi-check-circle"></i>
             <h3>Acciones de baja</h3>
         </div>
 
-        <p class="rh-observations">
+        <p class="ui-observations">
             Al confirmar la baja, el trabajador será desactivado, su estado laboral cambiará a BAJA y su usuario del sistema será desactivado.
         </p>
 
         <div class="d-flex gap-2 flex-wrap">
 
-            <form method="post"
+            {% if puede_autorizar_rh %}<form method="post"
                   action="{% url 'recursos_humanos:baja_confirmar' baja.id %}"
                   data-loader="true"
                   data-loader-title="Confirmando baja..."
@@ -289,14 +374,14 @@
                 {% csrf_token %}
 
                 <button type="submit"
-                        class="rh-btn-primary"
+                        class="ui-btn-primary"
                         {% if total_resguardos_pendientes > 0 %}disabled{% endif %}>
                     <i class="bi bi-check-circle"></i>
                     Confirmar baja
                 </button>
-            </form>
+            </form>{% endif %}
 
-            <form method="post"
+            {% if puede_cancelar_baja %}<form method="post"
                   action="{% url 'recursos_humanos:baja_cancelar' baja.id %}"
                   data-loader="true"
                   data-loader-title="Cancelando baja..."
@@ -304,11 +389,22 @@
 
                 {% csrf_token %}
 
-                <button type="submit" class="rh-btn-light">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold" for="{{ cancelacion_form.alcance.id_for_label }}">{{ cancelacion_form.alcance.label }}</label>
+                        {{ cancelacion_form.alcance }}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold" for="{{ cancelacion_form.motivo.id_for_label }}">{{ cancelacion_form.motivo.label }}</label>
+                        {{ cancelacion_form.motivo }}
+                    </div>
+                </div>
+
+                <button type="submit" class="ui-btn-light">
                     <i class="bi bi-x-circle"></i>
                     Cancelar baja
                 </button>
-            </form>
+            </form>{% endif %}
 
         </div>
     </div>

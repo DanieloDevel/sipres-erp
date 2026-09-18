@@ -3,13 +3,16 @@
 
 {% block title %}Empresas | Dirección{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-buildings"></i>
@@ -19,7 +22,7 @@
         </div>
 
         <a href="{% url 'direccion:empresa_create' %}?embed=1"
-           class="rh-btn-primary"
+           class="ui-btn-primary"
            data-open-tab="true"
            data-tab-id="direccion-empresa-nueva"
            data-tab-title="Dirección - Nueva empresa"
@@ -30,9 +33,9 @@
         </a>
     </div>
 
-    <div class="rh-dashboard-grid mt-3">
+    <div class="ui-dashboard-grid mt-3">
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-buildings"></i>
             <div>
                 <span>Total empresas</span>
@@ -41,7 +44,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-building-check"></i>
             <div>
                 <span>Empresas activas</span>
@@ -50,7 +53,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-building-x"></i>
             <div>
                 <span>Empresas inactivas</span>
@@ -59,7 +62,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-people"></i>
             <div>
                 <span>Trabajadores vinculados</span>
@@ -70,9 +73,9 @@
 
     </div>
 
-    <div class="rh-card mt-4">
+    <div class="ui-card mt-4">
 
-        <div class="rh-section-title">
+        <div class="ui-section-title">
             <div>
                 <h3>
                     <i class="bi bi-list-ul"></i>
@@ -82,8 +85,8 @@
             </div>
         </div>
 
-        <div class="rh-toolbar">
-            <div class="rh-search">
+        <div class="ui-toolbar">
+            <div class="ui-search">
                 <i class="bi bi-search"></i>
                 <input
                     type="text"
@@ -94,8 +97,8 @@
             </div>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table" id="empresasTable">
+        <div class="ui-table-wrap">
+            <table class="ui-table" id="empresasTable">
                 <thead>
                     <tr>
                         <th>Empresa</th>
@@ -123,9 +126,9 @@
 
                         <td>
                             {% if empresa.rfc %}
-                                <span class="rh-badge muted">{{ empresa.rfc }}</span>
+                                <span class="ui-badge muted">{{ empresa.rfc }}</span>
                             {% else %}
-                                <span class="rh-badge muted">Sin RFC</span>
+                                <span class="ui-badge muted">Sin RFC</span>
                             {% endif %}
                         </td>
 
@@ -133,26 +136,26 @@
                             {% if empresa.representante_legal %}
                                 <strong>{{ empresa.representante_legal }}</strong>
                             {% else %}
-                                <span class="rh-badge muted">Sin representante</span>
+                                <span class="ui-badge muted">Sin representante</span>
                             {% endif %}
                         </td>
 
                         <td>
-                            <span class="rh-badge muted">
+                            <span class="ui-badge muted">
                                 {{ empresa.total_trabajadores|default:"0" }} trabajador(es)
                             </span>
                         </td>
 
                         <td>
                             {% if empresa.activa %}
-                                <span class="rh-badge success">Activa</span>
+                                <span class="ui-badge success">Activa</span>
                             {% else %}
-                                <span class="rh-badge danger">Inactiva</span>
+                                <span class="ui-badge danger">Inactiva</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
 
                                 <a href="{% url 'direccion:empresa_detail' empresa.id %}?embed=1"
                                    title="Ver empresa"
@@ -180,7 +183,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="7">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-buildings"></i>
                                 <h4>Sin empresas registradas</h4>
                                 <p>Registra la primera empresa o razón social del sistema.</p>

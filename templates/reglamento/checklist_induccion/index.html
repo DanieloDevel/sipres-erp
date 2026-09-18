@@ -8,11 +8,11 @@
 {% endblock %}
 
 {% block content %}
-<div class="rh-page">
+<div class="ui-page">
 
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
-            <span class="rh-kicker">Reglamento</span>
+            <span class="ui-kicker">Reglamento</span>
             <h1>Checklist de inducción</h1>
             <p>
                 Registra la inducción inicial del personal de nuevo ingreso, genera el archivo Word
@@ -20,7 +20,7 @@
             </p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             <a href="{% url 'reglamento:checklist_induccion' %}?embed=1"
                class="btn btn-light"
                data-sipres-page-loader="true">
@@ -30,11 +30,11 @@
         </div>
     </div>
 
-    <div class="rh-grid rh-grid-2">
+    <div class="ui-grid ui-grid-2">
 
             {% if puede_crear_checklist %}
-        <section class="rh-card">
-            <div class="rh-card-header">
+        <section class="ui-card">
+            <div class="ui-card-header">
                 <div>
                     <h2>Nuevo checklist</h2>
                     <p>Captura los datos básicos de la persona que recibirá la inducción.</p>
@@ -43,77 +43,77 @@
 
             <form method="post"
                 action="{% url 'reglamento:checklist_induccion_create' %}?embed=1"
-                class="rh-form"
+                class="ui-form"
                 data-sipres-page-loader="true">
                 {% csrf_token %}
 
-                <div class="rh-form-group">
+                <div class="ui-form-group">
                     <label for="{{ form.nombre_persona.id_for_label }}">Nombre completo</label>
                     {{ form.nombre_persona }}
 
                     {% if form.nombre_persona.errors %}
-                        <div class="rh-field-error">
+                        <div class="ui-field-error">
                             {{ form.nombre_persona.errors.0 }}
                         </div>
                     {% endif %}
                 </div>
 
-                <div class="rh-form-group">
+                <div class="ui-form-group">
                     <label for="{{ form.empresa_texto.id_for_label }}">Empresa</label>
                     {{ form.empresa_texto }}
 
                     {% if form.empresa_texto.errors %}
-                        <div class="rh-field-error">
+                        <div class="ui-field-error">
                             {{ form.empresa_texto.errors.0 }}
                         </div>
                     {% endif %}
                 </div>
 
-                <div class="rh-form-group">
+                <div class="ui-form-group">
                     <label for="{{ form.area_texto.id_for_label }}">Área</label>
                     {{ form.area_texto }}
 
                     {% if form.area_texto.errors %}
-                        <div class="rh-field-error">
+                        <div class="ui-field-error">
                             {{ form.area_texto.errors.0 }}
                         </div>
                     {% endif %}
                 </div>
 
-                <div class="rh-form-group">
+                <div class="ui-form-group">
                     <label for="{{ form.puesto_texto.id_for_label }}">Puesto</label>
                     {{ form.puesto_texto }}
 
                     {% if form.puesto_texto.errors %}
-                        <div class="rh-field-error">
+                        <div class="ui-field-error">
                             {{ form.puesto_texto.errors.0 }}
                         </div>
                     {% endif %}
                 </div>
 
-                <div class="rh-form-group">
+                <div class="ui-form-group">
                     <label for="{{ form.fecha_induccion.id_for_label }}">Fecha de inducción</label>
                     {{ form.fecha_induccion }}
 
                     {% if form.fecha_induccion.errors %}
-                        <div class="rh-field-error">
+                        <div class="ui-field-error">
                             {{ form.fecha_induccion.errors.0 }}
                         </div>
                     {% endif %}
                 </div>
 
-                <div class="rh-form-group">
+                <div class="ui-form-group">
                     <label for="{{ form.observaciones.id_for_label }}">Observaciones</label>
                     {{ form.observaciones }}
 
                     {% if form.observaciones.errors %}
-                        <div class="rh-field-error">
+                        <div class="ui-field-error">
                             {{ form.observaciones.errors.0 }}
                         </div>
                     {% endif %}
                 </div>
 
-                <div class="rh-actions">
+                <div class="ui-actions">
                     <button type="submit" class="btn btn-primary">
                         <i class="bi bi-plus-circle"></i>
                         Crear checklist
@@ -122,51 +122,51 @@
             </form>
         </section>
         {% else %}
-        <section class="rh-card">
-            <div class="rh-card-header">
+        <section class="ui-card">
+            <div class="ui-card-header">
                 <div>
                     <h2>Nuevo checklist</h2>
                     <p>No tienes permiso para crear checklists de inducción.</p>
                 </div>
             </div>
 
-            <div class="rh-info-item">
+            <div class="ui-info-item">
                 <i class="bi bi-lock"></i>
                 <span>Tu usuario solo puede consultar la información del módulo Reglamento.</span>
             </div>
         </section>
         {% endif %}
 
-        <section class="rh-card">
-            <div class="rh-card-header">
+        <section class="ui-card">
+            <div class="ui-card-header">
                 <div>
                     <h2>Indicaciones</h2>
                     <p>Flujo recomendado para el primer día de ingreso.</p>
                 </div>
             </div>
 
-            <div class="rh-info-list">
-                <div class="rh-info-item">
+            <div class="ui-info-list">
+                <div class="ui-info-item">
                     <i class="bi bi-person-plus"></i>
                     <span>Captura el nombre de la persona, aunque todavía no esté registrada en RH.</span>
                 </div>
 
-                <div class="rh-info-item">
+                <div class="ui-info-item">
                     <i class="bi bi-check2-square"></i>
                     <span>Marca todos los puntos de inducción.</span>
                 </div>
 
-                <div class="rh-info-item">
+                <div class="ui-info-item">
                     <i class="bi bi-printer"></i>
                     <span>Genera el archivo Word con las casillas marcadas y línea de firma.</span>
                 </div>
 
-                <div class="rh-info-item">
+                <div class="ui-info-item">
                     <i class="bi bi-pen"></i>
                     <span>La persona firma físicamente el documento.</span>
                 </div>
 
-                <div class="rh-info-item">
+                <div class="ui-info-item">
                     <i class="bi bi-folder-check"></i>
                     <span>El Word impreso se firma físicamente y el archivo firmado se guarda como evidencia.</span>
                 </div>
@@ -175,16 +175,16 @@
 
     </div>
 
-    <section class="rh-card">
-        <div class="rh-card-header">
+    <section class="ui-card">
+        <div class="ui-card-header">
             <div>
                 <h2>Checklists registrados</h2>
                 <p>Consulta el avance y estado de cada inducción.</p>
             </div>
         </div>
 
-        <div class="rh-table-responsive">
-            <table class="rh-table">
+        <div class="ui-table-responsive">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Persona</th>
@@ -203,7 +203,7 @@
                             <td>
                                 <strong>{{ checklist.nombre_mostrado }}</strong>
 
-                                <span class="rh-muted d-block">
+                                <span class="ui-muted d-block">
                                     Registrado por:
 
                                     {% if checklist.registrado_por %}
@@ -221,7 +221,7 @@
                             <td>
                                 {{ checklist.area_mostrada }}
 
-                                <span class="rh-muted d-block">
+                                <span class="ui-muted d-block">
                                     {{ checklist.puesto_mostrado }}
                                 </span>
                             </td>
@@ -232,7 +232,7 @@
 
                             <td>
                                 <strong>{{ checklist.total_marcados }}/{{ checklist.total_items }}</strong>
-                                <span class="rh-muted d-block">{{ checklist.porcentaje_avance }}%</span>
+                                <span class="ui-muted d-block">{{ checklist.porcentaje_avance }}%</span>
                             </td>
 
                             <td>
@@ -260,7 +260,7 @@
                         </tr>
                     {% empty %}
                         <tr>
-                            <td colspan="7" class="text-center rh-muted">
+                            <td colspan="7" class="text-center ui-muted">
                                 Todavía no hay checklists de inducción registrados.
                             </td>
                         </tr>

@@ -139,7 +139,7 @@ function configurarBusquedaVacacionesRH() {
 
     searchInput.addEventListener("input", function () {
         const query = this.value.trim().toLowerCase();
-        const items = document.querySelectorAll(".rh-vacacion-row[data-search]");
+        const items = document.querySelectorAll(".ui-vacacion-row[data-search]");
 
         items.forEach(function (item) {
             const text = item.dataset.search.toLowerCase();

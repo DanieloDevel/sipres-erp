@@ -1,0 +1,577 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}
+Crédito Infonavit | Recursos Humanos
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet"
+      href="{% static 'css/components/sipres-ui.css' %}">
+
+<link rel="stylesheet"
+      href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
+
+{% block content %}
+
+<section class="ui-page">
+
+    <!-- ======================================================
+         ENCABEZADO
+    ======================================================= -->
+
+    <div class="ui-header">
+
+        <div>
+
+            <h2>
+                <i class="bi bi-house-heart"></i>
+                {{ credito.trabajador.nombre_completo }}
+            </h2>
+
+            <p>
+                Expediente y seguimiento de crédito Infonavit
+            </p>
+
+        </div>
+
+
+        <div class="d-flex gap-2 flex-wrap">
+
+            {% if puede_autorizar and credito.estado != 'FINALIZADO' %}
+
+                <a href="{% url 'recursos_humanos:infonavit_verificar' credito.id %}?embed=1"
+                   class="ui-btn-light">
+
+                    <i class="bi bi-patch-check"></i>
+                    Verificar en portal
+
+                </a>
+
+            {% endif %}
+
+
+            {% if puede_crear and credito.verificado_portal and credito.estado != 'FINALIZADO' %}
+
+                <a href="{% url 'recursos_humanos:infonavit_aviso_create' credito.id %}?embed=1"
+                   class="ui-btn-primary">
+
+                    <i class="bi bi-file-earmark-plus"></i>
+                    Registrar aviso
+
+                </a>
+
+            {% endif %}
+
+
+            <a href="{% url 'recursos_humanos:imss_infonavit' %}?embed=1"
+               class="ui-btn-light">
+
+                <i class="bi bi-arrow-left"></i>
+                Volver
+
+            </a>
+
+        </div>
+
+    </div>
+
+
+    {% if not credito.verificado_portal %}
+
+        <div class="alert alert-warning">
+
+            El trabajador declaró el crédito, pero RRHH todavía
+            debe corroborarlo en el portal antes de registrar avisos.
+
+        </div>
+
+    {% endif %}
+
+
+    <!-- ======================================================
+         DATOS
+    ======================================================= -->
+
+    <div class="ui-detail-grid">
+
+        <div class="ui-detail-card">
+
+            <div class="ui-detail-title">
+
+                <i class="bi bi-person"></i>
+
+                <h3>
+                    Trabajador
+                </h3>
+
+            </div>
+
+            <div class="ui-detail-list">
+
+                <div>
+                    <span>Área</span>
+                    <strong>
+                        {{ credito.trabajador.area.nombre }}
+                    </strong>
+                </div>
+
+                <div>
+                    <span>Empresa</span>
+                    <strong>
+                        {{ credito.trabajador.empresa|default:'Sin empresa' }}
+                    </strong>
+                </div>
+
+                <div>
+                    <span>Estado laboral</span>
+                    <strong>
+                        {{ credito.trabajador.get_estado_laboral_display }}
+                    </strong>
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="ui-detail-card">
+
+            <div class="ui-detail-title">
+
+                <i class="bi bi-card-checklist"></i>
+
+                <h3>
+                    Crédito
+                </h3>
+
+            </div>
+
+            <div class="ui-detail-list">
+
+                <div>
+                    <span>Número</span>
+                    <strong>
+                        {{ credito.numero_credito|default:'Pendiente' }}
+                    </strong>
+                </div>
+
+                <div>
+                    <span>Estado</span>
+                    <strong>
+                        {{ credito.get_estado_display }}
+                    </strong>
+                </div>
+
+                <div>
+                    <span>Declarado</span>
+                    <strong>
+                        {{ credito.fecha_declaracion|date:'d/m/Y' }}
+                    </strong>
+                </div>
+
+                <div>
+                    <span>Verificación</span>
+
+                    <strong>
+
+                        {% if credito.verificado_portal %}
+
+                            {{ credito.fecha_verificacion|date:'d/m/Y' }}
+
+                            por
+
+                            {{ credito.verificado_por.get_full_name|default:credito.verificado_por.username }}
+
+                        {% else %}
+
+                            Pendiente
+
+                        {% endif %}
+
+                    </strong>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ======================================================
+         CALENDARIO
+    ======================================================= -->
+
+    <div class="ui-card mt-3">
+
+        <div class="ui-section-title">
+
+            <i class="bi bi-calendar2-check"></i>
+
+            <div>
+
+                <h3>
+                    Calendario de descuentos
+                </h3>
+
+                <p>
+                    Seguimiento de las parcialidades que RRHH debe
+                    capturar en nómina.
+                </p>
+
+            </div>
+
+        </div>
+
+
+        <div class="ui-table-wrap">
+
+            <table class="ui-table">
+
+                <thead>
+
+                    <tr>
+                        <th>#</th>
+                        <th>Fecha programada</th>
+                        <th>Importe</th>
+                        <th>Aviso origen</th>
+                        <th>Estado</th>
+                        <th>Gestión</th>
+                        <th>Acciones</th>
+                    </tr>
+
+                </thead>
+
+
+                <tbody>
+
+                    {% for descuento in descuentos %}
+
+                        <tr>
+
+                            <td>
+                                <strong>
+                                    {{ descuento.numero_parcialidad }}
+                                </strong>
+                            </td>
+
+
+                            <td>
+                                {{ descuento.fecha_programada|date:'d/m/Y' }}
+                            </td>
+
+
+                            <td>
+                                <strong>
+                                    ${{ descuento.importe|floatformat:2 }}
+                                </strong>
+                            </td>
+
+
+                            <td>
+
+                                {{ descuento.aviso.get_tipo_display }}
+
+                                <small>
+                                    Aplica desde
+                                    {{ descuento.aviso.fecha_inicio_aplicacion|date:'d/m/Y' }}
+                                </small>
+
+                            </td>
+
+
+                            <td>
+
+                                <span class="ui-badge muted">
+                                    {{ descuento.get_estado_display }}
+                                </span>
+
+                            </td>
+
+
+                            <td>
+
+                                {% if descuento.gestionado_por %}
+
+                                    {{ descuento.gestionado_por.get_full_name|default:descuento.gestionado_por.username }}
+
+                                    <small>
+                                        {{ descuento.gestionado_en|date:'d/m/Y H:i' }}
+                                    </small>
+
+                                    {% if descuento.observaciones %}
+
+                                        <small>
+                                            {{ descuento.observaciones }}
+                                        </small>
+
+                                    {% endif %}
+
+                                {% else %}
+
+                                    <span class="text-muted">
+                                        Sin gestionar
+                                    </span>
+
+                                {% endif %}
+
+                            </td>
+
+
+                            <td>
+
+                                {% if descuento.estado == 'PENDIENTE' and puede_editar and descuento.fecha_programada <= hoy %}
+
+                                    <div class="d-flex gap-2 flex-wrap">
+
+                                        <form method="post"
+                                              action="{% url 'recursos_humanos:infonavit_descuento_confirmar' descuento.id %}">
+
+                                            {% csrf_token %}
+
+                                            <button type="submit"
+                                                    class="ui-btn-primary"
+                                                    onclick="return confirm('¿Confirmas que este descuento ya fue capturado en nómina?');">
+
+                                                <i class="bi bi-check-lg"></i>
+                                                Confirmar
+
+                                            </button>
+
+                                        </form>
+
+
+                                        <details>
+
+                                            <summary class="ui-btn-light">
+                                                <i class="bi bi-exclamation-circle"></i>
+                                                Omitir
+                                            </summary>
+
+                                            <form method="post"
+                                                  action="{% url 'recursos_humanos:infonavit_descuento_omitir' descuento.id %}"
+                                                  class="mt-2">
+
+                                                {% csrf_token %}
+
+                                                <textarea name="observaciones"
+                                                          class="form-control"
+                                                          rows="2"
+                                                          required
+                                                          placeholder="Motivo por el que no se capturó esta parcialidad..."></textarea>
+
+                                                <button type="submit"
+                                                        class="btn btn-warning mt-2">
+
+                                                    Marcar como omitido
+
+                                                </button>
+
+                                            </form>
+
+                                        </details>
+
+                                    </div>
+
+                                {% elif descuento.estado == 'PENDIENTE' and descuento.fecha_programada > hoy %}
+
+                                  <span class="text-muted">
+                                      Disponible el
+                                      {{ descuento.fecha_programada|date:'d/m/Y' }}
+                                  </span>
+
+                                {% else %}
+
+                                    <span class="text-muted">
+                                        Sin acciones
+                                    </span>
+
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+
+                    {% empty %}
+
+                        <tr>
+
+                            <td colspan="7">
+
+                                <div class="ui-empty">
+
+                                    <p>
+                                        Todavía no existe un calendario
+                                        de descuentos para este crédito.
+                                    </p>
+
+                                </div>
+
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+
+    <!-- ======================================================
+         AVISOS
+    ======================================================= -->
+
+    <div class="ui-card mt-3">
+
+        <div class="ui-section-title">
+
+            <i class="bi bi-clock-history"></i>
+
+            <div>
+
+                <h3>
+                    Historial de avisos
+                </h3>
+
+                <p>
+                    Cada aviso conserva su documento,
+                    vigencia e importes históricos.
+                </p>
+
+            </div>
+
+        </div>
+
+
+        <div class="ui-table-wrap">
+
+            <table class="ui-table">
+
+                <thead>
+
+                    <tr>
+                        <th>Tipo</th>
+                        <th>Fecha / aplicación</th>
+                        <th>Cuota</th>
+                        <th>Descuento quincenal</th>
+                        <th>Estado</th>
+                        <th>Documento</th>
+                    </tr>
+
+                </thead>
+
+
+                <tbody>
+
+                    {% for aviso in credito.avisos.all %}
+
+                        <tr>
+
+                            <td>
+
+                                <strong>
+                                    {{ aviso.get_tipo_display }}
+                                </strong>
+
+                                <small>
+                                    {{ aviso.get_periodicidad_display|default:'Sin periodicidad' }}
+                                </small>
+
+                            </td>
+
+
+                            <td>
+
+                                {{ aviso.fecha_aviso|date:'d/m/Y' }}
+
+                                <small>
+                                    Aplica:
+                                    {{ aviso.fecha_inicio_aplicacion|date:'d/m/Y' }}
+                                </small>
+
+                            </td>
+
+
+                            <td>
+
+                                {% if aviso.cuota_aviso %}
+                                    ${{ aviso.cuota_aviso|floatformat:2 }}
+                                {% else %}
+                                    No aplica
+                                {% endif %}
+
+                            </td>
+
+
+                            <td>
+
+                                {% if aviso.descuento_quincenal %}
+                                    ${{ aviso.descuento_quincenal|floatformat:2 }}
+                                {% else %}
+                                    No aplica
+                                {% endif %}
+
+                            </td>
+
+
+                            <td>
+
+                                <span class="ui-badge muted">
+                                    {{ aviso.get_estado_display }}
+                                </span>
+
+                            </td>
+
+
+                            <td>
+
+                                <a href="{% url 'recursos_humanos:infonavit_aviso_download' aviso.id %}"
+                                   class="ui-btn-light">
+
+                                    <i class="bi bi-download"></i>
+                                    Descargar
+
+                                </a>
+
+                            </td>
+
+                        </tr>
+
+
+                    {% empty %}
+
+                        <tr>
+
+                            <td colspan="6">
+
+                                <div class="ui-empty">
+                                    <p>No hay avisos registrados.</p>
+                                </div>
+
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}

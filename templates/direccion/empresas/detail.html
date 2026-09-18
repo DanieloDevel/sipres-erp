@@ -1,15 +1,20 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}{{ empresa.nombre_comercial }} | Dirección{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+{% endblock %}
+
 {% block content %}
+{% tiene_permiso user "DIRECCION" "editar" as puede_editar_direccion %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
 
-<section class="rh-page">
+<section class="ui-page">
 
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-buildings"></i>
@@ -20,7 +25,7 @@
 
         <div class="d-flex gap-2 flex-wrap">
             <a href="{% url 'direccion:empresa_update' empresa.id %}?embed=1"
-               class="rh-btn-primary"
+               class="ui-btn-primary"
                data-open-tab="true"
                data-tab-id="direccion-empresa-editar-{{ empresa.id }}"
                data-tab-title="Editar - {{ empresa.nombre_comercial }}"
@@ -30,35 +35,35 @@
                 Editar
             </a>
 
-            <a href="{% url 'direccion:empresas' %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'direccion:empresas' %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-arrow-left"></i>
                 Volver
             </a>
         </div>
     </div>
 
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-building"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ empresa.nombre_comercial }}</h3>
             <p>{{ empresa.razon_social }}</p>
 
-            <div class="rh-profile-badges">
+            <div class="ui-profile-badges">
                 {% if empresa.activa %}
-                    <span class="rh-badge success">Activa</span>
+                    <span class="ui-badge success">Activa</span>
                 {% else %}
-                    <span class="rh-badge danger">Inactiva</span>
+                    <span class="ui-badge danger">Inactiva</span>
                 {% endif %}
 
-                <span class="rh-badge muted">{{ empresa.rfc|default:"Sin RFC" }}</span>
-                <span class="rh-badge muted">{{ total_trabajadores }} trabajador(es)</span>
+                <span class="ui-badge muted">{{ empresa.rfc|default:"Sin RFC" }}</span>
+                <span class="ui-badge muted">{{ total_trabajadores }} trabajador(es)</span>
             </div>
         </div>
 
-        <div class="rh-profile-meta">
+        <div class="ui-profile-meta">
             <div>
                 <small>Representante</small>
                 <strong>{{ empresa.representante_legal|default:"N/A" }}</strong>
@@ -80,9 +85,9 @@
         </div>
     </div>
 
-    <div class="rh-dashboard-grid mt-3">
+    <div class="ui-dashboard-grid mt-3">
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-people"></i>
             <div>
                 <span>Total trabajadores</span>
@@ -91,7 +96,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-person-check"></i>
             <div>
                 <span>Trabajadores activos</span>
@@ -100,7 +105,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-person-x"></i>
             <div>
                 <span>Bajas laborales</span>
@@ -109,7 +114,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-clock-history"></i>
             <div>
                 <span>Sin horario</span>
@@ -120,15 +125,15 @@
 
     </div>
 
-    <div class="rh-detail-grid mt-3">
+    <div class="ui-detail-grid mt-3">
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-card-text"></i>
                 <h3>Datos fiscales</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div>
                     <span>Nombre comercial</span>
                     <strong>{{ empresa.nombre_comercial }}</strong>
@@ -151,13 +156,13 @@
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-person-badge"></i>
                 <h3>Datos administrativos</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div>
                     <span>Representante legal</span>
                     <strong>{{ empresa.representante_legal|default:"N/A" }}</strong>
@@ -191,12 +196,12 @@
                 {% csrf_token %}
 
                 {% if empresa.activa %}
-                <button type="submit" class="rh-btn-light">
+                <button type="submit" class="ui-btn-light">
                     <i class="bi bi-toggle-off"></i>
                     Desactivar empresa
                 </button>
                 {% else %}
-                <button type="submit" class="rh-btn-primary">
+                <button type="submit" class="ui-btn-primary">
                     <i class="bi bi-toggle-on"></i>
                     Activar empresa
                 </button>
@@ -206,8 +211,90 @@
 
     </div>
 
-    <div class="rh-card mt-4">
-        <div class="rh-section-title">
+    <div class="ui-card mt-4">
+
+        <div class="ui-section-title">
+            <div>
+                <h3>
+                    <i class="bi bi-diagram-3"></i>
+                    Organigrama
+                </h3>
+
+                <p>
+                    Organigrama oficial vigente para
+                    {{ empresa.nombre_comercial }}.
+                </p>
+            </div>
+        </div>
+
+        {% if empresa.organigrama_pdf %}
+
+            <div class="ui-form-actions">
+
+                <a
+                    href="{% url 'direccion:empresa_organigrama_archivo' empresa.id %}"
+                    class="ui-btn-light"
+                    target="_blank"
+                >
+                    <i class="bi bi-file-earmark-pdf"></i>
+                    Ver organigrama
+                </a>
+
+                {% if puede_editar_direccion %}
+                <a
+                    href="{% url 'direccion:empresa_organigrama_update' empresa.id %}?embed=1"
+                    class="ui-btn-primary"
+                    data-open-tab="true"
+                    data-tab-id="direccion-organigrama-{{ empresa.id }}"
+                    data-tab-title="Organigrama - {{ empresa.nombre_comercial }}"
+                    data-tab-icon="bi-diagram-3"
+                    data-tab-url="{% url 'direccion:empresa_organigrama_update' empresa.id %}?embed=1"
+                >
+                    <i class="bi bi-arrow-repeat"></i>
+                    Reemplazar organigrama
+                </a>
+                {% endif %}
+
+            </div>
+
+            {% if empresa.organigrama_actualizado_en %}
+            <small class="text-muted d-block mt-3">
+                Última actualización:
+                {{ empresa.organigrama_actualizado_en|date:"d/m/Y H:i" }}
+
+                {% if empresa.organigrama_actualizado_por %}
+                    · {{ empresa.organigrama_actualizado_por.get_full_name|default:empresa.organigrama_actualizado_por.username }}
+                {% endif %}
+            </small>
+            {% endif %}
+
+        {% else %}
+
+            <p class="text-muted">
+                Esta empresa todavía no tiene un organigrama registrado.
+            </p>
+
+            {% if puede_editar_direccion %}
+            <a
+                href="{% url 'direccion:empresa_organigrama_update' empresa.id %}?embed=1"
+                class="ui-btn-primary"
+                data-open-tab="true"
+                data-tab-id="direccion-organigrama-{{ empresa.id }}"
+                data-tab-title="Organigrama - {{ empresa.nombre_comercial }}"
+                data-tab-icon="bi-diagram-3"
+                data-tab-url="{% url 'direccion:empresa_organigrama_update' empresa.id %}?embed=1"
+            >
+                <i class="bi bi-upload"></i>
+                Subir organigrama
+            </a>
+            {% endif %}
+
+        {% endif %}
+
+    </div>
+
+    <div class="ui-card mt-4">
+        <div class="ui-section-title">
             <div>
                 <h3>
                     <i class="bi bi-people"></i>
@@ -217,8 +304,8 @@
             </div>
         </div>
 
-        <div class="rh-toolbar">
-            <div class="rh-search">
+        <div class="ui-toolbar">
+            <div class="ui-search">
                 <i class="bi bi-search"></i>
                 <input
                     type="text"
@@ -229,8 +316,8 @@
             </div>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table" id="empresaTrabajadoresTable">
+        <div class="ui-table-wrap">
+            <table class="ui-table" id="empresaTrabajadoresTable">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
@@ -254,7 +341,7 @@
                             {% if trabajador.area %}
                                 {{ trabajador.area.nombre }}
                             {% else %}
-                                <span class="rh-badge muted">Sin área</span>
+                                <span class="ui-badge muted">Sin área</span>
                             {% endif %}
                         </td>
 
@@ -262,7 +349,7 @@
                             {% if trabajador.puesto %}
                                 {{ trabajador.puesto.nombre }}
                             {% else %}
-                                <span class="rh-badge muted">Sin puesto</span>
+                                <span class="ui-badge muted">Sin puesto</span>
                             {% endif %}
                         </td>
 
@@ -270,22 +357,22 @@
                             {% if trabajador.horario_laboral %}
                                 {{ trabajador.horario_laboral.nombre }}
                             {% else %}
-                                <span class="rh-badge warning">Sin horario</span>
+                                <span class="ui-badge warning">Sin horario</span>
                             {% endif %}
                         </td>
 
                         <td>
                             {% if trabajador.estado_laboral == 'ACTIVO' %}
-                                <span class="rh-badge success">{{ trabajador.get_estado_laboral_display }}</span>
+                                <span class="ui-badge success">{{ trabajador.get_estado_laboral_display }}</span>
                             {% elif trabajador.estado_laboral == 'BAJA' %}
-                                <span class="rh-badge danger">{{ trabajador.get_estado_laboral_display }}</span>
+                                <span class="ui-badge danger">{{ trabajador.get_estado_laboral_display }}</span>
                             {% else %}
-                                <span class="rh-badge muted">{{ trabajador.get_estado_laboral_display }}</span>
+                                <span class="ui-badge muted">{{ trabajador.get_estado_laboral_display }}</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:trabajador_detail' trabajador.id %}?embed=1"
                                    title="Ver trabajador"
                                    data-open-tab="true"
@@ -301,7 +388,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="6">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-person-x"></i>
                                 <h4>Sin trabajadores asignados</h4>
                                 <p>Esta empresa todavía no tiene trabajadores vinculados.</p>

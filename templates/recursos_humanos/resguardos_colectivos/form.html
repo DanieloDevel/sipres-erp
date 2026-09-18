@@ -1,0 +1,95 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}"><link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}"><link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/components/resguardos.css' %}">{% endblock %}
+{% block content %}
+<section class="ui-page">
+  <div class="ui-header"><div><h2><i class="bi bi-people"></i> {{ titulo }}</h2><p>Primero captura el grupo, sus integrantes y los artículos incluidos.</p></div><a href="{% url 'recursos_humanos:resguardos_colectivos' %}?embed=1" class="ui-btn-light"><i class="bi bi-arrow-left"></i> Volver</a></div>
+  <form method="post" enctype="multipart/form-data" class="ui-card ui-form-card" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="ui-form-section">
+      <div class="ui-section-title"><i class="bi bi-diagram-3"></i><div><h3>Datos del colectivo</h3><p>Para “Área” selecciona un área; para los otros tipos escribe el nombre del grupo.</p></div></div>
+      <div class="row g-3">{% for field in form.visible_fields %}<div class="{% if field.name == 'observaciones' %}col-12{% else %}col-md-6{% endif %}"><label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="text-muted d-block">{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>{% endfor %}</div>
+    </div>
+
+    <div class="ui-form-section">
+      <div class="ui-section-title"><i class="bi bi-person-lines-fill"></i><div><h3>Participantes</h3><p>En resguardos por área se cargan automáticamente todos los trabajadores activos.</p></div></div>
+      {{ participantes_formset.management_form }}{% if participantes_formset.non_form_errors %}<div class="alert alert-danger">{{ participantes_formset.non_form_errors }}</div>{% endif %}
+      <div id="participantes-list" class="ui-resguardo-detalles">{% for item_form in participantes_formset %}{% include 'recursos_humanos/resguardos_colectivos/partials/participante_form.html' with item_form=item_form %}{% endfor %}</div>
+      <button id="agregar-participante" type="button" class="ui-btn-light mt-3" data-add-form="participantes"><i class="bi bi-person-plus"></i> Agregar participante</button>
+      <template id="participantes-empty">{% include 'recursos_humanos/resguardos_colectivos/partials/participante_form.html' with item_form=participantes_formset.empty_form %}</template>
+    </div>
+
+    <div class="ui-form-section">
+      <div class="ui-section-title"><i class="bi bi-box-seam"></i><div><h3>Datos generales del lote</h3><p>Define el tipo de artículo, su control y la cantidad total. En asignación individual, las características de cada pieza se capturan dentro de cada participante.</p></div></div>
+      {{ detalles_formset.management_form }}{% if detalles_formset.non_form_errors %}<div class="alert alert-danger">{{ detalles_formset.non_form_errors }}</div>{% endif %}
+      <div id="detalles-list" class="ui-resguardo-detalles">{% for item_form in detalles_formset %}<div class="ui-detail-card ui-resguardo-item">{% for hidden in item_form.hidden_fields %}{{ hidden }}{% endfor %}<div class="row g-3">{% for field in item_form.visible_fields %}<div class="{% if field.name == 'descripcion' or field.name == 'evidencia_entrega' %}col-12{% else %}col-md-4{% endif %}"{% if field.name == 'evidencia_entrega' %} data-solo-compartido{% elif field.name == 'talla' or field.name == 'color' or field.name == 'marca' or field.name == 'modelo' or field.name == 'numero_serie' or field.name == 'descripcion' %} data-caracteristica-general{% endif %}><label class="form-label fw-semibold" for="{{ field.id_for_label }}">{% if field.name == 'evidencia_entrega' %}Fotografía del artículo compartido{% else %}{{ field.label }}{% endif %}</label>{{ field }}{% if field.name == 'evidencia_entrega' %}<small class="text-muted d-block">Sólo aplica cuando todo el grupo comparte el mismo artículo.</small>{% endif %}{% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>{% endfor %}</div></div>{% endfor %}</div>
+      <template id="detalles-empty"><div class="ui-detail-card ui-resguardo-item">{% for hidden in detalles_formset.empty_form.hidden_fields %}{{ hidden }}{% endfor %}<div class="row g-3">{% for field in detalles_formset.empty_form.visible_fields %}<div class="{% if field.name == 'descripcion' %}col-12{% else %}col-md-4{% endif %}"><label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>{% endfor %}</div></div></template>
+    </div>
+    <div class="ui-form-actions"><a href="{% url 'recursos_humanos:resguardos_colectivos' %}?embed=1" class="ui-btn-light">Cancelar</a><button type="submit" class="ui-btn-primary"><i class="bi bi-check-circle"></i> Guardar borrador</button></div>
+  </form>
+</section>
+<script>
+document.querySelectorAll('[data-add-form]').forEach((button)=>button.addEventListener('click',()=>{const prefix=button.dataset.addForm;const total=document.getElementById(`id_${prefix}-TOTAL_FORMS`);const index=Number(total.value);const html=document.getElementById(`${prefix}-empty`).innerHTML.replaceAll('__prefix__',index);document.getElementById(`${prefix}-list`).insertAdjacentHTML('beforeend',html);total.value=index+1;}));
+const area=document.getElementById('id_area');
+const tipoGrupo=document.getElementById('id_tipo_grupo');
+const nombreGrupo=document.getElementById('id_nombre_grupo');
+const modalidad=document.getElementById('id_modalidad_uso');
+const agregarParticipante=document.getElementById('agregar-participante');
+function aplicarTipoGrupo(){
+  const tipo=tipoGrupo?.value;
+  document.querySelectorAll('[data-campo-interno]').forEach(el=>el.hidden=tipo==='PERSONAL_EXTERNO');
+  document.querySelectorAll('[data-campo-externo]').forEach(el=>el.hidden=tipo!=='PERSONAL_EXTERNO');
+  if(area) area.closest('.col-md-6').hidden=tipo!=='AREA';
+  if(nombreGrupo) nombreGrupo.closest('.col-md-6').hidden=tipo==='AREA';
+  if(agregarParticipante) agregarParticipante.hidden=tipo==='AREA';
+}
+function aplicarModalidad(){
+  const compartido=modalidad?.value==='USO_COMPARTIDO';
+  document.querySelectorAll('[data-solo-compartido]').forEach(el=>el.hidden=!compartido);
+  document.querySelectorAll('[data-caracteristica-general]').forEach(el=>el.hidden=!compartido);
+  document.querySelectorAll('[data-asignacion-individual]').forEach(el=>el.hidden=compartido);
+  document.querySelectorAll('[data-solo-compartido] input[type="file"]').forEach(input=>{
+    if(!compartido) input.value='';
+  });
+  actualizarCantidadTotalIndividual();
+}
+function actualizarCantidadTotalIndividual(){
+  const cantidadTotal=document.querySelector('#detalles-list input[name$="-cantidad"]');
+  if(!cantidadTotal)return;
+  const individual=modalidad?.value==='ASIGNACION_INDIVIDUAL';
+  cantidadTotal.readOnly=individual;
+  if(!individual)return;
+  let suma=0;
+  document.querySelectorAll('#participantes-list .participante-card').forEach(card=>{
+    const eliminado=card.querySelector('input[name$="-DELETE"]');
+    const cantidad=card.querySelector('input[name$="-articulo_cantidad"]');
+    if(!eliminado?.checked&&cantidad?.value)suma+=Number(cantidad.value)||0;
+  });
+  cantidadTotal.value=suma?suma.toFixed(2):'';
+}
+async function cargarArea(){
+  if(tipoGrupo?.value!=='AREA'||!area.value)return;
+  const response=await fetch("{% url 'recursos_humanos:resguardo_colectivo_trabajadores_area' 0 %}".replace('/0/','/'+area.value+'/'));
+  const data=await response.json();
+  const list=document.getElementById('participantes-list');
+  const total=document.getElementById('id_participantes-TOTAL_FORMS');
+  list.innerHTML=''; total.value=data.trabajadores.length;
+  data.trabajadores.forEach((trabajador,index)=>{
+    list.insertAdjacentHTML('beforeend',document.getElementById('participantes-empty').innerHTML.replaceAll('__prefix__',index));
+    document.getElementById(`id_participantes-${index}-trabajador`).value=trabajador.id;
+  });
+  aplicarTipoGrupo();
+  aplicarModalidad();
+}
+area?.addEventListener('change',cargarArea);
+tipoGrupo?.addEventListener('change',()=>{aplicarTipoGrupo();if(tipoGrupo.value==='AREA')cargarArea();});
+modalidad?.addEventListener('change',aplicarModalidad);
+document.addEventListener('click',(event)=>{if(event.target.closest('[data-add-form="participantes"]'))setTimeout(()=>{aplicarTipoGrupo();aplicarModalidad();},0);});
+document.addEventListener('input',(event)=>{if(event.target.matches('input[name$="-articulo_cantidad"]'))actualizarCantidadTotalIndividual();});
+document.addEventListener('change',(event)=>{if(event.target.matches('input[name$="-DELETE"]'))actualizarCantidadTotalIndividual();});
+aplicarTipoGrupo();
+aplicarModalidad();
+</script>
+{% endblock %}

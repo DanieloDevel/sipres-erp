@@ -1,3 +1,258 @@
-from django.test import TestCase
+from unittest.mock import patch
+import json
+from decimal import Decimal
+
+from django.test import TestCase, override_settings
+from django.contrib.auth import get_user_model
+
+from apps.ventas.models import (
+    Cliente,
+    ContactoCliente,
+    Cotizacion,
+    CotizacionDetalle,
+    ExpedienteServicio,
+    DireccionCliente,
+    RequisicionMaterialVenta,
+    RequisicionMaterialVentaDetalle,
+    SiteSurveyEntrada,
+    SiteSurveyInstaladorAsignado,
+)
+from apps.recursos_humanos.models import Area, Puesto, Trabajador
+from apps.ventas.views import generar_requisicion_material_desde_cotizacion
+from apps.ventas.forms import ClienteForm, ExpedienteServicioForm
+from apps.ventas.services.responsables import (
+    obtener_cotizadores_ventas,
+    obtener_responsable_ventas_fijo,
+)
+from apps.sistema.models import PerfilUsuarioSistema, RolSistema
+
+
+class GeneracionRequisicionTests(TestCase):
+    def setUp(self):
+        cliente = Cliente.objects.create(nombre_comercial="Cliente requisición")
+        expediente = ExpedienteServicio.objects.create(
+            cliente=cliente,
+            descripcion_solicitud="Prueba de requisición atómica",
+        )
+        self.cotizacion = Cotizacion.objects.create(
+            expediente=expediente,
+            cliente=cliente,
+            asunto="Cotización requisición",
+        )
+        for partida in (1, 2):
+            CotizacionDetalle.objects.create(
+                cotizacion=self.cotizacion,
+                partida=partida,
+                tipo=CotizacionDetalle.TipoConcepto.MATERIAL,
+                descripcion=f"Material {partida}",
+            )
+
+    def test_reintento_no_duplica_requisicion_ni_partidas(self):
+        requisicion, creada = generar_requisicion_material_desde_cotizacion(
+            self.cotizacion,
+        )
+        misma_requisicion, creada_de_nuevo = (
+            generar_requisicion_material_desde_cotizacion(self.cotizacion)
+        )
+
+        self.assertTrue(creada)
+        self.assertFalse(creada_de_nuevo)
+        self.assertEqual(requisicion.pk, misma_requisicion.pk)
+        self.assertEqual(RequisicionMaterialVenta.objects.count(), 1)
+        self.assertEqual(requisicion.detalles.count(), 2)
+
+    def test_error_intermedio_revierte_requisicion_y_partidas(self):
+        crear_original = RequisicionMaterialVentaDetalle.objects.create
+        llamadas = 0
+
+        def crear_con_error(**kwargs):
+            nonlocal llamadas
+            llamadas += 1
+            if llamadas == 2:
+                raise RuntimeError("Error simulado en segunda partida")
+            return crear_original(**kwargs)
+
+        with patch.object(
+            RequisicionMaterialVentaDetalle.objects,
+            "create",
+            side_effect=crear_con_error,
+        ):
+            with self.assertRaises(RuntimeError):
+                generar_requisicion_material_desde_cotizacion(self.cotizacion)
+
+        self.assertFalse(
+            RequisicionMaterialVenta.objects.filter(
+                cotizacion=self.cotizacion,
+            ).exists()
+        )
+        self.assertEqual(RequisicionMaterialVentaDetalle.objects.count(), 0)
+
+
+@override_settings(SITE_SURVEY_API_KEY="clave-prueba")
+class SiteSurveyInstaladoresApiTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        area = Area.objects.create(nombre="Técnicos")
+        puesto = Puesto.objects.create(nombre="Operativo de área")
+        cls.tecnico = Trabajador.objects.create(
+            nombre="Osvaldo",
+            apellido_paterno="Montano",
+            apellido_materno="Escudero",
+            sexo=Trabajador.Sexo.FEMENINO,
+            curp="TEST000101HVZRRS02",
+            rfc="TEST000101AA2",
+            area=area,
+            puesto=puesto,
+            salario_real_diario=Decimal("300.00"),
+            estado_laboral=Trabajador.EstadoLaboral.ACTIVO,
+        )
+
+    def _payload(self, folio):
+        return {
+            "sistema_origen": "pruebas",
+            "folio_externo": folio,
+            "titulo_proyecto": "Proyecto API",
+            "cliente": {"nombre": "Cliente API", "direccion": "Dirección"},
+            "levantamiento": {"descripcion": "Descripción", "materiales_sugeridos": "Cable"},
+        }
+
+    def test_api_guarda_lista_y_vincula_por_id(self):
+        payload = self._payload("SS-INST-001")
+        payload["personal"] = {
+            "instaladores": [{"trabajador_id": self.tecnico.pk, "nombre": self.tecnico.nombre_completo}]
+        }
+        respuesta = self.client.post(
+            "/api/site-surveys/recibir/",
+            data=json.dumps(payload),
+            content_type="application/json",
+            HTTP_X_SIPRES_API_KEY="clave-prueba",
+        )
+        self.assertEqual(respuesta.status_code, 201)
+        asignacion = SiteSurveyInstaladorAsignado.objects.get()
+        self.assertEqual(asignacion.trabajador, self.tecnico)
+
+    def test_api_legacy_vincula_nombre_exacto(self):
+        payload = self._payload("SS-INST-002")
+        payload["personal"] = {"tecnico_nombre": self.tecnico.nombre_completo}
+        respuesta = self.client.post(
+            "/api/site-surveys/recibir/",
+            data=json.dumps(payload),
+            content_type="application/json",
+            HTTP_X_SIPRES_API_KEY="clave-prueba",
+        )
+        self.assertEqual(respuesta.status_code, 201)
+        site_survey = SiteSurveyEntrada.objects.get(folio_externo="SS-INST-002")
+        self.assertEqual(site_survey.instaladores_asignados.get().trabajador, self.tecnico)
+
+    def test_api_vincula_expediente_solicitante(self):
+        cliente = Cliente.objects.create(nombre_comercial="Cliente desde asistente")
+        expediente = ExpedienteServicio.objects.create(
+            cliente=cliente,
+            descripcion_solicitud="Servicio que requiere levantamiento",
+            requiere_site_survey=True,
+            estado=ExpedienteServicio.EstadoExpediente.REQUIERE_SITE_SURVEY,
+        )
+        payload = self._payload("SS-VINCULADO-001")
+        payload["expediente_sipres_folio"] = expediente.folio
+        payload["ubicacion_gps"] = {"lat": "19.54321000", "lng": "-96.91234500"}
+
+        respuesta = self.client.post(
+            "/api/site-surveys/recibir/",
+            data=json.dumps(payload),
+            content_type="application/json",
+            HTTP_X_SIPRES_API_KEY="clave-prueba",
+        )
+
+        self.assertEqual(respuesta.status_code, 201)
+        site_survey = SiteSurveyEntrada.objects.get(folio_externo="SS-VINCULADO-001")
+        expediente.refresh_from_db()
+        self.assertEqual(site_survey.expediente, expediente)
+        self.assertEqual(site_survey.cliente_vinculado, cliente)
+        self.assertEqual(site_survey.lat, Decimal("19.54321000"))
+        self.assertEqual(
+            expediente.estado,
+            ExpedienteServicio.EstadoExpediente.SITE_SURVEY_EN_PROCESO,
+        )
+
+
+class ExpedienteAsistenteTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.rol_jefa = RolSistema.objects.create(
+            nombre="Ventas - Jefa",
+            area=RolSistema.AreaSistema.VENTAS,
+            jerarquia=RolSistema.Jerarquia.JEFE_AREA,
+        )
+        cls.rol_operativo = RolSistema.objects.create(
+            nombre="Ventas - Operativo",
+            area=RolSistema.AreaSistema.VENTAS,
+            jerarquia=RolSistema.Jerarquia.OPERATIVO_AREA,
+        )
+        cls.jefa = User.objects.create_user(username="jefa.ventas")
+        cls.cotizador = User.objects.create_user(username="cotizador.ventas")
+        PerfilUsuarioSistema.objects.create(usuario=cls.jefa, rol=cls.rol_jefa)
+        PerfilUsuarioSistema.objects.create(usuario=cls.cotizador, rol=cls.rol_operativo)
+
+    def test_responsable_es_la_unica_jefatura(self):
+        self.assertEqual(obtener_responsable_ventas_fijo(), self.jefa)
+
+    def test_cotizadores_excluyen_jefatura(self):
+        self.assertEqual(list(obtener_cotizadores_ventas()), [self.cotizador])
+
+    def test_formulario_incluye_pregunta_de_site_survey(self):
+        self.assertIn("requiere_site_survey", ExpedienteServicioForm().fields)
+
+    def test_alta_guiada_exige_contacto_y_direccion(self):
+        form = ClienteForm(
+            data={
+                "nombre_comercial": "Cliente incompleto",
+                "tipo_cliente": Cliente.TipoCliente.NUEVO,
+                "activo": True,
+            },
+            requerir_datos_expediente=True,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("contacto_nombre", form.errors)
+        self.assertIn("direccion_servicio", form.errors)
+
+    def test_expediente_rechaza_cliente_sin_relaciones(self):
+        cliente = Cliente.objects.create(nombre_comercial="Cliente incompleto")
+        form = ExpedienteServicioForm(data={
+            "cliente": cliente.pk,
+            "origen_solicitud": ExpedienteServicio.OrigenSolicitud.LLAMADA,
+            "descripcion_solicitud": "Solicitud",
+            "requiere_site_survey": True,
+            "activo": True,
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn("contacto activo", str(form.errors))
+        self.assertIn("dirección activa de servicio", str(form.errors))
+
+    def test_expediente_acepta_cliente_completo(self):
+        cliente = Cliente.objects.create(nombre_comercial="Cliente completo")
+        contacto = ContactoCliente.objects.create(
+            cliente=cliente,
+            nombre="Contacto",
+            principal=True,
+        )
+        direccion = DireccionCliente.objects.create(
+            cliente=cliente,
+            tipo=DireccionCliente.TipoDireccion.SERVICIO,
+            nombre_referencia="Sitio",
+            direccion="Dirección de prueba",
+            principal=True,
+        )
+        form = ExpedienteServicioForm(data={
+            "cliente": cliente.pk,
+            "contacto": contacto.pk,
+            "direccion_servicio": direccion.pk,
+            "origen_solicitud": ExpedienteServicio.OrigenSolicitud.LLAMADA,
+            "descripcion_solicitud": "Solicitud",
+            "requiere_site_survey": True,
+            "cotizador_responsable": self.cotizador.pk,
+            "activo": True,
+        })
+        self.assertTrue(form.is_valid(), form.errors)
 
 # Create your tests here.

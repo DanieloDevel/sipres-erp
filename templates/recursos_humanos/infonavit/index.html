@@ -1,0 +1,17 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Infonavit | Recursos Humanos{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}"><link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">{% endblock %}
+{% block content %}
+<section class="ui-page">
+  <div class="ui-header"><div><h2><i class="bi bi-house-heart"></i> Infonavit</h2><p>Control informativo de créditos, verificaciones y avisos recibidos.</p></div></div>
+  <div class="alert alert-info">SiPREs conserva el seguimiento para RRHH; no sustituye el portal Infonavit, SUA ni el sistema de nómina.</div>
+  <div class="ui-card">
+    <form method="get" class="ui-toolbar"><div class="ui-search"><i class="bi bi-search"></i><input name="q" value="{{ busqueda }}" placeholder="Trabajador o número de crédito"></div><select name="estado" class="form-select" style="max-width:260px"><option value="">Todos los estados</option>{% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if estado_seleccionado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select><button class="ui-btn-primary" type="submit"><i class="bi bi-funnel"></i> Filtrar</button></form>
+    <div class="ui-table-wrap"><table class="ui-table"><thead><tr><th>Trabajador</th><th>Crédito</th><th>Estado</th><th>Verificación</th><th>Avisos</th><th></th></tr></thead><tbody>
+    {% for credito in creditos %}<tr><td><strong>{{ credito.trabajador.nombre_completo }}</strong><small>{{ credito.trabajador.area.nombre }} · {{ credito.trabajador.empresa|default:'Sin empresa' }}</small></td><td>{{ credito.numero_credito|default:'Pendiente de capturar' }}</td><td><span class="ui-badge muted">{{ credito.get_estado_display }}</span></td><td>{% if credito.verificado_portal %}<span class="ui-badge success">Verificado</span>{% else %}<span class="ui-badge warning">Pendiente</span>{% endif %}</td><td>{{ credito.total_avisos }}</td><td class="ui-actions"><a href="{% url 'recursos_humanos:infonavit_detail' credito.id %}?embed=1" title="Ver expediente"><i class="bi bi-eye"></i></a></td></tr>
+    {% empty %}<tr><td colspan="6"><div class="ui-empty"><i class="bi bi-house"></i><p>No hay créditos Infonavit declarados.</p><small>Se crearán desde la casilla del alta o edición del trabajador.</small></div></td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+</section>
+{% endblock %}

@@ -1,15 +1,17 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
 
-{% block content %}
+{% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_form.css' %}?v=1">
+{% endblock %}
 
-<div class="rh-page almacen-page almacen-producto-form-page">
+{% block content %}
+<div class="almacen-page almacen-producto-form-page">
 
-    <div class="rh-header almacen-producto-form-header">
+    <div class="almacen-producto-form-header">
         <div>
-            <span class="rh-section-label">Almacén</span>
+            <span class="almacen-modulo-label">Almacén</span>
 
             <h1>{{ titulo }}</h1>
 
@@ -115,6 +117,15 @@
                             <label class="form-label">Ubicación predeterminada</label>
                             {{ form.ubicacion_predeterminada }}
                             {{ form.ubicacion_predeterminada.errors }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Tipo de control</label>
+                            {{ form.tipo_control }}
+                            {{ form.tipo_control.errors }}
+                            <div class="form-text">
+                                Consumible se ocupa en el servicio; retornable debe regresar a Almacén.
+                            </div>
                         </div>
                     </div>
                 </div>

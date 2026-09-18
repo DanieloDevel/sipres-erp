@@ -3,13 +3,16 @@
 
 {% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-file-earmark-check"></i>
@@ -18,28 +21,28 @@
             <p>Sube el memorándum firmado o escaneado.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:memorandum_detail' memorandum.id %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:memorandum_detail' memorandum.id %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-megaphone"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ memorandum.asunto }}</h3>
             <p>{{ memorandum.empresa_nombre|default:"Sin empresa" }} · {{ memorandum.fecha_emision|date:"d/m/Y" }}</p>
 
-            <div class="rh-profile-badges">
-                <span class="rh-badge">{{ memorandum.get_estado_display }}</span>
+            <div class="ui-profile-badges">
+                <span class="ui-badge">{{ memorandum.get_estado_display }}</span>
             </div>
         </div>
     </div>
 
-    <form method="post" enctype="multipart/form-data" class="rh-card rh-form-card mt-4" novalidate>
+    <form method="post" enctype="multipart/form-data" class="ui-card ui-form-card mt-4" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -50,8 +53,8 @@
         </div>
         {% endif %}
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-upload"></i>
                 <div>
                     <h3>Documento firmado</h3>
@@ -80,12 +83,12 @@
             </div>
         </div>
 
-        <div class="rh-form-actions">
-            <a href="{% url 'recursos_humanos:memorandum_detail' memorandum.id %}?embed=1" class="rh-btn-light">
+        <div class="ui-form-actions">
+            <a href="{% url 'recursos_humanos:memorandum_detail' memorandum.id %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-save"></i>
                 Guardar firmado
             </button>

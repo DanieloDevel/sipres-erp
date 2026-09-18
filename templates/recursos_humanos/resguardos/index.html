@@ -3,13 +3,16 @@
 
 {% block title %}Resguardos | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-clipboard-check"></i>
@@ -18,24 +21,30 @@
             <p>Control documental de artículos, uniformes, EPP, herramientas y equipo asignado a trabajadores.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:resguardo_create' %}?embed=1" class="rh-btn-primary">
-            <i class="bi bi-plus-circle"></i>
-            Nuevo resguardo
-        </a>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'recursos_humanos:resguardos_colectivos' %}?embed=1" class="ui-btn-light">
+                <i class="bi bi-people"></i>
+                Resguardos colectivos
+            </a>
+            <a href="{% url 'recursos_humanos:resguardo_create' %}?embed=1" class="ui-btn-primary">
+                <i class="bi bi-plus-circle"></i>
+                Nuevo resguardo
+            </a>
+        </div>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
-        <div class="rh-toolbar">
-            <div class="rh-search">
+        <div class="ui-toolbar">
+            <div class="ui-search">
                 <i class="bi bi-search"></i>
                 <input type="text" id="resguardoSearch"
                     placeholder="Buscar por trabajador, artículo, marca, modelo, serie o estado" autocomplete="off">
             </div>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
@@ -78,26 +87,26 @@
 
                         <td>
                             {% if resguardo.estado == 'ACTIVO' %}
-                            <span class="rh-badge success">{{ resguardo.get_estado_display }}</span>
+                            <span class="ui-badge success">{{ resguardo.get_estado_display }}</span>
                             {% elif resguardo.estado == 'DANADO' or resguardo.estado == 'EXTRAVIADO' %}
-                            <span class="rh-badge danger">{{ resguardo.get_estado_display }}</span>
+                            <span class="ui-badge danger">{{ resguardo.get_estado_display }}</span>
                             {% else %}
-                            <span class="rh-badge muted">{{ resguardo.get_estado_display }}</span>
+                            <span class="ui-badge muted">{{ resguardo.get_estado_display }}</span>
                             {% endif %}
                         </td>
 
                         <td>
                             {% if resguardo.documento_firmado %}
-                            <span class="rh-badge success">Firmado</span>
+                            <span class="ui-badge success">Firmado</span>
                             {% elif resguardo.documento_generado %}
-                            <span class="rh-badge muted">Generado</span>
+                            <span class="ui-badge muted">Generado</span>
                             {% else %}
-                            <span class="rh-badge muted">Pendiente</span>
+                            <span class="ui-badge muted">Pendiente</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:resguardo_detail' resguardo.id %}?embed=1"
                                     title="Ver resguardo">
                                     <i class="bi bi-eye"></i>
@@ -127,7 +136,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="6">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-clipboard-x"></i>
                                 <h4>Sin resguardos registrados</h4>
                                 <p>Registra artículos, equipo o EPP asignado a trabajadores.</p>

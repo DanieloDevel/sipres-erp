@@ -6,6 +6,7 @@ from django.utils import timezone
 from docxtpl import DocxTemplate
 
 from apps.recursos_humanos.models import PlantillaDocumento, ConstanciaLaboral
+from .plantillas_service import empresa_del_trabajador, obtener_plantilla_para_empresa
 
 
 def obtener_mes_en_espanol(numero_mes):
@@ -35,25 +36,11 @@ def formatear_fecha_larga(fecha):
 
 
 def obtener_plantilla_constancia(constancia):
-    if constancia.plantilla:
-        return constancia.plantilla
-
-    plantilla = PlantillaDocumento.objects.filter(
+    return obtener_plantilla_para_empresa(
         tipo_documento=PlantillaDocumento.TipoDocumento.CONSTANCIA_LABORAL,
-        activa=True,
-        es_predeterminada=True
-    ).first()
-
-    if not plantilla:
-        plantilla = PlantillaDocumento.objects.filter(
-            tipo_documento=PlantillaDocumento.TipoDocumento.CONSTANCIA_LABORAL,
-            activa=True
-        ).first()
-
-    if not plantilla:
-        raise ValueError('No existe una plantilla activa de tipo Constancia laboral.')
-
-    return plantilla
+        empresa=empresa_del_trabajador(constancia.trabajador),
+        plantilla=constancia.plantilla if constancia.plantilla_id else None,
+    )
 
 
 def obtener_verbo_laboral(trabajador):
@@ -88,29 +75,32 @@ def obtener_texto_periodo_laboral(trabajador, fecha_emision):
 
 def construir_contexto_constancia(constancia):
     trabajador = constancia.trabajador
+    empresa = empresa_del_trabajador(trabajador)
 
     return {
-        'empresa_firma': 'Xalapa, Enríquez, Ver',
-        'empresa_razon_social': 'GRUPO DESARROLLADOR DE SISTEMAS EN REDES DE VOZ Y DATOS S.A. DE C.V.',
-        'empresa_rfc': 'GDD110214R41',
+        'empresa_firma': (empresa.lugar_firma or '').upper(),
+        'empresa_razon_social': (empresa.razon_social or empresa.nombre_comercial).upper(),
+        'empresa_rfc': (empresa.rfc or '').upper(),
+        'empresa_domicilio': (empresa.domicilio_fiscal or '').upper(),
+        'representante_nombre': (empresa.representante_legal or '').upper(),
 
-        'fecha_emision_larga': formatear_fecha_larga(constancia.fecha_emision),
+        'fecha_emision_larga': formatear_fecha_larga(constancia.fecha_emision).upper(),
 
-        'destinatario': constancia.destinatario or 'A QUIEN CORRESPONDA',
+        'destinatario': (constancia.destinatario or 'A QUIEN CORRESPONDA').upper(),
 
-        'trabajador_nombre_completo': trabajador.nombre_completo,
-        'verbo_laboral': obtener_verbo_laboral(trabajador),
-        'trabajador_area': trabajador.area.nombre if trabajador.area else '',
-        'trabajador_puesto': trabajador.puesto.nombre if trabajador.puesto else '',
-        'trabajador_fecha_ingreso_larga': formatear_fecha_larga(trabajador.fecha_ingreso),
-        'texto_periodo_laboral': obtener_texto_periodo_laboral(trabajador, constancia.fecha_emision),
-        'trabajador_jornada': trabajador.jornada_horas or '',
-        'trabajador_curp': trabajador.curp or '',
-        'trabajador_rfc': trabajador.rfc or '',
-        'trabajador_nss': trabajador.nss or '',
+        'trabajador_nombre_completo': trabajador.nombre_completo.upper(),
+        'verbo_laboral': obtener_verbo_laboral(trabajador).upper(),
+        'trabajador_area': trabajador.area.nombre.upper() if trabajador.area else '',
+        'trabajador_puesto': trabajador.puesto.nombre.upper() if trabajador.puesto else '',
+        'trabajador_fecha_ingreso_larga': formatear_fecha_larga(trabajador.fecha_ingreso).upper(),
+        'texto_periodo_laboral': obtener_texto_periodo_laboral(trabajador, constancia.fecha_emision).upper(),
+        'trabajador_jornada': (trabajador.jornada_horas or '').upper(),
+        'trabajador_curp': (trabajador.curp or '').upper(),
+        'trabajador_rfc': (trabajador.rfc or '').upper(),
+        'trabajador_nss': (trabajador.nss or '').upper(),
 
-        'motivo': constancia.motivo or '',
-        'observaciones': constancia.observaciones or '',
+        'motivo': (constancia.motivo or '').upper(),
+        'observaciones': (constancia.observaciones or '').upper(),
     }
 
 

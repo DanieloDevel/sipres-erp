@@ -3,14 +3,17 @@
 
 {% block title %}Dashboard RH | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/dashboard.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/dashboard.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-speedometer2"></i>
@@ -20,10 +23,10 @@
         </div>
     </div>
 
-   <div class="rh-kpi-grid rh-kpi-grid-compact">
+   <div class="ui-kpi-grid ui-kpi-grid-compact">
 
         <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1"
-        class="rh-kpi-card"
+        class="ui-kpi-card"
         data-open-tab="true"
         data-tab-id="rh-trabajadores"
         data-tab-title="RH - Trabajadores"
@@ -38,7 +41,7 @@
         </a>
 
         <a href="{% url 'recursos_humanos:expedientes' %}?embed=1"
-        class="rh-kpi-card"
+        class="ui-kpi-card"
         data-open-tab="true"
         data-tab-id="rh-expedientes-incompletos"
         data-tab-title="RH - Expedientes"
@@ -53,7 +56,7 @@
         </a>
 
         <a href="{% url 'recursos_humanos:vacaciones' %}?estado=SOLICITADA&embed=1"
-        class="rh-kpi-card"
+        class="ui-kpi-card"
         data-open-tab="true"
         data-tab-id="rh-vacaciones-pendientes"
         data-tab-title="RH - Vacaciones pendientes"
@@ -68,7 +71,7 @@
         </a>
 
         <a href="{% url 'recursos_humanos:incapacidades' %}?embed=1"
-        class="rh-kpi-card"
+        class="ui-kpi-card"
         data-open-tab="true"
         data-tab-id="rh-incapacidades"
         data-tab-title="RH - Incapacidades"
@@ -83,7 +86,7 @@
         </a>
 
         <a href="{% url 'recursos_humanos:bajas' %}?estado=REGISTRADA&embed=1"
-        class="rh-kpi-card"
+        class="ui-kpi-card"
         data-open-tab="true"
         data-tab-id="rh-bajas-pendientes"
         data-tab-title="RH - Bajas pendientes"
@@ -98,7 +101,7 @@
         </a>
 
         <a href="{% url 'recursos_humanos:resguardos' %}?embed=1"
-        class="rh-kpi-card"
+        class="ui-kpi-card"
         data-open-tab="true"
         data-tab-id="rh-resguardos"
         data-tab-title="RH - Resguardos"
@@ -113,7 +116,7 @@
         </a>
 
         <a href="{% url 'recursos_humanos:contratos' %}?embed=1"
-        class="rh-kpi-card"
+        class="ui-kpi-card"
         data-open-tab="true"
         data-tab-id="rh-contratos"
         data-tab-title="RH - Contratos"
@@ -128,7 +131,7 @@
         </a>
 
         <a href="{% url 'recursos_humanos:constancias' %}?embed=1"
-        class="rh-kpi-card"
+        class="ui-kpi-card"
         data-open-tab="true"
         data-tab-id="rh-constancias"
         data-tab-title="RH - Constancias"
@@ -143,7 +146,7 @@
         </a>
 
         <a href="{% url 'recursos_humanos:vacaciones' %}?embed=1"
-        class="rh-kpi-card"
+        class="ui-kpi-card"
         data-open-tab="true"
         data-tab-id="rh-vacaciones-sin-firma"
         data-tab-title="RH - Vacaciones sin firmado"
@@ -156,22 +159,227 @@
                 <small>Aprobadas sin archivo firmado</small>
             </div>
         </a>
+        <a href="{% url 'recursos_humanos:imss_infonavit' %}?embed=1"
+        class="ui-kpi-card"
+        data-open-tab="true"
+        data-tab-id="rh-infonavit"
+        data-tab-title="RH - Infonavit"
+        data-tab-icon="bi-house-heart"
+        data-tab-url="{% url 'recursos_humanos:imss_infonavit' %}?embed=1">
+
+            <i class="bi bi-house-heart"></i>
+
+            <div>
+
+                <span>Infonavit pendientes</span>
+
+                <strong>
+                    {{ total_descuentos_infonavit_pendientes }}
+                </strong>
+
+                <small>
+
+                    {% if total_descuentos_infonavit_vencidos %}
+
+                        {{ total_descuentos_infonavit_vencidos }}
+                        vencido(s)
+
+                    {% elif total_descuentos_infonavit_hoy %}
+
+                        {{ total_descuentos_infonavit_hoy }}
+                        para hoy
+
+                    {% else %}
+
+                        Próximas parcialidades
+
+                    {% endif %}
+
+                </small>
+
+            </div>
+
+        </a>
 
     </div>
 
-    <div class="rh-dashboard-grid">
+    <div class="ui-detail-card mt-3">
 
-        <div class="rh-detail-card rh-detail-card-wide rh-alert-card-compact">
-            <div class="rh-detail-title">
+        <div class="ui-detail-title">
+
+            <i class="bi bi-calendar2-check"></i>
+
+            <h3>
+                Próximos descuentos Infonavit
+            </h3>
+
+        </div>
+
+
+        {% if proximos_descuentos_infonavit %}
+
+            <div class="ui-table-wrap">
+
+                <table class="ui-table">
+
+                    <thead>
+
+                        <tr>
+                            <th>Trabajador</th>
+                            <th>Fecha</th>
+                            <th>Importe</th>
+                            <th>Situación</th>
+                            <th></th>
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody>
+
+                        {% for descuento in proximos_descuentos_infonavit %}
+
+                            <tr>
+
+                                <td>
+
+                                    <strong>
+                                        {{ descuento.aviso.credito.trabajador.nombre_completo }}
+                                    </strong>
+
+                                    <small>
+                                        {{ descuento.aviso.credito.trabajador.area.nombre }}
+                                    </small>
+
+                                </td>
+
+
+                                <td>
+
+                                    {{ descuento.fecha_programada|date:"d/m/Y" }}
+
+                                    <small>
+                                        Parcialidad
+                                        #{{ descuento.numero_parcialidad }}
+                                    </small>
+
+                                </td>
+
+
+                                <td>
+
+                                    <strong>
+                                        ${{ descuento.importe|floatformat:2 }}
+                                    </strong>
+
+                                </td>
+
+
+                                <td>
+
+                                    {% if descuento.estado_temporal == "VENCIDO" %}
+
+                                        <span class="badge bg-danger">
+                                            Vencido
+                                        </span>
+
+                                        <small>
+                                            Hace
+                                            {{ descuento.dias_vencido }}
+                                            día(s)
+                                        </small>
+
+
+                                    {% elif descuento.estado_temporal == "HOY" %}
+
+                                        <span class="badge bg-warning text-dark">
+                                            Hoy
+                                        </span>
+
+                                        <small>
+                                            Debe gestionarse hoy
+                                        </small>
+
+
+                                    {% else %}
+
+                                        <span class="badge bg-light text-dark">
+                                            Próximo
+                                        </span>
+
+                                        <small>
+                                            Faltan
+                                            {{ descuento.dias_restantes }}
+                                            día(s)
+                                        </small>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <td>
+
+                                    <a href="{% url 'recursos_humanos:infonavit_detail' descuento.aviso.credito.id %}?embed=1"
+                                    class="ui-btn-light"
+                                    data-open-tab="true"
+                                    data-tab-id="rh-infonavit-{{ descuento.aviso.credito.id }}"
+                                    data-tab-title="Infonavit - {{ descuento.aviso.credito.trabajador.nombre_completo }}"
+                                    data-tab-icon="bi-house-heart"
+                                    data-tab-url="{% url 'recursos_humanos:infonavit_detail' descuento.aviso.credito.id %}?embed=1">
+
+                                        <i class="bi bi-eye"></i>
+                                        Ver
+
+                                    </a>
+
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+
+        {% else %}
+
+            <div class="ui-empty">
+
+                <i class="bi bi-check-circle"></i>
+
+                <h4>
+                    Sin descuentos pendientes
+                </h4>
+
+                <p>
+                    No existen parcialidades Infonavit pendientes
+                    de seguimiento.
+                </p>
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+    <div class="ui-dashboard-grid">
+
+        <div class="ui-detail-card ui-detail-card-wide ui-alert-card-compact">
+            <div class="ui-detail-title">
                 <i class="bi bi-exclamation-triangle"></i>
                 <h3>Alertas RH</h3>
             </div>
 
-            <div class="rh-alert-list">
+            <div class="ui-alert-list">
                 {% if lista_expedientes_incompletos %}
                     {% for item in lista_expedientes_incompletos %}
                     <a href="{% url 'recursos_humanos:expediente_detail' item.trabajador.id %}?embed=1"
-                    class="rh-alert-item"
+                    class="ui-alert-item"
                     data-open-tab="true"
                     data-tab-id="rh-expediente-{{ item.trabajador.id }}"
                     data-tab-title="Expediente - {{ item.trabajador.nombre_completo }}"
@@ -194,7 +402,7 @@
                 {% if vacaciones_pendientes %}
                     {% for solicitud in vacaciones_pendientes %}
                     <a href="{% url 'recursos_humanos:vacaciones_detail' solicitud.id %}?embed=1"
-                    class="rh-alert-item"
+                    class="ui-alert-item"
                     data-open-tab="true"
                     data-tab-id="rh-vacacion-{{ solicitud.id }}"
                     data-tab-title="Vacaciones - {{ solicitud.trabajador.nombre_completo }}"
@@ -212,7 +420,7 @@
                 {% if lista_incapacidades_activas %}
                     {% for incapacidad in lista_incapacidades_activas %}
                     <a href="{% url 'recursos_humanos:incapacidad_detail' incapacidad.id %}?embed=1"
-                    class="rh-alert-item"
+                    class="ui-alert-item"
                     data-open-tab="true"
                     data-tab-id="rh-incapacidad-{{ incapacidad.id }}"
                     data-tab-title="Incapacidad - {{ incapacidad.trabajador.nombre_completo }}"
@@ -230,10 +438,28 @@
                     {% endfor %}
                 {% endif %}
 
+                {% if lista_reincorporaciones_pendientes %}
+                    {% for incapacidad in lista_reincorporaciones_pendientes %}
+                    <a href="{% url 'recursos_humanos:incapacidad_detail' incapacidad.id %}?embed=1"
+                    class="ui-alert-item"
+                    data-open-tab="true"
+                    data-tab-id="rh-reincorporacion-{{ incapacidad.id }}"
+                    data-tab-title="Reincorporación - {{ incapacidad.trabajador.nombre_completo }}"
+                    data-tab-icon="bi-person-check"
+                    data-tab-url="{% url 'recursos_humanos:incapacidad_detail' incapacidad.id %}?embed=1">
+                        <i class="bi bi-person-check"></i>
+                        <div>
+                            <strong>{{ incapacidad.trabajador.nombre_completo }}</strong>
+                            <span>Verificar reincorporación después de la incapacidad terminada el {{ incapacidad.fecha_fin|date:"d/m/Y" }}.</span>
+                        </div>
+                    </a>
+                    {% endfor %}
+                {% endif %}
+
                 {% if bajas_pendientes_confirmar %}
                     {% for baja in bajas_pendientes_confirmar %}
                     <a href="{% url 'recursos_humanos:baja_detail' baja.id %}?embed=1"
-                    class="rh-alert-item"
+                    class="ui-alert-item"
                     data-open-tab="true"
                     data-tab-id="rh-baja-{{ baja.id }}"
                     data-tab-title="Baja - {{ baja.trabajador.nombre_completo }}"
@@ -251,7 +477,7 @@
                 {% if bajas_recientes %}
                     {% for baja in bajas_recientes %}
                     <a href="{% url 'recursos_humanos:baja_detail' baja.id %}?embed=1"
-                    class="rh-alert-item"
+                    class="ui-alert-item"
                     data-open-tab="true"
                     data-tab-id="rh-baja-reciente-{{ baja.id }}"
                     data-tab-title="Baja reciente - {{ baja.trabajador.nombre_completo }}"
@@ -269,7 +495,7 @@
                 {% if contratos_pendientes %}
                     {% for contrato in contratos_pendientes %}
                     <a href="{% url 'recursos_humanos:contrato_detail' contrato.id %}?embed=1"
-                    class="rh-alert-item"
+                    class="ui-alert-item"
                     data-open-tab="true"
                     data-tab-id="rh-contrato-{{ contrato.id }}"
                     data-tab-title="Contrato - {{ contrato.trabajador.nombre_completo }}"
@@ -287,7 +513,7 @@
                 {% if resguardos_pendientes %}
                     {% for resguardo in resguardos_pendientes %}
                     <a href="{% url 'recursos_humanos:resguardo_detail' resguardo.id %}?embed=1"
-                    class="rh-alert-item"
+                    class="ui-alert-item"
                     data-open-tab="true"
                     data-tab-id="rh-resguardo-{{ resguardo.id }}"
                     data-tab-title="Resguardo - {{ resguardo.trabajador.nombre_completo }}"
@@ -305,7 +531,7 @@
                 {% if constancias_pendientes %}
                     {% for constancia in constancias_pendientes %}
                     <a href="{% url 'recursos_humanos:constancia_detail' constancia.id %}?embed=1"
-                    class="rh-alert-item"
+                    class="ui-alert-item"
                     data-open-tab="true"
                     data-tab-id="rh-constancia-{{ constancia.id }}"
                     data-tab-title="Constancia - {{ constancia.trabajador.nombre_completo }}"
@@ -321,7 +547,7 @@
                 {% endif %}
 
                 {% if total_alertas_rh == 0 %}
-                <div class="rh-empty">
+                <div class="ui-empty">
                     <i class="bi bi-check-circle"></i>
                     <h4>Sin alertas pendientes</h4>
                     <p>No se detectaron pendientes administrativos principales.</p>
@@ -331,69 +557,69 @@
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-person-lines-fill"></i>
                 <h3>Últimos trabajadores</h3>
             </div>
 
-            <div class="rh-mini-list">
+            <div class="ui-mini-list">
                 {% for trabajador in ultimos_trabajadores %}
-                <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="rh-mini-item">
+                <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="ui-mini-item">
                     <strong>{{ trabajador.nombre_completo }}</strong>
                     <span>{{ trabajador.puesto.nombre }} · {{ trabajador.area.nombre }}</span>
                 </a>
                 {% empty %}
-                <p class="rh-muted">Sin trabajadores registrados.</p>
+                <p class="ui-muted">Sin trabajadores registrados.</p>
                 {% endfor %}
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-calendar-week"></i>
                 <h3>Últimas vacaciones</h3>
             </div>
 
-            <div class="rh-mini-list">
+            <div class="ui-mini-list">
                 {% for solicitud in ultimas_vacaciones %}
-                <a href="{% url 'recursos_humanos:vacaciones_detail' solicitud.id %}?embed=1" class="rh-mini-item">
+                <a href="{% url 'recursos_humanos:vacaciones_detail' solicitud.id %}?embed=1" class="ui-mini-item">
                     <strong>{{ solicitud.trabajador.nombre_completo }}</strong>
                     <span>{{ solicitud.get_estado_display }} · {{ solicitud.rango_fechas }}</span>
                 </a>
                 {% empty %}
-                <p class="rh-muted">Sin solicitudes registradas.</p>
+                <p class="ui-muted">Sin solicitudes registradas.</p>
                 {% endfor %}
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-file-earmark-person"></i>
                 <h3>Últimas constancias</h3>
             </div>
 
-            <div class="rh-mini-list">
+            <div class="ui-mini-list">
                 {% for constancia in ultimas_constancias %}
-                <a href="{% url 'recursos_humanos:constancia_detail' constancia.id %}?embed=1" class="rh-mini-item">
+                <a href="{% url 'recursos_humanos:constancia_detail' constancia.id %}?embed=1" class="ui-mini-item">
                     <strong>{{ constancia.trabajador.nombre_completo }}</strong>
                     <span>{{ constancia.get_estado_display }} · {{ constancia.fecha_emision|date:"d/m/Y" }}</span>
                 </a>
                 {% empty %}
-                <p class="rh-muted">Sin constancias registradas.</p>
+                <p class="ui-muted">Sin constancias registradas.</p>
                 {% endfor %}
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-hospital"></i>
                 <h3>Últimas incapacidades</h3>
             </div>
 
-            <div class="rh-mini-list">
+            <div class="ui-mini-list">
                 {% for incapacidad in ultimas_incapacidades %}
-                <a href="{% url 'recursos_humanos:incapacidad_detail' incapacidad.id %}?embed=1" class="rh-mini-item">
+                <a href="{% url 'recursos_humanos:incapacidad_detail' incapacidad.id %}?embed=1" class="ui-mini-item">
                     <strong>{{ incapacidad.trabajador.nombre_completo }}</strong>
                     <span>
                         {{ incapacidad.get_tipo_display }}
@@ -406,21 +632,21 @@
                     </span>
                 </a>
                 {% empty %}
-                <p class="rh-muted">Sin incapacidades registradas.</p>
+                <p class="ui-muted">Sin incapacidades registradas.</p>
                 {% endfor %}
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-person-dash"></i>
                 <h3>Bajas recientes</h3>
             </div>
 
-            <div class="rh-mini-list">
+            <div class="ui-mini-list">
                 {% for baja in bajas_recientes %}
                 <a href="{% url 'recursos_humanos:baja_detail' baja.id %}?embed=1"
-                class="rh-mini-item"
+                class="ui-mini-item"
                 data-open-tab="true"
                 data-tab-id="rh-baja-reciente-mini-{{ baja.id }}"
                 data-tab-title="Baja - {{ baja.trabajador.nombre_completo }}"
@@ -430,25 +656,25 @@
                     <span>{{ baja.get_tipo_baja_display }} · {{ baja.fecha_baja|date:"d/m/Y" }}</span>
                 </a>
                 {% empty %}
-                <p class="rh-muted">Sin bajas recientes.</p>
+                <p class="ui-muted">Sin bajas recientes.</p>
                 {% endfor %}
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-clipboard-check"></i>
                 <h3>Últimos resguardos</h3>
             </div>
 
-            <div class="rh-mini-list">
+            <div class="ui-mini-list">
                 {% for resguardo in ultimos_resguardos %}
-                <a href="{% url 'recursos_humanos:resguardo_detail' resguardo.id %}?embed=1" class="rh-mini-item">
+                <a href="{% url 'recursos_humanos:resguardo_detail' resguardo.id %}?embed=1" class="ui-mini-item">
                     <strong>{{ resguardo.trabajador.nombre_completo }}</strong>
                     <span>{{ resguardo.get_estado_display }} · {{ resguardo.fecha_entrega|date:"d/m/Y" }}</span>
                 </a>
                 {% empty %}
-                <p class="rh-muted">Sin resguardos registrados.</p>
+                <p class="ui-muted">Sin resguardos registrados.</p>
                 {% endfor %}
             </div>
         </div>

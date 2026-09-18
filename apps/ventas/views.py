@@ -67,6 +67,7 @@ from weasyprint import HTML
 # =========================================================
 
 from apps.sistema.decorators import permiso_modulo_required
+from apps.ventas.services.responsables import obtener_responsable_ventas_fijo
 
 # =========================================================
 # SIPRES - ALMACÉN
@@ -115,8 +116,12 @@ from .models import (
     RequisicionMaterialVenta,
     RequisicionMaterialVentaDetalle,
     SiteSurveyEntrada,
+    SiteSurveyInstaladorAsignado,
     SugerenciaServicioIgnorada,
     UnidadSAT,
+)
+from apps.recursos_humanos.services.instaladores_service import (
+    tecnicos_instaladores_activos,
 )
 
 # =========================================================
@@ -338,7 +343,10 @@ def cotizacion_detalle_es_material(detalle):
     ]
 
 
+@transaction.atomic
 def generar_requisicion_material_desde_cotizacion(cotizacion, usuario=None):
+    cotizacion = Cotizacion.objects.select_for_update().get(pk=cotizacion.pk)
+
     requisicion, creada = RequisicionMaterialVenta.objects.get_or_create(
         cotizacion=cotizacion,
         defaults={
@@ -485,18 +493,49 @@ def clientes_index(request):
 @login_required
 @permiso_modulo_required("VENTAS", "crear")
 def cliente_create(request):
+    desde_asistente = request.GET.get("asistente") == "1" or request.POST.get("asistente") == "1"
     if request.method == "POST":
-        form = ClienteForm(request.POST)
+        form = ClienteForm(
+            request.POST,
+            requerir_datos_expediente=desde_asistente,
+        )
 
         if form.is_valid():
-            cliente = form.save()
+            with transaction.atomic():
+                cliente = form.save()
+                if desde_asistente:
+                    ContactoCliente.objects.create(
+                        cliente=cliente,
+                        nombre=form.cleaned_data["contacto_nombre"],
+                        puesto=form.cleaned_data.get("contacto_puesto") or None,
+                        telefono=form.cleaned_data.get("contacto_telefono") or cliente.telefono,
+                        correo=form.cleaned_data.get("contacto_correo") or cliente.correo,
+                        principal=True,
+                        activo=True,
+                    )
+                    DireccionCliente.objects.create(
+                        cliente=cliente,
+                        tipo=DireccionCliente.TipoDireccion.SERVICIO,
+                        nombre_referencia="Dirección principal de servicio",
+                        direccion=form.cleaned_data["direccion_servicio"],
+                        ciudad=form.cleaned_data.get("direccion_ciudad") or None,
+                        estado=form.cleaned_data.get("direccion_estado") or None,
+                        codigo_postal=form.cleaned_data.get("direccion_codigo_postal") or None,
+                        principal=True,
+                        activo=True,
+                    )
             messages.success(
                 request,
                 f'Cliente "{cliente.nombre_comercial}" registrado correctamente.',
             )
+            if desde_asistente:
+                return redirect(
+                    f"{reverse('ventas:expediente_create')}?cliente={cliente.pk}&asistente=1&embed=1"
+                )
             return redirect("ventas:cliente_detail", pk=cliente.pk)
     else:
         form = ClienteForm(
+            requerir_datos_expediente=desde_asistente,
             initial={
                 "activo": True,
             }
@@ -506,6 +545,7 @@ def cliente_create(request):
         "form": form,
         "modo": "crear",
         "titulo": "Nuevo cliente",
+        "desde_asistente": desde_asistente,
     }
 
     return render(request, "ventas/clientes/form.html", context)
@@ -731,6 +771,7 @@ def expedientes_index(request):
             "contacto",
             "direccion_servicio",
             "responsable_ventas",
+            "cotizador_responsable",
             "creado_por",
         )
         .filter(activo=True)
@@ -767,6 +808,17 @@ def expedientes_index(request):
 @login_required
 @permiso_modulo_required("VENTAS", "crear")
 def expediente_create(request):
+    responsable_ventas = obtener_responsable_ventas_fijo()
+    if not responsable_ventas:
+        messages.error(
+            request,
+            "Debe existir exactamente una jefatura activa de Ventas antes de crear expedientes.",
+        )
+        return redirect(f"{reverse('ventas:index')}?embed=1")
+    desde_asistente = request.GET.get("asistente") == "1" or request.POST.get("asistente") == "1"
+    cliente_inicial = Cliente.objects.filter(
+        pk=request.GET.get("cliente"), activo=True
+    ).first()
     if request.method == "POST":
         form = ExpedienteServicioForm(
             request.POST,
@@ -777,7 +829,12 @@ def expediente_create(request):
         if form.is_valid():
             expediente = form.save(commit=False)
             expediente.creado_por = request.user
-            expediente.estado = ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
+            expediente.responsable_ventas = responsable_ventas
+            expediente.estado = (
+                ExpedienteServicio.EstadoExpediente.REQUIERE_SITE_SURVEY
+                if expediente.requiere_site_survey
+                else ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
+            )
             expediente.save()
 
             messages.success(
@@ -790,6 +847,8 @@ def expediente_create(request):
         form = ExpedienteServicioForm(
             usuario_actual=request.user,
             initial={
+                "cliente": cliente_inicial,
+                "requiere_site_survey": True,
                 "activo": True,
             },
         )
@@ -798,6 +857,8 @@ def expediente_create(request):
         "form": form,
         "titulo": "Nuevo expediente de servicio",
         "modo": "crear",
+        "desde_asistente": desde_asistente,
+        "responsable_ventas_fijo": responsable_ventas,
     }
 
     return render(request, "ventas/expedientes/form.html", context)
@@ -812,6 +873,7 @@ def expediente_detail(request, pk):
             "contacto",
             "direccion_servicio",
             "responsable_ventas",
+            "cotizador_responsable",
             "creado_por",
         ).prefetch_related("cotizaciones"),
         pk=pk,
@@ -829,6 +891,13 @@ def expediente_detail(request, pk):
 @permiso_modulo_required("VENTAS", "editar")
 def expediente_update(request, pk):
     expediente = get_object_or_404(ExpedienteServicio, pk=pk)
+    responsable_ventas = obtener_responsable_ventas_fijo()
+    if not responsable_ventas:
+        messages.error(
+            request,
+            "Debe existir exactamente una jefatura activa de Ventas para editar el expediente.",
+        )
+        return redirect(f"{reverse('ventas:expediente_detail', args=[pk])}?embed=1")
 
     if request.method == "POST":
         form = ExpedienteServicioForm(
@@ -839,7 +908,20 @@ def expediente_update(request, pk):
         )
 
         if form.is_valid():
-            expediente = form.save()
+            expediente = form.save(commit=False)
+            expediente.responsable_ventas = responsable_ventas
+            expediente.save()
+            if expediente.estado in (
+                ExpedienteServicio.EstadoExpediente.SOLICITUD_RECIBIDA,
+                ExpedienteServicio.EstadoExpediente.REQUIERE_SITE_SURVEY,
+                ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR,
+            ):
+                expediente.estado = (
+                    ExpedienteServicio.EstadoExpediente.REQUIERE_SITE_SURVEY
+                    if expediente.requiere_site_survey
+                    else ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
+                )
+                expediente.save(update_fields=["estado", "actualizado_en"])
             messages.success(
                 request, f'Expediente "{expediente.folio}" actualizado correctamente.'
             )
@@ -855,6 +937,7 @@ def expediente_update(request, pk):
         "expediente": expediente,
         "titulo": "Editar expediente de servicio",
         "modo": "editar",
+        "responsable_ventas_fijo": responsable_ventas,
     }
 
     return render(request, "ventas/expedientes/form.html", context)
@@ -2266,6 +2349,14 @@ def cotizacion_create(request, expediente_pk):
         ExpedienteServicio.objects.select_related("cliente"),
         pk=expediente_pk,
     )
+    if not expediente.cotizador_responsable_id:
+        messages.warning(
+            request,
+            "Asigna un cotizador responsable al expediente antes de crear la cotización.",
+        )
+        return redirect(
+            f"{reverse('ventas:expediente_update', args=[expediente.pk])}?embed=1"
+        )
 
     # =========================================================
     # SUGERENCIAS DE ASUNTO
@@ -4695,9 +4786,10 @@ def cotizacion_versiones_index(request, consecutivo):
 
 @login_required
 @permiso_modulo_required("VENTAS", "editar")
+@transaction.atomic
 def cotizacion_generar_requisicion_material(request, pk):
     cotizacion = get_object_or_404(
-        Cotizacion.objects.select_related("cliente", "expediente"),
+        Cotizacion.objects.select_for_update().select_related("cliente", "expediente"),
         pk=pk,
         estado=Cotizacion.EstadoCotizacion.ACEPTADA,
         activo=True,
@@ -6485,7 +6577,7 @@ def site_survey_detail(request, pk):
             "expediente",
             "cotizacion",
             "revisado_por",
-        ),
+        ).prefetch_related("instaladores_asignados__trabajador"),
         pk=pk,
         activo=True,
     )
@@ -6495,9 +6587,37 @@ def site_survey_detail(request, pk):
     context = {
         "site_survey": site_survey,
         "siguiente_accion": siguiente_accion,
+        "tecnicos_instaladores": tecnicos_instaladores_activos(),
     }
 
     return render(request, "ventas/site_surveys/detail.html", context)
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+@require_POST
+def site_survey_vincular_instalador(request, pk, asignacion_pk):
+    site_survey = get_object_or_404(SiteSurveyEntrada, pk=pk, activo=True)
+    asignacion = get_object_or_404(
+        SiteSurveyInstaladorAsignado,
+        pk=asignacion_pk,
+        site_survey=site_survey,
+        activo=True,
+    )
+    if asignacion.trabajador_id:
+        messages.info(request, "La asignación ya estaba vinculada con RH.")
+    else:
+        trabajador = get_object_or_404(
+            tecnicos_instaladores_activos(),
+            pk=request.POST.get("trabajador_id"),
+        )
+        asignacion.trabajador = trabajador
+        asignacion.save(update_fields=["trabajador"])
+        messages.success(
+            request,
+            f'“{asignacion.nombre_snapshot}” quedó vinculado con {trabajador.nombre_completo}.',
+        )
+    return redirect(f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1")
 
 
 @login_required
@@ -6534,6 +6654,20 @@ def site_survey_marcar_revisado(request, pk):
             "actualizado_en",
         ]
     )
+
+    if site_survey.expediente_id:
+        expediente = site_survey.expediente
+        expediente.requiere_site_survey = False
+        expediente.site_survey_externo_id = site_survey.folio_externo
+        expediente.site_survey_estado = "Validado"
+        expediente.estado = ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
+        expediente.save(update_fields=[
+            "requiere_site_survey",
+            "site_survey_externo_id",
+            "site_survey_estado",
+            "estado",
+            "actualizado_en",
+        ])
 
     messages.success(
         request,
@@ -6803,6 +6937,13 @@ def site_survey_vincular_cliente(request, pk):
 @permiso_modulo_required("VENTAS", "crear")
 @transaction.atomic
 def site_survey_crear_expediente(request, pk):
+    responsable_ventas = obtener_responsable_ventas_fijo()
+    if not responsable_ventas:
+        messages.error(
+            request,
+            "Debe existir exactamente una jefatura activa de Ventas antes de crear expedientes.",
+        )
+        return redirect(f"{reverse('ventas:site_survey_detail', args=[pk])}?embed=1")
     site_survey = get_object_or_404(
         SiteSurveyEntrada.objects.select_related(
             "cliente_vinculado",
@@ -6919,6 +7060,7 @@ def site_survey_crear_expediente(request, pk):
                 )
             else:
                 expediente.creado_por = request.user
+                expediente.responsable_ventas = responsable_ventas
                 expediente.estado = (
                     ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
                 )

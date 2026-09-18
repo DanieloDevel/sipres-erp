@@ -1,0 +1,60 @@
+<div class="ui-detail-card ui-resguardo-item participante-card">
+  {% for hidden in item_form.hidden_fields %}{{ hidden }}{% endfor %}
+  <div class="row g-3">
+    <div class="col-md-6" data-campo-interno>
+      <label class="form-label fw-semibold" for="{{ item_form.trabajador.id_for_label }}">Trabajador</label>
+      {{ item_form.trabajador }}{% for error in item_form.trabajador.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-md-6" data-campo-externo>
+      <label class="form-label fw-semibold" for="{{ item_form.nombre_externo.id_for_label }}">Nombre de la persona externa</label>
+      {{ item_form.nombre_externo }}{% for error in item_form.nombre_externo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-md-6" data-campo-externo>
+      <label class="form-label fw-semibold" for="{{ item_form.empresa_externa.id_for_label }}">Empresa externa</label>
+      {{ item_form.empresa_externa }}{% for error in item_form.empresa_externa.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-12">
+      <label class="form-label fw-semibold" for="{{ item_form.observaciones.id_for_label }}">Observaciones</label>
+      {{ item_form.observaciones }}{% for error in item_form.observaciones.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-md-6" data-asignacion-individual>
+      <label class="form-label fw-semibold" for="{{ item_form.articulo_identificador.id_for_label }}">Etiqueta / identificador</label>
+      {{ item_form.articulo_identificador }}{% for error in item_form.articulo_identificador.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-md-6" data-asignacion-individual>
+      <label class="form-label fw-semibold" for="{{ item_form.articulo_cantidad.id_for_label }}">Cantidad asignada</label>
+      {{ item_form.articulo_cantidad }}{% for error in item_form.articulo_cantidad.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-md-4" data-asignacion-individual>
+      <label class="form-label fw-semibold" for="{{ item_form.articulo_talla.id_for_label }}">Talla</label>
+      {{ item_form.articulo_talla }}{% for error in item_form.articulo_talla.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-md-4" data-asignacion-individual>
+      <label class="form-label fw-semibold" for="{{ item_form.articulo_color.id_for_label }}">Color</label>
+      {{ item_form.articulo_color }}{% for error in item_form.articulo_color.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-md-4" data-asignacion-individual>
+      <label class="form-label fw-semibold" for="{{ item_form.articulo_marca.id_for_label }}">Marca</label>
+      {{ item_form.articulo_marca }}{% for error in item_form.articulo_marca.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-md-6" data-asignacion-individual>
+      <label class="form-label fw-semibold" for="{{ item_form.articulo_modelo.id_for_label }}">Modelo</label>
+      {{ item_form.articulo_modelo }}{% for error in item_form.articulo_modelo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-md-6" data-asignacion-individual>
+      <label class="form-label fw-semibold" for="{{ item_form.articulo_numero_serie.id_for_label }}">Número de serie</label>
+      {{ item_form.articulo_numero_serie }}{% for error in item_form.articulo_numero_serie.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-12" data-asignacion-individual>
+      <label class="form-label fw-semibold" for="{{ item_form.articulo_descripcion.id_for_label }}">Descripción / características de lo asignado</label>
+      {{ item_form.articulo_descripcion }}{% for error in item_form.articulo_descripcion.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="col-12" data-asignacion-individual>
+      <label class="form-label fw-semibold" for="{{ item_form.articulo_evidencia.id_for_label }}">Fotografía de lo asignado a este participante</label>
+      {{ item_form.articulo_evidencia }}
+      <small class="text-muted d-block">Esta evidencia pertenece únicamente a esta persona.</small>
+      {% for error in item_form.articulo_evidencia.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    {% if item_form.DELETE %}<div class="col-12"><div class="form-check">{{ item_form.DELETE }} <label class="form-check-label" for="{{ item_form.DELETE.id_for_label }}">Quitar participante</label></div></div>{% endif %}
+  </div>
+</div>

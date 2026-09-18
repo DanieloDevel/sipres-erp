@@ -3,13 +3,16 @@
 
 {% block title %}Revisar vacaciones | Dirección{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-clipboard-check"></i>
@@ -18,28 +21,28 @@
             <p>{{ solicitud.trabajador.nombre_completo }} · {{ solicitud.rango_fechas }}</p>
         </div>
 
-        <a href="{% url 'direccion:autorizaciones_vacaciones' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'direccion:autorizaciones_vacaciones' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-person-fill"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ solicitud.trabajador.nombre_completo }}</h3>
             <p>{{ solicitud.trabajador.puesto.nombre }} · {{ solicitud.trabajador.area.nombre }}</p>
 
-            <div class="rh-profile-badges">
-                <span class="rh-badge muted">{{ solicitud.get_estado_display }}</span>
-                <span class="rh-badge muted">{{ solicitud.dias_solicitados }} día(s)</span>
+            <div class="ui-profile-badges">
+                <span class="ui-badge muted">{{ solicitud.get_estado_display }}</span>
+                <span class="ui-badge muted">{{ solicitud.dias_solicitados }} día(s)</span>
             </div>
         </div>
 
-        <div class="rh-profile-meta">
+        <div class="ui-profile-meta">
             <div>
                 <small>Solicitud</small>
                 <strong>{{ solicitud.fecha_solicitud|date:"d/m/Y" }}</strong>
@@ -57,15 +60,15 @@
         </div>
     </div>
 
-    <div class="rh-detail-grid">
+    <div class="ui-detail-grid">
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-calendar-range"></i>
                 <h3>Periodo solicitado</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div>
                     <span>Fecha inicio</span>
                     <strong>{{ solicitud.fecha_inicio|date:"d/m/Y" }}</strong>
@@ -88,13 +91,13 @@
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-chat-left-text"></i>
                 <h3>Motivo</h3>
             </div>
 
-            <p class="rh-observations">
+            <p class="ui-observations">
                 {{ solicitud.motivo|default:"Sin motivo registrado." }}
             </p>
         </div>
@@ -102,10 +105,10 @@
     </div>
 
     {% if solicitud.estado == 'SOLICITADA' %}
-    <div class="rh-card rh-form-card mt-3">
+    <div class="ui-card ui-form-card mt-3">
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-check2-square"></i>
                 <div>
                     <h3>Decisión de Dirección</h3>
@@ -123,7 +126,7 @@
                     </div>
 
                     <div class="col-md-12">
-                        <button type="submit" class="rh-btn-primary">
+                        <button type="submit" class="ui-btn-primary">
                             <i class="bi bi-check-circle"></i>
                             Autorizar solicitud
                         </button>
@@ -143,7 +146,7 @@
                     </div>
 
                     <div class="col-md-12">
-                        <button type="submit" class="rh-btn-light">
+                        <button type="submit" class="ui-btn-light">
                             <i class="bi bi-x-circle"></i>
                             Rechazar solicitud
                         </button>
@@ -155,8 +158,8 @@
 
     </div>
     {% else %}
-    <div class="rh-card">
-        <div class="rh-empty">
+    <div class="ui-card">
+        <div class="ui-empty">
             <i class="bi bi-info-circle"></i>
             <h4>Solicitud ya procesada</h4>
             <p>Esta solicitud ya fue revisada por Dirección.</p>

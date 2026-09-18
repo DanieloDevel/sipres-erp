@@ -1,19 +1,18 @@
 {% extends 'base/base_embed.html' %}
 {% load static humanize %}
 
-{% block content %}
-
+{% block extra_css %}
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
-
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/pages/validar_requisicion.css' %}?v=2">
-
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/pages/validar_requisicion_resumen.css' %}?v=1">
+{% endblock %}
 
+{% block content %}
 
-<div class="rh-page almacen-page validar-simple-page">
+<div class="almacen-page validar-simple-page">
 
 
     <!-- =========================================================
@@ -24,7 +23,7 @@
 
         <div>
 
-            <span class="rh-section-label">
+            <span class="almacen-modulo-label">
                 Almacén
             </span>
 
@@ -785,6 +784,18 @@
                 </div>
 
             </div>
+
+            {% if requisicion.ventas_reviso_resultado_almacen and requisicion.estado == "COMPLETA" or requisicion.ventas_reviso_resultado_almacen and requisicion.estado == "LISTA_PARA_COMPRAS" %}
+
+                <div class="mt-3 text-end">
+                    <a href="{% url 'almacen:orden_preparacion_servicio' requisicion.pk %}?embed=1"
+                       class="btn btn-success btn-lg">
+                        <i class="bi bi-clipboard-check"></i>
+                        Ver orden e iniciar preparación
+                    </a>
+                </div>
+
+            {% endif %}
 
 
         {% else %}

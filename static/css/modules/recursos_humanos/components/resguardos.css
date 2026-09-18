@@ -1,0 +1,43 @@
+.ui-resguardo-detalles {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.ui-resguardo-item {
+    box-shadow: none;
+    background: var(--color-gray-bone);
+}
+
+.resguardo-history-item {
+    padding: 16px;
+    margin-top: 14px;
+    border: 1px solid var(--ui-border, #e4e7ec);
+    border-radius: 12px;
+    background: var(--ui-surface, #fff);
+}
+
+.resguardo-history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.resguardo-history-header small {
+    display: block;
+    margin-top: 3px;
+    color: var(--ui-text-muted, #667085);
+}
+
+.resguardo-history-item .ui-observations {
+    margin: 14px 0 0;
+}
+
+@media (max-width: 700px) {
+    .resguardo-history-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

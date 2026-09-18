@@ -1,0 +1,108 @@
+/* =========================================================
+   07. RESPONSIVE GENERAL / COTIZADOR
+========================================================= */
+
+@media (max-width: 1550px) {
+    .cotizador-workspace {
+        grid-template-columns: minmax(560px, 1fr) 370px 300px;
+    }
+
+    .cotizador-desc-cell {
+        width: 300px;
+        max-width: 300px;
+    }
+}
+
+@media (max-width: 1500px) {
+    .cotizador-page .cotizador-header {
+        grid-template-columns: 1fr;
+    }
+
+    .cotizador-page .cotizador-kpi-grid {
+        grid-template-columns: repeat(4, minmax(130px, 1fr));
+        max-width: none;
+    }
+
+    .cotizador-page .ui-header-actions {
+        justify-content: flex-end;
+    }
+}
+
+@media (max-width: 1300px) {
+    .cotizador-workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .cotizador-costos,
+    .cotizador-side {
+        position: static;
+        min-width: 0;
+    }
+
+    .cotizador-tabla-cliente,
+    .cotizador-tabla-costos {
+        min-width: 100%;
+    }
+
+    .cotizador-desc-cell {
+        width: auto;
+        max-width: none;
+    }
+}
+
+@media (max-width: 1200px) {
+    .ventas-page .ui-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ventas-page .ui-actions-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cotizador-product-list {
+        max-height: 520px;
+    }
+}
+
+@media (max-width: 768px) {
+    .ventas-page {
+        padding: 10px;
+    }
+
+    .ventas-page .ui-header {
+        flex-direction: column;
+        margin-bottom: 10px;
+    }
+
+    .ventas-page .ui-header h1 {
+        font-size: 1.45rem;
+    }
+
+    .ventas-page .ui-kpi-grid,
+    .ventas-page .ui-actions-grid,
+    .cotizador-page .cotizador-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-page .ui-card {
+        padding: 12px;
+        border-radius: 5px;
+    }
+
+    .ventas-page .ui-table {
+        font-size: 0.8rem;
+    }
+
+    .ventas-page .ui-table> :not(caption)>*>* {
+        padding: 0.38rem 0.42rem;
+    }
+
+    .cotizador-image-modal .modal-body {
+        min-height: 340px;
+        padding: 12px;
+    }
+
+    .cotizador-image-modal-img {
+        max-height: 68vh;
+    }
+}

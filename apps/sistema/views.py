@@ -95,7 +95,7 @@ def rol_detail(request, pk):
 
 
 @login_required
-@permiso_modulo_required('SISTEMA', 'editar')
+@permiso_modulo_required('SISTEMA', 'autorizar')
 def rol_permisos_update(request, pk):
     rol = get_object_or_404(RolSistema, pk=pk)
 
@@ -114,6 +114,7 @@ def rol_permisos_update(request, pk):
             permiso.puede_editar = request.POST.get(f'{prefix}_editar') == 'on'
             permiso.puede_eliminar = request.POST.get(f'{prefix}_eliminar') == 'on'
             permiso.puede_autorizar = request.POST.get(f'{prefix}_autorizar') == 'on'
+            permiso.puede_enviar = request.POST.get(f'{prefix}_enviar') == 'on'
 
             permiso.save()
 
@@ -212,7 +213,7 @@ def usuario_update(request, pk):
 
 
 @login_required
-@permiso_modulo_required('SISTEMA', 'editar')
+@permiso_modulo_required('SISTEMA', 'autorizar')
 def usuario_password_update(request, pk):
     usuario = get_object_or_404(User, pk=pk)
 
@@ -235,7 +236,7 @@ def usuario_password_update(request, pk):
 
 
 @login_required
-@permiso_modulo_required('SISTEMA', 'editar')
+@permiso_modulo_required('SISTEMA', 'autorizar')
 def usuario_toggle_activo(request, pk):
     usuario = get_object_or_404(User, pk=pk)
 
@@ -252,7 +253,7 @@ def usuario_toggle_activo(request, pk):
     return redirect('/sistema/usuarios/?embed=1')
 
 @login_required
-@permiso_modulo_required('SISTEMA', 'editar')
+@permiso_modulo_required('SISTEMA', 'autorizar')
 def usuario_permisos_update(request, pk):
     usuario = get_object_or_404(User, pk=pk)
 
@@ -284,6 +285,7 @@ def usuario_permisos_update(request, pk):
             permiso.puede_editar = request.POST.get(f'{prefix}_editar') == 'on'
             permiso.puede_eliminar = request.POST.get(f'{prefix}_eliminar') == 'on'
             permiso.puede_autorizar = request.POST.get(f'{prefix}_autorizar') == 'on'
+            permiso.puede_enviar = request.POST.get(f'{prefix}_enviar') == 'on'
 
             permiso.puede_ver = (
                 request.POST.get(f'{prefix}_ver') == 'on'
@@ -291,6 +293,7 @@ def usuario_permisos_update(request, pk):
                 or permiso.puede_editar
                 or permiso.puede_eliminar
                 or permiso.puede_autorizar
+                or permiso.puede_enviar
             )
 
             permiso.save()
@@ -316,6 +319,7 @@ def usuario_permisos_update(request, pk):
             'rol_puede_editar': permiso_rol.puede_editar if permiso_rol else False,
             'rol_puede_eliminar': permiso_rol.puede_eliminar if permiso_rol else False,
             'rol_puede_autorizar': permiso_rol.puede_autorizar if permiso_rol else False,
+            'rol_puede_enviar': permiso_rol.puede_enviar if permiso_rol else False,
         })
 
     return render(request, 'sistema/usuarios/permisos_form.html', {
@@ -419,7 +423,8 @@ def obtener_modulos_destino_usuario(usuario):
             Q(puede_crear=True) |
             Q(puede_editar=True) |
             Q(puede_eliminar=True) |
-            Q(puede_autorizar=True)
+            Q(puede_autorizar=True) |
+            Q(puede_enviar=True)
         )
 
     permisos_usuario = PermisoUsuarioModulo.objects.select_related(
@@ -431,7 +436,8 @@ def obtener_modulos_destino_usuario(usuario):
         Q(puede_crear=True) |
         Q(puede_editar=True) |
         Q(puede_eliminar=True) |
-        Q(puede_autorizar=True)
+        Q(puede_autorizar=True) |
+        Q(puede_enviar=True)
     )
 
     for permiso in list(permisos_rol) + list(permisos_usuario):

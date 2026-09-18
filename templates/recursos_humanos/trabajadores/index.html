@@ -1,41 +1,58 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}Trabajadores | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
+{% tiene_permiso user "RRHH" "crear" as puede_crear_rh %}
+{% tiene_permiso user "RRHH" "editar" as puede_editar_rh %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-person-lines-fill"></i>
-                Trabajadores
+                {% if solo_bajas %}Trabajadores dados de baja{% else %}Trabajadores{% endif %}
             </h2>
-            <p>Registro y administración de trabajadores de la empresa.</p>
+            <p>{% if solo_bajas %}Historial de personal que ya no se encuentra activo.{% else %}Registro y administración de trabajadores activos de la empresa.{% endif %}</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:trabajador_create' %}?embed=1" class="rh-btn-primary">
-            <i class="bi bi-plus-circle"></i>
-            Nuevo trabajador
-        </a>
+        <div class="d-flex gap-2 flex-wrap">
+            {% if solo_bajas %}
+            <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="ui-btn-light"><i class="bi bi-people"></i> Ver activos</a>
+            {% else %}
+            <a href="{% url 'recursos_humanos:trabajadores_bajas' %}?embed=1" class="ui-btn-light"><i class="bi bi-person-x"></i> Ver bajas</a>
+            {% endif %}
+            {% if puede_editar_rh %}
+            <a href="{% url 'recursos_humanos:trabajadores_exportar' %}?{{ request.GET.urlencode }}{% if solo_bajas %}&solo_bajas=1{% endif %}" class="ui-btn-light"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</a>
+            {% endif %}
+            {% if puede_crear_rh and not solo_bajas %}
+            <a href="{% url 'recursos_humanos:trabajador_create' %}?embed=1" class="ui-btn-primary"><i class="bi bi-plus-circle"></i> Nuevo trabajador</a>
+            {% endif %}
+        </div>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
-        <div class="rh-toolbar">
-            <div class="rh-search">
-                <i class="bi bi-search"></i>
-                <input type="text" id="trabajadorSearch" placeholder="Buscar por nombre, CURP, RFC, NSS, área o puesto"
-                    autocomplete="off">
-            </div>
-        </div>
+        <form method="get" class="ui-toolbar row g-2 align-items-end">
+            <input type="hidden" name="embed" value="1">
+            <div class="col-lg-3"><label class="form-label small">Buscar</label><input class="form-control" name="q" value="{{ filtros.q }}" placeholder="Nombre, CURP, RFC o NSS"></div>
+            <div class="col-lg-2"><label class="form-label small">Empresa</label><select class="form-select" name="empresa"><option value="">Todas</option>{% for item in empresas %}<option value="{{ item.id }}" {% if filtros.empresa == item.id|stringformat:'s' %}selected{% endif %}>{{ item.nombre_comercial }}</option>{% endfor %}</select></div>
+            <div class="col-lg-2"><label class="form-label small">Área</label><select class="form-select" name="area"><option value="">Todas</option>{% for item in areas %}<option value="{{ item.id }}" {% if filtros.area == item.id|stringformat:'s' %}selected{% endif %}>{{ item.nombre }}</option>{% endfor %}</select></div>
+            <div class="col-lg-2"><label class="form-label small">Puesto</label><select class="form-select" name="puesto"><option value="">Todos</option>{% for item in puestos %}<option value="{{ item.id }}" {% if filtros.puesto == item.id|stringformat:'s' %}selected{% endif %}>{{ item.nombre }}</option>{% endfor %}</select></div>
+            <div class="col-lg-1"><label class="form-label small">Sexo</label><select class="form-select" name="sexo"><option value="">Todos</option>{% for clave,nombre in sexos %}<option value="{{ clave }}" {% if filtros.sexo == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div>
+            {% if not solo_bajas %}<div class="col-lg-2"><label class="form-label small">Estado</label><select class="form-select" name="estado_laboral"><option value="">Activos</option>{% for clave,nombre in estados_laborales %}<option value="{{ clave }}" {% if filtros.estado_laboral == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div>{% endif %}
+            <div class="col-12 d-flex gap-2"><button class="ui-btn-primary" type="submit"><i class="bi bi-funnel"></i> Filtrar</button><a class="ui-btn-light" href="{% if solo_bajas %}{% url 'recursos_humanos:trabajadores_bajas' %}{% else %}{% url 'recursos_humanos:trabajadores' %}{% endif %}?embed=1">Limpiar</a></div>
+        </form>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
@@ -67,37 +84,37 @@
                         <td>{{ trabajador.puesto.nombre }}</td>
 
                         <td>
-                            <span class="rh-badge">
+                            <span class="ui-badge">
                                 {{ trabajador.get_estado_laboral_display }}
                             </span>
                         </td>
 
                         <td>
-                            <span class="rh-badge muted">
+                            <span class="ui-badge muted">
                                 {{ trabajador.get_estado_cartilla_militar_display }}
                             </span>
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:trabajador_detail' trabajador.id %}?embed=1" title="Ver">
                                     <i class="bi bi-eye"></i>
                                 </a>
 
-                                <a href="{% url 'recursos_humanos:trabajador_update' trabajador.id %}?embed=1"
+                                {% if puede_editar_rh %}<a href="{% url 'recursos_humanos:trabajador_update' trabajador.id %}?embed=1"
                                     title="Editar">
                                     <i class="bi bi-pencil-square"></i>
-                                </a>
+                                </a>{% endif %}
                             </div>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
                         <td colspan="8">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-person-x"></i>
                                 <h4>Sin trabajadores registrados</h4>
-                                <p>Agrega el primer trabajador para comenzar a usar el módulo.</p>
+                                <p>No hay trabajadores que coincidan con los filtros seleccionados.</p>
                             </div>
                         </td>
                     </tr>

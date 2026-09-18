@@ -3,13 +3,15 @@
 
 {% block title %}Mis solicitudes{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-calendar-check"></i>
@@ -18,15 +20,15 @@
             <p>{{ trabajador.nombre_completo }} · Vacaciones y permisos laborales.</p>
         </div>
 
-        <a href="{% url 'mi_espacio:vacaciones_create' %}?embed=1" class="rh-btn-primary">
+        <a href="{% url 'mi_espacio:vacaciones_create' %}?embed=1" class="ui-btn-primary">
             <i class="bi bi-plus-circle"></i>
             Solicitar vacaciones
         </a>
     </div>
 
-    <div class="rh-card">
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+    <div class="ui-card">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Periodo solicitado</th>
@@ -50,11 +52,11 @@
 
                         <td>
                             {% if solicitud.estado == 'AUTORIZADA' or solicitud.estado == 'DISFRUTADA' %}
-                                <span class="rh-badge success">{{ solicitud.get_estado_display }}</span>
+                                <span class="ui-badge success">{{ solicitud.get_estado_display }}</span>
                             {% elif solicitud.estado == 'RECHAZADA' or solicitud.estado == 'CANCELADA' %}
-                                <span class="rh-badge danger">{{ solicitud.get_estado_display }}</span>
+                                <span class="ui-badge danger">{{ solicitud.get_estado_display }}</span>
                             {% else %}
-                                <span class="rh-badge muted">{{ solicitud.get_estado_display }}</span>
+                                <span class="ui-badge muted">{{ solicitud.get_estado_display }}</span>
                             {% endif %}
                         </td>
 
@@ -65,16 +67,16 @@
 
                         <td>
                             {% if solicitud.documento_firmado %}
-                                <span class="rh-badge success">Archivado</span>
+                                <span class="ui-badge success">Archivado</span>
                             {% elif solicitud.documento_generado %}
-                                <span class="rh-badge muted">En proceso</span>
+                                <span class="ui-badge muted">En proceso</span>
                             {% else %}
-                                <span class="rh-badge muted">Pendiente</span>
+                                <span class="ui-badge muted">Pendiente</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 {% if solicitud.estado == 'SOLICITADA' %}
                                 <a href="{% url 'mi_espacio:vacaciones_cancelar' solicitud.id %}" title="Cancelar solicitud">
                                     <i class="bi bi-x-circle"></i>
@@ -86,7 +88,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="6">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-calendar-x"></i>
                                 <h4>Sin solicitudes</h4>
                                 <p>Aún no has solicitado vacaciones o permisos laborales.</p>

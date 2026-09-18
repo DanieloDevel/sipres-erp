@@ -16,6 +16,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
     let primeraCargaNotificaciones = true;
 
+    const sonidoNotificacion = new Audio(
+        "/static/sounds/notificacion.mp3"
+    );
+
+    sonidoNotificacion.preload = "auto";
+
+    let sonidoNotificacionesHabilitado = false;
+
     if (!notificacionesUrl) {
         return;
     }
@@ -30,6 +38,53 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         return decodeURIComponent(cookie.split("=")[1]);
+    }
+
+    async function habilitarSonidoNotificaciones() {
+        if (sonidoNotificacionesHabilitado) {
+            return;
+        }
+
+        try {
+            sonidoNotificacion.volume = 0;
+
+            await sonidoNotificacion.play();
+
+            sonidoNotificacion.pause();
+            sonidoNotificacion.currentTime = 0;
+            sonidoNotificacion.volume = 1;
+
+            sonidoNotificacionesHabilitado = true;
+        } catch (error) {
+            sonidoNotificacion.volume = 1;
+        }
+    }
+
+    function reproducirSonidoNotificacion() {
+        if (!sonidoNotificacionesHabilitado) {
+            return;
+        }
+
+        try {
+            sonidoNotificacion.pause();
+            sonidoNotificacion.currentTime = 0;
+
+            const reproduccion = sonidoNotificacion.play();
+
+            if (reproduccion) {
+                reproduccion.catch(function (error) {
+                    console.debug(
+                        "El navegador bloqueó temporalmente el sonido de notificación.",
+                        error
+                    );
+                });
+            }
+        } catch (error) {
+            console.debug(
+                "No se pudo reproducir el sonido de notificación.",
+                error
+            );
+        }
     }
 
     function navegadorSoportaNotificaciones() {
@@ -179,7 +234,10 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        const idsMostradas = obtenerIdsNotificacionesChromeMostradas();
+        const idsMostradas =
+            obtenerIdsNotificacionesChromeMostradas();
+
+        let hayNotificacionesNuevas = false;
 
         notificaciones.forEach(function (notificacion) {
             const id = String(notificacion.id);
@@ -189,17 +247,31 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             /*
-             * En la primera carga solo registramos las notificaciones existentes.
-             * Así evitamos que al abrir SiPREs aparezcan de golpe todas las pendientes antiguas.
-             */
+            * En la primera carga solamente registramos
+            * las notificaciones existentes.
+            *
+            * Así evitamos que al iniciar SiPREs suenen
+            * o aparezcan todas las pendientes anteriores.
+            */
             if (!primeraCargaNotificaciones) {
-                mostrarNotificacionChrome(notificacion);
+                hayNotificacionesNuevas = true;
+
+                mostrarNotificacionChrome(
+                    notificacion
+                );
             }
 
             idsMostradas.add(id);
         });
 
-        guardarIdsNotificacionesChromeMostradas(idsMostradas);
+        guardarIdsNotificacionesChromeMostradas(
+            idsMostradas
+        );
+
+        if (hayNotificacionesNuevas) {
+            reproducirSonidoNotificacion();
+        }
+
         primeraCargaNotificaciones = false;
     }
 
@@ -289,6 +361,18 @@ document.addEventListener("DOMContentLoaded", function () {
             summary.textContent = "Sin conexión";
         }
     }
+
+    document.addEventListener(
+        "pointerdown",
+        habilitarSonidoNotificaciones,
+        { once: true }
+    );
+
+    document.addEventListener(
+        "keydown",
+        habilitarSonidoNotificaciones,
+        { once: true }
+    );
 
     btn.addEventListener("click", async function (event) {
         event.stopPropagation();

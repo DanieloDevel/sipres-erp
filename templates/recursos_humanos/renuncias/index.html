@@ -1,15 +1,20 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}Renuncias voluntarias | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
+    {% tiene_permiso user "DIRECCION" "editar" as puede_editar_direccion %}
+    {% tiene_permiso user "RRHH" "editar" as puede_editar_rh %}
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-file-earmark-text"></i>
@@ -19,8 +24,8 @@
         </div>
     </div>
 
-    <details class="rh-card rh-collapse-card mb-4">
-        <summary class="rh-collapse-summary">
+    <details class="ui-card ui-collapse-card mb-4">
+        <summary class="ui-collapse-summary">
             <div>
                 <h3>
                     <i class="bi bi-bell"></i>
@@ -29,12 +34,12 @@
                 <p>Ver trabajadores que ingresaron al apartado de renuncia voluntaria.</p>
             </div>
 
-            <span class="rh-badge warning">
+            <span class="ui-badge warning">
                 {{ intenciones|length }} pendientes / registradas
             </span>
         </summary>
 
-        <div class="rh-collapse-content">
+        <div class="ui-collapse-content">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead>
@@ -45,6 +50,7 @@
                             <th>Fecha de ingreso</th>
                             <th>Estado</th>
                             <th>Atendido por</th>
+                            <th>Acción</th>
                         </tr>
                     </thead>
 
@@ -73,15 +79,17 @@
 
                             <td>
                                 {% if intencion.estado == 'PENDIENTE' %}
-                                    <span class="rh-badge warning">{{ intencion.get_estado_display }}</span>
+                                    <span class="ui-badge warning">{{ intencion.get_estado_display }}</span>
                                 {% elif intencion.estado == 'CONTACTADO' %}
-                                    <span class="rh-badge info">{{ intencion.get_estado_display }}</span>
+                                    <span class="ui-badge info">{{ intencion.get_estado_display }}</span>
+                                {% elif intencion.estado == 'AUTORIZADO_RECEPCION_RH' %}
+                                    <span class="ui-badge success">{{ intencion.get_estado_display }}</span>
                                 {% elif intencion.estado == 'CONVERTIDO_RENUNCIA' %}
-                                    <span class="rh-badge success">{{ intencion.get_estado_display }}</span>
+                                    <span class="ui-badge success">{{ intencion.get_estado_display }}</span>
                                 {% elif intencion.estado == 'DESCARTADO' %}
-                                    <span class="rh-badge muted">{{ intencion.get_estado_display }}</span>
+                                    <span class="ui-badge muted">{{ intencion.get_estado_display }}</span>
                                 {% else %}
-                                    <span class="rh-badge muted">{{ intencion.get_estado_display }}</span>
+                                    <span class="ui-badge muted">{{ intencion.get_estado_display }}</span>
                                 {% endif %}
                             </td>
 
@@ -92,10 +100,25 @@
                                     <span class="text-muted">Sin atender</span>
                                 {% endif %}
                             </td>
+
+                            <td>
+                                {% if puede_editar_direccion %}
+                                    {% if intencion.estado == 'PENDIENTE' or intencion.estado == 'CONTACTADO' or intencion.estado == 'AUTORIZADO_RECEPCION_RH' %}
+                                    <a href="{% url 'recursos_humanos:intencion_renuncia_seguimiento' intencion.id %}?embed=1"
+                                       class="ui-btn-light btn-sm">
+                                        <i class="bi bi-person-check"></i> Dar seguimiento
+                                    </a>
+                                    {% else %}
+                                    <span class="text-muted">Concluida</span>
+                                    {% endif %}
+                                {% else %}
+                                <span class="text-muted">Sólo Dirección</span>
+                                {% endif %}
+                            </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-4">
+                            <td colspan="7" class="text-center text-muted py-4">
                                 No hay intenciones de renuncia registradas.
                             </td>
                         </tr>
@@ -106,14 +129,14 @@
         </div>
     </details>
 
-    <div class="rh-card">
-        <div class="rh-detail-title">
+    <div class="ui-card">
+        <div class="ui-detail-title">
             <i class="bi bi-file-earmark-word"></i>
             <h3>Renuncias generadas</h3>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
@@ -147,13 +170,15 @@
 
                         <td>
                             {% if renuncia.estado == 'GENERADA' %}
-                                <span class="rh-badge warning">{{ renuncia.get_estado_display }}</span>
+                                <span class="ui-badge warning">{{ renuncia.get_estado_display }}</span>
                             {% elif renuncia.estado == 'FIRMADA' %}
-                                <span class="rh-badge success">{{ renuncia.get_estado_display }}</span>
+                                <span class="ui-badge success">{{ renuncia.get_estado_display }}</span>
+                            {% elif renuncia.estado == 'RECIBIDA_RH' %}
+                                <span class="ui-badge success">{{ renuncia.get_estado_display }}</span>
                             {% elif renuncia.estado == 'CANCELADA' %}
-                                <span class="rh-badge danger">{{ renuncia.get_estado_display }}</span>
+                                <span class="ui-badge danger">{{ renuncia.get_estado_display }}</span>
                             {% else %}
-                                <span class="rh-badge muted">{{ renuncia.get_estado_display }}</span>
+                                <span class="ui-badge muted">{{ renuncia.get_estado_display }}</span>
                             {% endif %}
                         </td>
 
@@ -162,26 +187,26 @@
 
                                 {% if renuncia.documento_generado %}
                                     <a href="{% url 'recursos_humanos:renuncia_download_generada' renuncia.id %}"
-                                    class="rh-btn-light btn-sm">
+                                    class="ui-btn-light btn-sm">
                                         <i class="bi bi-download"></i>
                                         Generada
                                     </a>
                                 {% else %}
-                                    <span class="rh-badge muted">Sin generada</span>
+                                    <span class="ui-badge muted">Sin generada</span>
                                 {% endif %}
 
                                 {% if renuncia.documento_firmado %}
                                     <a href="{% url 'recursos_humanos:renuncia_download_firmada' renuncia.id %}"
-                                    class="rh-btn-light btn-sm">
+                                    class="ui-btn-light btn-sm">
                                         <i class="bi bi-file-earmark-check"></i>
                                         Firmada
                                     </a>
                                 {% else %}
-                                    <span class="rh-badge warning">Sin firmar</span>
+                                    <span class="ui-badge warning">Sin firmar</span>
                                 {% endif %}
 
-                                <a href="{% url 'recursos_humanos:renuncia_subir_firmada' renuncia.id %}?embed=1"
-                                class="rh-btn-primary btn-sm"
+                                {% if renuncia.estado != 'RECIBIDA_RH' and renuncia.intencion_renuncia.estado == 'AUTORIZADO_RECEPCION_RH' %}<a href="{% url 'recursos_humanos:renuncia_subir_firmada' renuncia.id %}?embed=1"
+                                class="ui-btn-primary btn-sm"
                                 data-open-tab="true"
                                 data-tab-id="rh-subir-renuncia-firmada-{{ renuncia.id }}"
                                 data-tab-title="Subir renuncia firmada"
@@ -189,7 +214,25 @@
                                 data-tab-url="{% url 'recursos_humanos:renuncia_subir_firmada' renuncia.id %}?embed=1">
                                     <i class="bi bi-upload"></i>
                                     Subir firmada
-                                </a>
+                                </a>{% elif renuncia.estado != 'RECIBIDA_RH' %}
+                                    <span class="ui-badge warning">Esperando luz verde de Dirección</span>
+                                {% endif %}
+
+                                {% if renuncia.baja_laboral %}
+                                    <a href="{% url 'recursos_humanos:baja_detail' renuncia.baja_laboral.id %}?embed=1"
+                                       class="ui-btn-primary btn-sm">
+                                        <i class="bi bi-person-x"></i>
+                                        Continuar baja
+                                    </a>
+                                {% elif puede_editar_rh and renuncia.estado == 'RECIBIDA_RH' %}
+                                    <form method="post" action="{% url 'recursos_humanos:renuncia_preparar_baja' renuncia.id %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="ui-btn-primary btn-sm">
+                                            <i class="bi bi-arrow-repeat"></i>
+                                            Preparar baja corregida
+                                        </button>
+                                    </form>
+                                {% endif %}
 
                             </div>
                         </td>
@@ -197,7 +240,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="6">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-file-earmark"></i>
                                 <h4>Sin renuncias generadas</h4>
                                 <p>Aún no se ha generado ninguna carta de renuncia voluntaria.</p>

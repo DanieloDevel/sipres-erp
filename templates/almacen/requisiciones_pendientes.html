@@ -1,16 +1,16 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
 
-{% block content %}
-
+{% block extra_css %}
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
-
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/pages/requisiciones_pendientes.css' %}?v=4">
+{% endblock %}
 
+{% block content %}
 
-<div class="rh-page almacen-page almacen-requisiciones-page">
+<div class="almacen-page almacen-requisiciones-page">
 
 
     <!-- =========================================================
@@ -362,6 +362,12 @@
                                     {{ requisicion.get_estado_display }}
                                 </strong>
 
+                                {% if requisicion.asistente_estado == 'DEVOLUCION' %}
+                                    <small>Visita en campo</small>
+                                {% elif requisicion.asistente_estado == 'VISITA_TERMINADA' %}
+                                    <small>Visita terminada · servicio aún abierto</small>
+                                {% endif %}
+
                             </div>
 
 
@@ -419,7 +425,25 @@
 
                     <!-- ACCIÓN PRINCIPAL -->
 
-                    {% if requisicion.resultado_almacen_enviado %}
+                    {% if requisicion.asistente_estado == "PREPARACION" or requisicion.asistente_estado == "GENERAR_VALE" or requisicion.asistente_estado == "EVIDENCIAS" %}
+                        <a href="{% url 'almacen:preparacion_servicio' requisicion.preparacion_operativa.pk %}?embed=1" class="btn btn-success almacen-accion-principal"><i class="bi bi-arrow-right-circle"></i> Continuar proceso</a>
+                    {% elif requisicion.asistente_estado == "DEVOLUCION" %}
+                        <a href="{% url 'almacen:registrar_devolucion' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-success almacen-accion-principal"><i class="bi bi-box-arrow-in-down"></i> Registrar devolución</a>
+                    {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}
+                        <a href="{% url 'almacen:conclusion_visita' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-outline-success almacen-accion-principal"><i class="bi bi-check-circle"></i> Concluir visita</a>
+                    {% elif requisicion.asistente_estado == "REQUIERE_OTRA_VISITA" or requisicion.asistente_estado == "LISTO_CERRAR_SERVICIO" or requisicion.asistente_estado == "SERVICIO_CERRADO" %}
+                        <a href="{% url 'almacen:conclusion_visita' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-outline-success almacen-accion-principal"><i class="bi bi-eye"></i> Ver conclusión</a>
+                    {% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
+
+                        <a href="{% url 'almacen:orden_preparacion_servicio' requisicion.pk %}?embed=1"
+                           class="btn btn-success almacen-accion-principal">
+
+                            <i class="bi bi-clipboard-check"></i>
+                            Ver orden e iniciar preparación
+
+                        </a>
+
+                    {% elif requisicion.resultado_almacen_enviado %}
 
                         <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
                            class="btn btn-outline-success almacen-accion-principal">
@@ -458,6 +482,8 @@
                     <!-- ACCIONES SECUNDARIAS -->
 
                     <div class="almacen-requisicion-secundarias">
+
+                        {% if requisicion.vale_operativo %}<a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-printer"></i> Reimprimir vale</a>{% endif %}
 
 
                         <a href="{% url 'ventas:requisicion_material_detail' requisicion.pk %}?embed=1&origen=almacen"

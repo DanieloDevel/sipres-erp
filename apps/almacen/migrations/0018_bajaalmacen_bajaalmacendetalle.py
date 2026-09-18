@@ -1,0 +1,13 @@
+import apps.almacen.models
+import django.db.models.deletion
+from django.conf import settings
+from django.db import migrations, models
+from django.utils import timezone
+
+
+class Migration(migrations.Migration):
+    dependencies = [("almacen", "0017_resolucion_cuarentena_incidencia"), migrations.swappable_dependency(settings.AUTH_USER_MODEL)]
+    operations = [
+        migrations.CreateModel(name="BajaAlmacen", fields=[("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")), ("folio", models.CharField(blank=True, max_length=30, null=True, unique=True)), ("estado", models.CharField(choices=[("BORRADOR", "Preparando relación"), ("PENDIENTE_FIRMA", "Pendiente de firma"), ("FIRMADA", "Formato firmado"), ("APLICADA", "Baja aplicada"), ("CANCELADA", "Cancelada")], default="BORRADOR", max_length=25)), ("fecha", models.DateField(default=timezone.localdate)), ("observaciones", models.TextField(blank=True, null=True)), ("formato_firmado", models.FileField(blank=True, null=True, upload_to=apps.almacen.models.formato_baja_upload_to)), ("fecha_formato_cargado", models.DateTimeField(blank=True, null=True)), ("fecha_aplicacion", models.DateTimeField(blank=True, null=True)), ("creado_en", models.DateTimeField(auto_now_add=True)), ("actualizado_en", models.DateTimeField(auto_now=True)), ("aplicada_por", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="bajas_almacen_aplicadas", to=settings.AUTH_USER_MODEL)), ("creada_por", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="bajas_almacen_creadas", to=settings.AUTH_USER_MODEL)), ("formato_cargado_por", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="formatos_baja_cargados", to=settings.AUTH_USER_MODEL))], options={"verbose_name": "Baja de almacén", "verbose_name_plural": "Bajas de almacén", "ordering": ["-creado_en", "-pk"]}),
+        migrations.CreateModel(name="BajaAlmacenDetalle", fields=[("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")), ("motivo", models.TextField()), ("creado_en", models.DateTimeField(auto_now_add=True)), ("baja", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="detalles", to="almacen.bajaalmacen")), ("cuarentena", models.OneToOneField(on_delete=django.db.models.deletion.PROTECT, related_name="solicitud_baja", to="almacen.cuarentenaalmacen"))], options={"verbose_name": "Detalle de baja de almacén", "verbose_name_plural": "Detalles de bajas de almacén", "ordering": ["pk"]}),
+    ]

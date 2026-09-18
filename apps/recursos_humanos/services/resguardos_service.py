@@ -7,6 +7,7 @@ from docx.shared import Cm
 from docxtpl import DocxTemplate, InlineImage
 
 from apps.recursos_humanos.models import PlantillaDocumento, ResguardoTrabajador
+from .plantillas_service import empresa_del_trabajador, obtener_plantilla_para_empresa
 
 
 def obtener_mes_en_espanol(numero_mes):
@@ -66,25 +67,11 @@ def construir_articulos_resguardados(resguardo):
 
 
 def obtener_plantilla_resguardo(resguardo):
-    if resguardo.plantilla:
-        return resguardo.plantilla
-
-    plantilla = PlantillaDocumento.objects.filter(
+    return obtener_plantilla_para_empresa(
         tipo_documento=PlantillaDocumento.TipoDocumento.RESGUARDO,
-        activa=True,
-        es_predeterminada=True
-    ).first()
-
-    if not plantilla:
-        plantilla = PlantillaDocumento.objects.filter(
-            tipo_documento=PlantillaDocumento.TipoDocumento.RESGUARDO,
-            activa=True
-        ).first()
-
-    if not plantilla:
-        raise ValueError('No existe una plantilla activa de tipo Resguardo.')
-
-    return plantilla
+        empresa=empresa_del_trabajador(resguardo.trabajador),
+        plantilla=resguardo.plantilla if resguardo.plantilla_id else None,
+    )
 
 
 def obtener_imagen_inline(documento, imagen_field):
@@ -99,11 +86,15 @@ def obtener_imagen_inline(documento, imagen_field):
 
 def construir_contexto_resguardo(resguardo, documento):
     trabajador = resguardo.trabajador
+    empresa = empresa_del_trabajador(trabajador)
     fecha = resguardo.fecha_entrega
 
     return {
-        'empresa_firma': 'Xalapa, Ver',
-        'empresa_razon_social': 'GRUPO DESARROLLADOR DE SISTEMAS EN REDES DE VOZ Y DATOS, S.A. DE C.V.',
+        'empresa_firma': empresa.lugar_firma or '',
+        'empresa_razon_social': empresa.razon_social or empresa.nombre_comercial,
+        'empresa_domicilio': empresa.domicilio_fiscal or '',
+        'empresa_rfc': empresa.rfc or '',
+        'representante_nombre': empresa.representante_legal or '',
 
         'fecha_resguardo_dia': fecha.day,
         'fecha_resguardo_mes': obtener_mes_en_espanol(fecha.month),

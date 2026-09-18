@@ -3,13 +3,16 @@
 
 {% block title %}Incapacidad | RH{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-hospital"></i>
@@ -19,24 +22,24 @@
         </div>
 
         <div class="d-flex gap-2 flex-wrap">
-            <a href="{% url 'recursos_humanos:incapacidad_update' incapacidad.id %}?embed=1" class="rh-btn-primary">
+            <a href="{% url 'recursos_humanos:incapacidad_update' incapacidad.id %}?embed=1" class="ui-btn-primary">
                 <i class="bi bi-pencil-square"></i>
                 Editar
             </a>
 
-            <a href="{% url 'recursos_humanos:incapacidades' %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:incapacidades' %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-arrow-left"></i>
                 Volver
             </a>
         </div>
     </div>
 
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-hospital"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ incapacidad.get_tipo_display }}</h3>
             <p>
                 {{ incapacidad.fecha_inicio|date:"d/m/Y" }}
@@ -46,27 +49,27 @@
                 {{ incapacidad.dias }} día(s)
             </p>
 
-            <div class="rh-profile-badges">
+            <div class="ui-profile-badges">
                 {% if incapacidad.estado == 'REGISTRADA' %}
-                    <span class="rh-badge success">{{ incapacidad.get_estado_display }}</span>
+                    <span class="ui-badge success">{{ incapacidad.get_estado_display }}</span>
                 {% else %}
-                    <span class="rh-badge danger">{{ incapacidad.get_estado_display }}</span>
+                    <span class="ui-badge danger">{{ incapacidad.get_estado_display }}</span>
                 {% endif %}
 
-                <span class="rh-badge muted">{{ incapacidad.trabajador.nombre_completo }}</span>
+                <span class="ui-badge muted">{{ incapacidad.trabajador.nombre_completo }}</span>
             </div>
         </div>
     </div>
 
-    <div class="rh-detail-grid">
+    <div class="ui-detail-grid">
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-person-vcard"></i>
                 <h3>Trabajador</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div class="full">
                     <span>Nombre</span>
                     <strong>{{ incapacidad.trabajador.nombre_completo }}</strong>
@@ -84,13 +87,13 @@
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-calendar2-week"></i>
                 <h3>Periodo</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div>
                     <span>Fecha inicio</span>
                     <strong>{{ incapacidad.fecha_inicio|date:"d/m/Y" }}</strong>
@@ -113,13 +116,13 @@
             </div>
         </div>
 
-        <div class="rh-detail-card rh-detail-card-wide">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card ui-detail-card-wide">
+            <div class="ui-detail-title">
                 <i class="bi bi-file-earmark-medical"></i>
                 <h3>Comprobante y observaciones</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div>
                     <span>Folio</span>
                     <strong>{{ incapacidad.folio|default:"N/A" }}</strong>
@@ -127,7 +130,7 @@
 
                 <div>
                     <span>Registrado por</span>
-                    <strong>{{ incapacidad.registrado_por.get_full_name|default:incapacidad.registrado_por.username|default:"N/A" }}</strong>
+                    <strong>{% if incapacidad.registrado_por %}{{ incapacidad.registrado_por.get_full_name|default:incapacidad.registrado_por.username }}{% else %}N/A{% endif %}</strong>
                 </div>
 
                 <div class="full">
@@ -150,12 +153,38 @@
             </div>
         </div>
 
+        <div class="ui-detail-card ui-detail-card-wide">
+            <div class="ui-detail-title">
+                <i class="bi bi-person-check"></i>
+                <h3>Seguimiento de reincorporación</h3>
+            </div>
+            <div class="ui-detail-list">
+                <div><span>Resultado</span><strong>{{ incapacidad.get_estado_reincorporacion_display }}</strong></div>
+                <div><span>Fecha verificada</span><strong>{{ incapacidad.fecha_reincorporacion|date:"d/m/Y"|default:"Pendiente" }}</strong></div>
+                <div><span>Confirmó</span><strong>{% if incapacidad.reincorporacion_confirmada_por %}{{ incapacidad.reincorporacion_confirmada_por.get_full_name|default:incapacidad.reincorporacion_confirmada_por.username }}{% else %}Pendiente{% endif %}</strong></div>
+                <div class="full"><span>Observaciones</span><strong>{{ incapacidad.observaciones_reincorporacion|default:"Sin observaciones" }}</strong></div>
+            </div>
+            {% if puede_confirmar_reincorporacion %}
+            <form method="post" action="{% url 'recursos_humanos:incapacidad_confirmar_reincorporacion' incapacidad.id %}" class="mt-3">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-6">{{ reincorporacion_form.resultado.label_tag }}{{ reincorporacion_form.resultado }}</div>
+                    <div class="col-md-6">{{ reincorporacion_form.fecha_reincorporacion.label_tag }}{{ reincorporacion_form.fecha_reincorporacion }}</div>
+                    <div class="col-12">{{ reincorporacion_form.observaciones.label_tag }}{{ reincorporacion_form.observaciones }}</div>
+                    <div class="col-12"><button type="submit" class="ui-btn-primary"><i class="bi bi-check-circle"></i> Registrar verificación</button></div>
+                </div>
+            </form>
+            {% elif incapacidad.estado == 'REGISTRADA' and incapacidad.estado_reincorporacion == 'PENDIENTE' %}
+            <p class="text-muted mt-3 mb-0">La verificación se habilitará después de que concluya la incapacidad.</p>
+            {% endif %}
+        </div>
+
     </div>
 
     {% if incapacidad.estado == 'REGISTRADA' %}
     <form method="post" action="{% url 'recursos_humanos:incapacidad_cancelar' incapacidad.id %}" class="mt-3">
         {% csrf_token %}
-        <button type="submit" class="rh-btn-light">
+        <button type="submit" class="ui-btn-light">
             <i class="bi bi-x-circle"></i>
             Cancelar incapacidad
         </button>

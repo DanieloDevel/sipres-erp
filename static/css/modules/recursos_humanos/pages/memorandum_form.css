@@ -1,0 +1,35 @@
+.memorandum-editor {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: clamp(1.5rem, 4vw, 3.75rem);
+    border: 1px solid var(--ui-border, #dfe3e8);
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+    color: #111827;
+    font-family: Arial, sans-serif;
+    font-size: 1rem;
+    line-height: 1.55;
+}
+
+.memorandum-editor p { margin: 0 0 2rem; }
+.memorandum-editor__fecha { text-align: right; }
+.memorandum-editor__empresa { max-width: 560px; font-weight: 600; }
+.memorandum-editor__destinatario { margin-top: 2.5rem !important; }
+.memorandum-editor__asunto { display: inline-block; margin-top: .75rem; }
+.memorandum-editor__campo {
+    margin: -0.75rem 0 1.5rem;
+    padding: 1rem;
+    border: 2px dashed var(--ui-primary, #2563eb);
+    border-radius: 10px;
+    background: #eff6ff;
+}
+.memorandum-editor__campo label { display: block; margin-bottom: .45rem; font-weight: 700; color: #1d4ed8; }
+.memorandum-editor__campo textarea { min-height: 120px; resize: vertical; background: #fff; }
+.memorandum-editor__campo small { display: block; margin-top: .45rem; color: #475569; }
+.memorandum-editor__firma { margin-top: 3rem !important; text-align: center; }
+
+@media (max-width: 767px) {
+    .memorandum-editor { padding: 1.25rem; font-size: .92rem; }
+    .memorandum-editor p { margin-bottom: 1.35rem; }
+}

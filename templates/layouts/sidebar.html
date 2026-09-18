@@ -1,5 +1,6 @@
 {% load sistema_extras %}
-{% load static %}
+{% load static permisos_tags %}
+{% tiene_permiso user "DIRECCION" "autorizar" as puede_autorizar_direccion %}
 
 <aside class="app-sidebar">
 
@@ -103,7 +104,7 @@
                     <span>Consulta de asistencias</span>
                 </a>
 
-                <a href="{% url 'direccion:autorizaciones' %}?embed=1"
+                {% if puede_autorizar_direccion %}<a href="{% url 'direccion:autorizaciones' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
                 data-tab-id="direccion-autorizaciones"
@@ -112,7 +113,7 @@
                 data-tab-url="{% url 'direccion:autorizaciones' %}?embed=1">
                     <i class="bi bi-patch-check"></i>
                     <span>Autorizaciones</span>
-                </a>
+                </a>{% endif %}
 
                 <a href="{% url 'direccion:reportes_ejecutivos' %}?embed=1"
                 class="sidebar-sublink"
@@ -133,6 +134,14 @@
                 data-tab-url="{% url 'direccion:empresas' %}?embed=1">
                     <i class="bi bi-buildings"></i>
                     <span>Empresas</span>
+                </a>
+                <a href="{% url 'direccion:salarios_contractuales' %}?embed=1"
+                class="sidebar-sublink" data-open-tab="true"
+                data-tab-id="direccion-salarios-contractuales"
+                data-tab-title="Dirección - Configuración salarial"
+                data-tab-icon="bi-cash-coin"
+                data-tab-url="{% url 'direccion:salarios_contractuales' %}?embed=1">
+                    <i class="bi bi-cash-coin"></i><span>Configuración salarial</span>
                 </a>
                 <a href="{% url 'recursos_humanos:memorandums' %}?embed=1"
                 class="sidebar-sublink"
@@ -365,6 +374,17 @@
                     <span>Existencias</span>
                 </a>
 
+                <a href="{% url 'almacen:historial_movimientos' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-historial"
+                data-tab-title="Historial de movimientos"
+                data-tab-icon="bi-clock-history"
+                data-tab-url="{% url 'almacen:historial_movimientos' %}?embed=1">
+                    <i class="bi bi-clock-history"></i>
+                    <span>Historial</span>
+                </a>
+
             </div>
         </div>
         {% endif %}
@@ -423,6 +443,8 @@
 
             <div class="sidebar-submenu">
 
+                <div class="sidebar-module-label">Accesos rápidos</div>
+
                 <a href="{% url 'recursos_humanos:asistencias_diarias' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -445,6 +467,12 @@
                     <span>Dashboard RH</span>
                 </a>
 
+                <div class="sidebar-module" data-sidebar-module="personal">
+                    <button class="sidebar-module-toggle" type="button" aria-expanded="true">
+                        <span><i class="bi bi-person-vcard"></i> Personal y expedientes</span>
+                        <i class="bi bi-chevron-down sidebar-module-chevron"></i>
+                    </button>
+                    <div class="sidebar-module-items">
                 <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -466,7 +494,15 @@
                     <i class="bi bi-folder"></i>
                     <span>Expedientes</span>
                 </a>
+                    </div>
+                </div>
 
+                <div class="sidebar-module" data-sidebar-module="documentos">
+                    <button class="sidebar-module-toggle" type="button" aria-expanded="true">
+                        <span><i class="bi bi-file-earmark-text"></i> Documentos laborales</span>
+                        <i class="bi bi-chevron-down sidebar-module-chevron"></i>
+                    </button>
+                    <div class="sidebar-module-items">
                 <a href="{% url 'recursos_humanos:contratos' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -576,7 +612,15 @@
                     <i class="bi bi-person-x"></i>
                     <span>Bajas laborales</span>
                 </a>
+                    </div>
+                </div>
 
+                <div class="sidebar-module" data-sidebar-module="control">
+                    <button class="sidebar-module-toggle" type="button" aria-expanded="false">
+                        <span><i class="bi bi-sliders"></i> Control y configuración</span>
+                        <i class="bi bi-chevron-down sidebar-module-chevron"></i>
+                    </button>
+                    <div class="sidebar-module-items" hidden>
                 <a href="{% url 'recursos_humanos:asistencias_configuracion' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -631,6 +675,27 @@
                     <i class="bi bi-file-earmark-richtext"></i>
                     <span>Plantillas</span>
                 </a>
+                    </div>
+                </div>
+
+                <div class="sidebar-module" data-sidebar-module="prestaciones">
+                    <button class="sidebar-module-toggle" type="button" aria-expanded="false">
+                        <span><i class="bi bi-wallet2"></i> Prestaciones y descuentos</span>
+                        <i class="bi bi-chevron-down sidebar-module-chevron"></i>
+                    </button>
+                    <div class="sidebar-module-items" hidden>
+                        <a href="{% url 'recursos_humanos:imss_infonavit' %}?embed=1"
+                            class="sidebar-sublink"
+                            data-open-tab="true"
+                            data-tab-id="rh-infonavit"
+                            data-tab-title="RH - Infonavit"
+                            data-tab-icon="bi-house-heart"
+                            data-tab-url="{% url 'recursos_humanos:imss_infonavit' %}?embed=1">
+                            <i class="bi bi-house-heart"></i>
+                            <span>Infonavit</span>
+                        </a>
+                    </div>
+                </div>
 
             </div>
         </div>

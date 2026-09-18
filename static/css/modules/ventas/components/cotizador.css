@@ -1,0 +1,349 @@
+/* =========================================================
+   05. COTIZADOR / MESA DE TRABAJO
+========================================================= */
+
+.cotizador-page {
+    padding-right: 5px;
+    padding-left: 5px;
+}
+
+.cotizador-page .cotizador-header {
+    display: grid;
+    grid-template-columns: minmax(240px, 1fr) minmax(620px, 720px) auto;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.cotizador-page .cotizador-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(140px, 0.5fr));
+    gap: 10px;
+    width: 100%;
+    max-width: 500px;
+    margin: 0;
+}
+
+.cotizador-page .cotizador-kpi-grid .ui-kpi-card {
+    min-width: 140px;
+    max-height: 72px;
+    padding: 9px 12px;
+    border-radius: 5px;
+}
+
+.cotizador-page .cotizador-kpi-grid .ui-kpi-card span {
+    margin-bottom: 4px;
+    font-size: 0.68rem;
+    white-space: nowrap;
+}
+
+.cotizador-page .cotizador-kpi-grid .ui-kpi-card strong {
+    max-width: none;
+    padding-right: 20px;
+    overflow: visible;
+    font-size: 1.02rem;
+    text-overflow: initial;
+    white-space: nowrap;
+}
+
+.cotizador-page .cotizador-kpi-grid .ui-kpi-card i {
+    right: 8px;
+    bottom: 8px;
+    opacity: 0.18;
+    font-size: 1.25rem;
+}
+
+.cotizador-workspace {
+    display: grid;
+    grid-template-columns: minmax(600px, 1fr) 370px 310px;
+    gap: 12px;
+    align-items: start;
+}
+
+.cotizador-cliente,
+.cotizador-costos,
+.cotizador-side {
+    min-width: 0;
+}
+
+.cotizador-costos,
+.cotizador-side {
+    position: sticky;
+    top: 12px;
+}
+
+/* Tablas de trabajo */
+.cotizador-tabla-cliente {
+    min-width: 900px;
+}
+
+.cotizador-tabla-costos {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+}
+
+.cotizador-page .cotizador-tabla-cliente thead th,
+.cotizador-page .cotizador-tabla-costos thead th {
+    color: var(--color-black) !important;
+    background: var(--ventas-azul-tabla) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.28);
+    border-bottom: 1px solid var(--ventas-azul-borde) !important;
+    font-weight: 550;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+}
+
+.cotizador-page .cotizador-tabla-cliente thead th:last-child,
+.cotizador-page .cotizador-tabla-costos thead th:last-child {
+    border-right: 0;
+}
+
+.cotizador-tabla-cliente th,
+.cotizador-tabla-cliente td,
+.cotizador-tabla-costos th,
+.cotizador-tabla-costos td {
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.cotizador-tabla-cliente .cotizador-desc-cell {
+    white-space: normal;
+}
+
+.cotizador-tabla-costos tbody tr {
+    transition: height 0.12s ease;
+}
+
+.cotizador-cant-cell {
+    width: 70px;
+}
+
+.cotizador-sat-cell {
+    width: 100px;
+}
+
+.cotizador-sat-cell .cotizador-inline-input {
+    width: 88px;
+}
+
+.cotizador-inline-input {
+    min-height: 30px !important;
+    height: 30px;
+    padding: 0.2rem 0.45rem !important;
+    font-size: 0.7rem !important;
+}
+
+.cotizador-tabla-costos .cotizador-inline-input {
+    width: 82px !important;
+    min-width: 82px !important;
+}
+
+.cotizador-costos {
+    min-width: 370px;
+}
+
+.cotizador-costos .table-responsive {
+    overflow-x: hidden;
+}
+
+/* Columnas costos */
+.cotizador-tabla-costos th:nth-child(1),
+.cotizador-tabla-costos td:nth-child(1) {
+    width: 34px;
+}
+
+.cotizador-tabla-costos th:nth-child(2),
+.cotizador-tabla-costos td:nth-child(2),
+.cotizador-tabla-costos th:nth-child(3),
+.cotizador-tabla-costos td:nth-child(3) {
+    width: 105px;
+}
+
+.cotizador-tabla-costos th:nth-child(4),
+.cotizador-tabla-costos td:nth-child(4) {
+    width: 90px;
+}
+
+.cotizador-tabla-costos th:nth-child(5),
+.cotizador-tabla-costos td:nth-child(5) {
+    width: 42px;
+}
+
+/* Descripción e imagen */
+.cotizador-desc-cell {
+    min-width: 240px;
+    max-width: 270px;
+}
+
+.cotizador-desc-cell strong {
+    display: block;
+    margin-bottom: 4px;
+    line-height: 1.22;
+}
+
+.cotizador-desc-cell .small {
+    line-height: 1.25;
+}
+
+.cotizador-img-cell {
+    width: 96px;
+    min-width: 96px;
+    text-align: center;
+}
+
+.cotizador-partida-img {
+    width: 84px;
+    height: 74px;
+    object-fit: cover;
+    background: var(--ventas-fondo);
+    border: 1px solid var(--ventas-borde);
+    border-radius: 5px;
+}
+
+.cotizador-partida-img-empty {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-subtle);
+    font-size: 1.25rem;
+}
+
+/* Botones de tablas */
+.cotizador-tabla-cliente .btn,
+.cotizador-tabla-costos .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 32px;
+}
+
+.cotizador-tabla-cliente .btn-outline-danger {
+    padding: 0.28rem 0.5rem;
+    font-size: 0.78rem;
+}
+
+.cotizador-tabla-costos .btn {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    padding: 0;
+}
+
+/* Catálogo lateral dentro del cotizador */
+.cotizador-product-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: calc(100vh - 250px);
+    padding-right: 3px;
+    overflow-y: auto;
+}
+
+.cotizador-product-card {
+    padding: 9px;
+    background: var(--ventas-fondo);
+    border: 1px solid var(--ventas-borde);
+    border-radius: 5px;
+}
+
+.cotizador-botones-docs {
+    padding: 9px;
+    background: var(--ventas-fondo-docs);
+    border: 1px solid var(--ventas-borde);
+    border-radius: 5px;
+}
+
+.cotizador-product-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.cotizador-product-info strong {
+    font-size: 0.85rem;
+    line-height: 1.2;
+}
+
+.cotizador-product-info .small {
+    font-size: 0.74rem;
+}
+
+.cotizador-product-actions {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+}
+
+.cotizador-product-actions .form-control-sm {
+    min-height: 30px;
+    font-size: 0.8rem;
+}
+
+.cotizador-side .ventas-product-thumb {
+    width: 58px;
+    height: 58px;
+    flex: 0 0 58px;
+}
+
+/* Resúmenes tipo Excel */
+.cotizador-resumen {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    width: 100%;
+    margin-top: 12px;
+}
+
+.cotizador-resumen-row {
+    display: grid;
+    grid-template-columns: 120px 140px;
+    align-items: center;
+    min-height: 34px;
+    border-bottom: 1px solid #dbe4ef;
+    font-size: 0.86rem;
+}
+
+.cotizador-resumen-row span,
+.cotizador-resumen-row strong {
+    padding: 6px 10px;
+    color: var(--ventas-texto);
+    font-weight: 900;
+    text-align: right;
+}
+
+.cotizador-resumen-row span {
+    background: var(--ventas-fondo);
+    text-transform: uppercase;
+}
+
+.cotizador-resumen-row strong {
+    background: var(--color-surface);
+}
+
+.cotizador-resumen-total span,
+.cotizador-resumen-total strong {
+    border-top: 2px solid var(--ventas-texto);
+    font-size: 0.92rem;
+}
+
+.cotizador-resumen-costos .cotizador-resumen-row {
+    grid-template-columns: 115px 1fr;
+    width: 100%;
+}
+
+.cotizador-resumen-ganancia {
+    width: 100%;
+    margin-top: 10px;
+}
+
+.cotizador-resumen-ganancia span,
+.cotizador-resumen-ganancia strong {
+    color: var(--color-black);
+    background: #fff200;
+    border-top: 2px solid var(--color-black);
+    border-bottom: 2px solid var(--color-black);
+}

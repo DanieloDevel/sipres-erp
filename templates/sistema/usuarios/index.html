@@ -1,16 +1,19 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}Usuarios | Sistema{% endblock %}
 
-{% block content %}
-
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+{% endblock %}
 
-<section class="rh-page">
+{% block content %}
+{% tiene_permiso user "SISTEMA" "autorizar" as puede_autorizar_sistema %}
 
-    <div class="rh-header">
+<section class="ui-page">
+
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-person-gear"></i>
@@ -19,16 +22,16 @@
             <p>Gestión de accesos, perfiles, roles y vinculación con trabajadores.</p>
         </div>
 
-        <a href="{% url 'sistema:usuario_create' %}?embed=1" class="rh-btn-primary">
+        <a href="{% url 'sistema:usuario_create' %}?embed=1" class="ui-btn-primary">
             <i class="bi bi-plus-circle"></i>
             Nuevo usuario
         </a>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
-        <div class="rh-toolbar">
-            <div class="rh-search">
+        <div class="ui-toolbar">
+            <div class="ui-search">
                 <i class="bi bi-search"></i>
                 <input
                     type="text"
@@ -39,8 +42,8 @@
             </div>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Usuario</th>
@@ -74,9 +77,9 @@
 
                         <td>
                             {% if perfil and perfil.rol %}
-                                <span class="rh-badge muted">{{ perfil.rol.nombre }}</span>
+                                <span class="ui-badge muted">{{ perfil.rol.nombre }}</span>
                             {% else %}
-                                <span class="rh-badge danger">Sin rol</span>
+                                <span class="ui-badge danger">Sin rol</span>
                             {% endif %}
                         </td>
 
@@ -84,22 +87,22 @@
                             {% if perfil and perfil.trabajador %}
                                 <strong>{{ perfil.trabajador.nombre_completo }}</strong>
                             {% else %}
-                                <span class="rh-badge muted">Sin vínculo</span>
+                                <span class="ui-badge muted">Sin vínculo</span>
                             {% endif %}
                         </td>
 
                         <td>
                             {% if usuario.is_active and perfil and perfil.activo %}
-                                <span class="rh-badge success">Activo</span>
+                                <span class="ui-badge success">Activo</span>
                             {% elif usuario.is_active %}
-                                <span class="rh-badge muted">Usuario activo / perfil inactivo</span>
+                                <span class="ui-badge muted">Usuario activo / perfil inactivo</span>
                             {% else %}
-                                <span class="rh-badge danger">Inactivo</span>
+                                <span class="ui-badge danger">Inactivo</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
 
                                 <a href="{% url 'sistema:usuario_detail' usuario.id %}?embed=1" title="Ver usuario">
                                     <i class="bi bi-eye"></i>
@@ -109,11 +112,11 @@
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
 
-                                <a href="{% url 'sistema:usuario_password_update' usuario.id %}?embed=1" title="Cambiar contraseña">
+                                {% if puede_autorizar_sistema %}<a href="{% url 'sistema:usuario_password_update' usuario.id %}?embed=1" title="Cambiar contraseña">
                                     <i class="bi bi-key"></i>
-                                </a>
+                                </a>{% endif %}
 
-                                {% if usuario != request.user %}
+                                {% if usuario != request.user and puede_autorizar_sistema %}
                                 <form method="post" action="{% url 'sistema:usuario_toggle_activo' usuario.id %}" style="display:inline;">
                                     {% csrf_token %}
                                     <button type="submit" title="Activar/desactivar" class="sistema-icon-button">
@@ -133,7 +136,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="6">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-person-x"></i>
                                 <h4>Sin usuarios registrados</h4>
                                 <p>Crea el primer usuario del sistema.</p>

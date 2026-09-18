@@ -3,15 +3,17 @@
 
 {% block title %}Reglamento interno{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-journal-text"></i>
                 Reglamento
             </span>
@@ -21,9 +23,9 @@
             </p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             <a href="{% url 'reglamento:reglamento_interno_create' %}?embed=1"
-               class="rh-btn rh-btn-primary"
+               class="ui-btn ui-btn-primary"
                data-open-tab="true"
                data-tab-id="reglamento-interno-nuevo"
                data-tab-title="Importar reglamento interno"
@@ -36,8 +38,8 @@
     </div>
 
     {% if reglamento_vigente %}
-        <div class="rh-card" style="margin-bottom: 18px;">
-            <div class="rh-card-header">
+        <div class="ui-card" style="margin-bottom: 18px;">
+            <div class="ui-card-header">
                 <div>
                     <h3>
                         <i class="bi bi-check-circle"></i>
@@ -47,31 +49,31 @@
                 </div>
             </div>
 
-            <div class="rh-detail-grid">
-                <div class="rh-detail-item">
+            <div class="ui-detail-grid">
+                <div class="ui-detail-item">
                     <span>Título</span>
                     <strong>{{ reglamento_vigente.titulo }}</strong>
                 </div>
 
-                <div class="rh-detail-item">
+                <div class="ui-detail-item">
                     <span>Versión</span>
                     <strong>{{ reglamento_vigente.version|default:"Sin versión" }}</strong>
                 </div>
 
-                <div class="rh-detail-item">
+                <div class="ui-detail-item">
                     <span>Fecha de vigencia</span>
                     <strong>{{ reglamento_vigente.fecha_vigencia|date:"d/m/Y" }}</strong>
                 </div>
 
-                <div class="rh-detail-item">
+                <div class="ui-detail-item">
                     <span>Estado</span>
                     <strong>{{ reglamento_vigente.get_estado_display }}</strong>
                 </div>
             </div>
 
-            <div class="rh-actions-row" style="margin-top: 16px;">
+            <div class="ui-actions-row" style="margin-top: 16px;">
                 <a href="{% url 'reglamento:reglamento_interno_detail' reglamento_vigente.id %}?embed=1"
-                   class="rh-btn rh-btn-secondary"
+                   class="ui-btn ui-btn-secondary"
                    data-open-tab="true"
                    data-tab-id="reglamento-interno-{{ reglamento_vigente.id }}"
                    data-tab-title="Reglamento interno"
@@ -82,7 +84,7 @@
                 </a>
 
                 <a href="{% url 'reglamento:reglamento_interno_archivo' reglamento_vigente.id %}"
-                   class="rh-btn rh-btn-primary"
+                   class="ui-btn ui-btn-primary"
                    target="_blank">
                     <i class="bi bi-file-earmark-text"></i>
                     Abrir archivo
@@ -91,8 +93,8 @@
         </div>
     {% endif %}
 
-    <div class="rh-card">
-        <div class="rh-card-header">
+    <div class="ui-card">
+        <div class="ui-card-header">
             <div>
                 <h3>
                     <i class="bi bi-folder2-open"></i>
@@ -103,8 +105,8 @@
         </div>
 
         {% if reglamentos %}
-            <div class="rh-table-responsive">
-                <table class="rh-table">
+            <div class="ui-table-responsive">
+                <table class="ui-table">
                     <thead>
                         <tr>
                             <th>Título</th>
@@ -128,7 +130,7 @@
                                 <td>{{ reglamento.version|default:"-" }}</td>
                                 <td>{{ reglamento.fecha_vigencia|date:"d/m/Y"|default:"Sin fecha definida" }}</td>
                                 <td>
-                                    <span class="rh-badge">
+                                    <span class="ui-badge">
                                         {{ reglamento.get_estado_display }}
                                     </span>
                                 </td>
@@ -140,9 +142,9 @@
                                     {% endif %}
                                 </td>
                                 <td>
-                                    <div class="rh-table-actions">
+                                    <div class="ui-table-actions">
                                         <a href="{% url 'reglamento:reglamento_interno_detail' reglamento.id %}?embed=1"
-                                           class="rh-icon-btn"
+                                           class="ui-icon-btn"
                                            title="Ver detalle"
                                            data-open-tab="true"
                                            data-tab-id="reglamento-interno-{{ reglamento.id }}"
@@ -153,7 +155,7 @@
                                         </a>
 
                                         <a href="{% url 'reglamento:reglamento_interno_archivo' reglamento.id %}"
-                                           class="rh-icon-btn"
+                                           class="ui-icon-btn"
                                            title="Abrir archivo"
                                            target="_blank">
                                             <i class="bi bi-box-arrow-up-right"></i>
@@ -166,7 +168,7 @@
                 </table>
             </div>
         {% else %}
-            <div class="rh-empty">
+            <div class="ui-empty">
                 <i class="bi bi-journal-x"></i>
                 <h4>No hay reglamentos importados</h4>
                 <p>Importa el reglamento interno oficial para que pueda visualizarse en Mi espacio.</p>

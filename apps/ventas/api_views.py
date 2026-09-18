@@ -8,7 +8,9 @@ from django.utils.dateparse import parse_date, parse_time
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .models import SiteSurveyEntrada
+from .models import ExpedienteServicio, SiteSurveyEntrada, SiteSurveyInstaladorAsignado
+from apps.recursos_humanos.services.instaladores_service import resolver_tecnico_instalador
+from apps.ventas.services.responsables import resolver_cotizador_por_nombre
 
 
 def obtener_valor(data, *paths, default=""):
@@ -38,6 +40,30 @@ def limpiar_decimal(valor):
         return None
 
 
+def extraer_instaladores(payload):
+    personal = payload.get("personal") or {}
+    valores = personal.get("instaladores") or payload.get("instaladores") or []
+    if not valores:
+        legado = obtener_valor(payload, "tecnico_nombre", "personal.tecnico_nombre")
+        valores = [legado] if legado else []
+    resultado = []
+    for valor in valores:
+        if isinstance(valor, dict):
+            nombre = str(valor.get("nombre") or valor.get("nombre_completo") or "").strip()
+            trabajador_id = valor.get("trabajador_id") or valor.get("id")
+            identificador = valor.get("identificador_externo") or valor.get("external_id")
+        else:
+            nombre = str(valor or "").strip()
+            trabajador_id = None
+            identificador = None
+        trabajador = resolver_tecnico_instalador(trabajador_id, nombre)
+        if trabajador and not nombre:
+            nombre = trabajador.nombre_completo
+        if nombre:
+            resultado.append((trabajador, nombre, identificador))
+    return resultado
+
+
 def validar_api_key(request):
     token_recibido = request.headers.get("X-SIPRES-API-KEY", "").strip()
     token_configurado = getattr(settings, "SITE_SURVEY_API_KEY", "").strip()
@@ -56,7 +82,6 @@ def validar_payload_site_survey(payload):
     cliente_direccion = obtener_valor(payload, "cliente_direccion", "cliente.direccion")
     folio_externo = obtener_valor(payload, "folio_externo")
     sistema_origen = obtener_valor(payload, "sistema_origen")
-
     descripcion = obtener_valor(payload, "descripcion", "levantamiento.descripcion")
     lluvia_ideas = obtener_valor(payload, "lluvia_ideas", "levantamiento.lluvia_ideas")
     materiales = obtener_valor(
@@ -136,6 +161,25 @@ def recibir_site_survey_api(request):
 
     folio_externo = obtener_valor(payload, "folio_externo")
     sistema_origen = obtener_valor(payload, "sistema_origen")
+    expediente_folio = obtener_valor(
+        payload, "expediente_sipres_folio", "solicitud_sipres_folio"
+    )
+    expediente = None
+
+    if expediente_folio:
+        expediente = ExpedienteServicio.objects.filter(
+            folio=expediente_folio,
+            activo=True,
+        ).first()
+        if not expediente:
+            return JsonResponse(
+                {
+                    "ok": False,
+                    "message": "El expediente indicado no existe en SiPREs.",
+                    "errors": {"expediente_sipres_folio": "Folio no encontrado."},
+                },
+                status=400,
+            )
 
     existente = SiteSurveyEntrada.objects.filter(
         sistema_origen=sistema_origen,
@@ -261,8 +305,34 @@ def recibir_site_survey_api(request):
                 fotos_json=payload.get("fotos") or [],
                 propuestas_json=payload.get("propuestas") or [],
                 datos_originales_json=payload,
+                cliente_vinculado=expediente.cliente if expediente else None,
+                expediente=expediente,
                 estado=SiteSurveyEntrada.Estado.RECIBIDO,
             )
+            for trabajador, nombre, identificador in extraer_instaladores(payload):
+                SiteSurveyInstaladorAsignado.objects.create(
+                    site_survey=site_survey,
+                    trabajador=trabajador,
+                    nombre_snapshot=nombre,
+                    identificador_externo=identificador or None,
+                )
+
+            if expediente:
+                cotizador = resolver_cotizador_por_nombre(
+                    obtener_valor(payload, "cotizador_nombre", "personal.cotizador_nombre")
+                )
+                expediente.site_survey_externo_id = site_survey.folio_externo
+                expediente.site_survey_estado = "Recibido - pendiente de revisión"
+                expediente.estado = ExpedienteServicio.EstadoExpediente.SITE_SURVEY_EN_PROCESO
+                if cotizador:
+                    expediente.cotizador_responsable = cotizador
+                expediente.save(update_fields=[
+                    "site_survey_externo_id",
+                    "site_survey_estado",
+                    "estado",
+                    "cotizador_responsable",
+                    "actualizado_en",
+                ])
 
     except IntegrityError:
         existente = SiteSurveyEntrada.objects.filter(

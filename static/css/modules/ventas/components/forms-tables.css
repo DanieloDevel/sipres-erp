@@ -1,0 +1,171 @@
+/* =========================================================
+   03. ACCIONES, FILTROS, TABLAS Y FORMULARIOS
+========================================================= */
+
+.ventas-page .ui-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.ventas-page .ui-action-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 118px;
+    padding: 14px;
+    color: var(--ventas-texto);
+    text-decoration: none;
+    background: var(--ventas-fondo);
+    border: 1px solid var(--ventas-borde);
+    border-radius: var(--ventas-radius);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.ventas-page .ui-action-card:hover {
+    transform: translateY(-1px);
+    border-color: var(--ventas-azul);
+    box-shadow: 0 10px 22px rgba(0, 29, 108, 0.11);
+}
+
+.ventas-page .ui-action-card i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    color: var(--color-surface);
+    background: var(--ventas-azul);
+    border-radius: 11px;
+    font-size: 1.05rem;
+}
+
+.ventas-page .ui-action-card strong {
+    font-size: 0.96rem;
+    font-weight: 850;
+    line-height: 1.2;
+}
+
+.ventas-page .ui-action-card span {
+    color: var(--ventas-muted);
+    font-size: 0.8rem;
+    line-height: 1.32;
+}
+
+.ventas-page .ui-action-card.is-disabled {
+    opacity: 0.62;
+    cursor: not-allowed;
+}
+
+.ventas-page .ui-action-card.is-disabled:hover {
+    transform: none;
+    border-color: var(--ventas-borde);
+    box-shadow: none;
+}
+
+.ventas-page .ui-filters-form {
+    padding: 10px;
+    background: var(--ventas-fondo);
+    border: 1px solid var(--ventas-borde);
+    border-radius: 5px;
+}
+
+.ventas-page .ui-filters-form .form-label {
+    margin-bottom: 3px;
+    color: var(--color-text-secondary);
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.ventas-page .table-responsive {
+    border-radius: 10px;
+}
+
+.ventas-page .ui-table {
+    margin-bottom: 0;
+    font-size: 0.84rem;
+}
+
+.ventas-page .ui-table> :not(caption)>*>* {
+    padding: 0.45rem 0.5rem;
+}
+
+.ventas-page .ui-table thead th {
+    color: var(--ventas-texto);
+    background: var(--ventas-fondo);
+    border-bottom: 1px solid var(--ventas-borde);
+    font-size: 0.72rem;
+    font-weight: 850;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+    white-space: nowrap;
+}
+
+.ventas-page .ui-table tbody td {
+    vertical-align: middle;
+    border-bottom: 1px solid var(--ventas-borde-suave);
+}
+
+.ventas-page .ui-table .small {
+    font-size: 0.75rem;
+}
+
+.ventas-page .badge {
+    padding: 0.28em 0.5em;
+    font-size: 0.72rem;
+    font-weight: 750;
+}
+
+.ventas-page .ui-empty {
+    padding: 24px 14px;
+    color: var(--ventas-muted);
+    text-align: center;
+}
+
+.ventas-page .ui-empty i {
+    margin-bottom: 8px;
+    color: var(--ventas-azul);
+    opacity: 0.52;
+    font-size: 1.85rem;
+}
+
+.ventas-page .ui-empty h4 {
+    margin-bottom: 4px;
+    color: var(--ventas-texto);
+    font-size: 1rem;
+    font-weight: 850;
+}
+
+.ventas-page .ui-empty p {
+    margin-bottom: 0;
+    font-size: 0.84rem;
+}
+
+.ventas-page .ui-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.ventas-page .row.g-3 {
+    --bs-gutter-x: 0.75rem;
+    --bs-gutter-y: 0.65rem;
+}
+
+.ventas-page .row.g-2 {
+    --bs-gutter-x: 0.55rem;
+    --bs-gutter-y: 0.5rem;
+}
+
+.ventas-page .mt-3 {
+    margin-top: 0.75rem !important;
+}
+
+.ventas-page .mt-4 {
+    margin-top: 1rem !important;
+}
+
+.ventas-page .mb-4 {
+    margin-bottom: 1rem !important;
+}

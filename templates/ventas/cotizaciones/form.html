@@ -3,16 +3,18 @@
 
 {% block title %}{{ titulo }}{% endblock %}
 
-{% block content %}
-
+{% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_form.css' %}?v=2">
+{% endblock %}
 
-<div class="rh-page ventas-page cotizacion-form-page">
+{% block content %}
 
-    <div class="rh-header cotizacion-form-header">
+<div class="ui-page ventas-page cotizacion-form-page">
+
+    <div class="ui-header cotizacion-form-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-receipt-cutoff"></i>
                 Ventas
             </span>
@@ -26,7 +28,7 @@
             </p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             {% if desde_site_survey and site_survey %}
                 <a href="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1"
                    class="btn btn-outline-secondary">
@@ -61,7 +63,7 @@
     {% endif %}
 
 
-    <div class="rh-card cotizacion-form-card">
+    <div class="ui-card cotizacion-form-card">
 
         <form method="post" novalidate>
             {% csrf_token %}

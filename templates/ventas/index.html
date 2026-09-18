@@ -2,14 +2,16 @@
 {% load static %}
 {% block title %}Ventas{% endblock %}
 
-{% block content %}
+{% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+{% endblock %}
 
-<div class="rh-page ventas-page">
+{% block content %}
+<div class="ui-page ventas-page">
     
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-cash-coin"></i>
                 Módulo comercial
             </span>
@@ -20,44 +22,58 @@
         </div>
     </div>
 
-    <div class="rh-kpi-grid">
-        <div class="rh-kpi-card">
+    <div class="ui-card border-primary">
+        <div class="ui-section-header">
+            <div>
+                <span class="ui-eyebrow"><i class="bi bi-signpost-split"></i> Asistente de servicio</span>
+                <h2>¿Es un cliente nuevo?</h2>
+                <p>Regístralo y continúa con el expediente y la solicitud del Site Survey.</p>
+            </div>
+            <a href="{% url 'ventas:cliente_create' %}?asistente=1&amp;embed=1" class="btn btn-primary">
+                <i class="bi bi-person-plus"></i> Agregar cliente y comenzar
+            </a>
+        </div>
+        <p class="mb-0 text-muted">Si el cliente ya existe, inicia directamente desde Expedientes.</p>
+    </div>
+
+    <div class="ui-kpi-grid">
+        <div class="ui-kpi-card">
             <span>Clientes activos</span>
             <strong>{{ total_clientes }}</strong>
             <i class="bi bi-building"></i>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <span>Expedientes</span>
             <strong>{{ total_expedientes }}</strong>
             <i class="bi bi-folder2-open"></i>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <span>Cotizaciones</span>
             <strong>{{ total_cotizaciones }}</strong>
             <i class="bi bi-receipt"></i>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <span>Pendientes</span>
             <strong>{{ cotizaciones_pendientes }}</strong>
             <i class="bi bi-hourglass-split"></i>
         </div>
     </div>
 
-    <div class="rh-card">
-        <div class="rh-section-header">
+    <div class="ui-card">
+        <div class="ui-section-header">
             <div>
                 <h2>Accesos de Ventas</h2>
                 <p>Primer bloque operativo del módulo comercial.</p>
             </div>
         </div>
 
-        <div class="rh-actions-grid">
+        <div class="ui-actions-grid">
 
             <a href="{% url 'ventas:clientes' %}?embed=1"
-               class="rh-action-card"
+               class="ui-action-card"
                data-open-tab="true"
                data-tab-id="ventas-clientes"
                data-tab-title="Ventas - Clientes"
@@ -69,7 +85,7 @@
             </a>
 
             <a href="{% url 'ventas:expedientes' %}?embed=1"
-                class="rh-action-card"
+                class="ui-action-card"
                 data-open-tab="true"
                 data-tab-id="ventas-expedientes"
                 data-tab-title="Ventas - Expedientes"
@@ -81,7 +97,7 @@
             </a>
 
             <a href="{% url 'ventas:catalogo' %}?embed=1"
-            class="rh-action-card"
+            class="ui-action-card"
             data-open-tab="true"
             data-tab-id="ventas-catalogo"
             data-tab-title="Ventas - Catálogo"
@@ -93,7 +109,7 @@
             </a>
 
             <a href="{% url 'ventas:cotizaciones' %}?embed=1"
-            class="rh-action-card"
+            class="ui-action-card"
             data-open-tab="true"
             data-tab-id="ventas-cotizaciones"
             data-tab-title="Ventas - Cotizaciones"

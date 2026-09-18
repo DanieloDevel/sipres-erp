@@ -1,0 +1,75 @@
+from django.db import transaction
+from django.utils import timezone
+
+from apps.almacen.models import BajaAlmacen, BajaAlmacenDetalle, CuarentenaAlmacen, IncidenciaDevolucionAlmacen
+
+
+class ErrorBajaAlmacen(ValueError):
+    pass
+
+
+@transaction.atomic
+def solicitar_baja(cuarentena_id, usuario, motivo):
+    texto = (motivo or "").strip()
+    if not texto:
+        raise ErrorBajaAlmacen("Indica el motivo propuesto para la baja.")
+    cuarentena = CuarentenaAlmacen.objects.select_for_update().get(pk=cuarentena_id)
+    if cuarentena.estado not in {CuarentenaAlmacen.Estado.PENDIENTE_REVISION, CuarentenaAlmacen.Estado.REPARACION}:
+        raise ErrorBajaAlmacen("La cuarentena ya no admite una solicitud de baja.")
+    if hasattr(cuarentena, "solicitud_baja"):
+        return cuarentena.solicitud_baja.baja
+    baja = BajaAlmacen.objects.filter(creada_por=usuario, estado=BajaAlmacen.Estado.BORRADOR).first()
+    if not baja:
+        baja = BajaAlmacen.objects.create(creada_por=usuario)
+    BajaAlmacenDetalle.objects.create(baja=baja, cuarentena=cuarentena, motivo=texto)
+    return baja
+
+
+@transaction.atomic
+def generar_formato_baja(baja_id):
+    baja = BajaAlmacen.objects.select_for_update().get(pk=baja_id)
+    if baja.estado == BajaAlmacen.Estado.BORRADOR:
+        if not baja.detalles.exists():
+            raise ErrorBajaAlmacen("La relación no contiene materiales.")
+        baja.folio = f"BA-{timezone.localdate().year}-{baja.pk:05d}"
+        baja.estado = BajaAlmacen.Estado.PENDIENTE_FIRMA
+        baja.save(update_fields=["folio", "estado", "actualizado_en"])
+    return baja
+
+
+@transaction.atomic
+def cargar_formato_baja(baja_id, archivo, usuario):
+    baja = BajaAlmacen.objects.select_for_update().get(pk=baja_id)
+    if baja.estado != BajaAlmacen.Estado.PENDIENTE_FIRMA:
+        raise ErrorBajaAlmacen("Este expediente no está esperando el formato firmado.")
+    if not archivo or archivo.size > 15 * 1024 * 1024 or archivo.content_type not in {"image/jpeg", "image/png", "image/webp", "application/pdf"}:
+        raise ErrorBajaAlmacen("Adjunta el formato firmado en JPG, PNG, WEBP o PDF, máximo 15 MB.")
+    baja.formato_firmado = archivo
+    baja.formato_cargado_por = usuario
+    baja.fecha_formato_cargado = timezone.now()
+    baja.estado = BajaAlmacen.Estado.FIRMADA
+    baja.save()
+    return baja
+
+
+@transaction.atomic
+def aplicar_baja(baja_id, usuario):
+    baja = BajaAlmacen.objects.select_for_update().get(pk=baja_id)
+    if baja.estado != BajaAlmacen.Estado.FIRMADA or not baja.formato_firmado:
+        raise ErrorBajaAlmacen("Primero debe cargarse el formato firmado por Dirección.")
+    ahora = timezone.now()
+    for detalle in baja.detalles.select_related("cuarentena__detalle_devolucion").select_for_update():
+        c = detalle.cuarentena
+        if c.estado in {CuarentenaAlmacen.Estado.REINTEGRADA, CuarentenaAlmacen.Estado.BAJA}:
+            raise ErrorBajaAlmacen("Uno de los materiales ya fue resuelto.")
+        c.estado = CuarentenaAlmacen.Estado.BAJA
+        c.resolucion = detalle.motivo
+        c.resuelta_por = usuario
+        c.fecha_resolucion = ahora
+        c.save()
+        IncidenciaDevolucionAlmacen.objects.filter(detalle_vale=c.detalle_devolucion.detalle_vale, devolucion=c.detalle_devolucion.devolucion, estado=IncidenciaDevolucionAlmacen.Estado.ABIERTA).update(estado=IncidenciaDevolucionAlmacen.Estado.RESUELTA, resolucion=f"Baja autorizada mediante {baja.folio}.", resuelta_por=usuario, fecha_resolucion=ahora, actualizado_en=ahora)
+    baja.estado = BajaAlmacen.Estado.APLICADA
+    baja.aplicada_por = usuario
+    baja.fecha_aplicacion = ahora
+    baja.save()
+    return baja

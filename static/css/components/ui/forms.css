@@ -1,0 +1,79 @@
+.ui-form-card {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.ui-form-section {
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 16px;
+    background: var(--color-white);
+}
+
+.ui-section-title {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.ui-section-title>i {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: var(--color-brand-soft);
+    color: var(--primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+}
+
+.ui-section-title h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 850;
+}
+
+.ui-section-title p {
+    margin: 3px 0 0;
+    color: var(--text-secondary);
+    font-size: 0.84rem;
+}
+
+.ui-check-box {
+    min-height: 42px;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    background: var(--color-gray-bone);
+}
+
+.ui-check-box input {
+    margin: 0;
+}
+
+.ui-form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 0 0;
+    background: linear-gradient(to top,
+            var(--color-white) 0%,
+            var(--color-white) 70%,
+            rgba(255, 255, 255, 0) 100%);
+}
+
+.ui-hidden {
+    display: none !important;
+}

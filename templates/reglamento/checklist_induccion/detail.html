@@ -8,11 +8,11 @@
 {% endblock %}
 
 {% block content %}
-<div class="rh-page">
+<div class="ui-page">
 
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
-            <span class="rh-kicker">Reglamento</span>
+            <span class="ui-kicker">Reglamento</span>
             <h1>Checklist de inducción</h1>
             <p>
                 {{ checklist.nombre_mostrado }}
@@ -20,7 +20,7 @@
             </p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             <a href="{% url 'reglamento:checklist_induccion' %}?embed=1"
                class="btn btn-light"
                data-sipres-page-loader="true">
@@ -38,8 +38,8 @@
         </div>
     </div>
 
-    <section class="rh-card">
-        <div class="rh-card-header">
+    <section class="ui-card">
+        <div class="ui-card-header">
             <div>
                 <h2>Información de la persona</h2>
                 <p>Datos capturados para la inducción inicial.</p>
@@ -60,44 +60,44 @@
             </div>
         </div>
 
-        <div class="rh-detail-grid">
+        <div class="ui-detail-grid">
             <div>
-                <span class="rh-label">Nombre completo</span>
+                <span class="ui-label">Nombre completo</span>
                 <strong>{{ checklist.nombre_mostrado }}</strong>
             </div>
 
             <div>
-                <span class="rh-label">Empresa</span>
+                <span class="ui-label">Empresa</span>
                 <strong>{{ checklist.empresa_mostrada }}</strong>
             </div>
 
             <div>
-                <span class="rh-label">Área</span>
+                <span class="ui-label">Área</span>
                 <strong>{{ checklist.area_mostrada }}</strong>
             </div>
 
             <div>
-                <span class="rh-label">Puesto</span>
+                <span class="ui-label">Puesto</span>
                 <strong>{{ checklist.puesto_mostrado }}</strong>
             </div>
 
             <div>
-                <span class="rh-label">Fecha de inducción</span>
+                <span class="ui-label">Fecha de inducción</span>
                 <strong>{{ checklist.fecha_induccion|date:"d/m/Y" }}</strong>
             </div>
 
             <div>
-                <span class="rh-label">Avance</span>
+                <span class="ui-label">Avance</span>
                 <strong>{{ checklist.total_marcados }}/{{ checklist.total_items }} puntos</strong>
             </div>
 
             <div>
-                <span class="rh-label">Porcentaje</span>
+                <span class="ui-label">Porcentaje</span>
                 <strong>{{ checklist.porcentaje_avance }}%</strong>
             </div>
 
             <div>
-                <span class="rh-label">Registrado por</span>
+                <span class="ui-label">Registrado por</span>
                 <strong>
                     {% if checklist.registrado_por %}
                         {{ checklist.registrado_por.get_full_name|default:checklist.registrado_por.username }}
@@ -110,8 +110,8 @@
     </section>
 
     {% if checklist.observaciones %}
-        <section class="rh-card">
-            <div class="rh-card-header">
+        <section class="ui-card">
+            <div class="ui-card-header">
                 <div>
                     <h2>Observaciones</h2>
                     <p>Notas internas registradas al crear el checklist.</p>
@@ -122,8 +122,8 @@
         </section>
     {% endif %}
 
-    <section class="rh-card">
-        <div class="rh-card-header">
+    <section class="ui-card">
+        <div class="ui-card-header">
             <div>
                 <h2>Puntos de inducción</h2>
                 <p>Marca cada punto cuando haya sido explicado a la persona.</p>
@@ -135,8 +135,8 @@
               data-sipres-page-loader="true">
             {% csrf_token %}
 
-            <div class="rh-table-responsive">
-                <table class="rh-table">
+            <div class="ui-table-responsive">
+                <table class="ui-table">
                     <thead>
                         <tr>
                             <th style="width: 70px;">Listo</th>
@@ -167,7 +167,7 @@
                             </tr>
                         {% empty %}
                             <tr>
-                                <td colspan="4" class="text-center rh-muted">
+                                <td colspan="4" class="text-center ui-muted">
                                     Este checklist no tiene puntos cargados.
                                 </td>
                             </tr>
@@ -177,7 +177,7 @@
             </div>
 
             {% if not checklist.esta_firmado %}
-                <div class="rh-actions mt-3">
+                <div class="ui-actions mt-3">
                     <button type="submit" class="btn btn-primary">
                         <i class="bi bi-save"></i>
                         Guardar avance
@@ -187,26 +187,26 @@
         </form>
     </section>
 
-    <section class="rh-card">
-        <div class="rh-card-header">
+    <section class="ui-card">
+        <div class="ui-card-header">
             <div>
                 <h2>Documento Word para firma física</h2>
                 <p>Genera el archivo Word, imprímelo y sube el archivo firmado como evidencia.</p>
             </div>
         </div>
 
-        <div class="rh-grid rh-grid-2">
+        <div class="ui-grid ui-grid-2">
 
-            <div class="rh-panel">
+            <div class="ui-panel">
                 <h3>1. Generar Word</h3>
 
                 {% if checklist.esta_completo %}
-                    <p class="rh-muted">
+                    <p class="ui-muted">
                         El checklist está completo. Puedes generar el archivo Word
                         con las casillas marcadas y la línea de firma física.
                     </p>
                 {% else %}
-                    <p class="rh-muted">
+                    <p class="ui-muted">
                         Primero debes marcar todos los puntos del checklist.
                     </p>
                 {% endif %}
@@ -237,11 +237,11 @@
                 {% endif %}
             </div>
 
-            <div class="rh-panel">
+            <div class="ui-panel">
                 <h3>2. Subir firmado</h3>
 
                 {% if checklist.esta_firmado %}
-                    <p class="rh-muted">
+                    <p class="ui-muted">
                         Este checklist ya tiene documento firmado registrado.
                     </p>
 
@@ -252,7 +252,7 @@
                         </p>
                     {% endif %}
                 {% else %}
-                    <p class="rh-muted">
+                    <p class="ui-muted">
                         Sube el PDF, foto o escaneo del documento firmado físicamente.
                     </p>
 
@@ -262,7 +262,7 @@
                           data-sipres-page-loader="true">
                         {% csrf_token %}
 
-                        <div class="rh-form-group">
+                        <div class="ui-form-group">
                             <label for="{{ firmado_form.documento_firmado.id_for_label }}">
                                 Documento firmado
                             </label>
@@ -270,7 +270,7 @@
                             {{ firmado_form.documento_firmado }}
 
                             {% if firmado_form.documento_firmado.errors %}
-                                <div class="rh-field-error">
+                                <div class="ui-field-error">
                                     {{ firmado_form.documento_firmado.errors.0 }}
                                 </div>
                             {% endif %}

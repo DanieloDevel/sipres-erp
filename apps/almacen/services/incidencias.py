@@ -1,0 +1,91 @@
+from django.db import transaction
+from django.utils import timezone
+
+from apps.almacen.models import (
+    CuarentenaAlmacen,
+    ExistenciaAlmacen,
+    IncidenciaDevolucionAlmacen,
+)
+
+
+class ErrorResolucionAlmacen(ValueError):
+    pass
+
+
+@transaction.atomic
+def resolver_cuarentena(cuarentena_id, accion, usuario, resolucion):
+    texto = (resolucion or "").strip()
+    if not texto:
+        raise ErrorResolucionAlmacen("Describe la revisión y el motivo de la decisión.")
+
+    cuarentena = CuarentenaAlmacen.objects.select_for_update().select_related(
+        "existencia_origen", "detalle_devolucion"
+    ).get(pk=cuarentena_id)
+
+    if cuarentena.estado in {CuarentenaAlmacen.Estado.REINTEGRADA, CuarentenaAlmacen.Estado.BAJA}:
+        raise ErrorResolucionAlmacen("Esta cuarentena ya tiene una resolución definitiva.")
+
+    solicitud_baja = getattr(cuarentena, "solicitud_baja", None)
+    if solicitud_baja and solicitud_baja.baja.estado != solicitud_baja.baja.Estado.CANCELADA:
+        raise ErrorResolucionAlmacen(
+            "Este material ya forma parte de una relación de baja y debe resolverse desde ese expediente."
+        )
+
+    if accion == "REPARACION":
+        cuarentena.estado = CuarentenaAlmacen.Estado.REPARACION
+        cuarentena.fecha_resolucion = None
+    elif accion == "REINTEGRAR":
+        existencia = ExistenciaAlmacen.objects.select_for_update().get(pk=cuarentena.existencia_origen_id)
+        if not existencia.activo:
+            raise ErrorResolucionAlmacen("La existencia de origen está inactiva.")
+        existencia.cantidad_total += cuarentena.cantidad
+        existencia.save(update_fields=["cantidad_total", "cantidad_disponible", "actualizado_en"])
+        cuarentena.estado = CuarentenaAlmacen.Estado.REINTEGRADA
+        cuarentena.fecha_resolucion = timezone.now()
+    elif accion == "BAJA":
+        raise ErrorResolucionAlmacen(
+            "La baja requiere generar la relación y cargar el formato firmado por Dirección."
+        )
+    else:
+        raise ErrorResolucionAlmacen("La acción de cuarentena no es válida.")
+
+    cuarentena.resolucion = texto
+    cuarentena.resuelta_por = usuario
+    cuarentena.save(update_fields=["estado", "resolucion", "resuelta_por", "fecha_resolucion", "actualizado_en"])
+
+    if accion == "REINTEGRAR":
+        IncidenciaDevolucionAlmacen.objects.filter(
+            detalle_vale=cuarentena.detalle_devolucion.detalle_vale,
+            devolucion=cuarentena.detalle_devolucion.devolucion,
+            estado=IncidenciaDevolucionAlmacen.Estado.ABIERTA,
+        ).update(
+            estado=IncidenciaDevolucionAlmacen.Estado.RESUELTA,
+            resolucion=texto,
+            resuelta_por=usuario,
+            fecha_resolucion=cuarentena.fecha_resolucion,
+            actualizado_en=timezone.now(),
+        )
+    return cuarentena
+
+
+@transaction.atomic
+def resolver_incidencia(incidencia_id, accion, usuario, resolucion):
+    texto = (resolucion or "").strip()
+    if not texto:
+        raise ErrorResolucionAlmacen("Describe el motivo de la resolución.")
+    incidencia = IncidenciaDevolucionAlmacen.objects.select_for_update().get(pk=incidencia_id)
+    if incidencia.estado != IncidenciaDevolucionAlmacen.Estado.ABIERTA:
+        raise ErrorResolucionAlmacen("Esta incidencia ya no está abierta.")
+    if accion == "RESOLVER":
+        incidencia.estado = IncidenciaDevolucionAlmacen.Estado.RESUELTA
+    elif accion == "CANCELAR":
+        raise ErrorResolucionAlmacen(
+            "Una captura incorrecta debe tramitarse desde Correcciones de devoluciones."
+        )
+    else:
+        raise ErrorResolucionAlmacen("La acción de incidencia no es válida.")
+    incidencia.resolucion = texto
+    incidencia.resuelta_por = usuario
+    incidencia.fecha_resolucion = timezone.now()
+    incidencia.save(update_fields=["estado", "resolucion", "resuelta_por", "fecha_resolucion", "actualizado_en"])
+    return incidencia

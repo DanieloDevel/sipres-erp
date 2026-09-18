@@ -3,23 +3,23 @@
 ========================= */
 
 .almacen-ubicacion-form-header {
-    display: grid !important;
+    display: grid;
     grid-template-columns: minmax(320px, 1fr) auto;
-    align-items: end !important;
+    align-items: end;
     gap: 16px;
     margin-bottom: 14px;
 }
 
 .almacen-ubicacion-form-header h1 {
     margin-bottom: 4px;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 2rem;
     font-weight: 900;
 }
 
 .almacen-ubicacion-form-header p {
     margin-bottom: 0;
-    color: #475569;
+    color: var(--color-text-secondary);
 }
 
 .almacen-ubicacion-form-actions {
@@ -29,21 +29,21 @@
 
 .almacen-form-card {
     padding: 14px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 16px;
     box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
 }
 
 .almacen-form-card h5 {
     margin-bottom: 12px;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 1rem;
     font-weight: 900;
 }
 
 .almacen-form-card .form-label {
-    color: #334155;
+    color: var(--color-text-strong);
     font-size: 0.78rem;
     font-weight: 800;
 }
@@ -51,7 +51,7 @@
 .almacen-form-card .errorlist {
     margin: 4px 0 0;
     padding-left: 16px;
-    color: #dc2626;
+    color: var(--color-danger);
     font-size: 0.78rem;
 }
 
@@ -67,7 +67,7 @@
 
 @media (max-width: 768px) {
     .almacen-ubicacion-form-header {
-        grid-template-columns: 1fr !important;
+        grid-template-columns: 1fr;
     }
 
     .almacen-ubicacion-form-actions,

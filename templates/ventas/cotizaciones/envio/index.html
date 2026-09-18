@@ -1,13 +1,15 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
 
-{% block content %}
+{% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+{% endblock %}
 
-<div class="rh-page ventas-page">
-    <div class="rh-header ventas-envio-header-compacto">
+{% block content %}
+<div class="ui-page ventas-page">
+    <div class="ui-header ventas-envio-header-compacto">
     <div class="ventas-envio-header-title">
-        <span class="rh-section-label">Ventas</span>
+        <span class="ui-section-label">Ventas</span>
 
         <h1>Enviar cotizaciones</h1>
 
@@ -56,9 +58,9 @@
     </form>
 </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
         <div class="table-responsive">
-            <table class="table rh-table ventas-envio-table align-middle">
+            <table class="table ui-table ventas-envio-table align-middle">
                 <thead>
                     <tr>
                         <th>#</th>

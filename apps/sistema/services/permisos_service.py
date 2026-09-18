@@ -45,6 +45,7 @@ def permiso_tiene_accion(permiso, accion):
         'editar': permiso.puede_editar,
         'eliminar': permiso.puede_eliminar,
         'autorizar': permiso.puede_autorizar,
+        'enviar': permiso.puede_enviar,
     }
 
     return mapa_permisos.get(accion, False)
@@ -136,6 +137,7 @@ def obtener_accesos_efectivos_usuario(user):
                 'puede_editar': True,
                 'puede_eliminar': True,
                 'puede_autorizar': True,
+                'puede_enviar': True,
             })
 
         return accesos
@@ -161,20 +163,30 @@ def obtener_accesos_efectivos_usuario(user):
         puede_editar_rol = permiso_rol.puede_editar if permiso_rol else False
         puede_eliminar_rol = permiso_rol.puede_eliminar if permiso_rol else False
         puede_autorizar_rol = permiso_rol.puede_autorizar if permiso_rol else False
+        puede_enviar_rol = permiso_rol.puede_enviar if permiso_rol else False
 
         puede_ver_individual = permiso_individual.puede_ver if permiso_individual else False
         puede_crear_individual = permiso_individual.puede_crear if permiso_individual else False
         puede_editar_individual = permiso_individual.puede_editar if permiso_individual else False
         puede_eliminar_individual = permiso_individual.puede_eliminar if permiso_individual else False
         puede_autorizar_individual = permiso_individual.puede_autorizar if permiso_individual else False
+        puede_enviar_individual = permiso_individual.puede_enviar if permiso_individual else False
 
         puede_ver = puede_ver_rol or puede_ver_individual
         puede_crear = puede_crear_rol or puede_crear_individual
         puede_editar = puede_editar_rol or puede_editar_individual
         puede_eliminar = puede_eliminar_rol or puede_eliminar_individual
         puede_autorizar = puede_autorizar_rol or puede_autorizar_individual
+        puede_enviar = puede_enviar_rol or puede_enviar_individual
 
-        if not any([puede_ver, puede_crear, puede_editar, puede_eliminar, puede_autorizar]):
+        if not any([
+            puede_ver,
+            puede_crear,
+            puede_editar,
+            puede_eliminar,
+            puede_autorizar,
+            puede_enviar,
+        ]):
             continue
 
         if permiso_rol and permiso_individual:
@@ -194,6 +206,7 @@ def obtener_accesos_efectivos_usuario(user):
             'puede_editar': puede_editar,
             'puede_eliminar': puede_eliminar,
             'puede_autorizar': puede_autorizar,
+            'puede_enviar': puede_enviar,
         })
 
     return accesos

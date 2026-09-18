@@ -3,13 +3,16 @@
 
 {% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-file-earmark-person"></i>
@@ -24,19 +27,19 @@
         </div>
 
         {% if trabajador %}
-        <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
         {% else %}
-        <a href="{% url 'recursos_humanos:constancias' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:constancias' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
         {% endif %}
     </div>
 
-    <form method="post" class="rh-card rh-form-card" novalidate>
+    <form method="post" class="ui-card ui-form-card" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -47,8 +50,8 @@
         </div>
         {% endif %}
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-person-check"></i>
                 <div>
                     <h3>Trabajador</h3>
@@ -67,8 +70,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-file-text"></i>
                 <div>
                     <h3>Datos de emisión</h3>
@@ -113,8 +116,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-chat-left-text"></i>
                 <div>
                     <h3>Observaciones</h3>
@@ -133,7 +136,7 @@
                 </div>
 
                 <div class="col-md-4">
-                    <div class="rh-check-box">
+                    <div class="ui-check-box">
                         {{ form.activo }}
                         <label class="form-check-label fw-semibold" for="{{ form.activo.id_for_label }}">
                             {{ form.activo.label }}
@@ -147,18 +150,18 @@
             </div>
         </div>
 
-        <div class="rh-form-actions">
+        <div class="ui-form-actions">
             {% if trabajador %}
-            <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
             {% else %}
-            <a href="{% url 'recursos_humanos:constancias' %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:constancias' %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
             {% endif %}
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-save"></i>
                 Guardar constancia
             </button>

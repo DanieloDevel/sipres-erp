@@ -8,6 +8,7 @@ from django.utils import timezone
 from docx import Document
 
 from apps.recursos_humanos.models import ActaAdministrativa, PlantillaDocumento
+from .plantillas_service import empresa_del_trabajador, obtener_plantilla_para_empresa
 
 
 MESES = {
@@ -54,28 +55,10 @@ def limpiar_nombre_archivo(texto):
 
 
 def obtener_plantilla_acta(acta):
-    if acta.plantilla_id:
-        return acta.plantilla
-
-    plantilla = PlantillaDocumento.objects.filter(
-        activa=True,
-        es_predeterminada=True,
-        tipo_documento=PlantillaDocumento.TipoDocumento.ACTA_ADMINISTRATIVA
-    ).first()
-
-    if plantilla:
-        return plantilla
-
-    plantilla = PlantillaDocumento.objects.filter(
-        activa=True,
-        tipo_documento=PlantillaDocumento.TipoDocumento.ACTA_ADMINISTRATIVA
-    ).order_by('nombre').first()
-
-    if plantilla:
-        return plantilla
-
-    raise ValidationError(
-        'No existe una plantilla activa de tipo Acta administrativa.'
+    return obtener_plantilla_para_empresa(
+        tipo_documento=PlantillaDocumento.TipoDocumento.ACTA_ADMINISTRATIVA,
+        empresa=empresa_del_trabajador(acta.trabajador),
+        plantilla=acta.plantilla if acta.plantilla_id else None,
     )
 
 
@@ -85,17 +68,17 @@ def construir_variables_acta(acta):
     return {
         '{{hora_acta}}': hora_formato_acta(acta.hora_acta),
         '{{fecha_acta_larga}}': fecha_larga(acta.fecha_acta),
-        '{{empresa_nombre}}': acta.empresa_nombre or '',
-        '{{empresa_domicilio}}': acta.empresa_domicilio or '',
-        '{{representante_nombre}}': acta.representante_nombre or '',
-        '{{representante_cargo}}': acta.representante_cargo or '',
+        '{{empresa_nombre}}': (acta.empresa_nombre or '').upper(),
+        '{{empresa_domicilio}}': (acta.empresa_domicilio or '').upper(),
+        '{{representante_nombre}}': (acta.representante_nombre or '').upper(),
+        '{{representante_cargo}}': (acta.representante_cargo or '').upper(),
         '{{trabajador_nombre}}': trabajador.nombre_completo.upper(),
         '{{trabajador_puesto}}': trabajador.puesto.nombre.upper() if trabajador.puesto else '',
         '{{fecha_hechos_larga}}': fecha_larga(acta.fecha_hechos),
         '{{descripcion_hechos}}': acta.descripcion_hechos.upper(),
         '{{testigo_1}}': (acta.testigo_1 or '').upper(),
         '{{testigo_2}}': (acta.testigo_2 or '').upper(),
-        '{{lugar_cierre}}': acta.lugar_cierre or 'XALAPA, VER.',
+        '{{lugar_cierre}}': (acta.lugar_cierre or 'XALAPA, VER.').upper(),
         '{{fecha_cierre_larga}}': fecha_larga(acta.fecha_acta),
         '{{tipo_acta}}': acta.get_tipo_acta_display().upper(),
     }
@@ -107,13 +90,20 @@ def reemplazar_texto_parrafo(parrafo, variables):
     if not texto_original:
         return
 
-    texto_nuevo = texto_original
+    if not any(variable in texto_original for variable in variables):
+        return
 
+    for run in parrafo.runs:
+        for variable, valor in variables.items():
+            run.text = run.text.replace(variable, str(valor))
+
+    texto_intermedio = ''.join(run.text for run in parrafo.runs)
+    if not any(variable in texto_intermedio for variable in variables):
+        return
+
+    texto_nuevo = texto_intermedio
     for variable, valor in variables.items():
         texto_nuevo = texto_nuevo.replace(variable, str(valor))
-
-    if texto_nuevo == texto_original:
-        return
 
     for run in parrafo.runs:
         run.text = ''

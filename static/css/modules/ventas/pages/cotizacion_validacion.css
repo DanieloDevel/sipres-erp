@@ -4,8 +4,8 @@
 ========================================================= */
 
 .cotizador-validacion-count {
-    color: #ffffff;
-    background: #dc2626;
+    color: var(--color-surface);
+    background: var(--color-danger);
 }
 
 .cotizador-tool-btn.is-validating {
@@ -27,7 +27,7 @@
 }
 
 .cotizador-validacion-modal-title i {
-    color: #2563eb;
+    color: var(--color-info);
 }
 
 .cotizador-validacion-loading,
@@ -44,14 +44,14 @@
 }
 
 .cotizador-validacion-loading {
-    color: #475569;
-    background: #f8fafc;
+    color: var(--color-text-secondary);
+    background: var(--color-surface-muted);
 }
 
 .cotizador-validacion-error {
     flex-direction: column;
     color: #991b1b;
-    background: #fef2f2;
+    background: var(--color-danger-soft);
     border: 1px solid #fecaca;
 }
 
@@ -61,8 +61,8 @@
 
 .cotizador-validacion-success {
     flex-direction: column;
-    color: #166534;
-    background: #f0fdf4;
+    color: var(--color-success-text);
+    background: var(--color-success-pale);
     border: 1px solid #bbf7d0;
 }
 
@@ -82,28 +82,28 @@
 
 .cotizador-validacion-stat {
     padding: 10px 12px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
     border-radius: 11px;
 }
 
 .cotizador-validacion-stat span {
     display: block;
     margin-bottom: 3px;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: 0.68rem;
     font-weight: 750;
 }
 
 .cotizador-validacion-stat strong {
     display: block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 1.15rem;
     font-weight: 900;
 }
 
 .cotizador-validacion-stat.is-error strong {
-    color: #dc2626;
+    color: var(--color-danger);
 }
 
 .cotizador-validacion-stat.is-warning strong {
@@ -111,7 +111,7 @@
 }
 
 .cotizador-validacion-stat.is-success strong {
-    color: #16a34a;
+    color: var(--color-success-strong);
 }
 
 
@@ -130,7 +130,7 @@
 
 .cotizador-validacion-section-header h6 {
     margin: 0;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 0.85rem;
     font-weight: 850;
 }
@@ -142,8 +142,8 @@
     min-width: 20px;
     height: 20px;
     padding: 0 6px;
-    color: #ffffff;
-    background: #64748b;
+    color: var(--color-surface);
+    background: var(--color-text-muted);
     border-radius: 999px;
     font-size: 0.63rem;
     font-weight: 850;
@@ -164,8 +164,8 @@
     justify-content: space-between;
     gap: 12px;
     padding: 10px 11px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-left-width: 4px;
     border-radius: 10px;
 }
@@ -184,7 +184,7 @@
 
 .cotizador-validacion-item p {
     margin: 0;
-    color: #334155;
+    color: var(--color-text-strong);
     font-size: 0.77rem;
     line-height: 1.35;
 }
@@ -192,18 +192,18 @@
 .cotizador-validacion-item small {
     display: block;
     margin-top: 3px;
-    color: #94a3b8;
+    color: var(--color-text-subtle);
     font-size: 0.65rem;
 }
 
 .cotizador-validacion-item.is-error {
     background: #fffafa;
     border-color: #fecaca;
-    border-left-color: #dc2626;
+    border-left-color: var(--color-danger);
 }
 
 .cotizador-validacion-item.is-error .cotizador-validacion-item-main>i {
-    color: #dc2626;
+    color: var(--color-danger);
 }
 
 .cotizador-validacion-item.is-warning {
@@ -217,8 +217,8 @@
 }
 
 .cotizador-validacion-item.is-duplicate {
-    background: #f8fafc;
-    border-color: #cbd5e1;
+    background: var(--color-surface-muted);
+    border-color: var(--color-border-strong);
     border-left-color: #7c3aed;
 }
 
@@ -227,13 +227,13 @@
 }
 
 .cotizador-validacion-item.is-accepted {
-    background: #f0fdf4;
+    background: var(--color-success-pale);
     border-color: #bbf7d0;
-    border-left-color: #16a34a;
+    border-left-color: var(--color-success-strong);
 }
 
 .cotizador-validacion-item.is-accepted .cotizador-validacion-item-main>i {
-    color: #16a34a;
+    color: var(--color-success-strong);
 }
 
 .cotizador-validacion-ir {
@@ -256,7 +256,7 @@
     0%,
     20% {
         background: #fef3c7;
-        box-shadow: inset 0 0 0 2px #f59e0b;
+        box-shadow: inset 0 0 0 2px var(--color-warning-strong);
     }
 
     100% {
@@ -300,7 +300,7 @@
     margin-top: 10px;
     padding-top: 9px;
 
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--color-border);
 }
 
 .cotizador-validacion-duplicado-actions .btn {
@@ -327,8 +327,8 @@
     margin-top: 9px;
     padding: 5px 8px;
 
-    color: #166534;
-    background: #dcfce7;
+    color: var(--color-success-text);
+    background: var(--color-success-muted);
     border-radius: 7px;
 
     font-size: 0.67rem;
@@ -342,7 +342,7 @@
     margin-top: 9px;
     padding: 10px;
 
-    background: #fff7ed;
+    background: var(--color-warning-soft);
     border: 1px solid #fed7aa;
     border-radius: 9px;
 }
@@ -354,7 +354,7 @@
 
     margin-bottom: 8px;
 
-    color: #9a3412;
+    color: var(--color-warning-text);
 
     font-size: 0.72rem;
     font-weight: 850;
@@ -382,7 +382,7 @@
 
     margin-top: 8px;
 
-    color: #9a3412;
+    color: var(--color-warning-text);
     font-size: 0.63rem;
 }
 

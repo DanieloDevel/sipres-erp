@@ -40,4 +40,39 @@
     --radius-lg: 18px;
 
     --shadow-soft: 0 10px 30px rgba(18, 21, 24, 0.08);
+
+    /* Tokens semánticos compartidos */
+    --color-background: var(--bg-app);
+    --color-surface: var(--bg-card);
+    --color-surface-muted: #f8fafc;
+    --color-surface-subtle: #f1f5f9;
+
+    --color-text: #0f172a;
+    --color-text-strong: #334155;
+    --color-text-secondary: #475569;
+    --color-text-muted: #64748b;
+    --color-text-subtle: #94a3b8;
+    --color-border: #e2e8f0;
+    --color-border-strong: #cbd5e1;
+
+    --color-primary: var(--primary);
+    --color-primary-hover: var(--primary-hover);
+    --color-primary-soft: var(--color-brand-soft);
+
+    --color-success: #15803d;
+    --color-success-strong: #16a34a;
+    --color-success-text: #166534;
+    --color-success-soft: #ecfdf5;
+    --color-success-muted: #dcfce7;
+    --color-success-pale: #f0fdf4;
+    --color-warning: #92400e;
+    --color-warning-strong: #f59e0b;
+    --color-warning-text: #9a3412;
+    --color-warning-soft: #fff7ed;
+    --color-danger: #dc2626;
+    --color-danger-soft: #fef2f2;
+    --color-info: #2563eb;
+    --color-info-strong: #1d4ed8;
+    --color-info-soft: #eff6ff;
+    --color-info-muted: #dbeafe;
 }

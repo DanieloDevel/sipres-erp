@@ -1,0 +1,877 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}
+Registrar devolución / cierre | Recursos Humanos
+{% endblock %}
+
+{% block extra_css %}
+
+<link rel="stylesheet"
+      href="{% static 'css/components/sipres-ui.css' %}">
+
+<link rel="stylesheet"
+      href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+
+<link rel="stylesheet"
+      href="{% static 'css/modules/recursos_humanos/pages/resguardo_cierre.css' %}?v=1">
+
+{% endblock %}
+
+
+{% block content %}
+
+<section class="ui-page resguardo-cierre-page">
+
+    <!-- ======================================================
+         HEADER
+    ======================================================= -->
+
+    <div class="ui-header">
+
+        <div>
+
+            <span class="resguardo-cierre-eyebrow">
+                Recursos Humanos
+            </span>
+
+            <h2>
+                <i class="bi bi-box-arrow-in-down"></i>
+                Registrar devolución / cierre
+            </h2>
+
+            <p>
+                Resguardo #{{ resguardo.id }}
+                ·
+                {{ resguardo.trabajador.nombre_completo }}
+            </p>
+
+        </div>
+
+
+        <a href="{% url 'recursos_humanos:resguardo_detail' resguardo.id %}?embed=1"
+           class="ui-btn-light">
+
+            <i class="bi bi-arrow-left"></i>
+            Volver al resguardo
+
+        </a>
+
+    </div>
+
+
+    <!-- ======================================================
+         INFORMACIÓN DEL RESGUARDO
+    ======================================================= -->
+
+    <div class="resguardo-cierre-summary">
+
+        <div>
+
+            <span>Trabajador</span>
+
+            <strong>
+                {{ resguardo.trabajador.nombre_completo }}
+            </strong>
+
+        </div>
+
+
+        <div>
+
+            <span>Área</span>
+
+            <strong>
+                {{ resguardo.trabajador.area.nombre }}
+            </strong>
+
+        </div>
+
+
+        <div>
+
+            <span>Puesto</span>
+
+            <strong>
+                {{ resguardo.trabajador.puesto.nombre }}
+            </strong>
+
+        </div>
+
+
+        <div>
+
+            <span>Fecha de entrega</span>
+
+            <strong>
+                {{ resguardo.fecha_entrega|date:"d/m/Y" }}
+            </strong>
+
+        </div>
+
+    </div>
+
+
+    <!-- ======================================================
+         ARTÍCULOS Y PENDIENTES
+    ======================================================= -->
+
+    <div class="ui-detail-card">
+
+        <div class="ui-detail-title">
+
+            <i class="bi bi-box-seam"></i>
+
+            <h3>
+                Estado actual de los artículos
+            </h3>
+
+        </div>
+
+
+        <div class="ui-table-wrap">
+
+            <table class="ui-table">
+
+                <thead>
+
+                    <tr>
+                        <th>Artículo</th>
+                        <th>Control</th>
+                        <th>Entregado</th>
+                        <th>Resuelto</th>
+                        <th>Pendiente</th>
+                    </tr>
+
+                </thead>
+
+
+                <tbody>
+
+                    {% for detalle in resguardo.detalles.all %}
+
+                        <tr>
+
+                            <td>
+
+                                <strong>
+                                    {{ detalle.nombre_articulo }}
+                                </strong>
+
+                                <small>
+
+                                    {{ detalle.get_tipo_articulo_display }}
+
+                                    {% if detalle.numero_serie %}
+                                        · Serie {{ detalle.numero_serie }}
+                                    {% endif %}
+
+                                </small>
+
+                            </td>
+
+
+                            <td>
+
+                                {% if detalle.tipo_control == "RETORNABLE" %}
+
+                                    <span class="ui-badge success">
+                                        Retornable
+                                    </span>
+
+                                {% elif detalle.tipo_control == "DESGASTE_USO" %}
+
+                                    <span class="ui-badge muted">
+                                        Desgaste por uso
+                                    </span>
+
+                                {% else %}
+
+                                    <span class="ui-badge danger">
+                                        Por clasificar
+                                    </span>
+
+                                {% endif %}
+
+                            </td>
+
+
+                            <td>
+                                {{ detalle.cantidad }}
+                            </td>
+
+
+                            <td>
+                                {{ detalle.cantidad_resuelta_visual }}
+                            </td>
+
+
+                            <td>
+
+                                <strong>
+                                    {{ detalle.cantidad_pendiente_visual }}
+                                </strong>
+
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+
+    <!-- ======================================================
+         FORMULARIO
+    ======================================================= -->
+
+    <form method="post"
+          enctype="multipart/form-data"
+          id="formCierreResguardo">
+
+        {% csrf_token %}
+
+
+        <!-- ==================================================
+             ERRORES GENERALES
+        =================================================== -->
+
+        {% if form.non_field_errors %}
+
+            <div class="alert alert-danger">
+
+                {% for error in form.non_field_errors %}
+                    <div>{{ error }}</div>
+                {% endfor %}
+
+            </div>
+
+        {% endif %}
+
+
+        {% if formset.non_form_errors %}
+
+            <div class="alert alert-danger">
+
+                {% for error in formset.non_form_errors %}
+                    <div>{{ error }}</div>
+                {% endfor %}
+
+            </div>
+
+        {% endif %}
+
+
+        <!-- ==================================================
+             DATOS GENERALES
+        =================================================== -->
+
+        <div class="ui-detail-card">
+
+            <div class="ui-detail-title">
+
+                <i class="bi bi-calendar-check"></i>
+
+                <h3>
+                    Datos de la recepción
+                </h3>
+
+            </div>
+
+
+            <div class="resguardo-cierre-general-grid">
+
+                <div>
+
+                    <label class="form-label"
+                           for="{{ form.fecha_cierre.id_for_label }}">
+
+                        {{ form.fecha_cierre.label }}
+
+                    </label>
+
+                    {{ form.fecha_cierre }}
+
+                    {% for error in form.fecha_cierre.errors %}
+                        <small class="text-danger">
+                            {{ error }}
+                        </small>
+                    {% endfor %}
+
+                </div>
+
+
+                <div>
+
+                    <label class="form-label"
+                           for="{{ form.evidencia_general.id_for_label }}">
+
+                        {{ form.evidencia_general.label }}
+
+                    </label>
+
+                    {{ form.evidencia_general }}
+
+                    <small class="form-text text-muted">
+                        Obligatoria cuando RH recibe físicamente
+                        uno o más artículos.
+                    </small>
+
+                    {% for error in form.evidencia_general.errors %}
+                        <small class="text-danger">
+                            {{ error }}
+                        </small>
+                    {% endfor %}
+
+                </div>
+
+
+                <div class="resguardo-cierre-full">
+
+                    <label class="form-label"
+                           for="{{ form.observaciones.id_for_label }}">
+
+                        {{ form.observaciones.label }}
+
+                    </label>
+
+                    {{ form.observaciones }}
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- ==================================================
+             MOVIMIENTOS
+        =================================================== -->
+
+        <div class="ui-detail-card">
+
+            <div class="ui-detail-title resguardo-cierre-title-actions">
+
+                <div>
+
+                    <i class="bi bi-list-check"></i>
+
+                    <h3>
+                        Artículos a resolver
+                    </h3>
+
+                </div>
+
+
+                <button type="button"
+                        class="ui-btn-light"
+                        id="btnAgregarMovimiento">
+
+                    <i class="bi bi-plus-lg"></i>
+                    Agregar resultado
+
+                </button>
+
+            </div>
+
+
+            {{ formset.management_form }}
+
+
+            <div id="movimientosContainer">
+
+                {% for movimiento_form in formset %}
+
+                    <div class="resguardo-movimiento"
+                         data-form-index="{{ forloop.counter0 }}">
+
+                        {% for hidden in movimiento_form.hidden_fields %}
+                            {{ hidden }}
+                        {% endfor %}
+
+
+                        {% if movimiento_form.non_field_errors %}
+
+                            <div class="alert alert-danger">
+
+                                {% for error in movimiento_form.non_field_errors %}
+                                    {{ error }}
+                                {% endfor %}
+
+                            </div>
+
+                        {% endif %}
+
+
+                        <div class="resguardo-movimiento-header">
+
+                            <strong>
+                                Resultado {{ forloop.counter }}
+                            </strong>
+
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-danger btnEliminarMovimiento">
+
+                                <i class="bi bi-trash"></i>
+
+                            </button>
+
+                        </div>
+
+
+                        <div class="resguardo-movimiento-grid">
+
+
+                            <div class="resguardo-movimiento-articulo">
+
+                                <label class="form-label">
+                                    Artículo
+                                </label>
+
+                                {{ movimiento_form.detalle }}
+
+                                {% for error in movimiento_form.detalle.errors %}
+                                    <small class="text-danger">
+                                        {{ error }}
+                                    </small>
+                                {% endfor %}
+
+                            </div>
+
+
+                            <div>
+
+                                <label class="form-label">
+                                    Cantidad
+                                </label>
+
+                                {{ movimiento_form.cantidad }}
+
+                                {% for error in movimiento_form.cantidad.errors %}
+                                    <small class="text-danger">
+                                        {{ error }}
+                                    </small>
+                                {% endfor %}
+
+                            </div>
+
+
+                            <div>
+
+                                <label class="form-label">
+                                    Resultado
+                                </label>
+
+                                {{ movimiento_form.resultado }}
+
+                                {% for error in movimiento_form.resultado.errors %}
+                                    <small class="text-danger">
+                                        {{ error }}
+                                    </small>
+                                {% endfor %}
+
+                            </div>
+
+
+                            <div>
+
+                                <label class="form-label">
+                                    Causa
+                                </label>
+
+                                {{ movimiento_form.causa }}
+
+                            </div>
+
+
+                            <div>
+
+                                <label class="form-label">
+                                    Responsabilidad
+                                </label>
+
+                                {{ movimiento_form.responsabilidad }}
+
+                                <small class="form-text text-muted">
+                                    Puede permanecer por determinar.
+                                </small>
+
+                            </div>
+
+
+                            <div>
+
+                                <label class="form-label">
+                                    Evidencia del artículo
+                                </label>
+
+                                {{ movimiento_form.evidencia }}
+
+                                <small class="form-text text-muted">
+                                    Obligatoria cuando el artículo
+                                    se registra como dañado.
+                                </small>
+
+                            </div>
+
+
+                            <div class="resguardo-cierre-full">
+
+                                <label class="form-label">
+                                    Descripción / observaciones
+                                </label>
+
+                                {{ movimiento_form.observaciones }}
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="d-none">
+                            {{ movimiento_form.recibido_fisicamente }}
+                            {{ movimiento_form.DELETE }}
+                        </div>
+
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+        </div>
+
+
+        <!-- ==================================================
+             AYUDA
+        =================================================== -->
+
+        <div class="resguardo-cierre-help">
+
+            <div>
+
+                <i class="bi bi-arrow-return-left"></i>
+
+                <strong>Devuelto</strong>
+
+                <span>
+                    El artículo regresó físicamente en condiciones
+                    normales.
+                </span>
+
+            </div>
+
+
+            <div>
+
+                <i class="bi bi-recycle"></i>
+
+                <strong>Fin de vida por uso</strong>
+
+                <span>
+                    Para artículos consumibles o que concluyeron su
+                    vida útil por desgaste normal.
+                </span>
+
+            </div>
+
+
+            <div>
+
+                <i class="bi bi-exclamation-triangle"></i>
+
+                <strong>Dañado</strong>
+
+                <span>
+                    Debe documentarse qué ocurrió y adjuntar
+                    evidencia.
+                </span>
+
+            </div>
+
+
+            <div>
+
+                <i class="bi bi-question-circle"></i>
+
+                <strong>Extraviado</strong>
+
+                <span>
+                    El artículo no fue recibido físicamente y debe
+                    describirse lo sucedido.
+                </span>
+
+            </div>
+
+        </div>
+
+
+        <!-- ==================================================
+             CONFIRMAR
+        =================================================== -->
+
+        <div class="resguardo-cierre-actions">
+
+            <button type="submit"
+                    id="btnRegistrarRecepcion"
+                    class="ui-btn-primary">
+
+                <i class="bi bi-check-circle"></i>
+                Registrar recepción
+
+            </button>
+
+        </div>
+
+    </form>
+
+</section>
+
+
+<!-- ==========================================================
+     FORMULARIO VACÍO PARA JS
+=========================================================== -->
+
+<template id="emptyMovimientoTemplate">
+
+    <div class="resguardo-movimiento"
+         data-form-index="__prefix__">
+
+        {% with movimiento_form=formset.empty_form %}
+
+            {% for hidden in movimiento_form.hidden_fields %}
+                {{ hidden }}
+            {% endfor %}
+
+
+            <div class="resguardo-movimiento-header">
+
+                <strong>
+                    Nuevo resultado
+                </strong>
+
+
+                <button type="button"
+                        class="btn btn-sm btn-outline-danger btnEliminarMovimiento">
+
+                    <i class="bi bi-trash"></i>
+
+                </button>
+
+            </div>
+
+
+            <div class="resguardo-movimiento-grid">
+
+
+                <div class="resguardo-movimiento-articulo">
+
+                    <label class="form-label">
+                        Artículo
+                    </label>
+
+                    {{ movimiento_form.detalle }}
+
+                </div>
+
+
+                <div>
+
+                    <label class="form-label">
+                        Cantidad
+                    </label>
+
+                    {{ movimiento_form.cantidad }}
+
+                </div>
+
+
+                <div>
+
+                    <label class="form-label">
+                        Resultado
+                    </label>
+
+                    {{ movimiento_form.resultado }}
+
+                </div>
+
+
+                <div>
+
+                    <label class="form-label">
+                        Causa
+                    </label>
+
+                    {{ movimiento_form.causa }}
+
+                </div>
+
+
+                <div>
+
+                    <label class="form-label">
+                        Responsabilidad
+                    </label>
+
+                    {{ movimiento_form.responsabilidad }}
+
+                </div>
+
+
+                <div>
+
+                    <label class="form-label">
+                        Evidencia del artículo
+                    </label>
+
+                    {{ movimiento_form.evidencia }}
+
+                </div>
+
+
+                <div class="resguardo-cierre-full">
+
+                    <label class="form-label">
+                        Descripción / observaciones
+                    </label>
+
+                    {{ movimiento_form.observaciones }}
+
+                </div>
+
+            </div>
+
+
+            <div class="d-none">
+                {{ movimiento_form.recibido_fisicamente }}
+                {{ movimiento_form.DELETE }}
+            </div>
+
+        {% endwith %}
+
+    </div>
+
+</template>
+
+
+<script>
+
+document.addEventListener(
+    "DOMContentLoaded",
+    function () {
+
+        const container = document.getElementById(
+            "movimientosContainer"
+        );
+
+        const totalForms = document.getElementById(
+            "id_movimientos-TOTAL_FORMS"
+        );
+
+        const template = document.getElementById(
+            "emptyMovimientoTemplate"
+        );
+
+        const btnAgregar = document.getElementById(
+            "btnAgregarMovimiento"
+        );
+
+
+        function prepararBotonEliminar(boton) {
+
+            boton.addEventListener(
+                "click",
+                function () {
+
+                    const bloque = boton.closest(
+                        ".resguardo-movimiento"
+                    );
+
+                    const checkboxDelete = bloque.querySelector(
+                        'input[name$="-DELETE"]'
+                    );
+
+
+                    if (checkboxDelete) {
+
+                        checkboxDelete.checked = true;
+
+                        bloque.classList.add(
+                            "d-none"
+                        );
+
+                    }
+
+                }
+            );
+
+        }
+
+
+        document.querySelectorAll(
+            ".btnEliminarMovimiento"
+        ).forEach(
+            prepararBotonEliminar
+        );
+
+
+        btnAgregar?.addEventListener(
+            "click",
+            function () {
+
+                const index = parseInt(
+                    totalForms.value,
+                    10
+                );
+
+                const html = template.innerHTML.replaceAll(
+                    "__prefix__",
+                    index
+                );
+
+                container.insertAdjacentHTML(
+                    "beforeend",
+                    html
+                );
+
+                totalForms.value = index + 1;
+
+
+                const nuevoBloque = container.lastElementChild;
+
+                const botonEliminar = nuevoBloque.querySelector(
+                    ".btnEliminarMovimiento"
+                );
+
+                if (botonEliminar) {
+                    prepararBotonEliminar(
+                        botonEliminar
+                    );
+                }
+
+            }
+        );
+
+        const formulario = document.getElementById("formCierreResguardo");
+        const btnRegistrar = document.getElementById("btnRegistrarRecepcion");
+        formulario?.addEventListener("submit", function () {
+            if (btnRegistrar) {
+                btnRegistrar.disabled = true;
+                btnRegistrar.innerHTML = '<i class="bi bi-hourglass-split"></i> Registrando...';
+            }
+        });
+
+    }
+);
+
+</script>
+
+{% endblock %}

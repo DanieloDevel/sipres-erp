@@ -1,15 +1,21 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}Memorándum | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
+{% tiene_permiso user "RRHH" "editar" as puede_editar_rh %}
+{% tiene_permiso user "DIRECCION" "editar" as puede_editar_direccion %}
+{% tiene_permiso user "RRHH" "crear" as puede_crear_rh %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-megaphone"></i>
@@ -18,44 +24,49 @@
             <p>{{ memorandum.asunto }}</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:memorandums' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:memorandums' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-megaphone"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ memorandum.asunto }}</h3>
             <p>{{ memorandum.empresa_nombre|default:"Sin empresa" }} · {{ memorandum.destinatario_texto }}</p>
 
-            <div class="rh-profile-badges">
+            <div class="ui-profile-badges">
                 {% if memorandum.estado == 'FIRMADO' %}
-                    <span class="rh-badge success">{{ memorandum.get_estado_display }}</span>
+                    <span class="ui-badge success">{{ memorandum.get_estado_display }}</span>
                 {% elif memorandum.estado == 'CANCELADO' %}
-                    <span class="rh-badge danger">{{ memorandum.get_estado_display }}</span>
+                    <span class="ui-badge danger">{{ memorandum.get_estado_display }}</span>
                 {% elif memorandum.estado == 'GENERADO' %}
-                    <span class="rh-badge warning">{{ memorandum.get_estado_display }}</span>
+                    <span class="ui-badge warning">{{ memorandum.get_estado_display }}</span>
                 {% else %}
-                    <span class="rh-badge muted">{{ memorandum.get_estado_display }}</span>
+                    <span class="ui-badge muted">{{ memorandum.get_estado_display }}</span>
                 {% endif %}
 
-                <span class="rh-badge muted">{{ memorandum.get_tipo_destinatario_display }}</span>
+                <span class="ui-badge muted">{{ memorandum.get_tipo_destinatario_display }}</span>
             </div>
         </div>
     </div>
 
-    <div class="rh-card mt-4">
-        <div class="rh-detail-title">
+    <div class="ui-card mt-4">
+        <div class="ui-detail-title">
             <i class="bi bi-info-circle"></i>
             <h3>Información del memorándum</h3>
         </div>
 
-        <div class="rh-detail-grid">
+        <div class="ui-detail-grid">
+            <div>
+                <small>Folio</small>
+                <strong>{{ memorandum.folio|default:"Sin folio" }}</strong>
+            </div>
+
             <div>
                 <small>Empresa</small>
                 <strong>{{ memorandum.empresa_nombre|default:"Sin empresa" }}</strong>
@@ -77,6 +88,19 @@
             </div>
 
             <div>
+                <small>Día no laborable relacionado</small>
+                {% if memorandum.dia_no_laborable %}
+                    <strong>
+                        <a href="{% url 'recursos_humanos:dia_no_laborable_detail' memorandum.dia_no_laborable.id %}?embed=1">
+                            {{ memorandum.dia_no_laborable.nombre }}
+                        </a>
+                    </strong>
+                {% else %}
+                    <strong>No aplica</strong>
+                {% endif %}
+            </div>
+
+            <div>
                 <small>Fecha de reincorporación</small>
                 <strong>{{ memorandum.fecha_reincorporacion|date:"d/m/Y"|default:"No aplica" }}</strong>
             </div>
@@ -87,31 +111,31 @@
             </div>
         </div>
 
-        <div class="rh-observations mt-3">
+        <div class="ui-observations mt-3">
             <strong>Contenido</strong>
             <p>{{ memorandum.contenido|linebreaksbr }}</p>
         </div>
 
         {% if memorandum.observaciones %}
-        <div class="rh-observations mt-3">
+        <div class="ui-observations mt-3">
             <strong>Observaciones internas</strong>
             <p>{{ memorandum.observaciones|linebreaksbr }}</p>
         </div>
         {% endif %}
     </div>
 
-    <div class="rh-card mt-4">
-        <div class="rh-detail-title">
+    <div class="ui-card mt-4">
+        <div class="ui-detail-title">
             <i class="bi bi-file-earmark-word"></i>
             <h3>Documentos</h3>
         </div>
 
-        <div class="rh-form-actions">
+        <div class="ui-form-actions">
 
-            {% if memorandum.estado != 'FIRMADO' %}
+            {% if memorandum.estado != 'FIRMADO' and puede_editar_rh or memorandum.estado != 'FIRMADO' and puede_editar_direccion %}
             <form method="post" action="{% url 'recursos_humanos:memorandum_generar_documento' memorandum.id %}">
                 {% csrf_token %}
-                <button type="submit" class="rh-btn-primary">
+                <button type="submit" class="ui-btn-primary">
                     <i class="bi bi-file-earmark-arrow-down"></i>
                     Generar Word
                 </button>
@@ -119,28 +143,47 @@
             {% endif %}
 
             {% if memorandum.documento_generado %}
-            <a href="{% url 'recursos_humanos:memorandum_download_generado' memorandum.id %}" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:memorandum_download_generado' memorandum.id %}" class="ui-btn-light">
                 <i class="bi bi-file-earmark-word"></i>
                 Descargar generado
             </a>
             {% endif %}
 
-            {% if memorandum.estado != 'FIRMADO' %}
-            <a href="{% url 'recursos_humanos:memorandum_subir_firmado' memorandum.id %}?embed=1" class="rh-btn-light">
+            {% if memorandum.estado != 'FIRMADO' and puede_editar_rh or memorandum.estado != 'FIRMADO' and puede_editar_direccion %}
+            <a href="{% url 'recursos_humanos:memorandum_subir_firmado' memorandum.id %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-upload"></i>
                 Subir firmado
             </a>
             {% endif %}
 
             {% if memorandum.documento_firmado %}
-            <a href="{% url 'recursos_humanos:memorandum_download_firmado' memorandum.id %}" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:memorandum_download_firmado' memorandum.id %}" class="ui-btn-light">
                 <i class="bi bi-file-earmark-check"></i>
                 Descargar firmado
             </a>
             {% endif %}
 
-            {% if memorandum.estado != 'FIRMADO' %}
-            <a href="{% url 'recursos_humanos:memorandum_update' memorandum.id %}?embed=1" class="rh-btn-light">
+            {% if memorandum.dia_no_laborable %}
+            <a
+                href="{% url 'recursos_humanos:dia_no_laborable_detail' memorandum.dia_no_laborable.id %}?embed=1"
+                class="ui-btn-light"
+            >
+                <i class="bi bi-calendar-check"></i>
+                Ver día no laborable
+            </a>
+
+            {% elif memorandum.estado != 'CANCELADO' and puede_crear_rh %}
+            <a
+                href="{% url 'recursos_humanos:dia_no_laborable_create' %}?memorandum={{ memorandum.id }}&embed=1"
+                class="ui-btn-primary"
+            >
+                <i class="bi bi-calendar-plus"></i>
+                Registrar día no laborable
+            </a>
+            {% endif %}
+
+            {% if memorandum.estado != 'FIRMADO' and puede_editar_rh or memorandum.estado != 'FIRMADO' and puede_editar_direccion %}
+            <a href="{% url 'recursos_humanos:memorandum_update' memorandum.id %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-pencil-square"></i>
                 Editar
             </a>

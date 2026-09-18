@@ -1,0 +1,481 @@
+/* =========================
+   DRAG AND DROP COTIZADOR - LIMPIO
+========================= */
+
+.cotizador-drop-hint {
+    margin: 8px 0 10px;
+    padding: 8px 10px;
+    border: 1px dashed var(--color-text-subtle);
+    border-radius: 10px;
+    background: var(--color-surface-muted);
+    color: var(--color-text-secondary);
+    font-size: 0.82rem;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.cotizador-drag-handle {
+    position: relative;
+    z-index: 20;
+    width: 100%;
+    margin: 8px 0 6px;
+    padding: 7px 9px;
+    border: 1px dashed var(--color-text-subtle);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-strong);
+    font-size: 0.78rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
+.cotizador-drag-handle:hover {
+    background: var(--color-info-soft);
+    border-color: var(--color-info);
+    color: var(--color-info-strong);
+}
+
+.cotizador-drag-handle:active,
+.cotizador-drag-handle.is-dragging {
+    cursor: grabbing;
+    opacity: 0.65;
+    transform: scale(0.98);
+}
+
+.cotizador-dnd-active {
+    user-select: none;
+    cursor: grabbing !important;
+}
+
+.cotizador-drag-ghost {
+    position: fixed;
+    z-index: 999999;
+    pointer-events: none;
+    padding: 8px 11px;
+    border-radius: 9px;
+    background: var(--color-text);
+    color: var(--color-surface);
+    font-size: 0.78rem;
+    font-weight: 800;
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.32);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.js-cotizador-drop-zone {
+    transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.js-cotizador-drop-zone.is-drag-active {
+    border: 2px dashed var(--color-text-subtle);
+    border-radius: 14px;
+}
+
+.js-cotizador-drop-zone.is-drag-over {
+    background: var(--color-info-soft);
+    border-color: var(--color-info);
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+}
+
+.js-cotizador-drop-zone.is-drop-submitting {
+    opacity: 0.75;
+    pointer-events: none;
+}
+
+/* =========================
+   ALINEACIÓN COTIZADOR
+========================= */
+
+.cotizador-drop-hint-placeholder {
+    height: 38px;
+    margin: 8px 0 10px;
+    visibility: hidden;
+}
+
+/* =========================
+   REORDENAR PARTIDAS COTIZADOR
+========================= */
+
+
+.cotizador-partida-order-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.cotizador-row-drag-handle {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    padding: 0;
+    border: 1px dashed #94a3b800;
+    border-radius: 7px;
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+}
+
+.cotizador-row-drag-handle:hover {
+    color: var(--color-info-strong);
+    border-color: var(--color-info);
+    background: var(--color-info-soft);
+}
+
+.cotizador-row-drag-handle:active {
+    cursor: grabbing;
+}
+
+.cotizador-row-dnd-active {
+    user-select: none;
+    cursor: grabbing !important;
+}
+
+.js-cotizador-sortable-row.is-row-dragging {
+    opacity: 0.25;
+}
+
+.cotizador-row-placeholder td {
+    padding: 0 !important;
+    background: var(--color-info-soft) !important;
+    border: 2px dashed var(--color-info) !important;
+    border-radius: 10px;
+}
+
+.cotizador-row-ghost {
+    position: fixed;
+    z-index: 999999;
+    pointer-events: none;
+    max-width: 420px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--color-text);
+    color: var(--color-surface);
+    font-size: 0.78rem;
+    font-weight: 800;
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.32);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cotizador-row-ghost span {
+    color: var(--color-border-strong);
+    white-space: nowrap;
+}
+
+.cotizador-row-ghost strong {
+    max-width: 260px;
+    overflow: hidden;
+    color: var(--color-surface);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.js-cotizador-sortable-table.is-saving-order {
+    opacity: 0.65;
+    pointer-events: none;
+}
+
+/* =========================
+   REORDENAMIENTO MÓVIL
+========================= */
+
+.cotizador-mobile-order-actions {
+    display: none;
+    align-items: center;
+    gap: 4px;
+}
+
+.cotizador-mobile-order-btn {
+    width: 25px;
+    height: 25px;
+    min-width: 25px;
+    padding: 0;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 7px;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cotizador-mobile-order-btn:hover {
+    background: var(--color-info-soft);
+    border-color: var(--color-info);
+    color: var(--color-info-strong);
+}
+
+.cotizador-mobile-order-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+    .cotizador-row-drag-handle {
+        display: none !important;
+    }
+
+    .cotizador-mobile-order-actions {
+        display: inline-flex;
+    }
+
+    .cotizador-partida-order-cell {
+        gap: 5px;
+    }
+}
+
+/* =========================
+   HEADER COMPACTO ENVÍO COTIZACIONES
+========================= */
+
+.ventas-envio-header-compacto {
+    display: grid !important;
+    grid-template-columns: minmax(300px, 1fr) minmax(620px, 850px);
+    align-items: end !important;
+    gap: 16px;
+    margin-bottom: 12px !important;
+}
+
+.ventas-envio-header-title h1 {
+    margin-bottom: 2px;
+}
+
+.ventas-envio-header-title p {
+    max-width: 720px;
+}
+
+.ventas-envio-filtros-compactos {
+    display: grid;
+    grid-template-columns: minmax(260px, 1.3fr) minmax(190px, 0.7fr) auto;
+    align-items: end;
+    gap: 8px;
+    padding: 10px;
+    background: var(--color-surface);
+    border: 1px solid var(--ventas-borde);
+    border-radius: 14px;
+    box-shadow: var(--ventas-sombra);
+}
+
+.ventas-envio-filter-field label {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--color-text-strong);
+    font-size: 0.74rem;
+    font-weight: 800;
+}
+
+.ventas-envio-filter-field .form-control,
+.ventas-envio-filter-field .form-select {
+    min-height: 34px;
+}
+
+.ventas-envio-filter-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ventas-envio-filter-actions .btn {
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+@media (max-width: 1200px) {
+    .ventas-envio-header-compacto {
+        grid-template-columns: 1fr !important;
+    }
+
+    .ventas-envio-filtros-compactos {
+        grid-template-columns: 1fr 220px auto;
+    }
+}
+
+@media (max-width: 768px) {
+    .ventas-envio-filtros-compactos {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-envio-filter-actions {
+        justify-content: flex-end;
+    }
+}
+
+.suggestion-mini-stat {
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 16px;
+    padding: 12px 14px;
+    background: var(--color-surface-muted);
+}
+
+.suggestion-mini-stat span {
+    display: block;
+    font-size: 12px;
+    color: var(--color-text-muted);
+    margin-bottom: 4px;
+}
+
+.suggestion-mini-stat strong {
+    font-size: 24px;
+    color: var(--color-text);
+}
+
+.suggestion-modal-list {
+    display: grid;
+    gap: 14px;
+}
+
+.suggestion-modal-card {
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    border-radius: 18px;
+    padding: 15px;
+    background: var(--color-surface);
+}
+
+.suggestion-modal-card-added {
+    border-color: rgba(22, 163, 74, 0.35);
+    background: var(--color-success-pale);
+}
+
+.suggestion-modal-type {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: var(--color-info-soft);
+    color: var(--color-info-strong);
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.suggestion-modal-head h6 {
+    margin: 0;
+    color: var(--color-text);
+    font-weight: 800;
+}
+
+.suggestion-modal-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.suggestion-modal-meta span {
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: var(--color-surface-muted);
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.suggestion-modal-added {
+    background: var(--color-success-muted) !important;
+    color: var(--color-success-text) !important;
+    font-weight: 700;
+}
+
+.suggestion-modal-matches {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.suggestion-modal-match {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+    align-items: center;
+    padding: 10px;
+    border-radius: 14px;
+    background: var(--color-surface-muted);
+    border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.suggestion-modal-product {
+    display: grid;
+    gap: 2px;
+}
+
+.suggestion-modal-product strong {
+    color: var(--color-text);
+    font-size: 14px;
+}
+
+.suggestion-modal-product span {
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+
+.suggestion-modal-product small {
+    font-size: 11px;
+}
+
+.suggestion-modal-score {
+    min-width: 50px;
+    text-align: center;
+    padding: 6px 8px;
+    border-radius: 999px;
+    background: #e0f2fe;
+    color: #0369a1;
+    font-weight: 800;
+    font-size: 12px;
+}
+
+.suggestion-modal-empty-match {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--color-warning-soft);
+    color: var(--color-warning-text);
+    font-size: 13px;
+}
+
+.suggestion-modal-manual {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+}
+
+@media (max-width: 768px) {
+    .suggestion-modal-match {
+        grid-template-columns: 1fr;
+    }
+
+    .suggestion-modal-score {
+        width: fit-content;
+    }
+}
+
+.cotizador-row-duplicated {
+    outline: 2px solid rgba(13, 110, 253, .45);
+    outline-offset: -2px;
+
+    background: rgba(13, 110, 253, .06);
+
+    transition:
+        background .35s ease,
+        outline-color .35s ease;
+}

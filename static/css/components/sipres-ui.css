@@ -1,0 +1,18 @@
+/*
+ * Sistema visual compartido de SiPREs.
+ *
+ * Este archivo funciona como manifiesto estable. Las plantillas deben cargar
+ * únicamente sipres-ui.css; el orden de los componentes conserva la cascada
+ * histórica mientras las clases .rh-* se migran gradualmente a .ui-*.
+ */
+@import url("ui/layout.css");
+@import url("ui/search.css");
+@import url("ui/buttons.css");
+@import url("ui/data-display.css");
+@import url("ui/empty-states.css");
+@import url("ui/forms.css");
+@import url("ui/details.css");
+@import url("ui/feedback.css");
+@import url("ui/dashboards.css");
+@import url("ui/disclosure.css");
+@import url("ui/responsive.css");

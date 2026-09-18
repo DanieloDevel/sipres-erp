@@ -1,16 +1,16 @@
 {% extends 'base/base_embed.html' %}
 {% load static humanize %}
 
-{% block content %}
-
+{% block extra_css %}
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
-
 <link rel="stylesheet"
-      href="{% static 'css/modules/almacen/pages/preparacion_servicio.css' %}?v=1">
+      href="{% static 'css/modules/almacen/pages/preparacion_servicio.css' %}?v=2">
+{% endblock %}
 
+{% block content %}
 
-<div class="rh-page almacen-page preparacion-page">
+<div class="almacen-page preparacion-page">
 
 
     <!-- =========================================================
@@ -21,7 +21,7 @@
 
         <div>
 
-            <span class="rh-section-label">
+            <span class="almacen-modulo-label">
                 Almacén
             </span>
 
@@ -39,15 +39,19 @@
 
         <div class="preparacion-header-actions">
 
-            <button type="button"
-                    class="btn btn-primary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#modalAgregarPreparacion">
+            {% if preparacion_modificable %}
 
-                <i class="bi bi-plus-lg"></i>
-                Agregar material o herramienta
+                <button type="button"
+                        class="btn btn-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalAgregarPreparacion">
 
-            </button>
+                    <i class="bi bi-plus-lg"></i>
+                    Agregar material o herramienta
+
+                </button>
+
+            {% endif %}
 
 
             <a href="{% url 'almacen:index' %}?embed=1"
@@ -132,6 +136,156 @@
     </div>
 
 
+    <!-- =========================================================
+         CIERRE DE PREPARACIÓN
+    ========================================================== -->
+
+    {% if preparacion.estado == "LISTA_ENTREGA" %}
+
+    <div class="preparacion-cierre listo">
+
+        <div>
+
+            <i class="bi bi-box-arrow-right"></i>
+
+            <strong>
+                Preparación cerrada y lista para entregar
+            </strong>
+
+            {% if vale_salida %}
+            <span>Vale {{ vale_salida.folio }}: {{ vale_salida.get_estado_display }}.</span>
+            {% else %}
+            <span>Selecciona los instaladores y genera el vale. Esto todavía no descuenta inventario.</span>
+            {% endif %}
+
+        </div>
+
+
+        {% if not vale_salida %}
+        <form method="post" action="{% url 'almacen:generar_vale_salida' preparacion.pk %}" class="vale-form">
+
+            {% csrf_token %}
+
+            <strong>Instaladores asignados desde Site Survey</strong>
+            <div class="form-control">
+                {% for asignacion in instaladores_asignados %}
+                <div>
+                    {{ asignacion.nombre_snapshot }}
+                    {% if not asignacion.trabajador_id %}<span class="text-danger">— pendiente de vincular con RH</span>{% endif %}
+                </div>
+                {% empty %}
+                <span class="text-danger">Este servicio no tiene instaladores asignados.</span>
+                {% endfor %}
+            </div>
+            <textarea name="observaciones" class="form-control mt-2" rows="2" placeholder="Observaciones / condición de salida"></textarea>
+
+            <button type="submit"
+                    class="btn btn-success"
+                    {% if not instaladores_asignados_validos %}disabled{% endif %}>
+
+                <i class="bi bi-printer"></i>
+                Generar e imprimir vale
+
+            </button>
+
+        </form>
+        {% else %}
+        <div class="d-flex gap-2 flex-wrap">
+            <a class="btn btn-outline-primary" target="_blank" href="{% url 'almacen:imprimir_vale_salida' vale_salida.pk %}">
+                <i class="bi bi-printer"></i> Reimprimir vale
+            </a>
+        </div>
+        {% endif %}
+
+    </div>
+
+    {% if vale_salida and vale_salida.estado != "ENTREGADO" %}
+    <div class="preparacion-cierre" id="evidencias-entrega">
+        <div>
+            <strong>Evidencias antes de descontar</strong>
+            {% if faltantes_evidencia %}
+            <span>Falta: {{ faltantes_evidencia|join:", " }}.</span>
+            {% else %}
+            <span>Expediente completo. Ya puedes confirmar la entrega física.</span>
+            {% endif %}
+        </div>
+        <form method="post" enctype="multipart/form-data" action="{% url 'almacen:cargar_evidencia_entrega' vale_salida.pk %}" class="vale-form">
+            {% csrf_token %}
+            <label>Foto del material en conjunto</label>
+            <input class="form-control" type="file" name="foto_material" accept="image/*" capture="environment">
+            <label>Foto de herramientas / condición</label>
+            <input class="form-control" type="file" name="foto_herramienta" accept="image/*" capture="environment">
+            <label>Vale firmado (foto o PDF)</label>
+            <input class="form-control" type="file" name="vale_firmado" accept="image/*,application/pdf" capture="environment">
+            <textarea class="form-control" name="observaciones_evidencia" rows="2" placeholder="Observaciones de evidencia"></textarea>
+            <button class="btn btn-primary" type="submit">Cargar evidencias</button>
+        </form>
+        <form method="post" action="{% url 'almacen:confirmar_entrega_servicio' preparacion.pk %}?embed=1">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-success" {% if faltantes_evidencia %}disabled{% endif %}
+                    onclick="return confirm('¿Confirmar entrega? Ahora sí se descontarán las existencias.');">
+                Entregar y descontar inventario
+            </button>
+        </form>
+    </div>
+    {% endif %}
+
+    {% elif preparacion.estado == "ENTREGADA" and vale_salida %}
+    <div class="preparacion-cierre listo">
+        <div><strong>Entrega confirmada — {{ vale_salida.folio }}</strong><span>Inventario descontado el {{ vale_salida.fecha_entrega|date:"d/m/Y H:i" }}.</span></div>
+        <a class="btn btn-outline-primary" target="_blank" href="{% url 'almacen:imprimir_vale_salida' vale_salida.pk %}">Ver vale</a>
+    </div>
+
+    {% elif preparacion_modificable %}
+
+        <div class="preparacion-cierre {% if detalles_bloqueantes_cierre %}bloqueado{% endif %}">
+
+            <div>
+
+                {% if detalles_bloqueantes_cierre %}
+
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <strong>
+                        Faltan {{ detalles_bloqueantes_cierre|length }} partida{{ detalles_bloqueantes_cierre|length|pluralize:"s" }} por completar
+                    </strong>
+                    <span>
+                        Aparta completamente todas las partidas antes de cerrar.
+                    </span>
+
+                {% else %}
+
+                    <i class="bi bi-check-circle-fill"></i>
+                    <strong>Todo el material está apartado</strong>
+                    <span>
+                        Al cerrar se bloquearán altas, reservas y liberaciones.
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+            <form method="post"
+                  action="{% url 'almacen:finalizar_preparacion_entrega' preparacion.pk %}?embed=1">
+
+                {% csrf_token %}
+
+                <button type="submit"
+                        class="btn btn-success"
+                        {% if not puede_cerrar_preparacion %}disabled{% endif %}
+                        onclick="return confirm('¿Cerrar la preparación y dejarla lista para entrega? Después ya no podrás modificar sus reservas.');">
+
+                    <i class="bi bi-lock"></i>
+                    Cerrar preparación
+
+                </button>
+
+            </form>
+
+        </div>
+
+    {% endif %}
+
+
 
     <!-- =========================================================
          CHECKLIST
@@ -160,7 +314,7 @@
                         </th>
 
                         <th>
-                            Apartar
+                            Objetivo
                         </th>
 
                         <th>
@@ -196,6 +350,8 @@
                             <tr class="
                                 {% if detalle.estado == 'APARTADO' %}
                                     fila-apartada
+                                {% elif detalle.estado == 'PARCIAL' %}
+                                    fila-parcial
                                 {% elif detalle.estado == 'PENDIENTE_MATERIAL' %}
                                     fila-espera
                                 {% endif %}
@@ -215,11 +371,53 @@
 
                                         </span>
 
+                                    {% elif detalle.puede_modificar_reserva %}
+
+                                        <div class="preparacion-check-control">
+
+                                            <form method="post"
+                                                  action="{% url 'almacen:actualizar_apartado_preparacion' preparacion.pk detalle.pk %}?embed=1">
+
+                                                {% csrf_token %}
+
+                                                <input type="hidden"
+                                                       name="accion"
+                                                       value="{% if detalle.esta_apartado %}liberar{% else %}reservar{% endif %}">
+
+                                                <input type="checkbox"
+                                                       class="form-check-input preparacion-check"
+                                                       aria-label="{% if detalle.esta_apartado %}Liberar material{% else %}Apartar material{% endif %}"
+                                                       {% if detalle.esta_apartado %}checked{% endif %}
+                                                       {% if detalle.tiene_reserva_parcial %}data-indeterminate="true"{% endif %}
+                                                       onchange="this.disabled=true; this.form.submit();">
+
+                                            </form>
+
+                                            {% if detalle.tiene_reserva_parcial %}
+
+                                                <form method="post"
+                                                      action="{% url 'almacen:actualizar_apartado_preparacion' preparacion.pk detalle.pk %}?embed=1">
+
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="accion" value="liberar">
+
+                                                    <button type="submit"
+                                                            class="btn btn-link btn-sm preparacion-liberar"
+                                                            title="Liberar lo ya apartado">
+                                                        Liberar
+                                                    </button>
+
+                                                </form>
+
+                                            {% endif %}
+
+                                        </div>
+
                                     {% else %}
 
                                         <input type="checkbox"
                                                class="form-check-input preparacion-check"
-                                               {% if detalle.estado == "APARTADO" %}checked{% endif %}
+                                               {% if detalle.esta_apartado %}checked{% endif %}
                                                disabled>
 
                                     {% endif %}
@@ -360,6 +558,11 @@
                                         </small>
                                     {% endif %}
 
+                                    <small class="preparacion-cantidad-estado">
+                                        Reservado: {{ detalle.cantidad_reservada_actual|floatformat:2 }}<br>
+                                        Pendiente: {{ detalle.cantidad_pendiente_actual|floatformat:2 }}
+                                    </small>
+
                                 </td>
 
 
@@ -418,7 +621,38 @@
 
                                 <td>
 
-                                    {% if detalle.ubicacion_visual %}
+                                    {% if detalle.reservas_activas_visual %}
+
+                                        <div class="preparacion-reservas-lista">
+
+                                            {% for reserva in detalle.reservas_activas_visual %}
+
+                                                <div class="preparacion-ubicacion reserva-activa">
+
+                                                    <i class="bi bi-geo-alt-fill"></i>
+
+                                                    <div>
+
+                                                        {% if reserva.existencia.ubicacion.almacen %}
+                                                            <small>
+                                                                {{ reserva.existencia.ubicacion.almacen.nombre }}
+                                                            </small>
+                                                        {% endif %}
+
+                                                        <strong>
+                                                            {{ reserva.existencia.ubicacion.nombre }}
+                                                            · {{ reserva.cantidad|floatformat:2 }}
+                                                        </strong>
+
+                                                    </div>
+
+                                                </div>
+
+                                            {% endfor %}
+
+                                        </div>
+
+                                    {% elif detalle.ubicacion_visual %}
 
                                         <div class="preparacion-ubicacion">
 
@@ -435,6 +669,10 @@
                                                 <strong>
                                                     {{ detalle.ubicacion_visual }}
                                                 </strong>
+
+                                                <small>
+                                                    Ubicación sugerida
+                                                </small>
 
                                             </div>
 
@@ -573,10 +811,12 @@
          MODAL AGREGAR
     ========================================================== -->
 
-    <div class="modal fade"
-         id="modalAgregarPreparacion"
-         tabindex="-1"
-         aria-hidden="true">
+    {% if preparacion_modificable %}
+
+        <div class="modal fade"
+             id="modalAgregarPreparacion"
+             tabindex="-1"
+             aria-hidden="true">
 
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
 
@@ -855,7 +1095,9 @@
 
         </div>
 
-    </div>
+        </div>
+
+    {% endif %}
 
 
 </div>
@@ -865,6 +1107,12 @@
 <script>
 
 document.addEventListener("DOMContentLoaded", function () {
+
+    document.querySelectorAll(
+        ".preparacion-check[data-indeterminate='true']"
+    ).forEach(function (checkbox) {
+        checkbox.indeterminate = true;
+    });
 
     const buscador = document.getElementById(
         "buscarProductoPreparacion"

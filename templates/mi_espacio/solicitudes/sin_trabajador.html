@@ -3,14 +3,16 @@
 
 {% block title %}Usuario sin trabajador{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-card">
-        <div class="rh-empty">
+    <div class="ui-card">
+        <div class="ui-empty">
             <i class="bi bi-person-exclamation"></i>
             <h4>Usuario sin trabajador vinculado</h4>
             <p>Tu cuenta de usuario todavía no está relacionada con un trabajador. Solicita a RH que realice la vinculación.</p>

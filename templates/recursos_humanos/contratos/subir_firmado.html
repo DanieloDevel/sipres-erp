@@ -3,13 +3,16 @@
 
 {% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-file-earmark-check"></i>
@@ -20,29 +23,29 @@
             </p>
         </div>
 
-        <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-file-earmark-text"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ contrato.trabajador.nombre_completo }}</h3>
             <p>{{ contrato.get_tipo_contrato_display }} · {{ contrato.plantilla.nombre }}</p>
 
-            <div class="rh-profile-badges">
-                <span class="rh-badge">{{ contrato.get_estado_display }}</span>
-                <span class="rh-badge muted">{{ contrato.fecha_generacion|date:"d/m/Y H:i" }}</span>
+            <div class="ui-profile-badges">
+                <span class="ui-badge">{{ contrato.get_estado_display }}</span>
+                <span class="ui-badge muted">{{ contrato.fecha_generacion|date:"d/m/Y H:i" }}</span>
             </div>
         </div>
     </div>
 
-    <form method="post" enctype="multipart/form-data" class="rh-card rh-form-card" novalidate>
+    <form method="post" enctype="multipart/form-data" class="ui-card ui-form-card" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -53,8 +56,8 @@
         </div>
         {% endif %}
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-pen"></i>
                 <div>
                     <h3>Firma física escaneada</h3>
@@ -108,12 +111,12 @@
             </div>
         </div>
 
-        <div class="rh-form-actions">
-            <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="rh-btn-light">
+        <div class="ui-form-actions">
+            <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-upload"></i>
                 Guardar contrato firmado
             </button>

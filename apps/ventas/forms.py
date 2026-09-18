@@ -19,6 +19,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 
 from apps.recursos_humanos.models import Trabajador
+from apps.ventas.services.responsables import obtener_cotizadores_ventas
 
 User = get_user_model()
 
@@ -52,6 +53,54 @@ def obtener_usuarios_responsables_ventas():
     )
     
 class ClienteForm(forms.ModelForm):
+    contacto_nombre = forms.CharField(
+        required=False,
+        label="Nombre del contacto principal",
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    contacto_puesto = forms.CharField(
+        required=False,
+        label="Puesto del contacto",
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    contacto_telefono = forms.CharField(
+        required=False,
+        label="Teléfono del contacto",
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    contacto_correo = forms.EmailField(
+        required=False,
+        label="Correo del contacto",
+        widget=forms.EmailInput(attrs={"class": "form-control"}),
+    )
+    direccion_servicio = forms.CharField(
+        required=False,
+        label="Dirección del servicio",
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+    )
+    direccion_ciudad = forms.CharField(
+        required=False,
+        label="Ciudad",
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    direccion_estado = forms.CharField(
+        required=False,
+        label="Estado",
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    direccion_codigo_postal = forms.CharField(
+        required=False,
+        label="Código postal",
+        widget=forms.TextInput(attrs={"class": "form-control", "maxlength": 10}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        requerir_datos_expediente = kwargs.pop("requerir_datos_expediente", False)
+        super().__init__(*args, **kwargs)
+        if requerir_datos_expediente:
+            self.fields["contacto_nombre"].required = True
+            self.fields["direccion_servicio"].required = True
+
     class Meta:
         model = Cliente
         fields = [
@@ -230,8 +279,9 @@ class ExpedienteServicioForm(forms.ModelForm):
             "origen_solicitud",
             "descripcion_solicitud",
             "documento_requerimientos",
+            "requiere_site_survey",
             "site_survey_externo_id",
-            "responsable_ventas",
+            "cotizador_responsable",
             "activo",
         ]
 
@@ -259,13 +309,16 @@ class ExpedienteServicioForm(forms.ModelForm):
             "documento_requerimientos": forms.ClearableFileInput(
                 attrs={"class": "form-control"}
             ),
+            "requiere_site_survey": forms.CheckboxInput(
+                attrs={"class": "form-check-input"}
+            ),
             "site_survey_externo_id": forms.TextInput(
                 attrs={
                     "class": "form-control",
                     "placeholder": "ID o folio del Site Survey Validado",
                 }
             ),  
-            "responsable_ventas": forms.Select(attrs={"class": "form-select"}),
+            "cotizador_responsable": forms.Select(attrs={"class": "form-select"}),
             "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
@@ -303,35 +356,32 @@ class ExpedienteServicioForm(forms.ModelForm):
             self.fields["contacto"].queryset = ContactoCliente.objects.none()
             self.fields["direccion_servicio"].queryset = DireccionCliente.objects.none()
 
-        responsables_ventas = obtener_usuarios_responsables_ventas()
+        cotizadores_ventas = obtener_cotizadores_ventas()
 
         if (
             self.instance
             and self.instance.pk
-            and self.instance.responsable_ventas_id
+            and self.instance.cotizador_responsable_id
         ):
             responsable_actual = User.objects.filter(
-                pk=self.instance.responsable_ventas_id,
+                pk=self.instance.cotizador_responsable_id,
                 is_active=True,
             )
 
-            responsables_ventas = (
-                responsables_ventas | responsable_actual
+            cotizadores_ventas = (
+                cotizadores_ventas | responsable_actual
             ).distinct()
 
-        self.fields["responsable_ventas"].queryset = responsables_ventas
+        self.fields["cotizador_responsable"].queryset = cotizadores_ventas
 
         if site_survey and getattr(site_survey, "cotizador_nombre", None):
             usuario_detectado = self._buscar_responsable_por_nombre(
                 site_survey.cotizador_nombre,
-                responsables_ventas,
+                cotizadores_ventas,
             )
 
             if usuario_detectado:
-                self.fields["responsable_ventas"].initial = usuario_detectado.pk
-
-        elif usuario_actual and responsables_ventas.filter(pk=usuario_actual.pk).exists():
-            self.fields["responsable_ventas"].initial = usuario_actual.pk
+                self.fields["cotizador_responsable"].initial = usuario_detectado.pk
             
     def _buscar_responsable_por_nombre(self, nombre, queryset):
         nombre = (nombre or "").strip()
@@ -368,7 +418,29 @@ class ExpedienteServicioForm(forms.ModelForm):
         cliente = cleaned_data.get("cliente")
         contacto = cleaned_data.get("contacto")
         direccion_servicio = cleaned_data.get("direccion_servicio")
-        responsable_ventas = cleaned_data.get("responsable_ventas")
+        cotizador_responsable = cleaned_data.get("cotizador_responsable")
+
+        if cliente:
+            if not cliente.contactos.filter(activo=True).exists():
+                self.add_error(
+                    "cliente",
+                    "El cliente necesita al menos un contacto activo antes de crear un expediente.",
+                )
+            if not cliente.direcciones.filter(
+                activo=True,
+                tipo=DireccionCliente.TipoDireccion.SERVICIO,
+            ).exists():
+                self.add_error(
+                    "cliente",
+                    "El cliente necesita al menos una dirección activa de servicio antes de crear un expediente.",
+                )
+            if not contacto:
+                self.add_error("contacto", "Selecciona el contacto para este servicio.")
+            if not direccion_servicio:
+                self.add_error(
+                    "direccion_servicio",
+                    "Selecciona la dirección donde se realizará el servicio.",
+                )
 
         if cliente and contacto and contacto.cliente_id != cliente.id:
             self.add_error(
@@ -382,17 +454,17 @@ class ExpedienteServicioForm(forms.ModelForm):
                 "La dirección seleccionada no pertenece al cliente elegido.",
             )
 
-        if responsable_ventas:
+        if cotizador_responsable:
             responsable_valido = self.fields[
-                "responsable_ventas"
+                "cotizador_responsable"
             ].queryset.filter(
-                pk=responsable_ventas.pk
+                pk=cotizador_responsable.pk
             ).exists()
 
             if not responsable_valido:
                 self.add_error(
-                    "responsable_ventas",
-                    "El responsable seleccionado no pertenece al área de Ventas o no tiene perfil comercial válido.",
+                    "cotizador_responsable",
+                    "El cotizador seleccionado no pertenece al equipo operativo de Ventas.",
                 )
 
         return cleaned_data

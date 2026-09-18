@@ -367,8 +367,7 @@ body {
 }
 
 #miEspacioCalendar .fc-daygrid-day-frame {
-    min-height: 60px;
-    height: 60px;
+    min-height: 72px;
     padding: 3px 5px;
 }
 
@@ -386,8 +385,7 @@ body {
 
 #miEspacioCalendar .fc-daygrid-day-events {
     margin-top: 1px;
-    max-height: 24px;
-    overflow: hidden;
+    min-height: 24px;
 }
 
 #miEspacioCalendar .fc-event {
@@ -602,8 +600,7 @@ body {
     }
 
     #miEspacioCalendar .fc-daygrid-day-frame {
-        min-height: 46px;
-        height: 46px;
+        min-height: 56px;
         padding: 2px;
     }
 
@@ -616,7 +613,8 @@ body {
     }
 
     #miEspacioCalendar .fc-daygrid-day-events {
-        max-height: 18px;
+        min-height: 18px;
+        max-height: none;
     }
 
     #miEspacioCalendar .fc-event {
@@ -674,8 +672,7 @@ body {
     }
 
     #miEspacioCalendar .fc-daygrid-day-frame {
-        min-height: 42px;
-        height: 42px;
+        min-height: 52px;
     }
 
     #miEspacioCalendar .fc-daygrid-day-number {

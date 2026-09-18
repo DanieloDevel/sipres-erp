@@ -3,15 +3,17 @@
 
 {% block title %}{{ titulo }}{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<div class="ui-page ventas-page">
 
-<div class="rh-page ventas-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-currency-dollar"></i>
                 Ventas
             </span>
@@ -19,7 +21,7 @@
             <p>{{ producto.nombre }}</p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             <a href="{% url 'ventas:producto_detail' producto.pk %}?embed=1" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i>
                 Volver
@@ -27,7 +29,7 @@
         </div>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
         <form method="post" novalidate>
             {% csrf_token %}
 
@@ -95,7 +97,7 @@
                 </div>
             </div>
 
-            <div class="rh-form-actions mt-4">
+            <div class="ui-form-actions mt-4">
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-save"></i>
                     Guardar precio

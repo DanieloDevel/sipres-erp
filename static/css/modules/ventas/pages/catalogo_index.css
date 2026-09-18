@@ -14,8 +14,8 @@
     min-width: 235px;
     max-width: 320px;
     padding: 8px 10px;
-    background: #f8fafc;
-    border: 1px dashed #cbd5e1;
+    background: var(--color-surface-muted);
+    border: 1px dashed var(--color-border-strong);
     border-radius: 12px;
 }
 
@@ -42,13 +42,13 @@
 }
 
 .ventas-catalogo-almacen-badge.is-empty {
-    color: #92400e;
+    color: var(--color-warning);
     background: #fef3c7;
 }
 
 .ventas-catalogo-almacen-vinculo strong {
     display: block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 0.78rem;
     font-weight: 950;
     line-height: 1.25;
@@ -56,7 +56,7 @@
 
 .ventas-catalogo-almacen-vinculo p {
     margin: 3px 0 0;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: 0.72rem;
     line-height: 1.3;
 }

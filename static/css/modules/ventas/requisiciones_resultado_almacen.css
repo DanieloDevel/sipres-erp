@@ -27,7 +27,7 @@
 .ventas-resultado-header p {
     margin: 0;
     max-width: 720px;
-    color: #64748b;
+    color: var(--color-text-muted);
 }
 
 .ventas-resultado-actions {
@@ -43,15 +43,15 @@
 .ventas-resultado-referencia {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 14px;
     overflow: hidden;
 }
 
 .ventas-resultado-referencia>div {
     padding: 15px 18px;
-    border-right: 1px solid #e2e8f0;
+    border-right: 1px solid var(--color-border);
 }
 
 .ventas-resultado-referencia>div:last-child {
@@ -61,14 +61,14 @@
 .ventas-resultado-referencia span {
     display: block;
     margin-bottom: 3px;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .76rem;
     font-weight: 600;
 }
 
 .ventas-resultado-referencia strong {
     display: block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: .91rem;
 }
 
@@ -88,8 +88,8 @@
     align-items: center;
     gap: 12px;
     padding: 15px 17px;
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 13px;
 }
 
@@ -101,37 +101,37 @@
     align-items: center;
     justify-content: center;
     border-radius: 10px;
-    background: #eff6ff;
-    color: #2563eb;
+    background: var(--color-info-soft);
+    color: var(--color-info);
     font-size: 1.1rem;
 }
 
 .ventas-resumen-item strong {
     display: block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 1.18rem;
     line-height: 1;
     margin-bottom: 4px;
 }
 
 .ventas-resumen-item span {
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .77rem;
 }
 
 .resumen-resuelto .ventas-resumen-icono {
-    background: #ecfdf5;
-    color: #16a34a;
+    background: var(--color-success-soft);
+    color: var(--color-success-strong);
 }
 
 .resumen-pendiente .ventas-resumen-icono {
-    background: #fff7ed;
+    background: var(--color-warning-soft);
     color: #ea580c;
 }
 
 .resumen-compra .ventas-resumen-icono {
-    background: #fef2f2;
-    color: #dc2626;
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
 }
 
 
@@ -156,7 +156,7 @@
 .ventas-seccion-header h2,
 .ventas-seccion-summary h2 {
     margin: 0 0 4px;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 1rem;
     font-weight: 750;
 }
@@ -164,12 +164,12 @@
 .ventas-seccion-header p,
 .ventas-seccion-summary p {
     margin: 0;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .82rem;
 }
 
 .ventas-seccion-pendientes .ventas-seccion-header h2 i {
-    color: #f59e0b;
+    color: var(--color-warning-strong);
 }
 
 .ventas-seccion-summary {
@@ -183,7 +183,7 @@
 }
 
 .ventas-seccion-summary h2 i {
-    color: #16a34a;
+    color: var(--color-success-strong);
 }
 
 .ventas-seccion-contador {
@@ -199,14 +199,14 @@
 }
 
 .contador-pendiente {
-    background: #fff7ed;
+    background: var(--color-warning-soft);
     color: #c2410c;
 }
 
 .contador-disponible,
 .contador-resuelto {
-    background: #ecfdf5;
-    color: #15803d;
+    background: var(--color-success-soft);
+    color: var(--color-success);
 }
 
 .ventas-materiales-lista {
@@ -228,8 +228,8 @@
 
     padding: 18px;
 
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 15px;
 
     transition:
@@ -238,7 +238,7 @@
 }
 
 .ventas-material-pendiente {
-    border-left: 4px solid #f59e0b;
+    border-left: 4px solid var(--color-warning-strong);
 }
 
 .ventas-material-disponible {
@@ -250,7 +250,7 @@
 }
 
 .ventas-material-card:hover {
-    border-color: #cbd5e1;
+    border-color: var(--color-border-strong);
     box-shadow: 0 4px 16px rgba(15, 23, 42, .05);
 }
 
@@ -264,8 +264,8 @@
     height: 115px;
     border-radius: 12px;
     overflow: hidden;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
 }
 
 .ventas-material-imagen img {
@@ -280,7 +280,7 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    color: #94a3b8;
+    color: var(--color-text-subtle);
     font-size: 2rem;
 }
 
@@ -302,7 +302,7 @@
 
 .ventas-material-partida {
     display: block;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .7rem;
     font-weight: 800;
     text-transform: uppercase;
@@ -312,7 +312,7 @@
 
 .ventas-material-encabezado h3 {
     margin: 0;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 1rem;
     line-height: 1.35;
 }
@@ -326,27 +326,27 @@
     border-radius: 999px;
     font-size: .7rem;
     font-weight: 750;
-    background: #f1f5f9;
-    color: #475569;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-secondary);
 }
 
 .estado-disponible {
-    background: #ecfdf5;
-    color: #15803d;
+    background: var(--color-success-soft);
+    color: var(--color-success);
 }
 
 .estado-parcial {
-    background: #fff7ed;
+    background: var(--color-warning-soft);
     color: #c2410c;
 }
 
 .estado-alternativa {
-    background: #eff6ff;
-    color: #1d4ed8;
+    background: var(--color-info-soft);
+    color: var(--color-info-strong);
 }
 
 .estado-sin-stock {
-    background: #fef2f2;
+    background: var(--color-danger-soft);
     color: #b91c1c;
 }
 
@@ -359,15 +359,15 @@
     margin-top: 14px;
     padding: 14px;
     border-radius: 12px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
 }
 
 .ventas-resultado-titulo {
     display: flex;
     align-items: center;
     gap: 7px;
-    color: #475569;
+    color: var(--color-text-secondary);
     font-size: .75rem;
     font-weight: 800;
     margin-bottom: 11px;
@@ -381,27 +381,27 @@
 
 .ventas-material-cantidades>div {
     padding: 9px 11px;
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 9px;
 }
 
 .ventas-material-cantidades span,
 .ventas-material-cantidades small {
     display: block;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .67rem;
 }
 
 .ventas-material-cantidades strong {
     display: inline-block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 1rem;
     margin-top: 2px;
 }
 
 .ventas-material-cantidades .cantidad-alerta {
-    color: #dc2626;
+    color: var(--color-danger);
 }
 
 
@@ -420,26 +420,26 @@
 .ventas-producto-encontrado>i,
 .ventas-ubicacion-material>i {
     margin-top: 2px;
-    color: #2563eb;
+    color: var(--color-info);
 }
 
 .ventas-producto-encontrado span,
 .ventas-ubicacion-material span {
     display: block;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .68rem;
 }
 
 .ventas-producto-encontrado strong,
 .ventas-ubicacion-material strong {
     display: block;
-    color: #334155;
+    color: var(--color-text-strong);
     font-size: .78rem;
 }
 
 .ventas-producto-encontrado small {
     display: block;
-    color: #94a3b8;
+    color: var(--color-text-subtle);
     font-size: .67rem;
 }
 
@@ -453,7 +453,7 @@
     align-items: flex-start;
     gap: 7px;
     margin-top: 10px;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .73rem;
 }
 
@@ -477,12 +477,12 @@
 }
 
 .ventas-decision-automatica {
-    background: #ecfdf5;
+    background: var(--color-success-soft);
     border: 1px solid #bbf7d0;
 }
 
 .ventas-decision-guardada {
-    background: #eff6ff;
+    background: var(--color-info-soft);
     border: 1px solid #bfdbfe;
 }
 
@@ -494,31 +494,31 @@
     align-items: center;
     flex: 0 0 27px;
     border-radius: 50%;
-    background: #16a34a;
-    color: #fff;
+    background: var(--color-success-strong);
+    color: var(--color-surface);
 }
 
 .ventas-decision-guardada>i {
-    color: #2563eb;
+    color: var(--color-info);
 }
 
 .ventas-decision-automatica strong,
 .ventas-decision-guardada strong {
     display: block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: .8rem;
 }
 
 .ventas-decision-automatica p,
 .ventas-decision-guardada p {
     margin: 2px 0 0;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .72rem;
 }
 
 .ventas-decision-guardada span {
     display: block;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .65rem;
     margin-bottom: 2px;
 }
@@ -540,18 +540,18 @@
 }
 
 .ventas-decision-pregunta-icono {
-    color: #f59e0b;
+    color: var(--color-warning-strong);
 }
 
 .ventas-decision-pregunta strong {
     display: block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: .8rem;
 }
 
 .ventas-decision-pregunta p {
     margin: 1px 0 0;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .7rem;
 }
 
@@ -579,7 +579,7 @@
 
     text-align: left;
 
-    background: #fff;
+    background: var(--color-surface);
     border: 1px solid #dbe3ed;
     border-radius: 10px;
 
@@ -592,7 +592,7 @@
 }
 
 .ventas-opcion-decision:hover {
-    border-color: #2563eb;
+    border-color: var(--color-info);
     background: #f8fbff;
     transform: translateY(-1px);
 }
@@ -605,8 +605,8 @@
     align-items: center;
     flex: 0 0 30px;
     border-radius: 8px;
-    background: #eff6ff;
-    color: #2563eb;
+    background: var(--color-info-soft);
+    color: var(--color-info);
 }
 
 .ventas-opcion-texto {
@@ -615,13 +615,13 @@
 
 .ventas-opcion-texto strong {
     display: block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: .75rem;
 }
 
 .ventas-opcion-texto small {
     display: block;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .66rem;
     line-height: 1.35;
     margin-top: 2px;
@@ -632,23 +632,23 @@
     margin-top: 5px;
     padding: 2px 6px;
     border-radius: 999px;
-    background: #ecfdf5;
-    color: #15803d;
+    background: var(--color-success-soft);
+    color: var(--color-success);
     font-size: .6rem;
     font-style: normal;
     font-weight: 800;
 }
 
 .ventas-opcion-decision.opcion-seleccionada {
-    border-color: #2563eb;
-    background: #eff6ff;
+    border-color: var(--color-info);
+    background: var(--color-info-soft);
 }
 
 .ventas-opcion-check {
     position: absolute;
     top: 8px;
     right: 8px;
-    color: #2563eb;
+    color: var(--color-info);
 }
 
 
@@ -665,13 +665,13 @@
     align-items: center;
     gap: 5px;
     margin-bottom: 5px;
-    color: #334155;
+    color: var(--color-text-strong);
     font-size: .7rem;
     font-weight: 750;
 }
 
 .ventas-observacion-decision label span {
-    color: #94a3b8;
+    color: var(--color-text-subtle);
     font-weight: 500;
 }
 
@@ -691,7 +691,7 @@
 
 .ventas-cambiar-decision summary {
     cursor: pointer;
-    color: #2563eb;
+    color: var(--color-info);
     font-size: .72rem;
     font-weight: 750;
 }
@@ -713,20 +713,20 @@
 
     padding: 18px 20px;
 
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 14px;
 }
 
 .ventas-cierre-card h3 {
     margin: 5px 0 3px;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: .95rem;
 }
 
 .ventas-cierre-card p {
     margin: 0;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .75rem;
 }
 
@@ -741,13 +741,13 @@
 }
 
 .cierre-pendiente {
-    background: #fff7ed;
+    background: var(--color-warning-soft);
     color: #c2410c;
 }
 
 .cierre-listo {
-    background: #ecfdf5;
-    color: #15803d;
+    background: var(--color-success-soft);
+    color: var(--color-success);
 }
 
 .ventas-cierre-resumen {
@@ -759,20 +759,20 @@
 .ventas-cierre-resumen>div {
     min-width: 80px;
     padding: 8px 10px;
-    background: #f8fafc;
+    background: var(--color-surface-muted);
     border-radius: 9px;
     text-align: center;
 }
 
 .ventas-cierre-resumen span {
     display: block;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .62rem;
 }
 
 .ventas-cierre-resumen strong {
     display: block;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: .9rem;
 }
 
@@ -789,7 +789,7 @@
     }
 
     .ventas-resultado-referencia>div {
-        border-bottom: 1px solid #e2e8f0;
+        border-bottom: 1px solid var(--color-border);
     }
 
     .ventas-opciones-decision {
@@ -856,7 +856,7 @@
 }
 
 .ventas-confirmar-ayuda {
-    color: #94a3b8;
+    color: var(--color-text-subtle);
     font-size: .67rem;
     text-align: right;
 }
@@ -868,26 +868,26 @@
 
     padding: 10px 13px;
 
-    background: #ecfdf5;
+    background: var(--color-success-soft);
     border: 1px solid #bbf7d0;
     border-radius: 10px;
 }
 
 .ventas-confirmacion-final>i {
-    color: #16a34a;
+    color: var(--color-success-strong);
     font-size: 1.2rem;
 }
 
 .ventas-confirmacion-final strong {
     display: block;
-    color: #166534;
+    color: var(--color-success-text);
     font-size: .76rem;
 }
 
 .ventas-confirmacion-final span {
     display: block;
     margin-top: 1px;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: .65rem;
 }
 

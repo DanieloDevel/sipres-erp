@@ -3,13 +3,16 @@
 
 {% block title %}{{ titulo }} | Dirección{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 {% if modo == 'crear' %}
@@ -27,34 +30,34 @@
             {% endif %}
         </div>
 
-        <a href="{% url 'direccion:empresas' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'direccion:empresas' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
     {% if modo == 'editar' and empresa %}
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-building"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ empresa.nombre_comercial }}</h3>
             <p>{{ empresa.razon_social }}</p>
 
-            <div class="rh-profile-badges">
+            <div class="ui-profile-badges">
                 {% if empresa.activa %}
-                    <span class="rh-badge success">Activa</span>
+                    <span class="ui-badge success">Activa</span>
                 {% else %}
-                    <span class="rh-badge danger">Inactiva</span>
+                    <span class="ui-badge danger">Inactiva</span>
                 {% endif %}
 
-                <span class="rh-badge muted">{{ empresa.rfc|default:"Sin RFC" }}</span>
+                <span class="ui-badge muted">{{ empresa.rfc|default:"Sin RFC" }}</span>
             </div>
         </div>
 
-        <div class="rh-profile-meta">
+        <div class="ui-profile-meta">
             <div>
                 <small>Creada</small>
                 <strong>{{ empresa.creado_en|date:"d/m/Y H:i" }}</strong>
@@ -69,7 +72,7 @@
     {% endif %}
 
     <form method="post"
-          class="rh-card rh-form-card mt-3"
+          class="ui-card ui-form-card mt-3"
           novalidate
           data-loader="true"
           data-loader-title="Guardando empresa..."
@@ -85,8 +88,8 @@
         </div>
         {% endif %}
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-building"></i>
                 <div>
                     <h3>Datos principales</h3>
@@ -125,8 +128,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-card-text"></i>
                 <div>
                     <h3>Datos fiscales</h3>
@@ -163,8 +166,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-person-badge"></i>
                 <div>
                     <h3>Datos administrativos</h3>
@@ -220,12 +223,12 @@
             </div>
         </div>
 
-        <div class="rh-form-actions">
-            <a href="{% url 'direccion:empresas' %}?embed=1" class="rh-btn-light">
+        <div class="ui-form-actions">
+            <a href="{% url 'direccion:empresas' %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-save"></i>
                 Guardar empresa
             </button>

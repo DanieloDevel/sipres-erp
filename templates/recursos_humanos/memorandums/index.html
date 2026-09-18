@@ -1,15 +1,22 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}Memorándums | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
+{% tiene_permiso user "RRHH" "crear" as puede_crear_rh %}
+{% tiene_permiso user "DIRECCION" "crear" as puede_crear_direccion %}
+{% tiene_permiso user "RRHH" "editar" as puede_editar_rh %}
+{% tiene_permiso user "DIRECCION" "editar" as puede_editar_direccion %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-megaphone"></i>
@@ -18,16 +25,16 @@
             <p>Registro, generación y control de comunicados internos de la empresa.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:memorandum_create' %}?embed=1" class="rh-btn-primary">
+        {% if puede_crear_rh or puede_crear_direccion %}<a href="{% url 'recursos_humanos:memorandum_create' %}?embed=1" class="ui-btn-primary">
             <i class="bi bi-plus-circle"></i>
             Nuevo memorándum
-        </a>
+        </a>{% endif %}
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
-        <div class="rh-toolbar">
-            <div class="rh-search">
+        <div class="ui-toolbar">
+            <div class="ui-search">
                 <i class="bi bi-search"></i>
                 <input 
                     type="text" 
@@ -38,11 +45,11 @@
             </div>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
-                        <th>Asunto</th>
+                        <th>Folio / asunto</th>
                         <th>Empresa</th>
                         <th>Dirigido a</th>
                         <th>Fecha</th>
@@ -54,8 +61,9 @@
 
                 <tbody>
                     {% for memorandum in memorandums %}
-                    <tr data-search="{{ memorandum.asunto }} {{ memorandum.empresa_nombre }} {{ memorandum.destinatario_texto }} {{ memorandum.get_estado_display }}">
+                    <tr data-search="{{ memorandum.folio }} {{ memorandum.asunto }} {{ memorandum.empresa_nombre }} {{ memorandum.destinatario_texto }} {{ memorandum.get_estado_display }}">
                         <td>
+                            <small>{{ memorandum.folio|default:"Sin folio" }}</small>
                             <strong>{{ memorandum.asunto }}</strong>
                             <small>{{ memorandum.creado_en|date:"d/m/Y H:i" }}</small>
                         </td>
@@ -71,34 +79,34 @@
 
                         <td>
                             {% if memorandum.estado == 'FIRMADO' %}
-                                <span class="rh-badge success">{{ memorandum.get_estado_display }}</span>
+                                <span class="ui-badge success">{{ memorandum.get_estado_display }}</span>
                             {% elif memorandum.estado == 'CANCELADO' %}
-                                <span class="rh-badge danger">{{ memorandum.get_estado_display }}</span>
+                                <span class="ui-badge danger">{{ memorandum.get_estado_display }}</span>
                             {% elif memorandum.estado == 'GENERADO' %}
-                                <span class="rh-badge warning">{{ memorandum.get_estado_display }}</span>
+                                <span class="ui-badge warning">{{ memorandum.get_estado_display }}</span>
                             {% else %}
-                                <span class="rh-badge muted">{{ memorandum.get_estado_display }}</span>
+                                <span class="ui-badge muted">{{ memorandum.get_estado_display }}</span>
                             {% endif %}
                         </td>
 
                         <td>
                             {% if memorandum.documento_firmado %}
-                                <span class="rh-badge success">Firmado</span>
+                                <span class="ui-badge success">Firmado</span>
                             {% elif memorandum.documento_generado %}
-                                <span class="rh-badge warning">Generado</span>
+                                <span class="ui-badge warning">Generado</span>
                             {% else %}
-                                <span class="rh-badge muted">Pendiente</span>
+                                <span class="ui-badge muted">Pendiente</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:memorandum_detail' memorandum.id %}?embed=1"
                                    title="Ver memorándum">
                                     <i class="bi bi-eye"></i>
                                 </a>
 
-                                {% if memorandum.estado != 'FIRMADO' %}
+                                {% if memorandum.estado != 'FIRMADO' and puede_editar_rh or memorandum.estado != 'FIRMADO' and puede_editar_direccion %}
                                 <a href="{% url 'recursos_humanos:memorandum_update' memorandum.id %}?embed=1"
                                    title="Editar memorándum">
                                     <i class="bi bi-pencil-square"></i>
@@ -124,7 +132,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="7">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-megaphone"></i>
                                 <h4>Sin memorándums registrados</h4>
                                 <p>Registra el primer memorándum interno de la empresa.</p>

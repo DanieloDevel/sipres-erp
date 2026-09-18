@@ -9,6 +9,7 @@ from apps.recursos_humanos.models import (
     PlantillaDocumento,
     SolicitudVacaciones,
 )
+from .plantillas_service import empresa_del_trabajador, obtener_plantilla_para_empresa
 
 
 def formatear_fecha_larga(fecha):
@@ -89,13 +90,25 @@ def reemplazar_texto_en_parrafo(parrafo, variables):
     if not texto_original:
         return
 
-    texto_nuevo = texto_original
+    marcadores = {
+        f'{{{{{clave}}}}}': str(valor)
+        for clave, valor in variables.items()
+    }
 
-    for clave, valor in variables.items():
-        texto_nuevo = texto_nuevo.replace(f'{{{{{clave}}}}}', str(valor))
-
-    if texto_nuevo == texto_original:
+    if not any(marcador in texto_original for marcador in marcadores):
         return
+
+    for run in parrafo.runs:
+        for marcador, valor in marcadores.items():
+            run.text = run.text.replace(marcador, valor)
+
+    texto_intermedio = ''.join(run.text for run in parrafo.runs)
+    if not any(marcador in texto_intermedio for marcador in marcadores):
+        return
+
+    texto_nuevo = texto_intermedio
+    for marcador, valor in marcadores.items():
+        texto_nuevo = texto_nuevo.replace(marcador, valor)
 
     for run in parrafo.runs:
         run.text = ''
@@ -136,36 +149,22 @@ def reemplazar_variables_docx(documento, variables):
                         reemplazar_texto_en_parrafo(parrafo, variables)
 
 
-def obtener_plantilla_vacaciones():
-    plantilla = PlantillaDocumento.objects.filter(
+def obtener_plantilla_vacaciones(trabajador):
+    return obtener_plantilla_para_empresa(
         tipo_documento=PlantillaDocumento.TipoDocumento.CARTA_VACACIONES,
-        activa=True,
-        es_predeterminada=True,
-    ).first()
-
-    if not plantilla:
-        plantilla = PlantillaDocumento.objects.filter(
-            tipo_documento=PlantillaDocumento.TipoDocumento.CARTA_VACACIONES,
-            activa=True,
-        ).first()
-
-    if not plantilla:
-        raise ValueError('No existe una plantilla activa de carta de vacaciones.')
-
-    return plantilla
+        empresa=empresa_del_trabajador(trabajador),
+    )
 
 
 def generar_documento_vacaciones_docx(solicitud):
     if solicitud.estado != SolicitudVacaciones.EstadoSolicitud.APROBADA:
         raise ValueError('Solo se puede generar documento para solicitudes aprobadas.')
 
-    plantilla = obtener_plantilla_vacaciones()
     trabajador = solicitud.trabajador
+    plantilla = obtener_plantilla_vacaciones(trabajador)
+    empresa_obj = empresa_del_trabajador(trabajador)
 
-    empresa_nombre = 'GRUPO DESARROLLADOR DE SISTEMAS EN REDES DE VOZ Y DATOS, S.A. DE C.V.'
-
-    if trabajador.empresa:
-        empresa_nombre = trabajador.empresa.nombre_comercial or empresa_nombre
+    empresa_nombre = empresa_obj.razon_social or empresa_obj.nombre_comercial
 
     autorizado_por = 'N/A'
 
@@ -185,7 +184,7 @@ def generar_documento_vacaciones_docx(solicitud):
 
     variables = {
         'fecha_documento': formatear_fecha_larga(timezone.localdate()),
-        'director_general': 'ING. JAIME ANTONIO SANCHEZ ANDRADE',
+        'director_general': empresa_obj.representante_legal or '',
         'empresa': empresa_nombre.upper(),
         'trabajador_nombre': trabajador.nombre_completo.upper(),
         'trabajador_puesto': trabajador.puesto.nombre.upper() if trabajador.puesto else 'N/A',

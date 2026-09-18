@@ -1,16 +1,30 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}Expediente - {{ trabajador.nombre_completo }} | Recursos Humanos{% endblock %}
 
-{% block content %}
-
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/expedientes.css' %}">
+{% endblock %}
 
-<section class="rh-page">
+{% block content %}
+{% tiene_permiso user "RRHH" "editar" as puede_editar_rh %}
 
-    <div class="rh-header">
+<section class="ui-page">
+
+    {% if es_expediente_historico %}
+    <div class="alert alert-secondary d-flex gap-3 align-items-start" role="status">
+        <i class="bi bi-archive-fill fs-4"></i>
+        <div>
+            <strong>Expediente histórico de solo consulta</strong>
+            <div>El trabajador ya no está activo. Se conservan sus documentos y movimientos para consulta y descarga.</div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-folder2-open"></i>
@@ -20,7 +34,7 @@
         </div>
 
         <div class="d-flex gap-2">
-            <a href="{% url 'recursos_humanos:expedientes' %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:expedientes' %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-arrow-left"></i>
                 Volver
             </a>
@@ -28,29 +42,29 @@
     </div>
 
     <!-- PERFIL RESUMIDO -->
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
-            <i class="bi bi-person-fill"></i>
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
+            {% if trabajador.foto %}<img src="{{ trabajador.foto.url }}" alt="{{ trabajador.nombre_completo }}" class="ui-worker-photo">{% else %}<i class="bi bi-person-fill"></i>{% endif %}
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ trabajador.nombre_completo }}</h3>
             <p>{{ trabajador.puesto.nombre }} · {{ trabajador.area.nombre }}</p>
 
-            <div class="rh-profile-badges">
-                <span class="rh-badge">{{ trabajador.get_estado_laboral_display }}</span>
+            <div class="ui-profile-badges">
+                <span class="ui-badge">{{ trabajador.get_estado_laboral_display }}</span>
 
                 {% if trabajador.activo %}
-                <span class="rh-badge success">Activo</span>
+                <span class="ui-badge success">Activo</span>
                 {% else %}
-                <span class="rh-badge danger">Inactivo</span>
+                <span class="ui-badge danger">Inactivo</span>
                 {% endif %}
 
-                <span class="rh-badge muted">{{ trabajador.curp }}</span>
+                <span class="ui-badge muted">{{ trabajador.curp }}</span>
             </div>
         </div>
 
-        <div class="rh-profile-meta">
+        <div class="ui-profile-meta">
             <div>
                 <small>Ingreso</small>
                 <strong>{{ trabajador.fecha_ingreso }}</strong>
@@ -74,21 +88,21 @@
     </div>
 
     <!-- ESTADO DOCUMENTAL -->
-    <div class="rh-detail-card rh-detail-card-wide">
-        <div class="rh-detail-title">
+    <div class="ui-detail-card ui-detail-card-wide">
+        <div class="ui-detail-title">
             <i class="bi bi-card-checklist"></i>
             <h3>Estado documental del expediente</h3>
         </div>
 
-        <div class="rh-expediente-summary">
+        <div class="ui-expediente-summary">
             <div>
                 {% if estado_expediente.completo %}
-                    <span class="rh-badge success">
+                    <span class="ui-badge success">
                         <i class="bi bi-check-circle"></i>
                         Expediente completo
                     </span>
                 {% else %}
-                    <span class="rh-badge warning">
+                    <span class="ui-badge warning">
                         <i class="bi bi-exclamation-triangle"></i>
                         Expediente incompleto
                     </span>
@@ -103,26 +117,27 @@
             </div>
 
             <div class="d-flex gap-2 flex-wrap">
-                <a href="{% url 'recursos_humanos:expediente_documentos_manage' trabajador.id %}?embed=1"
-                class="rh-btn-primary">
+                {% if not es_expediente_historico %}<a href="{% url 'recursos_humanos:expediente_documentos_manage' trabajador.id %}?embed=1"
+                class="ui-btn-primary">
                     <i class="bi bi-folder-plus"></i>
                     Administrar documentos
-                </a>
+                </a>{% endif %}
+                {% if puede_editar_rh %}<a href="{% url 'recursos_humanos:expediente_documentos_zip' trabajador.id %}" class="ui-btn-light"><i class="bi bi-file-earmark-zip"></i> Descargar expediente</a>{% endif %}
             </div>
         </div>
 
         {% if estado_expediente.faltantes %}
-        <div class="rh-expediente-faltantes mt-3">
+        <div class="ui-expediente-faltantes mt-3">
             <strong>Faltantes:</strong>
             {% for faltante in estado_expediente.faltantes %}
-                <span class="rh-badge danger">{{ faltante }}</span>
+                <span class="ui-badge danger">{{ faltante }}</span>
             {% endfor %}
         </div>
         {% endif %}
 
-        <div class="rh-document-status-grid mt-3">
+        <div class="ui-document-status-grid mt-3">
             {% for item in estado_expediente.documentos_obligatorios %}
-            <div class="rh-document-status {% if item.cargado %}is-loaded{% else %}is-missing{% endif %}">
+            <div class="ui-document-status {% if item.cargado %}is-loaded{% else %}is-missing{% endif %}">
                 {% if item.cargado %}
                     <i class="bi bi-check-circle-fill text-success"></i>
                 {% else %}
@@ -142,14 +157,14 @@
         </div>
     </div>
     <!-- CONTRATOS -->
-    <div class="rh-detail-card rh-detail-card-wide">
-        <div class="rh-detail-title">
+    <div class="ui-detail-card ui-detail-card-wide">
+        <div class="ui-detail-title">
             <i class="bi bi-file-earmark-text"></i>
             <h3>Contratos</h3>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Tipo</th>
@@ -169,7 +184,7 @@
                         <td>{{ contrato.plantilla.nombre }}</td>
 
                         <td>
-                            <span class="rh-badge">
+                            <span class="ui-badge">
                                 {{ contrato.get_estado_display }}
                             </span>
                         </td>
@@ -178,14 +193,14 @@
 
                         <td>
                             {% if contrato.archivo_firmado %}
-                            <span class="rh-badge success">Firmado</span>
+                            <span class="ui-badge success">Firmado</span>
                             {% else %}
-                            <span class="rh-badge muted">Pendiente</span>
+                            <span class="ui-badge muted">Pendiente</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 {% if contrato.archivo_generado %}
                                 <a href="{% url 'recursos_humanos:contrato_download' contrato.id %}"
                                     title="Descargar generado">
@@ -200,17 +215,17 @@
                                 </a>
                                 {% endif %}
 
-                                <a href="{% url 'recursos_humanos:contrato_subir_firmado' contrato.id %}?embed=1"
+                                {% if not es_expediente_historico %}<a href="{% url 'recursos_humanos:contrato_subir_firmado' contrato.id %}?embed=1"
                                     title="Subir/Reemplazar firmado">
                                     <i class="bi bi-upload"></i>
-                                </a>
+                                </a>{% endif %}
                             </div>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
                         <td colspan="6">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-file-earmark-x"></i>
                                 <h4>Sin contratos</h4>
                                 <p>Este trabajador todavía no tiene contratos generados.</p>
@@ -223,28 +238,29 @@
             </table>
         </div>
     </div>
-    <div class="rh-detail-card rh-detail-card-wide">
-        <div class="rh-detail-title">
+    <div class="ui-detail-card ui-detail-card-wide">
+        <div class="ui-detail-title">
             <i class="bi bi-clipboard-check"></i>
             <h3>Resguardos</h3>
         </div>
 
-        <div class="mb-3">
+        {% if not es_expediente_historico %}<div class="mb-3">
             <a href="{% url 'recursos_humanos:resguardo_create_trabajador' trabajador.id %}?embed=1"
-                class="rh-btn-primary">
+                class="ui-btn-primary">
                 <i class="bi bi-plus-circle"></i>
                 Nuevo resguardo
             </a>
-        </div>
+        </div>{% endif %}
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Artículo</th>
                         <th>Tipo</th>
                         <th>Serie</th>
                         <th>Entrega</th>
+                        <th>Avance</th>
                         <th>Estado</th>
                         <th></th>
                     </tr>
@@ -293,33 +309,50 @@
                         <td>{{ resguardo.fecha_entrega|date:"d/m/Y" }}</td>
 
                         <td>
+                            <strong>{{ resguardo.total_resuelto_visual }} / {{ resguardo.total_entregado_visual }}</strong>
+                            <small>
+                                Pendiente: {{ resguardo.total_pendiente_visual }}
+                                · {{ resguardo.cierres.count }} recepción(es)
+                            </small>
+                        </td>
+
+                        <td>
                             {% if resguardo.estado == 'ACTIVO' %}
-                            <span class="rh-badge success">{{ resguardo.get_estado_display }}</span>
+                            <span class="ui-badge success">{{ resguardo.get_estado_display }}</span>
                             {% elif resguardo.estado == 'DANADO' or resguardo.estado == 'EXTRAVIADO' %}
-                            <span class="rh-badge danger">{{ resguardo.get_estado_display }}</span>
+                            <span class="ui-badge danger">{{ resguardo.get_estado_display }}</span>
                             {% else %}
-                            <span class="rh-badge muted">{{ resguardo.get_estado_display }}</span>
+                            <span class="ui-badge muted">{{ resguardo.get_estado_display }}</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:resguardo_detail' resguardo.id %}?embed=1"
                                     title="Ver resguardo">
                                     <i class="bi bi-eye"></i>
                                 </a>
 
+                                {% if resguardo.estado == 'BORRADOR' and not es_expediente_historico %}
                                 <a href="{% url 'recursos_humanos:resguardo_update' resguardo.id %}?embed=1"
                                     title="Editar resguardo">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
+                                {% endif %}
+
+                                {% if resguardo.estado == 'ACTIVO' and resguardo.tiene_pendientes_visual and not resguardo.tiene_articulos_por_clasificar_visual and not es_expediente_historico %}
+                                <a href="{% url 'recursos_humanos:resguardo_registrar_cierre' resguardo.id %}?embed=1"
+                                    title="Registrar devolución o cierre">
+                                    <i class="bi bi-box-arrow-in-down"></i>
+                                </a>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6">
-                            <div class="rh-empty">
+                        <td colspan="7">
+                            <div class="ui-empty">
                                 <i class="bi bi-clipboard-x"></i>
                                 <h4>Sin resguardos</h4>
                                 <p>Este trabajador todavía no tiene artículos resguardados.</p>
@@ -334,20 +367,20 @@
     </div>
     
     <!-- CONSTANCIAS LABORALES -->
-    <div class="rh-detail-card rh-detail-card-wide">
-        <div class="rh-detail-title">
+    <div class="ui-detail-card ui-detail-card-wide">
+        <div class="ui-detail-title">
             <i class="bi bi-file-earmark-person"></i>
             <h3>Constancias laborales</h3>
         </div>
 
-        <div class="mb-3">
-            <a href="{% url 'recursos_humanos:constancia_create_trabajador' trabajador.id %}?embed=1" class="rh-btn-light">
+        {% if not es_expediente_historico %}<div class="mb-3">
+            <a href="{% url 'recursos_humanos:constancia_create_trabajador' trabajador.id %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-file-earmark-plus"></i>
                 Nueva constancia
             </a>
-        </div>
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        </div>{% endif %}
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Fecha emisión</th>
@@ -370,26 +403,26 @@
 
                         <td>
                             {% if constancia.estado == 'ENTREGADA' %}
-                                <span class="rh-badge success">{{ constancia.get_estado_display }}</span>
+                                <span class="ui-badge success">{{ constancia.get_estado_display }}</span>
                             {% elif constancia.estado == 'CANCELADA' %}
-                                <span class="rh-badge danger">{{ constancia.get_estado_display }}</span>
+                                <span class="ui-badge danger">{{ constancia.get_estado_display }}</span>
                             {% else %}
-                                <span class="rh-badge muted">{{ constancia.get_estado_display }}</span>
+                                <span class="ui-badge muted">{{ constancia.get_estado_display }}</span>
                             {% endif %}
                         </td>
 
                         <td>
                             {% if constancia.documento_firmado %}
-                                <span class="rh-badge success">Firmada</span>
+                                <span class="ui-badge success">Firmada</span>
                             {% elif constancia.documento_generado %}
-                                <span class="rh-badge muted">Generada</span>
+                                <span class="ui-badge muted">Generada</span>
                             {% else %}
-                                <span class="rh-badge muted">Pendiente</span>
+                                <span class="ui-badge muted">Pendiente</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:constancia_detail' constancia.id %}?embed=1" title="Ver constancia">
                                     <i class="bi bi-eye"></i>
                                 </a>
@@ -411,7 +444,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="5">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-file-earmark-x"></i>
                                 <h4>Sin constancias laborales</h4>
                                 <p>Este trabajador todavía no tiene constancias registradas.</p>
@@ -425,19 +458,19 @@
     </div>  
 
     <!-- INCAPACIDADES -->
-    <div class="rh-detail-card rh-detail-card-wide">
-        <div class="rh-detail-title">
+    <div class="ui-detail-card ui-detail-card-wide">
+        <div class="ui-detail-title">
             <i class="bi bi-hospital"></i>
             <h3>Incapacidades</h3>
         </div>
 
-        <a href="{% url 'recursos_humanos:incapacidad_create' %}?trabajador={{ trabajador.id }}&embed=1" class="rh-btn-light">
+        {% if not es_expediente_historico %}<a href="{% url 'recursos_humanos:incapacidad_create' %}?trabajador={{ trabajador.id }}&embed=1" class="ui-btn-light">
             <i class="bi bi-plus-circle"></i>
             Registrar incapacidad
-        </a>
+        </a>{% endif %}
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Tipo</th>
@@ -463,45 +496,45 @@
                         </td>
 
                         <td>
-                            <span class="rh-badge muted">
+                            <span class="ui-badge muted">
                                 {{ incapacidad.dias }} día(s)
                             </span>
                         </td>
 
                         <td>
                             {% if incapacidad.estado == 'REGISTRADA' %}
-                                <span class="rh-badge success">{{ incapacidad.get_estado_display }}</span>
+                                <span class="ui-badge success">{{ incapacidad.get_estado_display }}</span>
                             {% else %}
-                                <span class="rh-badge danger">{{ incapacidad.get_estado_display }}</span>
+                                <span class="ui-badge danger">{{ incapacidad.get_estado_display }}</span>
                             {% endif %}
                         </td>
 
                         <td>
                             {% if incapacidad.comprobante %}
-                                <a href="{{ incapacidad.comprobante.url }}" target="_blank" class="rh-badge success">
+                                <a href="{{ incapacidad.comprobante.url }}" target="_blank" class="ui-badge success">
                                     Ver comprobante
                                 </a>
                             {% else %}
-                                <span class="rh-badge muted">Sin comprobante</span>
+                                <span class="ui-badge muted">Sin comprobante</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:incapacidad_detail' incapacidad.id %}?embed=1" title="Ver incapacidad">
                                     <i class="bi bi-eye"></i>
                                 </a>
 
-                                <a href="{% url 'recursos_humanos:incapacidad_update' incapacidad.id %}?embed=1" title="Editar incapacidad">
+                                {% if not es_expediente_historico %}<a href="{% url 'recursos_humanos:incapacidad_update' incapacidad.id %}?embed=1" title="Editar incapacidad">
                                     <i class="bi bi-pencil-square"></i>
-                                </a>
+                                </a>{% endif %}
                             </div>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
                         <td colspan="6">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-hospital"></i>
                                 <h4>Sin incapacidades registradas</h4>
                                 <p>Este trabajador todavía no tiene incapacidades registradas.</p>

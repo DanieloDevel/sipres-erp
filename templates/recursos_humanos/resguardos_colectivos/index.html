@@ -1,0 +1,35 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Resguardos colectivos | Recursos Humanos{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+{% block content %}
+<section class="ui-page">
+  <div class="ui-header">
+    <div><h2><i class="bi bi-people"></i> Resguardos colectivos</h2><p>Bienes compartidos o asignados a integrantes de un área o grupo.</p></div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'recursos_humanos:resguardos' %}?embed=1" class="ui-btn-light"><i class="bi bi-person"></i> Individuales</a>
+      <a href="{% url 'recursos_humanos:resguardo_colectivo_create' %}?embed=1" class="ui-btn-primary"><i class="bi bi-plus-circle"></i> Nuevo colectivo</a>
+    </div>
+  </div>
+  <div class="ui-card">
+    <div class="ui-toolbar">
+      <div class="ui-search"><i class="bi bi-search"></i><input id="colectivoSearch" type="search" placeholder="Buscar grupo, empresa, área o artículo"></div>
+      <form method="get" class="d-flex gap-2"><input type="hidden" name="embed" value="1"><select name="estado" class="form-select" onchange="this.form.submit()"><option value="">Todos los estados</option>{% for value, label in estados %}<option value="{{ value }}" {% if estado_seleccionado == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></form>
+    </div>
+    <div class="ui-table-wrap"><table class="ui-table">
+      <thead><tr><th>Colectivo</th><th>Empresa</th><th>Participantes</th><th>Artículos</th><th>Entrega</th><th>Estado</th><th></th></tr></thead>
+      <tbody>{% for resguardo in resguardos %}
+        <tr data-search="{{ resguardo.nombre_colectivo }} {{ resguardo.empresa.nombre_comercial }} {{ resguardo.area.nombre }} {% for detalle in resguardo.detalles.all %}{{ detalle.nombre_articulo }} {% endfor %}">
+          <td><strong>{{ resguardo.nombre_colectivo }}</strong><small>{{ resguardo.get_tipo_grupo_display }}</small></td><td>{{ resguardo.empresa.nombre_comercial }}</td><td>{{ resguardo.participantes.count }}</td><td>{{ resguardo.detalles.count }}</td><td>{{ resguardo.fecha_entrega|date:"d/m/Y" }}</td>
+          <td>{% if resguardo.estado == 'ACTIVO' %}<span class="ui-badge success">Activo</span>{% elif resguardo.estado == 'BORRADOR' or resguardo.estado == 'GENERADO' %}<span class="ui-badge warning">{{ resguardo.get_estado_display }}</span>{% else %}<span class="ui-badge muted">{{ resguardo.get_estado_display }}</span>{% endif %}</td>
+          <td class="ui-actions"><div class="ui-actions-inner"><a href="{% url 'recursos_humanos:resguardo_colectivo_detail' resguardo.pk %}?embed=1" title="Ver"><i class="bi bi-eye"></i></a>{% if resguardo.estado == 'BORRADOR' %}<a href="{% url 'recursos_humanos:resguardo_colectivo_update' resguardo.pk %}?embed=1" title="Editar"><i class="bi bi-pencil-square"></i></a>{% endif %}</div></td>
+        </tr>
+      {% empty %}<tr><td colspan="7"><div class="ui-empty"><i class="bi bi-people"></i><h4>Sin resguardos colectivos</h4><p>Crea el primero para un área, grupo o personal externo.</p></div></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</section>
+<script>document.getElementById('colectivoSearch')?.addEventListener('input',function(){const value=this.value.toLocaleLowerCase('es');document.querySelectorAll('tbody tr[data-search]').forEach((row)=>{row.hidden=!row.dataset.search.toLocaleLowerCase('es').includes(value);});});</script>
+{% endblock %}

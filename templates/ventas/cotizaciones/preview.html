@@ -3,16 +3,18 @@
 
 {% block title %}Vista previa {{ cotizacion.folio }}{% endblock %}
 
-{% block content %}
-
+{% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/ventas/preview.css' %}">
+{% endblock %}
 
-<div class="rh-page ventas-page cotizacion-preview-page">
+{% block content %}
 
-    <div class="rh-header no-print">
+<div class="ui-page ventas-page cotizacion-preview-page">
+
+    <div class="ui-header no-print">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-eye"></i>
                 Vista previa de cotización
             </span>
@@ -20,7 +22,7 @@
             <p>{{ cotizacion.cliente.nombre_comercial }} · {{ cotizacion.get_tipo_formato_display }}</p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             {% if origen == 'direccion_autorizacion' %}
                 <a href="{% url 'direccion:autorizaciones_cotizacion_detail' cotizacion.pk %}?embed=1"
                 class="btn btn-outline-secondary"

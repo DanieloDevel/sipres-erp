@@ -1,8 +1,9 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Sum
+from django.db.models import F, Q, Sum
 from decimal import Decimal
 from django.utils import timezone
 
@@ -311,15 +312,63 @@ class ExistenciaAlmacen(models.Model):
         verbose_name_plural = "Existencias de almacén"
         ordering = ["producto__nombre", "ubicacion__nombre"]
         unique_together = ("producto", "ubicacion")
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad_total__gte=0),
+                name="almacen_exist_total_gte_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(cantidad_reservada__gte=0),
+                name="almacen_exist_res_gte_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(cantidad_reservada__lte=F("cantidad_total")),
+                name="almacen_exist_res_lte_total",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    cantidad_disponible=F("cantidad_total") - F("cantidad_reservada")
+                ),
+                name="almacen_exist_disp_eq_calc",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.producto} - {self.ubicacion}"
 
+    def clean(self):
+        super().clean()
+
+        cantidad_total = self.cantidad_total or Decimal("0.00")
+        cantidad_reservada = self.cantidad_reservada or Decimal("0.00")
+        errores = {}
+
+        if cantidad_total < Decimal("0.00"):
+            errores["cantidad_total"] = "La cantidad total no puede ser negativa."
+
+        if cantidad_reservada < Decimal("0.00"):
+            errores["cantidad_reservada"] = (
+                "La cantidad reservada no puede ser negativa."
+            )
+
+        if cantidad_reservada > cantidad_total:
+            errores["cantidad_reservada"] = (
+                "La cantidad reservada no puede superar la existencia total."
+            )
+
+        if errores:
+            raise ValidationError(errores)
+
     def save(self, *args, **kwargs):
+        self.clean()
         self.cantidad_disponible = self.cantidad_total - self.cantidad_reservada
 
-        if self.cantidad_disponible < Decimal("0.00"):
-            self.cantidad_disponible = Decimal("0.00")
+        update_fields = kwargs.get("update_fields")
+        if update_fields and {
+            "cantidad_total",
+            "cantidad_reservada",
+        }.intersection(update_fields):
+            kwargs["update_fields"] = set(update_fields) | {"cantidad_disponible"}
 
         super().save(*args, **kwargs)
 
@@ -887,6 +936,19 @@ class ReservaMaterialAlmacen(models.Model):
         null=True,
     )
 
+    consumida_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="reservas_almacen_consumidas",
+    )
+
+    fecha_consumo = models.DateTimeField(
+        blank=True,
+        null=True,
+    )
+
     observaciones = models.TextField(
         blank=True,
         null=True,
@@ -899,6 +961,12 @@ class ReservaMaterialAlmacen(models.Model):
         verbose_name = "Reserva de material"
         verbose_name_plural = "Reservas de materiales"
         ordering = ["-fecha_reserva"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad__gt=0),
+                name="almacen_reserva_cantidad_gt_0",
+            ),
+        ]
 
     def __str__(self):
         return (
@@ -907,6 +975,914 @@ class ReservaMaterialAlmacen(models.Model):
             f"- {self.cantidad}"
         )
 
+
+class ValeSalidaAlmacen(models.Model):
+    class Estado(models.TextChoices):
+        BORRADOR = "BORRADOR", "Borrador"
+        IMPRESO = "IMPRESO", "Impreso / pendiente de evidencias"
+        ENTREGADO = "ENTREGADO", "Entregado"
+        VISITA_TERMINADA = "VISITA_TERMINADA", "Visita terminada"
+        CANCELADO = "CANCELADO", "Cancelado"
+
+    """
+    Documento que deja evidencia de la entrega física de una
+    preparación de Almacén.
+
+    Una preparación solo puede producir un vale de salida.
+    Imprimir o reimprimir este vale NO modifica inventario.
+    """
+
+    preparacion = models.OneToOneField(
+        PreparacionServicioAlmacen,
+        on_delete=models.PROTECT,
+        related_name="vale_salida",
+    )
+
+    folio = models.CharField(
+        max_length=50,
+        unique=True,
+    )
+
+    estado = models.CharField(
+        max_length=20,
+        choices=Estado.choices,
+        default=Estado.BORRADOR,
+    )
+
+    generado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="vales_almacen_generados",
+    )
+
+    fecha_generacion = models.DateTimeField(blank=True, null=True)
+
+    entregado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="vales_almacen_entregados",
+    )
+
+    recibido_por_nombre = models.CharField(
+        max_length=180,
+        blank=True,
+        null=True,
+        help_text=(
+            "Nombre de la persona o instalador que recibió "
+            "físicamente el material."
+        ),
+    )
+
+    fecha_entrega = models.DateTimeField(blank=True, null=True)
+
+    fecha_visita_terminada = models.DateTimeField(blank=True, null=True)
+
+    visita_terminada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="visitas_almacen_terminadas",
+    )
+
+    numero_impresiones = models.PositiveIntegerField(default=0)
+    fecha_ultima_impresion = models.DateTimeField(blank=True, null=True)
+
+    observaciones = models.TextField(
+        blank=True,
+        null=True,
+    )
+
+    creado_en = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    actualizado_en = models.DateTimeField(
+        auto_now=True,
+    )
+
+    class Meta:
+        verbose_name = "Vale de salida de almacén"
+        verbose_name_plural = "Vales de salida de almacén"
+        ordering = [
+            "-creado_en",
+            "-pk",
+        ]
+
+    def __str__(self):
+        return self.folio
+
+
+class ValeSalidaAlmacenDetalle(models.Model):
+    """
+    Fotografía histórica de cada reserva que salió físicamente
+    del Almacén al confirmar una entrega.
+    """
+
+    vale = models.ForeignKey(
+        ValeSalidaAlmacen,
+        on_delete=models.PROTECT,
+        related_name="detalles",
+    )
+
+    reserva = models.OneToOneField(
+        ReservaMaterialAlmacen,
+        on_delete=models.PROTECT,
+        related_name="detalle_vale_salida",
+    )
+
+    detalle_preparacion = models.ForeignKey(
+        PreparacionServicioDetalle,
+        on_delete=models.PROTECT,
+        related_name="detalles_vale_salida",
+    )
+
+    producto = models.ForeignKey(
+        ProductoAlmacen,
+        on_delete=models.PROTECT,
+        related_name="detalles_vale_salida",
+    )
+
+    existencia_origen = models.ForeignKey(
+        ExistenciaAlmacen,
+        on_delete=models.PROTECT,
+        related_name="detalles_vale_salida",
+    )
+
+    cantidad = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )
+
+    tipo_control = models.CharField(
+        max_length=30,
+        choices=ProductoAlmacen.TipoControl.choices,
+    )
+
+    origen_preparacion = models.CharField(
+        max_length=20,
+        choices=PreparacionServicioDetalle.Origen.choices,
+    )
+
+    # ============================================================
+    # SNAPSHOT
+    #
+    # El vale debe conservar lo que se entregó aunque después
+    # alguien cambie nombre, código o unidad del producto.
+    # ============================================================
+
+    producto_nombre = models.CharField(
+        max_length=255,
+    )
+
+    producto_codigo = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+    )
+
+    unidad = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+    )
+
+    observaciones_salida = models.TextField(blank=True, null=True)
+
+    creado_en = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        verbose_name = "Detalle de vale de salida"
+        verbose_name_plural = "Detalles de vales de salida"
+        ordering = [
+            "pk",
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad__gt=0),
+                name="almacen_vale_detalle_cantidad_gt_0",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.vale.folio} - "
+            f"{self.producto_nombre} - "
+            f"{self.cantidad}"
+        )
+
+    @property
+    def imagen_vale(self):
+        """Imagen operativa de Almacén o, como respaldo, la de cotización."""
+        if self.producto and self.producto.imagen:
+            return self.producto.imagen
+
+        preparacion = self.detalle_preparacion
+        detalle_requisicion = (
+            preparacion.detalle_requisicion if preparacion else None
+        )
+        detalle_cotizacion = (
+            getattr(detalle_requisicion, "cotizacion_detalle", None)
+            if detalle_requisicion else None
+        )
+        if detalle_cotizacion:
+            return detalle_cotizacion.imagen_cotizacion
+        return None
+
+
+class ValeSalidaAlmacenInstalador(models.Model):
+    vale = models.ForeignKey(
+        ValeSalidaAlmacen,
+        on_delete=models.PROTECT,
+        related_name="instaladores",
+    )
+    trabajador = models.ForeignKey(
+        "recursos_humanos.Trabajador",
+        on_delete=models.PROTECT,
+        related_name="vales_salida_almacen",
+    )
+    nombre_snapshot = models.CharField(max_length=255)
+    puesto_snapshot = models.CharField(max_length=120)
+
+    class Meta:
+        verbose_name = "Instalador de vale de salida"
+        verbose_name_plural = "Instaladores de vales de salida"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["vale", "trabajador"],
+                name="almacen_vale_instalador_unico",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.vale.folio} - {self.nombre_snapshot}"
+
+
+def evidencia_entrega_upload_to(instance, filename):
+    return f"almacen/evidencias_entrega/{instance.vale_id}/{filename}"
+
+
+class EvidenciaEntregaAlmacen(models.Model):
+    class Tipo(models.TextChoices):
+        MATERIAL_CONJUNTO = "MATERIAL_CONJUNTO", "Material en conjunto"
+        HERRAMIENTA_DETALLE = "HERRAMIENTA_DETALLE", "Herramienta / condición"
+        VALE_FIRMADO = "VALE_FIRMADO", "Vale firmado"
+
+    vale = models.ForeignKey(
+        ValeSalidaAlmacen,
+        on_delete=models.PROTECT,
+        related_name="evidencias",
+    )
+    tipo = models.CharField(max_length=30, choices=Tipo.choices)
+    archivo = models.FileField(upload_to=evidencia_entrega_upload_to)
+    observaciones = models.TextField(blank=True, null=True)
+    cargada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="evidencias_entrega_almacen_cargadas",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["creado_en", "pk"]
+
+    def __str__(self):
+        return f"{self.vale.folio} - {self.get_tipo_display()}"
+
+
+class PrestamoHerramientaAlmacen(models.Model):
+    """
+    Controla material RETORNABLE que salió físicamente del almacén
+    y permanece prestado hasta su devolución.
+    """
+
+    class Estado(models.TextChoices):
+        PRESTADO = (
+            "PRESTADO",
+            "Prestado",
+        )
+
+        DEVOLUCION_PARCIAL = (
+            "DEVOLUCION_PARCIAL",
+            "Devuelto parcialmente",
+        )
+
+        DEVUELTO = (
+            "DEVUELTO",
+            "Devuelto",
+        )
+
+    detalle_vale = models.OneToOneField(
+        ValeSalidaAlmacenDetalle,
+        on_delete=models.PROTECT,
+        related_name="prestamo_herramienta",
+    )
+
+    cantidad_prestada = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )
+
+    cantidad_devuelta = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal("0.00"),
+    )
+
+    estado = models.CharField(
+        max_length=30,
+        choices=Estado.choices,
+        default=Estado.PRESTADO,
+    )
+
+    fecha_prestamo = models.DateTimeField()
+
+    fecha_ultima_devolucion = models.DateTimeField(
+        blank=True,
+        null=True,
+    )
+
+    observaciones = models.TextField(
+        blank=True,
+        null=True,
+    )
+
+    creado_en = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    actualizado_en = models.DateTimeField(
+        auto_now=True,
+    )
+
+    class Meta:
+        verbose_name = "Préstamo de herramienta de almacén"
+        verbose_name_plural = "Préstamos de herramientas de almacén"
+        ordering = [
+            "-fecha_prestamo",
+            "-pk",
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad_prestada__gt=0),
+                name="almacen_prestamo_cantidad_gt_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(cantidad_devuelta__gte=0),
+                name="almacen_prestamo_devuelta_gte_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    cantidad_devuelta__lte=F("cantidad_prestada")
+                ),
+                name="almacen_prestamo_devuelta_lte_prestada",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.detalle_vale.vale.folio} - "
+            f"{self.detalle_vale.producto_nombre}"
+        )
+
+
+class DevolucionAlmacen(models.Model):
+    vale = models.ForeignKey(
+        ValeSalidaAlmacen,
+        on_delete=models.PROTECT,
+        related_name="devoluciones",
+    )
+    clave_idempotencia = models.UUIDField(unique=True)
+    recibida_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="devoluciones_almacen_recibidas",
+    )
+    fecha_recepcion = models.DateTimeField(default=timezone.now)
+    observaciones = models.TextField(blank=True, null=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-fecha_recepcion", "-pk"]
+
+    def __str__(self):
+        return f"Devolución {self.pk} - {self.vale.folio}"
+
+
+def evidencia_conclusion_visita_upload_to(instance, filename):
+    return f"almacen/conclusiones_visita/{instance.vale_id}/{filename}"
+
+
+class ConclusionVisitaAlmacen(models.Model):
+    class Resultado(models.TextChoices):
+        REQUIERE_OTRA_VISITA = "REQUIERE_OTRA_VISITA", "Requiere otra visita"
+        TRABAJO_CONCLUIDO = "TRABAJO_CONCLUIDO", "Trabajo concluido"
+
+    vale = models.OneToOneField(
+        ValeSalidaAlmacen,
+        on_delete=models.PROTECT,
+        related_name="conclusion_visita",
+    )
+    resultado = models.CharField(max_length=30, choices=Resultado.choices)
+    resumen_trabajo = models.TextField()
+    pendientes = models.TextField(blank=True, null=True)
+    evidencia_final = models.FileField(
+        upload_to=evidencia_conclusion_visita_upload_to,
+        blank=True,
+        null=True,
+    )
+    registrada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="conclusiones_visita_almacen",
+    )
+    fecha_conclusion = models.DateTimeField(default=timezone.now)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Conclusión de visita"
+        verbose_name_plural = "Conclusiones de visita"
+        ordering = ["-fecha_conclusion", "-pk"]
+
+    def __str__(self):
+        return f"{self.vale.folio} - {self.get_resultado_display()}"
+
+
+class DevolucionAlmacenDetalle(models.Model):
+    class Condicion(models.TextChoices):
+        BUENO = "BUENO", "En buen estado"
+        DANADO = "DANADO", "Dañado"
+        INCOMPLETO = "INCOMPLETO", "Incompleto"
+        PERDIDO = "PERDIDO", "No regresó / perdido"
+        CONSUMIDO = "CONSUMIDO", "Utilizado en el servicio"
+
+    devolucion = models.ForeignKey(
+        DevolucionAlmacen,
+        on_delete=models.PROTECT,
+        related_name="detalles",
+    )
+    detalle_vale = models.ForeignKey(
+        ValeSalidaAlmacenDetalle,
+        on_delete=models.PROTECT,
+        related_name="detalles_devolucion",
+    )
+    existencia_destino = models.ForeignKey(
+        ExistenciaAlmacen,
+        on_delete=models.PROTECT,
+        related_name="devoluciones_recibidas",
+        blank=True,
+        null=True,
+    )
+    cantidad = models.DecimalField(max_digits=12, decimal_places=2)
+    condicion = models.CharField(
+        max_length=20,
+        choices=Condicion.choices,
+        default=Condicion.BUENO,
+    )
+    observaciones = models.TextField(blank=True, null=True)
+    anulada = models.BooleanField(default=False)
+    anulada_en = models.DateTimeField(blank=True, null=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad__gt=0),
+                name="almacen_devolucion_cantidad_gt_0",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.devolucion} - {self.detalle_vale.producto_nombre}"
+
+
+def evidencia_devolucion_upload_to(instance, filename):
+    return (
+        f"almacen/evidencias_devolucion/"
+        f"{instance.devolucion_id}/"
+        f"{filename}"
+    )
+
+
+class EvidenciaDevolucionAlmacen(models.Model):
+
+    class Tipo(models.TextChoices):
+
+        GENERAL_REGRESO = (
+            "GENERAL_REGRESO",
+            "Material regresado en conjunto",
+        )
+
+        HERRAMIENTA_RETORNABLE = (
+            "HERRAMIENTA_RETORNABLE",
+            "Herramienta retornable",
+        )
+
+        CONDICION = (
+            "CONDICION",
+            "Evidencia de condición",
+        )
+
+    devolucion = models.ForeignKey(
+        DevolucionAlmacen,
+        on_delete=models.PROTECT,
+        related_name="evidencias",
+    )
+
+    detalle_vale = models.ForeignKey(
+        ValeSalidaAlmacenDetalle,
+        on_delete=models.PROTECT,
+        related_name="evidencias_devolucion",
+        blank=True,
+        null=True,
+        help_text=(
+            "Partida concreta cuando la fotografía corresponde "
+            "a una herramienta o condición específica."
+        ),
+    )
+
+    tipo = models.CharField(
+        max_length=30,
+        choices=Tipo.choices,
+    )
+
+    archivo = models.FileField(
+        upload_to=evidencia_devolucion_upload_to,
+    )
+
+    observaciones = models.TextField(
+        blank=True,
+        null=True,
+    )
+
+    cargada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="evidencias_devolucion_almacen_cargadas",
+    )
+
+    creado_en = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        ordering = [
+            "creado_en",
+            "pk",
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.devolucion} - "
+            f"{self.get_tipo_display()}"
+        )
+
+class CuarentenaAlmacen(models.Model):
+
+    class Estado(models.TextChoices):
+
+        PENDIENTE_REVISION = (
+            "PENDIENTE_REVISION",
+            "Pendiente de revisión",
+        )
+
+        REINTEGRADA = (
+            "REINTEGRADA",
+            "Reintegrada a inventario",
+        )
+
+        BAJA = (
+            "BAJA",
+            "Baja definitiva",
+        )
+
+        REPARACION = (
+            "REPARACION",
+            "En reparación",
+        )
+
+        ANULADA = "ANULADA", "Anulada por corrección"
+
+    detalle_devolucion = models.OneToOneField(
+        DevolucionAlmacenDetalle,
+        on_delete=models.PROTECT,
+        related_name="cuarentena",
+    )
+
+    producto = models.ForeignKey(
+        ProductoAlmacen,
+        on_delete=models.PROTECT,
+        related_name="cuarentenas",
+    )
+
+    existencia_origen = models.ForeignKey(
+        ExistenciaAlmacen,
+        on_delete=models.PROTECT,
+        related_name="cuarentenas_origen",
+    )
+
+    cantidad = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )
+
+    estado = models.CharField(
+        max_length=30,
+        choices=Estado.choices,
+        default=Estado.PENDIENTE_REVISION,
+    )
+
+    observaciones = models.TextField(
+        blank=True,
+        null=True,
+    )
+
+    creada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="cuarentenas_almacen_creadas",
+    )
+
+    resuelta_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="cuarentenas_almacen_resueltas",
+    )
+
+    resolucion = models.TextField(blank=True, null=True)
+
+    fecha_resolucion = models.DateTimeField(
+        blank=True,
+        null=True,
+    )
+
+    creado_en = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    actualizado_en = models.DateTimeField(
+        auto_now=True,
+    )
+
+    class Meta:
+        verbose_name = "Cuarentena de almacén"
+        verbose_name_plural = "Cuarentenas de almacén"
+        ordering = [
+            "-creado_en",
+            "-pk",
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad__gt=0),
+                name="almacen_cuarentena_cantidad_gt_0",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.producto.nombre} - "
+            f"{self.cantidad} - "
+            f"{self.get_estado_display()}"
+        )
+
+class IncidenciaDevolucionAlmacen(models.Model):
+
+    class Tipo(models.TextChoices):
+
+        DANIO = (
+            "DANIO",
+            "Material dañado",
+        )
+
+        INCOMPLETO = (
+            "INCOMPLETO",
+            "Material incompleto",
+        )
+
+        PERDIDA = (
+            "PERDIDA",
+            "Material perdido / no regresó",
+        )
+
+    class Estado(models.TextChoices):
+
+        ABIERTA = (
+            "ABIERTA",
+            "Abierta",
+        )
+
+        RESUELTA = (
+            "RESUELTA",
+            "Resuelta",
+        )
+
+        CANCELADA = (
+            "CANCELADA",
+            "Cancelada",
+        )
+
+    vale = models.ForeignKey(
+        ValeSalidaAlmacen,
+        on_delete=models.PROTECT,
+        related_name="incidencias_devolucion",
+    )
+
+    devolucion = models.ForeignKey(
+        DevolucionAlmacen,
+        on_delete=models.PROTECT,
+        related_name="incidencias",
+        blank=True,
+        null=True,
+    )
+
+    detalle_vale = models.ForeignKey(
+        ValeSalidaAlmacenDetalle,
+        on_delete=models.PROTECT,
+        related_name="incidencias_devolucion",
+    )
+
+    tipo = models.CharField(
+        max_length=20,
+        choices=Tipo.choices,
+    )
+
+    cantidad = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )
+
+    descripcion = models.TextField()
+
+    estado = models.CharField(
+        max_length=20,
+        choices=Estado.choices,
+        default=Estado.ABIERTA,
+    )
+
+    creada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="incidencias_devolucion_creadas",
+    )
+
+    resuelta_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="incidencias_devolucion_resueltas",
+    )
+
+    resolucion = models.TextField(blank=True, null=True)
+
+    instaladores = models.ManyToManyField(
+        ValeSalidaAlmacenInstalador,
+        blank=True,
+        related_name="incidencias_devolucion",
+    )
+
+    fecha_resolucion = models.DateTimeField(
+        blank=True,
+        null=True,
+    )
+
+    creado_en = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    actualizado_en = models.DateTimeField(
+        auto_now=True,
+    )
+
+    class Meta:
+        verbose_name = "Incidencia de devolución"
+        verbose_name_plural = "Incidencias de devoluciones"
+        ordering = [
+            "-creado_en",
+            "-pk",
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad__gt=0),
+                name="almacen_incidencia_devolucion_cantidad_gt_0",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.vale.folio} - "
+            f"{self.detalle_vale.producto_nombre} - "
+            f"{self.get_tipo_display()}"
+        )
+
+
+class CorreccionDevolucionAlmacen(models.Model):
+    class Estado(models.TextChoices):
+        SOLICITADA = "SOLICITADA", "Pendiente de autorización"
+        AUTORIZADA = "AUTORIZADA", "Autorizada y aplicada"
+        RECHAZADA = "RECHAZADA", "Rechazada"
+
+    detalle_devolucion = models.OneToOneField(
+        DevolucionAlmacenDetalle, on_delete=models.PROTECT, related_name="correccion",
+        blank=True, null=True,
+    )
+    incidencia_perdida = models.OneToOneField(
+        IncidenciaDevolucionAlmacen, on_delete=models.PROTECT, related_name="correccion_captura",
+        blank=True, null=True,
+    )
+    estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.SOLICITADA)
+    motivo = models.TextField()
+    resolucion = models.TextField(blank=True, null=True)
+    solicitada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="correcciones_devolucion_solicitadas")
+    autorizada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True, related_name="correcciones_devolucion_autorizadas")
+    fecha_solicitud = models.DateTimeField(default=timezone.now)
+    fecha_resolucion = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        verbose_name = "Corrección de devolución"
+        verbose_name_plural = "Correcciones de devoluciones"
+        ordering = ["-fecha_solicitud", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    (Q(detalle_devolucion__isnull=False) & Q(incidencia_perdida__isnull=True))
+                    | (Q(detalle_devolucion__isnull=True) & Q(incidencia_perdida__isnull=False))
+                ),
+                name="almacen_correccion_devolucion_un_origen",
+            )
+        ]
+
+    @property
+    def vale(self):
+        if self.detalle_devolucion_id:
+            return self.detalle_devolucion.devolucion.vale
+        return self.incidencia_perdida.vale
+
+
+def formato_baja_upload_to(instance, filename):
+    return f"almacen/bajas/{instance.folio or instance.pk}/firmado/{filename}"
+
+
+class BajaAlmacen(models.Model):
+    class Estado(models.TextChoices):
+        BORRADOR = "BORRADOR", "Preparando relación"
+        PENDIENTE_FIRMA = "PENDIENTE_FIRMA", "Pendiente de firma"
+        FIRMADA = "FIRMADA", "Formato firmado"
+        APLICADA = "APLICADA", "Baja aplicada"
+        CANCELADA = "CANCELADA", "Cancelada"
+
+    folio = models.CharField(max_length=30, unique=True, blank=True, null=True)
+    estado = models.CharField(max_length=25, choices=Estado.choices, default=Estado.BORRADOR)
+    fecha = models.DateField(default=timezone.localdate)
+    observaciones = models.TextField(blank=True, null=True)
+    formato_firmado = models.FileField(upload_to=formato_baja_upload_to, blank=True, null=True)
+    creada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="bajas_almacen_creadas")
+    formato_cargado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True, related_name="formatos_baja_cargados")
+    aplicada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True, related_name="bajas_almacen_aplicadas")
+    fecha_formato_cargado = models.DateTimeField(blank=True, null=True)
+    fecha_aplicacion = models.DateTimeField(blank=True, null=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Baja de almacén"
+        verbose_name_plural = "Bajas de almacén"
+        ordering = ["-creado_en", "-pk"]
+
+    def __str__(self):
+        return self.folio or f"Relación de baja #{self.pk}"
+
+
+class BajaAlmacenDetalle(models.Model):
+    baja = models.ForeignKey(BajaAlmacen, on_delete=models.PROTECT, related_name="detalles")
+    cuarentena = models.OneToOneField(CuarentenaAlmacen, on_delete=models.PROTECT, related_name="solicitud_baja")
+    motivo = models.TextField()
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Detalle de baja de almacén"
+        verbose_name_plural = "Detalles de bajas de almacén"
+        ordering = ["pk"]
+
+    def __str__(self):
+        return f"{self.baja} - {self.cuarentena.producto}"
 
 class CorreccionValidacionAlmacen(models.Model):
 

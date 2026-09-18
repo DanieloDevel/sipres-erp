@@ -3,16 +3,19 @@
 
 {% block title %}Autorizar cotización {{ cotizacion.folio }}{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<section class="ui-page ventas-page direccion-cotizacion-detail-page">
 
-<section class="rh-page ventas-page direccion-cotizacion-detail-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-shield-check"></i>
                 Dirección / Autorizaciones
             </span>
@@ -25,7 +28,7 @@
             </p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
 
             <a href="{% url 'direccion:autorizaciones_cotizaciones' %}?embed=1"
                class="btn btn-outline-secondary">
@@ -49,9 +52,9 @@
         </div>
     </div>
 
-    <div class="rh-dashboard-grid mt-3">
+    <div class="ui-dashboard-grid mt-3">
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-receipt"></i>
             <div>
                 <span>Subtotal cliente</span>
@@ -60,7 +63,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-percent"></i>
             <div>
                 <span>IVA 16%</span>
@@ -69,7 +72,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-cash-stack"></i>
             <div>
                 <span>Total cliente</span>
@@ -78,7 +81,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-graph-up-arrow"></i>
             <div>
                 <span>Ganancia</span>
@@ -89,8 +92,8 @@
 
     </div>
 
-    <div class="rh-card mt-4">
-        <div class="rh-section-title">
+    <div class="ui-card mt-4">
+        <div class="ui-section-title">
             <div>
                 <h3>
                     <i class="bi bi-info-circle"></i>
@@ -166,8 +169,8 @@
     </div>
     {% endif %}
 
-    <div class="rh-card mt-4">
-        <div class="rh-section-title">
+    <div class="ui-card mt-4">
+        <div class="ui-section-title">
             <div>
                 <h3>
                     <i class="bi bi-list-check"></i>
@@ -177,8 +180,8 @@
             </div>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -246,7 +249,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="9">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-receipt"></i>
                                 <h4>Sin partidas</h4>
                                 <p>Esta cotización no tiene partidas registradas.</p>
@@ -261,8 +264,8 @@
     </div>
 
     {% if cotizacion.estado == 'EN_REVISION_DIRECCION' %}
-    <div class="rh-card mt-4">
-        <div class="rh-section-title">
+    <div class="ui-card mt-4">
+        <div class="ui-section-title">
             <div>
                 <h3>
                     <i class="bi bi-patch-check"></i>

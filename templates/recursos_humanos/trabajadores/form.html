@@ -3,13 +3,16 @@
 
 {% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-person-plus"></i>
@@ -18,13 +21,13 @@
             <p>Captura la información laboral, fiscal y documental del trabajador.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <form method="post" class="rh-card rh-form-card" novalidate>
+    <form method="post" enctype="multipart/form-data" class="ui-card ui-form-card" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -32,10 +35,33 @@
             {{ form.non_field_errors }}
         </div>
         {% endif %}
+        {% if form.errors %}
+        <div class="alert alert-danger mb-3">
+            <div class="fw-bold mb-2">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                No fue posible guardar el trabajador
+            </div>
+
+            <ul class="mb-0">
+                {% for field in form %}
+                    {% for error in field.errors %}
+                        <li>
+                            <strong>{{ field.label }}:</strong>
+                            {{ error }}
+                        </li>
+                    {% endfor %}
+                {% endfor %}
+
+                {% for error in form.non_field_errors %}
+                    <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
 
         <!-- DATOS PERSONALES -->
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-person-vcard"></i>
                 <div>
                     <h3>Datos personales</h3>
@@ -44,6 +70,15 @@
             </div>
 
             <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label fw-semibold">{{ form.foto.label }}</label>
+                    {% if trabajador.foto %}
+                    <div class="mb-2"><img src="{{ trabajador.foto.url }}" alt="Fotografía actual" class="ui-worker-photo-preview"></div>
+                    {% endif %}
+                    {{ form.foto }}
+                    <div class="form-text">Imagen JPG, PNG o WEBP de hasta 5 MB.</div>
+                    {% for error in form.foto.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.nombre.label }}</label>
                     {{ form.nombre }}
@@ -110,8 +145,8 @@
         </div>
 
         <!-- CONTACTO -->
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-telephone"></i>
                 <div>
                     <h3>Contacto y domicilio</h3>
@@ -150,8 +185,8 @@
         </div>
 
         <!-- BENEFICIARIO -->
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-person-heart"></i>
                 <div>
                     <h3>Beneficiario</h3>
@@ -177,8 +212,8 @@
         </div>
 
         <!-- DATOS LABORALES -->
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-briefcase"></i>
                 <div>
                     <h3>Datos laborales</h3>
@@ -227,19 +262,49 @@
                         <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
                 </div>
+                <div class="col-12">
+                    <div class="form-check">
+                        {{ form.tiene_licencia_conducir }}
+
+                        <label
+                            class="form-check-label fw-semibold"
+                            for="{{ form.tiene_licencia_conducir.id_for_label }}"
+                        >
+                            {{ form.tiene_licencia_conducir.label }}
+                        </label>
+                    </div>
+
+                    {% for error in form.tiene_licencia_conducir.errors %}
+                        <div class="text-danger small mt-1">
+                            {{ error }}
+                        </div>
+                    {% endfor %}
+
+                    <div
+                        id="avisoLicenciaChofer"
+                        class="alert alert-warning mt-2 d-none"
+                    >
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+
+                        Para personal con funciones de chofer, el aspirante debe
+                        contar obligatoriamente con una licencia de conducir vigente
+                        y apta para conducir los vehículos requeridos por la empresa.
+                        La licencia deberá integrarse posteriormente a su expediente.
+                    </div>
+                </div>
 
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.fecha_ingreso.label }}</label>
                     {{ form.fecha_ingreso }}
                     {% for error in form.fecha_ingreso.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
                 </div>
-                <div class="col-md-4">
+                {% if modo == 'editar' %}<div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.fecha_baja.label }}</label>
                     {{ form.fecha_baja }}
                     {% for error in form.fecha_baja.errors %}
                         <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
-                </div>
+                </div>{% endif %}
 
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">{{ form.jornada_horas.label }}</label>
@@ -251,22 +316,23 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label fw-semibold">{{ form.salario_diario.label }}</label>
-                    {{ form.salario_diario }}
-                    {% for error in form.salario_diario.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                    <label class="form-label fw-semibold">{{ form.salario_real_diario.label }}</label>
+                    {{ form.salario_real_diario }}
+                    <div class="form-text">Dato interno de Recursos Humanos; no se imprime automáticamente en el contrato.</div>
+                    {% for error in form.salario_real_diario.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
                 </div>
 
-                <div class="col-md-4">
+                {% if modo == 'editar' %}<div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.estado_laboral.label }}</label>
                     {{ form.estado_laboral }}
                     {% for error in form.estado_laboral.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
-                </div>
+                </div>{% endif %}
             </div>
         </div>
 
         <!-- CARTILLA MILITAR -->
-        <div class="rh-form-section" id="cartillaSection">
-            <div class="rh-section-title">
+        <div class="ui-form-section" id="cartillaSection">
+            <div class="ui-section-title">
                 <i class="bi bi-shield-check"></i>
                 <div>
                     <h3>Cartilla militar</h3>
@@ -292,18 +358,18 @@
         </div>
 
         <!-- INFONAVIT -->
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-house-check"></i>
                 <div>
                     <h3>INFONAVIT</h3>
-                    <p>Datos relacionados con crédito y descuento INFONAVIT.</p>
+                    <p>Declaración inicial del trabajador. RRHH verificará después el crédito y sus avisos en el submódulo Infonavit.</p>
                 </div>
             </div>
 
             <div class="row g-3">
                 <div class="col-md-4">
-                    <div class="rh-check-box">
+                    <div class="ui-check-box">
                         {{ form.tiene_credito_infonavit }}
                         <label class="form-check-label fw-semibold"
                             for="{{ form.tiene_credito_infonavit.id_for_label }}">
@@ -330,8 +396,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-person-gear"></i>
                 <div>
                     <h3>Acceso al sistema</h3>
@@ -351,8 +417,8 @@
         </div>
 
         <!-- CONTROL -->
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-sliders"></i>
                 <div>
                     <h3>Control interno</h3>
@@ -361,15 +427,15 @@
             </div>
 
             <div class="row g-3">
-                <div class="col-md-4">
-                    <div class="rh-check-box">
+                {% if modo == 'editar' %}<div class="col-md-4">
+                    <div class="ui-check-box">
                         {{ form.activo }}
                         <label class="form-check-label fw-semibold" for="{{ form.activo.id_for_label }}">
                             {{ form.activo.label }}
                         </label>
                     </div>
                     {% for error in form.activo.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
-                </div>
+                </div>{% endif %}
 
                 <div class="col-md-12">
                     <label class="form-label fw-semibold">{{ form.observaciones.label }}</label>
@@ -379,12 +445,12 @@
             </div>
         </div>
 
-        <div class="rh-form-actions">
-            <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="rh-btn-light">
+        <div class="ui-form-actions">
+            <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-save"></i>
                 Guardar trabajador
             </button>

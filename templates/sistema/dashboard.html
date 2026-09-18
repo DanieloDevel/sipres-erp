@@ -3,14 +3,16 @@
 
 {% block title %}Sistema{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-gear-fill"></i>
@@ -20,9 +22,9 @@
         </div>
     </div>
 
-    <div class="rh-kpi-grid">
+    <div class="ui-kpi-grid">
 
-        <a href="{% url 'sistema:roles' %}?embed=1" class="rh-kpi-card">
+        <a href="{% url 'sistema:roles' %}?embed=1" class="ui-kpi-card">
             <i class="bi bi-shield-lock"></i>
             <div>
                 <span>Roles</span>
@@ -31,7 +33,7 @@
             </div>
         </a>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-grid"></i>
             <div>
                 <span>Módulos</span>
@@ -40,7 +42,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-people"></i>
             <div>
                 <span>Perfiles de usuario</span>
@@ -51,35 +53,35 @@
 
     </div>
 
-    <div class="rh-dashboard-grid">
+    <div class="ui-dashboard-grid">
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-shield-check"></i>
                 <h3>Roles configurados</h3>
             </div>
 
-            <div class="rh-mini-list">
+            <div class="ui-mini-list">
                 {% for rol in roles_recientes %}
-                <a href="{% url 'sistema:rol_detail' rol.id %}?embed=1" class="rh-mini-item">
+                <a href="{% url 'sistema:rol_detail' rol.id %}?embed=1" class="ui-mini-item">
                     <strong>{{ rol.nombre }}</strong>
                     <span>{{ rol.get_area_display }} · {{ rol.get_jerarquia_display }}</span>
                 </a>
                 {% empty %}
-                <p class="rh-muted">Sin roles registrados.</p>
+                <p class="ui-muted">Sin roles registrados.</p>
                 {% endfor %}
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-grid"></i>
                 <h3>Módulos activos</h3>
             </div>
 
-            <div class="rh-mini-list">
+            <div class="ui-mini-list">
                 {% for modulo in modulos %}
-                <div class="rh-mini-item">
+                <div class="ui-mini-item">
                     <strong>
                         <i class="{{ modulo.icono }}"></i>
                         {{ modulo.nombre }}
@@ -87,7 +89,7 @@
                     <span>{{ modulo.clave }}</span>
                 </div>
                 {% empty %}
-                <p class="rh-muted">Sin módulos registrados.</p>
+                <p class="ui-muted">Sin módulos registrados.</p>
                 {% endfor %}
             </div>
         </div>

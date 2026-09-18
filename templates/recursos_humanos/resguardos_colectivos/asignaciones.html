@@ -1,0 +1,22 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Distribuir artículos | Recursos Humanos{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}"><link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}"><link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/components/resguardos.css' %}">{% endblock %}
+{% block content %}
+<section class="ui-page">
+  <div class="ui-header"><div><h2><i class="bi bi-person-check"></i> Partidas por participante</h2><p>{{ resguardo.nombre_colectivo }} · asignación individual</p></div><a href="{% url 'recursos_humanos:resguardo_colectivo_detail' resguardo.pk %}?embed=1" class="ui-btn-light"><i class="bi bi-arrow-left"></i> Volver</a></div>
+  <div class="alert alert-info">Completa la partida de cada persona: etiqueta física, características y fotografía del artículo que recibe. Ejemplos: <strong>PAÑO 1</strong> o <strong>LAPTOP GDS-014</strong>.</div>
+  <form method="post" enctype="multipart/form-data" class="ui-form-card" novalidate>{% csrf_token %}
+    {% for detalle, formset in formsets %}
+    <div class="ui-card mb-4">
+      <div class="ui-section-title"><i class="bi bi-box"></i><div><h3>{{ detalle.nombre_articulo }}</h3><p>Cantidad total: {{ detalle.cantidad }} · {{ detalle.get_tipo_control_display }}</p></div></div>
+      {{ formset.management_form }}{% if formset.non_form_errors %}<div class="alert alert-danger">{{ formset.non_form_errors }}</div>{% endif %}
+      <div id="{{ formset.prefix }}-list" class="ui-resguardo-detalles">
+        {% for item_form in formset %}<div class="ui-detail-card ui-resguardo-item"><h4 class="mb-3">Partida {{ forloop.counter }}</h4>{% for hidden in item_form.hidden_fields %}{{ hidden }}{% endfor %}<div class="row g-3">{% for field in item_form.visible_fields %}<div class="{% if field.name == 'observaciones' or field.name == 'descripcion' or field.name == 'evidencia_entrega' %}col-12{% else %}col-md-4{% endif %}"><label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>{% endfor %}</div></div>{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    <div class="ui-form-actions"><a href="{% url 'recursos_humanos:resguardo_colectivo_detail' resguardo.pk %}?embed=1" class="ui-btn-light">Cancelar</a><button type="submit" class="ui-btn-primary"><i class="bi bi-check-circle"></i> Guardar distribución</button></div>
+  </form>
+</section>
+{% endblock %}

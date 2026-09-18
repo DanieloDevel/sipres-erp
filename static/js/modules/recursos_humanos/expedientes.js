@@ -7,7 +7,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 function configurarBusquedaExpedientes() {
     const searchInput = document.getElementById("expedienteSearch");
-    const rows = document.querySelectorAll(".rh-table tbody tr[data-search]");
+    const rows = document.querySelectorAll(".ui-table tbody tr[data-search]");
 
     if (!searchInput || !rows.length) {
         return;

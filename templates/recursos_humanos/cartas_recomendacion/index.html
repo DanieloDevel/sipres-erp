@@ -1,15 +1,22 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}Cartas de recomendación | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
+{% tiene_permiso user "RRHH" "crear" as puede_crear_rh %}
+{% tiene_permiso user "DIRECCION" "crear" as puede_crear_direccion %}
+{% tiene_permiso user "RRHH" "editar" as puede_editar_rh %}
+{% tiene_permiso user "DIRECCION" "editar" as puede_editar_direccion %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-file-earmark-person"></i>
@@ -18,16 +25,16 @@
             <p>Registro, generación y control de cartas de recomendación emitidas por la empresa.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:carta_recomendacion_create' %}?embed=1" class="rh-btn-primary">
+        {% if puede_crear_rh or puede_crear_direccion %}<a href="{% url 'recursos_humanos:carta_recomendacion_create' %}?embed=1" class="ui-btn-primary">
             <i class="bi bi-plus-circle"></i>
             Nueva carta
-        </a>
+        </a>{% endif %}
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
-        <div class="rh-toolbar">
-            <div class="rh-search">
+        <div class="ui-toolbar">
+            <div class="ui-search">
                 <i class="bi bi-search"></i>
                 <input 
                     type="text" 
@@ -38,8 +45,8 @@
             </div>
         </div>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Persona recomendada</th>
@@ -71,34 +78,34 @@
 
                         <td>
                             {% if carta.estado == 'FIRMADA' %}
-                                <span class="rh-badge success">{{ carta.get_estado_display }}</span>
+                                <span class="ui-badge success">{{ carta.get_estado_display }}</span>
                             {% elif carta.estado == 'CANCELADA' %}
-                                <span class="rh-badge danger">{{ carta.get_estado_display }}</span>
+                                <span class="ui-badge danger">{{ carta.get_estado_display }}</span>
                             {% elif carta.estado == 'GENERADA' %}
-                                <span class="rh-badge warning">{{ carta.get_estado_display }}</span>
+                                <span class="ui-badge warning">{{ carta.get_estado_display }}</span>
                             {% else %}
-                                <span class="rh-badge muted">{{ carta.get_estado_display }}</span>
+                                <span class="ui-badge muted">{{ carta.get_estado_display }}</span>
                             {% endif %}
                         </td>
 
                         <td>
                             {% if carta.documento_firmado %}
-                                <span class="rh-badge success">Firmada</span>
+                                <span class="ui-badge success">Firmada</span>
                             {% elif carta.documento_generado %}
-                                <span class="rh-badge warning">Generada</span>
+                                <span class="ui-badge warning">Generada</span>
                             {% else %}
-                                <span class="rh-badge muted">Pendiente</span>
+                                <span class="ui-badge muted">Pendiente</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:carta_recomendacion_detail' carta.id %}?embed=1"
                                    title="Ver carta">
                                     <i class="bi bi-eye"></i>
                                 </a>
 
-                                {% if carta.estado != 'FIRMADA' %}
+                                {% if carta.estado != 'FIRMADA' and puede_editar_rh or carta.estado != 'FIRMADA' and puede_editar_direccion %}
                                 <a href="{% url 'recursos_humanos:carta_recomendacion_update' carta.id %}?embed=1"
                                    title="Editar carta">
                                     <i class="bi bi-pencil-square"></i>
@@ -124,7 +131,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="7">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-file-earmark-person"></i>
                                 <h4>Sin cartas de recomendación</h4>
                                 <p>Registra la primera carta de recomendación.</p>

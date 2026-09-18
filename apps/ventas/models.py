@@ -763,6 +763,14 @@ class ExpedienteServicio(models.Model):
         related_name="expedientes_ventas_responsable",
     )
 
+    cotizador_responsable = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="expedientes_como_cotizador",
+    )
+
     creado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -2028,6 +2036,37 @@ class SiteSurveyEntrada(models.Model):
 
     def __str__(self):
         return f"{self.folio_externo} - {self.cliente_nombre}"
+
+
+class SiteSurveyInstaladorAsignado(models.Model):
+    site_survey = models.ForeignKey(
+        SiteSurveyEntrada,
+        on_delete=models.CASCADE,
+        related_name="instaladores_asignados",
+    )
+    trabajador = models.ForeignKey(
+        "recursos_humanos.Trabajador",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="asignaciones_site_survey",
+    )
+    identificador_externo = models.CharField(max_length=100, blank=True, null=True)
+    nombre_snapshot = models.CharField(max_length=255)
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Instalador asignado al Site Survey"
+        verbose_name_plural = "Instaladores asignados a Site Surveys"
+        ordering = ["pk"]
+
+    @property
+    def esta_vinculado(self):
+        return self.trabajador_id is not None
+
+    def __str__(self):
+        return f"{self.site_survey.folio_externo} - {self.nombre_snapshot}"
 
     @property
     def tiene_cliente_vinculado(self):

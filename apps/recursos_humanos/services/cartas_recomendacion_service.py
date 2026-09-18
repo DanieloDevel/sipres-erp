@@ -7,6 +7,7 @@ from django.utils import timezone
 from docx import Document
 
 from apps.recursos_humanos.models import CartaRecomendacion, PlantillaDocumento
+from .plantillas_service import obtener_plantilla_para_empresa
 
 
 MESES = {
@@ -45,26 +46,11 @@ def limpiar_nombre_archivo(texto):
     return ''.join(resultado).replace('__', '_').strip('_') or 'CARTA_RECOMENDACION'
 
 
-def obtener_plantilla_carta_recomendacion():
-    plantilla = PlantillaDocumento.objects.filter(
-        activa=True,
-        es_predeterminada=True,
-        tipo_documento=PlantillaDocumento.TipoDocumento.CARTA_RECOMENDACION
-    ).first()
-
-    if plantilla:
-        return plantilla
-
-    plantilla = PlantillaDocumento.objects.filter(
-        activa=True,
-        tipo_documento=PlantillaDocumento.TipoDocumento.CARTA_RECOMENDACION
-    ).order_by('nombre').first()
-
-    if plantilla:
-        return plantilla
-
-    raise ValidationError(
-        'No existe una plantilla activa de tipo Carta de recomendación.'
+def obtener_plantilla_carta_recomendacion(carta):
+    return obtener_plantilla_para_empresa(
+        tipo_documento=PlantillaDocumento.TipoDocumento.CARTA_RECOMENDACION,
+        empresa=carta.empresa,
+        plantilla=carta.plantilla if carta.plantilla_id else None,
     )
 
 
@@ -127,7 +113,7 @@ def generar_carta_recomendacion_docx(carta):
             'Primero debes guardar la carta de recomendación antes de generar el documento.'
         )
 
-    plantilla = obtener_plantilla_carta_recomendacion()
+    plantilla = obtener_plantilla_carta_recomendacion(carta)
 
     if not plantilla.archivo:
         raise ValidationError(

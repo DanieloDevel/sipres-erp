@@ -54,8 +54,8 @@ DOCUMENTOS_EXPEDIENTE = [
     {
         'clave': DocumentoTrabajador.TipoDocumento.LICENCIA_CONDUCIR,
         'nombre': 'Licencia de conducir',
-        'requerido': True,
-        'grupo': 'obligatorio',
+        'requerido': False,
+        'grupo': 'opcional',
         'descripcion': 'Licencia de conducir vigente, cuando aplique.',
     },
     {

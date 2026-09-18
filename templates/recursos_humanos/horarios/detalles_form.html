@@ -3,13 +3,16 @@
 
 {% block title %}Editar días del horario | RH{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-calendar-week"></i>
@@ -18,17 +21,17 @@
             <p>{{ horario.nombre }}</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:horario_detail' horario.id %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:horario_detail' horario.id %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <form method="post" class="rh-card rh-form-card" novalidate>
+    <form method="post" class="ui-card ui-form-card" novalidate>
         {% csrf_token %}
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-clock"></i>
                 <div>
                     <h3>Días laborales</h3>
@@ -36,8 +39,8 @@
                 </div>
             </div>
 
-            <div class="rh-table-wrap">
-                <table class="rh-table">
+            <div class="ui-table-wrap">
+                <table class="ui-table">
                     <thead>
                         <tr>
                             <th>Día</th>
@@ -90,7 +93,7 @@
                         {% empty %}
                         <tr>
                             <td colspan="4">
-                                <div class="rh-empty">
+                                <div class="ui-empty">
                                     <i class="bi bi-calendar-x"></i>
                                     <h4>Sin días configurados</h4>
                                     <p>No hay detalles de horario registrados.</p>
@@ -104,12 +107,12 @@
             </div>
         </div>
 
-        <div class="rh-form-actions">
-            <a href="{% url 'recursos_humanos:horario_detail' horario.id %}?embed=1" class="rh-btn-light">
+        <div class="ui-form-actions">
+            <a href="{% url 'recursos_humanos:horario_detail' horario.id %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-save"></i>
                 Guardar días
             </button>

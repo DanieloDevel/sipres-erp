@@ -57,7 +57,7 @@
     width: 30px;
     height: 30px;
 
-    color: #ffffff;
+    color: var(--color-surface);
     background: #0284c7;
     border-radius: 8px;
 
@@ -77,7 +77,7 @@
 
 .cotizacion-site-survey-info span {
     overflow: hidden;
-    color: #475569;
+    color: var(--color-text-secondary);
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -130,8 +130,8 @@
     min-width: 38px;
     justify-content: center;
 
-    color: #64748b;
-    background: #f8fafc;
+    color: var(--color-text-muted);
+    background: var(--color-surface-muted);
 
     font-size: 0.78rem;
     font-weight: 800;
@@ -176,7 +176,7 @@
     display: block;
     margin-top: 4px;
 
-    color: #94a3b8;
+    color: var(--color-text-subtle);
     font-size: 0.68rem;
 }
 
@@ -188,7 +188,7 @@
 .cotizacion-form-page .form-label {
     margin-bottom: 4px;
 
-    color: #334155;
+    color: var(--color-text-strong);
     font-size: 0.73rem;
     font-weight: 800;
 }
@@ -229,7 +229,7 @@
     margin: 4px 0 0;
     padding: 0;
 
-    color: #dc2626;
+    color: var(--color-danger);
 
     font-size: 0.68rem;
     list-style: none;
@@ -350,7 +350,7 @@
 
 .cotizacion-btn-sugerir-asunto:hover,
 .cotizacion-btn-sugerir-asunto:focus {
-    color: #ffffff;
+    color: var(--color-surface);
     background: #7c3aed;
     border-color: #7c3aed;
 }
@@ -367,7 +367,7 @@
     align-items: center;
     gap: 7px;
 
-    color: #0f172a;
+    color: var(--color-text);
 }
 
 .cotizacion-asunto-modal .modal-title i {
@@ -388,8 +388,8 @@
 
     padding: 10px;
 
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 10px;
 
     cursor: pointer;
@@ -439,7 +439,7 @@
 }
 
 .cotizacion-asunto-opcion-texto strong {
-    color: #64748b;
+    color: var(--color-text-muted);
 
     font-size: 0.63rem;
     font-weight: 850;
@@ -448,7 +448,7 @@
 }
 
 .cotizacion-asunto-opcion-texto span {
-    color: #0f172a;
+    color: var(--color-text);
 
     font-size: 0.78rem;
     font-weight: 700;
@@ -466,8 +466,8 @@
     margin-top: 12px;
     padding: 8px 10px;
 
-    color: #475569;
-    background: #f8fafc;
+    color: var(--color-text-secondary);
+    background: var(--color-surface-muted);
     border-radius: 8px;
 
     font-size: 0.68rem;
@@ -475,7 +475,7 @@
 
 .cotizacion-asunto-aviso i {
     margin-top: 1px;
-    color: #2563eb;
+    color: var(--color-info);
 }
 
 

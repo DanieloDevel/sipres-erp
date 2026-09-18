@@ -1,0 +1,54 @@
+/* =========================
+   RESGUARDOS - BOTÓN CÁMARA
+========================= */
+
+.ui-camera-input {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.ui-camera-input input[type="file"] {
+    flex: 1;
+}
+
+.ui-camera-btn {
+    width: 46px;
+    min-width: 46px;
+    border: 1px solid #d0d5dd;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #0f61ff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.ui-camera-btn:hover {
+    background: #eaf2ff;
+    border-color: #0f61ff;
+    color: #001d6c;
+}
+
+.ui-camera-btn i {
+    font-size: 1.1rem;
+}
+
+@media (max-width: 768px) {
+    .ui-camera-input {
+        flex-direction: column;
+    }
+
+    .ui-camera-btn {
+        width: 100%;
+        min-height: 42px;
+    }
+
+    .ui-camera-btn::after {
+        content: " Tomar foto";
+        font-weight: 700;
+        margin-left: 6px;
+    }
+}

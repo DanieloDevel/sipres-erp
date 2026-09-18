@@ -3,13 +3,16 @@
 
 {% block title %}Día no laborable | RH{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-calendar-x"></i>
@@ -19,21 +22,21 @@
         </div>
 
         <div class="d-flex gap-2 flex-wrap">
-            <a href="{% url 'recursos_humanos:dia_no_laborable_update' dia.id %}?embed=1" class="rh-btn-primary">
+            <a href="{% url 'recursos_humanos:dia_no_laborable_update' dia.id %}?embed=1" class="ui-btn-primary">
                 <i class="bi bi-pencil-square"></i>
                 Editar
             </a>
 
-            <a href="{% url 'recursos_humanos:dias_no_laborables' %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:dias_no_laborables' %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-arrow-left"></i>
                 Volver
             </a>
         </div>
     </div>
 
-    <div class="rh-dashboard-grid">
+    <div class="ui-dashboard-grid">
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-calendar-event"></i>
             <div>
                 <span>Periodo</span>
@@ -42,7 +45,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-building"></i>
             <div>
                 <span>Empresa</span>
@@ -57,7 +60,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-tag"></i>
             <div>
                 <span>Tipo</span>
@@ -66,7 +69,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-people"></i>
             <div>
                 <span>Asistencias afectadas</span>
@@ -77,7 +80,7 @@
 
     </div>
 
-    <div class="rh-card mt-3">
+    <div class="ui-card mt-3">
         <h4 class="mb-3">Información general</h4>
 
         <div class="row g-3">
@@ -85,7 +88,13 @@
                 <strong>Referencia / memorándum</strong>
                 <p class="mb-0">
                     {% if dia.referencia %}
-                        {{ dia.referencia }}
+                        {% if dia.memorandum %}
+                            <a href="{% url 'recursos_humanos:memorandum_detail' dia.memorandum.id %}?embed=1">
+                                {{ dia.referencia }}
+                            </a>
+                        {% else %}
+                            {{ dia.referencia }}
+                        {% endif %}
                     {% else %}
                         —
                     {% endif %}
@@ -96,9 +105,9 @@
                 <strong>Estado</strong>
                 <p class="mb-0">
                     {% if dia.activo %}
-                        <span class="rh-badge success">Activo</span>
+                        <span class="ui-badge success">Activo</span>
                     {% else %}
-                        <span class="rh-badge danger">Inactivo</span>
+                        <span class="ui-badge danger">Inactivo</span>
                     {% endif %}
                 </p>
             </div>
@@ -116,11 +125,11 @@
         </div>
     </div>
 
-    <div class="rh-card mt-3">
+    <div class="ui-card mt-3">
         <h4 class="mb-3">Registros de asistencia afectados</h4>
 
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Fecha</th>
@@ -154,13 +163,13 @@
                             {% endif %}
                         </td>
                         <td>
-                            <span class="rh-badge muted">{{ asistencia.get_estado_display }}</span>
+                            <span class="ui-badge muted">{{ asistencia.get_estado_display }}</span>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
                         <td colspan="5">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-info-circle"></i>
                                 <h4>Sin asistencias afectadas</h4>
                                 <p>Aún no hay registros generados con estado NO_LABORABLE para este periodo.</p>

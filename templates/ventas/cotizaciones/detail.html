@@ -1,31 +1,34 @@
 {% extends "base/base_embed.html" %}
 {% load static l10n humanize %}
 {% block title %}{{ cotizacion.folio }}{% endblock %}
-{% block content %}
-    <link rel="stylesheet"
+{% block extra_css %}
+<link rel="stylesheet"
           href="{% static 'css/modules/ventas/ventas.css' %}?v=reordenar-ghost-2">
-    <link rel="stylesheet"
+<link rel="stylesheet"
           href="{% static 'css/modules/ventas/pages/cotizacion_detail_header.css' %}?v=compacto-4">
-    <link rel="stylesheet"
+<link rel="stylesheet"
           href="{% static 'css/modules/ventas/pages/cotizacion_sat_buscador.css' %}?v=compacto-1">
-    <link rel="stylesheet"
+<link rel="stylesheet"
           href="{% static 'css/modules/ventas/pages/cotizacion_validacion.css' %}?v=2">
-    <link rel="stylesheet"
+<link rel="stylesheet"
           href="{% static 'css/modules/ventas/pages/cotizacion_configuracion.css' %}?v=1">
-    <link rel="stylesheet"
+<link rel="stylesheet"
           href="{% static 'css/modules/ventas/pages/cotizacion_catalogo_colapsable.css' %}?v=1">
-    <link rel="stylesheet"
+<link rel="stylesheet"
           href="{% static 'css/modules/ventas/pages/cotizacion_producto_imagen.css' %}?v=1">
-    <link rel="stylesheet"
+<link rel="stylesheet"
           href="{% static 'css/modules/ventas/pages/cotizacion_costos_vinculos.css' %}?v=2">
-    <link rel="stylesheet"
+<link rel="stylesheet"
           href="{% static 'css/modules/ventas/pages/cotizacion_acciones.css' %}?v=1">
-    <div class="rh-page ventas-page cotizador-page">
-        <div class="rh-header cotizador-header cotizador-header-compacto cotizacion-sticky-header">
+{% endblock %}
+
+{% block content %}
+    <div class="ui-page ventas-page cotizador-page">
+        <div class="ui-header cotizador-header cotizador-header-compacto cotizacion-sticky-header">
             <!-- Información principal -->
             <div class="cotizador-header-info">
                 <div class="cotizador-header-meta">
-                    <span class="rh-eyebrow">
+                    <span class="ui-eyebrow">
                         <i class="bi bi-receipt"></i>
                         Cotización
                     </span>
@@ -42,23 +45,23 @@
                 </p>
             </div>
             <!-- Indicadores compactos -->
-            <div class="rh-kpi-grid cotizador-kpi-grid">
-                <div class="rh-kpi-card">
+            <div class="ui-kpi-grid cotizador-kpi-grid">
+                <div class="ui-kpi-card">
                     <span>Subtotal</span>
                     <strong>${{ cotizacion.subtotal|floatformat:2|intcomma }}</strong>
                     <i class="bi bi-calculator"></i>
                 </div>
-                <div class="rh-kpi-card">
+                <div class="ui-kpi-card">
                     <span>IVA 16%</span>
                     <strong>${{ cotizacion.iva|floatformat:2|intcomma }}</strong>
                     <i class="bi bi-percent"></i>
                 </div>
-                <div class="rh-kpi-card">
+                <div class="ui-kpi-card">
                     <span>Total</span>
                     <strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong>
                     <i class="bi bi-cash-stack"></i>
                 </div>
-                <div class="rh-kpi-card">
+                <div class="ui-kpi-card">
                     <span>Ganancia</span>
                     <strong>${{ cotizacion.ganancia_total|floatformat:2|intcomma }}</strong>
                     <i class="bi bi-graph-up-arrow"></i>
@@ -283,7 +286,7 @@
             </div>
         </div>
         {% if cotizacion.observaciones_direccion %}
-            <div class="rh-card cotizacion-observacion-direccion">
+            <div class="ui-card cotizacion-observacion-direccion">
                 <div class="cotizacion-observacion-icon">
                     <i class="bi bi-exclamation-triangle"></i>
                 </div>
@@ -310,7 +313,7 @@
             </div>
         {% endif %}
         {% if servicios_sugeridos %}
-            <div class="rh-card cotizador-sugerencias-servicio">
+            <div class="ui-card cotizador-sugerencias-servicio">
                 <div class="cotizador-sugerencias-header">
                     <div>
                         <span>Servicios sugeridos</span>
@@ -375,8 +378,8 @@
                  class="cotizador-cost-connectors"
                  aria-hidden="true"></div>
             <div class="cotizador-cliente js-cotizador-drop-zone">
-                <div class="rh-card">
-                    <div class="rh-section-header">
+                <div class="ui-card">
+                    <div class="ui-section-header">
                         <div>
                             <h2>Partidas de cotización</h2>
                             {% if puede_editar_cotizacion %}
@@ -405,7 +408,7 @@
                         </form>
                     {% endfor %}
                     <div class="table-responsive">
-                        <table class="table rh-table align-middle cotizador-tabla-cliente js-cotizador-sortable-table"
+                        <table class="table ui-table align-middle cotizador-tabla-cliente js-cotizador-sortable-table"
                                data-reorder-url="{% url 'ventas:cotizacion_reordenar_detalles' cotizacion.pk %}">
                             <thead>
                                 <tr>
@@ -643,7 +646,7 @@
                                 {% empty %}
                                     <tr>
                                         <td colspan="9">
-                                            <div class="rh-empty">
+                                            <div class="ui-empty">
                                                 <i class="bi bi-receipt"></i>
                                                 <h4>Sin partidas</h4>
                                                 <p>Agrega productos del catálogo o conceptos manuales.</p>
@@ -671,8 +674,8 @@
                 </div>
             </div>
             <aside class="cotizador-costos">
-                <div class="rh-card">
-                    <div class="rh-section-header">
+                <div class="ui-card">
+                    <div class="ui-section-header">
                         <div>
                             <h2>Costos internos</h2>
                             {% if puede_editar_cotizacion %}
@@ -682,7 +685,7 @@
                         </div>
                     </div>
                     <div class="table-responsive">
-                        <table class="table rh-table align-middle cotizador-tabla-costos">
+                        <table class="table ui-table align-middle cotizador-tabla-costos">
                             <thead>
                                 <tr>
                                     <th>Costo unit.</th>
@@ -746,8 +749,8 @@
                 </div>
             </aside>
             <aside class="cotizador-side" id="cotizadorCatalogo">
-                <div class="rh-card cotizador-catalogo-panel">
-                    <div class="rh-section-header">
+                <div class="ui-card cotizador-catalogo-panel">
+                    <div class="ui-section-header">
                         <div>
                             <h2>Catálogo</h2>
                             <p>
@@ -763,7 +766,7 @@
                             <i class="bi bi-chevron-right"></i>
                         </button>
                     </div>
-                    <form method="get" class="rh-filters-form js-cotizador-catalogo-filtros">
+                    <form method="get" class="ui-filters-form js-cotizador-catalogo-filtros">
                         <div class="row g-2">
                             <div class="col-12">
                                 <input type="search"
@@ -854,7 +857,7 @@
                                 {% endif %}
                             </div>
                         {% empty %}
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-search"></i>
                                 <h4>Sin resultados</h4>
                                 <p>No se encontraron productos con ese criterio.</p>

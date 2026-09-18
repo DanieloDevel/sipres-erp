@@ -3,13 +3,15 @@
 
 {% block title %}Mi renuncia voluntaria | Mi espacio{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-file-earmark-text"></i>
@@ -18,18 +20,18 @@
             <p>Consulta y descarga el documento generado.</p>
         </div>
 
-        <a href="{% url 'mi_espacio:renuncia_inicio' %}" class="rh-btn-light">
+        <a href="{% url 'mi_espacio:renuncia_inicio' %}" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-file-earmark-text"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ renuncia.trabajador_nombre }}</h3>
             <p>
                 {{ renuncia.empresa_nombre|default:"Sin empresa" }}
@@ -37,27 +39,27 @@
                 {{ renuncia.trabajador_puesto|default:"Sin puesto" }}
             </p>
 
-            <div class="rh-profile-badges">
+            <div class="ui-profile-badges">
                 {% if renuncia.estado == 'GENERADA' %}
-                    <span class="rh-badge warning">{{ renuncia.get_estado_display }}</span>
+                    <span class="ui-badge warning">{{ renuncia.get_estado_display }}</span>
                 {% elif renuncia.estado == 'FIRMADA' %}
-                    <span class="rh-badge success">{{ renuncia.get_estado_display }}</span>
+                    <span class="ui-badge success">{{ renuncia.get_estado_display }}</span>
                 {% elif renuncia.estado == 'CANCELADA' %}
-                    <span class="rh-badge danger">{{ renuncia.get_estado_display }}</span>
+                    <span class="ui-badge danger">{{ renuncia.get_estado_display }}</span>
                 {% else %}
-                    <span class="rh-badge muted">{{ renuncia.get_estado_display }}</span>
+                    <span class="ui-badge muted">{{ renuncia.get_estado_display }}</span>
                 {% endif %}
             </div>
         </div>
     </div>
 
-    <div class="rh-card mt-4">
-        <div class="rh-detail-title">
+    <div class="ui-card mt-4">
+        <div class="ui-detail-title">
             <i class="bi bi-info-circle"></i>
             <h3>Información de la renuncia</h3>
         </div>
 
-        <div class="rh-detail-grid">
+        <div class="ui-detail-grid">
             <div>
                 <small>Fecha de renuncia</small>
                 <strong>{{ renuncia.fecha_renuncia|date:"d/m/Y" }}</strong>
@@ -99,26 +101,26 @@
             </div>
         </div>
 
-        <div class="rh-observations mt-3">
+        <div class="ui-observations mt-3">
             <strong>Motivo</strong>
             <p>{{ renuncia.motivo|linebreaksbr }}</p>
         </div>
     </div>
 
-    <div class="rh-card mt-4">
-        <div class="rh-detail-title">
+    <div class="ui-card mt-4">
+        <div class="ui-detail-title">
             <i class="bi bi-file-earmark-word"></i>
             <h3>Documento</h3>
         </div>
 
-        <div class="rh-form-actions">
+        <div class="ui-form-actions">
             {% if renuncia.documento_generado %}
-            <a href="{% url 'mi_espacio:renuncia_download' renuncia.id %}" class="rh-btn-primary">
+            <a href="{% url 'mi_espacio:renuncia_download' renuncia.id %}" class="ui-btn-primary">
                 <i class="bi bi-download"></i>
                 Descargar renuncia
             </a>
             {% else %}
-            <span class="rh-badge muted">Documento pendiente</span>
+            <span class="ui-badge muted">Documento pendiente</span>
             {% endif %}
         </div>
     </div>

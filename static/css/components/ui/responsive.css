@@ -1,0 +1,126 @@
+/* =========================
+   DETAIL TRABAJADOR MÓVIL COMPACTO
+========================= */
+
+@media (max-width: 768px) {
+    .ui-detail-card {
+        padding: 14px !important;
+        border-radius: 18px !important;
+    }
+
+    .ui-detail-title {
+        gap: 8px !important;
+        padding-bottom: 9px !important;
+        margin-bottom: 10px !important;
+    }
+
+    .ui-detail-title i {
+        width: 32px !important;
+        height: 32px !important;
+        border-radius: 11px !important;
+        font-size: 0.95rem !important;
+    }
+
+    .ui-detail-title h3 {
+        font-size: 0.95rem !important;
+    }
+
+    .ui-detail-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px 12px !important;
+    }
+
+    .ui-detail-list div.full {
+        grid-column: 1 / -1 !important;
+    }
+
+    .ui-detail-list span {
+        font-size: 0.66rem !important;
+        margin-bottom: 2px !important;
+        line-height: 1.15 !important;
+    }
+
+    .ui-detail-list strong {
+        font-size: 0.82rem !important;
+        line-height: 1.25 !important;
+    }
+
+    .ui-observations {
+        font-size: 0.82rem !important;
+        line-height: 1.4 !important;
+    }
+}
+
+@media (max-width: 430px) {
+    .ui-detail-card {
+        padding: 12px !important;
+        border-radius: 16px !important;
+    }
+
+    .ui-detail-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 9px 10px !important;
+    }
+
+    .ui-detail-list span {
+        font-size: 0.62rem !important;
+    }
+
+    .ui-detail-list strong {
+        font-size: 0.78rem !important;
+    }
+}
+
+/* =========================
+   DETAIL TRABAJADOR MÓVIL - FIX ANCHO
+========================= */
+
+@media (max-width: 768px) {
+    .ui-page {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        overflow-x: hidden !important;
+        box-sizing: border-box !important;
+    }
+
+    .ui-detail-grid {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        grid-template-columns: 1fr !important;
+        overflow-x: hidden !important;
+    }
+
+    .ui-detail-card {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+    }
+
+    .ui-detail-list {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    .ui-detail-list div {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        overflow: hidden !important;
+    }
+
+    .ui-detail-list strong {
+        max-width: 100% !important;
+        overflow-wrap: anywhere !important;
+        word-break: break-word !important;
+    }
+}
+
+@media (max-width: 430px) {
+    .ui-detail-list {
+        grid-template-columns: 1fr !important;
+    }
+}

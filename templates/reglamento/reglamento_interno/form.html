@@ -3,15 +3,17 @@
 
 {% block title %}{{ titulo }}{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-upload"></i>
                 Reglamento
             </span>
@@ -22,9 +24,9 @@
             </p>
         </div>
 
-        <div class="rh-header-actions">
+        <div class="ui-header-actions">
             <a href="{% url 'reglamento:reglamento_interno' %}?embed=1"
-               class="rh-btn rh-btn-secondary"
+               class="ui-btn ui-btn-secondary"
                data-open-tab="true"
                data-tab-id="reglamento-interno"
                data-tab-title="Reglamento interno"
@@ -36,97 +38,97 @@
         </div>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
         {% if form.non_field_errors %}
-            <div class="rh-alert rh-alert-danger">
+            <div class="ui-alert ui-alert-danger">
                 {{ form.non_field_errors }}
             </div>
         {% endif %}
 
-        <form method="post" enctype="multipart/form-data" class="rh-form">
+        <form method="post" enctype="multipart/form-data" class="ui-form">
             {% csrf_token %}
 
-            <div class="rh-form-grid">
+            <div class="ui-form-grid">
 
-                <div class="rh-form-group">
+                <div class="ui-form-group">
                     <label for="{{ form.titulo.id_for_label }}">
                         {{ form.titulo.label }}
                     </label>
                     {{ form.titulo }}
                     {% if form.titulo.errors %}
-                        <div class="rh-field-error">{{ form.titulo.errors }}</div>
+                        <div class="ui-field-error">{{ form.titulo.errors }}</div>
                     {% endif %}
                 </div>
 
-                <div class="rh-form-group">
+                <div class="ui-form-group">
                     <label for="{{ form.version.id_for_label }}">
                         {{ form.version.label }}
                     </label>
                     {{ form.version }}
                     {% if form.version.errors %}
-                        <div class="rh-field-error">{{ form.version.errors }}</div>
+                        <div class="ui-field-error">{{ form.version.errors }}</div>
                     {% endif %}
                 </div>
 
-                <div class="rh-form-group">
+                <div class="ui-form-group">
                     <label for="{{ form.fecha_vigencia.id_for_label }}">
                         {{ form.fecha_vigencia.label }}
                     </label>
                     {{ form.fecha_vigencia }}
                     {% if form.fecha_vigencia.errors %}
-                        <div class="rh-field-error">{{ form.fecha_vigencia.errors }}</div>
+                        <div class="ui-field-error">{{ form.fecha_vigencia.errors }}</div>
                     {% endif %}
                 </div>
 
-                <div class="rh-form-group">
+                <div class="ui-form-group">
                     <label for="{{ form.estado.id_for_label }}">
                         {{ form.estado.label }}
                     </label>
                     {{ form.estado }}
                     {% if form.estado.errors %}
-                        <div class="rh-field-error">{{ form.estado.errors }}</div>
+                        <div class="ui-field-error">{{ form.estado.errors }}</div>
                     {% endif %}
                 </div>
 
-                <div class="rh-form-group rh-form-group-full">
+                <div class="ui-form-group ui-form-group-full">
                     <label for="{{ form.descripcion.id_for_label }}">
                         {{ form.descripcion.label }}
                     </label>
                     {{ form.descripcion }}
                     {% if form.descripcion.errors %}
-                        <div class="rh-field-error">{{ form.descripcion.errors }}</div>
+                        <div class="ui-field-error">{{ form.descripcion.errors }}</div>
                     {% endif %}
                 </div>
 
-                <div class="rh-form-group rh-form-group-full">
+                <div class="ui-form-group ui-form-group-full">
                     <label for="{{ form.archivo.id_for_label }}">
                         {{ form.archivo.label }}
                     </label>
                     {{ form.archivo }}
-                    <small class="rh-help-text">
+                    <small class="ui-help-text">
                         Formatos permitidos: PDF, DOC o DOCX. Si es PDF, se podrá visualizar directamente en el navegador.
                     </small>
                     {% if form.archivo.errors %}
-                        <div class="rh-field-error">{{ form.archivo.errors }}</div>
+                        <div class="ui-field-error">{{ form.archivo.errors }}</div>
                     {% endif %}
                 </div>
 
-                <div class="rh-form-group rh-form-group-full">
-                    <label class="rh-check-inline">
+                <div class="ui-form-group ui-form-group-full">
+                    <label class="ui-check-inline">
                         {{ form.activo }}
                         <span>{{ form.activo.label }}</span>
                     </label>
                     {% if form.activo.errors %}
-                        <div class="rh-field-error">{{ form.activo.errors }}</div>
+                        <div class="ui-field-error">{{ form.activo.errors }}</div>
                     {% endif %}
                 </div>
 
             </div>
 
-            <div class="rh-form-actions">
+            <div class="ui-form-actions">
                 <a href="{% url 'reglamento:reglamento_interno' %}?embed=1"
-                   class="rh-btn rh-btn-secondary"
+                   class="ui-btn ui-btn-secondary"
                    data-open-tab="true"
                    data-tab-id="reglamento-interno"
                    data-tab-title="Reglamento interno"
@@ -135,7 +137,7 @@
                     Cancelar
                 </a>
 
-                <button type="submit" class="rh-btn rh-btn-primary">
+                <button type="submit" class="ui-btn ui-btn-primary">
                     <i class="bi bi-upload"></i>
                     Importar reglamento
                 </button>

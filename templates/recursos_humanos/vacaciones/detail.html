@@ -3,13 +3,16 @@
 
 {% block title %}Solicitud de vacaciones | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-calendar-check"></i>
@@ -21,45 +24,45 @@
         <div class="d-flex gap-2">
 
             {% if solicitud.estado == 'SOLICITADA' or solicitud.estado == 'CANCELADA' %}
-            <a href="{% url 'recursos_humanos:vacaciones_update' solicitud.id %}?embed=1" class="rh-btn-primary">
+            <a href="{% url 'recursos_humanos:vacaciones_update' solicitud.id %}?embed=1" class="ui-btn-primary">
                 <i class="bi bi-pencil-square"></i>
                 Editar
             </a>
             {% endif %}
 
-            <a href="{% url 'recursos_humanos:vacaciones' %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:vacaciones' %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-arrow-left"></i>
                 Volver
             </a>
         </div>
     </div>
 
-    <div class="rh-profile-card">
-        <div class="rh-profile-avatar">
+    <div class="ui-profile-card">
+        <div class="ui-profile-avatar">
             <i class="bi bi-calendar-check"></i>
         </div>
 
-        <div class="rh-profile-info">
+        <div class="ui-profile-info">
             <h3>{{ solicitud.trabajador.nombre_completo }}</h3>
             <p>{{ solicitud.trabajador.puesto.nombre }} · {{ solicitud.trabajador.area.nombre }}</p>
 
-            <div class="rh-profile-badges">
+            <div class="ui-profile-badges">
                 {% if solicitud.estado == 'APROBADA' %}
-                    <span class="rh-badge success">{{ solicitud.get_estado_display }}</span>
+                    <span class="ui-badge success">{{ solicitud.get_estado_display }}</span>
                 {% elif solicitud.estado == 'RECHAZADA' or solicitud.estado == 'CANCELADA' %}
-                    <span class="rh-badge danger">{{ solicitud.get_estado_display }}</span>
+                    <span class="ui-badge danger">{{ solicitud.get_estado_display }}</span>
                 {% else %}
-                    <span class="rh-badge muted">{{ solicitud.get_estado_display }}</span>
+                    <span class="ui-badge muted">{{ solicitud.get_estado_display }}</span>
                 {% endif %}
 
-                <span class="rh-badge muted">{{ solicitud.dias_solicitados }} día(s)</span>
+                <span class="ui-badge muted">{{ solicitud.dias_solicitados }} día(s)</span>
 
                 {% if solicitud.documento_firmado %}
-                    <span class="rh-badge success">Documento firmado</span>
+                    <span class="ui-badge success">Documento firmado</span>
                 {% elif solicitud.documento_generado %}
-                    <span class="rh-badge muted">Documento generado</span>
+                    <span class="ui-badge muted">Documento generado</span>
                 {% else %}
-                    <span class="rh-badge muted">Sin documento</span>
+                    <span class="ui-badge muted">Sin documento</span>
                 {% endif %}
             </div>
                         {% if solicitud.estado == 'APROBADA' %}
@@ -73,7 +76,7 @@
 
                     {% csrf_token %}
 
-                    <button type="submit" class="rh-btn-primary">
+                    <button type="submit" class="ui-btn-primary">
                         <i class="bi bi-file-earmark-word"></i>
                         {% if solicitud.documento_generado %}
                             Regenerar documento
@@ -85,7 +88,7 @@
 
                 {% if solicitud.documento_generado %}
                     <a href="{{ solicitud.documento_generado.url }}"
-                       class="rh-btn-light"
+                       class="ui-btn-light"
                        target="_blank">
                         <i class="bi bi-download"></i>
                         Descargar documento
@@ -96,7 +99,7 @@
             {% endif %}
         </div>
 
-        <div class="rh-profile-meta">
+        <div class="ui-profile-meta">
             <div>
                 <small>Solicitud</small>
                 <strong>{{ solicitud.fecha_solicitud|date:"d/m/Y" }}</strong>
@@ -114,15 +117,15 @@
         </div>
     </div>
 
-    <div class="rh-detail-grid">
+    <div class="ui-detail-grid">
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-person"></i>
                 <h3>Trabajador</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div class="full">
                     <span>Nombre</span>
                     <strong>{{ solicitud.trabajador.nombre_completo }}</strong>
@@ -145,13 +148,13 @@
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-calendar-range"></i>
                 <h3>Periodo solicitado</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div>
                     <span>Fecha solicitud</span>
                     <strong>{{ solicitud.fecha_solicitud|date:"d/m/Y" }}</strong>
@@ -179,13 +182,13 @@
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-calendar2-check"></i>
                 <h3>Saldo calculado</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div>
                     <span>Periodo anual inicio</span>
                     <strong>{{ solicitud.periodo_anual_inicio|date:"d/m/Y"|default:"N/A" }}</strong>
@@ -213,13 +216,13 @@
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-check2-square"></i>
                 <h3>Autorización</h3>
             </div>
 
-            <div class="rh-detail-list">
+            <div class="ui-detail-list">
                 <div>
                     <span>Estado</span>
                     <strong>{{ solicitud.get_estado_display }}</strong>
@@ -252,20 +255,20 @@
             </div>
         </div>
 
-        <div class="rh-detail-card">
-            <div class="rh-detail-title">
+        <div class="ui-detail-card">
+            <div class="ui-detail-title">
                 <i class="bi bi-chat-left-text"></i>
                 <h3>Motivo / RH</h3>
             </div>
 
-            <p class="rh-observations">
+            <p class="ui-observations">
                 <strong>Motivo:</strong>
                 {{ solicitud.motivo|default:"Sin motivo registrado." }}
             </p>
 
             <hr>
 
-            <p class="rh-observations">
+            <p class="ui-observations">
                 <strong>Observaciones RH:</strong>
                 {{ solicitud.observaciones_rh|default:"Sin observaciones registradas." }}
             </p>
@@ -275,13 +278,13 @@
 
     {% if solicitud.estado == 'SOLICITADA' %}
 
-    <div class="rh-card mt-3">
-        <div class="rh-detail-title">
+    <div class="ui-card mt-3">
+        <div class="ui-detail-title">
             <i class="bi bi-shield-check"></i>
             <h3>Autorización de Dirección</h3>
         </div>
 
-        <p class="rh-observations">
+        <p class="ui-observations">
             Desde aquí Dirección puede aprobar o rechazar la solicitud de vacaciones.
         </p>
 
@@ -302,7 +305,7 @@
                               rows="3"
                               placeholder="Observación opcional"></textarea>
 
-                    <button type="submit" class="rh-btn-primary mt-3">
+                    <button type="submit" class="ui-btn-primary mt-3">
                         <i class="bi bi-check-circle"></i>
                         Aprobar vacaciones
                     </button>
@@ -325,7 +328,7 @@
                               required
                               placeholder="Escribe el motivo del rechazo"></textarea>
 
-                    <button type="submit" class="rh-btn-primary mt-3">
+                    <button type="submit" class="ui-btn-primary mt-3">
                         <i class="bi bi-x-circle"></i>
                         Rechazar vacaciones
                     </button>
@@ -339,13 +342,13 @@
 
     {% if solicitud.estado == 'SOLICITADA' or solicitud.estado == 'APROBADA' %}
 
-    <div class="rh-card mt-3">
-        <div class="rh-detail-title">
+    <div class="ui-card mt-3">
+        <div class="ui-detail-title">
             <i class="bi bi-ban"></i>
             <h3>Cancelación administrativa</h3>
         </div>
 
-        <p class="rh-observations">
+        <p class="ui-observations">
             Uso exclusivo de Recursos Humanos. Si la solicitud estaba aprobada, se quitará la marca de vacaciones y se recalculará la asistencia.
         </p>
 
@@ -363,7 +366,7 @@
                       rows="3"
                       placeholder="Motivo de cancelación"></textarea>
 
-            <button type="submit" class="rh-btn-primary mt-3">
+            <button type="submit" class="ui-btn-primary mt-3">
                 <i class="bi bi-ban"></i>
                 Cancelar solicitud
             </button>

@@ -3,13 +3,16 @@
 
 {% block title %}Bajas laborales | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-person-x"></i>
@@ -18,13 +21,13 @@
             <p>Registro, validación y confirmación de bajas de trabajadores.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:baja_create' %}?embed=1" class="rh-btn-primary">
+        <a href="{% url 'recursos_humanos:baja_create' %}?embed=1" class="ui-btn-primary">
             <i class="bi bi-plus-circle"></i>
             Registrar baja
         </a>
     </div>
 
-    <form method="get" class="rh-card mb-3">
+    <form method="get" class="ui-card mb-3">
         <div class="row g-3 align-items-end">
 
             <div class="col-md-4">
@@ -61,7 +64,7 @@
             </div>
 
             <div class="col-md-2 d-flex gap-2">
-                <button type="submit" class="rh-btn-primary w-100">
+                <button type="submit" class="ui-btn-primary w-100">
                     <i class="bi bi-search"></i>
                     Filtrar
                 </button>
@@ -70,9 +73,9 @@
         </div>
     </form>
 
-    <div class="rh-card">
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+    <div class="ui-card">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
@@ -102,19 +105,19 @@
 
                         <td>
                             {% if baja.estado == 'CONFIRMADA' %}
-                                <span class="rh-badge success">{{ baja.get_estado_display }}</span>
+                                <span class="ui-badge success">{{ baja.get_estado_display }}</span>
                             {% elif baja.estado == 'CANCELADA' %}
-                                <span class="rh-badge danger">{{ baja.get_estado_display }}</span>
+                                <span class="ui-badge danger">{{ baja.get_estado_display }}</span>
                             {% else %}
-                                <span class="rh-badge muted">{{ baja.get_estado_display }}</span>
+                                <span class="ui-badge muted">{{ baja.get_estado_display }}</span>
                             {% endif %}
                         </td>
 
                         <td>
                             {% if baja.documento_baja %}
-                                <span class="rh-badge success">Adjunto</span>
+                                <span class="ui-badge success">Adjunto</span>
                             {% else %}
-                                <span class="rh-badge muted">Sin documento</span>
+                                <span class="ui-badge muted">Sin documento</span>
                             {% endif %}
                         </td>
 
@@ -126,8 +129,8 @@
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:baja_detail' baja.id %}?embed=1"
                                    title="Ver baja">
                                     <i class="bi bi-eye"></i>
@@ -138,7 +141,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="7">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-person-x"></i>
                                 <h4>Sin bajas registradas</h4>
                                 <p>No se encontraron bajas laborales con los filtros seleccionados.</p>

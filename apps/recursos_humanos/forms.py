@@ -1,9 +1,13 @@
 # apps/recursos_humanos/forms.py
 from django import forms
-from django.forms import inlineformset_factory
+from django.forms import inlineformset_factory, formset_factory
+from django.utils import timezone
 from datetime import timedelta
+from pathlib import Path
 
 from apps.direccion.models import Empresa
+
+from .validators import validar_documento_laboral
 
 from .models import (
     Area,
@@ -11,6 +15,7 @@ from .models import (
     ContratoTrabajador,
     DetalleHorarioLaboral,
     DetalleResguardoTrabajador,
+    DetalleCierreResguardoTrabajador,
     DiaNoLaborable,
     DocumentoTrabajador,
     HorarioLaboral,
@@ -26,216 +31,343 @@ from .models import (
     CartaRecomendacion,
     IntencionRenuncia,
     RenunciaVoluntaria,
+    ResguardoColectivo,
+    ParticipanteResguardoColectivo,
+    DetalleResguardoColectivo,
+    AsignacionDetalleResguardoColectivo,
+    MovimientoArticuloResguardoColectivo,
+    MovimientoParticipanteResguardoColectivo,
+    AvisoInfonavit,
+    CreditoInfonavit,
 )
+
+
+class VerificacionCreditoInfonavitForm(forms.Form):
+    numero_credito = forms.CharField(max_length=80, label="Número de crédito")
+    fecha_verificacion = forms.DateField(
+        label="Fecha de verificación en portal",
+        widget=forms.DateInput(attrs={"type": "date"}),
+        initial=timezone.localdate,
+    )
+    observaciones = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs.setdefault("class", "form-control")
+
+    def clean_fecha_verificacion(self):
+        fecha = self.cleaned_data["fecha_verificacion"]
+        if fecha > timezone.localdate():
+            raise forms.ValidationError("La fecha de verificación no puede ser futura.")
+        return fecha
+
+
+class AvisoInfonavitForm(forms.ModelForm):
+    class Meta:
+        model = AvisoInfonavit
+        fields = [
+            "tipo",
+            "fecha_aviso",
+            "fecha_inicio_aplicacion",
+            "archivo",
+            "cuota_aviso",
+            "periodicidad",
+            "numero_descuentos",
+            "descuento_quincenal",
+            "observaciones",
+        ]
+        widgets = {
+            "fecha_aviso": forms.DateInput(attrs={"type": "date"}),
+            "fecha_inicio_aplicacion": forms.DateInput(attrs={"type": "date"}),
+            "archivo": forms.FileInput(attrs={"accept": ".pdf,.jpg,.jpeg,.png"}),
+            "observaciones": forms.Textarea(attrs={"rows": 3}),
+        }
+        labels = {
+            "cuota_aviso": "Cuota indicada en el aviso",
+            "numero_descuentos": "Número de quincenas para distribuirla",
+            "descuento_quincenal": "Descuento informativo por quincena",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs.update(
+                {
+                    "class": (
+                        "form-select"
+                        if isinstance(field.widget, forms.Select)
+                        else "form-control"
+                    )
+                }
+            )
+
+    def clean_archivo(self):
+        return validar_documento_laboral(self.cleaned_data.get("archivo"))
+
+    def clean_fecha_aviso(self):
+        fecha = self.cleaned_data["fecha_aviso"]
+        if fecha > timezone.localdate():
+            raise forms.ValidationError("La fecha del aviso no puede ser futura.")
+        return fecha
+
+
 class TrabajadorForm(forms.ModelForm):
     class Meta:
         model = Trabajador
         fields = [
-            'nombre',
-            'apellido_paterno',
-            'apellido_materno',
-            'fecha_nacimiento',
-            'nacionalidad',
-            'sexo',
-            'estado_civil',
-            'curp',
-            'rfc',
-            'nss',
-            'telefono',
-            'correo',
-            'domicilio',
-            'conyuge_hijos',
-            'beneficiario_nombre',
-            'beneficiario_parentesco',
-            'estado_cartilla_militar',
-            'numero_cartilla_militar',
-            'area',
-            'puesto',      
-            'empresa', 
-            'horario_laboral',
-            'id_biometrico',
-            'fecha_baja',
-            'fecha_ingreso',
-            'jornada_horas',
-            'salario_diario',
-            'estado_laboral',
-            'tiene_credito_infonavit',
-            'numero_credito_infonavit',
-            'descuento_infonavit',
-            'activo',
-            'observaciones',
-            'usuario',
+            "nombre",
+            "apellido_paterno",
+            "apellido_materno",
+            "fecha_nacimiento",
+            "nacionalidad",
+            "sexo",
+            "estado_civil",
+            "curp",
+            "rfc",
+            "nss",
+            "telefono",
+            "correo",
+            "domicilio",
+            "foto",
+            "conyuge_hijos",
+            "beneficiario_nombre",
+            "beneficiario_parentesco",
+            "estado_cartilla_militar",
+            "numero_cartilla_militar",
+            "area",
+            "puesto",
+            "tiene_licencia_conducir",
+            "empresa",
+            "horario_laboral",
+            "id_biometrico",
+            "fecha_baja",
+            "fecha_ingreso",
+            "jornada_horas",
+            "salario_real_diario",
+            "estado_laboral",
+            "tiene_credito_infonavit",
+            "numero_credito_infonavit",
+            "descuento_infonavit",
+            "activo",
+            "observaciones",
         ]
 
         widgets = {
-            'fecha_nacimiento': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "foto": forms.ClearableFileInput(attrs={"accept": ".jpg,.jpeg,.png,.webp"}),
+            "fecha_nacimiento": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
             ),
-            'fecha_ingreso': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
-            ),
-            'domicilio': forms.Textarea(attrs={'rows': 2}),
-            'conyuge_hijos': forms.Textarea(attrs={'rows': 2}),
-            'observaciones': forms.Textarea(attrs={'rows': 2}),
-            'fecha_baja': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
-            ),
+            "fecha_ingreso": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "domicilio": forms.Textarea(attrs={"rows": 2}),
+            "conyuge_hijos": forms.Textarea(attrs={"rows": 2}),
+            "observaciones": forms.Textarea(attrs={"rows": 2}),
+            "fecha_baja": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         }
         labels = {
-            'horario_laboral': 'Horario laboral',
-            'id_biometrico': 'ID biométrico',
-            'empresa': 'Empresa',
+            "horario_laboral": "Horario laboral",
+            "id_biometrico": "ID biométrico",
+            "empresa": "Empresa",
+            "tiene_credito_infonavit": "El trabajador manifiesta contar con crédito Infonavit",
+            "numero_credito_infonavit": "Número de crédito declarado",
+            "descuento_infonavit": "Descuento quincenal declarado",
+            "tiene_licencia_conducir": ("Cuenta con licencia de conducir vigente",),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if not self.instance.pk:
+            self.fields["estado_laboral"].required = False
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.update({
-                    'class': 'form-check-input'
-                })
+                field.widget.attrs.update({"class": "form-check-input"})
             else:
-                field.widget.attrs.update({
-                    'class': 'form-control'
-                })
+                field.widget.attrs.update({"class": "form-control"})
 
         for field_name in [
-            'sexo',
-            'estado_civil',
-            'estado_cartilla_militar',
-            'area',
-            'puesto',
-            'empresa',
-            'horario_laboral',
-            'estado_laboral',
+            "sexo",
+            "estado_civil",
+            "estado_cartilla_militar",
+            "area",
+            "puesto",
+            "empresa",
+            "horario_laboral",
+            "estado_laboral",
         ]:
             if field_name in self.fields:
-                self.fields[field_name].widget.attrs.update({
-                    'class': 'form-select'
-                })
+                self.fields[field_name].widget.attrs.update({"class": "form-select"})
 
-        if 'horario_laboral' in self.fields:
-            self.fields['horario_laboral'].queryset = HorarioLaboral.objects.filter(
+        if "horario_laboral" in self.fields:
+            self.fields["horario_laboral"].queryset = HorarioLaboral.objects.filter(
                 activo=True
-            ).order_by('nombre')
+            ).order_by("nombre")
 
-            self.fields['horario_laboral'].empty_label = 'Selecciona un horario laboral'
+            self.fields["horario_laboral"].empty_label = "Selecciona un horario laboral"
 
-        if 'empresa' in self.fields:
-            self.fields['empresa'].queryset = Empresa.objects.filter(
+        if "empresa" in self.fields:
+            self.fields["empresa"].queryset = Empresa.objects.filter(
                 activa=True
-            ).order_by('nombre_comercial')
+            ).order_by("nombre_comercial")
 
-            self.fields['empresa'].empty_label = 'Selecciona una empresa'
-        
-        if 'puesto' in self.fields:
-            self.fields['puesto'].queryset = self.fields['puesto'].queryset.filter(
-                activo=True
-            ).order_by('nombre')
+            self.fields["empresa"].empty_label = "Selecciona una empresa"
 
-            self.fields['puesto'].empty_label = 'Selecciona un puesto'
-        
+        if "puesto" in self.fields:
+            self.fields["puesto"].queryset = (
+                self.fields["puesto"].queryset.filter(activo=True).order_by("nombre")
+            )
+
+            self.fields["puesto"].empty_label = "Selecciona un puesto"
+
+        if "area" in self.fields:
+            area_choferes = (
+                self.fields["area"].queryset.filter(area_sistema="CHOFERES").first()
+            )
+
+            if area_choferes:
+                self.fields["area"].widget.attrs["data-area-choferes-id"] = str(
+                    area_choferes.pk
+                )
+
+        if "puesto" in self.fields:
+            puesto_operativo = (
+                self.fields["puesto"]
+                .queryset.filter(jerarquia_sistema="OPERATIVO_AREA")
+                .first()
+            )
+
+            if puesto_operativo:
+                self.fields["puesto"].widget.attrs["data-puesto-operativo-id"] = str(
+                    puesto_operativo.pk
+                )
+
         if self.instance and self.instance.pk:
             if self.instance.fecha_nacimiento:
-                self.fields['fecha_nacimiento'].initial = self.instance.fecha_nacimiento.strftime('%Y-%m-%d')
+                self.fields["fecha_nacimiento"].initial = (
+                    self.instance.fecha_nacimiento.strftime("%Y-%m-%d")
+                )
 
             if self.instance.fecha_ingreso:
-                self.fields['fecha_ingreso'].initial = self.instance.fecha_ingreso.strftime('%Y-%m-%d')
+                self.fields["fecha_ingreso"].initial = (
+                    self.instance.fecha_ingreso.strftime("%Y-%m-%d")
+                )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if (
+            self.instance.pk
+            and not cleaned_data.get("tiene_credito_infonavit")
+            and self.instance.creditos_infonavit.filter(
+                estado__in=[
+                    CreditoInfonavit.Estado.DECLARADO,
+                    CreditoInfonavit.Estado.VERIFICADO,
+                    CreditoInfonavit.Estado.ACTIVO,
+                ]
+            ).exists()
+        ):
+            self.add_error(
+                "tiene_credito_infonavit",
+                "El crédito tiene un expediente abierto. Registre su suspensión o "
+                "finalización desde el submódulo Infonavit.",
+            )
+        return cleaned_data
+
+    def clean_foto(self):
+        foto = self.cleaned_data.get("foto")
+        if not foto or not hasattr(foto, "size"):
+            return foto
+        if foto.size <= 0:
+            raise forms.ValidationError("La fotografía está vacía.")
+        if foto.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("La fotografía no puede exceder 5 MB.")
+        if Path(foto.name).suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+            raise forms.ValidationError("Usa una imagen JPG, PNG o WEBP.")
+        return foto
+
+
 class PlantillaDocumentoForm(forms.ModelForm):
     class Meta:
         model = PlantillaDocumento
         fields = [
-            'nombre',
-            'tipo_documento',
-            'archivo',
-            'descripcion',
-            'variables_detectadas',
-            'activa',
-            'es_predeterminada',
+            "empresa",
+            "nombre",
+            "tipo_documento",
+            "archivo",
+            "descripcion",
+            "variables_detectadas",
+            "activa",
+            "es_predeterminada",
         ]
 
         widgets = {
-            'descripcion': forms.Textarea(attrs={'rows': 3}),
-            'variables_detectadas': forms.Textarea(attrs={'rows': 4}),
+            "descripcion": forms.Textarea(attrs={"rows": 3}),
+            "variables_detectadas": forms.Textarea(attrs={"rows": 4}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
+        self.fields["empresa"].queryset = Empresa.objects.filter(activa=True).order_by(
+            "nombre_comercial"
+        )
+        self.fields["empresa"].empty_label = "Selecciona una empresa"
+
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.update({
-                    'class': 'form-check-input'
-                })
+                field.widget.attrs.update({"class": "form-check-input"})
             elif isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({
-                    'class': 'form-select'
-                })
+                field.widget.attrs.update({"class": "form-select"})
             else:
-                field.widget.attrs.update({
-                    'class': 'form-control'
-                })
+                field.widget.attrs.update({"class": "form-control"})
+
 
 class ContratoTrabajadorForm(forms.ModelForm):
     class Meta:
         model = ContratoTrabajador
         fields = [
-            'trabajador',
-            'tipo_contrato',
-            'plantilla',
-            'observaciones',
+            "trabajador",
+            "tipo_contrato",
+            "plantilla",
+            "observaciones",
         ]
 
         widgets = {
-            'observaciones': forms.Textarea(attrs={'rows': 3}),
+            "observaciones": forms.Textarea(attrs={"rows": 3}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.fields['plantilla'].queryset = PlantillaDocumento.objects.filter(
+        self.fields["plantilla"].queryset = PlantillaDocumento.objects.filter(
             activa=True
-        ).order_by('tipo_documento', 'nombre')
+        ).order_by("tipo_documento", "nombre")
 
-        self.fields['trabajador'].queryset = Trabajador.objects.filter(
+        self.fields["trabajador"].queryset = Trabajador.objects.filter(
             activo=True
-        ).order_by(
-            'nombre',
-            'apellido_paterno',
-            'apellido_materno'
-        )
+        ).order_by("nombre", "apellido_paterno", "apellido_materno")
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({
-                    'class': 'form-select'
-                })
+                field.widget.attrs.update({"class": "form-select"})
             elif isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.update({
-                    'class': 'form-check-input'
-                })
+                field.widget.attrs.update({"class": "form-check-input"})
             else:
-                field.widget.attrs.update({
-                    'class': 'form-control'
-                })
+                field.widget.attrs.update({"class": "form-control"})
 
     def clean(self):
         cleaned_data = super().clean()
 
-        trabajador = cleaned_data.get('trabajador')
-        tipo_contrato = cleaned_data.get('tipo_contrato')
-        plantilla = cleaned_data.get('plantilla')
+        trabajador = cleaned_data.get("trabajador")
+        tipo_contrato = cleaned_data.get("tipo_contrato")
+        plantilla = cleaned_data.get("plantilla")
 
         if trabajador and tipo_contrato:
             contratos_validos = ContratoTrabajador.objects.filter(
                 trabajador=trabajador
-            ).exclude(
-                estado=ContratoTrabajador.EstadoContrato.CANCELADO
-            )
+            ).exclude(estado=ContratoTrabajador.EstadoContrato.CANCELADO)
 
             total_pruebas = contratos_validos.filter(
                 tipo_contrato=ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS
@@ -247,183 +379,185 @@ class ContratoTrabajadorForm(forms.ModelForm):
 
             if tiene_anual:
                 raise forms.ValidationError(
-                    'Este trabajador ya tiene contrato anual registrado. No se puede generar otro contrato dentro del flujo inicial.'
+                    "Este trabajador ya tiene contrato anual registrado. No se puede generar otro contrato dentro del flujo inicial."
                 )
 
             if tipo_contrato == ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS:
                 if total_pruebas >= 3:
                     raise forms.ValidationError(
-                        'Este trabajador ya tiene los 3 contratos de prueba de 30 días. El siguiente contrato debe ser anual.'
+                        "Este trabajador ya tiene los 3 contratos de prueba de 30 días. El siguiente contrato debe ser anual."
                     )
 
             if tipo_contrato == ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO:
                 if total_pruebas < 3:
                     raise forms.ValidationError(
-                        f'No se puede generar el contrato anual. Primero deben existir los 3 contratos de prueba de 30 días. Actualmente tiene {total_pruebas}/3.'
+                        f"No se puede generar el contrato anual. Primero deben existir los 3 contratos de prueba de 30 días. Actualmente tiene {total_pruebas}/3."
                     )
 
         if plantilla and tipo_contrato:
             tipo_plantilla = plantilla.tipo_documento
 
             if tipo_contrato == ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS:
-                if tipo_plantilla != PlantillaDocumento.TipoDocumento.CONTRATO_PRUEBA_30_DIAS:
+                if (
+                    tipo_plantilla
+                    != PlantillaDocumento.TipoDocumento.CONTRATO_PRUEBA_30_DIAS
+                ):
                     self.add_error(
-                        'plantilla',
-                        'Para contrato de prueba debes seleccionar una plantilla de contrato prueba 30 días.'
+                        "plantilla",
+                        "Para contrato de prueba debes seleccionar una plantilla de contrato prueba 30 días.",
                     )
 
             if tipo_contrato == ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO:
                 if tipo_plantilla != PlantillaDocumento.TipoDocumento.CONTRATO_1_ANIO:
                     self.add_error(
-                        'plantilla',
-                        'Para contrato de 1 año debes seleccionar una plantilla de contrato 1 año.'
+                        "plantilla",
+                        "Para contrato de 1 año debes seleccionar una plantilla de contrato 1 año.",
                     )
 
+        if trabajador and plantilla and plantilla.empresa_id != trabajador.empresa_id:
+            self.add_error(
+                "plantilla",
+                "La plantilla seleccionada no pertenece a la empresa del trabajador.",
+            )
+
         return cleaned_data
+
 
 class ContratoFirmadoForm(forms.ModelForm):
     class Meta:
         model = ContratoTrabajador
         fields = [
-            'tipo_firma',
-            'archivo_firmado',
-            'fecha_firma',
-            'observaciones_firma',
+            "tipo_firma",
+            "archivo_firmado",
+            "fecha_firma",
+            "observaciones_firma",
         ]
 
         widgets = {
-            'fecha_firma': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
-            ),
-            'observaciones_firma': forms.Textarea(attrs={'rows': 3}),
+            "fecha_firma": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "observaciones_firma": forms.Textarea(attrs={"rows": 3}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
         # Por ahora dejamos aterrizado el flujo físico.
-        self.fields['tipo_firma'].initial = ContratoTrabajador.TipoFirma.AUTOGRAFA_ESCANEADA
+        self.fields["tipo_firma"].initial = (
+            ContratoTrabajador.TipoFirma.AUTOGRAFA_ESCANEADA
+        )
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({'class': 'form-select'})
+                field.widget.attrs.update({"class": "form-select"})
             elif isinstance(field.widget, forms.FileInput):
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
             elif isinstance(field.widget, forms.DateInput):
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
             else:
-                field.widget.attrs.update({'class': 'form-control'})
-                
+                field.widget.attrs.update({"class": "form-control"})
+
 
 class ActaAdministrativaForm(forms.ModelForm):
     testigo_1_trabajador = forms.ModelChoiceField(
         queryset=Trabajador.objects.none(),
         required=False,
-        label='Testigo 1',
-        empty_label='Selecciona un jefe de área'
+        label="Testigo 1",
+        empty_label="Selecciona un jefe de área",
     )
 
     testigo_2_trabajador = forms.ModelChoiceField(
         queryset=Trabajador.objects.none(),
         required=False,
-        label='Testigo 2',
-        empty_label='Selecciona un trabajador'
+        label="Testigo 2",
+        empty_label="Selecciona un trabajador",
     )
 
     class Meta:
         model = ActaAdministrativa
         fields = [
-            'trabajador',
-            'tipo_acta',
-            'fecha_acta',
-            'hora_acta',
-            'fecha_hechos',
-            'descripcion_hechos',
-            'observaciones_internas',
+            "trabajador",
+            "tipo_acta",
+            "fecha_acta",
+            "hora_acta",
+            "fecha_hechos",
+            "descripcion_hechos",
+            "observaciones_internas",
         ]
 
         widgets = {
-            'fecha_acta': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_acta": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "hora_acta": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+            "fecha_hechos": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "descripcion_hechos": forms.Textarea(
+                attrs={
+                    "rows": 4,
+                    "placeholder": "Ejemplo: NO SE PRESENTÓ A LABORAR EL DÍA SÁBADO 2 DE MAYO DEL PRESENTE, SIN CONTAR CON PERMISO...",
+                }
             ),
-            'hora_acta': forms.TimeInput(
-                attrs={'type': 'time'},
-                format='%H:%M'
+            "observaciones_internas": forms.Textarea(
+                attrs={
+                    "rows": 3,
+                    "placeholder": "Observaciones internas de RH, si aplica.",
+                }
             ),
-            'fecha_hechos': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
-            ),
-            'descripcion_hechos': forms.Textarea(attrs={
-                'rows': 4,
-                'placeholder': 'Ejemplo: NO SE PRESENTÓ A LABORAR EL DÍA SÁBADO 2 DE MAYO DEL PRESENTE, SIN CONTAR CON PERMISO...'
-            }),
-            'observaciones_internas': forms.Textarea(attrs={
-                'rows': 3,
-                'placeholder': 'Observaciones internas de RH, si aplica.'
-            }),
         }
 
         labels = {
-            'trabajador': 'Trabajador notificado',
-            'tipo_acta': 'Tipo de acta',
-            'fecha_acta': 'Fecha del acta',
-            'hora_acta': 'Hora del acta',
-            'fecha_hechos': 'Fecha de los hechos',
-            'descripcion_hechos': 'Descripción de los hechos',
-            'observaciones_internas': 'Observaciones internas',
+            "trabajador": "Trabajador notificado",
+            "tipo_acta": "Tipo de acta",
+            "fecha_acta": "Fecha del acta",
+            "hora_acta": "Hora del acta",
+            "fecha_hechos": "Fecha de los hechos",
+            "descripcion_hechos": "Descripción de los hechos",
+            "observaciones_internas": "Observaciones internas",
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        trabajadores_activos = Trabajador.objects.filter(
-            activo=True
-        ).select_related(
-            'empresa',
-            'area',
-            'puesto'
-        ).order_by(
-            'nombre',
-            'apellido_paterno',
-            'apellido_materno'
+        trabajadores_activos = (
+            Trabajador.objects.filter(activo=True)
+            .select_related("empresa", "area", "puesto")
+            .order_by("nombre", "apellido_paterno", "apellido_materno")
         )
 
         trabajadores_jefes = trabajadores_activos.filter(
-            puesto__nombre__icontains='jefe'
+            puesto__nombre__icontains="jefe"
         )
 
-        self.fields['trabajador'].queryset = trabajadores_activos
-        self.fields['trabajador'].empty_label = 'Selecciona el trabajador notificado'
+        self.fields["trabajador"].queryset = trabajadores_activos
+        self.fields["trabajador"].empty_label = "Selecciona el trabajador notificado"
 
-        self.fields['testigo_1_trabajador'].queryset = trabajadores_jefes
-        self.fields['testigo_2_trabajador'].queryset = trabajadores_activos
+        self.fields["testigo_1_trabajador"].queryset = trabajadores_jefes
+        self.fields["testigo_2_trabajador"].queryset = trabajadores_activos
 
-        self.fields['testigo_1_trabajador'].widget.attrs.update({
-            'data-acta-testigo-1': 'true'
-        })
+        self.fields["testigo_1_trabajador"].widget.attrs.update(
+            {"data-acta-testigo-1": "true"}
+        )
 
-        self.fields['testigo_2_trabajador'].widget.attrs.update({
-            'data-acta-testigo-2': 'true'
-        })
+        self.fields["testigo_2_trabajador"].widget.attrs.update(
+            {"data-acta-testigo-2": "true"}
+        )
 
-        self.fields['trabajador'].widget.attrs.update({
-            'data-acta-trabajador': 'true'
-        })
+        self.fields["trabajador"].widget.attrs.update({"data-acta-trabajador": "true"})
 
-        self.fields['observaciones_internas'].required = False
+        self.fields["observaciones_internas"].required = False
 
         if self.instance and self.instance.pk:
             if self.instance.fecha_acta:
-                self.fields['fecha_acta'].initial = self.instance.fecha_acta.strftime('%Y-%m-%d')
+                self.fields["fecha_acta"].initial = self.instance.fecha_acta.strftime(
+                    "%Y-%m-%d"
+                )
 
             if self.instance.fecha_hechos:
-                self.fields['fecha_hechos'].initial = self.instance.fecha_hechos.strftime('%Y-%m-%d')
+                self.fields["fecha_hechos"].initial = (
+                    self.instance.fecha_hechos.strftime("%Y-%m-%d")
+                )
 
             if self.instance.hora_acta:
-                self.fields['hora_acta'].initial = self.instance.hora_acta.strftime('%H:%M')
+                self.fields["hora_acta"].initial = self.instance.hora_acta.strftime(
+                    "%H:%M"
+                )
 
             if self.instance.testigo_1:
                 testigo_1 = trabajadores_jefes.filter(
@@ -431,7 +565,7 @@ class ActaAdministrativaForm(forms.ModelForm):
                 ).first()
 
                 if testigo_1:
-                    self.fields['testigo_1_trabajador'].initial = testigo_1
+                    self.fields["testigo_1_trabajador"].initial = testigo_1
 
             if self.instance.testigo_2:
                 testigo_2 = trabajadores_activos.filter(
@@ -439,47 +573,47 @@ class ActaAdministrativaForm(forms.ModelForm):
                 ).first()
 
                 if testigo_2:
-                    self.fields['testigo_2_trabajador'].initial = testigo_2
+                    self.fields["testigo_2_trabajador"].initial = testigo_2
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({'class': 'form-select'})
+                field.widget.attrs.update({"class": "form-select"})
             elif isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.update({'class': 'form-check-input'})
+                field.widget.attrs.update({"class": "form-check-input"})
             else:
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
 
     def clean(self):
         cleaned_data = super().clean()
 
-        trabajador = cleaned_data.get('trabajador')
-        fecha_acta = cleaned_data.get('fecha_acta')
-        fecha_hechos = cleaned_data.get('fecha_hechos')
-        testigo_1 = cleaned_data.get('testigo_1_trabajador')
-        testigo_2 = cleaned_data.get('testigo_2_trabajador')
+        trabajador = cleaned_data.get("trabajador")
+        fecha_acta = cleaned_data.get("fecha_acta")
+        fecha_hechos = cleaned_data.get("fecha_hechos")
+        testigo_1 = cleaned_data.get("testigo_1_trabajador")
+        testigo_2 = cleaned_data.get("testigo_2_trabajador")
 
         if fecha_acta and fecha_hechos and fecha_hechos > fecha_acta:
             self.add_error(
-                'fecha_hechos',
-                'La fecha de los hechos no puede ser posterior a la fecha del acta.'
+                "fecha_hechos",
+                "La fecha de los hechos no puede ser posterior a la fecha del acta.",
             )
 
         if testigo_1 and testigo_2 and testigo_1.id == testigo_2.id:
             self.add_error(
-                'testigo_2_trabajador',
-                'El testigo 2 no puede ser la misma persona que el testigo 1.'
+                "testigo_2_trabajador",
+                "El testigo 2 no puede ser la misma persona que el testigo 1.",
             )
 
         if trabajador and testigo_1 and trabajador.id == testigo_1.id:
             self.add_error(
-                'testigo_1_trabajador',
-                'El trabajador notificado no puede ser testigo de su propia acta.'
+                "testigo_1_trabajador",
+                "El trabajador notificado no puede ser testigo de su propia acta.",
             )
 
         if trabajador and testigo_2 and trabajador.id == testigo_2.id:
             self.add_error(
-                'testigo_2_trabajador',
-                'El trabajador notificado no puede ser testigo de su propia acta.'
+                "testigo_2_trabajador",
+                "El trabajador notificado no puede ser testigo de su propia acta.",
             )
 
         return cleaned_data
@@ -487,11 +621,11 @@ class ActaAdministrativaForm(forms.ModelForm):
     def save(self, commit=True):
         acta = super().save(commit=False)
 
-        testigo_1 = self.cleaned_data.get('testigo_1_trabajador')
-        testigo_2 = self.cleaned_data.get('testigo_2_trabajador')
+        testigo_1 = self.cleaned_data.get("testigo_1_trabajador")
+        testigo_2 = self.cleaned_data.get("testigo_2_trabajador")
 
-        acta.testigo_1 = testigo_1.nombre_completo if testigo_1 else ''
-        acta.testigo_2 = testigo_2.nombre_completo if testigo_2 else ''
+        acta.testigo_1 = testigo_1.nombre_completo if testigo_1 else ""
+        acta.testigo_2 = testigo_2.nombre_completo if testigo_2 else ""
 
         if commit:
             acta.save()
@@ -499,39 +633,38 @@ class ActaAdministrativaForm(forms.ModelForm):
         return acta
 
 
-
 class ActaAdministrativaFirmadaForm(forms.ModelForm):
     class Meta:
         model = ActaAdministrativa
         fields = [
-            'documento_firmado',
-            'fecha_firma',
+            "documento_firmado",
+            "fecha_firma",
         ]
 
         widgets = {
-            'fecha_firma': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_firma": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "documento_firmado": forms.FileInput(
+                attrs={"accept": ".pdf,.doc,.docx,.jpg,.jpeg,.png"}
             ),
-            'documento_firmado': forms.FileInput(attrs={
-                'accept': '.pdf,.doc,.docx,.jpg,.jpeg,.png'
-            }),
         }
 
         labels = {
-            'documento_firmado': 'Acta firmada',
-            'fecha_firma': 'Fecha de firma',
+            "documento_firmado": "Acta firmada",
+            "fecha_firma": "Fecha de firma",
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
         if self.instance and self.instance.pk and self.instance.fecha_firma:
-            self.fields['fecha_firma'].initial = self.instance.fecha_firma.strftime('%Y-%m-%d')
+            self.fields["fecha_firma"].initial = self.instance.fecha_firma.strftime(
+                "%Y-%m-%d"
+            )
 
         for field_name, field in self.fields.items():
-            field.widget.attrs.update({'class': 'form-control'})
-            
+            field.widget.attrs.update({"class": "form-control"})
+
+
 def calcular_siguiente_dia_habil(fecha_base):
     if not fecha_base:
         return None
@@ -542,344 +675,337 @@ def calcular_siguiente_dia_habil(fecha_base):
         es_domingo = fecha.weekday() == 6
 
         es_dia_no_laborable = DiaNoLaborable.objects.filter(
-            activo=True,
-            fecha_inicio__lte=fecha,
-            fecha_fin__gte=fecha
+            activo=True, fecha_inicio__lte=fecha, fecha_fin__gte=fecha
         ).exists()
 
         if not es_domingo and not es_dia_no_laborable:
             return fecha
 
         fecha += timedelta(days=1)
-            
+
+
 class MemorandumForm(forms.ModelForm):
     class Meta:
         model = Memorandum
         fields = [
-            'empresa',
-            'tipo_destinatario',
-            'area',
-            'trabajador',
-            'fecha_emision',
-            'asunto',
-            'contenido',
-            'fecha_relacionada',
-            'fecha_fin_periodo',
-            'fecha_reincorporacion',
-            'observaciones',
+            "empresa",
+            "tipo_destinatario",
+            "area",
+            "trabajador",
+            "fecha_emision",
+            "asunto",
+            "contenido",
+            "fecha_relacionada",
+            "fecha_fin_periodo",
+            "fecha_reincorporacion",
+            "observaciones",
         ]
 
         widgets = {
-            'fecha_emision': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_emision": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "fecha_relacionada": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
             ),
-            'fecha_relacionada': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_reincorporacion": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
             ),
-            'fecha_reincorporacion': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "contenido": forms.Textarea(
+                attrs={
+                    "rows": 6,
+                    "placeholder": "Escribe el contenido principal del memorándum.",
+                }
             ),
-            'contenido': forms.Textarea(attrs={
-                'rows': 6,
-                'placeholder': 'Escribe el contenido principal del memorándum.'
-            }),
-            'observaciones': forms.Textarea(attrs={
-                'rows': 3,
-                'placeholder': 'Observaciones internas, si aplica.'
-            }),
-            'fecha_fin_periodo': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "observaciones": forms.Textarea(
+                attrs={"rows": 3, "placeholder": "Observaciones internas, si aplica."}
+            ),
+            "fecha_fin_periodo": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
             ),
         }
 
         labels = {
-            'empresa': 'Empresa',
-            'tipo_destinatario': 'Dirigido a',
-            'area': 'Área',
-            'trabajador': 'Trabajador',
-            'fecha_emision': 'Fecha de emisión',
-            'asunto': 'Asunto',
-            'contenido': 'Contenido',
-            'fecha_relacionada': 'Fecha inicio del periodo',
-            'fecha_fin_periodo': 'Fecha fin del periodo',
-            'fecha_reincorporacion': 'Fecha de reincorporación',
-            'observaciones': 'Observaciones internas',
+            "empresa": "Empresa",
+            "tipo_destinatario": "Dirigido a",
+            "area": "Área",
+            "trabajador": "Trabajador",
+            "fecha_emision": "Fecha de emisión",
+            "asunto": "Título o motivo del memorándum",
+            "contenido": "Contenido",
+            "fecha_relacionada": "Fecha inicio del periodo",
+            "fecha_fin_periodo": "Fecha fin del periodo",
+            "fecha_reincorporacion": "Fecha de reincorporación",
+            "observaciones": "Observaciones internas",
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.fields['empresa'].queryset = Empresa.objects.filter(
-            activa=True
-        ).order_by('nombre_comercial')
-
-        self.fields['empresa'].empty_label = 'Selecciona una empresa'
-
-        self.fields['area'].queryset = Area.objects.filter(
-            activa=True
-        ).order_by('nombre')
-
-        self.fields['area'].empty_label = 'Selecciona un área'
-
-        self.fields['trabajador'].queryset = Trabajador.objects.filter(
-            activo=True
-        ).select_related(
-            'empresa',
-            'area',
-            'puesto'
-        ).order_by(
-            'nombre',
-            'apellido_paterno',
-            'apellido_materno'
+        self.fields["empresa"].queryset = Empresa.objects.filter(activa=True).order_by(
+            "nombre_comercial"
         )
 
-        self.fields['trabajador'].empty_label = 'Selecciona un trabajador'
+        self.fields["empresa"].empty_label = "Selecciona una empresa"
 
-        self.fields['area'].required = False
-        self.fields['trabajador'].required = False
-        self.fields['fecha_relacionada'].required = False
-        self.fields['fecha_reincorporacion'].required = False
-        self.fields['observaciones'].required = False
-        self.fields['fecha_fin_periodo'].required = False
-        self.fields['fecha_reincorporacion'].required = False
+        self.fields["area"].queryset = Area.objects.filter(activa=True).order_by(
+            "nombre"
+        )
+
+        self.fields["area"].empty_label = "Selecciona un área"
+
+        self.fields["trabajador"].queryset = (
+            Trabajador.objects.filter(activo=True)
+            .select_related("empresa", "area", "puesto")
+            .order_by("nombre", "apellido_paterno", "apellido_materno")
+        )
+
+        self.fields["trabajador"].empty_label = "Selecciona un trabajador"
+        self.fields["area"].required = False
+        self.fields["trabajador"].required = False
+        self.fields["fecha_relacionada"].required = False
+        self.fields["fecha_reincorporacion"].required = False
+        self.fields["fecha_reincorporacion"].widget.attrs["readonly"] = True
+        self.fields["asunto"].widget.attrs[
+            "placeholder"
+        ] = "Ejemplo: Suspensión de actividades por día no laborable"
+        self.fields["observaciones"].required = False
+        self.fields["fecha_fin_periodo"].required = False
+        self.fields["fecha_reincorporacion"].required = False
 
         if self.instance and self.instance.pk:
             if self.instance.fecha_emision:
-                self.fields['fecha_emision'].initial = self.instance.fecha_emision.strftime('%Y-%m-%d')
+                self.fields["fecha_emision"].initial = (
+                    self.instance.fecha_emision.strftime("%Y-%m-%d")
+                )
 
             if self.instance.fecha_relacionada:
-                self.fields['fecha_relacionada'].initial = self.instance.fecha_relacionada.strftime('%Y-%m-%d')
+                self.fields["fecha_relacionada"].initial = (
+                    self.instance.fecha_relacionada.strftime("%Y-%m-%d")
+                )
 
             if self.instance.fecha_reincorporacion:
-                self.fields['fecha_reincorporacion'].initial = self.instance.fecha_reincorporacion.strftime('%Y-%m-%d')
+                self.fields["fecha_reincorporacion"].initial = (
+                    self.instance.fecha_reincorporacion.strftime("%Y-%m-%d")
+                )
             if self.instance.fecha_fin_periodo:
-                self.fields['fecha_fin_periodo'].initial = self.instance.fecha_fin_periodo.strftime('%Y-%m-%d')
+                self.fields["fecha_fin_periodo"].initial = (
+                    self.instance.fecha_fin_periodo.strftime("%Y-%m-%d")
+                )
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({'class': 'form-select'})
+                field.widget.attrs.update({"class": "form-select"})
             elif isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.update({'class': 'form-check-input'})
+                field.widget.attrs.update({"class": "form-check-input"})
             else:
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
 
     def clean(self):
         cleaned_data = super().clean()
 
-        tipo_destinatario = cleaned_data.get('tipo_destinatario')
-        empresa = cleaned_data.get('empresa')
-        area = cleaned_data.get('area')
-        trabajador = cleaned_data.get('trabajador')
-        fecha_relacionada = cleaned_data.get('fecha_relacionada')
-        fecha_fin_periodo = cleaned_data.get('fecha_fin_periodo')
-        fecha_reincorporacion = cleaned_data.get('fecha_reincorporacion')
+        tipo_destinatario = cleaned_data.get("tipo_destinatario")
+        empresa = cleaned_data.get("empresa")
+        area = cleaned_data.get("area")
+        trabajador = cleaned_data.get("trabajador")
+        fecha_relacionada = cleaned_data.get("fecha_relacionada")
+        fecha_fin_periodo = cleaned_data.get("fecha_fin_periodo")
+        fecha_reincorporacion = cleaned_data.get("fecha_reincorporacion")
+
+        if tipo_destinatario == Memorandum.DestinatarioTipo.TRABAJADOR and trabajador:
+            empresa = trabajador.empresa
+            cleaned_data["empresa"] = empresa
+            cleaned_data["area"] = None
+        elif tipo_destinatario == Memorandum.DestinatarioTipo.AREA:
+            cleaned_data["trabajador"] = None
+        else:
+            cleaned_data["area"] = None
+            cleaned_data["trabajador"] = None
 
         if tipo_destinatario == Memorandum.DestinatarioTipo.TODO_PERSONAL:
             if not empresa:
                 self.add_error(
-                    'empresa',
-                    'Debes seleccionar la empresa para el memorándum.'
+                    "empresa", "Debes seleccionar la empresa para el memorándum."
                 )
 
         if tipo_destinatario == Memorandum.DestinatarioTipo.EMPRESA:
             if not empresa:
-                self.add_error(
-                    'empresa',
-                    'Debes seleccionar una empresa.'
-                )
+                self.add_error("empresa", "Debes seleccionar una empresa.")
 
         if tipo_destinatario == Memorandum.DestinatarioTipo.AREA:
             if not area:
-                self.add_error(
-                    'area',
-                    'Debes seleccionar el área destinataria.'
-                )
+                self.add_error("area", "Debes seleccionar el área destinataria.")
 
             if not empresa:
-                self.add_error(
-                    'empresa',
-                    'Debes seleccionar la empresa.'
-                )
+                self.add_error("empresa", "Debes seleccionar la empresa.")
 
         if tipo_destinatario == Memorandum.DestinatarioTipo.TRABAJADOR:
             if not trabajador:
                 self.add_error(
-                    'trabajador',
-                    'Debes seleccionar el trabajador destinatario.'
+                    "trabajador", "Debes seleccionar el trabajador destinatario."
                 )
 
         if fecha_relacionada and fecha_fin_periodo:
             if fecha_fin_periodo < fecha_relacionada:
                 self.add_error(
-                    'fecha_fin_periodo',
-                    'La fecha fin del periodo no puede ser menor que la fecha inicio.'
+                    "fecha_fin_periodo",
+                    "La fecha fin del periodo no puede ser menor que la fecha inicio.",
                 )
 
         if fecha_fin_periodo:
-            cleaned_data['fecha_reincorporacion'] = calcular_siguiente_dia_habil(fecha_fin_periodo)
+            cleaned_data["fecha_reincorporacion"] = calcular_siguiente_dia_habil(
+                fecha_fin_periodo
+            )
 
         elif fecha_relacionada:
-            cleaned_data['fecha_reincorporacion'] = calcular_siguiente_dia_habil(fecha_relacionada)
+            cleaned_data["fecha_reincorporacion"] = calcular_siguiente_dia_habil(
+                fecha_relacionada
+            )
 
         return cleaned_data
+
 
 class MemorandumFirmadoForm(forms.ModelForm):
     class Meta:
         model = Memorandum
         fields = [
-            'documento_firmado',
-            'fecha_firma',
+            "documento_firmado",
+            "fecha_firma",
         ]
 
         widgets = {
-            'fecha_firma': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_firma": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "documento_firmado": forms.FileInput(
+                attrs={"accept": ".pdf,.doc,.docx,.jpg,.jpeg,.png"}
             ),
-            'documento_firmado': forms.FileInput(attrs={
-                'accept': '.pdf,.doc,.docx,.jpg,.jpeg,.png'
-            }),
         }
 
         labels = {
-            'documento_firmado': 'Memorándum firmado',
-            'fecha_firma': 'Fecha de firma',
+            "documento_firmado": "Memorándum firmado",
+            "fecha_firma": "Fecha de firma",
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
         if self.instance and self.instance.pk and self.instance.fecha_firma:
-            self.fields['fecha_firma'].initial = self.instance.fecha_firma.strftime('%Y-%m-%d')
+            self.fields["fecha_firma"].initial = self.instance.fecha_firma.strftime(
+                "%Y-%m-%d"
+            )
 
         for field in self.fields.values():
-            field.widget.attrs.update({'class': 'form-control'})
-            
+            field.widget.attrs.update({"class": "form-control"})
+
+
 class CartaRecomendacionForm(forms.ModelForm):
     class Meta:
         model = CartaRecomendacion
         fields = [
-            'empresa',
-            'tipo_persona',
-            'trabajador',
-            'persona_recomendada',
-            'fecha_emision',
-            'destinatario',
-            'asunto',
-            'anios_conocer',
-            'descripcion_recomendacion',
-            'observaciones',
+            "empresa",
+            "tipo_persona",
+            "trabajador",
+            "persona_recomendada",
+            "fecha_emision",
+            "destinatario",
+            "asunto",
+            "anios_conocer",
+            "descripcion_recomendacion",
+            "observaciones",
         ]
 
         widgets = {
-            'fecha_emision': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_emision": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "descripcion_recomendacion": forms.Textarea(
+                attrs={
+                    "rows": 5,
+                    "placeholder": "Ejemplo: Demostró ser una persona responsable, respetuosa, servicial y colaboradora.",
+                }
             ),
-            'descripcion_recomendacion': forms.Textarea(attrs={
-                'rows': 5,
-                'placeholder': 'Ejemplo: Demostró ser una persona responsable, respetuosa, servicial y colaboradora.'
-            }),
-            'observaciones': forms.Textarea(attrs={
-                'rows': 3,
-                'placeholder': 'Observaciones internas, si aplica.'
-            }),
+            "observaciones": forms.Textarea(
+                attrs={"rows": 3, "placeholder": "Observaciones internas, si aplica."}
+            ),
         }
 
         labels = {
-            'empresa': 'Empresa',
-            'tipo_persona': 'Tipo de persona',
-            'trabajador': 'Trabajador',
-            'persona_recomendada': 'Persona recomendada',
-            'fecha_emision': 'Fecha de emisión',
-            'destinatario': 'Destinatario',
-            'asunto': 'Asunto',
-            'anios_conocer': 'Años de conocerlo',
-            'descripcion_recomendacion': 'Descripción de la recomendación',
-            'observaciones': 'Observaciones internas',
+            "empresa": "Empresa",
+            "tipo_persona": "Tipo de persona",
+            "trabajador": "Trabajador",
+            "persona_recomendada": "Persona recomendada",
+            "fecha_emision": "Fecha de emisión",
+            "destinatario": "Destinatario",
+            "asunto": "Asunto",
+            "anios_conocer": "Años de conocerlo",
+            "descripcion_recomendacion": "Descripción de la recomendación",
+            "observaciones": "Observaciones internas",
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.fields['empresa'].queryset = Empresa.objects.filter(
-            activa=True
-        ).order_by('nombre_comercial')
-
-        self.fields['empresa'].empty_label = 'Selecciona una empresa'
-
-        self.fields['trabajador'].queryset = Trabajador.objects.filter(
-            activo=True
-        ).select_related(
-            'empresa',
-            'area',
-            'puesto'
-        ).order_by(
-            'nombre',
-            'apellido_paterno',
-            'apellido_materno'
+        self.fields["empresa"].queryset = Empresa.objects.filter(activa=True).order_by(
+            "nombre_comercial"
         )
 
-        self.fields['trabajador'].empty_label = 'Selecciona un trabajador'
+        self.fields["empresa"].empty_label = "Selecciona una empresa"
 
-        self.fields['trabajador'].required = False
-        self.fields['persona_recomendada'].required = False
-        self.fields['observaciones'].required = False
+        self.fields["trabajador"].queryset = (
+            Trabajador.objects.filter(activo=True)
+            .select_related("empresa", "area", "puesto")
+            .order_by("nombre", "apellido_paterno", "apellido_materno")
+        )
+
+        self.fields["trabajador"].empty_label = "Selecciona un trabajador"
+
+        self.fields["trabajador"].required = False
+        self.fields["persona_recomendada"].required = False
+        self.fields["observaciones"].required = False
 
         if self.instance and self.instance.pk:
             if self.instance.fecha_emision:
-                self.fields['fecha_emision'].initial = self.instance.fecha_emision.strftime('%Y-%m-%d')
+                self.fields["fecha_emision"].initial = (
+                    self.instance.fecha_emision.strftime("%Y-%m-%d")
+                )
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({'class': 'form-select'})
+                field.widget.attrs.update({"class": "form-select"})
             elif isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.update({'class': 'form-check-input'})
+                field.widget.attrs.update({"class": "form-check-input"})
             else:
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
 
-        self.fields['tipo_persona'].widget.attrs.update({
-            'data-carta-tipo-persona': 'true'
-        })
+        self.fields["tipo_persona"].widget.attrs.update(
+            {"data-carta-tipo-persona": "true"}
+        )
 
-        self.fields['trabajador'].widget.attrs.update({
-            'data-carta-trabajador': 'true'
-        })
+        self.fields["trabajador"].widget.attrs.update({"data-carta-trabajador": "true"})
 
-        self.fields['persona_recomendada'].widget.attrs.update({
-            'data-carta-persona-recomendada': 'true'
-        })
+        self.fields["persona_recomendada"].widget.attrs.update(
+            {"data-carta-persona-recomendada": "true"}
+        )
 
     def clean(self):
         cleaned_data = super().clean()
 
-        tipo_persona = cleaned_data.get('tipo_persona')
-        trabajador = cleaned_data.get('trabajador')
-        persona_recomendada = cleaned_data.get('persona_recomendada')
-        empresa = cleaned_data.get('empresa')
+        tipo_persona = cleaned_data.get("tipo_persona")
+        trabajador = cleaned_data.get("trabajador")
+        persona_recomendada = cleaned_data.get("persona_recomendada")
+        empresa = cleaned_data.get("empresa")
 
         if tipo_persona == CartaRecomendacion.TipoPersona.TRABAJADOR:
             if not trabajador:
                 self.add_error(
-                    'trabajador',
-                    'Debes seleccionar el trabajador recomendado.'
+                    "trabajador", "Debes seleccionar el trabajador recomendado."
                 )
 
         if tipo_persona == CartaRecomendacion.TipoPersona.EXTERNO:
             if not persona_recomendada:
                 self.add_error(
-                    'persona_recomendada',
-                    'Debes escribir el nombre de la persona recomendada.'
+                    "persona_recomendada",
+                    "Debes escribir el nombre de la persona recomendada.",
                 )
 
             if not empresa:
                 self.add_error(
-                    'empresa',
-                    'Debes seleccionar la empresa que emite la carta.'
+                    "empresa", "Debes seleccionar la empresa que emite la carta."
                 )
 
         return cleaned_data
@@ -899,61 +1025,63 @@ class CartaRecomendacionForm(forms.ModelForm):
 
         return carta
 
+
 class CartaRecomendacionFirmadaForm(forms.ModelForm):
     class Meta:
         model = CartaRecomendacion
         fields = [
-            'documento_firmado',
-            'fecha_firma',
+            "documento_firmado",
+            "fecha_firma",
         ]
 
         widgets = {
-            'fecha_firma': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_firma": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "documento_firmado": forms.FileInput(
+                attrs={"accept": ".pdf,.doc,.docx,.jpg,.jpeg,.png"}
             ),
-            'documento_firmado': forms.FileInput(attrs={
-                'accept': '.pdf,.doc,.docx,.jpg,.jpeg,.png'
-            }),
         }
 
         labels = {
-            'documento_firmado': 'Carta firmada',
-            'fecha_firma': 'Fecha de firma',
+            "documento_firmado": "Carta firmada",
+            "fecha_firma": "Fecha de firma",
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
         if self.instance and self.instance.pk and self.instance.fecha_firma:
-            self.fields['fecha_firma'].initial = self.instance.fecha_firma.strftime('%Y-%m-%d')
+            self.fields["fecha_firma"].initial = self.instance.fecha_firma.strftime(
+                "%Y-%m-%d"
+            )
 
         for field in self.fields.values():
-            field.widget.attrs.update({'class': 'form-control'})
+            field.widget.attrs.update({"class": "form-control"})
+
 
 class DocumentoTrabajadorForm(forms.ModelForm):
     class Meta:
         model = DocumentoTrabajador
         fields = [
-            'tipo_documento',
-            'nombre',
-            'archivo',
-            'fecha_documento',
-            'fecha_vencimiento',
-            'observaciones',
-            'activo',
+            "tipo_documento",
+            "nombre",
+            "archivo",
+            "fecha_documento",
+            "fecha_vencimiento",
+            "observaciones",
+            "activo",
         ]
 
         widgets = {
-            'fecha_documento': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "archivo": forms.FileInput(
+                attrs={"accept": ".pdf,.doc,.docx,.jpg,.jpeg,.png"}
             ),
-            'fecha_vencimiento': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_documento": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
             ),
-            'observaciones': forms.Textarea(attrs={'rows': 3}),
+            "fecha_vencimiento": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
+            ),
+            "observaciones": forms.Textarea(attrs={"rows": 3}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -961,84 +1089,96 @@ class DocumentoTrabajadorForm(forms.ModelForm):
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({'class': 'form-select'})
+                field.widget.attrs.update({"class": "form-select"})
             elif isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.update({'class': 'form-check-input'})
+                field.widget.attrs.update({"class": "form-check-input"})
             else:
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
+
+    def clean_archivo(self):
+        return validar_archivo_expediente(self.cleaned_data.get("archivo"))
+
+
+def validar_archivo_expediente(archivo):
+    return validar_documento_laboral(archivo)
 
 
 class ResguardoTrabajadorForm(forms.ModelForm):
     class Meta:
         model = ResguardoTrabajador
         fields = [
-            'trabajador',
-            'responsable_entrega',
-            'fecha_entrega',
-            'estado',
-            'evidencia_fotografica_1',
-            'evidencia_fotografica_2',
-            'evidencia_fotografica_3',
-            'observaciones',
-            'activo',
+            "trabajador",
+            "responsable_entrega",
+            "fecha_entrega",
+            "evidencia_fotografica_1",
+            "evidencia_fotografica_2",
+            "evidencia_fotografica_3",
+            "observaciones",
         ]
 
         widgets = {
-            'fecha_entrega': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_entrega": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "evidencia_fotografica_1": forms.FileInput(
+                attrs={
+                    "accept": "image/*",
+                    "capture": "environment",
+                }
             ),
-            'evidencia_fotografica_1': forms.FileInput(attrs={
-                'accept': 'image/*',
-                'capture': 'environment',
-            }),
-            'evidencia_fotografica_2': forms.FileInput(attrs={
-                'accept': 'image/*',
-                'capture': 'environment',
-            }),
-            'evidencia_fotografica_3': forms.FileInput(attrs={
-                'accept': 'image/*',
-                'capture': 'environment',
-            }),
-            'observaciones': forms.Textarea(attrs={'rows': 3}),
+            "evidencia_fotografica_2": forms.FileInput(
+                attrs={
+                    "accept": "image/*",
+                    "capture": "environment",
+                }
+            ),
+            "evidencia_fotografica_3": forms.FileInput(
+                attrs={
+                    "accept": "image/*",
+                    "capture": "environment",
+                }
+            ),
+            "observaciones": forms.Textarea(attrs={"rows": 3}),
         }
+
     def __init__(self, *args, **kwargs):
-        trabajador = kwargs.pop('trabajador', None)
+        trabajador = kwargs.pop("trabajador", None)
         super().__init__(*args, **kwargs)
 
         if trabajador:
-            self.fields['trabajador'].initial = trabajador
-            self.fields['trabajador'].disabled = True
+            self.fields["trabajador"].initial = trabajador
+            self.fields["trabajador"].disabled = True
 
         if self.instance and self.instance.pk and self.instance.fecha_entrega:
-            self.fields['fecha_entrega'].initial = self.instance.fecha_entrega.strftime('%Y-%m-%d')
+            self.fields["fecha_entrega"].initial = self.instance.fecha_entrega.strftime(
+                "%Y-%m-%d"
+            )
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({'class': 'form-select'})
+                field.widget.attrs.update({"class": "form-select"})
             elif isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.update({'class': 'form-check-input'})
+                field.widget.attrs.update({"class": "form-check-input"})
             else:
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
 
 
 class DetalleResguardoTrabajadorForm(forms.ModelForm):
     class Meta:
         model = DetalleResguardoTrabajador
         fields = [
-            'tipo_articulo',
-            'nombre_articulo',
-            'cantidad',
-            'talla',
-            'color',
-            'marca',
-            'modelo',
-            'numero_serie',
-            'descripcion',
+            "tipo_articulo",
+            "tipo_control",
+            "nombre_articulo",
+            "cantidad",
+            "talla",
+            "color",
+            "marca",
+            "modelo",
+            "numero_serie",
+            "descripcion",
         ]
 
         widgets = {
-            'descripcion': forms.Textarea(attrs={'rows': 2}),
+            "descripcion": forms.Textarea(attrs={"rows": 2}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -1046,9 +1186,9 @@ class DetalleResguardoTrabajadorForm(forms.ModelForm):
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({'class': 'form-select'})
+                field.widget.attrs.update({"class": "form-select"})
             else:
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
 
 
 DetalleResguardoFormSet = inlineformset_factory(
@@ -1058,141 +1198,858 @@ DetalleResguardoFormSet = inlineformset_factory(
     extra=1,
     can_delete=True,
     min_num=1,
-    validate_min=True
+    validate_min=True,
 )
+
+
+class ResguardoColectivoForm(forms.ModelForm):
+    class Meta:
+        model = ResguardoColectivo
+        fields = [
+            "empresa",
+            "tipo_grupo",
+            "area",
+            "nombre_grupo",
+            "modalidad_uso",
+            "responsable_entrega",
+            "fecha_entrega",
+            "observaciones",
+        ]
+        widgets = {
+            "fecha_entrega": forms.DateInput(
+                attrs={"type": "date"},
+                format="%Y-%m-%d",
+            ),
+            "observaciones": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk and self.instance.fecha_entrega:
+            self.fields["fecha_entrega"].initial = self.instance.fecha_entrega.strftime(
+                "%Y-%m-%d"
+            )
+
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.Select):
+                field.widget.attrs.update({"class": "form-select"})
+            else:
+                field.widget.attrs.update({"class": "form-control"})
+
+    def clean(self):
+        cleaned_data = super().clean()
+        return cleaned_data
+
+
+class ParticipanteResguardoColectivoForm(forms.ModelForm):
+    articulo_identificador = forms.CharField(
+        required=False, label="Etiqueta / identificador"
+    )
+    articulo_cantidad = forms.DecimalField(
+        required=False, min_value=0.01, initial=1, label="Cantidad asignada"
+    )
+    articulo_talla = forms.CharField(required=False, label="Talla")
+    articulo_color = forms.CharField(required=False, label="Color")
+    articulo_marca = forms.CharField(required=False, label="Marca")
+    articulo_modelo = forms.CharField(required=False, label="Modelo")
+    articulo_numero_serie = forms.CharField(required=False, label="Número de serie")
+    articulo_descripcion = forms.CharField(
+        required=False,
+        label="Descripción / características",
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
+    articulo_evidencia = forms.ImageField(
+        required=False,
+        label="Fotografía de lo asignado",
+        widget=forms.FileInput(attrs={"accept": "image/*", "capture": "environment"}),
+    )
+
+    class Meta:
+        model = ParticipanteResguardoColectivo
+        fields = [
+            "trabajador",
+            "nombre_externo",
+            "empresa_externa",
+            "observaciones",
+        ]
+        widgets = {
+            "observaciones": forms.Textarea(attrs={"rows": 2}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["trabajador"].queryset = Trabajador.objects.filter(
+            activo=True,
+        ).select_related("empresa", "area", "puesto")
+        self.fields["trabajador"].required = False
+        if self.instance and self.instance.pk:
+            asignacion = (
+                self.instance.asignaciones.filter(asignacion_origen__isnull=True)
+                .order_by("pk")
+                .first()
+            )
+            if asignacion:
+                self.fields["articulo_identificador"].initial = asignacion.identificador
+                self.fields["articulo_cantidad"].initial = asignacion.cantidad
+                self.fields["articulo_talla"].initial = asignacion.talla
+                self.fields["articulo_color"].initial = asignacion.color
+                self.fields["articulo_marca"].initial = asignacion.marca
+                self.fields["articulo_modelo"].initial = asignacion.modelo
+                self.fields["articulo_numero_serie"].initial = asignacion.numero_serie
+                self.fields["articulo_descripcion"].initial = asignacion.descripcion
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.Select):
+                field.widget.attrs.update({"class": "form-select"})
+            else:
+                field.widget.attrs.update({"class": "form-control"})
+
+
+class BaseParticipanteResguardoColectivoFormSet(forms.BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+
+        vistos = set()
+        for form in self.forms:
+            if not form.cleaned_data or form.cleaned_data.get("DELETE"):
+                continue
+
+            trabajador = form.cleaned_data.get("trabajador")
+            nombre_externo = (form.cleaned_data.get("nombre_externo") or "").strip()
+
+            if bool(trabajador) == bool(nombre_externo):
+                raise forms.ValidationError(
+                    "Cada participante debe ser un trabajador o una persona externa, no ambos."
+                )
+
+            clave = (
+                ("trabajador", trabajador.pk)
+                if trabajador
+                else ("externo", nombre_externo.casefold())
+            )
+            if clave in vistos:
+                raise forms.ValidationError("No puedes repetir un participante.")
+            vistos.add(clave)
+
+            if self.instance.tipo_grupo == ResguardoColectivo.TipoGrupo.AREA:
+                if not trabajador or trabajador.area_id != self.instance.area_id:
+                    raise forms.ValidationError(
+                        "En un resguardo por área, todos deben ser trabajadores de esa área."
+                    )
+            elif (
+                self.instance.tipo_grupo
+                == ResguardoColectivo.TipoGrupo.PERSONAL_EXTERNO
+            ):
+                if trabajador or not nombre_externo:
+                    raise forms.ValidationError(
+                        "En personal externo captura el nombre; no selecciones un trabajador interno."
+                    )
+            elif not trabajador:
+                raise forms.ValidationError(
+                    "En un grupo personalizado selecciona trabajadores registrados."
+                )
+
+
+class DetalleResguardoColectivoForm(forms.ModelForm):
+    class Meta:
+        model = DetalleResguardoColectivo
+        fields = [
+            "tipo_articulo",
+            "tipo_control",
+            "nombre_articulo",
+            "cantidad",
+            "talla",
+            "color",
+            "marca",
+            "modelo",
+            "numero_serie",
+            "descripcion",
+            "evidencia_entrega",
+        ]
+        widgets = {
+            "descripcion": forms.Textarea(attrs={"rows": 2}),
+            "evidencia_entrega": forms.FileInput(
+                attrs={"accept": "image/*", "capture": "environment"}
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.Select):
+                field.widget.attrs.update({"class": "form-select"})
+            else:
+                field.widget.attrs.update({"class": "form-control"})
+
+
+ParticipanteResguardoColectivoFormSet = inlineformset_factory(
+    ResguardoColectivo,
+    ParticipanteResguardoColectivo,
+    form=ParticipanteResguardoColectivoForm,
+    formset=BaseParticipanteResguardoColectivoFormSet,
+    extra=1,
+    can_delete=True,
+    min_num=1,
+    validate_min=True,
+)
+
+DetalleResguardoColectivoFormSet = inlineformset_factory(
+    ResguardoColectivo,
+    DetalleResguardoColectivo,
+    form=DetalleResguardoColectivoForm,
+    extra=1,
+    can_delete=True,
+    min_num=1,
+    validate_min=True,
+    max_num=1,
+    validate_max=True,
+)
+
+
+class AsignacionDetalleResguardoColectivoForm(forms.ModelForm):
+    class Meta:
+        model = AsignacionDetalleResguardoColectivo
+        fields = [
+            "participante",
+            "identificador",
+            "cantidad",
+            "talla",
+            "color",
+            "marca",
+            "modelo",
+            "numero_serie",
+            "descripcion",
+            "evidencia_entrega",
+            "observaciones",
+        ]
+        widgets = {
+            "descripcion": forms.Textarea(attrs={"rows": 2}),
+            "observaciones": forms.Textarea(attrs={"rows": 2}),
+            "evidencia_entrega": forms.FileInput(
+                attrs={"accept": "image/*", "capture": "environment"}
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        resguardo = kwargs.pop("resguardo", None)
+        super().__init__(*args, **kwargs)
+        if resguardo is not None:
+            self.fields["participante"].queryset = (
+                ParticipanteResguardoColectivo.objects.filter(resguardo=resguardo)
+                .exclude(
+                    estado=ParticipanteResguardoColectivo.EstadoParticipante.CANCELADO
+                )
+                .order_by("orden", "pk")
+            )
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.Select):
+                field.widget.attrs.update({"class": "form-select"})
+            else:
+                field.widget.attrs.update({"class": "form-control"})
+
+
+class BaseAsignacionDetalleResguardoColectivoFormSet(forms.BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+
+        cantidad_total = 0
+        claves = set()
+        for form in self.forms:
+            if not form.cleaned_data or form.cleaned_data.get("DELETE"):
+                continue
+            cantidad_total += form.cleaned_data.get("cantidad") or 0
+            participante = form.cleaned_data.get("participante")
+            if not participante:
+                raise forms.ValidationError(
+                    "Cada partida debe corresponder a un participante."
+                )
+            identificador = (form.cleaned_data.get("identificador") or "").strip()
+            clave = (
+                participante.pk if participante else None,
+                identificador.casefold(),
+            )
+            if clave in claves:
+                raise forms.ValidationError(
+                    "No puedes repetir la misma etiqueta para un participante."
+                )
+            claves.add(clave)
+
+        if cantidad_total > (self.instance.cantidad or 0):
+            raise forms.ValidationError(
+                "La suma de asignaciones supera la cantidad disponible del artículo."
+            )
+
+
+def crear_asignacion_detalle_resguardo_colectivo_formset(extra=1):
+    return inlineformset_factory(
+        DetalleResguardoColectivo,
+        AsignacionDetalleResguardoColectivo,
+        form=AsignacionDetalleResguardoColectivoForm,
+        formset=BaseAsignacionDetalleResguardoColectivoFormSet,
+        extra=extra,
+        can_delete=True,
+    )
+
+
+AsignacionDetalleResguardoColectivoFormSet = (
+    crear_asignacion_detalle_resguardo_colectivo_formset()
+)
+
+
+class ResguardoColectivoFirmadoForm(forms.ModelForm):
+    class Meta:
+        model = ResguardoColectivo
+        fields = ["documento_firmado", "fecha_firma"]
+        widgets = {
+            "documento_firmado": forms.FileInput(
+                attrs={"class": "form-control", "accept": ".pdf,.doc,.docx"}
+            ),
+            "fecha_firma": forms.DateInput(
+                attrs={"class": "form-control", "type": "date"},
+                format="%Y-%m-%d",
+            ),
+        }
+
+
+class MovimientoArticuloColectivoForm(forms.Form):
+    detalle = forms.ModelChoiceField(queryset=DetalleResguardoColectivo.objects.none())
+    asignacion = forms.ModelChoiceField(
+        queryset=AsignacionDetalleResguardoColectivo.objects.none(),
+        required=False,
+        help_text="Déjalo vacío para artículos de uso compartido.",
+    )
+    tipo_movimiento = forms.ChoiceField(
+        choices=[
+            choice
+            for choice in MovimientoArticuloResguardoColectivo.TipoMovimiento.choices
+            if choice[0] in {"DEVOLUCION", "FIN_VIDA_USO", "DANADO", "EXTRAVIADO"}
+        ]
+    )
+    cantidad = forms.DecimalField(min_value=0.01, decimal_places=2)
+    fecha_movimiento = forms.DateField(
+        initial=timezone.localdate,
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
+    causa = forms.ChoiceField(
+        choices=DetalleCierreResguardoTrabajador.Causa.choices,
+        required=False,
+    )
+    responsabilidad = forms.ChoiceField(
+        choices=DetalleCierreResguardoTrabajador.Responsabilidad.choices,
+        required=False,
+    )
+    observaciones = forms.CharField(
+        required=False, widget=forms.Textarea(attrs={"rows": 3})
+    )
+    evidencia = forms.FileField(
+        required=False,
+        widget=forms.FileInput(attrs={"accept": ".jpg,.jpeg,.png,.webp,.pdf"}),
+    )
+
+    def __init__(self, *args, resguardo, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["detalle"].queryset = resguardo.detalles.all()
+        self.fields["asignacion"].queryset = (
+            AsignacionDetalleResguardoColectivo.objects.filter(
+                detalle__resguardo=resguardo,
+                estado__in=[
+                    AsignacionDetalleResguardoColectivo.EstadoAsignacion.ACTIVA,
+                    AsignacionDetalleResguardoColectivo.EstadoAsignacion.PARCIAL,
+                ],
+            ).select_related("detalle", "participante")
+        )
+        for field in self.fields.values():
+            field.widget.attrs.setdefault(
+                "class",
+                (
+                    "form-select"
+                    if isinstance(field.widget, forms.Select)
+                    else "form-control"
+                ),
+            )
+
+
+class ReposicionIndividualColectivaForm(forms.Form):
+    asignacion_origen = forms.ModelChoiceField(
+        queryset=AsignacionDetalleResguardoColectivo.objects.none()
+    )
+    cantidad = forms.DecimalField(min_value=0.01, decimal_places=2)
+    identificador = forms.CharField(
+        max_length=120, help_text="Etiqueta del artículo sustituto."
+    )
+    fecha_movimiento = forms.DateField(
+        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
+    )
+    observaciones = forms.CharField(
+        required=False, widget=forms.Textarea(attrs={"rows": 3})
+    )
+    evidencia = forms.FileField(
+        required=False,
+        widget=forms.FileInput(attrs={"accept": ".jpg,.jpeg,.png,.webp,.pdf"}),
+    )
+
+    def __init__(self, *args, resguardo, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["asignacion_origen"].queryset = (
+            AsignacionDetalleResguardoColectivo.objects.filter(
+                detalle__resguardo=resguardo,
+                detalle__modalidad_uso=DetalleResguardoColectivo.ModalidadUso.ASIGNACION_INDIVIDUAL,
+                estado=AsignacionDetalleResguardoColectivo.EstadoAsignacion.CERRADA,
+            ).select_related("detalle", "participante")
+        )
+        for field in self.fields.values():
+            field.widget.attrs.setdefault(
+                "class",
+                (
+                    "form-select"
+                    if isinstance(field.widget, forms.Select)
+                    else "form-control"
+                ),
+            )
+
+
+class ReposicionCompartidaForm(forms.Form):
+    movimiento_origen = forms.ModelChoiceField(
+        queryset=MovimientoArticuloResguardoColectivo.objects.none()
+    )
+    cantidad = forms.DecimalField(min_value=0.01, decimal_places=2)
+    fecha_movimiento = forms.DateField(
+        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
+    )
+    observaciones = forms.CharField(
+        required=False, widget=forms.Textarea(attrs={"rows": 3})
+    )
+    evidencia = forms.FileField(
+        required=False,
+        widget=forms.FileInput(attrs={"accept": ".jpg,.jpeg,.png,.webp,.pdf"}),
+    )
+
+    def __init__(self, *args, resguardo, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["movimiento_origen"].queryset = (
+            MovimientoArticuloResguardoColectivo.objects.filter(
+                detalle__resguardo=resguardo,
+                detalle__modalidad_uso=DetalleResguardoColectivo.ModalidadUso.USO_COMPARTIDO,
+                asignacion__isnull=True,
+                tipo_movimiento__in=[
+                    "DEVOLUCION",
+                    "FIN_VIDA_USO",
+                    "DANADO",
+                    "EXTRAVIADO",
+                ],
+            ).select_related("detalle")
+        )
+        for field in self.fields.values():
+            field.widget.attrs.setdefault(
+                "class",
+                (
+                    "form-select"
+                    if isinstance(field.widget, forms.Select)
+                    else "form-control"
+                ),
+            )
+
+
+class SalidaParticipanteColectivoForm(forms.Form):
+    participante = forms.ModelChoiceField(
+        queryset=ParticipanteResguardoColectivo.objects.none()
+    )
+    tipo_salida = forms.ChoiceField(
+        choices=[
+            choice
+            for choice in MovimientoParticipanteResguardoColectivo.TipoMovimiento.choices
+            if choice[0]
+            in {"SALIDA_RENUNCIA", "SALIDA_BAJA", "CAMBIO_AREA", "SALIDA_GRUPO"}
+        ]
+    )
+    fecha_movimiento = forms.DateField(
+        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
+    )
+    observaciones = forms.CharField(
+        required=False, widget=forms.Textarea(attrs={"rows": 3})
+    )
+    evidencia = forms.FileField(
+        required=False,
+        widget=forms.FileInput(attrs={"accept": ".jpg,.jpeg,.png,.webp,.pdf"}),
+    )
+
+    def __init__(self, *args, resguardo, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["participante"].queryset = resguardo.participantes.filter(
+            estado=ParticipanteResguardoColectivo.EstadoParticipante.ACTIVO
+        )
+        for field in self.fields.values():
+            field.widget.attrs.setdefault(
+                "class",
+                (
+                    "form-select"
+                    if isinstance(field.widget, forms.Select)
+                    else "form-control"
+                ),
+            )
+
+
+class ReincorporacionParticipanteColectivoForm(forms.Form):
+    participante = forms.ModelChoiceField(
+        queryset=ParticipanteResguardoColectivo.objects.none()
+    )
+    fecha_movimiento = forms.DateField(
+        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
+    )
+    observaciones = forms.CharField(
+        required=False, widget=forms.Textarea(attrs={"rows": 3})
+    )
+    evidencia = forms.FileField(
+        required=False,
+        widget=forms.FileInput(attrs={"accept": ".jpg,.jpeg,.png,.webp,.pdf"}),
+    )
+
+    def __init__(self, *args, resguardo, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["participante"].queryset = resguardo.participantes.filter(
+            estado=ParticipanteResguardoColectivo.EstadoParticipante.SALIO
+        )
+        for field in self.fields.values():
+            field.widget.attrs.setdefault(
+                "class",
+                (
+                    "form-select"
+                    if isinstance(field.widget, forms.Select)
+                    else "form-control"
+                ),
+            )
+
+
 class ResguardoFirmadoForm(forms.ModelForm):
     class Meta:
         model = ResguardoTrabajador
         fields = [
-            'documento_firmado',
-            'fecha_firma',
+            "documento_firmado",
+            "fecha_firma",
         ]
 
         widgets = {
-            'fecha_firma': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
-            ),
+            "fecha_firma": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
         if self.instance and self.instance.pk and self.instance.fecha_firma:
-            self.fields['fecha_firma'].initial = self.instance.fecha_firma.strftime('%Y-%m-%d')
+            self.fields["fecha_firma"].initial = self.instance.fecha_firma.strftime(
+                "%Y-%m-%d"
+            )
 
         for field_name, field in self.fields.items():
-            field.widget.attrs.update({'class': 'form-control'})
-            
-            
+            field.widget.attrs.update({"class": "form-control"})
+
+
+class CierreResguardoForm(forms.Form):
+    fecha_cierre = forms.DateField(
+        label="Fecha de recepción / cierre",
+        initial=timezone.localdate,
+        widget=forms.DateInput(
+            attrs={
+                "type": "date",
+                "class": "form-control",
+            }
+        ),
+    )
+
+    evidencia_general = forms.FileField(
+        label="Evidencia general",
+        required=False,
+        widget=forms.FileInput(
+            attrs={
+                "class": "form-control",
+                "accept": ".jpg,.jpeg,.png,.webp,.pdf",
+            }
+        ),
+    )
+
+    observaciones = forms.CharField(
+        label="Observaciones generales",
+        required=False,
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control",
+                "rows": 3,
+                "placeholder": ("Observaciones generales de esta recepción..."),
+            }
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.fields["fecha_cierre"].widget.attrs[
+            "max"
+        ] = timezone.localdate().isoformat()
+
+
+class MovimientoCierreResguardoForm(forms.Form):
+    detalle = forms.ModelChoiceField(
+        queryset=DetalleResguardoTrabajador.objects.none(),
+        label="Artículo",
+        empty_label="Selecciona un artículo",
+        widget=forms.Select(
+            attrs={
+                "class": "form-select",
+            }
+        ),
+    )
+
+    cantidad = forms.DecimalField(
+        label="Cantidad",
+        min_value=0.01,
+        max_digits=10,
+        decimal_places=2,
+        widget=forms.NumberInput(
+            attrs={
+                "class": "form-control",
+                "step": "0.01",
+                "min": "0.01",
+            }
+        ),
+    )
+
+    resultado = forms.ChoiceField(
+        label="Resultado",
+        choices=[
+            opcion
+            for opcion in DetalleCierreResguardoTrabajador.Resultado.choices
+            if opcion[0] != DetalleCierreResguardoTrabajador.Resultado.CANCELADO
+        ],
+        widget=forms.Select(
+            attrs={
+                "class": "form-select",
+            }
+        ),
+    )
+
+    causa = forms.ChoiceField(
+        label="Causa",
+        choices=DetalleCierreResguardoTrabajador.Causa.choices,
+        initial=(DetalleCierreResguardoTrabajador.Causa.POR_DETERMINAR),
+        widget=forms.Select(
+            attrs={
+                "class": "form-select",
+            }
+        ),
+    )
+
+    recibido_fisicamente = forms.BooleanField(
+        label="Artículo recibido físicamente",
+        required=False,
+        widget=forms.CheckboxInput(
+            attrs={
+                "class": "form-check-input",
+            }
+        ),
+    )
+
+    responsabilidad = forms.ChoiceField(
+        label="Responsabilidad",
+        choices=(DetalleCierreResguardoTrabajador.Responsabilidad.choices),
+        initial=(DetalleCierreResguardoTrabajador.Responsabilidad.POR_DETERMINAR),
+        widget=forms.Select(
+            attrs={
+                "class": "form-select",
+            }
+        ),
+    )
+
+    observaciones = forms.CharField(
+        label="Descripción / observaciones",
+        required=False,
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control",
+                "rows": 2,
+                "placeholder": (
+                    "Describe daño, accidente, extravío "
+                    "o cualquier situación relevante..."
+                ),
+            }
+        ),
+    )
+
+    evidencia = forms.FileField(
+        label="Evidencia del artículo",
+        required=False,
+        widget=forms.FileInput(
+            attrs={
+                "class": "form-control",
+                "accept": ".jpg,.jpeg,.png,.webp,.pdf",
+            }
+        ),
+    )
+
+    def __init__(
+        self,
+        *args,
+        resguardo=None,
+        **kwargs,
+    ):
+        super().__init__(*args, **kwargs)
+
+        if resguardo:
+            from .services.resguardos_cierre_service import (
+                cantidad_pendiente_detalle,
+            )
+
+            ids_pendientes = [
+                detalle.id
+                for detalle in resguardo.detalles.all()
+                if cantidad_pendiente_detalle(detalle) > 0
+            ]
+            self.fields["detalle"].queryset = DetalleResguardoTrabajador.objects.filter(
+                resguardo=resguardo, id__in=ids_pendientes
+            ).order_by("id")
+
+    def has_changed(self):
+        """
+        Ignora una fila adicional que no contiene artículo ni datos capturados.
+
+        Los selectores de resultado, causa y responsabilidad envían valores
+        predeterminados aunque la persona no haya utilizado la fila. Sin esta
+        distinción, Django considera esa fila como modificada y exige artículo
+        y cantidad, bloqueando el cierre de la única partida real.
+        """
+        if self.is_bound:
+            campos_capturados = (
+                "detalle",
+                "cantidad",
+                "observaciones",
+            )
+            tiene_dato = any(
+                str(self.data.get(self.add_prefix(campo), "")).strip()
+                for campo in campos_capturados
+            )
+            tiene_archivo = bool(self.files.get(self.add_prefix("evidencia")))
+
+            if not tiene_dato and not tiene_archivo:
+                return False
+
+        return super().has_changed()
+
+
+MovimientoCierreResguardoFormSet = formset_factory(
+    MovimientoCierreResguardoForm,
+    # min_num ya aporta la única fila inicial necesaria. Usar además extra=1
+    # mostraba dos partidas aunque el resguardo tuviera un solo artículo.
+    extra=0,
+    min_num=1,
+    validate_min=True,
+    can_delete=True,
+)
+
+
 class RenunciaVoluntariaEmpleadoForm(forms.ModelForm):
     testigo_1_trabajador = forms.ModelChoiceField(
         queryset=Trabajador.objects.none(),
         required=False,
-        label='Testigo 1',
-        empty_label='Selecciona un testigo'
+        label="Testigo 1",
+        empty_label="Selecciona un testigo",
     )
 
     testigo_2_trabajador = forms.ModelChoiceField(
         queryset=Trabajador.objects.none(),
         required=False,
-        label='Testigo 2',
-        empty_label='Selecciona un testigo'
+        label="Testigo 2",
+        empty_label="Selecciona un testigo",
     )
 
     class Meta:
         model = RenunciaVoluntaria
         fields = [
-            'fecha_renuncia',
-            'fecha_baja',
-            'motivo',
+            "fecha_renuncia",
+            "fecha_baja",
+            "motivo",
         ]
 
         widgets = {
-            'fecha_renuncia': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_renuncia": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
             ),
-            'fecha_baja': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_baja": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "motivo": forms.Textarea(
+                attrs={
+                    "rows": 4,
+                    "placeholder": "Ejemplo: motivos personales y así convenir a mis intereses",
+                }
             ),
-            'motivo': forms.Textarea(attrs={
-                'rows': 4,
-                'placeholder': 'Ejemplo: motivos personales y así convenir a mis intereses'
-            }),
         }
 
         labels = {
-            'fecha_renuncia': 'Fecha de renuncia',
-            'fecha_baja': 'Fecha efectiva de baja',
-            'motivo': 'Motivo de la renuncia',
+            "fecha_renuncia": "Fecha de renuncia",
+            "fecha_baja": "Fecha efectiva de baja",
+            "motivo": "Motivo de la renuncia",
         }
 
     def __init__(self, *args, **kwargs):
-        self.trabajador = kwargs.pop('trabajador', None)
+        self.trabajador = kwargs.pop("trabajador", None)
         super().__init__(*args, **kwargs)
 
-        trabajadores_activos = Trabajador.objects.filter(
-            activo=True
-        ).select_related(
-            'empresa',
-            'area',
-            'puesto'
-        ).order_by(
-            'nombre',
-            'apellido_paterno',
-            'apellido_materno'
+        trabajadores_activos = (
+            Trabajador.objects.filter(activo=True)
+            .select_related("empresa", "area", "puesto")
+            .order_by("nombre", "apellido_paterno", "apellido_materno")
         )
 
         if self.trabajador:
-            trabajadores_activos = trabajadores_activos.exclude(
-                id=self.trabajador.id
-            )
+            trabajadores_activos = trabajadores_activos.exclude(id=self.trabajador.id)
 
-        self.fields['testigo_1_trabajador'].queryset = trabajadores_activos
-        self.fields['testigo_2_trabajador'].queryset = trabajadores_activos
+        self.fields["testigo_1_trabajador"].queryset = trabajadores_activos
+        self.fields["testigo_2_trabajador"].queryset = trabajadores_activos
 
         if self.instance and self.instance.pk:
             if self.instance.fecha_renuncia:
-                self.fields['fecha_renuncia'].initial = self.instance.fecha_renuncia.strftime('%Y-%m-%d')
+                self.fields["fecha_renuncia"].initial = (
+                    self.instance.fecha_renuncia.strftime("%Y-%m-%d")
+                )
 
             if self.instance.fecha_baja:
-                self.fields['fecha_baja'].initial = self.instance.fecha_baja.strftime('%Y-%m-%d')
+                self.fields["fecha_baja"].initial = self.instance.fecha_baja.strftime(
+                    "%Y-%m-%d"
+                )
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({'class': 'form-select'})
+                field.widget.attrs.update({"class": "form-select"})
             else:
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
 
-        self.fields['testigo_1_trabajador'].widget.attrs.update({
-            'data-renuncia-testigo-1': 'true'
-        })
+        self.fields["testigo_1_trabajador"].widget.attrs.update(
+            {"data-renuncia-testigo-1": "true"}
+        )
 
-        self.fields['testigo_2_trabajador'].widget.attrs.update({
-            'data-renuncia-testigo-2': 'true'
-        })
+        self.fields["testigo_2_trabajador"].widget.attrs.update(
+            {"data-renuncia-testigo-2": "true"}
+        )
 
     def clean(self):
         cleaned_data = super().clean()
 
-        fecha_renuncia = cleaned_data.get('fecha_renuncia')
-        fecha_baja = cleaned_data.get('fecha_baja')
-        testigo_1 = cleaned_data.get('testigo_1_trabajador')
-        testigo_2 = cleaned_data.get('testigo_2_trabajador')
+        fecha_renuncia = cleaned_data.get("fecha_renuncia")
+        fecha_baja = cleaned_data.get("fecha_baja")
+        testigo_1 = cleaned_data.get("testigo_1_trabajador")
+        testigo_2 = cleaned_data.get("testigo_2_trabajador")
 
         if fecha_renuncia and fecha_baja:
             if fecha_baja < fecha_renuncia:
                 self.add_error(
-                    'fecha_baja',
-                    'La fecha efectiva de baja no puede ser menor que la fecha de renuncia.'
+                    "fecha_baja",
+                    "La fecha efectiva de baja no puede ser menor que la fecha de renuncia.",
                 )
 
         if testigo_1 and testigo_2 and testigo_1 == testigo_2:
             self.add_error(
-                'testigo_2_trabajador',
-                'El testigo 2 no puede ser el mismo que el testigo 1.'
+                "testigo_2_trabajador",
+                "El testigo 2 no puede ser el mismo que el testigo 1.",
             )
 
         return cleaned_data
@@ -1200,8 +2057,8 @@ class RenunciaVoluntariaEmpleadoForm(forms.ModelForm):
     def save(self, commit=True):
         renuncia = super().save(commit=False)
 
-        testigo_1 = self.cleaned_data.get('testigo_1_trabajador')
-        testigo_2 = self.cleaned_data.get('testigo_2_trabajador')
+        testigo_1 = self.cleaned_data.get("testigo_1_trabajador")
+        testigo_2 = self.cleaned_data.get("testigo_2_trabajador")
 
         if testigo_1:
             renuncia.testigo_1 = testigo_1.nombre_completo
@@ -1216,296 +2073,410 @@ class RenunciaVoluntariaEmpleadoForm(forms.ModelForm):
             renuncia.save()
 
         return renuncia
-    
+
+
+class SeguimientoIntencionRenunciaForm(forms.ModelForm):
+    class Meta:
+        model = IntencionRenuncia
+        fields = ["estado", "observaciones_rh"]
+        widgets = {
+            "estado": forms.Select(attrs={"class": "form-select"}),
+            "observaciones_rh": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 4,
+                    "placeholder": "Describe el contacto realizado o el motivo para descartar.",
+                }
+            ),
+        }
+        labels = {
+            "estado": "Resultado del seguimiento",
+            "observaciones_rh": "Observaciones de Recursos Humanos",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["estado"].choices = [
+            (IntencionRenuncia.EstadoIntencion.CONTACTADO, "Contactado"),
+            (
+                IntencionRenuncia.EstadoIntencion.AUTORIZADO_RECEPCION_RH,
+                "Dar luz verde para recepción por RH",
+            ),
+            (IntencionRenuncia.EstadoIntencion.DESCARTADO, "Descartado"),
+        ]
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if (
+            cleaned_data.get("estado") == IntencionRenuncia.EstadoIntencion.DESCARTADO
+            and not (cleaned_data.get("observaciones_rh") or "").strip()
+        ):
+            self.add_error(
+                "observaciones_rh",
+                "Indica el motivo por el que se descarta la intención.",
+            )
+        return cleaned_data
+
+
 class RenunciaVoluntariaFirmadaForm(forms.ModelForm):
     class Meta:
         model = RenunciaVoluntaria
         fields = [
-            'documento_firmado',
-            'fecha_firma',
-            'observaciones_rh',
+            "documento_firmado",
+            "fecha_firma",
+            "observaciones_rh",
         ]
 
         widgets = {
-            'fecha_firma': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_firma": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "documento_firmado": forms.FileInput(
+                attrs={"accept": ".pdf,.doc,.docx,.jpg,.jpeg,.png"}
             ),
-            'documento_firmado': forms.FileInput(attrs={
-                'accept': '.pdf,.doc,.docx,.jpg,.jpeg,.png'
-            }),
-            'observaciones_rh': forms.Textarea(attrs={
-                'rows': 3,
-                'placeholder': 'Observaciones internas de RH, si aplica.'
-            }),
+            "observaciones_rh": forms.Textarea(
+                attrs={
+                    "rows": 3,
+                    "placeholder": "Observaciones internas de RH, si aplica.",
+                }
+            ),
         }
 
         labels = {
-            'documento_firmado': 'Renuncia firmada',
-            'fecha_firma': 'Fecha de firma',
-            'observaciones_rh': 'Observaciones RH',
+            "documento_firmado": "Renuncia firmada",
+            "fecha_firma": "Fecha de firma",
+            "observaciones_rh": "Observaciones RH",
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
         if self.instance and self.instance.pk and self.instance.fecha_firma:
-            self.fields['fecha_firma'].initial = self.instance.fecha_firma.strftime('%Y-%m-%d')
+            self.fields["fecha_firma"].initial = self.instance.fecha_firma.strftime(
+                "%Y-%m-%d"
+            )
 
-        self.fields['observaciones_rh'].required = False
+        self.fields["observaciones_rh"].required = False
 
         for field in self.fields.values():
-            field.widget.attrs.update({'class': 'form-control'})
+            field.widget.attrs.update({"class": "form-control"})
+
+    def clean_documento_firmado(self):
+        return validar_documento_laboral(self.cleaned_data.get("documento_firmado"))
+
+    def clean(self):
+        cleaned_data = super().clean()
+        fecha_firma = cleaned_data.get("fecha_firma")
+        if fecha_firma and fecha_firma > timezone.localdate():
+            self.add_error("fecha_firma", "La fecha de firma no puede ser futura.")
+        if (
+            fecha_firma
+            and self.instance.fecha_renuncia
+            and fecha_firma < self.instance.fecha_renuncia
+        ):
+            self.add_error(
+                "fecha_firma",
+                "La fecha de firma no puede ser anterior a la fecha de renuncia.",
+            )
+        return cleaned_data
+
 
 class SolicitudVacacionesForm(forms.ModelForm):
     class Meta:
         model = SolicitudVacaciones
         fields = [
-            'trabajador',
-            'fecha_solicitud',
-            'fecha_inicio',
-            'fecha_fin',
-            'fecha_reintegro',
-            'dias_solicitados',
-            'motivo',
-            'estado',
-            'autorizado_por',
-            'fecha_autorizacion',
-            'observacion_direccion',
-            'observaciones_rh',
-            'activo',
+            "trabajador",
+            "fecha_solicitud",
+            "fecha_inicio",
+            "fecha_fin",
+            "fecha_reintegro",
+            "dias_solicitados",
+            "motivo",
+            "estado",
+            "autorizado_por",
+            "fecha_autorizacion",
+            "observacion_direccion",
+            "observaciones_rh",
+            "activo",
         ]
 
         widgets = {
-            'fecha_solicitud': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_solicitud": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
             ),
-            'fecha_inicio': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_inicio": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "fecha_fin": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "fecha_reintegro": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
             ),
-            'fecha_fin': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
+            "fecha_autorizacion": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
             ),
-            'fecha_reintegro': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
-            ),
-            'fecha_autorizacion': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
-            ),
-            'motivo': forms.Textarea(attrs={'rows': 3}),
-            'observacion_direccion': forms.Textarea(attrs={'rows': 3}),
-            'observaciones_rh': forms.Textarea(attrs={'rows': 3}),
+            "motivo": forms.Textarea(attrs={"rows": 3}),
+            "observacion_direccion": forms.Textarea(attrs={"rows": 3}),
+            "observaciones_rh": forms.Textarea(attrs={"rows": 3}),
         }
 
     def __init__(self, *args, **kwargs):
-        trabajador = kwargs.pop('trabajador', None)
+        trabajador = kwargs.pop("trabajador", None)
         super().__init__(*args, **kwargs)
 
         if trabajador:
-            self.fields['trabajador'].initial = trabajador
-            self.fields['trabajador'].disabled = True
+            self.fields["trabajador"].initial = trabajador
+            self.fields["trabajador"].disabled = True
 
         campos_fecha = [
-            'fecha_solicitud',
-            'fecha_inicio',
-            'fecha_fin',
-            'fecha_reintegro',
-            'fecha_autorizacion',
+            "fecha_solicitud",
+            "fecha_inicio",
+            "fecha_fin",
+            "fecha_reintegro",
+            "fecha_autorizacion",
         ]
 
         if self.instance and self.instance.pk:
             for campo in campos_fecha:
                 valor = getattr(self.instance, campo, None)
                 if valor:
-                    self.fields[campo].initial = valor.strftime('%Y-%m-%d')
+                    self.fields[campo].initial = valor.strftime("%Y-%m-%d")
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({'class': 'form-select'})
+                field.widget.attrs.update({"class": "form-select"})
             elif isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.update({'class': 'form-check-input'})
+                field.widget.attrs.update({"class": "form-check-input"})
             else:
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
 
     def clean(self):
         cleaned_data = super().clean()
 
-        fecha_inicio = cleaned_data.get('fecha_inicio')
-        fecha_fin = cleaned_data.get('fecha_fin')
-        fecha_reintegro = cleaned_data.get('fecha_reintegro')
-        estado = cleaned_data.get('estado')
-        autorizado_por = cleaned_data.get('autorizado_por')
-        fecha_autorizacion = cleaned_data.get('fecha_autorizacion')
+        fecha_inicio = cleaned_data.get("fecha_inicio")
+        fecha_fin = cleaned_data.get("fecha_fin")
+        fecha_reintegro = cleaned_data.get("fecha_reintegro")
+        estado = cleaned_data.get("estado")
+        autorizado_por = cleaned_data.get("autorizado_por")
+        fecha_autorizacion = cleaned_data.get("fecha_autorizacion")
 
         if fecha_inicio and fecha_fin and fecha_fin < fecha_inicio:
-            self.add_error('fecha_fin', 'La fecha final no puede ser menor que la fecha inicial.')
+            self.add_error(
+                "fecha_fin", "La fecha final no puede ser menor que la fecha inicial."
+            )
 
         if fecha_fin and fecha_reintegro and fecha_reintegro <= fecha_fin:
-            self.add_error('fecha_reintegro', 'La fecha de reintegro debe ser posterior al último día solicitado.')
+            self.add_error(
+                "fecha_reintegro",
+                "La fecha de reintegro debe ser posterior al último día solicitado.",
+            )
 
         if estado in [
-            SolicitudVacaciones.EstadoSolicitud.AUTORIZADA,
+            SolicitudVacaciones.EstadoSolicitud.APROBADA,
             SolicitudVacaciones.EstadoSolicitud.RECHAZADA,
         ]:
             if not autorizado_por:
-                self.add_error('autorizado_por', 'Debes indicar quién autorizó o rechazó la solicitud.')
+                self.add_error(
+                    "autorizado_por",
+                    "Debes indicar quién autorizó o rechazó la solicitud.",
+                )
 
             if not fecha_autorizacion:
-                self.add_error('fecha_autorizacion', 'Debes indicar la fecha de autorización o rechazo.')
+                self.add_error(
+                    "fecha_autorizacion",
+                    "Debes indicar la fecha de autorización o rechazo.",
+                )
 
         return cleaned_data
+
+
 class ConstanciaLaboralForm(forms.ModelForm):
     class Meta:
         model = ConstanciaLaboral
         fields = [
-            'trabajador',
-            'fecha_emision',
-            'destinatario',
-            'motivo',
-            'estado',
-            'observaciones',
-            'activo',
+            "trabajador",
+            "fecha_emision",
+            "destinatario",
+            "motivo",
+            "estado",
+            "observaciones",
+            "activo",
         ]
 
         widgets = {
-            'fecha_emision': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
-            ),
-            'motivo': forms.Textarea(attrs={'rows': 3}),
-            'observaciones': forms.Textarea(attrs={'rows': 3}),
+            "fecha_emision": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "motivo": forms.Textarea(attrs={"rows": 3}),
+            "observaciones": forms.Textarea(attrs={"rows": 3}),
         }
 
     def __init__(self, *args, **kwargs):
-        trabajador = kwargs.pop('trabajador', None)
+        trabajador = kwargs.pop("trabajador", None)
         super().__init__(*args, **kwargs)
 
         if trabajador:
-            self.fields['trabajador'].initial = trabajador
-            self.fields['trabajador'].disabled = True
+            self.fields["trabajador"].initial = trabajador
+            self.fields["trabajador"].disabled = True
 
         if self.instance and self.instance.pk and self.instance.fecha_emision:
-            self.fields['fecha_emision'].initial = self.instance.fecha_emision.strftime('%Y-%m-%d')
+            self.fields["fecha_emision"].initial = self.instance.fecha_emision.strftime(
+                "%Y-%m-%d"
+            )
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({'class': 'form-select'})
+                field.widget.attrs.update({"class": "form-select"})
             elif isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.update({'class': 'form-check-input'})
+                field.widget.attrs.update({"class": "form-check-input"})
             else:
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
 
 
 class ConstanciaLaboralFirmadaForm(forms.ModelForm):
     class Meta:
         model = ConstanciaLaboral
         fields = [
-            'documento_firmado',
-            'fecha_entrega',
+            "documento_firmado",
+            "fecha_entrega",
         ]
 
         widgets = {
-            'fecha_entrega': forms.DateInput(
-                attrs={'type': 'date'},
-                format='%Y-%m-%d'
-            ),
+            "fecha_entrega": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
         if self.instance and self.instance.pk and self.instance.fecha_entrega:
-            self.fields['fecha_entrega'].initial = self.instance.fecha_entrega.strftime('%Y-%m-%d')
+            self.fields["fecha_entrega"].initial = self.instance.fecha_entrega.strftime(
+                "%Y-%m-%d"
+            )
 
         for field_name, field in self.fields.items():
-            field.widget.attrs.update({'class': 'form-control'})
-    
+            field.widget.attrs.update({"class": "form-control"})
+
+
 class IncapacidadTrabajadorForm(forms.ModelForm):
     class Meta:
         model = IncapacidadTrabajador
         fields = [
-            'trabajador',
-            'tipo',
-            'fecha_inicio',
-            'fecha_fin',
-            'folio',
-            'comprobante',
-            'observaciones',
-            'estado',
+            "trabajador",
+            "tipo",
+            "fecha_inicio",
+            "fecha_fin",
+            "folio",
+            "comprobante",
+            "observaciones",
+            "estado",
         ]
 
         labels = {
-            'trabajador': 'Trabajador',
-            'tipo': 'Tipo de incapacidad',
-            'fecha_inicio': 'Fecha de inicio',
-            'fecha_fin': 'Fecha de término',
-            'folio': 'Folio / número de incapacidad',
-            'comprobante': 'Comprobante IMSS',
-            'observaciones': 'Observaciones',
-            'estado': 'Estado',
+            "trabajador": "Trabajador",
+            "tipo": "Tipo de incapacidad",
+            "fecha_inicio": "Fecha de inicio",
+            "fecha_fin": "Fecha de término",
+            "folio": "Folio / número de incapacidad",
+            "comprobante": "Comprobante IMSS",
+            "observaciones": "Observaciones",
+            "estado": "Estado",
         }
 
         widgets = {
-            'fecha_inicio': forms.DateInput(attrs={'type': 'date'}),
-            'fecha_fin': forms.DateInput(attrs={'type': 'date'}),
-            'observaciones': forms.Textarea(attrs={'rows': 4}),
+            "fecha_inicio": forms.DateInput(attrs={"type": "date"}),
+            "fecha_fin": forms.DateInput(attrs={"type": "date"}),
+            "observaciones": forms.Textarea(attrs={"rows": 4}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.fields['trabajador'].queryset = self.fields['trabajador'].queryset.order_by(
-            'nombre',
-            'apellido_paterno',
-            'apellido_materno'
-        )
+        self.fields["trabajador"].queryset = self.fields[
+            "trabajador"
+        ].queryset.order_by("nombre", "apellido_paterno", "apellido_materno")
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({'class': 'form-select'})
+                field.widget.attrs.update({"class": "form-select"})
             elif isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.update({'class': 'form-check-input'})
+                field.widget.attrs.update({"class": "form-check-input"})
             elif isinstance(field.widget, forms.FileInput):
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
             else:
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
 
     def clean(self):
         cleaned_data = super().clean()
 
-        fecha_inicio = cleaned_data.get('fecha_inicio')
-        fecha_fin = cleaned_data.get('fecha_fin')
+        fecha_inicio = cleaned_data.get("fecha_inicio")
+        fecha_fin = cleaned_data.get("fecha_fin")
 
         if fecha_inicio and fecha_fin and fecha_fin < fecha_inicio:
             self.add_error(
-                'fecha_fin',
-                'La fecha de término no puede ser menor que la fecha de inicio.'
+                "fecha_fin",
+                "La fecha de término no puede ser menor que la fecha de inicio.",
             )
 
         return cleaned_data
-    
+
+
+class ConfirmacionReincorporacionIncapacidadForm(forms.Form):
+    resultado = forms.ChoiceField(
+        label="Resultado de la verificación",
+        choices=[
+            (
+                IncapacidadTrabajador.EstadoReincorporacion.REINCORPORADO,
+                "Sí se reincorporó",
+            ),
+            (
+                IncapacidadTrabajador.EstadoReincorporacion.NO_REINCORPORADO,
+                "No se reincorporó",
+            ),
+        ],
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    fecha_reincorporacion = forms.DateField(
+        label="Fecha verificada",
+        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+    )
+    observaciones = forms.CharField(
+        label="Observaciones de RH",
+        required=False,
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control",
+                "rows": 3,
+                "placeholder": "Indica cómo se verificó o qué seguimiento corresponde.",
+            }
+        ),
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if (
+            cleaned_data.get("resultado")
+            == IncapacidadTrabajador.EstadoReincorporacion.NO_REINCORPORADO
+            and not (cleaned_data.get("observaciones") or "").strip()
+        ):
+            self.add_error(
+                "observaciones",
+                "Describe el seguimiento requerido porque el trabajador no se reincorporó.",
+            )
+        return cleaned_data
+
+        return cleaned_data
+
+
 class HorarioLaboralForm(forms.ModelForm):
     class Meta:
         model = HorarioLaboral
         fields = [
-            'nombre',
-            'descripcion',
-            'activo',
+            "nombre",
+            "descripcion",
+            "activo",
         ]
 
         labels = {
-            'nombre': 'Nombre del horario',
-            'descripcion': 'Descripción',
-            'activo': 'Activo',
+            "nombre": "Nombre del horario",
+            "descripcion": "Descripción",
+            "activo": "Activo",
         }
 
         widgets = {
-            'descripcion': forms.Textarea(attrs={'rows': 3}),
+            "descripcion": forms.Textarea(attrs={"rows": 3}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -1513,31 +2484,31 @@ class HorarioLaboralForm(forms.ModelForm):
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.update({'class': 'form-check-input'})
+                field.widget.attrs.update({"class": "form-check-input"})
             else:
-                field.widget.attrs.update({'class': 'form-control'})
+                field.widget.attrs.update({"class": "form-control"})
 
 
 class DetalleHorarioLaboralForm(forms.ModelForm):
     class Meta:
         model = DetalleHorarioLaboral
         fields = [
-            'dia_semana',
-            'labora',
-            'hora_entrada',
-            'hora_salida',
+            "dia_semana",
+            "labora",
+            "hora_entrada",
+            "hora_salida",
         ]
 
         labels = {
-            'dia_semana': 'Día',
-            'labora': 'Labora',
-            'hora_entrada': 'Hora entrada',
-            'hora_salida': 'Hora salida',
+            "dia_semana": "Día",
+            "labora": "Labora",
+            "hora_entrada": "Hora entrada",
+            "hora_salida": "Hora salida",
         }
 
         widgets = {
-            'hora_entrada': forms.TimeInput(attrs={'type': 'time'}),
-            'hora_salida': forms.TimeInput(attrs={'type': 'time'}),
+            "hora_entrada": forms.TimeInput(attrs={"type": "time"}),
+            "hora_salida": forms.TimeInput(attrs={"type": "time"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -1545,213 +2516,340 @@ class DetalleHorarioLaboralForm(forms.ModelForm):
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.update({'class': 'form-check-input'})
+                field.widget.attrs.update({"class": "form-check-input"})
             elif isinstance(field.widget, forms.Select):
-                field.widget.attrs.update({'class': 'form-select'})
+                field.widget.attrs.update({"class": "form-select"})
             else:
-                field.widget.attrs.update({'class': 'form-control'})
-                
+                field.widget.attrs.update({"class": "form-control"})
+
+
 class ImportacionAsistenciaForm(forms.ModelForm):
     class Meta:
         model = ImportacionAsistencia
-        fields = ['archivo']
+        fields = ["archivo"]
 
         widgets = {
-            'archivo': forms.ClearableFileInput(attrs={
-                'class': 'form-control',
-                'accept': '.xlsx,.xls',
-            }),
+            "archivo": forms.ClearableFileInput(
+                attrs={
+                    "class": "form-control",
+                    "accept": ".xlsx,.xls",
+                }
+            ),
         }
 
         labels = {
-            'archivo': 'Archivo Excel del biométrico',
+            "archivo": "Archivo Excel del biométrico",
         }
 
     def clean_archivo(self):
-        archivo = self.cleaned_data.get('archivo')
+        archivo = self.cleaned_data.get("archivo")
 
         if archivo:
             nombre = archivo.name.lower()
 
-            if not nombre.endswith(('.xlsx', '.xls')):
-                raise forms.ValidationError('Solo se permiten archivos Excel .xlsx o .xls.')
+            if not nombre.endswith((".xlsx", ".xls")):
+                raise forms.ValidationError(
+                    "Solo se permiten archivos Excel .xlsx o .xls."
+                )
 
         return archivo
+
 
 class DiaNoLaborableForm(forms.ModelForm):
     class Meta:
         model = DiaNoLaborable
         fields = [
-            'nombre',
-            'tipo',
-            'fecha_inicio',
-            'fecha_fin',
-            'empresa',
-            'referencia',
-            'observaciones',
-            'activo',
+            "nombre",
+            "tipo",
+            "fecha_inicio",
+            "fecha_fin",
+            "empresa",
+            "referencia",
+            "observaciones",
+            "activo",
         ]
 
         widgets = {
-            'nombre': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Ejemplo: Semana Santa 2026'
-            }),
-            'tipo': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'fecha_inicio': forms.DateInput(attrs={
-                'class': 'form-control',
-                'type': 'date'
-            }),
-            'fecha_fin': forms.DateInput(attrs={
-                'class': 'form-control',
-                'type': 'date'
-            }),
-            'empresa': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'referencia': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Ejemplo: Memorándum RH-004-2026'
-            }),
-            'observaciones': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 3,
-                'placeholder': 'Notas adicionales del día no laborable'
-            }),
-            'activo': forms.CheckboxInput(attrs={
-                'class': 'form-check-input'
-            }),
+            "nombre": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Ejemplo: Semana Santa 2026",
+                }
+            ),
+            "tipo": forms.Select(attrs={"class": "form-select"}),
+            "fecha_inicio": forms.DateInput(
+                attrs={"class": "form-control", "type": "date"}
+            ),
+            "fecha_fin": forms.DateInput(
+                attrs={"class": "form-control", "type": "date"}
+            ),
+            "empresa": forms.Select(attrs={"class": "form-select"}),
+            "referencia": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Ejemplo: Memorándum RH-004-2026",
+                }
+            ),
+            "observaciones": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 3,
+                    "placeholder": "Notas adicionales del día no laborable",
+                }
+            ),
+            "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
         labels = {
-            'nombre': 'Nombre',
-            'tipo': 'Tipo',
-            'fecha_inicio': 'Fecha inicio',
-            'fecha_fin': 'Fecha fin',
-            'empresa': 'Empresa',
-            'referencia': 'Referencia / memorándum',
-            'observaciones': 'Observaciones',
-            'activo': 'Activo',
+            "nombre": "Nombre",
+            "tipo": "Tipo",
+            "fecha_inicio": "Fecha inicio",
+            "fecha_fin": "Fecha fin",
+            "empresa": "Empresa",
+            "referencia": "Referencia / memorándum",
+            "observaciones": "Observaciones",
+            "activo": "Activo",
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.fields['empresa'].required = False
-        self.fields['empresa'].empty_label = 'Todas las empresas'
+        self.fields["empresa"].required = False
+        self.fields["empresa"].empty_label = "Todas las empresas"
 
     def clean(self):
         cleaned_data = super().clean()
 
-        fecha_inicio = cleaned_data.get('fecha_inicio')
-        fecha_fin = cleaned_data.get('fecha_fin')
+        fecha_inicio = cleaned_data.get("fecha_inicio")
+        fecha_fin = cleaned_data.get("fecha_fin")
 
         if fecha_inicio and fecha_fin and fecha_fin < fecha_inicio:
-            raise forms.ValidationError('La fecha fin no puede ser menor que la fecha inicio.')
+            raise forms.ValidationError(
+                "La fecha fin no puede ser menor que la fecha inicio."
+            )
 
         return cleaned_data
-    
+
 
 class BajaTrabajadorForm(forms.ModelForm):
     class Meta:
         model = BajaTrabajador
         fields = [
-            'trabajador',
-            'tipo_baja',
-            'fecha_baja',
-            'motivo',
-            'documento_baja',
-            'observaciones',
+            "trabajador",
+            "tipo_baja",
+            "fecha_baja",
+            "motivo",
+            "documento_baja",
+            "observaciones",
         ]
         widgets = {
-            'trabajador': forms.Select(attrs={
-                'class': 'form-select',
-            }),
-            'tipo_baja': forms.Select(attrs={
-                'class': 'form-select',
-            }),
-            'fecha_baja': forms.DateInput(attrs={
-                'class': 'form-control',
-                'type': 'date',
-            }),
-            'motivo': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 4,
-                'placeholder': 'Describe el motivo de la baja laboral.',
-            }),
-            'documento_baja': forms.FileInput(attrs={
-                'class': 'form-control',
-                'accept': '.pdf,.doc,.docx,.jpg,.jpeg,.png',
-            }),
-            'observaciones': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 3,
-                'placeholder': 'Observaciones internas de Recursos Humanos.',
-            }),
+            "trabajador": forms.Select(
+                attrs={
+                    "class": "form-select",
+                }
+            ),
+            "tipo_baja": forms.Select(
+                attrs={
+                    "class": "form-select",
+                }
+            ),
+            "fecha_baja": forms.DateInput(
+                attrs={
+                    "class": "form-control",
+                    "type": "date",
+                }
+            ),
+            "motivo": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 4,
+                    "placeholder": "Describe el motivo de la baja laboral.",
+                }
+            ),
+            "documento_baja": forms.FileInput(
+                attrs={
+                    "class": "form-control",
+                    "accept": ".pdf,.doc,.docx,.jpg,.jpeg,.png",
+                }
+            ),
+            "observaciones": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 3,
+                    "placeholder": "Observaciones internas de Recursos Humanos.",
+                }
+            ),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.fields['trabajador'].queryset = Trabajador.objects.filter(
-            activo=True
-        ).select_related(
-            'area',
-            'puesto'
-        ).order_by(
-            'nombre',
-            'apellido_paterno',
-            'apellido_materno'
+        self.fields["trabajador"].queryset = (
+            Trabajador.objects.filter(activo=True)
+            .select_related("area", "puesto")
+            .order_by("nombre", "apellido_paterno", "apellido_materno")
         )
 
-        self.fields['trabajador'].empty_label = 'Selecciona un trabajador'
-        self.fields['tipo_baja'].empty_label = 'Selecciona el tipo de baja'
+        self.fields["trabajador"].empty_label = "Selecciona un trabajador"
+        self.fields["tipo_baja"].empty_label = "Selecciona el tipo de baja"
 
         for field in self.fields.values():
             field.required = True
 
-        self.fields['documento_baja'].required = False
-        self.fields['observaciones'].required = False
-        
+        self.fields["documento_baja"].required = False
+        self.fields["observaciones"].required = False
+
+    def clean_documento_baja(self):
+        archivo = self.cleaned_data.get("documento_baja")
+        if not archivo:
+            return archivo
+        return validar_documento_laboral(archivo)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        trabajador = cleaned_data.get("trabajador")
+        fecha_baja = cleaned_data.get("fecha_baja")
+        if trabajador and fecha_baja and trabajador.fecha_ingreso:
+            if fecha_baja < trabajador.fecha_ingreso:
+                self.add_error(
+                    "fecha_baja",
+                    "La fecha de baja no puede ser anterior a la fecha de ingreso.",
+                )
+        return cleaned_data
+
+
+class CancelacionBajaForm(forms.Form):
+    alcance = forms.ChoiceField(
+        label="Alcance de la cancelación",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    motivo = forms.CharField(
+        label="Motivo de la cancelación",
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control",
+                "rows": 3,
+                "placeholder": "Explica por qué se cancela este proceso.",
+            }
+        ),
+    )
+
+    def __init__(
+        self,
+        *args,
+        puede_corregir=False,
+        puede_cancelar_proceso=False,
+        tiene_renuncia=False,
+        **kwargs,
+    ):
+        super().__init__(*args, **kwargs)
+        opciones = []
+        if puede_corregir:
+            opciones.append(BajaTrabajador.AlcanceCancelacion.CORRECCION_ADMINISTRATIVA)
+        if puede_cancelar_proceso and tiene_renuncia:
+            opciones.append(BajaTrabajador.AlcanceCancelacion.DESISTIMIENTO_RENUNCIA)
+        self.fields["alcance"].choices = [
+            (opcion.value, opcion.label) for opcion in opciones
+        ]
+
+
 class DocumentoExpedienteTipoForm(forms.ModelForm):
     class Meta:
         model = DocumentoTrabajador
         fields = [
-            'nombre',
-            'archivo',
-            'fecha_vencimiento',
-            'observaciones',
+            "nombre",
+            "archivo",
+            "fecha_documento",
+            "fecha_vencimiento",
+            "observaciones",
         ]
+
         widgets = {
-            'nombre': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Nombre del documento',
-            }),
-            'archivo': forms.FileInput(attrs={
-                'class': 'form-control',
-                'accept': '.pdf,.doc,.docx,.jpg,.jpeg,.png',
-            }),
-            'fecha_vencimiento': forms.DateInput(attrs={
-                'class': 'form-control',
-                'type': 'date',
-            }),
-            'observaciones': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 2,
-                'placeholder': 'Observaciones del documento',
-            }),
+            "nombre": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Nombre del documento",
+                }
+            ),
+            "archivo": forms.FileInput(
+                attrs={
+                    "class": "form-control",
+                    "accept": ".pdf,.doc,.docx,.jpg,.jpeg,.png",
+                }
+            ),
+            "fecha_documento": forms.DateInput(
+                attrs={
+                    "class": "form-control",
+                    "type": "date",
+                }
+            ),
+            "fecha_vencimiento": forms.DateInput(
+                attrs={
+                    "class": "form-control",
+                    "type": "date",
+                }
+            ),
+            "observaciones": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 2,
+                    "placeholder": "Observaciones del documento",
+                }
+            ),
         }
 
     def __init__(self, *args, **kwargs):
-        tipo_documento = kwargs.pop('tipo_documento', None)
+        self.tipo_documento = kwargs.pop(
+            "tipo_documento",
+            None,
+        )
+        self.trabajador = kwargs.pop(
+            "trabajador",
+            None,
+        )
+
         super().__init__(*args, **kwargs)
 
-        self.fields['archivo'].required = True
-        self.fields['nombre'].required = False
-        self.fields['fecha_vencimiento'].required = False
-        self.fields['observaciones'].required = False
+        self.fields["archivo"].required = True
+        self.fields["nombre"].required = False
+        self.fields["fecha_documento"].required = False
+        self.fields["fecha_vencimiento"].required = False
+        self.fields["observaciones"].required = False
 
-        if tipo_documento and not self.initial.get('nombre'):
-            self.fields['nombre'].widget.attrs['placeholder'] = f'Nombre para {tipo_documento}'
+        if self.tipo_documento and not self.initial.get("nombre"):
+            self.fields["nombre"].widget.attrs[
+                "placeholder"
+            ] = f"Nombre para {self.tipo_documento}"
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        fecha_documento = cleaned_data.get("fecha_documento")
+        fecha_vencimiento = cleaned_data.get("fecha_vencimiento")
+
+        tipos_con_vencimiento = {
+            DocumentoTrabajador.TipoDocumento.INE,
+            DocumentoTrabajador.TipoDocumento.LICENCIA_CONDUCIR,
+        }
+
+        tipos_con_fecha_documento = {
+            DocumentoTrabajador.TipoDocumento.COMPROBANTE_DOMICILIO,
+            DocumentoTrabajador.TipoDocumento.EXAMEN_MEDICO,
+        }
+
+        if self.tipo_documento in tipos_con_vencimiento and not fecha_vencimiento:
+            self.add_error(
+                "fecha_vencimiento",
+                "Indica la fecha de vencimiento del documento.",
+            )
+
+        if self.tipo_documento in tipos_con_fecha_documento and not fecha_documento:
+            self.add_error(
+                "fecha_documento",
+                "Indica la fecha del documento.",
+            )
+
+        return cleaned_data
+
+    def clean_archivo(self):
+        return validar_archivo_expediente(self.cleaned_data.get("archivo"))

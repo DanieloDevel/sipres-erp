@@ -1,16 +1,16 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
 
-{% block content %}
-
+{% block extra_css %}
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
-
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/pages/index.css' %}?v=3">
+{% endblock %}
 
+{% block content %}
 
-<div class="rh-page almacen-page almacen-home">
+<div class="almacen-page almacen-home">
 
 
     <!-- =========================================================
@@ -212,6 +212,31 @@
             </a>
 
 
+            <a href="{% url 'almacen:cuarentenas' %}?embed=1" class="almacen-operacion-card">
+                <div class="almacen-operacion-icono"><i class="bi bi-cone-striped"></i></div>
+                <div class="almacen-operacion-contenido"><span class="almacen-operacion-estado">{{ total_cuarentenas }} pendientes</span><h3>Cuarentena</h3><p>Revisa, repara, reintegra o da de baja material observado.</p></div>
+                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
+            </a>
+
+            <a href="{% url 'almacen:incidencias' %}?embed=1" class="almacen-operacion-card">
+                <div class="almacen-operacion-icono"><i class="bi bi-exclamation-triangle"></i></div>
+                <div class="almacen-operacion-contenido"><span class="almacen-operacion-estado">{{ total_incidencias_abiertas }} abiertas</span><h3>Incidencias</h3><p>Da seguimiento a daños, incompletos y pérdidas.</p></div>
+                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
+            </a>
+
+            <a href="{% url 'almacen:bajas' %}?embed=1" class="almacen-operacion-card">
+                <div class="almacen-operacion-icono"><i class="bi bi-file-earmark-check"></i></div>
+                <div class="almacen-operacion-contenido"><span class="almacen-operacion-estado">{{ total_bajas_pendientes }} pendientes</span><h3>Bajas de almacén</h3><p>Genera relaciones, carga formatos autorizados y aplica bajas definitivas.</p></div>
+                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
+            </a>
+
+            <a href="{% url 'almacen:correcciones_devolucion' %}?embed=1" class="almacen-operacion-card">
+                <div class="almacen-operacion-icono"><i class="bi bi-arrow-counterclockwise"></i></div>
+                <div class="almacen-operacion-contenido"><span class="almacen-operacion-estado">{{ total_correcciones_pendientes }} pendientes</span><h3>Corregir devoluciones</h3><p>Solicita y autoriza correcciones sin borrar el registro original.</p></div>
+                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
+            </a>
+
+
         </div>
 
     </section>
@@ -296,6 +321,14 @@
 
                                 <i class="bi bi-hourglass-split"></i>
 
+                            {% elif requisicion.asistente_estado == "PREPARACION" %}<i class="bi bi-box-seam"></i>
+                            {% elif requisicion.asistente_estado == "GENERAR_VALE" %}<i class="bi bi-printer"></i>
+                            {% elif requisicion.asistente_estado == "EVIDENCIAS" %}<i class="bi bi-camera"></i>
+                            {% elif requisicion.asistente_estado == "DEVOLUCION" %}<i class="bi bi-box-arrow-in-down"></i>
+                            {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}<i class="bi bi-check-circle-fill"></i>
+                            {% elif requisicion.asistente_estado == "REQUIERE_OTRA_VISITA" %}<i class="bi bi-calendar-plus"></i>
+                            {% elif requisicion.asistente_estado == "LISTO_CERRAR_SERVICIO" %}<i class="bi bi-flag-fill"></i>
+                            {% elif requisicion.asistente_estado == "SERVICIO_CERRADO" %}<i class="bi bi-check2-all"></i>
                             {% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
 
                                 <i class="bi bi-clipboard-check-fill"></i>
@@ -344,6 +377,14 @@
                                     </span>
 
 
+                                {% elif requisicion.asistente_estado == "PREPARACION" %}<span class="almacen-estado almacen-estado-preparar">Preparación en curso</span>
+                                {% elif requisicion.asistente_estado == "GENERAR_VALE" %}<span class="almacen-estado almacen-estado-preparar">Lista para generar vale</span>
+                                {% elif requisicion.asistente_estado == "EVIDENCIAS" %}<span class="almacen-estado almacen-estado-revision">Entrega y evidencias</span>
+                                {% elif requisicion.asistente_estado == "DEVOLUCION" %}<span class="almacen-estado almacen-estado-info">Visita en campo</span>
+                                {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}<span class="almacen-estado almacen-estado-preparar">Visita terminada</span>
+                                {% elif requisicion.asistente_estado == "REQUIERE_OTRA_VISITA" %}<span class="almacen-estado almacen-estado-revision">Requiere otra visita</span>
+                                {% elif requisicion.asistente_estado == "LISTO_CERRAR_SERVICIO" %}<span class="almacen-estado almacen-estado-preparar">Trabajo concluido</span>
+                                {% elif requisicion.asistente_estado == "SERVICIO_CERRADO" %}<span class="almacen-estado almacen-estado-info">Servicio cerrado</span>
                                 {% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
 
                                     <span class="almacen-estado almacen-estado-preparar">
@@ -425,7 +466,11 @@
                                     </span>
 
 
-                                {{% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
+                                {% elif requisicion.asistente_estado == "PREPARACION" %}<i class="bi bi-box-seam"></i><span>Continúa apartando el material pendiente y cierra la preparación.</span>
+                                {% elif requisicion.asistente_estado == "GENERAR_VALE" %}<i class="bi bi-printer"></i><span>La preparación está completa. Genera el vale con los instaladores asignados.</span>
+                                {% elif requisicion.asistente_estado == "EVIDENCIAS" %}<i class="bi bi-camera"></i><span>Reúne fotografías y vale firmado para confirmar la entrega.</span>
+                                {% elif requisicion.asistente_estado == "DEVOLUCION" %}<i class="bi bi-box-arrow-in-down"></i><span>El material fue entregado. Puedes reimprimir el vale o registrar lo que regresa.</span>
+                                {% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
 
                                     <i class="bi bi-clipboard-check-fill"></i>
 
@@ -527,6 +572,17 @@
                                 </span>
 
 
+                            {% elif requisicion.asistente_estado == "PREPARACION" or requisicion.asistente_estado == "GENERAR_VALE" or requisicion.asistente_estado == "EVIDENCIAS" %}
+                                <a href="{% url 'almacen:preparacion_servicio' requisicion.preparacion_operativa.pk %}?embed=1" class="btn btn-success"><i class="bi bi-arrow-right-circle"></i> Continuar proceso</a>
+                                {% if requisicion.vale_operativo %}<a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-outline-primary mt-2"><i class="bi bi-printer"></i> Reimprimir vale</a>{% endif %}
+                            {% elif requisicion.asistente_estado == "DEVOLUCION" %}
+                                <a href="{% url 'almacen:registrar_devolucion' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-success"><i class="bi bi-box-arrow-in-down"></i> Registrar devolución</a>
+                                <a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-outline-primary mt-2"><i class="bi bi-printer"></i> Reimprimir vale</a>
+                            {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}
+                                <a href="{% url 'almacen:conclusion_visita' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-outline-success"><i class="bi bi-check-circle"></i> Concluir visita</a>
+                                <a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-outline-primary mt-2"><i class="bi bi-printer"></i> Reimprimir vale</a>
+                            {% elif requisicion.asistente_estado == "REQUIERE_OTRA_VISITA" or requisicion.asistente_estado == "LISTO_CERRAR_SERVICIO" or requisicion.asistente_estado == "SERVICIO_CERRADO" %}
+                                <a href="{% url 'almacen:conclusion_visita' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-outline-success"><i class="bi bi-eye"></i> Ver conclusión</a>
                             {% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
 
                                 <a href="{% url 'almacen:orden_preparacion_servicio' requisicion.pk %}?embed=1"

@@ -3,15 +3,17 @@
 
 {% block title %}Cotizaciones{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<div class="ui-page ventas-page">
 
-<div class="rh-page ventas-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
-            <span class="rh-eyebrow">
+            <span class="ui-eyebrow">
                 <i class="bi bi-receipt-cutoff"></i>
                 Ventas
             </span>
@@ -22,9 +24,9 @@
         </div>
     </div>
 
-    <div class="rh-card">
+    <div class="ui-card">
 
-        <form method="get" class="rh-filters-form js-ventas-cotizaciones-filtros">
+        <form method="get" class="ui-filters-form js-ventas-cotizaciones-filtros">
             <div class="row g-2 align-items-end">
                 <div class="col-12 col-lg-5">
                     <label class="form-label">Buscar</label>
@@ -69,7 +71,7 @@
         </form>
 
         <div class="table-responsive mt-3">
-            <table class="table rh-table align-middle">
+            <table class="table ui-table align-middle">
                 <thead>
                     <tr>
                         <th>Folio</th>
@@ -122,7 +124,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="9">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-receipt-cutoff"></i>
                                 <h4>No hay cotizaciones registradas</h4>
                                 <p>Primero crea una cotización desde un expediente de servicio.</p>

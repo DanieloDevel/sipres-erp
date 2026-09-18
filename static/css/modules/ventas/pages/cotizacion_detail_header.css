@@ -14,7 +14,7 @@
     margin-bottom: 10px !important;
     padding: 9px 11px;
 
-    background: #ffffff;
+    background: var(--color-surface);
     border: 1px solid rgba(15, 23, 42, 0.09);
     border-radius: 14px;
     box-shadow: 0 7px 18px rgba(15, 23, 42, 0.05);
@@ -43,9 +43,9 @@
     margin-bottom: 2px;
 }
 
-.cotizador-page .cotizador-header .rh-eyebrow {
+.cotizador-page .cotizador-header .ui-eyebrow {
     margin: 0;
-    color: #1d4ed8;
+    color: var(--color-info-strong);
     font-size: 0.66rem;
     letter-spacing: 0.055em;
 }
@@ -53,7 +53,7 @@
 .cotizador-page .cotizador-header h1 {
     margin: 0;
     overflow: hidden;
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 1.28rem;
     font-weight: 900;
     line-height: 1.08;
@@ -69,7 +69,7 @@
     min-width: 0;
     margin: 4px 0 0;
     overflow: hidden;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: 0.72rem;
     line-height: 1.2;
     text-overflow: ellipsis;
@@ -78,7 +78,7 @@
 
 .cotizador-page .cotizador-header p strong {
     overflow: hidden;
-    color: #334155;
+    color: var(--color-text-strong);
     font-weight: 800;
     text-overflow: ellipsis;
 }
@@ -95,7 +95,7 @@
     overflow: hidden;
 
     color: #1e40af;
-    background: #dbeafe;
+    background: var(--color-info-muted);
     border: 1px solid #bfdbfe;
     border-radius: 999px;
 
@@ -113,15 +113,15 @@
 }
 
 .cotizador-estado-badge[data-status="BORRADOR"] {
-    color: #475569;
-    background: #f1f5f9;
-    border-color: #cbd5e1;
+    color: var(--color-text-secondary);
+    background: var(--color-surface-subtle);
+    border-color: var(--color-border-strong);
 }
 
 .cotizador-estado-badge[data-status="EN_REVISION"],
 .cotizador-estado-badge[data-status="PENDIENTE_AUTORIZACION"],
 .cotizador-estado-badge[data-status="ENVIADA"] {
-    color: #92400e;
+    color: var(--color-warning);
     background: #fef3c7;
     border-color: #fde68a;
 }
@@ -129,8 +129,8 @@
 .cotizador-estado-badge[data-status="AUTORIZADA"],
 .cotizador-estado-badge[data-status="APROBADA"],
 .cotizador-estado-badge[data-status="ACEPTADA"] {
-    color: #166534;
-    background: #dcfce7;
+    color: var(--color-success-text);
+    background: var(--color-success-muted);
     border-color: #bbf7d0;
 }
 
@@ -142,7 +142,7 @@
 }
 
 .cotizador-estado-badge[data-status="CORRECCION_SOLICITADA"] {
-    color: #9a3412;
+    color: var(--color-warning-text);
     background: #ffedd5;
     border-color: #fed7aa;
 }
@@ -161,33 +161,33 @@
     margin: 0 !important;
 }
 
-.cotizador-page .cotizador-kpi-grid .rh-kpi-card {
+.cotizador-page .cotizador-kpi-grid .ui-kpi-card {
     min-width: 0 !important;
     min-height: 59px;
     max-height: 59px !important;
     padding: 7px 9px !important;
     overflow: hidden;
 
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
     border-radius: 9px !important;
     box-shadow: none;
 }
 
-.cotizador-page .cotizador-kpi-grid .rh-kpi-card span {
+.cotizador-page .cotizador-kpi-grid .ui-kpi-card span {
     margin-bottom: 3px;
-    color: #64748b;
+    color: var(--color-text-muted);
     font-size: 0.61rem;
     font-weight: 750;
 }
 
-.cotizador-page .cotizador-kpi-grid .rh-kpi-card strong {
+.cotizador-page .cotizador-kpi-grid .ui-kpi-card strong {
     display: block;
     max-width: calc(100% - 18px);
     padding: 0;
     overflow: hidden;
 
-    color: #0f172a;
+    color: var(--color-text);
     font-size: 0.86rem !important;
     font-weight: 900;
     line-height: 1.08;
@@ -195,7 +195,7 @@
     white-space: nowrap;
 }
 
-.cotizador-page .cotizador-kpi-grid .rh-kpi-card i {
+.cotizador-page .cotizador-kpi-grid .ui-kpi-card i {
     right: 7px;
     bottom: 6px;
     color: rgba(15, 23, 42, 0.09);
@@ -269,8 +269,8 @@
     height: 17px;
     padding: 0 4px;
 
-    color: #ffffff;
-    background: #2563eb;
+    color: var(--color-surface);
+    background: var(--color-info);
     border-radius: 999px;
 
     font-size: 0.56rem;
@@ -299,7 +299,7 @@
     min-height: 34px;
     padding: 7px 9px;
 
-    color: #334155;
+    color: var(--color-text-strong);
     border-radius: 7px;
 
     font-size: 0.75rem;
@@ -307,19 +307,19 @@
 
 .cotizador-tool-menu .dropdown-item:hover,
 .cotizador-tool-menu .dropdown-item:focus {
-    color: #1d4ed8;
-    background: #eff6ff;
+    color: var(--color-info-strong);
+    background: var(--color-info-soft);
 }
 
 .cotizador-tool-menu .dropdown-item i {
     width: 16px;
-    color: #2563eb;
+    color: var(--color-info);
     text-align: center;
 }
 
 .cotizador-tool-menu-title {
     padding: 4px 9px 2px;
-    color: #94a3b8;
+    color: var(--color-text-subtle);
     font-size: 0.58rem;
     font-weight: 850;
     text-transform: uppercase;
@@ -404,7 +404,7 @@
 
     z-index: 1025;
 
-    background: #ffffff;
+    background: var(--color-surface);
 
     box-shadow:
         0 5px 14px rgba(15, 23, 42, 0.08);
@@ -423,7 +423,7 @@
 
     height: 1px;
 
-    background: #e2e8f0;
+    background: var(--color-border);
 }
 
 
@@ -471,6 +471,6 @@
 
     background: rgba(37, 99, 235, 0.04) !important;
 
-    border: 2px dashed #2563eb !important;
+    border: 2px dashed var(--color-info) !important;
     border-radius: 6px;
 }

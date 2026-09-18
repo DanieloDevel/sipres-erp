@@ -1,0 +1,89 @@
+.ui-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.ui-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+}
+
+.ui-table th {
+    text-align: left;
+    color: var(--text-secondary);
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 11px 10px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.ui-table td {
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--border-color);
+    vertical-align: middle;
+}
+
+.ui-table td strong {
+    display: block;
+    font-weight: 800;
+}
+
+.ui-table td small {
+    display: block;
+    color: var(--text-secondary);
+    margin-top: 3px;
+}
+
+.ui-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(15, 97, 255, 0.10);
+    color: var(--primary-hover);
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ui-badge.muted {
+    background: var(--color-gray-bone);
+    color: var(--text-secondary);
+}
+
+.ui-actions {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.ui-actions-inner {
+    display: inline-flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+}
+
+.ui-actions a,
+.ui-actions-inner a {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--color-gray-bone);
+    color: var(--primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.ui-actions a:hover,
+.ui-actions-inner a:hover {
+    background: var(--color-brand-soft);
+}
+
+.ui-actions a:hover {
+    background: var(--color-brand-soft);
+}

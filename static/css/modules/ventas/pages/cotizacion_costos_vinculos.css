@@ -28,9 +28,9 @@
 
     height: 0;
 
-    border-top: 1px solid #94a3b8;
+    border-top: 1px solid var(--color-text-subtle);
 
-    color: #94a3b8;
+    color: var(--color-text-subtle);
 
     opacity: .72;
 

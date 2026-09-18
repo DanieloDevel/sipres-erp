@@ -49,7 +49,7 @@ class ExistenciaAlmacenInline(admin.TabularInline):
         'observaciones',
         'activo',
     )
-    readonly_fields = ('cantidad_disponible',)
+    readonly_fields = ('cantidad_reservada', 'cantidad_disponible')
 
 
 @admin.register(ProductoAlmacen)
@@ -120,6 +120,7 @@ class ExistenciaAlmacenAdmin(admin.ModelAdmin):
     )
 
     readonly_fields = (
+        'cantidad_reservada',
         'cantidad_disponible',
         'creado_en',
         'actualizado_en',

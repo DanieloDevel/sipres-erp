@@ -3,13 +3,16 @@
 
 {% block title %}Días no laborables | RH{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-calendar-x"></i>
@@ -18,15 +21,15 @@
             <p>Festivos oficiales, memorándums internos y suspensiones que no deben generar faltas.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:dia_no_laborable_create' %}?embed=1" class="rh-btn-primary">
+        <a href="{% url 'recursos_humanos:dia_no_laborable_create' %}?embed=1" class="ui-btn-primary">
             <i class="bi bi-plus-circle"></i>
             Nuevo día
         </a>
     </div>
 
-    <div class="rh-dashboard-grid">
+    <div class="ui-dashboard-grid">
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-calendar3"></i>
             <div>
                 <span>Total registrados</span>
@@ -35,7 +38,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-check-circle"></i>
             <div>
                 <span>Activos</span>
@@ -44,7 +47,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-file-earmark-text"></i>
             <div>
                 <span>Memorándum</span>
@@ -53,7 +56,7 @@
             </div>
         </div>
 
-        <div class="rh-kpi-card">
+        <div class="ui-kpi-card">
             <i class="bi bi-flag"></i>
             <div>
                 <span>Festivos oficiales</span>
@@ -64,7 +67,7 @@
 
     </div>
 
-    <div class="rh-card mt-3">
+    <div class="ui-card mt-3">
         <form method="get" class="row g-3">
 
             <input type="hidden" name="embed" value="1">
@@ -115,12 +118,12 @@
             </div>
 
             <div class="col-md-12 d-flex justify-content-end gap-2">
-                <a href="{% url 'recursos_humanos:dias_no_laborables' %}?embed=1" class="rh-btn-light">
+                <a href="{% url 'recursos_humanos:dias_no_laborables' %}?embed=1" class="ui-btn-light">
                     <i class="bi bi-x-circle"></i>
                     Limpiar
                 </a>
 
-                <button type="submit" class="rh-btn-primary">
+                <button type="submit" class="ui-btn-primary">
                     <i class="bi bi-funnel"></i>
                     Filtrar
                 </button>
@@ -129,9 +132,9 @@
         </form>
     </div>
 
-    <div class="rh-card mt-3">
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+    <div class="ui-card mt-3">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Periodo</th>
@@ -159,14 +162,14 @@
                         </td>
 
                         <td>
-                            <span class="rh-badge muted">{{ dia.get_tipo_display }}</span>
+                            <span class="ui-badge muted">{{ dia.get_tipo_display }}</span>
                         </td>
 
                         <td>
                             {% if dia.empresa %}
                                 {{ dia.empresa.nombre_comercial }}
                             {% else %}
-                                <span class="rh-badge success">Todas</span>
+                                <span class="ui-badge success">Todas</span>
                             {% endif %}
                         </td>
 
@@ -180,14 +183,14 @@
 
                         <td>
                             {% if dia.activo %}
-                                <span class="rh-badge success">Activo</span>
+                                <span class="ui-badge success">Activo</span>
                             {% else %}
-                                <span class="rh-badge danger">Inactivo</span>
+                                <span class="ui-badge danger">Inactivo</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'recursos_humanos:dia_no_laborable_detail' dia.id %}?embed=1" title="Ver">
                                     <i class="bi bi-eye"></i>
                                 </a>
@@ -205,7 +208,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="7">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-calendar-x"></i>
                                 <h4>Sin días no laborables</h4>
                                 <p>Aún no se han registrado festivos, memorándums o suspensiones.</p>

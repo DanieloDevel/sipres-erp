@@ -3,14 +3,16 @@
 
 {% block title %}Roles | Sistema{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-shield-lock"></i>
@@ -19,15 +21,15 @@
             <p>Roles por área funcional y jerarquía dentro del ERP.</p>
         </div>
 
-        <a href="{% url 'sistema:dashboard' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'sistema:dashboard' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
     </div>
 
-    <div class="rh-card">
-        <div class="rh-table-wrap">
-            <table class="rh-table">
+    <div class="ui-card">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
                 <thead>
                     <tr>
                         <th>Rol</th>
@@ -52,20 +54,20 @@
 
                         <td>
                             {% with total=rol.permisos_modulo.all|length %}
-                                <span class="rh-badge muted">{{ total }} módulo(s)</span>
+                                <span class="ui-badge muted">{{ total }} módulo(s)</span>
                             {% endwith %}
                         </td>
 
                         <td>
                             {% if rol.activo %}
-                                <span class="rh-badge success">Activo</span>
+                                <span class="ui-badge success">Activo</span>
                             {% else %}
-                                <span class="rh-badge danger">Inactivo</span>
+                                <span class="ui-badge danger">Inactivo</span>
                             {% endif %}
                         </td>
 
-                        <td class="rh-actions">
-                            <div class="rh-actions-inner">
+                        <td class="ui-actions">
+                            <div class="ui-actions-inner">
                                 <a href="{% url 'sistema:rol_detail' rol.id %}?embed=1" title="Ver permisos">
                                     <i class="bi bi-eye"></i>
                                 </a>
@@ -75,7 +77,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="6">
-                            <div class="rh-empty">
+                            <div class="ui-empty">
                                 <i class="bi bi-shield-x"></i>
                                 <h4>Sin roles registrados</h4>
                                 <p>Ejecuta el comando de carga base del sistema.</p>

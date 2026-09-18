@@ -3,13 +3,16 @@
 
 {% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/trabajadores.css' %}">
+<section class="ui-page">
 
-<section class="rh-page">
-
-    <div class="rh-header">
+    <div class="ui-header">
         <div>
             <h2>
                 <i class="bi bi-clipboard-check"></i>
@@ -24,19 +27,19 @@
         </div>
 
         {% if trabajador %}
-        <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
         {% else %}
-        <a href="{% url 'recursos_humanos:resguardos' %}?embed=1" class="rh-btn-light">
+        <a href="{% url 'recursos_humanos:resguardos' %}?embed=1" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
         {% endif %}
     </div>
 
-    <form method="post" enctype="multipart/form-data" class="rh-card rh-form-card" novalidate>
+    <form method="post" enctype="multipart/form-data" class="ui-card ui-form-card" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -47,8 +50,8 @@
         </div>
         {% endif %}
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-person-check"></i>
                 <div>
                     <h3>Asignación</h3>
@@ -93,8 +96,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-box-seam"></i>
                 <div>
                     <h3>Artículos resguardados</h3>
@@ -112,9 +115,9 @@
             </div>
             {% endif %}
 
-            <div class="rh-resguardo-detalles">
+            <div class="ui-resguardo-detalles">
                 {% for detalle_form in formset %}
-                <div class="rh-detail-card rh-resguardo-item">
+                <div class="ui-detail-card ui-resguardo-item">
 
                     {% for hidden in detalle_form.hidden_fields %}
                     {{ hidden }}
@@ -128,7 +131,7 @@
                     </div>
                     {% endif %}
 
-                    <div class="rh-section-title mb-3">
+                    <div class="ui-section-title mb-3">
                         <i class="bi bi-box"></i>
                         <div>
                             <h3>Artículo {{ forloop.counter }}</h3>
@@ -212,7 +215,7 @@
 
                         {% if detalle_form.DELETE %}
                         <div class="col-md-12">
-                            <div class="rh-check-box">
+                            <div class="ui-check-box">
                                 {{ detalle_form.DELETE }}
                                 <label class="form-check-label fw-semibold"
                                     for="{{ detalle_form.DELETE.id_for_label }}">
@@ -228,8 +231,8 @@
             </div>
         </div>
 
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-camera"></i>
                 <div>
                     <h3>Evidencia fotográfica</h3>
@@ -242,11 +245,11 @@
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.evidencia_fotografica_1.label }}</label>
 
-                    <div class="rh-camera-input">
+                    <div class="ui-camera-input">
                         {{ form.evidencia_fotografica_1 }}
 
                         <button type="button"
-                                class="rh-camera-btn"
+                                class="ui-camera-btn"
                                 data-camera-target="{{ form.evidencia_fotografica_1.id_for_label }}"
                                 title="Tomar foto">
                             <i class="bi bi-camera"></i>
@@ -265,11 +268,11 @@
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.evidencia_fotografica_2.label }}</label>
 
-                    <div class="rh-camera-input">
+                    <div class="ui-camera-input">
                         {{ form.evidencia_fotografica_2 }}
 
                         <button type="button"
-                                class="rh-camera-btn"
+                                class="ui-camera-btn"
                                 data-camera-target="{{ form.evidencia_fotografica_2.id_for_label }}"
                                 title="Tomar foto">
                             <i class="bi bi-camera"></i>
@@ -288,11 +291,11 @@
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.evidencia_fotografica_3.label }}</label>
 
-                    <div class="rh-camera-input">
+                    <div class="ui-camera-input">
                         {{ form.evidencia_fotografica_3 }}
 
                         <button type="button"
-                                class="rh-camera-btn"
+                                class="ui-camera-btn"
                                 data-camera-target="{{ form.evidencia_fotografica_3.id_for_label }}"
                                 title="Tomar foto">
                             <i class="bi bi-camera"></i>
@@ -310,8 +313,8 @@
 
             </div>
         </div>
-        <div class="rh-form-section">
-            <div class="rh-section-title">
+        <div class="ui-form-section">
+            <div class="ui-section-title">
                 <i class="bi bi-chat-left-text"></i>
                 <div>
                     <h3>Observaciones</h3>
@@ -330,7 +333,7 @@
                 </div>
 
                 <div class="col-md-4">
-                    <div class="rh-check-box">
+                    <div class="ui-check-box">
                         {{ form.activo }}
                         <label class="form-check-label fw-semibold" for="{{ form.activo.id_for_label }}">
                             {{ form.activo.label }}
@@ -344,18 +347,18 @@
             </div>
         </div>
 
-        <div class="rh-form-actions">
+        <div class="ui-form-actions">
             {% if trabajador %}
-            <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
             {% else %}
-            <a href="{% url 'recursos_humanos:resguardos' %}?embed=1" class="rh-btn-light">
+            <a href="{% url 'recursos_humanos:resguardos' %}?embed=1" class="ui-btn-light">
                 Cancelar
             </a>
             {% endif %}
 
-            <button type="submit" class="rh-btn-primary">
+            <button type="submit" class="ui-btn-primary">
                 <i class="bi bi-save"></i>
                 Guardar resguardo
             </button>
