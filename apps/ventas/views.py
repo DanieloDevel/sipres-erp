@@ -4624,6 +4624,58 @@ def cotizacion_registrar_anticipo(request, pk):
 
 
 @login_required
+@permiso_modulo_required("VENTAS", "enviar")
+@transaction.atomic
+def cotizacion_enviar_proyectos(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_for_update(),
+        pk=pk, estado=Cotizacion.EstadoCotizacion.ACEPTADA, activo=True,
+    )
+    if request.method != "POST":
+        return redirect("ventas:cotizaciones_aceptadas")
+    if hasattr(cotizacion, "requisicion_material"):
+        messages.info(request, "Esta cotización ya cuenta con una requisición operativa.")
+        return redirect("ventas:cotizaciones_aceptadas")
+    try:
+        control = cotizacion.control_anticipo
+    except ControlAnticipoCotizacion.DoesNotExist:
+        control = None
+    estados_habilitados = {
+        ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO,
+        ControlAnticipoCotizacion.EstadoAnticipo.NO_REQUIERE,
+    }
+    if not control or control.estado not in estados_habilitados:
+        messages.error(request, "Primero registra el anticipo o la condición de pago autorizada.")
+        return redirect("ventas:cotizaciones_aceptadas")
+    if not cotizacion.fecha_envio_proyectos:
+        cotizacion.fecha_envio_proyectos = timezone.now()
+        cotizacion.enviada_proyectos_por = request.user
+        cotizacion.save(update_fields=["fecha_envio_proyectos", "enviada_proyectos_por", "actualizado_en"])
+        messages.success(request, "La cotización aprobada fue entregada a Proyectos.")
+    else:
+        messages.info(request, "La cotización ya había sido entregada a Proyectos; no se duplicó el envío.")
+    return redirect("ventas:cotizaciones_aceptadas")
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "ver")
+def proyectos_cotizaciones_aprobadas(request):
+    cotizaciones = list(Cotizacion.objects.select_related(
+        "cliente", "expediente", "enviada_proyectos_por", "control_anticipo",
+    ).filter(
+        estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+        activo=True,
+        fecha_envio_proyectos__isnull=False,
+    ).order_by("-fecha_envio_proyectos"))
+    for cotizacion in cotizaciones:
+        try:
+            cotizacion.requisicion_material_obj = cotizacion.requisicion_material
+        except RequisicionMaterialVenta.DoesNotExist:
+            cotizacion.requisicion_material_obj = None
+    return render(request, "ventas/proyectos/cotizaciones_aprobadas.html", {"cotizaciones": cotizaciones})
+
+
+@login_required
 @permiso_modulo_required("VENTAS", "editar")
 @transaction.atomic
 def cotizacion_copiar_nueva_version(request, pk):
@@ -4786,7 +4838,7 @@ def cotizacion_versiones_index(request, consecutivo):
 
 
 @login_required
-@permiso_modulo_required("VENTAS", "editar")
+@permiso_modulo_required("PROYECTOS", "crear")
 @transaction.atomic
 def cotizacion_generar_requisicion_material(request, pk):
     cotizacion = get_object_or_404(
@@ -4796,18 +4848,22 @@ def cotizacion_generar_requisicion_material(request, pk):
         activo=True,
     )
 
+    if not cotizacion.fecha_envio_proyectos:
+        messages.error(request, "Ventas todavía no ha entregado esta cotización a Proyectos.")
+        return redirect("ventas:proyectos_cotizaciones_aprobadas")
+
     if request.method == "POST":
         existente = RequisicionMaterialVenta.objects.filter(cotizacion=cotizacion).first()
         if existente:
             messages.info(request, f"La requisición {existente.folio} ya existe; su proceso no fue reiniciado.")
-            return redirect("ventas:cotizaciones_aceptadas")
+            return redirect("ventas:proyectos_cotizaciones_aprobadas")
         try:
             control = cotizacion.control_anticipo
         except ControlAnticipoCotizacion.DoesNotExist:
             messages.error(
                 request, "Primero debes registrar el anticipo o la condición de pago."
             )
-            return redirect("ventas:cotizaciones_aceptadas")
+            return redirect("ventas:proyectos_cotizaciones_aprobadas")
 
         if control.estado not in [
             ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO,
@@ -4817,7 +4873,7 @@ def cotizacion_generar_requisicion_material(request, pk):
                 request,
                 "La cotización aún no tiene anticipo recibido o condición de pago autorizada.",
             )
-            return redirect("ventas:cotizaciones_aceptadas")
+            return redirect("ventas:proyectos_cotizaciones_aprobadas")
 
         requisicion, creada = generar_requisicion_material_desde_cotizacion(
             cotizacion, usuario=request.user
@@ -4850,7 +4906,7 @@ def cotizacion_generar_requisicion_material(request, pk):
                 f"La requisición {requisicion.folio} ya existía. Se marcó como enviada a Almacén.",
             )
 
-    return redirect("ventas:cotizaciones_aceptadas")
+    return redirect("ventas:proyectos_cotizaciones_aprobadas")
 
 
 @login_required

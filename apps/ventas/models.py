@@ -1086,6 +1086,15 @@ class Cotizacion(models.Model):
 
     fecha_envio = models.DateTimeField(blank=True, null=True)
 
+    enviada_proyectos_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="cotizaciones_entregadas_proyectos",
+    )
+    fecha_envio_proyectos = models.DateTimeField(blank=True, null=True)
+
     observaciones_envio = models.TextField(blank=True, null=True)
 
     creada_por = models.ForeignKey(

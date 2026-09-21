@@ -210,6 +210,8 @@ urlpatterns = [
         views.cotizacion_registrar_anticipo,
         name="cotizacion_registrar_anticipo",
     ),
+    path("cotizaciones/<int:pk>/enviar-proyectos/", views.cotizacion_enviar_proyectos, name="cotizacion_enviar_proyectos"),
+    path("proyectos/cotizaciones-aprobadas/", views.proyectos_cotizaciones_aprobadas, name="proyectos_cotizaciones_aprobadas"),
     path(
         "cotizaciones/<int:pk>/copiar-version/",
         views.cotizacion_copiar_nueva_version,

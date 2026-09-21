@@ -13,6 +13,7 @@ from apps.ventas.models import (
     ContactoCliente,
     Cotizacion,
     CotizacionDetalle,
+    ControlAnticipoCotizacion,
     ExpedienteServicio,
     DireccionCliente,
     RequisicionMaterialVenta,
@@ -154,7 +155,7 @@ class TransicionesFlujoVentasTests(TestCase):
     def test_reenviar_requisicion_conserva_cierre_fechas_y_partidas(self):
         cotizacion = Cotizacion.objects.create(
             expediente=self.expediente, cliente=self.cliente,
-            asunto="Cotización", estado="ACEPTADA",
+            asunto="Cotización", estado="ACEPTADA", fecha_envio_proyectos=timezone.now(),
         )
         requisicion, _ = generar_requisicion_material_desde_cotizacion(cotizacion)
         fecha = timezone.now()
@@ -178,6 +179,40 @@ class TransicionesFlujoVentasTests(TestCase):
         self.assertTrue(requisicion.resultado_almacen_enviado)
         self.assertEqual(self.expediente.estado, "LISTO_PARA_OPERACION")
         self.assertEqual(RequisicionMaterialVenta.objects.count(), 1)
+
+    def test_ventas_entrega_a_proyectos_solo_con_pago_habilitado_y_sin_duplicar(self):
+        cotizacion = Cotizacion.objects.create(
+            expediente=self.expediente, cliente=self.cliente,
+            asunto="Cotización para Proyectos", estado="ACEPTADA",
+        )
+        url = reverse("ventas:cotizacion_enviar_proyectos", args=[cotizacion.pk])
+        self.client.post(url)
+        cotizacion.refresh_from_db()
+        self.assertIsNone(cotizacion.fecha_envio_proyectos)
+        ControlAnticipoCotizacion.objects.create(
+            cotizacion=cotizacion,
+            estado=ControlAnticipoCotizacion.EstadoAnticipo.NO_REQUIERE,
+        )
+        self.client.post(url)
+        cotizacion.refresh_from_db()
+        fecha = cotizacion.fecha_envio_proyectos
+        self.assertIsNotNone(fecha)
+        self.assertEqual(cotizacion.enviada_proyectos_por, self.usuario)
+        self.client.post(url)
+        cotizacion.refresh_from_db()
+        self.assertEqual(cotizacion.fecha_envio_proyectos, fecha)
+
+    def test_proyectos_no_genera_requisicion_sin_entrega_formal_de_ventas(self):
+        cotizacion = Cotizacion.objects.create(
+            expediente=self.expediente, cliente=self.cliente,
+            asunto="Sin entrega", estado="ACEPTADA",
+        )
+        ControlAnticipoCotizacion.objects.create(
+            cotizacion=cotizacion,
+            estado=ControlAnticipoCotizacion.EstadoAnticipo.NO_REQUIERE,
+        )
+        self.client.post(reverse("ventas:cotizacion_generar_requisicion_material", args=[cotizacion.pk]))
+        self.assertFalse(RequisicionMaterialVenta.objects.filter(cotizacion=cotizacion).exists())
 
 
 class GeneracionRequisicionTests(TestCase):

@@ -19,6 +19,13 @@ Estas reglas son el contrato mínimo antes de ampliar la operación física de A
 
 ## Generación de requisiciones
 
+- Ventas elabora la cotización; Dirección la autoriza internamente; Ventas la
+  envía al cliente y registra su aceptación y condición de pago.
+- Ventas no genera la requisición operativa. Cuando la cotización fue aceptada
+  y el pago quedó habilitado, la entrega formalmente a Proyectos.
+- Sólo Proyectos, con permiso de creación, puede generar la requisición y
+  enviarla a Almacén. Un acceso directo sin el traspaso de Ventas se rechaza.
+- El traspaso a Proyectos es idempotente y conserva quién y cuándo lo realizó.
 - Una cotización sólo puede tener una requisición de material.
 - Crear la requisición, copiar sus partidas, marcarla enviada y actualizar el expediente forman una operación atómica.
 - Un error intermedio no debe conservar una requisición parcial.

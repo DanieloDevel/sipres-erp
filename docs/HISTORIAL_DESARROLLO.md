@@ -1,5 +1,21 @@
 # Historial de desarrollo de SiPREs
 
+## 2026-09-21 — Traspaso operativo de Ventas a Proyectos
+
+- Se conservó el circuito comercial existente: Ventas elabora, Dirección
+  autoriza, Ventas envía al cliente y registra aceptación y pago.
+- Después de ese circuito, Ventas ahora entrega formalmente la cotización a
+  Proyectos, con responsable y fecha; el reintento no duplica el traspaso.
+- Se retiró de Ventas la acción de generar directamente la requisición.
+  Proyectos dispone de una bandeja de cotizaciones aprobadas y es quien genera
+  y envía la requisición a Almacén.
+- No se continuó el intento parcial de alternativas: primero se corrigió el
+  propietario de la requisición. La resolución de alternativas por Proyectos
+  corresponde al siguiente bloque.
+- Verificación: 211 pruebas aprobadas con `config.settings_test`; `check`,
+  comparación de migraciones y `git diff --check` limpios. La migración
+  `ventas.0023` fue creada, pero no aplicada a la base actual.
+
 ## 2026-09-18 — Espera de compras protegida en el apartado
 
 - Se detectó y cerró un desacuerdo entre interfaz y servicio: la pantalla no

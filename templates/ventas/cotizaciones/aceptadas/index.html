@@ -167,19 +167,21 @@
                                 </button>
                                 {% if cotizacion.control_anticipo_obj %}
                                     {% if cotizacion.control_anticipo_obj.estado == "RECIBIDO" or cotizacion.control_anticipo_obj.estado == "NO_REQUIERE" %}
-                                        {% if not cotizacion.requisicion_material_obj %}
+                                        {% if not cotizacion.fecha_envio_proyectos and not cotizacion.requisicion_material_obj %}
                                         <form method="post"
-                                            action="{% url 'ventas:cotizacion_generar_requisicion_material' cotizacion.pk %}"
+                                            action="{% url 'ventas:cotizacion_enviar_proyectos' cotizacion.pk %}"
                                             class="d-inline"
-                                            onsubmit="return confirm('¿Deseas generar la lista de materiales y enviarla a Almacén?');">
+                                            onsubmit="return confirm('¿Entregar esta cotización aprobada a Proyectos para que prepare la requisición?');">
                                             {% csrf_token %}
 
                                             <button type="submit"
                                                     class="btn btn-sm btn-outline-dark"
-                                                    title="Generar lista de materiales para Almacén">
-                                                <i class="bi bi-box-seam"></i>
+                                                    title="Entregar a Proyectos">
+                                                <i class="bi bi-kanban"></i>
                                             </button>
                                         </form>
+                                        {% elif cotizacion.fecha_envio_proyectos and not cotizacion.requisicion_material_obj %}
+                                        <span class="badge text-bg-info" title="Proyectos debe generar la requisición">En Proyectos</span>
                                         {% else %}
                                         <a href="{% url 'ventas:requisicion_material_detail' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=aceptadas"
                                         class="btn btn-sm btn-outline-success"
