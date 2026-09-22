@@ -154,7 +154,7 @@
     display: grid;
 
     grid-template-columns:
-        48px minmax(0, 1fr);
+        48px minmax(0, 1fr) minmax(150px, 178px);
 
     gap: 12px;
 
@@ -225,6 +225,16 @@
     color: var(--color-success);
 }
 
+.almacen-icono-circulo.estado-en-sitio {
+    background: #ede9fe;
+    color: #6d28d9;
+}
+
+.almacen-icono-circulo.estado-visita-terminada {
+    background: #dcfce7;
+    color: #15803d;
+}
+
 
 /* ============================================================
    ESTADO + FOLIO
@@ -271,6 +281,16 @@
 .almacen-requisicion-estado.estado-revisado {
     background: #dcfce7;
     color: var(--color-success);
+}
+
+.almacen-requisicion-estado.estado-en-sitio {
+    background: #ede9fe;
+    color: #6d28d9;
+}
+
+.almacen-requisicion-estado.estado-visita-terminada {
+    background: #dcfce7;
+    color: #15803d;
 }
 
 .almacen-requisicion-folio {
@@ -420,6 +440,114 @@
 
 
 /* ============================================================
+   SEGUIMIENTO VERTICAL
+============================================================ */
+
+.almacen-requisicion-seguimiento {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+
+    min-width: 0;
+    padding: 2px 0 2px 14px;
+
+    border-left: 1px solid var(--color-border);
+}
+
+.almacen-seguimiento-titulo {
+    display: block;
+    margin: 0 0 9px 1px;
+
+    color: var(--color-text-subtle);
+    font-size: .64rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.almacen-seguimiento-lista {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.almacen-seguimiento-etapa {
+    position: relative;
+
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 7px;
+    align-items: center;
+
+    min-height: 31px;
+    padding-bottom: 5px;
+}
+
+.almacen-seguimiento-etapa:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 21px;
+    bottom: -1px;
+    left: 10px;
+
+    width: 2px;
+    background: #e2e8f0;
+}
+
+.almacen-seguimiento-marcador {
+    position: relative;
+    z-index: 1;
+
+    width: 22px;
+    height: 22px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 2px solid #dbe3ed;
+    border-radius: 50%;
+    background: var(--color-surface);
+
+    color: #94a3b8;
+    font-size: .61rem;
+    font-weight: 800;
+}
+
+.almacen-seguimiento-nombre {
+    color: #94a3b8;
+    font-size: .67rem;
+    font-weight: 650;
+    line-height: 1.18;
+}
+
+.almacen-seguimiento-etapa.completada .almacen-seguimiento-marcador {
+    border-color: #86efac;
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.almacen-seguimiento-etapa.completada:not(:last-child)::after {
+    background: #86efac;
+}
+
+.almacen-seguimiento-etapa.completada .almacen-seguimiento-nombre {
+    color: #64748b;
+}
+
+.almacen-seguimiento-etapa.actual .almacen-seguimiento-marcador {
+    border-color: #7c3aed;
+    background: #7c3aed;
+    color: #fff;
+    box-shadow: 0 0 0 4px #ede9fe;
+}
+
+.almacen-seguimiento-etapa.actual .almacen-seguimiento-nombre {
+    color: #5b21b6;
+    font-weight: 800;
+}
+
+
+/* ============================================================
    ACCIONES
 ============================================================ */
 
@@ -522,7 +650,7 @@
 @media (max-width: 850px) {
 
     .almacen-requisicion-card {
-        grid-template-columns: 48px minmax(0, 1fr);
+        grid-template-columns: 48px minmax(0, 1fr) minmax(150px, 178px);
     }
 
     .almacen-requisicion-acciones {
@@ -555,6 +683,21 @@
         grid-template-columns: 1fr;
     }
 
+    .almacen-requisicion-contenido {
+        grid-column: 1;
+    }
+
+    .almacen-requisicion-seguimiento {
+        grid-column: 1;
+        grid-row: auto;
+
+        margin-top: 4px;
+        padding: 12px 0 0;
+
+        border-top: 1px solid var(--color-border);
+        border-left: 0;
+    }
+
     .almacen-requisicion-estado-icono {
         display: none;
     }
@@ -565,6 +708,7 @@
     }
 
     .almacen-requisicion-acciones {
+        grid-column: 1;
         padding-left: 0;
 
         flex-direction: column;

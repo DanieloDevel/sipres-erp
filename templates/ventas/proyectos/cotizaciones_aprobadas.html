@@ -1,21 +1,50 @@
 {% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/proyectos.css' %}?v=1">
+{% endblock %}
 {% block content %}
-<div class="ui-page">
-  <div class="ui-header"><div><span class="ui-section-label">Proyectos</span>
-    <h1>Cotizaciones aprobadas para ejecución</h1>
-    <p>Ventas ya obtuvo la aceptación del cliente y confirmó la condición de pago. Revisa el alcance y genera la requisición operativa.</p>
-  </div></div>
-  <div class="ui-card table-responsive"><table class="table align-middle">
-    <thead><tr><th>Cotización</th><th>Cliente</th><th>Servicio</th><th>Entregada por Ventas</th><th>Requisición</th></tr></thead>
-    <tbody>{% for cotizacion in cotizaciones %}<tr>
-      <td><strong>{{ cotizacion.folio }}</strong><br><a href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1">Ver cotización</a></td>
-      <td>{{ cotizacion.cliente }}</td><td>{{ cotizacion.expediente.descripcion_solicitud|truncatechars:100 }}</td>
-      <td>{{ cotizacion.fecha_envio_proyectos|date:"d/m/Y H:i" }}<br>{{ cotizacion.enviada_proyectos_por.get_full_name|default:cotizacion.enviada_proyectos_por.username }}</td>
-      <td>{% if cotizacion.requisicion_material_obj %}
-        <a class="btn btn-outline-success" href="{% url 'ventas:requisicion_material_detail' cotizacion.requisicion_material_obj.pk %}?embed=1">Ver {{ cotizacion.requisicion_material_obj.folio }}</a>
-      {% else %}<form method="post" action="{% url 'ventas:cotizacion_generar_requisicion_material' cotizacion.pk %}">{% csrf_token %}
-        <button class="btn btn-primary" type="submit" onclick="return confirm('¿Generar y enviar la requisición a Almacén?')">Generar requisición</button></form>{% endif %}</td>
-    </tr>{% empty %}<tr><td colspan="5">Ventas todavía no ha entregado cotizaciones listas para ejecución.</td></tr>{% endfor %}</tbody>
-  </table></div>
+<div class="ui-page proyectos-page">
+  <header class="proyectos-hero">
+    <div><span class="proyectos-eyebrow">Proyectos · Entrada operativa</span>
+      <h1>Cotizaciones aprobadas</h1>
+      <p>Ventas ya cerró la parte comercial. Revisa el alcance y convierte cada servicio aprobado en una requisición para Almacén.</p>
+    </div>
+    <div class="proyectos-step"><strong>Tu siguiente paso</strong><span>Revisar alcance → generar requisición</span></div>
+  </header>
+
+  <section class="proyectos-list" aria-label="Cotizaciones aprobadas para ejecución">
+    {% for cotizacion in cotizaciones %}
+    <article class="proyectos-card">
+      <div class="proyectos-card-main">
+        <div class="proyectos-card-heading">
+          <span class="proyectos-folio">{{ cotizacion.folio }}</span>
+          {% if cotizacion.requisicion_material_obj %}<span class="proyectos-status is-ready">Requisición generada</span>{% else %}<span class="proyectos-status is-pending">Requiere requisición</span>{% endif %}
+        </div>
+        <h2>{{ cotizacion.cliente }}</h2>
+        <p>{{ cotizacion.expediente.descripcion_solicitud|default:cotizacion.asunto|truncatechars:150 }}</p>
+        <div class="proyectos-meta">
+          <span><i class="bi bi-calendar-check"></i> {{ cotizacion.fecha_envio_proyectos|date:"d/m/Y H:i" }}</span>
+          <span><i class="bi bi-person-check"></i> {{ cotizacion.enviada_proyectos_por.get_full_name|default:cotizacion.enviada_proyectos_por.username }}</span>
+        </div>
+      </div>
+      <div class="proyectos-card-actions">
+        <a class="btn btn-outline-secondary" href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-eye"></i> Revisar cotización</a>
+        {% if cotizacion.requisicion_material_obj %}
+          <a class="btn btn-outline-primary" href="{% url 'ventas:requisicion_material_detail' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-file-earmark-text"></i> Ver requisición</a>
+          {% if cotizacion.requisicion_material_obj.resultado_almacen_enviado %}
+          <a class="btn btn-primary" href="{% url 'ventas:proyectos_resultado_almacen' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-clipboard-check"></i> Revisar resultado de Almacén</a>
+          {% endif %}
+        {% else %}
+          <form method="post" action="{% url 'ventas:cotizacion_generar_requisicion_material' cotizacion.pk %}">{% csrf_token %}
+            <button class="btn btn-primary" type="submit" onclick="return confirm('¿Generar y enviar la requisición operativa a Almacén?')"><i class="bi bi-send"></i> Generar y enviar requisición</button>
+          </form>
+        {% endif %}
+      </div>
+    </article>
+    {% empty %}
+    <div class="proyectos-empty"><i class="bi bi-inbox"></i><h2>Sin servicios por recibir</h2><p>Cuando Ventas entregue una cotización aprobada, aparecerá aquí.</p></div>
+    {% endfor %}
+  </section>
 </div>
 {% endblock %}

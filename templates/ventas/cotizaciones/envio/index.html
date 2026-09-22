@@ -97,6 +97,7 @@
 
                                 <div class="small text-muted">
                                     <i class="bi bi-whatsapp"></i>
+                                    WhatsApp
                                     {% if cotizacion.telefono_envio %}
                                         {{ cotizacion.telefono_envio }}
                                     {% else %}
@@ -106,6 +107,7 @@
 
                                 <div class="small text-muted">
                                     <i class="bi bi-envelope"></i>
+                                    Correo
                                     {% if cotizacion.correo_envio %}
                                         {{ cotizacion.correo_envio }}
                                     {% else %}
@@ -167,11 +169,13 @@
                                 class="btn btn-sm btn-outline-secondary"
                                 title="Abrir PDF de cotización">
                                     <i class="bi bi-eye"></i>
+                                    Ver PDF
                                 </a>
                                 <a href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}"
                                 class="btn btn-sm btn-outline-danger"
                                 title="Descargar PDF de cotización">
                                     <i class="bi bi-file-earmark-pdf"></i>
+                                    Descargar
                                 </a>
 
                                 {% if cotizacion.estado_envio == "PREPARADO_WHATSAPP" %}
@@ -186,6 +190,7 @@
                                             class="btn btn-sm btn-success"
                                             title="Confirmar envío por WhatsApp">
                                         <i class="bi bi-check2-circle"></i>
+                                        Confirmar envío
                                     </button>
                                 </form>
                                 {% elif cotizacion.estado_envio == "PREPARADO_CORREO" %}

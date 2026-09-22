@@ -598,6 +598,11 @@
     color: #4338ca;
 }
 
+.almacen-estado-en-sitio {
+    background: #ede9fe;
+    color: #6d28d9;
+}
+
 
 .almacen-asistente-item-icono.preparar {
     background: #dcfce7;

@@ -1,0 +1,245 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/proyectos.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/preparar_visita.css' %}?v=1">
+{% endblock %}
+
+{% block content %}
+<div class="proyectos-page visita-builder-page">
+    <header class="proyectos-hero">
+        <div>
+            <span class="proyectos-eyebrow">Proyectos · Solicitud adicional</span>
+            <h1>Preparar visita {{ siguiente_numero }}</h1>
+            <p>{{ requisicion.cliente.nombre_comercial }} · {{ requisicion.cotizacion.asunto }}</p>
+        </div>
+        <div class="proyectos-step">
+            <strong>Misma requisición</strong>
+            <span>{{ requisicion.folio }}</span>
+        </div>
+    </header>
+
+    <div class="visita-contexto">
+        <i class="bi bi-info-circle"></i>
+        <div>
+            <strong>No es una nueva cotización.</strong>
+            <p>Agrega únicamente lo que hace falta para continuar el servicio. Los consumibles se registrarán como material extra y los retornables como herramienta adicional.</p>
+        </div>
+    </div>
+
+    <form method="post" id="form-siguiente-visita" class="visita-builder-form">
+        {% csrf_token %}
+
+        <section class="visita-catalogo-card">
+            <div class="visita-section-heading">
+                <div>
+                    <span class="visita-section-number">1</span>
+                    <div>
+                        <h2>Buscar material o herramienta</h2>
+                        <p>Selecciona productos existentes en Almacén para agregarlos a la solicitud.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="visita-search-box">
+                <i class="bi bi-search"></i>
+                <input type="search" id="buscar-producto-visita" class="form-control"
+                       placeholder="Buscar por código, nombre, marca o categoría" autocomplete="off">
+                <span id="contador-resultados">{{ productos|length }} disponibles</span>
+            </div>
+
+            <div class="visita-catalogo" id="catalogo-productos">
+                {% for producto in productos %}
+                <button type="button" class="visita-producto-opcion"
+                        data-id="{{ producto.pk }}"
+                        data-search="{{ producto.codigo|default:'' }} {{ producto.nombre }} {{ producto.marca|default:'' }} {{ producto.categoria.nombre|default:'' }}"
+                        data-nombre="{{ producto.nombre|escape }}"
+                        data-codigo="{{ producto.codigo|default:'Sin código'|escape }}"
+                        data-control="{{ producto.get_tipo_control_display|escape }}"
+                        data-stock="{{ producto.stock_disponible }}"
+                        data-unidad="{{ producto.unidad.nombre|default:'unidad'|escape }}">
+                    <span class="visita-producto-icono">
+                        {% if producto.tipo_control == 'RETORNABLE' %}<i class="bi bi-tools"></i>{% else %}<i class="bi bi-box-seam"></i>{% endif %}
+                    </span>
+                    <span class="visita-producto-info">
+                        <strong>{{ producto.nombre }}</strong>
+                        <small>{{ producto.codigo|default:"Sin código" }} · {{ producto.get_tipo_control_display }}</small>
+                    </span>
+                    <span class="visita-producto-stock">
+                        <small>Disponible</small>
+                        <strong>{{ producto.stock_disponible }} {{ producto.unidad.nombre|default:"" }}</strong>
+                    </span>
+                    <span class="visita-producto-agregar"><i class="bi bi-plus-lg"></i> Agregar</span>
+                </button>
+                {% empty %}
+                <div class="visita-catalogo-vacio">No hay productos activos y clasificados disponibles.</div>
+                {% endfor %}
+            </div>
+            <div class="visita-sin-resultados" id="sin-resultados" hidden>No se encontraron productos con esa búsqueda.</div>
+        </section>
+
+        <section class="visita-partidas-card">
+            <div class="visita-section-heading">
+                <div>
+                    <span class="visita-section-number">2</span>
+                    <div>
+                        <h2>Partidas para la visita {{ siguiente_numero }}</h2>
+                        <p>Indica cuánto se necesita y para qué se utilizará.</p>
+                    </div>
+                </div>
+                <span class="visita-partidas-count" id="contador-partidas">0 partidas</span>
+            </div>
+
+            <div class="visita-partidas-header" aria-hidden="true">
+                <span>Partida / producto</span>
+                <span>Cantidad</span>
+                <span>Uso o indicación técnica</span>
+                <span></span>
+            </div>
+            <div id="partidas-visita" class="visita-partidas-lista"></div>
+            <div id="partidas-vacias" class="visita-partidas-vacias">
+                <i class="bi bi-clipboard-plus"></i>
+                <strong>Aún no has agregado partidas</strong>
+                <span>Busca arriba el material o herramienta que hace falta.</span>
+            </div>
+        </section>
+
+        <section class="visita-indicaciones-card">
+            <div class="visita-section-heading">
+                <div>
+                    <span class="visita-section-number">3</span>
+                    <div>
+                        <h2>Indicaciones para Almacén</h2>
+                        <p>Agrega información general que ayude a preparar correctamente esta salida.</p>
+                    </div>
+                </div>
+            </div>
+            <textarea name="observaciones" class="form-control" rows="3"
+                      placeholder="Ejemplo: material requerido para terminar la canalización del segundo piso."></textarea>
+        </section>
+
+        <footer class="visita-builder-footer">
+            <a href="{% url 'ventas:proyectos_resultados_almacen' %}?embed=1" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Cancelar y volver
+            </a>
+            <div class="visita-submit-summary">
+                <span>Se enviarán <strong id="resumen-partidas">0 partidas</strong> a Almacén</span>
+                <button class="btn btn-primary" type="submit" id="enviar-visita" disabled>
+                    <i class="bi bi-send"></i> Enviar solicitud de visita {{ siguiente_numero }}
+                </button>
+            </div>
+        </footer>
+    </form>
+</div>
+
+<template id="plantilla-partida-visita">
+    <div class="visita-partida">
+        <input type="hidden" name="producto_id" value="">
+        <div class="visita-partida-producto">
+            <span class="visita-partida-numero"></span>
+            <div>
+                <strong class="visita-partida-nombre"></strong>
+                <small class="visita-partida-meta"></small>
+            </div>
+        </div>
+        <div>
+            <label class="form-label">Cantidad</label>
+            <div class="input-group">
+                <input name="cantidad" type="number" min="0.01" step="0.01" class="form-control" required>
+                <span class="input-group-text visita-partida-unidad"></span>
+            </div>
+            <small class="visita-partida-disponible"></small>
+        </div>
+        <div>
+            <label class="form-label">Uso o indicación técnica</label>
+            <input name="observaciones_partida" class="form-control" placeholder="¿Para qué se requiere?">
+        </div>
+        <button type="button" class="btn btn-outline-danger quitar-partida" title="Quitar partida" aria-label="Quitar partida">
+            <i class="bi bi-trash"></i>
+        </button>
+    </div>
+</template>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const buscador = document.getElementById('buscar-producto-visita');
+    const opciones = [...document.querySelectorAll('.visita-producto-opcion')];
+    const lista = document.getElementById('partidas-visita');
+    const plantilla = document.getElementById('plantilla-partida-visita');
+    const vacio = document.getElementById('partidas-vacias');
+    const sinResultados = document.getElementById('sin-resultados');
+    const contadorResultados = document.getElementById('contador-resultados');
+    const contadorPartidas = document.getElementById('contador-partidas');
+    const resumenPartidas = document.getElementById('resumen-partidas');
+    const enviar = document.getElementById('enviar-visita');
+
+    const normalizar = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    function actualizarPartidas() {
+        const partidas = [...lista.querySelectorAll('.visita-partida')];
+        partidas.forEach((partida, indice) => {
+            partida.querySelector('.visita-partida-numero').textContent = indice + 1;
+        });
+        const etiqueta = `${partidas.length} ${partidas.length === 1 ? 'partida' : 'partidas'}`;
+        contadorPartidas.textContent = etiqueta;
+        resumenPartidas.textContent = etiqueta;
+        vacio.hidden = partidas.length > 0;
+        enviar.disabled = partidas.length === 0;
+    }
+
+    function agregarProducto(opcion) {
+        const id = opcion.dataset.id;
+        const existente = lista.querySelector(`input[name="producto_id"][value="${id}"]`);
+        if (existente) {
+            existente.closest('.visita-partida').classList.add('is-highlighted');
+            setTimeout(() => existente.closest('.visita-partida').classList.remove('is-highlighted'), 900);
+            existente.closest('.visita-partida').querySelector('input[name="cantidad"]').focus();
+            return;
+        }
+
+        const fragmento = plantilla.content.cloneNode(true);
+        const partida = fragmento.querySelector('.visita-partida');
+        fragmento.querySelector('input[name="producto_id"]').value = id;
+        fragmento.querySelector('.visita-partida-nombre').textContent = opcion.dataset.nombre;
+        fragmento.querySelector('.visita-partida-meta').textContent = `${opcion.dataset.codigo} · ${opcion.dataset.control}`;
+        fragmento.querySelector('.visita-partida-unidad').textContent = opcion.dataset.unidad;
+        fragmento.querySelector('.visita-partida-disponible').textContent = `Existencia actual: ${opcion.dataset.stock}`;
+        fragmento.querySelector('.quitar-partida').addEventListener('click', () => {
+            partida.remove();
+            opcion.classList.remove('is-added');
+            opcion.querySelector('.visita-producto-agregar').innerHTML = '<i class="bi bi-plus-lg"></i> Agregar';
+            actualizarPartidas();
+        });
+        lista.appendChild(fragmento);
+        opcion.classList.add('is-added');
+        opcion.querySelector('.visita-producto-agregar').innerHTML = '<i class="bi bi-check-lg"></i> Agregado';
+        actualizarPartidas();
+        partida.querySelector('input[name="cantidad"]').focus();
+    }
+
+    opciones.forEach(opcion => opcion.addEventListener('click', () => agregarProducto(opcion)));
+
+    buscador.addEventListener('input', () => {
+        const termino = normalizar(buscador.value.trim());
+        let visibles = 0;
+        opciones.forEach(opcion => {
+            const coincide = !termino || normalizar(opcion.dataset.search).includes(termino);
+            opcion.hidden = !coincide;
+            if (coincide) visibles += 1;
+        });
+        contadorResultados.textContent = `${visibles} ${visibles === 1 ? 'resultado' : 'resultados'}`;
+        sinResultados.hidden = visibles > 0;
+    });
+
+    document.getElementById('form-siguiente-visita').addEventListener('submit', event => {
+        if (!lista.querySelector('.visita-partida')) {
+            event.preventDefault();
+            buscador.focus();
+        }
+    });
+
+    actualizarPartidas();
+});
+</script>
+{% endblock %}

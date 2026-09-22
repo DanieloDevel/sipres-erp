@@ -461,3 +461,28 @@
 .vale-form select {
     min-height: 7rem;
 }
+
+.evidencia-selector {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .5rem;
+    align-items: center;
+}
+
+.evidencia-selector .btn,
+.entrega-confirmada-acciones .btn {
+    white-space: nowrap;
+}
+
+.entrega-confirmada-acciones {
+    display: flex !important;
+    grid-template-columns: none !important;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+@media (max-width: 650px) {
+    .evidencia-selector {
+        grid-template-columns: 1fr;
+    }
+}

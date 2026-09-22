@@ -30,7 +30,7 @@
             </h1>
 
             <p class="almacen-page-description">
-                Solicitudes de material enviadas por Ventas.
+                Solicitudes operativas de material enviadas por Proyectos.
                 Revisa primero las que todavía requieren atención.
             </p>
         </div>
@@ -140,7 +140,19 @@
                 <div class="almacen-requisicion-estado-icono">
 
 
-                    {% if requisicion.resultado_almacen_enviado and requisicion.ventas_reviso_resultado_almacen %}
+                    {% if requisicion.asistente_estado == "DEVOLUCION" %}
+
+                        <div class="almacen-icono-circulo estado-en-sitio">
+                            <i class="bi bi-geo-alt-fill"></i>
+                        </div>
+
+                    {% elif requisicion.asistente_estado == "VISITA_TERMINADA" or requisicion.asistente_estado == "REQUIERE_OTRA_VISITA" or requisicion.asistente_estado == "LISTO_CERRAR_SERVICIO" or requisicion.asistente_estado == "SERVICIO_CERRADO" %}
+
+                        <div class="almacen-icono-circulo estado-visita-terminada">
+                            <i class="bi bi-check-circle-fill"></i>
+                        </div>
+
+                    {% elif requisicion.resultado_almacen_enviado and requisicion.proyectos_reviso_resultado_almacen %}
 
                         <div class="almacen-icono-circulo estado-revisado">
                             <i class="bi bi-check2-all"></i>
@@ -185,11 +197,46 @@
                     <div class="almacen-requisicion-superior">
 
 
-                        {% if requisicion.resultado_almacen_enviado and requisicion.ventas_reviso_resultado_almacen %}
+                        {% if requisicion.asistente_estado == "DEVOLUCION" %}
+
+                            <span class="almacen-requisicion-estado estado-en-sitio">
+                                <i class="bi bi-geo-alt-fill"></i>
+                                En sitio / instalación
+                            </span>
+
+                        {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}
+
+                            <span class="almacen-requisicion-estado estado-visita-terminada">
+                                <i class="bi bi-check-circle-fill"></i>
+                                Visita terminada
+                            </span>
+
+                        {% elif requisicion.asistente_estado == "REQUIERE_OTRA_VISITA" %}
+
+                            <span class="almacen-requisicion-estado estado-visita-terminada">
+                                <i class="bi bi-calendar-plus"></i>
+                                Requiere otra visita
+                            </span>
+
+                        {% elif requisicion.asistente_estado == "LISTO_CERRAR_SERVICIO" %}
+
+                            <span class="almacen-requisicion-estado estado-visita-terminada">
+                                <i class="bi bi-flag-fill"></i>
+                                Trabajo concluido
+                            </span>
+
+                        {% elif requisicion.asistente_estado == "SERVICIO_CERRADO" %}
+
+                            <span class="almacen-requisicion-estado estado-visita-terminada">
+                                <i class="bi bi-check2-all"></i>
+                                Servicio cerrado
+                            </span>
+
+                        {% elif requisicion.resultado_almacen_enviado and requisicion.proyectos_reviso_resultado_almacen %}
 
                             <span class="almacen-requisicion-estado estado-revisado">
                                 <i class="bi bi-check-circle"></i>
-                                Ventas revisó el resultado
+                                Proyectos revisó el resultado
                             </span>
 
 
@@ -197,7 +244,7 @@
 
                             <span class="almacen-requisicion-estado estado-enviado">
                                 <i class="bi bi-send-check"></i>
-                                Enviada a Ventas
+                                Enviada a Proyectos
                             </span>
 
 
@@ -363,7 +410,7 @@
                                 </strong>
 
                                 {% if requisicion.asistente_estado == 'DEVOLUCION' %}
-                                    <small>Visita en campo</small>
+                                    <small>En sitio / instalación</small>
                                 {% elif requisicion.asistente_estado == 'VISITA_TERMINADA' %}
                                     <small>Visita terminada · servicio aún abierto</small>
                                 {% endif %}
@@ -415,6 +462,38 @@
                 </div>
 
 
+                <!-- =================================================
+                     SEGUIMIENTO DEL FLUJO
+                ================================================== -->
+
+                <aside class="almacen-requisicion-seguimiento"
+                       aria-label="Seguimiento de {{ requisicion.folio }}">
+
+                    <span class="almacen-seguimiento-titulo">
+                        Seguimiento
+                    </span>
+
+                    <ol class="almacen-seguimiento-lista">
+                        {% for etapa in requisicion.seguimiento_requisicion %}
+                        <li class="almacen-seguimiento-etapa {{ etapa.estado }}"
+                            {% if etapa.estado == "actual" %}aria-current="step"{% endif %}>
+                            <span class="almacen-seguimiento-marcador">
+                                {% if etapa.estado == "completada" %}
+                                    <i class="bi bi-check-lg"></i>
+                                {% else %}
+                                    {{ etapa.numero }}
+                                {% endif %}
+                            </span>
+                            <span class="almacen-seguimiento-nombre">
+                                {{ etapa.nombre }}
+                            </span>
+                        </li>
+                        {% endfor %}
+                    </ol>
+
+                </aside>
+
+
 
                 <!-- =================================================
                      ACCIONES
@@ -430,9 +509,9 @@
                     {% elif requisicion.asistente_estado == "DEVOLUCION" %}
                         <a href="{% url 'almacen:registrar_devolucion' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-success almacen-accion-principal"><i class="bi bi-box-arrow-in-down"></i> Registrar devolución</a>
                     {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}
-                        <a href="{% url 'almacen:conclusion_visita' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-outline-success almacen-accion-principal"><i class="bi bi-check-circle"></i> Concluir visita</a>
+                        <span class="almacen-asistente-sin-accion"><i class="bi bi-clock"></i> Recepción concluida · esperando definición de Proyectos</span>
                     {% elif requisicion.asistente_estado == "REQUIERE_OTRA_VISITA" or requisicion.asistente_estado == "LISTO_CERRAR_SERVICIO" or requisicion.asistente_estado == "SERVICIO_CERRADO" %}
-                        <a href="{% url 'almacen:conclusion_visita' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-outline-success almacen-accion-principal"><i class="bi bi-eye"></i> Ver conclusión</a>
+                        <span class="almacen-asistente-sin-accion"><i class="bi bi-check-circle"></i> Definición registrada por Proyectos</span>
                     {% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
 
                         <a href="{% url 'almacen:orden_preparacion_servicio' requisicion.pk %}?embed=1"
@@ -564,7 +643,7 @@
                     </h3>
 
                     <p>
-                        Cuando Ventas envíe una solicitud de materiales,
+                        Cuando Proyectos envíe una solicitud de materiales,
                         aparecerá aquí.
                     </p>
 

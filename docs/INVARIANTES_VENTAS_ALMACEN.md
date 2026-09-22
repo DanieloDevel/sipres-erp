@@ -12,9 +12,20 @@ Estas reglas son el contrato mínimo antes de ampliar la operación física de A
   el levantamiento; no debe hacer retroceder un expediente avanzado.
 - Revisar nuevamente un Site Survey ya revisado conserva los datos de revisión.
 
-- Guardar una decisión de Ventas por partida no cierra la requisición.
-- El cierre ocurre cuando `ventas_reviso_resultado_almacen=True`.
+- Guardar una decisión de Proyectos por partida no cierra la requisición.
+- Proyectos es el único responsable de aceptar o rechazar técnicamente las
+  alternativas propuestas por Almacén; Ventas no participa en esta decisión.
+- El cierre ocurre cuando `proyectos_reviso_resultado_almacen=True`.
+- Una partida exacta y suficiente puede normalizarse automáticamente como uso
+  de existencia. Las alternativas y coberturas incompletas requieren una
+  decisión explícita de Proyectos.
+- Rechazar una alternativa conserva como necesidad de compra el producto
+  solicitado originalmente; aceptar una alternativa permite preparar el
+  producto alternativo y la cantidad cubierta que reportó Almacén.
+- Almacén no puede generar la preparación antes del cierre formal de Proyectos.
 - Después del cierre no se permite la reapertura normal de una validación.
+- Reabrir una partida antes del cierre invalida su decisión técnica anterior y
+  obliga a Proyectos a revisarla de nuevo.
 - Si ya existe una preparación, cualquier corrección posterior debe tratarse como incidencia y no debe reescribir silenciosamente la orden original.
 
 ## Generación de requisiciones
@@ -110,15 +121,17 @@ cantidad_disponible = cantidad_total - cantidad_reservada
 - Una entrega confirmada habilita devolución directa.
 - Los accesos rápidos no omiten validaciones ni cambian estados; únicamente evitan pantallas intermedias.
 
-## Visita logística y conclusión técnica
+## Visita logística y definición operativa
 
 - Resolver todas las partidas del vale termina la visita logística de Almacén,
   pero no termina por sí mismo el servicio.
-- La conclusión técnica pertenece al sistema externo responsable de las visitas.
-- La captura manual añadida en `almacen.0020` es provisional; el estado objetivo
-  es consumir eventos idempotentes mediante API.
-- SiPREs valida los datos recibidos y sólo habilita a Almacén para preparar otra
-  visita o continuar hacia el cierre.
+- Almacén no captura reportes técnicos ni decide si el trabajo quedó concluido.
+- El reporte técnico y sus evidencias pertenecen al sistema externo responsable
+  de las visitas.
+- Cuando Almacén termina de recibir sobrantes y herramientas, Proyectos define
+  en SiPREs si se requiere otra visita o si el trabajo quedó concluido.
+- `REQUIERE_OTRA_VISITA` habilita a Proyectos para solicitar los materiales o
+  herramientas de la visita siguiente. `TRABAJO_CONCLUIDO` cierra el servicio.
 - El expediente únicamente puede cerrarse sin visitas logísticas pendientes,
   cuarentenas pendientes ni incidencias abiertas.
 
@@ -153,3 +166,14 @@ cantidad_disponible = cantidad_total - cantidad_reservada
    fotográfica de regreso: implementada.
 8. Resolución de cuarentenas, incidencias y bajas autorizadas: implementada.
 9. Conclusión técnica: prototipo pausado; pendiente integración con API externa.
+# Visitas sucesivas
+
+- Una revisita pertenece al mismo expediente, cotización base y requisición.
+- Una requisición puede tener muchas preparaciones; una preparación pertenece a
+  una sola visita y genera como máximo un vale.
+- Sólo puede abrirse la visita N+1 si la visita N está logísticamente terminada
+  y su conclusión es `REQUIERE_OTRA_VISITA`.
+- La revisita no requiere autorización de Ventas ni Dirección.
+- Las reservas nunca se reutilizan entre visitas.
+- Los consumibles extra afectan el consumo real; las herramientas retornables
+  generan préstamo y deben resolverse mediante devolución o incidencia.

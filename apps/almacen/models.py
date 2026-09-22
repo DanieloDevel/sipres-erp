@@ -383,7 +383,7 @@ class ValidacionRequisicionAlmacen(models.Model):
         ALTERNATIVA_PROPUESTA = "ALTERNATIVA_PROPUESTA", "Alternativa propuesta"
         ENVIAR_A_COMPRAS = "ENVIAR_A_COMPRAS", "Enviar a compras"
 
-    class DecisionVentas(models.TextChoices):
+    class DecisionProyectos(models.TextChoices):
         PENDIENTE = (
             "PENDIENTE",
             "Pendiente de decisión",
@@ -524,23 +524,23 @@ class ValidacionRequisicionAlmacen(models.Model):
 
     prevalidado_automaticamente = models.BooleanField(default=False)
 
-    decision_ventas = models.CharField(
-        max_length=40, choices=DecisionVentas.choices, default=DecisionVentas.PENDIENTE
+    decision_proyectos = models.CharField(
+        max_length=40, choices=DecisionProyectos.choices, default=DecisionProyectos.PENDIENTE
     )
 
-    decision_ventas_por = models.ForeignKey(
+    decision_proyectos_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         blank=True,
         null=True,
-        related_name="decisiones_validacion_almacen_ventas",
+        related_name="decisiones_validacion_almacen_proyectos",
     )
 
-    fecha_decision_ventas = models.DateTimeField(blank=True, null=True)
+    fecha_decision_proyectos = models.DateTimeField(blank=True, null=True)
 
-    observaciones_ventas = models.TextField(blank=True, null=True)
+    observaciones_proyectos = models.TextField(blank=True, null=True)
 
-    requiere_decision_ventas = models.BooleanField(default=False)
+    requiere_decision_proyectos = models.BooleanField(default=False)
 
     observaciones_almacen = models.TextField(blank=True, null=True)
 
@@ -595,7 +595,7 @@ class ValidacionRequisicionAlmacen(models.Model):
         self.requiere_abastecimiento = faltante_compra > Decimal("0.00")
 
         if self.estado == self.EstadoValidacion.ALTERNATIVA_PROPUESTA:
-            self.requiere_decision_ventas = True
+            self.requiere_decision_proyectos = True
 
         if self.estado == self.EstadoValidacion.NO_REGISTRADO:
             self.producto_requiere_alta = True
@@ -615,13 +615,13 @@ class ValidacionRequisicionAlmacen(models.Model):
             self.fecha_validacion = timezone.now()
 
         if self.estado == self.EstadoValidacion.ALTERNATIVA_PROPUESTA:
-            if self.decision_ventas == self.DecisionVentas.PENDIENTE:
-                self.requiere_decision_ventas = True
+            if self.decision_proyectos == self.DecisionProyectos.PENDIENTE:
+                self.requiere_decision_proyectos = True
 
         if self.estado == self.EstadoValidacion.DISPONIBLE_EXACTO:
             if self.cantidad_a_comprar <= Decimal("0.00"):
-                if self.decision_ventas == self.DecisionVentas.PENDIENTE:
-                    self.decision_ventas = self.DecisionVentas.SIN_ACCION
+                if self.decision_proyectos == self.DecisionProyectos.PENDIENTE:
+                    self.decision_proyectos = self.DecisionProyectos.SIN_ACCION
 
         super().save(*args, **kwargs)
 
@@ -690,11 +690,23 @@ class PreparacionServicioAlmacen(models.Model):
         ENTREGADA = "ENTREGADA", "Entregada"
         CANCELADA = "CANCELADA", "Cancelada"
 
-    requisicion = models.OneToOneField(
+    requisicion = models.ForeignKey(
         "ventas.RequisicionMaterialVenta",
         on_delete=models.PROTECT,
-        related_name="preparacion_almacen",
+        related_name="preparaciones_almacen",
     )
+
+    numero_visita = models.PositiveIntegerField(default=1)
+
+    solicitada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="visitas_almacen_solicitadas",
+    )
+
+    fecha_solicitud = models.DateTimeField(blank=True, null=True)
 
     estado = models.CharField(
         max_length=30,
@@ -740,9 +752,18 @@ class PreparacionServicioAlmacen(models.Model):
         verbose_name = "Preparación de servicio en almacén"
         verbose_name_plural = "Preparaciones de servicios en almacén"
         ordering = ["-creado_en"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["requisicion", "numero_visita"],
+                name="almacen_preparacion_visita_unica",
+            ),
+        ]
 
     def __str__(self):
-        return f"Preparación {self.requisicion.folio} " f"- {self.get_estado_display()}"
+        return (
+            f"Preparación {self.requisicion.folio} "
+            f"- Visita {self.numero_visita} - {self.get_estado_display()}"
+        )
 
 
 class PreparacionServicioDetalle(models.Model):
@@ -781,10 +802,10 @@ class PreparacionServicioDetalle(models.Model):
         default=Origen.COTIZACION,
     )
 
-    detalle_requisicion = models.OneToOneField(
+    detalle_requisicion = models.ForeignKey(
         "ventas.RequisicionMaterialVentaDetalle",
         on_delete=models.PROTECT,
-        related_name="preparacion_almacen",
+        related_name="preparaciones_almacen",
         blank=True,
         null=True,
     )

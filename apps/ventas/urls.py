@@ -238,22 +238,22 @@ urlpatterns = [
         name="requisicion_material_pdf",
     ),
     path(
-        "requisiciones/material/<int:pk>/resultado-almacen/",
-        views.requisicion_material_resultado_almacen,
-        name="requisicion_material_resultado_almacen",
+        "proyectos/requisiciones/<int:pk>/resultado-almacen/",
+        views.proyectos_resultado_almacen,
+        name="proyectos_resultado_almacen",
     ),
     path(
-        "requisiciones/material/<int:pk>/resultado-almacen/<int:validacion_pk>/decidir/",
-        views.requisicion_material_decidir_validacion,
-        name="requisicion_material_decidir_validacion",
+        "proyectos/requisiciones/<int:pk>/resultado-almacen/<int:validacion_pk>/decidir/",
+        views.requisicion_material_decidir_validacion_proyectos,
+        name="requisicion_material_decidir_validacion_proyectos",
     ),
     path(
-        "requisiciones/material/<int:pk>/resultado-almacen/confirmar/",
-        views.requisicion_material_confirmar_decisiones,
-        name="requisicion_material_confirmar_decisiones",
+        "proyectos/requisiciones/<int:pk>/resultado-almacen/confirmar/",
+        views.requisicion_material_confirmar_decisiones_proyectos,
+        name="requisicion_material_confirmar_decisiones_proyectos",
     ),
     path(
-        "resultados-almacen/", views.resultados_almacen_index, name="resultados_almacen"
+        "proyectos/resultados-almacen/", views.proyectos_resultados_almacen_index, name="proyectos_resultados_almacen"
     ),
     path(
         "ajax/productos-almacen/buscar/",

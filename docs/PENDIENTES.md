@@ -1,6 +1,22 @@
 # Pendientes vigentes de SiPREs
 
-Fecha de actualización: 2026-09-17.
+Fecha de actualización: 2026-09-21.
+
+## Proyectos → Ventas → Almacén
+
+- El circuito comercial y el traspaso formal Ventas → Proyectos están
+  implementados. Proyectos genera la requisición operativa y es el único que
+  decide técnicamente las alternativas de Almacén.
+- Las migraciones `ventas.0023`, `almacen.0022` y `ventas.0024` ya fueron
+  aplicadas a la base de desarrollo después de respaldar y comparar los datos
+  de auditoría anteriores y posteriores, sin pérdida de registros.
+- Falta una validación manual integral con usuarios reales de los tres módulos:
+  producto exacto, parcial, alternativa aceptada, alternativa rechazada y falta
+  total. Las pruebas automatizadas ya cubren permisos, cierre, preparación,
+  idempotencia y reapertura.
+- El siguiente bloque funcional es Compras: requisiciones originadas por
+  faltantes de servicio y por reabastecimiento. Antes conviene completar una
+  prueba manual integral del flujo recién migrado.
 
 ## Recursos Humanos: Infonavit
 
@@ -41,26 +57,24 @@ Fecha de actualización: 2026-09-17.
   como revisión manual no bloqueante comparar un DOCX real impreso contra la
   vista previa, especialmente con la plantilla OSFRA.
 
-## Pausa acordada: conclusión técnica del servicio
+## Integración futura con el sistema técnico externo
 
-La migración `almacen.0020` y su pantalla permanecen disponibles, pero el flujo
-se considera **provisional y pendiente de integración**. SiPREs no debe ser la
-fuente original de estos datos.
+SiPREs ya no solicita a Almacén el reporte técnico ni su evidencia. Almacén sólo
+resuelve la recepción logística y Proyectos registra la definición operativa:
+`REQUIERE_OTRA_VISITA` o `TRABAJO_CONCLUIDO`. El informe técnico detallado sigue
+siendo responsabilidad del sistema externo del compañero.
 
-El sistema externo del compañero debe recabar y enviar, mediante API:
+Como integración posterior, el sistema externo podrá enviar mediante API:
 
 - identificador inequívoco del expediente, visita, requisición o vale;
 - fecha real de conclusión de la visita;
 - resultado `REQUIERE_OTRA_VISITA` o `TRABAJO_CONCLUIDO`;
-- resumen del trabajo realizado;
-- actividades, materiales o condiciones pendientes;
-- evidencia final y responsables técnicos;
+- resumen, evidencia y responsables del reporte técnico;
 - identificador del evento para asegurar idempotencia.
 
-SiPREs deberá validar el evento recibido y dar luz verde a Almacén. La captura
-manual existente no debe ampliarse ni considerarse el diseño definitivo. Antes
-de integrar se necesita acordar contrato JSON, autenticación, archivos,
-idempotencia, reintentos, correcciones y sistema dueño de cada estado.
+Antes de integrar se necesita acordar contrato JSON, autenticación, archivos,
+idempotencia, reintentos, correcciones y el mecanismo con el que Proyectos dará
+luz verde al sistema externo. Esta integración no bloquea las visitas sucesivas.
 
 ## Trabajo de Almacén ya implementado
 
@@ -180,3 +194,11 @@ el 2026-09-13 están implementados:
 
 Las solicitudes posteriores sobre reportes, nuevos formatos o integraciones se
 considerarán mejoras nuevas y no faltantes del flujo actualmente aprobado.
+# Pendientes posteriores a visitas sucesivas
+
+- Diseñar en Ventas la consulta/notificación formal del consumo extra acumulado
+  por servicio. La trazabilidad ya existe en los detalles históricos de cada
+  vale, pero todavía no hay cobro ni recotización automática.
+- Integrar la conclusión técnica proveniente del sistema externo cuando esté
+  disponible; la captura manual actual continúa como mecanismo provisional.
+- Compras permanece fuera de este bloque.

@@ -30,7 +30,7 @@
             </h1>
 
             <p>
-                Ventas confirmó qué materiales deben prepararse,
+                Proyectos confirmó qué materiales deben prepararse,
                 cuáles esperan compra y cuáles no se utilizarán.
             </p>
 
@@ -323,21 +323,21 @@
                                 <i class="bi bi-person-check"></i>
 
                                 <span>
-                                    Ventas decidió:
+                                    Proyectos decidió:
                                     <strong>{{ item.decision_label }}</strong>
                                 </span>
 
                             </div>
 
 
-                            {% if item.validacion.observaciones_ventas %}
+                            {% if item.validacion.observaciones_proyectos %}
 
                                 <div class="orden-observacion">
 
                                     <i class="bi bi-chat-left-text"></i>
 
                                     <span>
-                                        {{ item.validacion.observaciones_ventas }}
+                                        {{ item.validacion.observaciones_proyectos }}
                                     </span>
 
                                 </div>
@@ -466,7 +466,7 @@
                                     <i class="bi bi-person-check"></i>
 
                                     <span>
-                                        Ventas decidió:
+                                        Proyectos decidió:
                                         <strong>{{ item.decision_label }}</strong>
                                     </span>
 
@@ -508,7 +508,7 @@
                         </h2>
 
                         <p>
-                            Ventas indicó que estas partidas no deben
+                            Proyectos indicó que estas partidas no deben
                             prepararse ni generar compra.
                         </p>
 
@@ -554,7 +554,7 @@
                                     <i class="bi bi-person-check"></i>
 
                                     <span>
-                                        Ventas decidió:
+                                        Proyectos decidió:
                                         <strong>{{ item.decision_label }}</strong>
                                     </span>
 
@@ -590,12 +590,12 @@
             </span>
 
             <h3>
-                ¿Comenzar la preparación física?
+                ¿Crear el control de apartado?
             </h3>
 
             <p>
-                Al iniciar, SiPREs generará el control interno
-                de preparación para estos materiales.
+                Si continúas, SiPREs generará la preparación donde podrás
+                apartar cada material por ubicación antes de la entrega.
             </p>
 
         </div>
@@ -603,7 +603,7 @@
 
         <form method="post"
               action="{% url 'almacen:iniciar_preparacion_servicio' requisicion.pk %}?embed=1"
-              onsubmit="return confirm('¿Deseas iniciar la preparación de este servicio?');">
+              onsubmit="return confirm('¿Deseas crear la preparación y comenzar el apartado de materiales?');">
 
             {% csrf_token %}
 
@@ -611,7 +611,7 @@
                     class="btn btn-success btn-lg">
 
                 <i class="bi bi-play-fill"></i>
-                Iniciar preparación
+                Crear preparación e iniciar apartado
 
             </button>
 

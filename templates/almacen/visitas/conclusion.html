@@ -1,15 +1,95 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=2">{% endblock %}
-{% load permisos_tags %}
-{% block content %}{% tiene_permiso user "ALMACEN" "autorizar" as puede_autorizar %}<div class="almacen-page">
-<div class="d-flex justify-content-between gap-3 mb-4"><div><div class="small text-muted">{{ vale.folio }} · {{ vale.preparacion.requisicion.folio }}</div><h1>Conclusión de visita</h1><p>{{ vale.preparacion.requisicion.cliente.nombre_comercial }}</p></div><a href="{% url 'almacen:index' %}?embed=1" class="btn btn-outline-secondary align-self-start">Volver</a></div>
-<div class="alert alert-info"><strong>Visita logística terminada.</strong> Esto no significa que el servicio completo esté cerrado.</div>
-{% if vale.conclusion_visita %}
-<article class="card mb-3"><div class="card-body"><h2 class="h5">{{ vale.conclusion_visita.get_resultado_display }}</h2><p><strong>Trabajo realizado:</strong><br>{{ vale.conclusion_visita.resumen_trabajo|linebreaksbr }}</p>{% if vale.conclusion_visita.pendientes %}<p><strong>Pendiente:</strong><br>{{ vale.conclusion_visita.pendientes|linebreaksbr }}</p>{% endif %}{% if vale.conclusion_visita.evidencia_final %}<p><a target="_blank" href="{{ vale.conclusion_visita.evidencia_final.url }}">Ver evidencia final</a></p>{% endif %}<small>Registró {{ vale.conclusion_visita.registrada_por.get_full_name|default:vale.conclusion_visita.registrada_por.username }} · {{ vale.conclusion_visita.fecha_conclusion|date:"d/m/Y H:i" }}</small></div></article>
-{% if vale.conclusion_visita.resultado == 'REQUIERE_OTRA_VISITA' %}<div class="card"><div class="card-body"><h2 class="h5">Siguiente visita</h2><p>El servicio permanece abierto. Crea una nueva cotización dentro del mismo expediente; cuando sea aceptada generará su propia requisición, preparación y vale.</p><a class="btn btn-primary" href="{% url 'ventas:cotizacion_create' vale.preparacion.requisicion.expediente.pk %}?embed=1">Preparar siguiente visita</a></div></div>
-{% elif vale.preparacion.requisicion.expediente.estado != 'CERRADO' and puede_autorizar %}<div class="card border-danger"><div class="card-body"><h2 class="h5">Cerrar servicio completo</h2><p>El sistema verificará que todas las visitas estén concluidas y que no existan devoluciones, cuarentenas o incidencias abiertas.</p><form method="post" action="{% url 'almacen:cerrar_servicio' vale.pk %}" onsubmit="return confirm('¿Confirmas que el servicio completo terminó?')">{% csrf_token %}<button class="btn btn-danger">Cerrar servicio</button></form></div></div>{% elif vale.preparacion.requisicion.expediente.estado == 'CERRADO' %}<div class="alert alert-success">El servicio completo está cerrado.</div>{% endif %}
-{% else %}
-<form method="post" enctype="multipart/form-data" class="card"><div class="card-body">{% csrf_token %}<h2 class="h5">Resultado técnico de esta visita</h2><div class="mb-3"><label class="form-label">Resultado</label><select name="resultado" id="resultado-visita" class="form-select" required><option value="">Selecciona...</option>{% for valor, etiqueta in resultados %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}</select></div><div class="mb-3"><label class="form-label">Trabajo realizado</label><textarea name="resumen_trabajo" class="form-control" rows="4" required placeholder="Describe lo realizado y las pruebas efectuadas."></textarea></div><div class="mb-3" id="bloque-pendientes"><label class="form-label">Qué queda pendiente</label><textarea name="pendientes" id="pendientes-visita" class="form-control" rows="3" placeholder="Material, autorización, acceso, actividad o nueva fecha necesaria."></textarea></div><div class="mb-3" id="bloque-evidencia"><label class="form-label">Evidencia final del trabajo</label><input type="file" name="evidencia_final" id="evidencia-visita" accept="image/jpeg,image/png,image/webp,application/pdf" class="form-control"><small>Obligatoria si el trabajo quedó concluido. Máximo 15 MB.</small></div><button class="btn btn-success">Guardar conclusión de visita</button></div></form>
-<script>document.addEventListener('DOMContentLoaded',()=>{const r=document.getElementById('resultado-visita'),p=document.getElementById('pendientes-visita'),e=document.getElementById('evidencia-visita');function a(){p.required=r.value==='REQUIERE_OTRA_VISITA';e.required=r.value==='TRABAJO_CONCLUIDO'}r.addEventListener('change',a);a()})</script>
-{% endif %}</div>{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/proyectos.css' %}?v=2">
+{% endblock %}
+
+{% block content %}
+<div class="proyectos-page">
+    <header class="proyectos-hero">
+        <div>
+            <span class="proyectos-eyebrow">Proyectos · Seguimiento operativo</span>
+            <h1>Definir resultado de la visita {{ vale.preparacion.numero_visita }}</h1>
+            <p>{{ vale.preparacion.requisicion.cliente.nombre_comercial }} · {{ vale.preparacion.requisicion.folio }}</p>
+        </div>
+        <a href="{% url 'ventas:proyectos_resultados_almacen' %}?embed=1" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Volver a resultados
+        </a>
+    </header>
+
+    <div class="alert alert-success">
+        <strong>Almacén ya concluyó la recepción de esta visita.</strong>
+        Define únicamente si el servicio necesita otra visita o si el trabajo quedó concluido.
+    </div>
+
+    <div class="alert alert-info">
+        El reporte técnico y sus evidencias se gestionan en el sistema operativo externo. Si eliges otra visita,
+        después podrás indicar en SiPREs los materiales y herramientas adicionales.
+    </div>
+
+    {% if vale.conclusion_visita %}
+    <article class="proyectos-card">
+        <div class="proyectos-card-main">
+            <div class="proyectos-card-heading">
+                <span class="proyectos-status is-ready">Definición registrada</span>
+            </div>
+            <h2>{{ vale.conclusion_visita.get_resultado_display }}</h2>
+            {% if vale.conclusion_visita.pendientes %}
+            <p><strong>Pendiente para la siguiente visita:</strong><br>{{ vale.conclusion_visita.pendientes|linebreaksbr }}</p>
+            {% endif %}
+            {% if vale.conclusion_visita.resumen_trabajo and vale.conclusion_visita.resumen_trabajo != 'Definición operativa registrada por Proyectos.' %}
+            <p><strong>Observaciones:</strong><br>{{ vale.conclusion_visita.resumen_trabajo|linebreaksbr }}</p>
+            {% endif %}
+            <div class="proyectos-meta">
+                <span>Registró {{ vale.conclusion_visita.registrada_por.get_full_name|default:vale.conclusion_visita.registrada_por.username }}</span>
+                <span>{{ vale.conclusion_visita.fecha_conclusion|date:"d/m/Y H:i" }}</span>
+            </div>
+        </div>
+    </article>
+    {% else %}
+    <form method="post" class="proyectos-card">
+        {% csrf_token %}
+        <div class="proyectos-card-main">
+            <h2>Resultado operativo</h2>
+            <div class="mb-3">
+                <label class="form-label" for="resultado-visita">¿Qué sigue después de esta visita?</label>
+                <select name="resultado" id="resultado-visita" class="form-select" required>
+                    <option value="">Selecciona...</option>
+                    {% for valor, etiqueta in resultados %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="mb-3" id="bloque-pendientes">
+                <label class="form-label" for="pendientes-visita">Qué hace falta para la siguiente visita</label>
+                <textarea name="pendientes" id="pendientes-visita" class="form-control" rows="3" placeholder="Describe brevemente la actividad, material, herramienta o condición pendiente."></textarea>
+                <small class="text-muted">Obligatorio solamente cuando se requiere otra visita.</small>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="observaciones-visita">Observaciones internas</label>
+                <textarea name="observaciones" id="observaciones-visita" class="form-control" rows="2" placeholder="Opcional"></textarea>
+            </div>
+        </div>
+        <div class="proyectos-card-actions">
+            <button class="btn btn-success" type="submit">
+                <i class="bi bi-check-circle"></i> Confirmar resultado de la visita
+            </button>
+            <small class="text-muted">Si seleccionas “Trabajo concluido”, el servicio se cerrará. Si requiere otra visita, se habilitará su preparación.</small>
+        </div>
+    </form>
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const resultado = document.getElementById('resultado-visita');
+        const pendientes = document.getElementById('pendientes-visita');
+        const bloquePendientes = document.getElementById('bloque-pendientes');
+        const actualizar = () => {
+            const requiereOtra = resultado.value === 'REQUIERE_OTRA_VISITA';
+            pendientes.required = requiereOtra;
+            bloquePendientes.hidden = !requiereOtra;
+        };
+        resultado.addEventListener('change', actualizar);
+        actualizar();
+    });
+    </script>
+    {% endif %}
+</div>
+{% endblock %}

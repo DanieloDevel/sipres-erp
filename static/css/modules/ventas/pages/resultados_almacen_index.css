@@ -75,61 +75,65 @@
     font-weight: 800;
 }
 
-.ventas-resultados-table-card {
-    overflow: hidden;
-    padding: 0;
+.ventas-resultados-list {
+    display: grid;
+    gap: 12px;
+}
+
+.ventas-resultado-card {
+    display: grid;
+    grid-template-columns: minmax(300px, 1.25fr) minmax(230px, 0.75fr) minmax(220px, 280px);
+    gap: 18px;
+    align-items: stretch;
+    padding: 18px;
     background: var(--color-surface);
     border: 1px solid #dbe4ef;
     border-radius: 18px;
-    box-shadow: 0 16px 34px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.07);
+    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
-.ventas-resultados-table {
-    margin-bottom: 0;
-    border-collapse: separate;
-    border-spacing: 0;
+.ventas-resultado-card:hover {
+    border-color: #b8cae2;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.1);
+    transform: translateY(-1px);
 }
 
-.ventas-resultados-table thead th {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    padding: 11px 10px;
-    background: linear-gradient(135deg, #0f8faf, #087891);
-    color: var(--color-surface);
-    font-size: 0.7rem;
-    font-weight: 950;
+.ventas-resultado-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ventas-resultado-kicker {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--color-text-muted);
+    font-size: 0.67rem;
+    font-weight: 900;
+    letter-spacing: 0.045em;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
-    white-space: nowrap;
-    vertical-align: middle;
-    border-bottom: none;
-}
-
-.ventas-resultados-table tbody td {
-    padding: 10px;
-    vertical-align: middle;
-    color: var(--color-text);
-    font-size: 0.84rem;
-    border-bottom: 1px solid #e8eef6;
-}
-
-.ventas-resultados-table tbody tr:hover {
-    background: #f8fbfd;
 }
 
 .ventas-resultado-folio {
-    color: var(--color-text);
+    display: block;
+    color: #2457c5;
+    font-size: 0.92rem;
     font-weight: 950;
 }
 
-.ventas-resultados-table .small,
-.ventas-resultados-table .text-muted {
+.ventas-resultado-status {
+    text-align: right;
+}
+
+.ventas-resultado-card .small,
+.ventas-resultado-card .text-muted {
     color: var(--color-text-muted) !important;
     font-size: 0.76rem;
 }
 
-.ventas-resultados-table .badge {
+.ventas-resultado-card .badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -141,6 +145,78 @@
     line-height: 1;
     white-space: nowrap;
 }
+
+.ventas-resultado-main h2 {
+    margin: 14px 0 3px;
+    color: var(--color-text);
+    font-size: 1.08rem;
+    font-weight: 900;
+}
+
+.ventas-resultado-service {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 0.87rem;
+}
+
+.ventas-resultado-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 22px;
+    margin-top: 15px;
+}
+
+.ventas-resultado-meta span,
+.ventas-resultado-meta strong {
+    display: block;
+}
+
+.ventas-resultado-meta span {
+    color: var(--color-text-muted);
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.ventas-resultado-meta strong {
+    margin-top: 2px;
+    color: var(--color-text);
+    font-size: 0.82rem;
+}
+
+.ventas-resultado-summary,
+.ventas-resultados-actions {
+    padding-left: 18px;
+    border-left: 1px solid #e5ebf3;
+}
+
+.ventas-resultado-summary-main {
+    display: grid;
+    gap: 10px;
+}
+
+.ventas-resultado-indicators {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ventas-resultado-indicators span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 9px;
+    border: 1px solid #dbe4ef;
+    border-radius: 9px;
+    background: #f7f9fc;
+    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+}
+
+.ventas-resultado-indicators .is-danger { color: #b42318; background: #fff1f0; border-color: #fecaca; }
+.ventas-resultado-indicators .is-warning { color: #9a6700; background: #fffbeb; border-color: #fde68a; }
+.ventas-resultado-indicators .is-info { color: #087891; background: #ecfeff; border-color: #a5f3fc; }
+.ventas-resultado-indicators .is-success { color: #16794b; background: #ecfdf3; border-color: #bbf7d0; }
 
 .ventas-partidas-mini {
     display: inline-flex;
@@ -222,34 +298,62 @@
 }
 
 .ventas-resultados-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: nowrap;
-    white-space: nowrap;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
 }
 
 .ventas-resultados-actions .btn {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    padding: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 7px 11px;
     border-radius: 10px;
-    font-size: 0.84rem;
+    font-size: 0.79rem;
+    font-weight: 800;
+    white-space: nowrap;
 }
 
-.ventas-resultados-table th:nth-child(1),
-.ventas-resultados-table td:nth-child(1) {
-    width: 44px;
+.ventas-resultados-secondary-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+}
+
+.ventas-resultados-empty {
+    padding: 52px 24px;
     text-align: center;
+    background: var(--color-surface);
+    border: 1px dashed #b8cae2;
+    border-radius: 18px;
+    color: var(--color-text-muted);
 }
 
-.ventas-resultados-table th:last-child,
-.ventas-resultados-table td:last-child {
-    width: 126px;
+.ventas-resultados-empty i { font-size: 2rem; color: #2457c5; }
+.ventas-resultados-empty h2 { margin: 10px 0 4px; color: var(--color-text); font-size: 1.05rem; }
+.ventas-resultados-empty p { margin: 0; }
+
+@media (max-width: 1180px) {
+    .ventas-resultado-card {
+        grid-template-columns: minmax(0, 1fr) minmax(210px, 0.65fr);
+    }
+
+    .ventas-resultados-actions {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(3, auto);
+        padding-top: 14px;
+        padding-left: 0;
+        border-top: 1px solid #e5ebf3;
+        border-left: 0;
+    }
+
+    .ventas-resultados-actions > .ventas-resultado-kicker {
+        grid-column: 1 / -1;
+    }
 }
 
 @media (max-width: 1300px) {
@@ -276,6 +380,37 @@
     }
 
     .ventas-resultados-filter-actions {
-        justify-content: flex-end;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .ventas-resultado-card {
+        grid-template-columns: 1fr;
+        gap: 14px;
+        padding: 15px;
+    }
+
+    .ventas-resultado-summary,
+    .ventas-resultados-actions {
+        padding-top: 14px;
+        padding-left: 0;
+        border-top: 1px solid #e5ebf3;
+        border-left: 0;
+    }
+
+    .ventas-resultados-actions {
+        display: flex;
+    }
+
+    .ventas-resultado-heading {
+        flex-direction: column;
+    }
+
+    .ventas-resultado-status {
+        text-align: left;
+    }
+
+    .ventas-resultados-secondary-actions {
+        grid-template-columns: 1fr 1fr;
     }
 }

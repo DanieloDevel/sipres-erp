@@ -280,16 +280,6 @@
                     <i class="bi bi-cash-coin"></i>
                     Cotizaciones aceptadas
                 </a>
-                <a href="{% url 'ventas:resultados_almacen' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="ventas-resultados-almacen"
-                data-tab-title="Resultados de Almacén"
-                data-tab-icon="bi-clipboard-check"
-                data-tab-url="{% url 'ventas:resultados_almacen' %}?embed=1">
-                    <i class="bi bi-clipboard-check"></i>
-                    <span>Resultados de Almacén</span>
-                </a>
             </div>
         </div>
         {% endif %}
@@ -308,8 +298,22 @@
                     <span>Dashboard Proyectos</span>
                 </a>
                 <a href="{% url 'ventas:proyectos_cotizaciones_aprobadas' %}?embed=1"
-                   class="sidebar-sublink" data-tab-title="Proyectos - Cotizaciones aprobadas">
+                   class="sidebar-sublink"
+                   data-open-tab="true"
+                   data-tab-id="proyectos-cotizaciones-aprobadas"
+                   data-tab-title="Proyectos - Cotizaciones aprobadas"
+                   data-tab-icon="bi-clipboard-check"
+                   data-tab-url="{% url 'ventas:proyectos_cotizaciones_aprobadas' %}?embed=1">
                     <i class="bi bi-clipboard-check"></i><span>Cotizaciones aprobadas</span>
+                </a>
+                <a href="{% url 'ventas:proyectos_resultados_almacen' %}?embed=1"
+                   class="sidebar-sublink"
+                   data-open-tab="true"
+                   data-tab-id="proyectos-resultados-almacen"
+                   data-tab-title="Proyectos - Resultados de Almacén"
+                   data-tab-icon="bi-boxes"
+                   data-tab-url="{% url 'ventas:proyectos_resultados_almacen' %}?embed=1">
+                    <i class="bi bi-boxes"></i><span>Resultados de Almacén</span>
                 </a>
             </div>
         </div>

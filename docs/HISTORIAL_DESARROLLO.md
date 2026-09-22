@@ -1,5 +1,33 @@
 # Historial de desarrollo de SiPREs
 
+## 2026-09-21 — Decisión técnica de Almacén trasladada a Proyectos
+
+- El resultado de disponibilidad que emite Almacén dejó de ser resuelto por
+  Ventas. Proyectos consulta cada partida, acepta o rechaza alternativas,
+  determina faltantes orientados a compra y confirma formalmente el resultado.
+- Ventas conserva exclusivamente su responsabilidad comercial y no tiene rutas
+  ni permisos para guardar decisiones técnicas.
+- La preparación queda bloqueada hasta el cierre formal de Proyectos. Una
+  alternativa aceptada puede prepararse; una rechazada conserva el producto
+  original como pendiente de compra.
+- La reapertura previa al cierre invalida la decisión anterior. Después del
+  cierre o de generar preparación, la corrección normal queda bloqueada.
+- Se añadieron las migraciones `almacen.0022` y `ventas.0024` con operaciones
+  `RenameField` para conservar registros históricos. También se corrigieron
+  vistas, permisos, navegación, asistentes y textos sin mover templates ni
+  renombrar clases CSS internas.
+- Después de validarlas en bases efímeras, se creó el respaldo
+  `db_sipres_pre_proyectos_decisiones_20260921.sql` y se aplicaron
+  `ventas.0023`, `almacen.0022` y `ventas.0024` a la base de desarrollo.
+- La auditoría anterior y posterior coincidió: 45 validaciones, 35 decisiones
+  no pendientes, 34 decisiones con responsable y fecha, 11 requisiciones y
+  seis cierres históricos. Los valores y responsables se conservaron bajo los
+  nombres de Proyectos; no se inventaron traspasos para las 22 cotizaciones
+  históricas.
+- Verificación: 7 pruebas específicas del flujo, 64 pruebas conjuntas de Ventas
+  y Almacén y 218 pruebas generales aprobadas. `manage.py check`, la comparación
+  de migraciones y `git diff --check` quedaron limpios.
+
 ## 2026-09-21 — Traspaso operativo de Ventas a Proyectos
 
 - Se conservó el circuito comercial existente: Ventas elabora, Dirección
@@ -630,3 +658,20 @@ Fecha de actualización: 2026-09-08.
 - `db_sipres_pre_devoluciones_20260903.sql`
 
 Los respaldos permanecen fuera del repositorio en `/home/danielodev/Descargas/`.
+# Visitas sucesivas dentro del mismo servicio
+
+- Se reemplazó la relación única requisición-preparación por preparaciones
+  numeradas por visita, conservando todos los registros históricos como visita 1.
+- Se mantuvo una relación uno-a-uno entre preparación y vale.
+- Proyectos puede preparar la siguiente visita después de una conclusión
+  `REQUIERE_OTRA_VISITA`, sin volver por Ventas ni crear otro Site Survey,
+  expediente, cotización o requisición.
+- Cada visita genera reservas, vale, evidencias y devoluciones independientes.
+- La clasificación existente `COTIZACION`, `EXTRA` y `HERRAMIENTA` conserva la
+  trazabilidad frente al material originalmente previsto.
+- Migración: `almacen.0023_visitas_sucesivas`.
+- Se separó el cierre logístico de Almacén de la definición operativa de
+  Proyectos. Después de recibir sobrantes y herramientas, Almacén queda en espera;
+  Proyectos decide si requiere otra visita o si el servicio concluyó.
+- Se retiró de SiPREs la obligación de capturar reporte técnico y evidencia final;
+  dichos datos pertenecen al sistema externo responsable de la operación.

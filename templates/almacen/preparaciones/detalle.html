@@ -92,6 +92,11 @@
         </div>
 
         <div>
+            <span>Visita</span>
+            <strong>{{ preparacion.numero_visita }}</strong>
+        </div>
+
+        <div>
             <span>Estado</span>
             <strong>{{ preparacion.get_estado_display }}</strong>
         </div>
@@ -212,11 +217,35 @@
         <form method="post" enctype="multipart/form-data" action="{% url 'almacen:cargar_evidencia_entrega' vale_salida.pk %}" class="vale-form">
             {% csrf_token %}
             <label>Foto del material en conjunto</label>
-            <input class="form-control" type="file" name="foto_material" accept="image/*" capture="environment">
+            <div class="evidencia-selector">
+                <input class="form-control" id="foto-material" type="file" name="foto_material" accept="image/*" capture="environment">
+                <button class="btn btn-outline-secondary js-ver-evidencia" type="button"
+                        data-input-id="foto-material"
+                        data-existing-url="{% if evidencia_material_actual %}{{ evidencia_material_actual.archivo.url }}{% endif %}"
+                        {% if not evidencia_material_actual %}disabled{% endif %}>
+                    <i class="bi bi-eye"></i> <span>Ver documento cargado</span>
+                </button>
+            </div>
             <label>Foto de herramientas / condición</label>
-            <input class="form-control" type="file" name="foto_herramienta" accept="image/*" capture="environment">
+            <div class="evidencia-selector">
+                <input class="form-control" id="foto-herramienta" type="file" name="foto_herramienta" accept="image/*" capture="environment">
+                <button class="btn btn-outline-secondary js-ver-evidencia" type="button"
+                        data-input-id="foto-herramienta"
+                        data-existing-url="{% if evidencia_herramienta_actual %}{{ evidencia_herramienta_actual.archivo.url }}{% endif %}"
+                        {% if not evidencia_herramienta_actual %}disabled{% endif %}>
+                    <i class="bi bi-eye"></i> <span>Ver documento cargado</span>
+                </button>
+            </div>
             <label>Vale firmado (foto o PDF)</label>
-            <input class="form-control" type="file" name="vale_firmado" accept="image/*,application/pdf" capture="environment">
+            <div class="evidencia-selector">
+                <input class="form-control" id="vale-firmado" type="file" name="vale_firmado" accept="image/*,application/pdf" capture="environment">
+                <button class="btn btn-outline-secondary js-ver-evidencia" type="button"
+                        data-input-id="vale-firmado"
+                        data-existing-url="{% if evidencia_vale_firmado_actual %}{{ evidencia_vale_firmado_actual.archivo.url }}{% endif %}"
+                        {% if not evidencia_vale_firmado_actual %}disabled{% endif %}>
+                    <i class="bi bi-eye"></i> <span>Ver documento cargado</span>
+                </button>
+            </div>
             <textarea class="form-control" name="observaciones_evidencia" rows="2" placeholder="Observaciones de evidencia"></textarea>
             <button class="btn btn-primary" type="submit">Cargar evidencias</button>
         </form>
@@ -233,7 +262,14 @@
     {% elif preparacion.estado == "ENTREGADA" and vale_salida %}
     <div class="preparacion-cierre listo">
         <div><strong>Entrega confirmada — {{ vale_salida.folio }}</strong><span>Inventario descontado el {{ vale_salida.fecha_entrega|date:"d/m/Y H:i" }}.</span></div>
-        <a class="btn btn-outline-primary" target="_blank" href="{% url 'almacen:imprimir_vale_salida' vale_salida.pk %}">Ver vale</a>
+        <div class="entrega-confirmada-acciones">
+            <a class="btn btn-outline-primary" target="_blank" href="{% url 'almacen:imprimir_vale_salida' vale_salida.pk %}">Ver vale generado</a>
+            {% if evidencia_vale_firmado_actual %}
+            <a class="btn btn-primary" target="_blank" rel="noopener" href="{{ evidencia_vale_firmado_actual.archivo.url }}">
+                <i class="bi bi-file-earmark-check"></i> Ver vale firmado
+            </a>
+            {% endif %}
+        </div>
     </div>
 
     {% elif preparacion_modificable %}
@@ -1246,6 +1282,32 @@ document.querySelectorAll(
 
     });
 
+});
+
+document.querySelectorAll(".js-ver-evidencia").forEach(boton => {
+    const input = document.getElementById(boton.dataset.inputId);
+    const actualizarEstado = () => {
+        const archivoSeleccionado = Boolean(input?.files?.length);
+        boton.disabled = !(archivoSeleccionado || boton.dataset.existingUrl);
+        const etiqueta = boton.querySelector("span");
+        if (etiqueta) {
+            etiqueta.textContent = archivoSeleccionado
+                ? "Ver archivo seleccionado"
+                : "Ver documento cargado";
+        }
+    };
+
+    input?.addEventListener("change", actualizarEstado);
+    boton.addEventListener("click", () => {
+        const archivo = input?.files?.[0];
+        const url = archivo ? URL.createObjectURL(archivo) : boton.dataset.existingUrl;
+        if (!url) return;
+        const ventana = window.open(url, "_blank", "noopener");
+        if (archivo && ventana) {
+            window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+    });
+    actualizarEstado();
 });
 });
 

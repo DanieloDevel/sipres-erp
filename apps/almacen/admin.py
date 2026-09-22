@@ -136,14 +136,14 @@ class ValidacionRequisicionAlmacenAdmin(admin.ModelAdmin):
         'cantidad_disponible_exacta',
         'cantidad_faltante',
         'producto_alternativo',
-        'requiere_decision_ventas',
+        'requiere_decision_proyectos',
         'validado_por',
         'fecha_validacion',
     )
 
     list_filter = (
         'estado',
-        'requiere_decision_ventas',
+        'requiere_decision_proyectos',
         'fecha_validacion',
     )
 

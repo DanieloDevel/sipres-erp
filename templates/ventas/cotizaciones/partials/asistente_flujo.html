@@ -567,13 +567,10 @@
 
                         {% else %}
 
-                            <a href="{% url 'ventas:requisicion_material_resultado_almacen' requisicion_material_obj.pk %}?embed=1"
-                            class="btn btn-info">
-
-                                <i class="bi bi-clipboard-data"></i>
-                                Ver resultado de Almacén
-
-                            </a>
+                            <span class="btn btn-info disabled">
+                                <i class="bi bi-kanban"></i>
+                                Resultado en revisión de Proyectos
+                            </span>
 
                         {% endif %}
                             <!-- RECHAZADA -->
@@ -643,4 +640,4 @@
                 </div>
             </div>
         {% endif %}
-    {% endif %} 
+    {% endif %}

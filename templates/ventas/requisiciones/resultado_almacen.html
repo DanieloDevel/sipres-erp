@@ -20,7 +20,7 @@
         <div>
 
             <span class="ui-section-label">
-                Ventas
+                Proyectos
             </span>
 
             <h1>
@@ -37,7 +37,17 @@
 
         <div class="ventas-resultado-actions">
 
-            {% if origen == "aceptadas" %}
+            {% if origen == "proyectos_aprobadas" %}
+
+                <a href="{% url 'ventas:proyectos_cotizaciones_aprobadas' %}?embed=1"
+                   class="btn btn-outline-secondary">
+
+                    <i class="bi bi-arrow-left"></i>
+                    Volver a cotizaciones aprobadas
+
+                </a>
+
+            {% elif origen == "aceptadas" %}
 
                 <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
                    class="btn btn-outline-secondary">
@@ -49,7 +59,7 @@
 
             {% else %}
 
-                <a href="{% url 'ventas:resultados_almacen' %}?embed=1"
+                <a href="{% url 'ventas:proyectos_resultados_almacen' %}?embed=1"
                    class="btn btn-outline-secondary">
 
                     <i class="bi bi-arrow-left"></i>
@@ -409,19 +419,17 @@
         <div class="ventas-cierre-accion">
 
 
-            {% if requisicion.ventas_reviso_resultado_almacen %}
+            {% if requisicion.proyectos_reviso_resultado_almacen %}
 
                 <div class="ventas-confirmacion-final">
 
                     <i class="bi bi-check-circle-fill"></i>
 
                     <div>
-                        <strong>
-                            Decisiones confirmadas
-                        </strong>
+                        <strong>Instrucción enviada a Almacén</strong>
 
                         <span>
-                            La revisión de Ventas quedó cerrada.
+                            Proyectos cerró la revisión. Almacén ya puede generar la orden de apartado y comenzar la preparación.
                         </span>
                     </div>
 
@@ -435,20 +443,20 @@
                         disabled>
 
                     <i class="bi bi-check2-circle"></i>
-                    Confirmar decisiones
+                    Confirmar y enviar a Almacén
 
                 </button>
 
                 <small class="ventas-confirmar-ayuda">
-                    Resuelve primero todas las partidas pendientes.
+                    Resuelve primero todas las partidas. Después Almacén podrá generar la orden de apartado.
                 </small>
 
 
             {% else %}
 
                 <form method="post"
-                    action="{% url 'ventas:requisicion_material_confirmar_decisiones' requisicion.pk %}?embed=1"
-                    onsubmit="return confirm('¿Confirmas que estas son las decisiones finales de Ventas para todos los materiales?');">
+                    action="{% url 'ventas:requisicion_material_confirmar_decisiones_proyectos' requisicion.pk %}?embed=1"
+                    onsubmit="return confirm('¿Confirmas las decisiones técnicas y deseas enviar a Almacén la instrucción para generar la orden de apartado?');">
 
                     {% csrf_token %}
 
@@ -456,11 +464,15 @@
                             class="btn btn-primary btn-lg">
 
                         <i class="bi bi-check2-circle"></i>
-                        Confirmar decisiones
+                        Confirmar y enviar instrucción a Almacén
 
                     </button>
 
                 </form>
+
+                <small class="ventas-confirmar-ayuda">
+                    Esta acción cierra la revisión técnica y habilita a Almacén para generar la orden de apartado. No descuenta inventario todavía.
+                </small>
 
             {% endif %}
 

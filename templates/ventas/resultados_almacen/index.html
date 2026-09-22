@@ -2,7 +2,8 @@
 {% load static humanize %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/resultados_almacen_index.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/resultados_almacen_index.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/proyectos.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
@@ -10,12 +11,12 @@
 
     <div class="ui-header ventas-resultados-header">
         <div>
-            <span class="ui-section-label">Ventas</span>
+            <span class="ui-section-label">Proyectos</span>
 
             <h1>Resultados de Almacén</h1>
 
             <p>
-                Requisiciones que Almacén ya validó y envió formalmente a Ventas para revisión, decisión o envío a Compras.
+                Requisiciones que Almacén ya validó y envió a Proyectos para resolución técnica o derivación a Compras.
             </p>
         </div>
 
@@ -39,7 +40,7 @@
                         Pendiente de revisar
                     </option>
                     <option value="revisado" {% if seguimiento == 'revisado' %}selected{% endif %}>
-                        Revisado por Ventas
+                        Revisado por Proyectos
                     </option>
                 </select>
             </div>
@@ -66,7 +67,7 @@
                     Filtrar
                 </button>
 
-                <a href="{% url 'ventas:resultados_almacen' %}?embed=1"
+                <a href="{% url 'ventas:proyectos_resultados_almacen' %}?embed=1"
                    class="btn btn-outline-secondary">
                     Limpiar
                 </a>
@@ -74,165 +75,120 @@
         </form>
     </div>
 
-    <div class="ventas-resultados-table-card">
-        <div class="table-responsive">
-            <table class="table ui-table ventas-resultados-table align-middle">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Requisición</th>
-                        <th>Cotización</th>
-                        <th>Cliente</th>
-                        <th>Fecha resultado</th>
-                        <th>Seguimiento</th>
-                        <th>Estado almacén</th>
-                        <th>Partidas</th>
-                        <th>Incidencias</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
+    <div class="ventas-resultados-list" aria-label="Resultados de Almacén">
+        {% for requisicion in requisiciones %}
+        <article class="ventas-resultado-card">
+            <div class="ventas-resultado-main">
+                <div class="ventas-resultado-heading">
+                    <div>
+                        <span class="ventas-resultado-kicker">Requisición</span>
+                        <strong class="ventas-resultado-folio">{{ requisicion.folio }}</strong>
+                    </div>
 
-                <tbody>
-                    {% for requisicion in requisiciones %}
-                    <tr>
-                        <td>{{ forloop.counter }}</td>
-
-                        <td>
-                            <strong class="ventas-resultado-folio">
-                                {{ requisicion.folio }}
-                            </strong>
-
-                            <div class="small text-muted">
-                                Enviado por:
-                                {% if requisicion.resultado_almacen_enviado_por %}
-                                    {{ requisicion.resultado_almacen_enviado_por.get_full_name|default:requisicion.resultado_almacen_enviado_por.username }}
-                                {% else %}
-                                    Almacén
-                                {% endif %}
-                            </div>
-                        </td>
-
-                        <td>
-                            <strong>{{ requisicion.cotizacion.folio }}</strong>
-                            <div class="small text-muted">
-                                {{ requisicion.cotizacion.asunto|default:"Sin asunto" }}
-                            </div>
-                        </td>
-
-                        <td>
-                            {{ requisicion.cliente.nombre_comercial }}
-                        </td>
-
-                        <td>
-                            {% if requisicion.fecha_resultado_almacen_enviado %}
-                                {{ requisicion.fecha_resultado_almacen_enviado|date:"d/m/Y H:i" }}
-                            {% else %}
-                                <span class="text-muted">Sin fecha</span>
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            {% if requisicion.ventas_reviso_resultado_almacen %}
+                    <div class="ventas-resultado-status">
+                            {% if requisicion.proyectos_reviso_resultado_almacen %}
                                 <span class="badge bg-success">
-                                    Revisado por Ventas
+                                    Decisión confirmada
                                 </span>
 
-                                {% if requisicion.fecha_revision_resultado_ventas %}
+                                {% if requisicion.fecha_revision_resultado_proyectos %}
                                 <div class="small text-muted">
-                                    {{ requisicion.fecha_revision_resultado_ventas|date:"d/m/Y H:i" }}
+                                    {{ requisicion.fecha_revision_resultado_proyectos|date:"d/m/Y H:i" }}
                                 </div>
                                 {% endif %}
                             {% else %}
                                 <span class="badge bg-warning text-dark">
-                                    Pendiente de revisar
+                                    Requiere decisión de Proyectos
                                 </span>
                             {% endif %}
-                        </td>
-
-                        <td>
                             {% if requisicion.estado == 'COMPLETA' %}
-                                <span class="badge bg-success">Material completo</span>
+                                <div class="small text-success mt-2">Material completo</div>
                             {% elif requisicion.estado == 'CON_FALTANTES' %}
-                                <span class="badge bg-danger">Con faltantes</span>
+                                <div class="small text-danger mt-2">Con faltantes</div>
                             {% elif requisicion.estado == 'CON_ALTERNATIVAS_PENDIENTES' %}
-                                <span class="badge bg-info text-dark">Alternativas pendientes</span>
+                                <div class="small text-info mt-2">Alternativas pendientes</div>
                             {% elif requisicion.estado == 'LISTA_PARA_COMPRAS' %}
-                                <span class="badge bg-danger">Lista para compras</span>
+                                <div class="small text-danger mt-2">Requiere compra</div>
                             {% else %}
-                                <span class="badge bg-secondary">
-                                    {{ requisicion.get_estado_display }}
-                                </span>
+                                <div class="small text-muted mt-2">{{ requisicion.get_estado_display }}</div>
                             {% endif %}
-                        </td>
+                    </div>
+                </div>
 
-                        <td>
-                            <div class="ventas-partidas-mini">
-                                <span>Total</span>
-                                <strong>{{ requisicion.total_partidas }}</strong>
-                            </div>
+                <h2>{{ requisicion.cliente.nombre_comercial }}</h2>
+                <p class="ventas-resultado-service">
+                    {{ requisicion.cotizacion.asunto|default:"Sin descripción del servicio" }}
+                </p>
 
-                            <div class="small text-success">
-                                Completas: {{ requisicion.partidas_completas }}
-                            </div>
-                        </td>
+                <div class="ventas-resultado-meta">
+                    <div>
+                        <span>Cotización</span>
+                        <strong>{{ requisicion.cotizacion.folio }}</strong>
+                    </div>
+                    <div>
+                        <span>Resultado</span>
+                        <strong>{{ requisicion.partidas_completas }} de {{ requisicion.total_partidas }} partidas completas</strong>
+                    </div>
+                </div>
+            </div>
 
-                        <td>
-                            <div class="ventas-incidencias-grid">
-                                <div class="{% if requisicion.partidas_faltantes > 0 %}is-danger{% endif %}">
-                                    <span>Faltantes</span>
-                                    <strong>{{ requisicion.partidas_faltantes }}</strong>
-                                </div>
+            <div class="ventas-resultado-summary">
+                <span class="ventas-resultado-kicker">Resumen de materiales</span>
+                <div class="ventas-resultado-summary-main">
+                            {% if requisicion.puede_preparar_siguiente_visita %}
+                                <span class="badge bg-primary">Requiere visita {{ requisicion.numero_siguiente_visita }}</span>
+                            {% endif %}
+                    <div class="ventas-resultado-indicators">
+                        {% if requisicion.partidas_alternativas %}<span class="is-info"><strong>{{ requisicion.partidas_alternativas }}</strong> con alternativa</span>{% endif %}
+                        {% if requisicion.partidas_faltantes %}<span class="is-danger"><strong>{{ requisicion.partidas_faltantes }}</strong> con faltante</span>{% endif %}
+                        {% if requisicion.partidas_no_registradas %}<span class="is-danger"><strong>{{ requisicion.partidas_no_registradas }}</strong> sin alta</span>{% endif %}
+                        {% if requisicion.decisiones_pendientes %}<span class="is-warning"><strong>{{ requisicion.decisiones_pendientes }}</strong> por decidir</span>{% endif %}
+                        {% if not requisicion.partidas_alternativas and not requisicion.partidas_faltantes and not requisicion.partidas_no_registradas and not requisicion.decisiones_pendientes %}
+                            <span class="is-success"><i class="bi bi-check-circle"></i> Sin incidencias pendientes</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
 
-                                <div class="{% if requisicion.partidas_alternativas > 0 %}is-info{% endif %}">
-                                    <span>Alternativas</span>
-                                    <strong>{{ requisicion.partidas_alternativas }}</strong>
-                                </div>
-
-                                <div class="{% if requisicion.partidas_no_registradas > 0 %}is-danger{% endif %}">
-                                    <span>No alta</span>
-                                    <strong>{{ requisicion.partidas_no_registradas }}</strong>
-                                </div>
-
-                                <div class="{% if requisicion.decisiones_pendientes > 0 %}is-warning{% endif %}">
-                                    <span>Decidir</span>
-                                    <strong>{{ requisicion.decisiones_pendientes }}</strong>
-                                </div>
-                            </div>
-                        </td>
-
-                        <td>
-                            <div class="ventas-resultados-actions">
-                                <a href="{% url 'ventas:requisicion_material_resultado_almacen' requisicion.pk %}?embed=1&origen=resultados_almacen"
-                                   class="btn btn-sm btn-primary"
-                                   title="Revisar resultado de Almacén">
-                                    <i class="bi bi-clipboard-check"></i>
-                                </a>
-
-                                <a href="{% url 'ventas:requisicion_material_detail' requisicion.pk %}?embed=1&origen=resultados_almacen"
-                                   class="btn btn-sm btn-outline-secondary"
-                                   title="Ver requisición">
-                                    <i class="bi bi-eye"></i>
-                                </a>
-
-                                <a href="{% url 'ventas:requisicion_material_pdf' requisicion.pk %}?modo=inline"
-                                   target="_blank"
-                                   class="btn btn-sm btn-outline-danger"
-                                   title="Ver PDF">
-                                    <i class="bi bi-file-earmark-pdf"></i>
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="10" class="text-center text-muted py-4">
-                            No hay resultados de Almacén enviados a Ventas.
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+            <div class="ventas-resultados-actions">
+                <span class="ventas-resultado-kicker">Siguiente paso</span>
+                {% if requisicion.puede_definir_resultado_visita %}
+                <a href="{% url 'almacen:conclusion_visita' requisicion.vale_operativo.pk %}?embed=1"
+                   class="btn btn-success">
+                    <i class="bi bi-signpost-split"></i> Definir resultado de la visita
+                </a>
+                {% endif %}
+                {% if requisicion.puede_preparar_siguiente_visita %}
+                <a href="{% url 'almacen:preparar_siguiente_visita' requisicion.pk %}?embed=1"
+                   class="btn btn-success">
+                    <i class="bi bi-calendar-plus"></i> Preparar visita {{ requisicion.numero_siguiente_visita }}
+                </a>
+                {% endif %}
+                <a href="{% url 'ventas:proyectos_resultado_almacen' requisicion.pk %}?embed=1&origen=resultados_almacen"
+                   class="btn btn-primary">
+                    <i class="bi bi-clipboard-check"></i> {% if requisicion.proyectos_reviso_resultado_almacen %}Consultar decisión{% else %}Revisar y decidir{% endif %}
+                </a>
+                <div class="ventas-resultados-secondary-actions">
+                    <a href="{% url 'ventas:requisicion_material_detail' requisicion.pk %}?embed=1&origen=resultados_almacen"
+                       class="btn btn-outline-secondary">
+                        <i class="bi bi-eye"></i> Ver requisición
+                    </a>
+                    <a href="{% url 'ventas:requisicion_material_pdf' requisicion.pk %}?modo=inline"
+                       target="_blank"
+                       rel="noopener"
+                       class="btn btn-outline-danger">
+                        <i class="bi bi-file-earmark-pdf"></i> PDF
+                    </a>
+                </div>
+            </div>
+        </article>
+        {% empty %}
+        <div class="ventas-resultados-empty">
+            <i class="bi bi-inbox"></i>
+            <h2>Sin resultados por mostrar</h2>
+            <p>No hay resultados de Almacén que coincidan con los filtros seleccionados.</p>
         </div>
+        {% endfor %}
     </div>
 </div>
 {% endblock %}

@@ -75,6 +75,8 @@ from apps.ventas.services.responsables import obtener_responsable_ventas_fijo
 # =========================================================
 
 from apps.almacen.models import (
+    ConclusionVisitaAlmacen,
+    PreparacionServicioAlmacen,
     ProductoAlmacen,
     ValidacionRequisicionAlmacen,
 )
@@ -880,9 +882,25 @@ def expediente_detail(request, pk):
         pk=pk,
     )
 
+    cotizacion_origen_id = request.GET.get("cotizacion_id", "").strip()
+    site_survey_origen_id = request.GET.get("site_survey_id", "").strip()
+    if not cotizacion_origen_id.isdigit():
+        cotizacion_origen_id = ""
+    if not site_survey_origen_id.isdigit():
+        site_survey_origen_id = ""
+    cotizacion_origen_contexto = request.GET.get("cotizacion_origen", "").strip()
+    if cotizacion_origen_contexto not in {
+        "envio", "versiones", "aceptadas", "proyectos_aprobadas", "site_survey",
+    }:
+        cotizacion_origen_contexto = ""
+
     context = {
         "expediente": expediente,
         "cotizaciones": expediente.cotizaciones.all().order_by("-creado_en", "-id"),
+        "origen": request.GET.get("origen", "").strip(),
+        "cotizacion_origen_id": cotizacion_origen_id,
+        "cotizacion_origen_contexto": cotizacion_origen_contexto,
+        "site_survey_origen_id": site_survey_origen_id,
     }
 
     return render(request, "ventas/expedientes/detail.html", context)
@@ -4990,13 +5008,13 @@ def requisicion_material_pdf(request, pk):
         )
 
     return response
-def obtener_decisiones_ventas_permitidas(validacion):
+def obtener_decisiones_proyectos_permitidas(validacion):
     """
     Devuelve únicamente las decisiones que tienen sentido
     según el resultado reportado por Almacén.
     """
 
-    D = ValidacionRequisicionAlmacen.DecisionVentas
+    D = ValidacionRequisicionAlmacen.DecisionProyectos
     E = ValidacionRequisicionAlmacen.EstadoValidacion
 
 
@@ -5041,14 +5059,14 @@ def obtener_decisiones_ventas_permitidas(validacion):
 
     return []
 
-def normalizar_decision_ventas_anterior(validacion, decision):
+def normalizar_decision_proyectos_anterior(validacion, decision):
     """
     Convierte decisiones antiguas al nuevo esquema operacional.
     Esto permite conservar compatibilidad con registros y formularios
     anteriores mientras terminamos el rediseño.
     """
 
-    D = ValidacionRequisicionAlmacen.DecisionVentas
+    D = ValidacionRequisicionAlmacen.DecisionProyectos
     E = ValidacionRequisicionAlmacen.EstadoValidacion
 
 
@@ -5088,7 +5106,7 @@ def normalizar_decision_ventas_anterior(validacion, decision):
 
 
 
-def actualizar_estado_requisicion_por_decisiones_ventas(requisicion):
+def actualizar_estado_requisicion_por_decisiones_proyectos(requisicion):
 
     validaciones = list(
         ValidacionRequisicionAlmacen.objects.filter(
@@ -5101,7 +5119,7 @@ def actualizar_estado_requisicion_por_decisiones_ventas(requisicion):
         return False
 
 
-    D = ValidacionRequisicionAlmacen.DecisionVentas
+    D = ValidacionRequisicionAlmacen.DecisionProyectos
     E = ValidacionRequisicionAlmacen.EstadoValidacion
 
 
@@ -5114,19 +5132,19 @@ def actualizar_estado_requisicion_por_decisiones_ventas(requisicion):
     for validacion in validaciones:
 
         # Una existencia exacta puede considerarse resuelta
-        # automáticamente si Ventas todavía no eligió otra acción.
+        # automáticamente si Proyectos todavía no eligió otra acción.
         if (
             validacion.estado == E.DISPONIBLE_EXACTO
-            and validacion.decision_ventas == D.PENDIENTE
+            and validacion.decision_proyectos == D.PENDIENTE
         ):
             continue
 
-        if validacion.decision_ventas == D.PENDIENTE:
+        if validacion.decision_proyectos == D.PENDIENTE:
             pendientes.append(validacion)
 
 
     # ============================================================
-    # TODAVÍA FALTA QUE VENTAS DECIDA
+    # TODAVÍA FALTA QUE PROYECTOS DECIDA
     # ============================================================
 
     if pendientes:
@@ -5173,7 +5191,7 @@ def actualizar_estado_requisicion_por_decisiones_ventas(requisicion):
 
 
         requiere_compra = any(
-            validacion.decision_ventas in decisiones_compra
+            validacion.decision_proyectos in decisiones_compra
             for validacion in validaciones
         )
 
@@ -5210,8 +5228,8 @@ def actualizar_estado_requisicion_por_decisiones_ventas(requisicion):
 
 
 @login_required
-@permiso_modulo_required("VENTAS", "ver")
-def requisicion_material_resultado_almacen(request, pk):
+@permiso_modulo_required("PROYECTOS", "ver")
+def proyectos_resultado_almacen(request, pk):
     requisicion = get_object_or_404(
         RequisicionMaterialVenta.objects.select_related(
             "cotizacion",
@@ -5247,15 +5265,15 @@ def requisicion_material_resultado_almacen(request, pk):
     )
 
     # Convertimos el queryset a lista porque vamos a enriquecer
-    # cada validación con información visual para Ventas.
+    # cada validación con información visual para Proyectos.
     validaciones = list(validaciones)
 
-    D = ValidacionRequisicionAlmacen.DecisionVentas
+    D = ValidacionRequisicionAlmacen.DecisionProyectos
     E = ValidacionRequisicionAlmacen.EstadoValidacion
 
 
     # ============================================================
-    # GRUPOS VISUALES DE VENTAS
+    # GRUPOS VISUALES DE PROYECTOS
     # ============================================================
 
     validaciones_pendientes = []
@@ -5354,11 +5372,11 @@ def requisicion_material_resultado_almacen(request, pk):
 
 
         # ========================================================
-        # OPCIONES QUE VENTAS PUEDE ELEGIR EN ESTA PARTIDA
+        # OPCIONES QUE PROYECTOS PUEDE ELEGIR EN ESTA PARTIDA
         # ========================================================
 
         decisiones_permitidas = (
-            obtener_decisiones_ventas_permitidas(
+            obtener_decisiones_proyectos_permitidas(
                 validacion
             )
         )
@@ -5377,7 +5395,7 @@ def requisicion_material_resultado_almacen(request, pk):
         # ========================================================
 
         validacion.decision_actual_label = (
-            validacion.get_decision_ventas_display()
+            validacion.get_decision_proyectos_display()
         )
 
 
@@ -5390,16 +5408,16 @@ def requisicion_material_resultado_almacen(request, pk):
 
         validacion.es_disponible_automatico = (
             validacion.estado == E.DISPONIBLE_EXACTO
-            and validacion.decision_ventas == D.PENDIENTE
+            and validacion.decision_proyectos == D.PENDIENTE
         )
 
 
         # ========================================================
-        # ¿VENTAS TIENE QUE TOMAR UNA DECISIÓN?
+        # ¿PROYECTOS TIENE QUE TOMAR UNA DECISIÓN?
         # ========================================================
 
-        validacion.esta_pendiente_ventas = (
-            validacion.decision_ventas == D.PENDIENTE
+        validacion.esta_pendiente_proyectos = (
+            validacion.decision_proyectos == D.PENDIENTE
             and not validacion.es_disponible_automatico
         )
 
@@ -5408,7 +5426,7 @@ def requisicion_material_resultado_almacen(request, pk):
         # AGRUPAR PARA LA INTERFAZ
         # ========================================================
 
-        if validacion.esta_pendiente_ventas:
+        if validacion.esta_pendiente_proyectos:
 
             validaciones_pendientes.append(
                 validacion
@@ -5438,14 +5456,14 @@ def requisicion_material_resultado_almacen(request, pk):
 
 
             if (
-                validacion.decision_ventas
+                validacion.decision_proyectos
                 in decisiones_compra
             ):
                 resumen["comprar"] += 1
 
 
             if (
-                validacion.decision_ventas
+                validacion.decision_proyectos
                 in decisiones_preparables
             ):
                 resumen["preparables"] += 1
@@ -5475,7 +5493,7 @@ def requisicion_material_resultado_almacen(request, pk):
         # Temporalmente lo conservamos para que la pantalla
         # vieja siga funcionando mientras hacemos el rediseño.
         "validaciones": validaciones,
-        "decisiones_ventas": ValidacionRequisicionAlmacen.DecisionVentas.choices,
+        "decisiones_proyectos": ValidacionRequisicionAlmacen.DecisionProyectos.choices,
 
         # Nueva interfaz
         "validaciones_pendientes": validaciones_pendientes,
@@ -5490,9 +5508,9 @@ def requisicion_material_resultado_almacen(request, pk):
 
 
 @login_required
-@permiso_modulo_required("VENTAS", "editar")
+@permiso_modulo_required("PROYECTOS", "editar")
 @transaction.atomic
-def requisicion_material_decidir_validacion(request, pk, validacion_pk):
+def requisicion_material_decidir_validacion_proyectos(request, pk, validacion_pk):
     requisicion = get_object_or_404(
         RequisicionMaterialVenta,
         pk=pk,
@@ -5507,9 +5525,9 @@ def requisicion_material_decidir_validacion(request, pk, validacion_pk):
 
     if request.method != "POST":
         return redirect(
-            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+            f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}?embed=1"
         )
-    if requisicion.ventas_reviso_resultado_almacen:
+    if requisicion.proyectos_reviso_resultado_almacen:
 
         messages.warning(
             request,
@@ -5520,18 +5538,18 @@ def requisicion_material_decidir_validacion(request, pk, validacion_pk):
         )
 
         return redirect(
-            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+            f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}?embed=1"
         )
 
-    decision = request.POST.get("decision_ventas", "").strip()
-    observaciones = request.POST.get("observaciones_ventas", "").strip()
+    decision = request.POST.get("decision_proyectos", "").strip()
+    observaciones = request.POST.get("observaciones_proyectos", "").strip()
     
-    decision = normalizar_decision_ventas_anterior(
+    decision = normalizar_decision_proyectos_anterior(
         validacion,
         decision,
     )
     
-    decisiones_permitidas = obtener_decisiones_ventas_permitidas(
+    decisiones_permitidas = obtener_decisiones_proyectos_permitidas(
         validacion
     )
 
@@ -5544,46 +5562,37 @@ def requisicion_material_decidir_validacion(request, pk, validacion_pk):
         )
 
         return redirect(
-            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+            f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}?embed=1"
         )
 
 
-    validacion.decision_ventas = decision
-    validacion.decision_ventas_por = request.user
-    validacion.fecha_decision_ventas = timezone.now()
-    validacion.observaciones_ventas = observaciones or None
+    validacion.decision_proyectos = decision
+    validacion.decision_proyectos_por = request.user
+    validacion.fecha_decision_proyectos = timezone.now()
+    validacion.observaciones_proyectos = observaciones or None
 
-    validacion.requiere_decision_ventas = False
+    validacion.requiere_decision_proyectos = False
 
     validacion.save()
 
-    revision_completa = actualizar_estado_requisicion_por_decisiones_ventas(
+    revision_completa = actualizar_estado_requisicion_por_decisiones_proyectos(
         requisicion
     )
 
     # ============================================================
-    # GUARDAR UNA DECISIÓN NO CIERRA TODAVÍA LA REVISIÓN DE VENTAS
+    # GUARDAR UNA DECISIÓN NO CIERRA TODAVÍA LA REVISIÓN DE PROYECTOS
     # El cierre ocurrirá con "Confirmar decisiones".
     # ============================================================
 
-    requisicion.ventas_reviso_resultado_almacen = False
-    requisicion.fecha_revision_resultado_ventas = None
-    requisicion.resultado_ventas_revisado_por = None
+    requisicion.proyectos_reviso_resultado_almacen = False
+    requisicion.fecha_revision_resultado_proyectos = None
+    requisicion.resultado_proyectos_revisado_por = None
 
     requisicion.save(
         update_fields=[
-            "ventas_reviso_resultado_almacen",
-            "fecha_revision_resultado_ventas",
-            "resultado_ventas_revisado_por",
-            "actualizado_en",
-        ]
-    )
-
-    requisicion.save(
-        update_fields=[
-            "ventas_reviso_resultado_almacen",
-            "fecha_revision_resultado_ventas",
-            "resultado_ventas_revisado_por",
+            "proyectos_reviso_resultado_almacen",
+            "fecha_revision_resultado_proyectos",
+            "resultado_proyectos_revisado_por",
             "actualizado_en",
         ]
     )
@@ -5610,14 +5619,14 @@ def requisicion_material_decidir_validacion(request, pk, validacion_pk):
         )
 
     return redirect(
-        f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+        f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}?embed=1"
     )
 
 
 @login_required
-@permiso_modulo_required("VENTAS", "editar")
+@permiso_modulo_required("PROYECTOS", "editar")
 @transaction.atomic
-def requisicion_material_confirmar_decisiones(request, pk):
+def requisicion_material_confirmar_decisiones_proyectos(request, pk):
 
     requisicion = get_object_or_404(
         RequisicionMaterialVenta.objects.select_for_update(),
@@ -5627,7 +5636,7 @@ def requisicion_material_confirmar_decisiones(request, pk):
 
     if request.method != "POST":
         return redirect(
-            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+            f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}?embed=1"
         )
 
 
@@ -5643,7 +5652,7 @@ def requisicion_material_confirmar_decisiones(request, pk):
         )
 
         return redirect(
-            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+            f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}?embed=1"
         )
 
 
@@ -5651,7 +5660,7 @@ def requisicion_material_confirmar_decisiones(request, pk):
     # EVITAR CONFIRMAR DOS VECES
     # ============================================================
 
-    if requisicion.ventas_reviso_resultado_almacen:
+    if requisicion.proyectos_reviso_resultado_almacen:
 
         messages.info(
             request,
@@ -5659,7 +5668,7 @@ def requisicion_material_confirmar_decisiones(request, pk):
         )
 
         return redirect(
-            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+            f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}?embed=1"
         )
 
 
@@ -5690,11 +5699,11 @@ def requisicion_material_confirmar_decisiones(request, pk):
         )
 
         return redirect(
-            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+            f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}?embed=1"
         )
 
 
-    D = ValidacionRequisicionAlmacen.DecisionVentas
+    D = ValidacionRequisicionAlmacen.DecisionProyectos
     E = ValidacionRequisicionAlmacen.EstadoValidacion
 
     pendientes = []
@@ -5706,16 +5715,16 @@ def requisicion_material_confirmar_decisiones(request, pk):
 
     for validacion in validaciones:
 
-        decision = normalizar_decision_ventas_anterior(
+        decision = normalizar_decision_proyectos_anterior(
             validacion,
-            validacion.decision_ventas,
+            validacion.decision_proyectos,
         )
 
 
         # --------------------------------------------------------
         # MATERIAL EXACTO Y SUFICIENTE
         #
-        # Si Ventas no cambió nada, la acción natural es utilizar
+        # Si Proyectos no cambió nada, la acción natural es utilizar
         # la existencia reportada por Almacén.
         # --------------------------------------------------------
 
@@ -5744,7 +5753,7 @@ def requisicion_material_confirmar_decisiones(request, pk):
         # LA DECISIÓN DEBE SER VÁLIDA PARA ESA SITUACIÓN
         # --------------------------------------------------------
 
-        decisiones_permitidas = obtener_decisiones_ventas_permitidas(
+        decisiones_permitidas = obtener_decisiones_proyectos_permitidas(
             validacion
         )
 
@@ -5760,7 +5769,7 @@ def requisicion_material_confirmar_decisiones(request, pk):
             )
 
             return redirect(
-                f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+                f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}?embed=1"
             )
 
 
@@ -5771,15 +5780,15 @@ def requisicion_material_confirmar_decisiones(request, pk):
         ValidacionRequisicionAlmacen.objects.filter(
             pk=validacion.pk
         ).update(
-            decision_ventas=decision,
-            decision_ventas_por=request.user,
-            fecha_decision_ventas=timezone.now(),
-            requiere_decision_ventas=False,
+            decision_proyectos=decision,
+            decision_proyectos_por=request.user,
+            fecha_decision_proyectos=timezone.now(),
+            requiere_decision_proyectos=False,
         )
 
 
     # ============================================================
-    # SI FALTA ALGO, NO CERRAMOS VENTAS
+    # SI FALTA ALGO, NO CERRAMOS PROYECTOS
     # ============================================================
 
     if pendientes:
@@ -5797,7 +5806,7 @@ def requisicion_material_confirmar_decisiones(request, pk):
         )
 
         return redirect(
-            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+            f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}?embed=1"
         )
 
 
@@ -5806,7 +5815,7 @@ def requisicion_material_confirmar_decisiones(request, pk):
     # ============================================================
 
     revision_completa = (
-        actualizar_estado_requisicion_por_decisiones_ventas(
+        actualizar_estado_requisicion_por_decisiones_proyectos(
             requisicion
         )
     )
@@ -5820,23 +5829,23 @@ def requisicion_material_confirmar_decisiones(request, pk):
         )
 
         return redirect(
-            f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+            f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}?embed=1"
         )
 
 
     # ============================================================
-    # CIERRE FORMAL DE VENTAS
+    # CIERRE FORMAL DE PROYECTOS
     # ============================================================
 
-    requisicion.ventas_reviso_resultado_almacen = True
-    requisicion.fecha_revision_resultado_ventas = timezone.now()
-    requisicion.resultado_ventas_revisado_por = request.user
+    requisicion.proyectos_reviso_resultado_almacen = True
+    requisicion.fecha_revision_resultado_proyectos = timezone.now()
+    requisicion.resultado_proyectos_revisado_por = request.user
 
     requisicion.save(
         update_fields=[
-            "ventas_reviso_resultado_almacen",
-            "fecha_revision_resultado_ventas",
-            "resultado_ventas_revisado_por",
+            "proyectos_reviso_resultado_almacen",
+            "fecha_revision_resultado_proyectos",
+            "resultado_proyectos_revisado_por",
             "actualizado_en",
         ]
     )
@@ -5852,12 +5861,12 @@ def requisicion_material_confirmar_decisiones(request, pk):
     )
 
     return redirect(
-        f"{reverse('ventas:requisicion_material_resultado_almacen', args=[requisicion.pk])}?embed=1"
+        f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}?embed=1"
     )
 
 @login_required
-@permiso_modulo_required("VENTAS", "ver")
-def resultados_almacen_index(request):
+@permiso_modulo_required("PROYECTOS", "ver")
+def proyectos_resultados_almacen_index(request):
     q = request.GET.get("q", "").strip()
     seguimiento = request.GET.get("seguimiento", "").strip()
     incidencia = request.GET.get("incidencia", "").strip()
@@ -5886,15 +5895,18 @@ def resultados_almacen_index(request):
             "expediente",
             "generada_por",
             "resultado_almacen_enviado_por",
-            "resultado_ventas_revisado_por",
+            "resultado_proyectos_revisado_por",
         )
-        .prefetch_related(validaciones_prefetch)
+        .prefetch_related(
+            validaciones_prefetch,
+            "preparaciones_almacen__vale_salida__conclusion_visita",
+        )
         .filter(
             activo=True,
             resultado_almacen_enviado=True,
         )
         .order_by(
-            "ventas_reviso_resultado_almacen",
+            "proyectos_reviso_resultado_almacen",
             "-fecha_resultado_almacen_enviado",
             "-fecha_envio_almacen",
         )
@@ -5910,10 +5922,10 @@ def resultados_almacen_index(request):
         )
 
     if seguimiento == "pendiente":
-        requisiciones = requisiciones.filter(ventas_reviso_resultado_almacen=False)
+        requisiciones = requisiciones.filter(proyectos_reviso_resultado_almacen=False)
 
     elif seguimiento == "revisado":
-        requisiciones = requisiciones.filter(ventas_reviso_resultado_almacen=True)
+        requisiciones = requisiciones.filter(proyectos_reviso_resultado_almacen=True)
 
     if incidencia == "completo":
         requisiciones = requisiciones.filter(
@@ -5970,8 +5982,8 @@ def resultados_almacen_index(request):
                 no_registradas += 1
 
             if (
-                validacion.decision_ventas
-                == ValidacionRequisicionAlmacen.DecisionVentas.PENDIENTE
+                validacion.decision_proyectos
+                == ValidacionRequisicionAlmacen.DecisionProyectos.PENDIENTE
             ):
                 if (
                     validacion.estado
@@ -5986,6 +5998,26 @@ def resultados_almacen_index(request):
         requisicion.partidas_no_registradas = no_registradas
         requisicion.partidas_compras = compras
         requisicion.decisiones_pendientes = decisiones_pendientes
+
+        ultima_preparacion = requisicion.preparaciones_almacen.order_by(
+            "-numero_visita", "-pk"
+        ).first()
+        ultimo_vale = getattr(ultima_preparacion, "vale_salida", None) if ultima_preparacion else None
+        requisicion.vale_operativo = ultimo_vale
+        ultima_conclusion = getattr(ultimo_vale, "conclusion_visita", None) if ultimo_vale else None
+        requisicion.puede_definir_resultado_visita = bool(
+            ultimo_vale
+            and ultimo_vale.estado == ultimo_vale.Estado.VISITA_TERMINADA
+            and not ultima_conclusion
+        )
+        requisicion.puede_preparar_siguiente_visita = bool(
+            ultima_conclusion
+            and ultima_conclusion.resultado
+            == ConclusionVisitaAlmacen.Resultado.REQUIERE_OTRA_VISITA
+        )
+        requisicion.numero_siguiente_visita = (
+            ultima_preparacion.numero_visita + 1 if ultima_preparacion else 1
+        )
 
         requisiciones_lista.append(requisicion)
 
@@ -7169,6 +7201,7 @@ def site_survey_crear_expediente(request, pk):
         "modo": "crear",
         "site_survey": site_survey,
         "desde_site_survey": True,
+        "responsable_ventas_fijo": responsable_ventas,
     }
 
     return render(request, "ventas/expedientes/form.html", context)

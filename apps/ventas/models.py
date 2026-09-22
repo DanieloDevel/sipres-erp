@@ -1803,19 +1803,19 @@ class RequisicionMaterialVenta(models.Model):
         on_delete=models.SET_NULL,
         blank=True,
         null=True,
-        related_name='resultados_almacen_enviados_ventas'
+        related_name='resultados_almacen_enviados_proyectos'
     )
 
-    ventas_reviso_resultado_almacen = models.BooleanField(default=False)
+    proyectos_reviso_resultado_almacen = models.BooleanField(default=False)
 
-    fecha_revision_resultado_ventas = models.DateTimeField(blank=True, null=True)
+    fecha_revision_resultado_proyectos = models.DateTimeField(blank=True, null=True)
 
-    resultado_ventas_revisado_por = models.ForeignKey(
+    resultado_proyectos_revisado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         blank=True,
         null=True,
-        related_name='resultados_almacen_revisados_ventas'
+        related_name='resultados_almacen_revisados_proyectos'
     )
 
     observaciones = models.TextField(blank=True, null=True)

@@ -306,7 +306,7 @@
 
                         <div class="almacen-asistente-item-icono
                                     {% if requisicion.asistente_estado == 'LISTA_PREPARAR' %}preparar
-                                    {% elif requisicion.asistente_estado == 'ESPERANDO_VENTAS' or requisicion.asistente_estado == 'ESPERANDO_COMPRA' %}espera
+                                    {% elif requisicion.asistente_estado == 'ESPERANDO_PROYECTOS' or requisicion.asistente_estado == 'ESPERANDO_COMPRA' %}espera
                                     {% endif %}">
 
                             {% if requisicion.asistente_estado == "NUEVA" %}
@@ -317,7 +317,7 @@
 
                                 <i class="bi bi-arrow-repeat"></i>
 
-                            {% elif requisicion.asistente_estado == "ESPERANDO_VENTAS" %}
+                            {% elif requisicion.asistente_estado == "ESPERANDO_PROYECTOS" %}
 
                                 <i class="bi bi-hourglass-split"></i>
 
@@ -370,17 +370,17 @@
                                     </span>
 
 
-                                {% elif requisicion.asistente_estado == "ESPERANDO_VENTAS" %}
+                                {% elif requisicion.asistente_estado == "ESPERANDO_PROYECTOS" %}
 
                                     <span class="almacen-estado almacen-estado-espera">
-                                        Esperando a Ventas
+                                        Esperando a Proyectos
                                     </span>
 
 
                                 {% elif requisicion.asistente_estado == "PREPARACION" %}<span class="almacen-estado almacen-estado-preparar">Preparación en curso</span>
                                 {% elif requisicion.asistente_estado == "GENERAR_VALE" %}<span class="almacen-estado almacen-estado-preparar">Lista para generar vale</span>
                                 {% elif requisicion.asistente_estado == "EVIDENCIAS" %}<span class="almacen-estado almacen-estado-revision">Entrega y evidencias</span>
-                                {% elif requisicion.asistente_estado == "DEVOLUCION" %}<span class="almacen-estado almacen-estado-info">Visita en campo</span>
+                                {% elif requisicion.asistente_estado == "DEVOLUCION" %}<span class="almacen-estado almacen-estado-en-sitio">En sitio / instalación</span>
                                 {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}<span class="almacen-estado almacen-estado-preparar">Visita terminada</span>
                                 {% elif requisicion.asistente_estado == "REQUIERE_OTRA_VISITA" %}<span class="almacen-estado almacen-estado-revision">Requiere otra visita</span>
                                 {% elif requisicion.asistente_estado == "LISTO_CERRAR_SERVICIO" %}<span class="almacen-estado almacen-estado-preparar">Trabajo concluido</span>
@@ -402,7 +402,7 @@
                                 {% else %}
 
                                     <span class="almacen-estado almacen-estado-info">
-                                        Ventas revisó
+                                        Proyectos revisó
                                     </span>
 
                                 {% endif %}
@@ -438,7 +438,7 @@
                                     <i class="bi bi-info-circle-fill"></i>
 
                                     <span>
-                                        Ventas envió esta solicitud.
+                                        Proyectos envió esta requisición operativa.
                                         Revisa qué materiales están disponibles
                                         y cuáles necesitan atención.
                                     </span>
@@ -451,31 +451,31 @@
                                     <span>
                                         Ya empezaste esta revisión.
                                         Continúa con los materiales pendientes
-                                        antes de enviar el resultado a Ventas.
+                                        antes de enviar el resultado a Proyectos.
                                     </span>
 
 
-                                {% elif requisicion.asistente_estado == "ESPERANDO_VENTAS" %}
+                                {% elif requisicion.asistente_estado == "ESPERANDO_PROYECTOS" %}
 
                                     <i class="bi bi-hourglass-split"></i>
 
                                     <span>
-                                        Ya enviaste el resultado a Ventas.
+                                        Ya enviaste el resultado a Proyectos.
                                         Por ahora no necesitas hacer nada.
-                                        Estamos esperando su decisión.
+                                        Estamos esperando su decisión técnica.
                                     </span>
 
 
                                 {% elif requisicion.asistente_estado == "PREPARACION" %}<i class="bi bi-box-seam"></i><span>Continúa apartando el material pendiente y cierra la preparación.</span>
                                 {% elif requisicion.asistente_estado == "GENERAR_VALE" %}<i class="bi bi-printer"></i><span>La preparación está completa. Genera el vale con los instaladores asignados.</span>
                                 {% elif requisicion.asistente_estado == "EVIDENCIAS" %}<i class="bi bi-camera"></i><span>Reúne fotografías y vale firmado para confirmar la entrega.</span>
-                                {% elif requisicion.asistente_estado == "DEVOLUCION" %}<i class="bi bi-box-arrow-in-down"></i><span>El material fue entregado. Puedes reimprimir el vale o registrar lo que regresa.</span>
+                                {% elif requisicion.asistente_estado == "DEVOLUCION" %}<i class="bi bi-geo-alt-fill"></i><span>El material fue entregado y los instaladores están en sitio. Puedes consultar el vale firmado o registrar lo que regresa.</span>
                                 {% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
 
                                     <i class="bi bi-clipboard-check-fill"></i>
 
                                     <span>
-                                        Ventas confirmó las decisiones de materiales.
+                                        Proyectos confirmó las decisiones de materiales.
                                         Revisa qué debes preparar ahora, qué material
                                         espera compra y qué partidas no se utilizarán.
                                     </span>
@@ -497,7 +497,7 @@
                                     <i class="bi bi-info-circle-fill"></i>
 
                                     <span>
-                                        Ventas ya revisó esta solicitud.
+                                        Proyectos ya revisó esta solicitud.
                                         Todavía necesita seguimiento antes
                                         de continuar con la preparación.
                                     </span>
@@ -564,7 +564,7 @@
                                 </a>
 
 
-                            {% elif requisicion.asistente_estado == "ESPERANDO_VENTAS" %}
+                            {% elif requisicion.asistente_estado == "ESPERANDO_PROYECTOS" %}
 
                                 <span class="almacen-asistente-sin-accion">
                                     <i class="bi bi-clock"></i>
@@ -579,17 +579,17 @@
                                 <a href="{% url 'almacen:registrar_devolucion' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-success"><i class="bi bi-box-arrow-in-down"></i> Registrar devolución</a>
                                 <a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-outline-primary mt-2"><i class="bi bi-printer"></i> Reimprimir vale</a>
                             {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}
-                                <a href="{% url 'almacen:conclusion_visita' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-outline-success"><i class="bi bi-check-circle"></i> Concluir visita</a>
+                                <span class="almacen-asistente-sin-accion"><i class="bi bi-clock"></i> Recepción concluida · esperando definición de Proyectos</span>
                                 <a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-outline-primary mt-2"><i class="bi bi-printer"></i> Reimprimir vale</a>
                             {% elif requisicion.asistente_estado == "REQUIERE_OTRA_VISITA" or requisicion.asistente_estado == "LISTO_CERRAR_SERVICIO" or requisicion.asistente_estado == "SERVICIO_CERRADO" %}
-                                <a href="{% url 'almacen:conclusion_visita' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-outline-success"><i class="bi bi-eye"></i> Ver conclusión</a>
+                                <span class="almacen-asistente-sin-accion"><i class="bi bi-check-circle"></i> Definición registrada por Proyectos</span>
                             {% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
 
                                 <a href="{% url 'almacen:orden_preparacion_servicio' requisicion.pk %}?embed=1"
                                 class="btn btn-success">
 
                                     <i class="bi bi-clipboard-check"></i>
-                                    Ver orden
+                                    Revisar orden e iniciar apartado
 
                                 </a>
 

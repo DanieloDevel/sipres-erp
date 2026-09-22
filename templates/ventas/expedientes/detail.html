@@ -28,11 +28,13 @@
                 Editar
             </a>
 
-            <a href="{% url 'ventas:expedientes' %}?embed=1"
-               class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left"></i>
-                Volver
-            </a>
+            {% if origen == "cotizacion" and cotizacion_origen_id %}
+                <a href="{% url 'ventas:cotizacion_detail' cotizacion_origen_id %}?embed=1{% if cotizacion_origen_contexto %}&origen={{ cotizacion_origen_contexto|urlencode }}{% endif %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver a cotización</a>
+            {% elif origen == "site_survey" and site_survey_origen_id %}
+                <a href="{% url 'ventas:site_survey_detail' site_survey_origen_id %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver al Site Survey</a>
+            {% else %}
+                <a href="{% url 'ventas:expedientes' %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver a expedientes</a>
+            {% endif %}
         </div>
     </div>
 

@@ -1,7 +1,7 @@
 {% with detalle=validacion.detalle_requisicion %}
 
 <article class="ventas-material-card
-    {% if validacion.esta_pendiente_ventas %}
+    {% if validacion.esta_pendiente_proyectos %}
         ventas-material-pendiente
     {% elif validacion.es_disponible_automatico %}
         ventas-material-disponible
@@ -272,7 +272,7 @@
              DECISIÓN YA GUARDADA
         =================================================== -->
 
-        {% if not validacion.esta_pendiente_ventas and not validacion.es_disponible_automatico %}
+        {% if not validacion.esta_pendiente_proyectos and not validacion.es_disponible_automatico %}
 
             <div class="ventas-decision-guardada">
 
@@ -285,9 +285,9 @@
                         {{ validacion.decision_actual_label }}
                     </strong>
 
-                    {% if validacion.observaciones_ventas %}
+                    {% if validacion.observaciones_proyectos %}
                         <p>
-                            {{ validacion.observaciones_ventas }}
+                            {{ validacion.observaciones_proyectos }}
                         </p>
                     {% endif %}
                 </div>
@@ -302,13 +302,13 @@
         =================================================== -->
 
         <form method="post"
-              action="{% url 'ventas:requisicion_material_decidir_validacion' requisicion.pk validacion.pk %}?embed=1"
+              action="{% url 'ventas:requisicion_material_decidir_validacion_proyectos' requisicion.pk validacion.pk %}?embed=1"
               class="ventas-decision-form">
 
             {% csrf_token %}
 
 
-            {% if validacion.esta_pendiente_ventas %}
+            {% if validacion.esta_pendiente_proyectos %}
 
                 <div class="ventas-decision-pregunta">
 
@@ -366,10 +366,10 @@
                 {% for opcion in validacion.decisiones_permitidas_ui %}
 
                     <button type="submit"
-                            name="decision_ventas"
+                            name="decision_proyectos"
                             value="{{ opcion.value }}"
                             class="ventas-opcion-decision
-                                   {% if validacion.decision_ventas == opcion.value %}opcion-seleccionada{% endif %}
+                                   {% if validacion.decision_proyectos == opcion.value %}opcion-seleccionada{% endif %}
                                    {% if opcion.value == 'USAR_PARCIAL_Y_COMPRAR' %}opcion-recomendada{% endif %}">
 
 
@@ -474,7 +474,7 @@
                         </span>
 
 
-                        {% if validacion.decision_ventas == opcion.value %}
+                        {% if validacion.decision_proyectos == opcion.value %}
                             <i class="bi bi-check-circle-fill ventas-opcion-check"></i>
                         {% endif %}
 
@@ -492,15 +492,15 @@
                     <span>Opcional</span>
                 </label>
 
-                <textarea name="observaciones_ventas"
+                <textarea name="observaciones_proyectos"
                           class="form-control"
                           rows="2"
-                          placeholder="Agrega una indicación para Almacén, Proyectos o Compras si es necesario.">{{ validacion.observaciones_ventas|default:"" }}</textarea>
+                          placeholder="Agrega una indicación para Almacén, Proyectos o Compras si es necesario.">{{ validacion.observaciones_proyectos|default:"" }}</textarea>
 
             </div>
 
 
-            {% if not validacion.esta_pendiente_ventas and not validacion.es_disponible_automatico %}
+            {% if not validacion.esta_pendiente_proyectos and not validacion.es_disponible_automatico %}
 
                     </div>
 

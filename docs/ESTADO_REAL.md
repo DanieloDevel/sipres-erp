@@ -1,6 +1,6 @@
 # Estado real de SiPREs
 
-Fecha de corte: 2026-09-17.
+Fecha de corte: 2026-09-21.
 
 ## Fuentes canónicas
 
@@ -19,11 +19,12 @@ Fecha de corte: 2026-09-17.
 | RRHH | Funcionalidad amplia; sus rutas activas exigen permisos jerárquicos y existen roles formales de jefe, operativo y auxiliar. Se retiraron duplicaciones, se unificó el motor de vacaciones con exclusión de festivos, quedó cerrado el flujo funcional de resguardos individuales y colectivos y el alta crea automáticamente la cuenta del trabajador. Persisten pendientes funcionales descritos en `PENDIENTES.md`; esto no implica que RRHH esté terminado. |
 | Mi Espacio | Funcional; las intenciones abiertas de renuncia ya no se duplican. El acceso al organigrama oficial por empresa continúa pendiente. |
 | Dirección | Funcional; el acceso y las bandejas de autorización usan permisos de módulo, sin la excepción temporal `staff/superuser`. |
-| Ventas | Avanzado; el asistente inicia con cliente y expediente, recibe Site Survey vinculado por API e integra Dirección, anticipo, requisición y resultado de Almacén. |
-| Almacén | Validación, reservas, vale, evidencias, entrega, devolución, cuarentena, incidencias y bajas formales funcionales. La conclusión técnica permanece provisional a la espera de una API externa. |
+| Ventas | Avanzado; conserva el circuito comercial hasta aceptación y condición de pago, y entrega formalmente la cotización aprobada a Proyectos. Ya no genera la requisición operativa ni decide sustituciones técnicas de Almacén. |
+| Almacén | Validación, envío del resultado a Proyectos, reservas, vale, evidencias, entrega, devolución, cuarentena, incidencias y bajas formales funcionales. La preparación exige el cierre técnico de Proyectos. La conclusión técnica permanece provisional a la espera de una API externa. |
 | Reglamento | Funcional. |
 | Auditoría/Catálogos/Notificaciones | Apps base sin dominio propio; notificaciones reales viven en Sistema y SAT en Ventas. |
-| Proyectos/Compras/Finanzas/Licitaciones/Mesa | Sin app Django funcional. |
+| Proyectos | Opera dentro de la app Ventas: recibe cotizaciones comercialmente aprobadas, genera la requisición y decide técnicamente los resultados y alternativas de Almacén. No existe todavía una app Django independiente. |
+| Compras/Finanzas/Licitaciones/Mesa | Sin app Django funcional. |
 
 ## Base real
 
@@ -33,8 +34,11 @@ Fecha de corte: 2026-09-17.
 - El esquema local de desarrollo coincide con los modelos y migraciones
   existentes según la última validación con la base local. Las migraciones más
   recientes de este bloque son `recursos_humanos.0051` y `sistema.0008`.
-- Migraciones de dominio registradas al corte: Almacén `0021`, Ventas `0022`,
+- Migraciones aplicadas a la base de desarrollo al corte: Almacén `0022`, Ventas `0024`,
   RRHH `0051`, Reglamento `0005`, Sistema `0008` y Dirección `0002`.
+- `ventas.0023` formaliza el traspaso a Proyectos. `almacen.0022` y
+  `ventas.0024` trasladan la revisión técnica de Ventas a Proyectos mediante
+  renombres que conservan los datos históricos. Las tres están aplicadas.
 - `sistema.0006` formalizó `RRHH` como área de roles. La matriz base quedó:
   jefe `ver/crear/editar/autorizar/enviar`, operativo `ver/crear/editar` y
   auxiliar `ver/crear`; no se concede eliminación automáticamente.
@@ -83,17 +87,19 @@ Fecha de corte: 2026-09-17.
 
 ## Prioridad vigente
 
-1. Validar manualmente devoluciones, cuarentenas, incidencias y bajas firmadas.
-2. Validar el historial/kárdex y añadir exportación cuando se defina el formato.
+1. Validar manualmente el circuito completo Proyectos → Almacén → Proyectos.
+2. Diseñar requisiciones de compra por faltante de servicio y reabastecimiento.
 3. Definir el contrato de la API externa de conclusiones antes de continuar ese flujo.
-4. Integrar faltantes con Compras.
 
 ## Flujo real de Almacén implementado
 
 ```text
-Requisición enviada por Ventas
+Cotización autorizada por Dirección, aceptada por el cliente y habilitada por pago
+→ traspaso formal de Ventas a Proyectos
+→ requisición operativa generada por Proyectos
 → validación de disponibilidad
-→ decisión final de Ventas
+→ resultado enviado por Almacén a Proyectos
+→ decisión técnica y cierre formal de Proyectos
 → preparación física
 → reserva por ubicación
 → cierre de preparación
@@ -325,3 +331,19 @@ salida se registra únicamente al confirmar la entrega con evidencias completas.
   empresa tendrá un PDF oficial que RRHH podrá subir o reemplazar; desde Mi
   Espacio, el botón `Ver organigrama` deberá mostrar el PDF correspondiente a la
   empresa del trabajador.
+# Actualización: visitas sucesivas del mismo servicio
+
+- Una requisición operativa admite múltiples preparaciones numeradas sin crear
+  otro expediente, Site Survey, cotización o requisición.
+- Cada preparación representa una visita y conserva un único vale de salida.
+- `REQUIERE_OTRA_VISITA` habilita a Proyectos para solicitar consumibles o
+  herramientas adicionales; Almacén recibe la nueva preparación y ejecuta el
+  flujo normal de reserva, vale, entrega y devolución.
+- Almacén termina su responsabilidad al resolver la devolución de la visita.
+  Proyectos registra después la definición operativa, sin capturar en SiPREs el
+  reporte técnico ni su evidencia. Si marca `TRABAJO_CONCLUIDO`, el servicio se
+  cierra; si marca `REQUIERE_OTRA_VISITA`, se habilita la preparación siguiente.
+- Los consumibles adicionales se guardan con origen `EXTRA` y las herramientas
+  retornables con origen `HERRAMIENTA`. El vale conserva ese origen como
+  snapshot para calcular posteriormente el consumo extra visible para Ventas.
+- La migración aplicada es `almacen.0023_visitas_sucesivas`.

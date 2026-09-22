@@ -38,12 +38,14 @@ from apps.almacen.services import (
     ErrorDevolucionAlmacen,
     ErrorResolucionAlmacen,
     ErrorBajaAlmacen,
+    ErrorConclusionVisita,
     aplicar_baja,
     cargar_formato_baja,
     cerrar_preparacion_para_entrega,
     liberar_reservas_detalle,
     generar_vale_preparacion,
     confirmar_entrega_preparacion,
+    crear_preparacion_siguiente_visita,
     cerrar_servicio_desde_visita,
     cantidad_consumida_detalle,
     cantidad_disponible_devolucion_detalle,
@@ -58,6 +60,12 @@ from apps.almacen.services import (
     solicitar_baja,
 )
 from apps.recursos_humanos.models import Area, Puesto, Trabajador
+from apps.sistema.models import (
+    ModuloSistema,
+    PerfilUsuarioSistema,
+    PermisoRolModulo,
+    RolSistema,
+)
 from apps.ventas.models import (
     Cliente,
     Cotizacion,
@@ -67,6 +75,152 @@ from apps.ventas.models import (
     SiteSurveyEntrada,
     SiteSurveyInstaladorAsignado,
 )
+from apps.almacen.views import generar_preparacion_servicio
+
+
+class FlujoDecisionProyectosTests(TestCase):
+    def setUp(self):
+        modulo, _ = ModuloSistema.objects.get_or_create(
+            clave="PROYECTOS", defaults={"nombre": "Proyectos"},
+        )
+        rol, _ = RolSistema.objects.get_or_create(
+            area=RolSistema.AreaSistema.PROYECTOS,
+            jerarquia=RolSistema.Jerarquia.OPERATIVO_AREA,
+            defaults={"nombre": "Proyectos - Operativo pruebas"},
+        )
+        PermisoRolModulo.objects.update_or_create(
+            rol=rol, modulo=modulo,
+            defaults={"puede_ver": True, "puede_crear": True, "puede_editar": True},
+        )
+        self.proyectos = get_user_model().objects.create_user("proyectos-prueba", password="prueba")
+        PerfilUsuarioSistema.objects.create(usuario=self.proyectos, rol=rol)
+        self.sin_permiso = get_user_model().objects.create_user("ventas-sin-proyectos", password="prueba")
+        self.admin_almacen = get_user_model().objects.create_superuser("admin-almacen", "admin@test", "prueba")
+
+        cliente = Cliente.objects.create(nombre_comercial="Cliente decisión técnica")
+        expediente = ExpedienteServicio.objects.create(cliente=cliente, descripcion_solicitud="Servicio técnico")
+        cotizacion = Cotizacion.objects.create(expediente=expediente, cliente=cliente, asunto="Cotización", estado="ACEPTADA")
+        self.requisicion = RequisicionMaterialVenta.objects.create(
+            cotizacion=cotizacion, expediente=expediente, cliente=cliente,
+            estado=RequisicionMaterialVenta.EstadoRequisicion.CON_ALTERNATIVAS_PENDIENTES,
+            resultado_almacen_enviado=True,
+        )
+        detalle = RequisicionMaterialVentaDetalle.objects.create(
+            requisicion=self.requisicion, partida=1, tipo="MATERIAL",
+            descripcion="Material solicitado", cantidad_requerida=Decimal("2.00"),
+        )
+        almacen = AlmacenFisico.objects.create(empresa="GDS", nombre="Almacén técnico")
+        ubicacion = UbicacionAlmacen.objects.create(almacen=almacen, nombre="Rack técnico")
+        categoria = CategoriaAlmacen.objects.create(nombre="Alternativas técnicas")
+        unidad = UnidadMedidaAlmacen.objects.create(nombre="Pieza técnica", clave="PZT")
+        self.original = ProductoAlmacen.objects.create(
+            codigo="TEC-ORIG", nombre="Producto original", categoria=categoria,
+            unidad=unidad, tipo_control=ProductoAlmacen.TipoControl.CONSUMIBLE,
+        )
+        self.alternativa = ProductoAlmacen.objects.create(
+            codigo="TEC-ALT", nombre="Producto alternativo", categoria=categoria,
+            unidad=unidad, tipo_control=ProductoAlmacen.TipoControl.CONSUMIBLE,
+            ubicacion_predeterminada=ubicacion,
+        )
+        ExistenciaAlmacen.objects.create(
+            producto=self.alternativa, ubicacion=ubicacion, cantidad_total=Decimal("5.00"),
+        )
+        self.validacion = ValidacionRequisicionAlmacen.objects.create(
+            requisicion=self.requisicion, detalle_requisicion=detalle,
+            estado=ValidacionRequisicionAlmacen.EstadoValidacion.ALTERNATIVA_PROPUESTA,
+            producto_exacto=self.original, producto_alternativo=self.alternativa,
+            cantidad_requerida=Decimal("2.00"), cantidad_disponible_alternativa=Decimal("5.00"),
+            cantidad_cubierta=Decimal("2.00"),
+        )
+        self.url_resultado = reverse("ventas:proyectos_resultado_almacen", args=[self.requisicion.pk])
+        self.url_decidir = reverse(
+            "ventas:requisicion_material_decidir_validacion_proyectos",
+            args=[self.requisicion.pk, self.validacion.pk],
+        )
+        self.url_confirmar = reverse(
+            "ventas:requisicion_material_confirmar_decisiones_proyectos",
+            args=[self.requisicion.pk],
+        )
+
+    def decidir(self, decision):
+        self.client.force_login(self.proyectos)
+        return self.client.post(self.url_decidir, {"decision_proyectos": decision})
+
+    def test_permisos_separan_ventas_de_proyectos(self):
+        self.client.force_login(self.sin_permiso)
+        self.assertEqual(self.client.get(self.url_resultado).status_code, 403)
+        self.assertEqual(self.client.post(self.url_decidir, {"decision_proyectos": "ACEPTAR_ALTERNATIVA"}).status_code, 403)
+        self.assertEqual(self.client.post(self.url_confirmar).status_code, 403)
+        self.client.force_login(self.proyectos)
+        self.assertEqual(self.client.get(self.url_resultado).status_code, 200)
+
+    def test_alternativa_inicia_pendiente_y_no_permite_preparacion(self):
+        self.assertEqual(self.validacion.decision_proyectos, "PENDIENTE")
+        with self.assertRaisesMessage(ValueError, "Proyectos todavía no termina"):
+            generar_preparacion_servicio(self.requisicion, self.proyectos)
+
+    def test_almacen_envia_resultado_a_proyectos(self):
+        self.requisicion.resultado_almacen_enviado = False
+        self.requisicion.save(update_fields=["resultado_almacen_enviado"])
+        self.client.force_login(self.admin_almacen)
+
+        respuesta = self.client.post(
+            reverse(
+                "almacen:finalizar_validacion_requisicion",
+                args=[self.requisicion.pk],
+            )
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        self.requisicion.refresh_from_db()
+        self.assertTrue(self.requisicion.resultado_almacen_enviado)
+        self.assertEqual(
+            self.requisicion.resultado_almacen_enviado_por,
+            self.admin_almacen,
+        )
+        self.assertFalse(self.requisicion.proyectos_reviso_resultado_almacen)
+        self.assertIn("enviada a Proyectos", self.requisicion.observaciones)
+
+    def test_proyectos_acepta_alternativa_y_llega_a_preparacion(self):
+        self.decidir("ACEPTAR_ALTERNATIVA")
+        self.client.post(self.url_confirmar)
+        self.requisicion.refresh_from_db()
+        self.assertTrue(self.requisicion.proyectos_reviso_resultado_almacen)
+        preparacion, _ = generar_preparacion_servicio(self.requisicion, self.proyectos)
+        partida = preparacion.detalles.get()
+        self.assertEqual(partida.producto, self.alternativa)
+        self.assertEqual(partida.cantidad_objetivo, Decimal("2.00"))
+
+    def test_proyectos_descarta_alternativa_y_orienta_original_a_compra(self):
+        self.decidir("COMPRAR_SOLICITADO")
+        self.client.post(self.url_confirmar)
+        self.requisicion.refresh_from_db()
+        self.assertEqual(self.requisicion.estado, RequisicionMaterialVenta.EstadoRequisicion.LISTA_PARA_COMPRAS)
+        preparacion, _ = generar_preparacion_servicio(self.requisicion, self.proyectos)
+        partida = preparacion.detalles.get()
+        self.assertEqual(partida.producto, self.original)
+        self.assertEqual(partida.estado, PreparacionServicioDetalle.Estado.PENDIENTE_MATERIAL)
+
+    def test_confirmar_dos_veces_no_reescribe_auditoria(self):
+        self.decidir("ACEPTAR_ALTERNATIVA")
+        self.client.post(self.url_confirmar)
+        self.requisicion.refresh_from_db()
+        fecha = self.requisicion.fecha_revision_resultado_proyectos
+        self.client.post(self.url_confirmar)
+        self.requisicion.refresh_from_db()
+        self.assertEqual(self.requisicion.fecha_revision_resultado_proyectos, fecha)
+
+    def test_reapertura_invalida_decision_de_proyectos(self):
+        self.decidir("ACEPTAR_ALTERNATIVA")
+        self.client.force_login(self.admin_almacen)
+        self.client.post(
+            reverse("almacen:reabrir_validacion_requisicion", args=[self.requisicion.pk, self.validacion.pk]),
+            {"motivo": "Cambió la propuesta técnica"},
+        )
+        self.validacion.refresh_from_db()
+        self.requisicion.refresh_from_db()
+        self.assertEqual(self.validacion.decision_proyectos, "PENDIENTE")
+        self.assertFalse(self.requisicion.proyectos_reviso_resultado_almacen)
 
 
 class ExistenciaAlmacenInvariantTests(TestCase):
@@ -143,7 +297,7 @@ class ReaperturaValidacionTests(TestCase):
             cliente=cliente,
             estado=RequisicionMaterialVenta.EstadoRequisicion.COMPLETA,
             resultado_almacen_enviado=True,
-            ventas_reviso_resultado_almacen=True,
+            proyectos_reviso_resultado_almacen=True,
         )
         detalle = RequisicionMaterialVentaDetalle.objects.create(
             requisicion=cls.requisicion,
@@ -160,7 +314,7 @@ class ReaperturaValidacionTests(TestCase):
             cantidad_cubierta=Decimal("1.00"),
         )
 
-    def test_no_reabre_despues_de_confirmacion_final_ventas(self):
+    def test_no_reabre_despues_de_confirmacion_final_proyectos(self):
         self.client.force_login(self.usuario)
         respuesta = self.client.post(
             reverse(
@@ -177,7 +331,7 @@ class ReaperturaValidacionTests(TestCase):
             ).exists()
         )
         self.requisicion.refresh_from_db()
-        self.assertTrue(self.requisicion.ventas_reviso_resultado_almacen)
+        self.assertTrue(self.requisicion.proyectos_reviso_resultado_almacen)
 
 
 class ReservaMaterialServiceTests(TestCase):
@@ -239,7 +393,7 @@ class ReservaMaterialServiceTests(TestCase):
             cliente=cliente,
             estado=RequisicionMaterialVenta.EstadoRequisicion.COMPLETA,
             resultado_almacen_enviado=True,
-            ventas_reviso_resultado_almacen=True,
+            proyectos_reviso_resultado_almacen=True,
         )
         cls.preparacion = PreparacionServicioAlmacen.objects.create(
             requisicion=requisicion,
@@ -646,6 +800,132 @@ class ReservaMaterialServiceTests(TestCase):
         self.assertTrue(repetido.sin_cambios)
         self.assertEqual(self.producto.stock_total, Decimal("1.00"))
 
+    def test_entrega_confirmada_muestra_acceso_al_vale_firmado(self):
+        vale = self._generar_vale_listo()
+        for tipo in (
+            EvidenciaEntregaAlmacen.Tipo.MATERIAL_CONJUNTO,
+            EvidenciaEntregaAlmacen.Tipo.VALE_FIRMADO,
+        ):
+            EvidenciaEntregaAlmacen.objects.create(
+                vale=vale,
+                tipo=tipo,
+                archivo=SimpleUploadedFile(
+                    f"{tipo.lower()}.jpg",
+                    b"imagen",
+                    content_type="image/jpeg",
+                ),
+                cargada_por=self.usuario,
+            )
+        confirmar_entrega_preparacion(self.preparacion.pk, self.usuario)
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.get(
+            reverse("almacen:preparacion_servicio", args=[self.preparacion.pk])
+        )
+
+        evidencia_firmada = vale.evidencias.get(
+            tipo=EvidenciaEntregaAlmacen.Tipo.VALE_FIRMADO
+        )
+        self.assertContains(respuesta, "Ver vale firmado")
+        self.assertContains(respuesta, evidencia_firmada.archivo.url)
+
+    def test_requisicion_entregada_muestra_estado_en_sitio(self):
+        vale = self._generar_vale_listo()
+        for tipo in (
+            EvidenciaEntregaAlmacen.Tipo.MATERIAL_CONJUNTO,
+            EvidenciaEntregaAlmacen.Tipo.VALE_FIRMADO,
+        ):
+            EvidenciaEntregaAlmacen.objects.create(
+                vale=vale,
+                tipo=tipo,
+                archivo=SimpleUploadedFile(
+                    f"{tipo.lower()}.jpg",
+                    b"imagen",
+                    content_type="image/jpeg",
+                ),
+                cargada_por=self.usuario,
+            )
+        confirmar_entrega_preparacion(self.preparacion.pk, self.usuario)
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.get(reverse("almacen:requisiciones_pendientes"))
+
+        self.assertContains(respuesta, "En sitio / instalación")
+        self.assertNotContains(respuesta, "Proyectos revisó el resultado")
+        self.assertContains(respuesta, "Requisición recibida")
+        self.assertContains(respuesta, "Visita / servicio terminado")
+        self.assertContains(respuesta, 'aria-current="step"', count=1)
+
+    def _habilitar_siguiente_visita(self):
+        vale = self._generar_vale_listo()
+        vale.estado = ValeSalidaAlmacen.Estado.VISITA_TERMINADA
+        vale.save(update_fields=["estado", "actualizado_en"])
+        self.preparacion.estado = PreparacionServicioAlmacen.Estado.ENTREGADA
+        self.preparacion.save(update_fields=["estado", "actualizado_en"])
+        ConclusionVisitaAlmacen.objects.create(
+            vale=vale,
+            resultado=ConclusionVisitaAlmacen.Resultado.REQUIERE_OTRA_VISITA,
+            resumen_trabajo="La primera visita quedó incompleta.",
+            pendientes="Se requiere material adicional.",
+            registrada_por=self.usuario,
+        )
+        return vale
+
+    def test_crea_visita_sucesiva_en_misma_requisicion(self):
+        vale_primera = self._habilitar_siguiente_visita()
+
+        segunda = crear_preparacion_siguiente_visita(
+            self.preparacion.requisicion_id,
+            self.usuario,
+            [{
+                "producto_id": self.producto.pk,
+                "cantidad": "2.00",
+                "observaciones": "Material adicional para concluir.",
+            }],
+            "Segunda visita operativa.",
+        )
+
+        self.assertEqual(segunda.requisicion_id, self.preparacion.requisicion_id)
+        self.assertEqual(segunda.numero_visita, 2)
+        self.assertEqual(segunda.detalles.count(), 1)
+        detalle = segunda.detalles.get()
+        self.assertEqual(detalle.origen, PreparacionServicioDetalle.Origen.EXTRA)
+        self.assertEqual(detalle.cantidad_objetivo, Decimal("2.00"))
+        self.assertEqual(vale_primera.preparacion.numero_visita, 1)
+        self.assertEqual(segunda.requisicion.preparaciones_almacen.count(), 2)
+
+    def test_visita_sucesiva_produce_nueva_reserva_y_nuevo_vale(self):
+        vale_primera = self._habilitar_siguiente_visita()
+        segunda = crear_preparacion_siguiente_visita(
+            self.preparacion.requisicion_id,
+            self.usuario,
+            [{"producto_id": self.producto.pk, "cantidad": "1.00"}],
+        )
+
+        reservar_material_detalle(segunda.detalles.get().pk, self.usuario)
+        cerrar_preparacion_para_entrega(segunda.pk, self.usuario)
+        vale_segunda, repetido = generar_vale_preparacion(segunda.pk, self.usuario)
+
+        self.assertFalse(repetido)
+        self.assertNotEqual(vale_segunda.pk, vale_primera.pk)
+        self.assertNotEqual(vale_segunda.folio, vale_primera.folio)
+        self.assertEqual(vale_segunda.preparacion.numero_visita, 2)
+
+    def test_no_permite_otra_visita_mientras_la_nueva_sigue_activa(self):
+        self._habilitar_siguiente_visita()
+        crear_preparacion_siguiente_visita(
+            self.preparacion.requisicion_id,
+            self.usuario,
+            [{"producto_id": self.producto.pk, "cantidad": "1.00"}],
+        )
+
+        with self.assertRaisesRegex(ErrorConclusionVisita, "visita anterior"):
+            crear_preparacion_siguiente_visita(
+                self.preparacion.requisicion_id,
+                self.usuario,
+                [{"producto_id": self.producto.pk, "cantidad": "1.00"}],
+            )
+
     def test_devolucion_parcial_reintegra_e_idempotente(self):
         vale = self._generar_vale_listo()
         for tipo in (
@@ -1005,15 +1285,17 @@ class ReservaMaterialServiceTests(TestCase):
             vale.pk,
             self.usuario,
             ConclusionVisitaAlmacen.Resultado.TRABAJO_CONCLUIDO,
-            "Instalación y pruebas concluidas.",
             "",
-            SimpleUploadedFile(
-                "trabajo-final.jpg", b"imagen", content_type="image/jpeg"
-            ),
+            "",
+            None,
         )
         self.assertEqual(
             conclusion.resultado,
             ConclusionVisitaAlmacen.Resultado.TRABAJO_CONCLUIDO,
+        )
+        self.assertEqual(
+            conclusion.resumen_trabajo,
+            "Definición operativa registrada por Proyectos.",
         )
         expediente = cerrar_servicio_desde_visita(vale.pk, self.usuario)
         self.assertEqual(expediente.estado, ExpedienteServicio.EstadoExpediente.CERRADO)

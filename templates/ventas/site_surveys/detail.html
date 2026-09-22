@@ -110,7 +110,7 @@
                     Crear cotización
                 </a>
 
-                <a href="{% url 'ventas:expediente_detail' site_survey.expediente.pk %}?embed=1"
+                <a href="{% url 'ventas:expediente_detail' site_survey.expediente.pk %}?embed=1&origen=site_survey&site_survey_id={{ site_survey.pk }}"
                 class="btn btn-outline-primary"
                 data-open-tab="true"
                 data-tab-id="ventas-expediente-{{ site_survey.expediente.pk }}"
@@ -141,7 +141,7 @@
                     Ver cotización
                 </a>
 
-                <a href="{% url 'ventas:expediente_detail' site_survey.expediente.pk %}?embed=1"
+                <a href="{% url 'ventas:expediente_detail' site_survey.expediente.pk %}?embed=1&origen=site_survey&site_survey_id={{ site_survey.pk }}"
                 class="btn btn-outline-primary"
                 data-open-tab="true"
                 data-tab-id="ventas-expediente-{{ site_survey.expediente.pk }}"

@@ -247,7 +247,7 @@
                     </ul>
                 </div>
                 <!-- Expediente -->
-                <a href="{% url 'ventas:expediente_detail' cotizacion.expediente.pk %}?embed=1"
+                <a href="{% url 'ventas:expediente_detail' cotizacion.expediente.pk %}?embed=1&origen=cotizacion&cotizacion_id={{ cotizacion.pk }}&cotizacion_origen={{ origen|urlencode }}"
                    class="btn btn-outline-secondary cotizador-tool-icon"
                    title="Abrir expediente"
                    aria-label="Abrir expediente">
@@ -273,6 +273,13 @@
                        class="btn btn-outline-secondary cotizador-tool-icon"
                        title="Volver"
                        aria-label="Volver">
+                        <i class="bi bi-arrow-left"></i>
+                    </a>
+                {% elif origen == "proyectos_aprobadas" %}
+                    <a href="{% url 'ventas:proyectos_cotizaciones_aprobadas' %}?embed=1"
+                       class="btn btn-outline-secondary cotizador-tool-icon"
+                       title="Volver a cotizaciones aprobadas de Proyectos"
+                       aria-label="Volver a cotizaciones aprobadas de Proyectos">
                         <i class="bi bi-arrow-left"></i>
                     </a>
                 {% else %}

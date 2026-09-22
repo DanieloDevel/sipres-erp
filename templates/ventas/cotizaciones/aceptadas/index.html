@@ -156,6 +156,7 @@
                                    class="btn btn-sm btn-outline-secondary"
                                    title="Ver cotización">
                                     <i class="bi bi-eye"></i>
+                                    Ver cotización
                                 </a>
 
                                 <button type="button"
@@ -164,6 +165,7 @@
                                         data-bs-target="#modalAnticipo{{ cotizacion.pk }}"
                                         title="Registrar anticipo o condición de pago">
                                     <i class="bi bi-cash-coin"></i>
+                                    Registrar pago
                                 </button>
                                 {% if cotizacion.control_anticipo_obj %}
                                     {% if cotizacion.control_anticipo_obj.estado == "RECIBIDO" or cotizacion.control_anticipo_obj.estado == "NO_REQUIERE" %}
@@ -178,6 +180,7 @@
                                                     class="btn btn-sm btn-outline-dark"
                                                     title="Entregar a Proyectos">
                                                 <i class="bi bi-kanban"></i>
+                                                Entregar a Proyectos
                                             </button>
                                         </form>
                                         {% elif cotizacion.fecha_envio_proyectos and not cotizacion.requisicion_material_obj %}
@@ -187,20 +190,18 @@
                                         class="btn btn-sm btn-outline-success"
                                         title="Ver requisición de material">
                                             <i class="bi bi-box-seam"></i>
+                                            Ver requisición
                                         </a>
                                         {% if cotizacion.requisicion_material_obj %}
                                             {% if cotizacion.requisicion_material_obj.resultado_almacen_enviado %}
-                                                <a href="{% url 'ventas:requisicion_material_resultado_almacen' cotizacion.requisicion_material_obj.pk %}?embed=1"
-                                                class="btn btn-sm btn-outline-info"
-                                                title="Ver resultado enviado por Almacén">
-                                                    <i class="bi bi-clipboard-data"></i>
-                                                </a>
+                                                <span class="badge text-bg-info" title="Proyectos está resolviendo el resultado de Almacén">En revisión de Proyectos</span>
                                             {% else %}
                                                 <button type="button"
                                                         class="btn btn-sm btn-outline-secondary"
                                                         disabled
                                                         title="Almacén todavía no envía el resultado">
                                                     <i class="bi bi-hourglass-split"></i>
+                                                    Esperando Almacén
                                                 </button>
                                             {% endif %}
                                         {% endif %}

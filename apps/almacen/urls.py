@@ -123,6 +123,11 @@ urlpatterns = [
         name="conclusion_visita",
     ),
     path(
+        "requisiciones/<int:pk>/visitas/siguiente/",
+        views.preparar_siguiente_visita,
+        name="preparar_siguiente_visita",
+    ),
+    path(
         "vales/<int:vale_id>/cerrar-servicio/",
         views.cerrar_servicio,
         name="cerrar_servicio",

@@ -162,7 +162,7 @@ class TransicionesFlujoVentasTests(TestCase):
         requisicion.estado = "COMPLETA"
         requisicion.fecha_envio_almacen = fecha
         requisicion.resultado_almacen_enviado = True
-        requisicion.ventas_reviso_resultado_almacen = True
+        requisicion.proyectos_reviso_resultado_almacen = True
         requisicion.save()
         self.expediente.estado = "LISTO_PARA_OPERACION"
         self.expediente.save(update_fields=["estado"])
@@ -175,7 +175,7 @@ class TransicionesFlujoVentasTests(TestCase):
         self.expediente.refresh_from_db()
         self.assertEqual(requisicion.estado, "COMPLETA")
         self.assertEqual(requisicion.fecha_envio_almacen, fecha)
-        self.assertTrue(requisicion.ventas_reviso_resultado_almacen)
+        self.assertTrue(requisicion.proyectos_reviso_resultado_almacen)
         self.assertTrue(requisicion.resultado_almacen_enviado)
         self.assertEqual(self.expediente.estado, "LISTO_PARA_OPERACION")
         self.assertEqual(RequisicionMaterialVenta.objects.count(), 1)
@@ -213,6 +213,58 @@ class TransicionesFlujoVentasTests(TestCase):
         )
         self.client.post(reverse("ventas:cotizacion_generar_requisicion_material", args=[cotizacion.pk]))
         self.assertFalse(RequisicionMaterialVenta.objects.filter(cotizacion=cotizacion).exists())
+
+    def test_detalle_cotizacion_regresa_a_bandeja_que_lo_abrio(self):
+        cotizacion = Cotizacion.objects.create(
+            expediente=self.expediente,
+            cliente=self.cliente,
+            asunto="Cotización abierta desde Proyectos",
+            estado="ACEPTADA",
+        )
+
+        respuesta = self.client.get(
+            reverse("ventas:cotizacion_detail", args=[cotizacion.pk]),
+            {"embed": "1", "origen": "proyectos_aprobadas"},
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(
+            respuesta,
+            reverse("ventas:proyectos_cotizaciones_aprobadas") + "?embed=1",
+        )
+        self.assertContains(
+            respuesta,
+            "Volver a cotizaciones aprobadas de Proyectos",
+        )
+
+        respuesta_expediente = self.client.get(
+            reverse("ventas:expediente_detail", args=[self.expediente.pk]),
+            {
+                "embed": "1",
+                "origen": "cotizacion",
+                "cotizacion_id": str(cotizacion.pk),
+                "cotizacion_origen": "proyectos_aprobadas",
+            },
+        )
+        self.assertContains(
+            respuesta_expediente,
+            reverse("ventas:cotizacion_detail", args=[cotizacion.pk])
+            + "?embed=1&origen=proyectos_aprobadas",
+        )
+        self.assertContains(respuesta_expediente, "Volver a cotización")
+
+    def test_origen_contextual_invalido_no_rompe_detalle_expediente(self):
+        respuesta = self.client.get(
+            reverse("ventas:expediente_detail", args=[self.expediente.pk]),
+            {
+                "embed": "1",
+                "origen": "cotizacion",
+                "cotizacion_id": "no-es-id",
+                "cotizacion_origen": "desconocido",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Volver a expedientes")
 
 
 class GeneracionRequisicionTests(TestCase):
