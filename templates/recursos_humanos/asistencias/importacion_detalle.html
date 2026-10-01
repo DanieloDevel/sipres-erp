@@ -175,7 +175,7 @@
                             <td>
                                 {% if asistencia.estado == 'COMPLETA' %}
                                     <span class="ui-badge success">{{ asistencia.get_estado_display }}</span>
-                                {% elif asistencia.estado == 'VACACIONES' or asistencia.estado == 'INCAPACIDAD' or asistencia.estado == 'NO_LABORABLE' %}
+                                {% elif asistencia.estado == 'VACACIONES' or asistencia.estado == 'INCAPACIDAD' or asistencia.estado == 'NO_LABORABLE' or asistencia.estado == 'PERMISO_SIN_GOCE' %}
                                     <span class="ui-badge muted">{{ asistencia.get_estado_display }}</span>
                                 {% elif asistencia.estado == 'RETARDO' or asistencia.estado == 'SALIDA_ANTICIPADA' or asistencia.estado == 'RETARDO_Y_SALIDA_ANTICIPADA' %}
                                     <span class="ui-badge warning">{{ asistencia.get_estado_display }}</span>

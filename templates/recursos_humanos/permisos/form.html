@@ -1,0 +1,9 @@
+{% extends 'recursos_humanos/permisos/base.html' %}
+{% block permiso_content %}
+<div class="ui-header"><h2>Registrar permiso sin goce</h2><a class="ui-btn-secondary" href="{% url 'recursos_humanos:permisos_laborales' %}?embed=1">Volver a permisos</a></div>
+<div class="alert alert-info">Se registrará pendiente de autorización de RH. La evidencia es opcional. Para corregir un permiso registrado, se cancela con motivo y se crea uno nuevo: el historial no se sobrescribe.</div>
+<form method="post" enctype="multipart/form-data" class="ui-card">{% csrf_token %}
+{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+<div class="row g-3">{% for field in form %}<div class="col-12 col-md-6"><label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}{% if field.field.required %} *{% endif %}</label>{{ field }}{% if field.errors %}<div class="text-danger">{{ field.errors }}</div>{% endif %}</div>{% endfor %}</div>
+<button class="ui-btn-primary mt-3" type="submit">Guardar pendiente de autorización</button></form>
+{% endblock %}

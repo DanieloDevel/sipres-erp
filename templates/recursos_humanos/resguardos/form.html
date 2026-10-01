@@ -1,373 +1,68 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
-
 {% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
-
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/pages/resguardo_individual.css' %}">
 {% endblock %}
-
 {% block content %}
-
-<section class="ui-page">
-
-    <div class="ui-header">
-        <div>
-            <h2>
-                <i class="bi bi-clipboard-check"></i>
-                {{ titulo }}
-            </h2>
-
-            {% if trabajador %}
-            <p>{{ trabajador.nombre_completo }} · {{ trabajador.puesto.nombre }}</p>
-            {% else %}
-            <p>Registra artículos, equipo, uniforme o EPP entregado a un trabajador.</p>
-            {% endif %}
+<section class="ui-page rh-resguardo-individual">
+  <div class="ui-header"><div><h2>{{ titulo }}</h2><p>Un artículo por resguardo; puedes indicar varias piezas del mismo artículo.</p></div>
+    {% if trabajador %}<a class="ui-btn-light" href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1">Volver al expediente</a>
+    {% else %}<a class="ui-btn-light" href="{% url 'recursos_humanos:resguardos' %}?embed=1">Volver a resguardos</a>{% endif %}
+  </div>
+  <form method="post" enctype="multipart/form-data" class="ui-card ui-form-card" novalidate>
+    {% csrf_token %}
+    {% if form.errors or formset.errors or formset.non_form_errors %}
+    <div class="alert alert-danger" role="alert"><strong>No se guardó el resguardo. Revisa lo siguiente:</strong>
+      {{ form.non_field_errors }}
+      {% for field in form %}{% for error in field.errors %}<div>{{ field.label }}: {{ error }}</div>{% endfor %}{% endfor %}
+      {{ formset.management_form.errors }}{{ formset.non_form_errors }}
+      {% for detalle in formset %}{{ detalle.non_field_errors }}{% for field in detalle %}{% for error in field.errors %}<div>{{ field.label }}: {{ error }}</div>{% endfor %}{% endfor %}{% endfor %}
+      <p class="mb-0">Si elegiste fotos, vuelve a seleccionarlas antes de guardar.</p>
+    </div>{% endif %}
+    <div class="ui-form-section"><h3>Asignación</h3><div class="row g-3">
+      {% for field in form %}{% if 'evidencia_fotografica' not in field.name and field.name != 'observaciones' %}
+      <div class="col-md-6"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>
+      {% endif %}{% endfor %}
+    </div></div>
+    <div class="ui-form-section"><h3>Artículo resguardado</h3>
+      {{ formset.management_form }}
+      {% for detalle in formset %}
+      <div class="ui-detail-card mb-3">
+        {% for hidden in detalle.hidden_fields %}{{ hidden }}{% endfor %}
+        <div class="row g-3">
+        {% for field in detalle.visible_fields %}
+          {% if field.name == 'tipo_articulo' or field.name == 'nombre_articulo' or field.name == 'cantidad' or field.name == 'tipo_control' or field.name == 'descripcion' %}
+          <div class="col-md-6"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}
+            {% if field.name == 'tipo_articulo' %}<small class="text-muted">Texto libre: limpieza, herramienta, equipo, etc.</small>{% endif %}
+            {% if field.name == 'tipo_control' %}<small class="text-muted">Retornable: debe devolverse. Desgaste por uso: puede terminar su vida útil sin devolución.</small>{% endif %}
+          </div>{% endif %}
+        {% endfor %}
         </div>
-
-        {% if trabajador %}
-        <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="ui-btn-light">
-            <i class="bi bi-arrow-left"></i>
-            Volver
-        </a>
-        {% else %}
-        <a href="{% url 'recursos_humanos:resguardos' %}?embed=1" class="ui-btn-light">
-            <i class="bi bi-arrow-left"></i>
-            Volver
-        </a>
-        {% endif %}
+        <details class="mt-3" {% if detalle.errors %}open{% endif %}><summary>Características opcionales (talla, color, marca, modelo y serie)</summary>
+          <p class="text-muted mt-2">Llena únicamente lo que corresponda. Para un paño puedes indicar solo el color.</p>
+          <div class="row g-3">{% for field in detalle.visible_fields %}
+            {% if field.name == 'talla' or field.name == 'color' or field.name == 'marca' or field.name == 'modelo' or field.name == 'numero_serie' %}
+            <div class="col-md-6"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }} (opcional)</label>{{ field }}{{ field.errors }}</div>
+            {% endif %}{% endfor %}
+          </div>
+        </details>
+      </div>{% endfor %}
     </div>
-
-    <form method="post" enctype="multipart/form-data" class="ui-card ui-form-card" novalidate>
-        {% csrf_token %}
-
-        {% if form.non_field_errors %}
-        <div class="alert alert-danger">
-            {% for error in form.non_field_errors %}
-            <div>{{ error }}</div>
-            {% endfor %}
+    <div class="ui-form-section"><h3>Evidencia fotográfica</h3><p>Agrega una foto y, si lo necesitas, hasta dos adicionales.</p>
+      <div class="row g-3">{% for field in form %}{% if 'evidencia_fotografica' in field.name %}
+        <div class="col-md-6" data-foto-resguardo {% if field.value or field.errors %}data-contenido="true"{% endif %}>
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}
+          {% if field.value %}<small>Ya hay una foto guardada. Si no eliges otra, se conserva.</small>{% endif %}
         </div>
-        {% endif %}
-
-        <div class="ui-form-section">
-            <div class="ui-section-title">
-                <i class="bi bi-person-check"></i>
-                <div>
-                    <h3>Asignación</h3>
-                    <p>Trabajador responsable y datos generales del resguardo.</p>
-                </div>
-            </div>
-
-            <div class="row g-3">
-
-                <div class="col-md-12">
-                    <label class="form-label fw-semibold">{{ form.trabajador.label }}</label>
-                    {{ form.trabajador }}
-                    {% for error in form.trabajador.errors %}
-                    <div class="text-danger small mt-1">{{ error }}</div>
-                    {% endfor %}
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label fw-semibold">{{ form.responsable_entrega.label }}</label>
-                    {{ form.responsable_entrega }}
-                    {% for error in form.responsable_entrega.errors %}
-                    <div class="text-danger small mt-1">{{ error }}</div>
-                    {% endfor %}
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label fw-semibold">{{ form.fecha_entrega.label }}</label>
-                    {{ form.fecha_entrega }}
-                    {% for error in form.fecha_entrega.errors %}
-                    <div class="text-danger small mt-1">{{ error }}</div>
-                    {% endfor %}
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label fw-semibold">{{ form.estado.label }}</label>
-                    {{ form.estado }}
-                    {% for error in form.estado.errors %}
-                    <div class="text-danger small mt-1">{{ error }}</div>
-                    {% endfor %}
-                </div>
-
-            </div>
-        </div>
-
-        <div class="ui-form-section">
-            <div class="ui-section-title">
-                <i class="bi bi-box-seam"></i>
-                <div>
-                    <h3>Artículos resguardados</h3>
-                    <p>Captura uno o varios artículos incluidos en este resguardo.</p>
-                </div>
-            </div>
-
-            {{ formset.management_form }}
-
-            {% if formset.non_form_errors %}
-            <div class="alert alert-danger">
-                {% for error in formset.non_form_errors %}
-                <div>{{ error }}</div>
-                {% endfor %}
-            </div>
-            {% endif %}
-
-            <div class="ui-resguardo-detalles">
-                {% for detalle_form in formset %}
-                <div class="ui-detail-card ui-resguardo-item">
-
-                    {% for hidden in detalle_form.hidden_fields %}
-                    {{ hidden }}
-                    {% endfor %}
-
-                    {% if detalle_form.non_field_errors %}
-                    <div class="alert alert-danger">
-                        {% for error in detalle_form.non_field_errors %}
-                        <div>{{ error }}</div>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-
-                    <div class="ui-section-title mb-3">
-                        <i class="bi bi-box"></i>
-                        <div>
-                            <h3>Artículo {{ forloop.counter }}</h3>
-                            <p>Datos del artículo incluido en el resguardo.</p>
-                        </div>
-                    </div>
-
-                    <div class="row g-3">
-
-                        <div class="col-md-4">
-                            <label class="form-label fw-semibold">{{ detalle_form.tipo_articulo.label }}</label>
-                            {{ detalle_form.tipo_articulo }}
-                            {% for error in detalle_form.tipo_articulo.errors %}
-                            <div class="text-danger small mt-1">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-5">
-                            <label class="form-label fw-semibold">{{ detalle_form.nombre_articulo.label }}</label>
-                            {{ detalle_form.nombre_articulo }}
-                            {% for error in detalle_form.nombre_articulo.errors %}
-                            <div class="text-danger small mt-1">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-3">
-                            <label class="form-label fw-semibold">{{ detalle_form.cantidad.label }}</label>
-                            {{ detalle_form.cantidad }}
-                            {% for error in detalle_form.cantidad.errors %}
-                            <div class="text-danger small mt-1">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-3">
-                            <label class="form-label fw-semibold">{{ detalle_form.talla.label }}</label>
-                            {{ detalle_form.talla }}
-                            {% for error in detalle_form.talla.errors %}
-                            <div class="text-danger small mt-1">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-3">
-                            <label class="form-label fw-semibold">{{ detalle_form.color.label }}</label>
-                            {{ detalle_form.color }}
-                            {% for error in detalle_form.color.errors %}
-                            <div class="text-danger small mt-1">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-3">
-                            <label class="form-label fw-semibold">{{ detalle_form.marca.label }}</label>
-                            {{ detalle_form.marca }}
-                            {% for error in detalle_form.marca.errors %}
-                            <div class="text-danger small mt-1">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-3">
-                            <label class="form-label fw-semibold">{{ detalle_form.modelo.label }}</label>
-                            {{ detalle_form.modelo }}
-                            {% for error in detalle_form.modelo.errors %}
-                            <div class="text-danger small mt-1">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold">{{ detalle_form.numero_serie.label }}</label>
-                            {{ detalle_form.numero_serie }}
-                            {% for error in detalle_form.numero_serie.errors %}
-                            <div class="text-danger small mt-1">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        <div class="col-md-12">
-                            <label class="form-label fw-semibold">{{ detalle_form.descripcion.label }}</label>
-                            {{ detalle_form.descripcion }}
-                            {% for error in detalle_form.descripcion.errors %}
-                            <div class="text-danger small mt-1">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-
-                        {% if detalle_form.DELETE %}
-                        <div class="col-md-12">
-                            <div class="ui-check-box">
-                                {{ detalle_form.DELETE }}
-                                <label class="form-check-label fw-semibold"
-                                    for="{{ detalle_form.DELETE.id_for_label }}">
-                                    Eliminar este artículo
-                                </label>
-                            </div>
-                        </div>
-                        {% endif %}
-
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-
-        <div class="ui-form-section">
-            <div class="ui-section-title">
-                <i class="bi bi-camera"></i>
-                <div>
-                    <h3>Evidencia fotográfica</h3>
-                    <p>Fotografías que se insertarán en el reporte fotográfico del resguardo.</p>
-                </div>
-            </div>
-
-            <div class="row g-3">
-
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">{{ form.evidencia_fotografica_1.label }}</label>
-
-                    <div class="ui-camera-input">
-                        {{ form.evidencia_fotografica_1 }}
-
-                        <button type="button"
-                                class="ui-camera-btn"
-                                data-camera-target="{{ form.evidencia_fotografica_1.id_for_label }}"
-                                title="Tomar foto">
-                            <i class="bi bi-camera"></i>
-                        </button>
-                    </div>
-
-                    <small class="text-muted d-block mt-1">
-                        Puedes tomar la foto directamente desde celular o tablet.
-                    </small>
-
-                    {% for error in form.evidencia_fotografica_1.errors %}
-                        <div class="text-danger small mt-1">{{ error }}</div>
-                    {% endfor %}
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">{{ form.evidencia_fotografica_2.label }}</label>
-
-                    <div class="ui-camera-input">
-                        {{ form.evidencia_fotografica_2 }}
-
-                        <button type="button"
-                                class="ui-camera-btn"
-                                data-camera-target="{{ form.evidencia_fotografica_2.id_for_label }}"
-                                title="Tomar foto">
-                            <i class="bi bi-camera"></i>
-                        </button>
-                    </div>
-
-                    <small class="text-muted d-block mt-1">
-                        Puedes tomar la foto directamente desde celular o tablet.
-                    </small>
-
-                    {% for error in form.evidencia_fotografica_2.errors %}
-                        <div class="text-danger small mt-1">{{ error }}</div>
-                    {% endfor %}
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">{{ form.evidencia_fotografica_3.label }}</label>
-
-                    <div class="ui-camera-input">
-                        {{ form.evidencia_fotografica_3 }}
-
-                        <button type="button"
-                                class="ui-camera-btn"
-                                data-camera-target="{{ form.evidencia_fotografica_3.id_for_label }}"
-                                title="Tomar foto">
-                            <i class="bi bi-camera"></i>
-                        </button>
-                    </div>
-
-                    <small class="text-muted d-block mt-1">
-                        Puedes tomar la foto directamente desde celular o tablet.
-                    </small>
-
-                    {% for error in form.evidencia_fotografica_3.errors %}
-                        <div class="text-danger small mt-1">{{ error }}</div>
-                    {% endfor %}
-                </div>
-
-            </div>
-        </div>
-        <div class="ui-form-section">
-            <div class="ui-section-title">
-                <i class="bi bi-chat-left-text"></i>
-                <div>
-                    <h3>Observaciones</h3>
-                    <p>Notas internas sobre el resguardo.</p>
-                </div>
-            </div>
-
-            <div class="row g-3">
-
-                <div class="col-md-12">
-                    <label class="form-label fw-semibold">{{ form.observaciones.label }}</label>
-                    {{ form.observaciones }}
-                    {% for error in form.observaciones.errors %}
-                    <div class="text-danger small mt-1">{{ error }}</div>
-                    {% endfor %}
-                </div>
-
-                <div class="col-md-4">
-                    <div class="ui-check-box">
-                        {{ form.activo }}
-                        <label class="form-check-label fw-semibold" for="{{ form.activo.id_for_label }}">
-                            {{ form.activo.label }}
-                        </label>
-                    </div>
-                    {% for error in form.activo.errors %}
-                    <div class="text-danger small mt-1">{{ error }}</div>
-                    {% endfor %}
-                </div>
-
-            </div>
-        </div>
-
-        <div class="ui-form-actions">
-            {% if trabajador %}
-            <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="ui-btn-light">
-                Cancelar
-            </a>
-            {% else %}
-            <a href="{% url 'recursos_humanos:resguardos' %}?embed=1" class="ui-btn-light">
-                Cancelar
-            </a>
-            {% endif %}
-
-            <button type="submit" class="ui-btn-primary">
-                <i class="bi bi-save"></i>
-                Guardar resguardo
-            </button>
-        </div>
-
-    </form>
-
+      {% endif %}{% endfor %}</div>
+      <button type="button" id="agregarFotoResguardo" class="ui-btn-light mt-3" hidden>+ Agregar otra foto</button>
+    </div>
+    <div class="ui-form-section"><label class="form-label" for="{{ form.observaciones.id_for_label }}">Observaciones</label>{{ form.observaciones }}{{ form.observaciones.errors }}</div>
+    <div class="ui-form-actions"><button type="submit" class="ui-btn-primary">Guardar resguardo</button></div>
+  </form>
 </section>
-
-<script src="{% static 'js/modules/recursos_humanos/resguardos_form.js' %}"></script>
-
 {% endblock %}
+{% block extra_js %}<script src="{% static 'js/modules/recursos_humanos/resguardos_form.js' %}"></script>{% endblock %}

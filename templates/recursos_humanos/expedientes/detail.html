@@ -13,6 +13,17 @@
 {% tiene_permiso user "RRHH" "editar" as puede_editar_rh %}
 
 <section class="ui-page">
+    {% if trabajador.permisos_laborales.exists %}
+    <div class="ui-card"><h3>Permisos laborales sin goce</h3>
+        <ul>{% for permiso in trabajador.permisos_laborales.all %}<li><a href="{% url 'recursos_humanos:permiso_laboral_detail' permiso.pk %}?embed=1">{{ permiso.fecha_inicio|date:"d/m/Y" }} — {{ permiso.fecha_fin|date:"d/m/Y" }}</a> · {{ permiso.get_estado_display }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% if trabajador.ingreso_anterior_id %}
+    <div class="alert alert-info">Este expediente corresponde a un nuevo ingreso.
+        <a href="{% url 'recursos_humanos:expediente_detail' trabajador.ingreso_anterior_id %}?embed=1">Consultar expediente histórico anterior</a>.
+        Sus documentos y movimientos permanecen separados.
+    </div>
+    {% endif %}
 
     {% if es_expediente_historico %}
     <div class="alert alert-secondary d-flex gap-3 align-items-start" role="status">

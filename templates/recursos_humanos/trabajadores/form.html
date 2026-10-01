@@ -29,6 +29,15 @@
 
     <form method="post" enctype="multipart/form-data" class="ui-card ui-form-card" novalidate>
         {% csrf_token %}
+        {% if form.historial_previo %}
+        <div class="alert alert-warning" role="alert">
+            <strong>Esta persona tiene historial laboral previo.</strong>
+            <ul>{% for anterior in form.historial_previo %}<li>Registro #{{ anterior.pk }} — {{ anterior.nombre_completo }} — {{ anterior.get_estado_laboral_display }} — baja: {{ anterior.fecha_baja|date:"d/m/Y"|default:"Sin fecha registrada" }}</li>{% endfor %}</ul>
+            <p>Se creará otro trabajador, una cuenta nueva y un expediente vacío. No se copiarán documentos ni movimientos. Si adjuntaste una foto, vuelve a seleccionarla.</p>
+            <label>{{ form.confirmar_reingreso }} {{ form.confirmar_reingreso.label }}</label>
+            {{ form.confirmar_reingreso.errors }}
+        </div>
+        {% endif %}
 
         {% if form.non_field_errors %}
         <div class="alert alert-danger">

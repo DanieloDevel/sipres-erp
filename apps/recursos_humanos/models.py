@@ -1,7 +1,8 @@
 #apps/recursos_humanos/models.py
 from decimal import Decimal, InvalidOperation
 
-from django.db import models
+from django.db import models, transaction
+from django.db.models.functions import Upper, Trim
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.conf import settings
@@ -104,8 +105,28 @@ class Trabajador(models.Model):
 
 
 
-    curp = models.CharField(max_length=18, unique=True)
-    rfc = models.CharField(max_length=13, unique=True)
+    curp = models.CharField(max_length=18, db_index=True)
+    rfc = models.CharField(max_length=13, db_index=True)
+    # MariaDB no admite índices únicos parciales. NULL libera la identidad
+    # exclusivamente para registros históricos cerrados e inactivos.
+    curp_vigente = models.GeneratedField(
+        expression=models.Case(
+            models.When(activo=False, estado_laboral__in=["BAJA", "FINIQUITADO"], then=models.Value(None)),
+            default=Upper(Trim("curp")),
+        ), output_field=models.CharField(max_length=18), max_length=18, db_persist=True,
+        null=True, unique=True,
+    )
+    rfc_vigente = models.GeneratedField(
+        expression=models.Case(
+            models.When(activo=False, estado_laboral__in=["BAJA", "FINIQUITADO"], then=models.Value(None)),
+            default=Upper(Trim("rfc")),
+        ), output_field=models.CharField(max_length=13), max_length=13, db_persist=True,
+        null=True, unique=True,
+    )
+    ingreso_anterior = models.ForeignKey(
+        "self", null=True, blank=True, editable=False, on_delete=models.PROTECT,
+        related_name="reingresos", verbose_name="Ingreso anterior",
+    )
     nss = models.CharField(
         max_length=15,
         verbose_name='Número de Seguridad Social',
@@ -299,6 +320,30 @@ class Trabajador(models.Model):
             if len(self.rfc) not in [12, 13]:
                 errores['rfc'] = 'El RFC debe tener 12 o 13 caracteres.'
 
+        historico = not self.activo and self.estado_laboral in ("BAJA", "FINIQUITADO")
+        if not historico:
+            otros = type(self).objects.exclude(pk=self.pk).exclude(
+                activo=False, estado_laboral__in=["BAJA", "FINIQUITADO"]
+            )
+            for campo in ("curp", "rfc"):
+                if getattr(self, campo) and otros.filter(**{campo + "__iexact": getattr(self, campo)}).exists():
+                    errores[campo] = "Ya existe un trabajador vigente con esta identidad. No se permite otra alta."
+        if self.pk:
+            anterior = type(self).objects.filter(pk=self.pk).values("activo", "estado_laboral").first()
+            if anterior and not anterior["activo"] and anterior["estado_laboral"] in ("BAJA", "FINIQUITADO") and not historico:
+                errores["estado_laboral"] = "El registro histórico no se reactiva. Registra un nuevo ingreso."
+
+        if self.ingreso_anterior_id:
+            anterior = self.ingreso_anterior
+            if anterior.pk == self.pk or anterior.activo or anterior.estado_laboral not in ("BAJA", "FINIQUITADO"):
+                errores["__all__"] = "El ingreso anterior debe estar dado de baja o finiquitado e inactivo."
+            elif anterior.curp != self.curp or anterior.rfc != self.rfc:
+                errores["__all__"] = "La CURP y el RFC deben coincidir con el ingreso anterior."
+            elif anterior.fecha_baja and self.fecha_ingreso:
+                fecha_ingreso = self.fecha_ingreso.date() if hasattr(self.fecha_ingreso, "date") else self.fecha_ingreso
+                if fecha_ingreso < anterior.fecha_baja:
+                    errores["fecha_ingreso"] = "El nuevo ingreso no puede ser anterior a la baja previa."
+
         if self.sexo == self.Sexo.MASCULINO:
             if self.estado_cartilla_militar == self.EstadoCartilla.NO_APLICA:
                 errores['estado_cartilla_militar'] = (
@@ -327,6 +372,10 @@ class Trabajador(models.Model):
 
         if errores:
             raise ValidationError(errores)
+
+    def validate_unique(self, exclude=None):
+        # Valores calculados por la BD: no existen antes del primer INSERT.
+        super().validate_unique(exclude=set(exclude or ()) | {"curp_vigente", "rfc_vigente"})
 
     def save(self, *args, **kwargs):
         self.full_clean()
@@ -2091,8 +2140,10 @@ class DetalleResguardoTrabajador(models.Model):
 
     tipo_articulo = models.CharField(
         max_length=40,
-        choices=TipoArticulo.choices
     )
+
+    def get_tipo_articulo_display(self):
+        return dict(self.TipoArticulo.choices).get(self.tipo_articulo, self.tipo_articulo)
 
     nombre_articulo = models.CharField(max_length=180)
 
@@ -3167,10 +3218,17 @@ class SolicitudVacaciones(models.Model):
             if self.fecha_inicio < hoy and self.estado == self.EstadoSolicitud.SOLICITADA:
                 errores['fecha_inicio'] = 'No se permiten solicitudes de vacaciones retroactivas.'
 
+        if self.estado in ("SOLICITADA", "APROBADA") and self.activo:
+            from .services.permisos_laborales_service import bloquear_permiso_en_rango
+            bloquear_permiso_en_rango(self.trabajador_id, self.fecha_inicio, self.fecha_fin)
+
         if errores:
             raise ValidationError(errores)
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
+        if self.trabajador_id:
+            Trabajador.objects.select_for_update().get(pk=self.trabajador_id)
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -3514,13 +3572,19 @@ class IncapacidadTrabajador(models.Model):
         if self.fecha_inicio and self.fecha_fin:
             if self.fecha_fin < self.fecha_inicio:
                 raise ValidationError('La fecha de término no puede ser menor que la fecha de inicio.')
+        if self.estado == "REGISTRADA":
+            from .services.permisos_laborales_service import bloquear_permiso_en_rango
+            bloquear_permiso_en_rango(self.trabajador_id, self.fecha_inicio, self.fecha_fin)
 
     def calcular_dias(self):
         if self.fecha_inicio and self.fecha_fin:
             return (self.fecha_fin - self.fecha_inicio).days + 1
         return 1
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
+        if self.trabajador_id:
+            Trabajador.objects.select_for_update().get(pk=self.trabajador_id)
         self.full_clean()
         self.dias = self.calcular_dias()
         super().save(*args, **kwargs)
@@ -3625,7 +3689,47 @@ class ImportacionAsistencia(models.Model):
         return f'{self.nombre_archivo_original} - {self.get_estado_display()}'
 
 
+class PermisoLaboral(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente de autorización"
+        AUTORIZADO = "AUTORIZADO", "Autorizado sin goce"
+        CANCELADO = "CANCELADO", "Cancelado"
+
+    trabajador = models.ForeignKey(Trabajador, on_delete=models.PROTECT, related_name="permisos_laborales")
+    fecha_inicio = models.DateField()
+    fecha_fin = models.DateField()
+    motivo = models.TextField()
+    observaciones = models.TextField(blank=True)
+    evidencia = models.FileField(upload_to="recursos_humanos/permisos/", blank=True)
+    estado = models.CharField(max_length=15, choices=Estado.choices, default=Estado.PENDIENTE)
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="permisos_laborales_registrados")
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-creado_en"]
+        constraints = [models.CheckConstraint(condition=models.Q(fecha_fin__gte=models.F("fecha_inicio")), name="rh_permiso_rango_valido")]
+
+    def clean(self):
+        from .services.permisos_laborales_service import validar_permiso
+        if self.estado != self.Estado.CANCELADO and self.trabajador_id and self.fecha_inicio and self.fecha_fin:
+            validar_permiso(self)
+
+
+class MovimientoPermisoLaboral(models.Model):
+    permiso = models.ForeignKey(PermisoLaboral, on_delete=models.PROTECT, related_name="movimientos")
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    estado = models.CharField(max_length=15, choices=PermisoLaboral.Estado.choices)
+    observaciones = models.TextField(blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["creado_en", "pk"]
+
+
 class AsistenciaDiaria(models.Model):
+    permiso_sin_goce = models.ForeignKey(PermisoLaboral, null=True, blank=True, on_delete=models.PROTECT)
+    estado_previo_permiso = models.CharField(max_length=35, blank=True)
     ESTADO_CHOICES = [
         ('COMPLETA', 'Completa'),
         ('RETARDO', 'Retardo'),
@@ -3636,6 +3740,7 @@ class AsistenciaDiaria(models.Model):
         ('SIN_TRABAJADOR', 'Sin trabajador'),
         ('DESCANSO', 'Descanso'),
         ('FALTA', 'Falta'),
+        ('PERMISO_SIN_GOCE', 'Permiso autorizado sin goce'),
         ('VACACIONES', 'Vacaciones'),
         ('INCAPACIDAD', 'Incapacidad'),
         ('NO_LABORABLE', 'No laborable'),
@@ -3693,6 +3798,14 @@ class AsistenciaDiaria(models.Model):
     def __str__(self):
         trabajador = self.trabajador.nombre_completo if self.trabajador else self.nombre_biometrico
         return f'{trabajador} - {self.fecha} - {self.get_estado_display()}'
+
+    def save(self, *args, **kwargs):
+        from .services.permisos_laborales_service import aplicar_permiso_asistencia
+        aplicar_permiso_asistencia(self)
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"estado", "permiso_sin_goce", "estado_previo_permiso"}
+        super().save(*args, **kwargs)
+
 
 class DiaNoLaborable(models.Model):
     TIPO_CHOICES = [

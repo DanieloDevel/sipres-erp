@@ -1,9 +1,15 @@
 from django.urls import path
 from . import views
+from . import permisos_laborales_views as permisos
 
 app_name = "recursos_humanos"
 
 urlpatterns = [
+    path("permisos-laborales/", permisos.index, name="permisos_laborales"),
+    path("permisos-laborales/nuevo/", permisos.crear, name="permiso_laboral_create"),
+    path("permisos-laborales/<int:pk>/", permisos.detalle, name="permiso_laboral_detail"),
+    path("permisos-laborales/<int:pk>/resolver/", permisos.resolver, name="permiso_laboral_resolver"),
+    path("permisos-laborales/<int:pk>/evidencia/", permisos.evidencia, name="permiso_laboral_evidencia"),
     # =========================
     # DASHBOARD RH
     # =========================

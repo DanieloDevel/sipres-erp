@@ -10,7 +10,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import FieldError, ValidationError
 from django.forms.utils import ErrorList
-from django.db import transaction
+from django.db import transaction, IntegrityError
 from django.db.models import Q, F, Prefetch, Count
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -733,6 +733,8 @@ def trabajador_create(request):
 
                     credito, creado = sincronizar_declaracion_trabajador(trabajador)
 
+            except IntegrityError:
+                form.add_error(None, "No se guardó el alta: existe un conflicto de identidad o de cuenta. Revisa si otro usuario acaba de registrar al trabajador.")
             except ValidationError as error:
                 for mensaje in error.messages:
                     form.add_error(None, mensaje)
@@ -1448,6 +1450,13 @@ def _archivos_expediente_laboral(trabajador):
                 aviso,
                 "archivo",
             )
+    for permiso in trabajador.permisos_laborales.all().order_by("id"):
+        agregar(
+            "10_permisos_sin_goce",
+            f"permiso_{permiso.pk}_evidencia",
+            permiso,
+            "evidencia",
+        )
     return archivos
 
 
@@ -2259,6 +2268,28 @@ def resguardo_colectivo_subir_firmado(request, pk):
         form = ResguardoColectivoFirmadoForm(
             request.POST, request.FILES, instance=resguardo
         )
+        # El trabajador pudo darse de baja después de generar el documento.
+        trabajadores = Trabajador.objects.select_for_update().filter(
+            pk__in=resguardo.participantes.exclude(
+                estado__in=[
+                    ParticipanteResguardoColectivo.EstadoParticipante.CANCELADO,
+                    ParticipanteResguardoColectivo.EstadoParticipante.SALIO,
+                ]
+            ).values_list("trabajador_id", flat=True)
+        ).order_by("pk")
+        no_disponibles = [
+            trabajador.nombre_completo for trabajador in trabajadores
+            if not trabajador.activo or trabajador.estado_laboral in (
+                Trabajador.EstadoLaboral.BAJA, Trabajador.EstadoLaboral.FINIQUITADO,
+            )
+        ]
+        if no_disponibles:
+            form.add_error(None,
+                "No se puede activar el resguardo: estos trabajadores ya no están activos: "
+                + ", ".join(no_disponibles)
+                + ". Genera un nuevo resguardo con participantes activos para firma. "
+                "No se activó ninguna asignación."
+            )
         if form.is_valid():
             resguardo = form.save(commit=False)
             resguardo.estado = ResguardoColectivo.EstadoResguardo.ACTIVO
@@ -2516,12 +2547,13 @@ def resguardo_colectivo_cerrar(request, pk):
 
 @login_required
 @permiso_modulo_required("RRHH", "crear")
+@transaction.atomic
 def resguardo_create(request):
     if request.method == "POST":
         form = ResguardoTrabajadorForm(request.POST, request.FILES)
         formset = DetalleResguardoFormSet(request.POST)
 
-        if form.is_valid() and formset.is_valid():
+        if all([form.is_valid(), formset.is_valid()]):
             resguardo = form.save(commit=False)
 
             resguardo.estado = ResguardoTrabajador.EstadoResguardo.BORRADOR
@@ -2552,6 +2584,7 @@ def resguardo_create(request):
 
 @login_required
 @permiso_modulo_required("RRHH", "crear")
+@transaction.atomic
 def resguardo_create_trabajador(request, trabajador_id):
     trabajador = get_object_or_404(
         Trabajador.objects.select_related("area", "puesto"), pk=trabajador_id
@@ -2566,7 +2599,7 @@ def resguardo_create_trabajador(request, trabajador_id):
         )
         formset = DetalleResguardoFormSet(request.POST)
 
-        if form.is_valid() and formset.is_valid():
+        if all([form.is_valid(), formset.is_valid()]):
             resguardo = form.save(commit=False)
 
             resguardo.trabajador = trabajador
@@ -2599,6 +2632,7 @@ def resguardo_create_trabajador(request, trabajador_id):
 
 @login_required
 @permiso_modulo_required("RRHH", "editar")
+@transaction.atomic
 def resguardo_update(request, pk):
     resguardo = get_object_or_404(
         ResguardoTrabajador.objects.select_related("trabajador"), pk=pk
@@ -6845,6 +6879,7 @@ def asistencias_importacion_detalle(request, pk):
             "VACACIONES",
             "INCAPACIDAD",
             "NO_LABORABLE",
+            "PERMISO_SIN_GOCE",
         ]:
             grupo_actual["completas"] += 1
         elif asistencia.estado in [
@@ -6869,6 +6904,7 @@ def asistencias_importacion_detalle(request, pk):
 
 
 ESTADOS_INCIDENCIA_NOMINA = [
+    "PERMISO_SIN_GOCE",
     "FALTA",
     "RETARDO",
     "SALIDA_ANTICIPADA",
@@ -6959,7 +6995,10 @@ def asistencias_diarias(request):
     total_sin_trabajador = asistencias.filter(estado="SIN_TRABAJADOR").count()
     total_sin_horario = asistencias.filter(estado="SIN_HORARIO").count()
     total_errores = asistencias.exclude(
-        estado__in=["COMPLETA", "REGISTRO_INCOMPLETO", "SIN_HORARIO", "NO_LABORABLE"]
+        estado__in=[
+            "COMPLETA", "REGISTRO_INCOMPLETO", "SIN_HORARIO",
+            "NO_LABORABLE", "PERMISO_SIN_GOCE",
+        ]
     ).count()
 
     dias_semana = {
@@ -7017,6 +7056,7 @@ def asistencias_diarias(request):
             "VACACIONES",
             "INCAPACIDAD",
             "NO_LABORABLE",
+            "PERMISO_SIN_GOCE",
         ]:
             grupo_actual["completas"] += 1
         elif asistencia.estado in [
@@ -7443,6 +7483,7 @@ def obtener_nombre_dia(fecha):
 
 def obtener_accion_sugerida_asistencia(asistencia):
     acciones = {
+        "PERMISO_SIN_GOCE": "Permiso autorizado sin goce: informar a nómina. No es falta injustificada.",
         "FALTA": "Verificar justificante o ausencia.",
         "RETARDO": "Revisar tolerancia o justificar llegada.",
         "SALIDA_ANTICIPADA": "Confirmar autorización de salida.",
@@ -7581,6 +7622,7 @@ def asistencias_diarias_exportar_excel(request):
         "REGISTRO_INCOMPLETO": amarillo,
         "INCAPACIDAD": gris,
         "VACACIONES": azul_suave,
+        "PERMISO_SIN_GOCE": azul_suave,
         "NO_LABORABLE": gris,
         "DESCANSO": gris,
         "SIN_TRABAJADOR": morado,
@@ -7636,6 +7678,7 @@ def asistencias_diarias_exportar_excel(request):
         ),
         ("Incapacidades", asistencias.filter(estado="INCAPACIDAD").count()),
         ("Vacaciones", asistencias.filter(estado="VACACIONES").count()),
+        ("Permisos sin goce", asistencias.filter(estado="PERMISO_SIN_GOCE").count()),
         ("Días no laborables", asistencias.filter(estado="NO_LABORABLE").count()),
         ("Sin trabajador", asistencias.filter(estado="SIN_TRABAJADOR").count()),
         ("Sin horario", asistencias.filter(estado="SIN_HORARIO").count()),

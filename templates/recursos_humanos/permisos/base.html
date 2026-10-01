@@ -1,0 +1,8 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Permisos sin goce | RH{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+{% block content %}<section class="ui-page">{% block permiso_content %}{% endblock %}</section>{% endblock %}

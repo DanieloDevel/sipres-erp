@@ -1014,6 +1014,48 @@ class ValidacionArchivoExpedienteTests(SimpleTestCase):
 
 
 class ExpedienteYListadoTrabajadorTests(TestCase):
+    def test_resguardo_excluye_bajas_y_rechaza_post_manipulado(self):
+        from apps.recursos_humanos.forms import ResguardoTrabajadorForm
+
+        self.assertIn(self.trabajador, ResguardoTrabajadorForm().fields["trabajador"].queryset)
+        for estado, activo in ((Trabajador.EstadoLaboral.BAJA, True),
+                               (Trabajador.EstadoLaboral.FINIQUITADO, True),
+                               (Trabajador.EstadoLaboral.ACTIVO, False)):
+            self.trabajador.estado_laboral = estado
+            self.trabajador.activo = activo
+            self.trabajador.save()
+            form = ResguardoTrabajadorForm(data={
+                "trabajador": self.trabajador.pk,
+                "fecha_entrega": timezone.localdate().isoformat(),
+            })
+            self.assertNotIn(self.trabajador, form.fields["trabajador"].queryset)
+            self.assertFalse(form.is_valid())
+            self.assertIn("trabajador", form.errors)
+
+    def test_resguardo_individual_guarda_un_pano_y_muestra_control(self):
+        url = reverse("recursos_humanos:resguardo_create")
+        pagina = self.client.get(url)
+        self.assertEqual(len(pagina.context["formset"].forms), 1)
+        self.assertContains(pagina, 'name="detalles-0-tipo_control"')
+        datos = {
+            "trabajador": self.trabajador.pk, "responsable_entrega": "RH",
+            "fecha_entrega": timezone.localdate().isoformat(),
+            "detalles-TOTAL_FORMS": "1", "detalles-INITIAL_FORMS": "0",
+            "detalles-0-tipo_articulo": "Limpieza",
+            "detalles-0-tipo_control": "DESGASTE_USO",
+            "detalles-0-nombre_articulo": "Paño de microfibra",
+            "detalles-0-cantidad": "1",
+        }
+        respuesta = self.client.post(url, datos)
+        self.assertEqual(respuesta.status_code, 302)
+        resguardo = self.trabajador.resguardos.get()
+        self.assertEqual(resguardo.detalles.count(), 1)
+        self.assertEqual(resguardo.detalles.get().tipo_articulo, "Limpieza")
+        datos.pop("detalles-0-tipo_control")
+        respuesta = self.client.post(url, datos)
+        self.assertContains(respuesta, "No se guardó el resguardo")
+        self.assertEqual(self.trabajador.resguardos.count(), 1)
+
     @classmethod
     def setUpTestData(cls):
         cls.superusuario = get_user_model().objects.create_superuser(
@@ -1774,6 +1816,46 @@ class PlantillasPorEmpresaTests(TestCase):
 
 
 class FlujoResguardoColectivoServiceTests(TestCase):
+    def test_activacion_revalida_trabajador_dado_de_baja(self):
+        self.client.force_login(self.usuario_rh)
+        resguardo, participante = self.crear_resguardo(ResguardoColectivo.EstadoResguardo.GENERADO)
+        participante.estado = ParticipanteResguardoColectivo.EstadoParticipante.PENDIENTE
+        participante.save()
+        detalle = self.crear_detalle(resguardo)
+        asignacion = self.crear_asignacion(detalle, participante)
+        asignacion.estado = AsignacionDetalleResguardoColectivo.EstadoAsignacion.PENDIENTE
+        asignacion.save()
+        self.trabajador.activo = False
+        self.trabajador.estado_laboral = Trabajador.EstadoLaboral.BAJA
+        self.trabajador.save()
+        url = reverse("recursos_humanos:resguardo_colectivo_subir_firmado", args=[resguardo.pk])
+        respuesta = self.client.post(url, {
+            "fecha_firma": timezone.localdate().isoformat(),
+            "documento_firmado": SimpleUploadedFile("firmado.pdf", b"%PDF-1.4 prueba"),
+        })
+        self.assertContains(respuesta, "No se puede activar el resguardo")
+        resguardo.refresh_from_db()
+        asignacion.refresh_from_db()
+        participante.refresh_from_db()
+        self.assertEqual(resguardo.estado, ResguardoColectivo.EstadoResguardo.GENERADO)
+        self.assertFalse(resguardo.documento_firmado)
+        self.assertEqual(asignacion.estado, AsignacionDetalleResguardoColectivo.EstadoAsignacion.PENDIENTE)
+        self.assertEqual(participante.estado, ParticipanteResguardoColectivo.EstadoParticipante.PENDIENTE)
+        self.assertFalse(MovimientoArticuloResguardoColectivo.objects.filter(detalle=detalle).exists())
+        self.trabajador.activo = True
+        self.trabajador.estado_laboral = Trabajador.EstadoLaboral.ACTIVO
+        # Restauración del fixture, no una reactivación del flujo de negocio.
+        Trabajador.objects.filter(pk=self.trabajador.pk).update(
+            activo=True, estado_laboral=Trabajador.EstadoLaboral.ACTIVO,
+        )
+        respuesta = self.client.post(url, {
+            "fecha_firma": timezone.localdate().isoformat(),
+            "documento_firmado": SimpleUploadedFile("firmado.pdf", b"%PDF-1.4 prueba"),
+        })
+        self.assertEqual(respuesta.status_code, 302)
+        resguardo.refresh_from_db()
+        self.assertEqual(resguardo.estado, ResguardoColectivo.EstadoResguardo.ACTIVO)
+
     @classmethod
     def setUpTestData(cls):
         cls.usuario_rh = get_user_model().objects.create_superuser(
@@ -2735,6 +2817,77 @@ class CuentaTrabajadorServiceTests(TestCase):
 
 
 class TrabajadorCreateCuentaIntegrationTests(TestCase):
+    def preparar_historico(self, estado="BAJA"):
+        self.client.post(reverse("recursos_humanos:trabajador_create"), self.datos_trabajador())
+        anterior = Trabajador.objects.get(curp="CUEN000101HVZNTA01")
+        anterior.activo = False
+        anterior.estado_laboral = estado
+        anterior.fecha_baja = date(2026, 9, 16)
+        anterior.save()
+        anterior.usuario.is_active = False
+        anterior.usuario.save()
+        DocumentoTrabajador.objects.create(
+            trabajador=anterior, tipo_documento=DocumentoTrabajador.TipoDocumento.CURP,
+            nombre="Documento histórico", archivo="historico/curp.pdf",
+        )
+        return anterior
+
+    def comprobar_reingreso(self, estado):
+        anterior = self.preparar_historico(estado)
+        snapshot = Trabajador.objects.filter(pk=anterior.pk).values().get()
+        password_anterior = anterior.usuario.password
+        datos = self.datos_trabajador()
+        datos["fecha_ingreso"] = "2026-09-20"
+        url = reverse("recursos_humanos:trabajador_create")
+        aviso = self.client.post(url, datos)
+        self.assertContains(aviso, "Esta persona tiene historial laboral previo")
+        self.assertEqual(Trabajador.objects.count(), 1)
+        datos["confirmar_reingreso"] = "on"
+        respuesta = self.client.post(url, datos)
+        self.assertTemplateUsed(respuesta, "recursos_humanos/trabajadores/credenciales.html")
+        nuevo = Trabajador.objects.exclude(pk=anterior.pk).get()
+        self.assertEqual(nuevo.ingreso_anterior_id, anterior.pk)
+        self.assertNotEqual(nuevo.usuario_id, anterior.usuario_id)
+        self.assertNotEqual(nuevo.usuario.username, anterior.usuario.username)
+        self.assertTrue(nuevo.usuario.is_active)
+        for relacion in ("documentos", "contratos", "resguardos", "actas_administrativas", "incapacidades", "solicitudes_vacaciones"):
+            self.assertFalse(getattr(nuevo, relacion).exists())
+        self.assertEqual(snapshot, Trabajador.objects.filter(pk=anterior.pk).values().get())
+        anterior.usuario.refresh_from_db()
+        self.assertFalse(anterior.usuario.is_active)
+        self.assertEqual(anterior.usuario.password, password_anterior)
+        self.assertEqual(anterior.documentos.count(), 1)
+
+    def test_reingreso_despues_de_baja_preserva_historial(self):
+        self.comprobar_reingreso("BAJA")
+
+    def test_reingreso_despues_de_finiquito(self):
+        self.comprobar_reingreso("FINIQUITADO")
+
+    def test_rechaza_segunda_alta_vigente_aunque_confirme(self):
+        url = reverse("recursos_humanos:trabajador_create")
+        datos = self.datos_trabajador()
+        self.client.post(url, datos)
+        datos["confirmar_reingreso"] = "on"
+        self.assertContains(self.client.post(url, datos), "Ya existe un trabajador vigente")
+        self.assertEqual(Trabajador.objects.count(), 1)
+
+    def test_historico_no_se_reactiva(self):
+        anterior = self.preparar_historico()
+        anterior.activo = True
+        anterior.estado_laboral = Trabajador.EstadoLaboral.REGISTRADO
+        with self.assertRaises(ValidationError):
+            anterior.save()
+
+    def test_base_datos_rechaza_duplicado_sin_validacion_python(self):
+        from django.db import IntegrityError, transaction
+        url = reverse("recursos_humanos:trabajador_create")
+        self.client.post(url, self.datos_trabajador())
+        copia = Trabajador.objects.get()
+        copia.pk = None
+        copia.usuario = None
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Trabajador.objects.bulk_create([copia])
 
     @classmethod
     def setUpTestData(cls):

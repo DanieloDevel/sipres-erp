@@ -116,6 +116,9 @@ class AvisoInfonavitForm(forms.ModelForm):
 
 
 class TrabajadorForm(forms.ModelForm):
+    confirmar_reingreso = forms.BooleanField(
+        required=False, label="Confirmo que se trata de un nuevo ingreso, con usuario y expediente nuevos."
+    )
     class Meta:
         model = Trabajador
         fields = [
@@ -257,6 +260,30 @@ class TrabajadorForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        self.historial_previo = []
+        if not self.instance.pk:
+            from django.db.models import Q
+            self.instance.activo = True
+            self.instance.estado_laboral = Trabajador.EstadoLaboral.ACTIVO
+            cleaned_data["activo"] = True
+            cleaned_data["estado_laboral"] = Trabajador.EstadoLaboral.ACTIVO
+            cleaned_data["fecha_baja"] = None
+            curp = (cleaned_data.get("curp") or "").strip().upper()
+            rfc = (cleaned_data.get("rfc") or "").strip().upper()
+            if curp and rfc:
+                coincidencias = Trabajador.objects.filter(Q(curp__iexact=curp) | Q(rfc__iexact=rfc)).order_by("-fecha_ingreso", "-pk")
+                for anterior in coincidencias:
+                    if anterior.activo or anterior.estado_laboral not in ("BAJA", "FINIQUITADO"):
+                        self.add_error(None, "Ya existe un trabajador vigente con esta identidad. No se permite otra alta.")
+                        break
+                    if anterior.curp.upper() != curp or anterior.rfc.upper() != rfc:
+                        self.add_error(None, "La identidad coincide parcialmente con un historial. RH debe aclarar la CURP y el RFC antes del alta.")
+                        break
+                    self.historial_previo.append(anterior)
+                if self.historial_previo and not self.errors:
+                    self.instance.ingreso_anterior = self.historial_previo[0]
+                    if not cleaned_data.get("confirmar_reingreso"):
+                        self.add_error("confirmar_reingreso", "Esta persona ya trabajó anteriormente. Confirma el nuevo ingreso para continuar.")
         if (
             self.instance.pk
             and not cleaned_data.get("tiene_credito_infonavit")
@@ -1162,6 +1189,18 @@ class ResguardoTrabajadorForm(forms.ModelForm):
 
 
 class DetalleResguardoTrabajadorForm(forms.ModelForm):
+    def clean_tipo_control(self):
+        valor = self.cleaned_data["tipo_control"]
+        if valor == DetalleResguardoTrabajador.TipoControl.POR_CLASIFICAR:
+            raise forms.ValidationError("Indica si requiere devolución o se desgasta por uso.")
+        return valor
+
+    def clean_cantidad(self):
+        valor = self.cleaned_data["cantidad"]
+        if valor <= 0:
+            raise forms.ValidationError("La cantidad debe ser mayor que cero.")
+        return valor
+
     class Meta:
         model = DetalleResguardoTrabajador
         fields = [
@@ -1191,11 +1230,23 @@ class DetalleResguardoTrabajadorForm(forms.ModelForm):
                 field.widget.attrs.update({"class": "form-control"})
 
 
+class BaseDetalleResguardoIndividualFormSet(forms.BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        limite = max(1, self.instance.detalles.count()) if self.instance.pk else 1
+        filas = [f for f in self.forms if f.cleaned_data and not f.cleaned_data.get("DELETE")]
+        if len(filas) > limite:
+            raise forms.ValidationError("El resguardo individual admite un solo artículo (con su cantidad).")
+
+
 DetalleResguardoFormSet = inlineformset_factory(
     ResguardoTrabajador,
     DetalleResguardoTrabajador,
     form=DetalleResguardoTrabajadorForm,
-    extra=1,
+    formset=BaseDetalleResguardoIndividualFormSet,
+    extra=0,
     can_delete=True,
     min_num=1,
     validate_min=True,

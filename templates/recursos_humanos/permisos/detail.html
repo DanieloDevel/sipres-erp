@@ -1,0 +1,15 @@
+{% extends 'recursos_humanos/permisos/base.html' %}
+{% load permisos_tags %}
+{% block permiso_content %}
+<div class="ui-header"><div><h2>Permiso sin goce #{{ permiso.pk }}</h2><p>{{ permiso.get_estado_display }}</p></div><a class="ui-btn-secondary" href="{% url 'recursos_humanos:permisos_laborales' %}?embed=1">Volver a permisos</a></div>
+<div class="ui-card"><h3>{{ permiso.trabajador.nombre_completo }}</h3><p>{{ permiso.fecha_inicio|date:"d/m/Y" }} — {{ permiso.fecha_fin|date:"d/m/Y" }}</p><h4>Motivo</h4>{{ permiso.motivo|linebreaks }}<h4>Observaciones</h4>{{ permiso.observaciones|default:"Sin observaciones"|linebreaks }}<p>Registró: {{ permiso.registrado_por.username }} · {{ permiso.creado_en|date:"d/m/Y H:i" }}</p>
+{% if permiso.evidencia %}<a class="ui-btn-secondary" href="{% url 'recursos_humanos:permiso_laboral_evidencia' permiso.pk %}">Descargar evidencia</a>{% endif %}
+<a class="ui-btn-secondary" href="{% url 'recursos_humanos:expediente_detail' permiso.trabajador_id %}?embed=1">Ver expediente</a></div>
+{% tiene_permiso user "RRHH" "autorizar" as puede_autorizar %}
+{% if puede_autorizar and permiso.estado != 'CANCELADO' %}
+<form method="post" action="{% url 'recursos_humanos:permiso_laboral_resolver' permiso.pk %}?embed=1" class="ui-card">{% csrf_token %}
+<label for="observaciones">Observaciones de la decisión (obligatorias para cancelar)</label><textarea id="observaciones" name="observaciones" class="form-control" rows="3"></textarea>
+<div class="d-flex flex-wrap gap-2 mt-3">{% if permiso.estado == 'PENDIENTE' %}<button type="submit" name="estado" value="AUTORIZADO" class="ui-btn-primary">Autorizar sin goce</button>{% endif %}<button type="submit" name="estado" value="CANCELADO" class="btn btn-outline-danger">Cancelar permiso</button></div></form>
+{% endif %}
+<div class="ui-card"><h3>Historial de decisiones</h3><ul>{% for movimiento in permiso.movimientos.all %}<li>{{ movimiento.creado_en|date:"d/m/Y H:i" }} · {{ movimiento.usuario.username }} · {{ movimiento.get_estado_display }} {{ movimiento.observaciones|linebreaks }}</li>{% endfor %}</ul></div>
+{% endblock %}

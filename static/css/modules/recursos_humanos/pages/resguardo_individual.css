@@ -1,0 +1,5 @@
+.rh-resguardo-individual .row > * { min-width: 0; }
+.rh-resguardo-individual .form-select,
+.rh-resguardo-individual .form-control { width: 100%; max-width: 100%; }
+.rh-resguardo-individual select.form-select { height: auto; min-height: 2.5rem; }
+.rh-resguardo-individual summary { cursor: pointer; font-weight: 600; }
