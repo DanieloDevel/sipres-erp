@@ -351,6 +351,57 @@ class PlantillaDocumentoForm(forms.ModelForm):
                 field.widget.attrs.update({"class": "form-control"})
 
 
+class PlantillaContratoNuevaForm(forms.ModelForm):
+    TIPOS_CONTRACTUALES_NUEVOS = (
+        PlantillaDocumento.TipoDocumento.TIEMPO_INDETERMINADO,
+        PlantillaDocumento.TipoDocumento.TIEMPO_DETERMINADO,
+        PlantillaDocumento.TipoDocumento.OBRA_DETERMINADA,
+        PlantillaDocumento.TipoDocumento.TEMPORADA,
+    )
+
+    class Meta:
+        model = PlantillaDocumento
+        fields = [
+            "empresa",
+            "nombre",
+            "tipo_documento",
+            "archivo",
+            "descripcion",
+            "activa",
+            "es_predeterminada",
+        ]
+        widgets = {"descripcion": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["empresa"].queryset = Empresa.objects.filter(
+            activa=True
+        ).order_by("nombre_comercial")
+        self.fields["empresa"].empty_label = "Selecciona una empresa"
+        self.fields["tipo_documento"].choices = [
+            (valor, etiqueta)
+            for valor, etiqueta in PlantillaDocumento.TipoDocumento.choices
+            if valor in self.TIPOS_CONTRACTUALES_NUEVOS
+        ]
+        self.fields["tipo_documento"].label = "Tipo de plantilla contractual"
+
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs.update({"class": "form-check-input"})
+            elif isinstance(field.widget, forms.Select):
+                field.widget.attrs.update({"class": "form-select"})
+            else:
+                field.widget.attrs.update({"class": "form-control"})
+
+    def clean_tipo_documento(self):
+        tipo_documento = self.cleaned_data["tipo_documento"]
+        if tipo_documento not in self.TIPOS_CONTRACTUALES_NUEVOS:
+            raise forms.ValidationError(
+                "Selecciona una modalidad contractual disponible."
+            )
+        return tipo_documento
+
+
 class ContratoTrabajadorForm(forms.ModelForm):
     class Meta:
         model = ContratoTrabajador
@@ -367,6 +418,12 @@ class ContratoTrabajadorForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+        # Este formulario continúa siendo el flujo legacy de generación directa.
+        # Los borradores del nuevo esquema tendrán su propio formulario en un
+        # bloque posterior de la Fase 2.
+        self.fields["tipo_contrato"].required = True
+        self.fields["plantilla"].required = True
 
         self.fields["plantilla"].queryset = PlantillaDocumento.objects.filter(
             activa=True
@@ -392,34 +449,11 @@ class ContratoTrabajadorForm(forms.ModelForm):
         plantilla = cleaned_data.get("plantilla")
 
         if trabajador and tipo_contrato:
-            contratos_validos = ContratoTrabajador.objects.filter(
-                trabajador=trabajador
-            ).exclude(estado=ContratoTrabajador.EstadoContrato.CANCELADO)
-
-            total_pruebas = contratos_validos.filter(
-                tipo_contrato=ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS
-            ).count()
-
-            tiene_anual = contratos_validos.filter(
-                tipo_contrato=ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO
-            ).exists()
-
-            if tiene_anual:
-                raise forms.ValidationError(
-                    "Este trabajador ya tiene contrato anual registrado. No se puede generar otro contrato dentro del flujo inicial."
-                )
-
-            if tipo_contrato == ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS:
-                if total_pruebas >= 3:
-                    raise forms.ValidationError(
-                        "Este trabajador ya tiene los 3 contratos de prueba de 30 días. El siguiente contrato debe ser anual."
-                    )
-
-            if tipo_contrato == ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO:
-                if total_pruebas < 3:
-                    raise forms.ValidationError(
-                        f"No se puede generar el contrato anual. Primero deben existir los 3 contratos de prueba de 30 días. Actualmente tiene {total_pruebas}/3."
-                    )
+            from .services.contratos_flujo_service import validar_flujo_contrato
+            try:
+                validar_flujo_contrato(trabajador, tipo_contrato)
+            except forms.ValidationError as error:
+                self.add_error(None, error)
 
         if plantilla and tipo_contrato:
             tipo_plantilla = plantilla.tipo_documento
@@ -446,6 +480,216 @@ class ContratoTrabajadorForm(forms.ModelForm):
                 "plantilla",
                 "La plantilla seleccionada no pertenece a la empresa del trabajador.",
             )
+
+        return cleaned_data
+
+
+class ContratoBorradorForm(forms.ModelForm):
+    class Meta:
+        model = ContratoTrabajador
+        fields = [
+            "trabajador",
+            "tipo_relacion",
+            "plantilla",
+            "fecha_inicio",
+            "fecha_fin",
+            "tipo_regimen_inicial",
+            "dias_regimen_inicial",
+            "supuesto_temporalidad",
+            "motivo_temporalidad",
+            "observaciones",
+        ]
+        widgets = {
+            "fecha_inicio": forms.DateInput(attrs={"type": "date"}),
+            "fecha_fin": forms.DateInput(attrs={"type": "date"}),
+            "motivo_temporalidad": forms.Textarea(attrs={"rows": 3}),
+            "supuesto_temporalidad": forms.Textarea(attrs={"rows": 2}),
+            "observaciones": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        trabajadores = Trabajador.objects.filter(
+            activo=True,
+        ).exclude(
+            estado_laboral__in=[
+                Trabajador.EstadoLaboral.BAJA,
+                Trabajador.EstadoLaboral.FINIQUITADO,
+            ]
+        ).select_related("empresa", "area", "puesto").order_by(
+            "apellido_paterno", "apellido_materno", "nombre"
+        )
+        self.fields["trabajador"].queryset = trabajadores
+        if self.instance.pk:
+            self.fields["trabajador"].queryset = Trabajador.objects.filter(
+                pk=self.instance.trabajador_id
+            ).select_related("empresa", "area", "puesto")
+            self.fields["trabajador"].disabled = True
+
+        self.fields["tipo_regimen_inicial"].choices = [
+            (ContratoTrabajador.TipoRegimenInicial.NINGUNO, "Ninguno"),
+            (ContratoTrabajador.TipoRegimenInicial.PRUEBA, "Periodo de prueba"),
+        ]
+        self.fields["tipo_regimen_inicial"].required = True
+        self.fields["tipo_regimen_inicial"].initial = (
+            self.instance.tipo_regimen_inicial
+            or ContratoTrabajador.TipoRegimenInicial.NINGUNO
+        )
+        self.fields["fecha_inicio"].required = True
+        self.fields["plantilla"].required = False
+        self.fields["plantilla"].empty_label = "Pendiente de seleccionar"
+
+        trabajador_id = None
+        tipo_relacion = None
+        if self.is_bound:
+            trabajador_id = self.data.get(self.add_prefix("trabajador"))
+            tipo_relacion = self.data.get(self.add_prefix("tipo_relacion"))
+        elif self.instance.pk:
+            trabajador_id = self.instance.trabajador_id
+            tipo_relacion = self.instance.tipo_relacion
+
+        trabajador_seleccionado = trabajadores.filter(pk=trabajador_id).first()
+        if self.instance.pk:
+            trabajador_seleccionado = self.instance.trabajador
+        from .services.contratos_service import (
+            plantillas_compatibles_contrato_nuevo,
+        )
+        self.fields["plantilla"].queryset = plantillas_compatibles_contrato_nuevo(
+            trabajador=trabajador_seleccionado,
+            tipo_relacion=tipo_relacion,
+        )
+        self.fields["dias_regimen_inicial"].widget.attrs.update(
+            {"min": "1", "max": "30"}
+        )
+
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.Select):
+                field.widget.attrs.update({"class": "form-select"})
+            else:
+                field.widget.attrs.update({"class": "form-control"})
+
+    def clean(self):
+        cleaned_data = super().clean()
+        trabajador = cleaned_data.get("trabajador")
+        tipo_relacion = cleaned_data.get("tipo_relacion")
+        fecha_inicio = cleaned_data.get("fecha_inicio")
+        fecha_fin = cleaned_data.get("fecha_fin")
+        regimen = cleaned_data.get("tipo_regimen_inicial")
+        dias_regimen = cleaned_data.get("dias_regimen_inicial")
+        motivo = (cleaned_data.get("motivo_temporalidad") or "").strip()
+        plantilla = cleaned_data.get("plantilla")
+
+        if trabajador and tipo_relacion and not self.errors.get("plantilla"):
+            from .services.contratos_service import resolver_plantilla_borrador
+            try:
+                cleaned_data["plantilla"] = resolver_plantilla_borrador(
+                    trabajador=trabajador,
+                    tipo_relacion=tipo_relacion,
+                    plantilla=plantilla,
+                )
+            except forms.ValidationError as error:
+                self.add_error("plantilla", error)
+
+        if tipo_relacion == ContratoTrabajador.TipoRelacion.TIEMPO_INDETERMINADO:
+            cleaned_data["fecha_fin"] = None
+            cleaned_data["motivo_temporalidad"] = None
+            cleaned_data["supuesto_temporalidad"] = None
+        elif tipo_relacion in (
+            ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+            ContratoTrabajador.TipoRelacion.TEMPORADA,
+        ):
+            if not fecha_fin:
+                self.add_error(
+                    "fecha_fin", "La fecha final es obligatoria para esta modalidad."
+                )
+            if not motivo:
+                self.add_error(
+                    "motivo_temporalidad",
+                    "Explica el motivo que justifica la temporalidad.",
+                )
+        elif tipo_relacion == ContratoTrabajador.TipoRelacion.OBRA_DETERMINADA:
+            if not motivo:
+                self.add_error(
+                    "motivo_temporalidad",
+                    "Describe la obra determinada que da origen a la relación.",
+                )
+
+        if (
+            tipo_relacion != ContratoTrabajador.TipoRelacion.TIEMPO_INDETERMINADO
+            and fecha_inicio
+            and fecha_fin
+            and fecha_fin < fecha_inicio
+        ):
+            self.add_error(
+                "fecha_fin", "La fecha final no puede ser anterior a la fecha inicial."
+            )
+
+        if regimen == ContratoTrabajador.TipoRegimenInicial.PRUEBA:
+            if not dias_regimen or dias_regimen <= 0:
+                self.add_error(
+                    "dias_regimen_inicial",
+                    "Indica una duración positiva para el periodo de prueba.",
+                )
+            elif dias_regimen > 30:
+                self.add_error(
+                    "dias_regimen_inicial",
+                    "La duración capturada no es válida.",
+                )
+
+            modalidad_admite_prueba = (
+                tipo_relacion == ContratoTrabajador.TipoRelacion.TIEMPO_INDETERMINADO
+            )
+            if tipo_relacion == ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO:
+                duracion_relacion = None
+                if fecha_inicio and fecha_fin and fecha_fin >= fecha_inicio:
+                    duracion_relacion = (fecha_fin - fecha_inicio).days + 1
+                modalidad_admite_prueba = bool(
+                    duracion_relacion and duracion_relacion > 180
+                )
+            if not modalidad_admite_prueba:
+                self.add_error(
+                    "tipo_regimen_inicial",
+                    "La modalidad seleccionada no admite esta configuración.",
+                )
+
+            if (
+                dias_regimen
+                and fecha_inicio
+                and fecha_fin
+                and fecha_fin >= fecha_inicio
+                and dias_regimen > (fecha_fin - fecha_inicio).days + 1
+            ):
+                self.add_error(
+                    "dias_regimen_inicial",
+                    "La duración del periodo inicial excede la vigencia del contrato.",
+                )
+            if trabajador:
+                from .services.contratos_flujo_service import (
+                    validar_periodo_prueba_disponible,
+                )
+                try:
+                    validar_periodo_prueba_disponible(
+                        trabajador,
+                        excluir_contrato_id=self.instance.pk,
+                    )
+                except forms.ValidationError as error:
+                    self.add_error("tipo_regimen_inicial", error)
+        elif regimen == ContratoTrabajador.TipoRegimenInicial.NINGUNO:
+            cleaned_data["dias_regimen_inicial"] = None
+
+        if trabajador and fecha_inicio and not self.errors.get("fecha_fin"):
+            from .services.contratos_flujo_service import (
+                validar_ausencia_traslape_contractual,
+            )
+            try:
+                validar_ausencia_traslape_contractual(
+                    trabajador,
+                    fecha_inicio=fecha_inicio,
+                    fecha_fin=cleaned_data.get("fecha_fin"),
+                    excluir_contrato_id=self.instance.pk,
+                )
+            except forms.ValidationError as error:
+                self.add_error(None, error)
 
         return cleaned_data
 
@@ -482,6 +726,26 @@ class ContratoFirmadoForm(forms.ModelForm):
                 field.widget.attrs.update({"class": "form-control"})
             else:
                 field.widget.attrs.update({"class": "form-control"})
+
+    def clean(self):
+        cleaned_data = super().clean()
+        tipo_firma = cleaned_data.get("tipo_firma")
+        archivo = cleaned_data.get("archivo_firmado")
+        fecha_firma = cleaned_data.get("fecha_firma")
+
+        if not fecha_firma:
+            self.add_error("fecha_firma", "La fecha de firma es obligatoria.")
+
+        if (
+            tipo_firma == ContratoTrabajador.TipoFirma.AUTOGRAFA_ESCANEADA
+            and not archivo
+            and not self.instance.archivo_firmado
+        ):
+            self.add_error(
+                "archivo_firmado",
+                "Adjunta el contrato firmado para registrar la firma autógrafa escaneada.",
+            )
+        return cleaned_data
 
 
 class ActaAdministrativaForm(forms.ModelForm):

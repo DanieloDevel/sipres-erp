@@ -36,7 +36,7 @@
 
         <div class="ui-profile-info">
             <h3>{{ contrato.trabajador.nombre_completo }}</h3>
-            <p>{{ contrato.get_tipo_contrato_display }} · {{ contrato.plantilla.nombre }}</p>
+            <p>{{ contrato.tipo_contrato_flujo_display }}{% if contrato.plantilla_id %} · {{ contrato.plantilla.nombre }}{% endif %}</p>
 
             <div class="ui-profile-badges">
                 <span class="ui-badge">{{ contrato.get_estado_display }}</span>

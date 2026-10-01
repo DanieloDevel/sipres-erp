@@ -18,7 +18,11 @@
                 <i class="bi bi-file-earmark-richtext"></i>
                 {{ titulo }}
             </h2>
-            <p>Carga una plantilla Word con variables para generar documentos automáticamente.</p>
+            {% if es_plantilla_contractual %}
+            <p>Registra el archivo DOCX proporcionado por Recursos Humanos y clasifícalo por empresa y modalidad.</p>
+            {% else %}
+            <p>Carga una plantilla Word para los documentos de Recursos Humanos.</p>
+            {% endif %}
         </div>
 
         <a href="{% url 'recursos_humanos:plantillas' %}?embed=1" class="ui-btn-light">
@@ -36,7 +40,7 @@
         </div>
         {% endif %}
 
-        <div class="ui-form-section">
+        {% if form.variables_detectadas %}<div class="ui-form-section">
             <div class="ui-section-title">
                 <i class="bi bi-file-earmark-word"></i>
                 <div>
@@ -94,7 +98,7 @@
                     {% endfor %}
                 </div>
             </div>
-        </div>
+        </div>{% endif %}
 
         <div class="ui-form-section">
             <div class="ui-section-title">

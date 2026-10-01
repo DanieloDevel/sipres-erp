@@ -1,5 +1,5 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}Contratos | Recursos Humanos{% endblock %}
 
@@ -9,6 +9,9 @@
 {% endblock %}
 
 {% block content %}
+
+{% tiene_permiso user "RRHH" "crear" as puede_crear_contrato %}
+{% tiene_permiso user "RRHH" "editar" as puede_editar_contrato %}
 
 <section class="ui-page">
 
@@ -21,10 +24,11 @@
             <p>Generación e historial de contratos laborales de trabajadores.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:contrato_create' %}?embed=1" class="ui-btn-primary">
-            <i class="bi bi-plus-circle"></i>
-            Generar contrato
-        </a>
+        {% if puede_crear_contrato %}<div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'recursos_humanos:contrato_borrador_create' %}?embed=1" class="ui-btn-primary">
+                <i class="bi bi-file-earmark-plus"></i> Nuevo borrador contractual
+            </a>
+        </div>{% endif %}
     </div>
 
     <div class="ui-card">
@@ -55,7 +59,7 @@
                 <tbody>
                     {% for contrato in contratos %}
                     <tr
-                        data-search="{{ contrato.trabajador.nombre_completo }} {{ contrato.tipo_contrato_flujo_display }} {{ contrato.vigencia_texto }} {{ contrato.plantilla.nombre }} {{ contrato.get_estado_display }}">
+                        data-search="{{ contrato.trabajador.nombre_completo }} {{ contrato.tipo_contrato_flujo_display }} {{ contrato.vigencia_texto }} {% if contrato.plantilla_id %}{{ contrato.plantilla.nombre }}{% else %}pendiente de seleccionar{% endif %} {{ contrato.get_estado_display }}">
                         <td>
                             <strong>{{ contrato.trabajador.nombre_completo }}</strong>
                             <small>{{ contrato.trabajador.curp }}</small>
@@ -78,7 +82,7 @@
                             {% endif %}
                         </td>
 
-                        <td>{{ contrato.plantilla.nombre }}</td>
+                        <td>{% if contrato.plantilla_id %}{{ contrato.plantilla.nombre }}{% else %}<span class="ui-badge warning">Pendiente de seleccionar</span>{% endif %}</td>
 
                         <td>
                             <span class="ui-badge">
@@ -90,6 +94,12 @@
 
                         <td class="ui-actions">
                             <div class="ui-actions-inner">
+                                {% if contrato.estado == 'BORRADOR' and puede_editar_contrato %}
+                                <a href="{% url 'recursos_humanos:contrato_borrador_update' contrato.id %}?embed=1"
+                                    title="Editar borrador contractual">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                                {% endif %}
                                 {% if contrato.archivo_generado %}
                                 <a href="{% url 'recursos_humanos:contrato_download' contrato.id %}"
                                     title="Descargar contrato generado">
@@ -104,10 +114,10 @@
                                 </a>
                                 {% endif %}
 
-                                <a href="{% url 'recursos_humanos:contrato_subir_firmado' contrato.id %}?embed=1"
+                                {% if puede_editar_contrato and contrato.estado != 'BORRADOR' %}<a href="{% url 'recursos_humanos:contrato_subir_firmado' contrato.id %}?embed=1"
                                     title="Subir o reemplazar contrato firmado">
                                     <i class="bi bi-upload"></i>
-                                </a>
+                                </a>{% endif %}
                             </div>
                         </td>
                     </tr>

@@ -1,0 +1,144 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="ui-page" data-contrato-borrador-form>
+    <div class="ui-header">
+        <div>
+            <span class="ui-badge warning">Borrador · No genera documento</span>
+            <h2 class="mt-2"><i class="bi bi-file-earmark-text"></i> {{ titulo }}</h2>
+            <p>Captura las condiciones contractuales. Guardar el borrador no genera ningún documento.</p>
+        </div>
+        <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="ui-btn-light">
+            <i class="bi bi-arrow-left"></i> Volver
+        </a>
+    </div>
+
+    <form method="post" class="ui-form-card" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+        <div class="ui-card mb-3">
+            <div class="ui-section-title"><i class="bi bi-person-vcard"></i><div><h3>Datos del trabajador</h3><p>La empresa, área y puesto se consultan desde su expediente laboral.</p></div></div>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label fw-semibold" for="{{ form.trabajador.id_for_label }}">Trabajador</label>
+                    {{ form.trabajador }}
+                    {% for error in form.trabajador.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-4"><div class="border rounded p-3 h-100"><small class="text-muted d-block">Empresa</small><strong data-trabajador-empresa>Selecciona un trabajador</strong></div></div>
+                <div class="col-md-4"><div class="border rounded p-3 h-100"><small class="text-muted d-block">Área</small><strong data-trabajador-area>—</strong></div></div>
+                <div class="col-md-4"><div class="border rounded p-3 h-100"><small class="text-muted d-block">Puesto</small><strong data-trabajador-puesto>—</strong></div></div>
+            </div>
+        </div>
+
+        <div class="ui-card mb-3">
+            <div class="ui-section-title"><i class="bi bi-diagram-3"></i><div><h3>Modalidad contractual</h3><p>Selecciona la modalidad y el régimen inicial que correspondan.</p></div></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="{{ form.tipo_relacion.id_for_label }}">Tipo de relación</label>
+                    {{ form.tipo_relacion }}
+                    {% for error in form.tipo_relacion.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-semibold" for="{{ form.plantilla.id_for_label }}">Plantilla contractual</label>
+                    {{ form.plantilla }}
+                    <div class="form-text">Se muestran únicamente las plantillas activas de la empresa y modalidad seleccionadas.</div>
+                    {% for error in form.plantilla.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="{{ form.tipo_regimen_inicial.id_for_label }}">Régimen inicial</label>
+                    {{ form.tipo_regimen_inicial }}
+                    {% for error in form.tipo_regimen_inicial.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-6" data-regimen-dias>
+                    <label class="form-label fw-semibold" for="{{ form.dias_regimen_inicial.id_for_label }}">Días del periodo de prueba</label>
+                    {{ form.dias_regimen_inicial }}
+                    {% for error in form.dias_regimen_inicial.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="ui-card mb-3">
+            <div class="ui-section-title"><i class="bi bi-calendar-range"></i><div><h3>Vigencia</h3><p>Las ayudas calculan la fecha final; solamente se guardan las fechas.</p></div></div>
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold" for="{{ form.fecha_inicio.id_for_label }}">Fecha de inicio</label>
+                    {{ form.fecha_inicio }}
+                    {% for error in form.fecha_inicio.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-4" data-fecha-fin-container>
+                    <label class="form-label fw-semibold" for="{{ form.fecha_fin.id_for_label }}">Fecha final</label>
+                    {{ form.fecha_fin }}
+                    {% for error in form.fecha_fin.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-4" data-presets-container>
+                    <label class="form-label fw-semibold" for="duracionPreset">Ayuda de duración</label>
+                    <select class="form-select" id="duracionPreset">
+                        <option value="">Personalizado / fecha directa</option>
+                        <option value="30:dias">30 días</option>
+                        <option value="3:meses">3 meses</option>
+                        <option value="6:meses">6 meses</option>
+                        <option value="1:anios">1 año</option>
+                    </select>
+                </div>
+                <div class="col-md-4" data-duracion-personalizada>
+                    <label class="form-label fw-semibold" for="duracionCantidad">Cantidad personalizada</label>
+                    <input class="form-control" id="duracionCantidad" type="number" min="1" step="1">
+                </div>
+                <div class="col-md-4" data-duracion-personalizada>
+                    <label class="form-label fw-semibold" for="duracionUnidad">Unidad</label>
+                    <select class="form-select" id="duracionUnidad">
+                        <option value="dias">Días</option><option value="meses">Meses</option><option value="anios">Años</option>
+                    </select>
+                </div>
+                <div class="col-md-4" data-duracion-personalizada>
+                    <button class="ui-btn-light w-100" type="button" data-calcular-fecha>Calcular fecha final</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="ui-card mb-3" data-temporalidad>
+            <div class="ui-section-title"><i class="bi bi-hourglass-split"></i><div><h3>Temporalidad</h3><p>Captura la información aplicable a la vigencia seleccionada.</p></div></div>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label fw-semibold" for="{{ form.supuesto_temporalidad.id_for_label }}">Supuesto de temporalidad</label>
+                    {{ form.supuesto_temporalidad }}
+                    {% for error in form.supuesto_temporalidad.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-semibold" for="{{ form.motivo_temporalidad.id_for_label }}">Motivo / justificación</label>
+                    {{ form.motivo_temporalidad }}
+                    {% for error in form.motivo_temporalidad.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="ui-card mb-3">
+            <label class="form-label fw-semibold" for="{{ form.observaciones.id_for_label }}">Observaciones</label>
+            <p class="text-muted small mb-2">Información adicional para el seguimiento interno del contrato.</p>
+            {{ form.observaciones }}
+            {% for error in form.observaciones.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="ui-form-actions">
+            <a href="{% url 'recursos_humanos:contratos' %}?embed=1" class="ui-btn-light">Cancelar</a>
+            <button type="submit" class="ui-btn-primary"><i class="bi bi-save"></i> Guardar borrador</button>
+        </div>
+    </form>
+</section>
+
+{{ trabajadores_info|json_script:"trabajadores-contrato-data" }}
+{{ plantillas_info|json_script:"plantillas-contrato-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/recursos_humanos/contrato_borrador_form.js' %}"></script>
+{% endblock %}

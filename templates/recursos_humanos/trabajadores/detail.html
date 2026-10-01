@@ -1,5 +1,5 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}{{ trabajador.nombre_completo }} | Recursos Humanos{% endblock %}
 
@@ -9,6 +9,8 @@
 {% endblock %}
 
 {% block content %}
+
+{% tiene_permiso user "RRHH" "crear" as puede_crear_contrato %}
 
 <section class="ui-page">
 
@@ -86,21 +88,14 @@
     <!-- ACCIONES RÁPIDAS -->
     <div class="ui-quick-actions">
 
-        <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1" class="ui-action-card">
+        {% if puede_crear_contrato %}<a href="{% url 'recursos_humanos:contrato_borrador_create' %}?embed=1" class="ui-action-card">
             <i class="bi bi-file-earmark-text"></i>
             <div>
-                <strong>Contrato prueba</strong>
-                <span>Generar contrato 30 días</span>
+                <strong>Nuevo borrador contractual</strong>
+                <span>Registrar modalidad y vigencia</span>
             </div>
         </a>
-
-        <a href="#" class="ui-action-card disabled">
-            <i class="bi bi-file-earmark-richtext"></i>
-            <div>
-                <strong>Contrato anual</strong>
-                <span>Generar contrato 1 año</span>
-            </div>
-        </a>
+        {% endif %}
 
         <a href="#" class="ui-action-card disabled">
             <i class="bi bi-clipboard-check"></i>

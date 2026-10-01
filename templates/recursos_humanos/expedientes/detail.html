@@ -190,9 +190,9 @@
                 <tbody>
                     {% for contrato in contratos %}
                     <tr>
-                        <td>{{ contrato.get_tipo_contrato_display }}</td>
+                        <td>{{ contrato.tipo_contrato_flujo_display }}</td>
 
-                        <td>{{ contrato.plantilla.nombre }}</td>
+                        <td>{% if contrato.plantilla_id %}{{ contrato.plantilla.nombre }}{% else %}Pendiente de seleccionar{% endif %}</td>
 
                         <td>
                             <span class="ui-badge">
@@ -226,7 +226,9 @@
                                 </a>
                                 {% endif %}
 
-                                {% if not es_expediente_historico %}<a href="{% url 'recursos_humanos:contrato_subir_firmado' contrato.id %}?embed=1"
+                                {% if puede_editar_rh and not es_expediente_historico and contrato.estado == 'BORRADOR' %}<a href="{% url 'recursos_humanos:contrato_borrador_update' contrato.id %}?embed=1" title="Editar borrador"><i class="bi bi-pencil-square"></i></a>{% endif %}
+
+                                {% if puede_editar_rh and not es_expediente_historico and contrato.estado != 'BORRADOR' %}<a href="{% url 'recursos_humanos:contrato_subir_firmado' contrato.id %}?embed=1"
                                     title="Subir/Reemplazar firmado">
                                     <i class="bi bi-upload"></i>
                                 </a>{% endif %}

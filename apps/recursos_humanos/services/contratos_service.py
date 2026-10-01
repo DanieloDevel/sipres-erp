@@ -73,9 +73,28 @@ def salario_a_letras(monto):
     return f'{texto_pesos} PESOS {centavos:02d}/100 M.N.'
 
 
-def construir_contexto_contrato(contrato):
+TIPO_DOCUMENTO_POR_TIPO_RELACION = {
+    ContratoTrabajador.TipoRelacion.TIEMPO_INDETERMINADO:
+        PlantillaDocumento.TipoDocumento.TIEMPO_INDETERMINADO,
+    ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO:
+        PlantillaDocumento.TipoDocumento.TIEMPO_DETERMINADO,
+    ContratoTrabajador.TipoRelacion.OBRA_DETERMINADA:
+        PlantillaDocumento.TipoDocumento.OBRA_DETERMINADA,
+    ContratoTrabajador.TipoRelacion.TEMPORADA:
+        PlantillaDocumento.TipoDocumento.TEMPORADA,
+}
+
+
+def _fecha_desglosada(fecha, prefijo):
+    return {
+        f'{prefijo}_dia': fecha.day if fecha else '',
+        f'{prefijo}_mes': obtener_mes_en_espanol(fecha.month).upper() if fecha else '',
+        f'{prefijo}_anio': fecha.year if fecha else '',
+    }
+
+
+def construir_contexto_base_contrato(contrato):
     trabajador = contrato.trabajador
-    fecha_firma = contrato.fecha_inicio or timezone.localdate()
     empresa = empresa_del_trabajador(trabajador)
 
     return {
@@ -112,14 +131,133 @@ def construir_contexto_contrato(contrato):
 
         # Firma
         'ciudad_firma': (empresa.lugar_firma or '').upper(),
-        'fecha_firma_dia': fecha_firma.day,
-        'fecha_firma_mes': obtener_mes_en_espanol(fecha_firma.month).upper(),
-        'fecha_firma_anio': fecha_firma.year,
         'representante_nombre': (empresa.representante_legal or '').upper(),
     }
 
 
-def generar_contrato_docx(contrato: ContratoTrabajador):
+def construir_contexto_contrato_legacy(contrato):
+    """Conserva el contexto y la fecha documental usados por los DOCX legacy."""
+    contexto = construir_contexto_base_contrato(contrato)
+    fecha_firma = contrato.fecha_inicio or timezone.localdate()
+    contexto.update({
+        'fecha_firma_dia': fecha_firma.day,
+        'fecha_firma_mes': obtener_mes_en_espanol(fecha_firma.month).upper(),
+        'fecha_firma_anio': fecha_firma.year,
+    })
+    return contexto
+
+
+def construir_contexto_contrato(contrato):
+    """Alias histórico; no debe utilizarse para contratos del modelo nuevo."""
+    return construir_contexto_contrato_legacy(contrato)
+
+
+def construir_contexto_contrato_nuevo(contrato):
+    contexto = construir_contexto_base_contrato(contrato)
+    contexto.update({
+        'tipo_relacion_codigo': contrato.tipo_relacion or '',
+        'tipo_relacion_texto': (
+            contrato.get_tipo_relacion_display() if contrato.tipo_relacion else ''
+        ),
+        'tipo_regimen_inicial_codigo': contrato.tipo_regimen_inicial or '',
+        'tipo_regimen_inicial_texto': (
+            contrato.get_tipo_regimen_inicial_display()
+            if contrato.tipo_regimen_inicial else ''
+        ),
+        'incluye_periodo_prueba': (
+            contrato.tipo_regimen_inicial
+            == ContratoTrabajador.TipoRegimenInicial.PRUEBA
+        ),
+        'dias_periodo_prueba': contrato.dias_regimen_inicial or '',
+        'fecha_inicio': contrato.fecha_inicio.strftime('%d/%m/%Y') if contrato.fecha_inicio else '',
+        'fecha_fin': contrato.fecha_fin.strftime('%d/%m/%Y') if contrato.fecha_fin else '',
+        'vigencia_texto': contrato.vigencia_texto,
+        'motivo_temporalidad': contrato.motivo_temporalidad or '',
+        'supuesto_temporalidad': contrato.supuesto_temporalidad or '',
+    })
+    contexto.update(_fecha_desglosada(contrato.fecha_inicio, 'fecha_inicio'))
+    contexto.update(_fecha_desglosada(contrato.fecha_fin, 'fecha_fin'))
+    # La fecha de celebración/firma no se infiere de fecha_inicio ni de la
+    # fecha actual. Su fuente queda pendiente de definición funcional.
+    return contexto
+
+
+def obtener_plantilla_contrato_nuevo(contrato):
+    if not contrato.tipo_relacion:
+        raise ValidationError(
+            'El contrato no tiene una modalidad contractual nueva definida.'
+        )
+    tipo_documento = TIPO_DOCUMENTO_POR_TIPO_RELACION.get(contrato.tipo_relacion)
+    if not tipo_documento:
+        raise ValidationError('La modalidad contractual no tiene una plantilla compatible.')
+    return obtener_plantilla_para_empresa(
+        tipo_documento=tipo_documento,
+        empresa=empresa_del_trabajador(contrato.trabajador),
+        plantilla=contrato.plantilla,
+    )
+
+
+def plantillas_compatibles_contrato_nuevo(*, trabajador, tipo_relacion):
+    tipo_documento = TIPO_DOCUMENTO_POR_TIPO_RELACION.get(tipo_relacion)
+    if not trabajador or not trabajador.empresa_id or not tipo_documento:
+        return PlantillaDocumento.objects.none()
+    return PlantillaDocumento.objects.filter(
+        empresa_id=trabajador.empresa_id,
+        tipo_documento=tipo_documento,
+        activa=True,
+    ).order_by("nombre", "id")
+
+
+def resolver_plantilla_borrador(*, trabajador, tipo_relacion, plantilla=None):
+    """Valida una selección explícita o devuelve solo la predeterminada compatible."""
+    tipo_documento = TIPO_DOCUMENTO_POR_TIPO_RELACION.get(tipo_relacion)
+    if not trabajador or not trabajador.empresa_id or not tipo_documento:
+        if plantilla:
+            raise ValidationError("La plantilla no corresponde a los datos del contrato.")
+        return None
+    if plantilla:
+        return obtener_plantilla_para_empresa(
+            tipo_documento=tipo_documento,
+            empresa=empresa_del_trabajador(trabajador),
+            plantilla=plantilla,
+        )
+    return plantillas_compatibles_contrato_nuevo(
+        trabajador=trabajador,
+        tipo_relacion=tipo_relacion,
+    ).filter(es_predeterminada=True).first()
+
+
+def _renderizar_y_guardar_contrato(*, contrato, plantilla, contexto, nombre_tipo):
+    if not plantilla.archivo:
+        raise ValueError('La plantilla seleccionada no tiene archivo.')
+
+    trabajador = contrato.trabajador
+    documento = DocxTemplate(plantilla.archivo.path)
+    documento.render(contexto)
+
+    output_dir = Path(settings.MEDIA_ROOT) / 'recursos_humanos' / 'contratos' / 'generados'
+    output_dir.mkdir(parents=True, exist_ok=True)
+    nombre_archivo = (
+        f'contrato_{nombre_tipo.lower()}_'
+        f'{trabajador.id}_{timezone.now().strftime("%Y%m%d_%H%M%S")}.docx'
+    )
+    output_path = output_dir / nombre_archivo
+    documento.save(output_path)
+
+    with open(output_path, 'rb') as archivo:
+        contrato.archivo_generado.save(nombre_archivo, File(archivo), save=True)
+    return contrato
+
+
+def generar_contrato_docx_legacy(contrato: ContratoTrabajador):
+    tipos_legacy = {
+        ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS,
+        ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO,
+    }
+    if contrato.tipo_contrato not in tipos_legacy:
+        raise ValidationError(
+            'Este contrato pertenece al flujo nuevo y no puede usar el generador legacy.'
+        )
     if contrato.salario_contractual_diario is None:
         raise ValidationError(
             'Este contrato no tiene un salario contractual histórico verificable. '
@@ -135,28 +273,40 @@ def generar_contrato_docx(contrato: ContratoTrabajador):
         empresa=empresa,
         plantilla=contrato.plantilla,
     )
-    if not plantilla.archivo:
-        raise ValueError('La plantilla seleccionada no tiene archivo.')
-
-    trabajador = contrato.trabajador
-    plantilla_path = plantilla.archivo.path
-
-    documento = DocxTemplate(plantilla_path)
-    contexto = construir_contexto_contrato(contrato)
-    documento.render(contexto)
-
-    output_dir = Path(settings.MEDIA_ROOT) / 'recursos_humanos' / 'contratos' / 'generados'
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    nombre_archivo = (
-        f'contrato_{contrato.tipo_contrato.lower()}_'
-        f'{trabajador.id}_{timezone.now().strftime("%Y%m%d_%H%M%S")}.docx'
+    return _renderizar_y_guardar_contrato(
+        contrato=contrato,
+        plantilla=plantilla,
+        contexto=construir_contexto_contrato_legacy(contrato),
+        nombre_tipo=contrato.tipo_contrato,
     )
 
-    output_path = output_dir / nombre_archivo
-    documento.save(output_path)
 
-    with open(output_path, 'rb') as archivo:
-        contrato.archivo_generado.save(nombre_archivo, File(archivo), save=True)
+def generar_contrato_docx_nuevo(contrato: ContratoTrabajador):
+    if contrato.tipo_contrato:
+        raise ValidationError(
+            'Un contrato legacy no puede utilizar el generador contractual nuevo.'
+        )
+    if not contrato.tipo_relacion:
+        raise ValidationError('El contrato no tiene una modalidad contractual definida.')
+    if contrato.estado != ContratoTrabajador.EstadoContrato.BORRADOR:
+        raise ValidationError('El contrato nuevo debe encontrarse en estado borrador.')
+    if contrato.salario_contractual_diario is None:
+        raise ValidationError('El contrato no tiene un salario contractual verificable.')
+    plantilla = obtener_plantilla_contrato_nuevo(contrato)
+    estado_original = contrato.estado
+    resultado = _renderizar_y_guardar_contrato(
+        contrato=contrato,
+        plantilla=plantilla,
+        contexto=construir_contexto_contrato_nuevo(contrato),
+        nombre_tipo=contrato.tipo_relacion,
+    )
+    # Esta fase prepara el motor, pero no implementa BORRADOR → GENERADO.
+    if resultado.estado != estado_original:
+        raise ValidationError('La generación documental no debe cambiar el estado contractual.')
+    return resultado
 
-    return contrato
+
+
+def generar_contrato_docx(contrato: ContratoTrabajador):
+    """Wrapper compatible con el generador histórico."""
+    return generar_contrato_docx_legacy(contrato)

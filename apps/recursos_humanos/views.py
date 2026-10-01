@@ -33,7 +33,7 @@ from .forms import (
     ConstanciaLaboralFirmadaForm,
     ConstanciaLaboralForm,
     ContratoFirmadoForm,
-    ContratoTrabajadorForm,
+    ContratoBorradorForm,
     DetalleHorarioLaboralForm,
     DetalleResguardoFormSet,
     DiaNoLaborableForm,
@@ -41,6 +41,7 @@ from .forms import (
     HorarioLaboralForm,
     ImportacionAsistenciaForm,
     IncapacidadTrabajadorForm,
+    PlantillaContratoNuevaForm,
     PlantillaDocumentoForm,
     ResguardoFirmadoForm,
     ResguardoTrabajadorForm,
@@ -128,7 +129,6 @@ from .services.resguardos_colectivos_documento_service import (
 )
 from .services.plantillas_service import obtener_plantilla_para_empresa
 from .services.constancias_service import generar_constancia_docx
-from .services.contratos_service import generar_contrato_docx
 from .services.resguardos_service import generar_resguardo_docx
 from .services.asistencia_automaticos_service import (
     aplicar_estados_automaticos_a_importacion,
@@ -171,7 +171,6 @@ from .constants import obtener_documentos_expediente
 from .services.vacaciones_service import calcular_resumen_vacaciones
 from django.db.models import Case, When, Value, IntegerField
 
-from .services.contratos_flujo_service import preparar_contrato_flujo
 from .services.actas_service import generar_acta_administrativa_docx
 from .services.memorandums_service import generar_memorandum_docx
 from .services.cartas_recomendacion_service import generar_carta_recomendacion_docx
@@ -723,7 +722,7 @@ def trabajador_create(request):
             try:
                 with transaction.atomic():
                     trabajador = form.save(commit=False)
-                    trabajador.estado_laboral = Trabajador.EstadoLaboral.REGISTRADO
+                    trabajador.estado_laboral = Trabajador.EstadoLaboral.ACTIVO
                     trabajador.activo = True
                     trabajador.fecha_baja = None
                     trabajador.usuario = None
@@ -1370,7 +1369,7 @@ def _archivos_expediente_laboral(trabajador):
             "archivo",
         )
     for contrato in trabajador.contratos.all().order_by("id"):
-        etiqueta = f"contrato_{contrato.pk}_{contrato.get_tipo_contrato_display()}"
+        etiqueta = f"contrato_{contrato.pk}_{contrato.tipo_contrato_flujo_display}"
         agregar("02_contratos", f"{etiqueta}_generado", contrato, "archivo_generado")
         agregar("02_contratos", f"{etiqueta}_firmado", contrato, "archivo_firmado")
     for renuncia in trabajador.renuncias_voluntarias.all().order_by("id"):
@@ -1545,6 +1544,30 @@ def plantilla_create(request):
 
 
 @login_required
+@permiso_modulo_required("RRHH", "crear")
+def plantilla_contrato_create(request):
+    if request.method == "POST":
+        form = PlantillaContratoNuevaForm(request.POST, request.FILES)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Plantilla contractual guardada correctamente.")
+            return redirect("/recursos-humanos/plantillas/?embed=1")
+    else:
+        form = PlantillaContratoNuevaForm()
+
+    return render(
+        request,
+        "recursos_humanos/plantillas/form.html",
+        {
+            "form": form,
+            "titulo": "Nueva plantilla contractual",
+            "modo": "crear",
+            "es_plantilla_contractual": True,
+        },
+    )
+
+
+@login_required
 @permiso_modulo_required("RRHH", "editar")
 def plantilla_update(request, pk):
     plantilla = get_object_or_404(PlantillaDocumento, pk=pk)
@@ -1601,60 +1624,101 @@ def contratos_index(request):
     )
 
 
+def _trabajadores_info_contrato(form):
+    return {
+        str(trabajador.pk): {
+            "empresa": trabajador.empresa.nombre_comercial if trabajador.empresa else "Sin empresa",
+            "empresa_id": trabajador.empresa_id,
+            "puesto": trabajador.puesto.nombre if trabajador.puesto else "Sin puesto",
+            "area": trabajador.area.nombre if trabajador.area else "Sin área",
+        }
+        for trabajador in form.fields["trabajador"].queryset
+    }
+
+
+def _plantillas_info_contrato():
+    tipos = {
+        PlantillaDocumento.TipoDocumento.TIEMPO_INDETERMINADO,
+        PlantillaDocumento.TipoDocumento.TIEMPO_DETERMINADO,
+        PlantillaDocumento.TipoDocumento.OBRA_DETERMINADA,
+        PlantillaDocumento.TipoDocumento.TEMPORADA,
+    }
+    return [
+        {
+            "id": plantilla.pk,
+            "nombre": plantilla.nombre,
+            "empresa_id": plantilla.empresa_id,
+            "tipo_documento": plantilla.tipo_documento,
+            "predeterminada": plantilla.es_predeterminada,
+        }
+        for plantilla in PlantillaDocumento.objects.filter(
+            activa=True,
+            tipo_documento__in=tipos,
+        ).order_by("nombre", "id")
+    ]
+
+
+@login_required
+@permiso_modulo_required("RRHH", "crear")
+def contrato_borrador_create(request):
+    form = ContratoBorradorForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        contrato = form.save(commit=False)
+        contrato.estado = ContratoTrabajador.EstadoContrato.BORRADOR
+        contrato.tipo_contrato = None
+        contrato.numero_prueba = None
+        contrato.creado_por = request.user
+        contrato.actualizado_por = request.user
+        contrato.save()
+        messages.success(request, "Borrador contractual guardado correctamente.")
+        return redirect("/recursos-humanos/contratos/?embed=1")
+
+    return render(request, "recursos_humanos/contratos/borrador_form.html", {
+        "form": form,
+        "titulo": "Nuevo borrador contractual",
+        "trabajadores_info": _trabajadores_info_contrato(form),
+        "plantillas_info": _plantillas_info_contrato(),
+        "es_edicion": False,
+    })
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+def contrato_borrador_update(request, pk):
+    contrato = get_object_or_404(
+        ContratoTrabajador.objects.select_related("trabajador"),
+        pk=pk,
+        estado=ContratoTrabajador.EstadoContrato.BORRADOR,
+    )
+    form = ContratoBorradorForm(request.POST or None, instance=contrato)
+    if request.method == "POST" and form.is_valid():
+        contrato = form.save(commit=False)
+        contrato.estado = ContratoTrabajador.EstadoContrato.BORRADOR
+        contrato.tipo_contrato = None
+        contrato.numero_prueba = None
+        contrato.actualizado_por = request.user
+        contrato.save()
+        messages.success(request, "Borrador contractual actualizado correctamente.")
+        return redirect("/recursos-humanos/contratos/?embed=1")
+
+    return render(request, "recursos_humanos/contratos/borrador_form.html", {
+        "form": form,
+        "contrato": contrato,
+        "titulo": "Editar borrador contractual",
+        "trabajadores_info": _trabajadores_info_contrato(form),
+        "plantillas_info": _plantillas_info_contrato(),
+        "es_edicion": True,
+    })
+
+
 @login_required
 @permiso_modulo_required("RRHH", "crear")
 def contrato_create(request):
-    if request.method == "POST":
-        form = ContratoTrabajadorForm(request.POST)
-
-        if form.is_valid():
-            try:
-                contrato = form.save(commit=False)
-                contrato.estado = ContratoTrabajador.EstadoContrato.GENERADO
-
-                preparar_contrato_flujo(contrato)
-
-                contrato.save()
-
-                trabajador = contrato.trabajador
-
-                if (
-                    contrato.tipo_contrato
-                    == ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS
-                ):
-                    trabajador.estado_laboral = Trabajador.EstadoLaboral.EN_PRUEBA
-
-                elif (
-                    contrato.tipo_contrato
-                    == ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO
-                ):
-                    trabajador.estado_laboral = Trabajador.EstadoLaboral.ACTIVO
-
-                trabajador.save(update_fields=["estado_laboral"])
-
-                generar_contrato_docx(contrato)
-
-                messages.success(
-                    request,
-                    f"{contrato.tipo_contrato_flujo_display} generado correctamente.",
-                )
-
-                return redirect("/recursos-humanos/contratos/?embed=1")
-
-            except ValidationError as error:
-                form.add_error(None, error)
-
-    else:
-        form = ContratoTrabajadorForm()
-
-    return render(
+    messages.info(
         request,
-        "recursos_humanos/contratos/form.html",
-        {
-            "form": form,
-            "titulo": "Generar contrato",
-        },
+        "La creación contractual ahora se realiza mediante el nuevo flujo de borrador.",
     )
+    return redirect("/recursos-humanos/contratos/borradores/nuevo/?embed=1")
 
 
 @login_required
@@ -4656,6 +4720,8 @@ def contrato_subir_firmado(request, pk):
     contrato = get_object_or_404(
         ContratoTrabajador.objects.select_related("trabajador", "plantilla"), pk=pk
     )
+    if contrato.estado == ContratoTrabajador.EstadoContrato.BORRADOR:
+        raise Http404("Un borrador todavía no tiene documento firmado.")
 
     if request.method == "POST":
         form = ContratoFirmadoForm(request.POST, request.FILES, instance=contrato)

@@ -1,5 +1,5 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}Plantillas | Recursos Humanos{% endblock %}
 
@@ -9,6 +9,9 @@
 {% endblock %}
 
 {% block content %}
+
+{% tiene_permiso user "RRHH" "crear" as puede_crear_plantilla %}
+{% tiene_permiso user "RRHH" "editar" as puede_editar_plantilla %}
 
 <section class="ui-page">
 
@@ -21,10 +24,18 @@
             <p>Administración de plantillas .docx para contratos, resguardos y documentos laborales.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:plantilla_create' %}?embed=1" class="ui-btn-primary">
-            <i class="bi bi-plus-circle"></i>
-            Nueva plantilla
-        </a>
+        {% if puede_crear_plantilla %}
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'recursos_humanos:plantilla_contrato_create' %}?embed=1" class="ui-btn-primary">
+                <i class="bi bi-file-earmark-word"></i>
+                Nueva plantilla contractual
+            </a>
+            <a href="{% url 'recursos_humanos:plantilla_create' %}?embed=1" class="ui-btn-light">
+                <i class="bi bi-plus-circle"></i>
+                Otra plantilla
+            </a>
+        </div>
+        {% endif %}
     </div>
 
     <div class="ui-card">
@@ -92,9 +103,9 @@
                                     <i class="bi bi-download"></i>
                                 </a>
 
-                                <a href="{% url 'recursos_humanos:plantilla_update' plantilla.id %}?embed=1" title="Editar">
+                                {% if puede_editar_plantilla %}<a href="{% url 'recursos_humanos:plantilla_update' plantilla.id %}?embed=1" title="Editar">
                                     <i class="bi bi-pencil-square"></i>
-                                </a>
+                                </a>{% endif %}
                             </div>
                         </td>
                     </tr>

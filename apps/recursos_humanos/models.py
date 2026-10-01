@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 from django.db import models, transaction
 from django.db.models.functions import Upper, Trim
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.utils import timezone
 from django.conf import settings
 from apps.direccion.models import Empresa
@@ -223,7 +224,7 @@ class Trabajador(models.Model):
     estado_laboral = models.CharField(
         max_length=30,
         choices=EstadoLaboral.choices,
-        default=EstadoLaboral.REGISTRADO
+        default=EstadoLaboral.ACTIVO
     )
     usuario = models.OneToOneField(
     settings.AUTH_USER_MODEL,
@@ -386,6 +387,10 @@ class PlantillaDocumento(models.Model):
     class TipoDocumento(models.TextChoices):
         CONTRATO_PRUEBA_30_DIAS = 'CONTRATO_PRUEBA_30_DIAS', 'Contrato prueba 30 días'
         CONTRATO_1_ANIO = 'CONTRATO_1_ANIO', 'Contrato 1 año'
+        TIEMPO_INDETERMINADO = 'TIEMPO_INDETERMINADO', 'Contrato por tiempo indeterminado'
+        TIEMPO_DETERMINADO = 'TIEMPO_DETERMINADO', 'Contrato por tiempo determinado'
+        OBRA_DETERMINADA = 'OBRA_DETERMINADA', 'Contrato por obra determinada'
+        TEMPORADA = 'TEMPORADA', 'Contrato por temporada'
         RESGUARDO = 'RESGUARDO', 'Resguardo'
         RESGUARDO_COLECTIVO = 'RESGUARDO_COLECTIVO', 'Resguardo colectivo'
         RESGUARDO_COLECTIVO_COMPARTIDO = ('RESGUARDO_COLECTIVO_COMPARTIDO', 'Resguardo colectivo de uso compartido')
@@ -442,6 +447,10 @@ class PlantillaDocumento(models.Model):
                 errores['archivo'] = 'Solo se permiten plantillas en formato .docx.'
 
         if self.es_predeterminada and self.empresa_id and self.tipo_documento:
+            if not self.activa:
+                errores['es_predeterminada'] = (
+                    'Una plantilla predeterminada debe estar activa.'
+                )
             duplicada = PlantillaDocumento.objects.filter(
                 empresa_id=self.empresa_id,
                 tipo_documento=self.tipo_documento,
@@ -465,7 +474,19 @@ class ContratoTrabajador(models.Model):
         PRUEBA_30_DIAS = 'PRUEBA_30_DIAS', 'Prueba 30 días'
         CONTRATO_1_ANIO = 'CONTRATO_1_ANIO', 'Contrato 1 año'
 
+    class TipoRelacion(models.TextChoices):
+        TIEMPO_INDETERMINADO = 'TIEMPO_INDETERMINADO', 'Tiempo indeterminado'
+        TIEMPO_DETERMINADO = 'TIEMPO_DETERMINADO', 'Tiempo determinado'
+        OBRA_DETERMINADA = 'OBRA_DETERMINADA', 'Obra determinada'
+        TEMPORADA = 'TEMPORADA', 'Temporada'
+
+    class TipoRegimenInicial(models.TextChoices):
+        NINGUNO = 'NINGUNO', 'Ninguno'
+        PRUEBA = 'PRUEBA', 'Periodo de prueba'
+        CAPACITACION_INICIAL = 'CAPACITACION_INICIAL', 'Capacitación inicial'
+
     class EstadoContrato(models.TextChoices):
+        BORRADOR = 'BORRADOR', 'Borrador'
         GENERADO = 'GENERADO', 'Generado'
         DESCARGADO = 'DESCARGADO', 'Descargado'
         FIRMADO = 'FIRMADO', 'Firmado'
@@ -485,12 +506,16 @@ class ContratoTrabajador(models.Model):
     plantilla = models.ForeignKey(
         PlantillaDocumento,
         on_delete=models.PROTECT,
-        related_name='contratos_generados'
+        related_name='contratos_generados',
+        blank=True,
+        null=True,
     )
 
     tipo_contrato = models.CharField(
         max_length=30,
-        choices=TipoContrato.choices
+        choices=TipoContrato.choices,
+        blank=True,
+        null=True,
     )
     numero_prueba = models.PositiveSmallIntegerField(
         blank=True,
@@ -498,6 +523,28 @@ class ContratoTrabajador(models.Model):
         verbose_name='Número de contrato de prueba',
         help_text='Aplica solo para contratos de prueba: 1, 2 o 3.'
     )
+    tipo_relacion = models.CharField(
+        max_length=30,
+        choices=TipoRelacion.choices,
+        blank=True,
+        null=True,
+        verbose_name='Tipo de relación laboral',
+    )
+    tipo_regimen_inicial = models.CharField(
+        max_length=30,
+        choices=TipoRegimenInicial.choices,
+        blank=True,
+        null=True,
+        verbose_name='Régimen inicial',
+    )
+    dias_regimen_inicial = models.PositiveSmallIntegerField(
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(1)],
+        verbose_name='Duración del régimen inicial (días)',
+    )
+    motivo_temporalidad = models.TextField(blank=True, null=True)
+    supuesto_temporalidad = models.TextField(blank=True, null=True)
 
     fecha_inicio = models.DateField(
         blank=True,
@@ -568,10 +615,41 @@ class ContratoTrabajador(models.Model):
 
     observaciones = models.TextField(blank=True, null=True)
 
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='contratos_trabajador_creados',
+        verbose_name='Creado por',
+    )
+    actualizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='contratos_trabajador_actualizados',
+        verbose_name='Actualizado por',
+    )
+
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
     @property
     def tipo_contrato_flujo_display(self):
+        if self.tipo_relacion:
+            etiqueta = self.get_tipo_relacion_display()
+            if self.tipo_regimen_inicial == self.TipoRegimenInicial.PRUEBA:
+                regimen = 'Periodo de prueba'
+                if self.dias_regimen_inicial:
+                    regimen = f'{regimen}: {self.dias_regimen_inicial} días'
+                return f'{etiqueta} · {regimen}'
+            if self.tipo_regimen_inicial == self.TipoRegimenInicial.CAPACITACION_INICIAL:
+                regimen = 'Capacitación inicial'
+                if self.dias_regimen_inicial:
+                    regimen = f'{regimen}: {self.dias_regimen_inicial} días'
+                return f'{etiqueta} · {regimen}'
+            return etiqueta
+
         if self.tipo_contrato == self.TipoContrato.PRUEBA_30_DIAS:
             if self.numero_prueba:
                 return f'Prueba 30 días {self.numero_prueba}/3'
@@ -580,13 +658,16 @@ class ContratoTrabajador(models.Model):
         if self.tipo_contrato == self.TipoContrato.CONTRATO_1_ANIO:
             return 'Contrato anual'
 
-        return self.get_tipo_contrato_display()
+        return 'Sin clasificación contractual'
 
 
     @property
     def vigencia_texto(self):
         if self.fecha_inicio and self.fecha_fin:
             return f'{self.fecha_inicio.strftime("%d/%m/%Y")} al {self.fecha_fin.strftime("%d/%m/%Y")}'
+
+        if self.fecha_inicio:
+            return f'Desde {self.fecha_inicio.strftime("%d/%m/%Y")}'
 
         return 'Sin vigencia'
 
@@ -596,7 +677,7 @@ class ContratoTrabajador(models.Model):
         ordering = ['-fecha_generacion']
 
     def __str__(self):
-        return f'{self.get_tipo_contrato_display()} - {self.trabajador.nombre_completo}'
+        return f'{self.tipo_contrato_flujo_display} - {self.trabajador.nombre_completo}'
 
 class ActaAdministrativa(models.Model):
 

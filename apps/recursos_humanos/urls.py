@@ -81,6 +81,11 @@ urlpatterns = [
     path("plantillas/", views.plantillas_index, name="plantillas"),
     path("plantillas/nueva/", views.plantilla_create, name="plantilla_create"),
     path(
+        "plantillas/contratos/nueva/",
+        views.plantilla_contrato_create,
+        name="plantilla_contrato_create",
+    ),
+    path(
         "plantillas/<int:pk>/editar/", views.plantilla_update, name="plantilla_update"
     ),
     path(
@@ -92,6 +97,16 @@ urlpatterns = [
     # CONTRATOS
     # =========================
     path("contratos/", views.contratos_index, name="contratos"),
+    path(
+        "contratos/borradores/nuevo/",
+        views.contrato_borrador_create,
+        name="contrato_borrador_create",
+    ),
+    path(
+        "contratos/borradores/<int:pk>/editar/",
+        views.contrato_borrador_update,
+        name="contrato_borrador_update",
+    ),
     path("contratos/generar/", views.contrato_create, name="contrato_create"),
     path(
         "contratos/<int:pk>/descargar/",
