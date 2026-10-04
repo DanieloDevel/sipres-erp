@@ -1,0 +1,567 @@
+{% with detalle=validacion.detalle_requisicion %}
+
+<article class="ventas-material-card
+    {% if validacion.esta_pendiente_proyectos %}
+        ventas-material-pendiente
+    {% elif validacion.es_disponible_automatico %}
+        ventas-material-disponible
+    {% else %}
+        ventas-material-resuelto
+    {% endif %}
+">
+
+    <!-- ======================================================
+         IMAGEN
+    ======================================================= -->
+
+    <div class="ventas-material-imagen">
+
+        {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
+            <img src="{{ detalle.producto_cotizable.imagen.url }}"
+                 alt="{{ detalle.descripcion }}">
+        {% else %}
+            <div class="ventas-material-placeholder">
+                <i class="bi bi-box-seam"></i>
+            </div>
+        {% endif %}
+
+    </div>
+
+
+    <!-- ======================================================
+         CONTENIDO
+    ======================================================= -->
+
+    <div class="ventas-material-contenido">
+
+        <div class="ventas-material-encabezado">
+
+            <div>
+                <span class="ventas-material-partida">
+                    Material {{ detalle.partida }}
+                </span>
+
+                <h3>{{ detalle.descripcion }}</h3>
+            </div>
+
+
+            <div>
+
+                {% if validacion.estado == "DISPONIBLE_EXACTO" %}
+
+                    <span class="ventas-material-estado estado-disponible">
+                        <i class="bi bi-check-circle-fill"></i>
+                        Disponible
+                    </span>
+
+                {% elif validacion.estado == "DISPONIBLE_PARCIAL" %}
+
+                    <span class="ventas-material-estado estado-parcial">
+                        <i class="bi bi-exclamation-circle-fill"></i>
+                        Disponible parcialmente
+                    </span>
+
+                {% elif validacion.estado == "ALTERNATIVA_PROPUESTA" %}
+
+                    <span class="ventas-material-estado estado-alternativa">
+                        <i class="bi bi-arrow-left-right"></i>
+                        Alternativa propuesta
+                    </span>
+
+                {% elif validacion.estado == "NO_REGISTRADO" %}
+
+                    <span class="ventas-material-estado estado-sin-stock">
+                        <i class="bi bi-question-circle-fill"></i>
+                        No registrado
+                    </span>
+
+                {% elif validacion.estado == "NO_DISPONIBLE" %}
+
+                    <span class="ventas-material-estado estado-sin-stock">
+                        <i class="bi bi-x-circle-fill"></i>
+                        Sin existencia
+                    </span>
+
+                {% elif validacion.estado == "ENVIAR_A_COMPRAS" %}
+
+                    <span class="ventas-material-estado estado-sin-stock">
+                        <i class="bi bi-cart-fill"></i>
+                        Requiere compra
+                    </span>
+
+                {% else %}
+
+                    <span class="ventas-material-estado">
+                        {{ validacion.get_estado_display }}
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+
+        <!-- ==================================================
+             RESULTADO DE ALMACÉN
+        =================================================== -->
+
+        <div class="ventas-material-resultado">
+
+            <div class="ventas-resultado-titulo">
+                <i class="bi bi-box-seam"></i>
+
+                <span>
+                    Almacén reportó
+                </span>
+            </div>
+
+
+            <div class="ventas-material-cantidades">
+
+                <div>
+                    <span>Solicitado</span>
+
+                    <strong>
+                        {{ validacion.cantidad_requerida|floatformat:2 }}
+                    </strong>
+
+                    <small>
+                        {{ detalle.unidad|default:"" }}
+                    </small>
+                </div>
+
+
+                <div>
+                    <span>Disponible</span>
+
+                    <strong>
+                        {{ validacion.disponible_visual|floatformat:2 }}
+                    </strong>
+
+                    <small>
+                        {{ detalle.unidad|default:"" }}
+                    </small>
+                </div>
+
+                <div>
+                    <span>Cubierto</span>
+
+                    <strong>
+                        {{ validacion.cantidad_cubierta|floatformat:2 }}
+                    </strong>
+
+                    <small>{{ detalle.unidad|default:"" }}</small>
+                </div>
+
+
+                <div>
+                    <span>Faltante</span>
+
+                    <strong class="{% if validacion.cantidad_a_comprar > 0 %}cantidad-alerta{% endif %}">
+                        {{ validacion.cantidad_a_comprar|floatformat:2 }}
+                    </strong>
+
+                    <small>
+                        {{ detalle.unidad|default:"" }}
+                    </small>
+                </div>
+
+            </div>
+
+
+            {% if validacion.producto_resultado %}
+
+                <div class="ventas-producto-encontrado">
+
+                    <i class="bi bi-box2"></i>
+
+                    <div>
+
+                        {% if validacion.producto_alternativo %}
+                            <span>Alternativa encontrada</span>
+                        {% else %}
+                            <span>Producto encontrado</span>
+                        {% endif %}
+
+                        <strong>
+                            {{ validacion.producto_resultado.nombre }}
+                        </strong>
+
+                        {% if validacion.producto_resultado.codigo %}
+                            <small>
+                                {{ validacion.producto_resultado.codigo }}
+                            </small>
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+
+            {% if validacion.sugerencias_toma.all %}
+
+                {% for sugerencia in validacion.sugerencias_toma.all %}
+
+                    <div class="ventas-ubicacion-material">
+
+                        <i class="bi bi-geo-alt-fill"></i>
+
+                        <div>
+
+                            <span>
+                                Tomar {{ sugerencia.cantidad_sugerida_tomar|floatformat:2 }} de
+                            </span>
+
+                            <strong>
+                                {% if sugerencia.existencia.ubicacion.almacen %}
+                                    {{ sugerencia.existencia.ubicacion.almacen.nombre }}
+                                    ·
+                                {% endif %}
+
+                                {{ sugerencia.existencia.ubicacion.nombre }}
+                            </strong>
+
+                        </div>
+
+                    </div>
+
+                {% endfor %}
+
+            {% endif %}
+
+            {% if validacion.observaciones_almacen %}
+                <div class="ventas-material-explicacion">
+                    <i class="bi bi-chat-left-text"></i>
+                    <span><strong>Observación de Almacén:</strong> {{ validacion.observaciones_almacen }}</span>
+                </div>
+            {% endif %}
+
+
+            {% if validacion.mensaje_autovalidacion %}
+
+                <div class="ventas-material-explicacion">
+
+                    <i class="bi bi-info-circle"></i>
+
+                    <span>
+                        {{ validacion.mensaje_autovalidacion }}
+                    </span>
+
+                </div>
+
+            {% endif %}
+
+        </div>
+
+
+        <!-- ==================================================
+             DECISIÓN AUTOMÁTICA DISPONIBLE
+        =================================================== -->
+
+        {% if validacion.es_disponible_automatico %}
+
+            <div class="ventas-decision-automatica">
+
+                <div class="ventas-decision-automatica-icono">
+                    <i class="bi bi-check-lg"></i>
+                </div>
+
+                <div>
+                    <strong>
+                        Se puede usar material de Almacén
+                    </strong>
+
+                    <p>
+                        Hay suficiente existencia para cubrir
+                        la cantidad solicitada.
+                    </p>
+                </div>
+
+            </div>
+
+            <div class="ventas-decision-guardada">
+                <i class="bi bi-info-circle-fill"></i>
+                <div>
+                    <span>Decisión técnica</span>
+                    <strong>Ninguna decisión necesaria</strong>
+                </div>
+            </div>
+
+        {% endif %}
+
+
+        <!-- ==================================================
+             DECISIÓN YA GUARDADA
+        =================================================== -->
+
+        {% if not validacion.esta_pendiente_proyectos and not validacion.es_disponible_automatico %}
+
+            <div class="ventas-decision-guardada">
+
+                <i class="bi bi-check-circle-fill"></i>
+
+                <div>
+                    <span>Decisión guardada</span>
+
+                    <strong>
+                        {{ validacion.decision_actual_label }}
+                    </strong>
+
+                    {% if validacion.observaciones_proyectos %}
+                        <p>
+                            {{ validacion.observaciones_proyectos }}
+                        </p>
+                    {% endif %}
+                </div>
+
+            </div>
+
+        {% endif %}
+
+
+        <!-- ==================================================
+             FORMULARIO DE DECISIÓN
+        =================================================== -->
+
+        {% if not validacion.es_disponible_automatico %}
+        <form method="post"
+              action="{% url 'proyectos:decidir_validacion' requisicion.pk validacion.pk %}?embed=1"
+              class="ventas-decision-form">
+
+            {% csrf_token %}
+
+
+            {% if validacion.esta_pendiente_proyectos %}
+
+                <div class="ventas-decision-pregunta">
+
+                    <span class="ventas-decision-pregunta-icono">
+                        <i class="bi bi-lightbulb-fill"></i>
+                    </span>
+
+                    <div>
+                        <strong>
+                            ¿Qué quieres hacer con este material?
+                        </strong>
+
+                        <p>
+                            Selecciona la opción que deberá seguir SiPREs.
+                        </p>
+                    </div>
+
+                </div>
+
+
+            {% elif validacion.es_disponible_automatico %}
+
+                <div class="ventas-decision-pregunta decision-secundaria">
+
+                    <div>
+                        <strong>
+                            ¿Quieres cambiar la acción?
+                        </strong>
+
+                        <p>
+                            Si no haces nada, se utilizará la existencia
+                            disponible en Almacén.
+                        </p>
+                    </div>
+
+                </div>
+
+
+            {% else %}
+
+                <details class="ventas-cambiar-decision">
+
+                    <summary>
+                        <i class="bi bi-pencil"></i>
+                        Cambiar decisión
+                    </summary>
+
+                    <div class="ventas-cambiar-decision-contenido">
+
+            {% endif %}
+
+
+            <div class="ventas-opciones-decision">
+
+                {% for opcion in validacion.decisiones_permitidas_ui %}
+
+                    <button type="submit"
+                            name="decision_proyectos"
+                            value="{{ opcion.value }}"
+                            class="ventas-opcion-decision
+                                   {% if validacion.decision_proyectos == opcion.value %}opcion-seleccionada{% endif %}
+                                   {% if opcion.value == 'USAR_PARCIAL_Y_COMPRAR' %}opcion-recomendada{% endif %}">
+
+
+                        <span class="ventas-opcion-icono">
+
+                            {% if opcion.value == "USAR_EXISTENCIA" %}
+                                <i class="bi bi-box-seam"></i>
+
+                            {% elif opcion.value == "USAR_PARCIAL_Y_COMPRAR" %}
+                                <i class="bi bi-box-arrow-right"></i>
+
+                            {% elif opcion.value == "COMPRAR_TODO" %}
+                                <i class="bi bi-cart-plus"></i>
+
+                            {% elif opcion.value == "ACEPTAR_ALTERNATIVA" %}
+                                <i class="bi bi-arrow-left-right"></i>
+
+                            {% elif opcion.value == "COMPRAR_SOLICITADO" %}
+                                <i class="bi bi-cart-plus"></i>
+
+                            {% elif opcion.value == "CONTINUAR_CON_DISPONIBLE" %}
+                                <i class="bi bi-play-circle"></i>
+
+                            {% elif opcion.value == "CONTINUAR_SIN_MATERIAL" %}
+                                <i class="bi bi-skip-forward-circle"></i>
+
+                            {% else %}
+                                <i class="bi bi-check-circle"></i>
+                            {% endif %}
+
+                        </span>
+
+
+                        <span class="ventas-opcion-texto">
+
+                            <strong>
+                                {{ opcion.label }}
+                            </strong>
+
+
+                            {% if opcion.value == "USAR_EXISTENCIA" %}
+
+                                <small>
+                                    Apartar la cantidad solicitada
+                                    del inventario actual.
+                                </small>
+
+
+                            {% elif opcion.value == "USAR_PARCIAL_Y_COMPRAR" %}
+
+                                <small>
+                                    Usar lo disponible y solicitar
+                                    únicamente la cantidad faltante.
+                                </small>
+
+                                <em>
+                                    Recomendado
+                                </em>
+
+
+                            {% elif opcion.value == "COMPRAR_TODO" %}
+
+                                <small>
+                                    No utilizar la existencia actual
+                                    y solicitar toda la cantidad.
+                                </small>
+
+
+                            {% elif opcion.value == "ACEPTAR_ALTERNATIVA" %}
+
+                                <small>
+                                    Utilizar el producto alternativo
+                                    propuesto por Almacén.
+                                </small>
+
+
+                            {% elif opcion.value == "COMPRAR_SOLICITADO" %}
+
+                                <small>
+                                    No utilizar la alternativa y solicitar
+                                    el material originalmente cotizado.
+                                </small>
+
+
+                            {% elif opcion.value == "CONTINUAR_CON_DISPONIBLE" %}
+
+                                <small>
+                                    Utilizar únicamente la cantidad
+                                    disponible actualmente.
+                                </small>
+
+
+                            {% elif opcion.value == "CONTINUAR_SIN_MATERIAL" %}
+
+                                <small>
+                                    El servicio continuará sin esta partida
+                                    y no se generará compra.
+                                </small>
+
+                            {% endif %}
+
+                        </span>
+
+
+                        {% if validacion.decision_proyectos == opcion.value %}
+                            <i class="bi bi-check-circle-fill ventas-opcion-check"></i>
+                        {% endif %}
+
+                    </button>
+
+                {% endfor %}
+
+            </div>
+
+
+            <div class="ventas-observacion-decision">
+
+                <label>
+                    Observaciones
+                    <span>Opcional</span>
+                </label>
+
+                <textarea name="observaciones_proyectos"
+                          class="form-control"
+                          rows="2"
+                          placeholder="Agrega una indicación para Almacén, Proyectos o Compras si es necesario.">{{ validacion.observaciones_proyectos|default:"" }}</textarea>
+
+            </div>
+
+
+            {% if not validacion.esta_pendiente_proyectos and not validacion.es_disponible_automatico %}
+
+                    </div>
+
+                </details>
+
+            {% endif %}
+
+        </form>
+        {% endif %}
+
+        {% if not validacion.esta_pendiente_proyectos %}
+            <div class="ventas-producto-encontrado">
+                <i class="bi bi-box-arrow-right"></i>
+                <div>
+                    <span>Resultado para preparación</span>
+                    {% if validacion.cantidad_preparar_ui > 0 and validacion.producto_preparar_ui %}
+                        <strong>
+                            {{ validacion.cantidad_preparar_ui|floatformat:2 }}
+                            {{ detalle.unidad|default:"" }} ·
+                            {{ validacion.producto_preparar_ui.nombre }}
+                        </strong>
+                        {% if validacion.cantidad_compra_ui > 0 %}
+                            <small>
+                                {{ validacion.cantidad_compra_ui|floatformat:2 }} pendiente(s) de compra.
+                            </small>
+                        {% endif %}
+                    {% else %}
+                        <strong>Esta partida no se preparará.</strong>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+
+    </div>
+
+</article>
+
+{% endwith %}

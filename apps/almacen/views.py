@@ -4054,7 +4054,7 @@ def finalizar_validacion_requisicion(request, pk):
         modulo_destino=NotificacionSistema.ModuloDestino.PROYECTOS,
         tipo=NotificacionSistema.TipoNotificacion.ALERTA,
         url_destino=(
-            f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}"
+            f"{reverse('proyectos:resultado_almacen', args=[requisicion.pk])}"
             "?embed=1"
         ),
         tab_id=f"proyectos-resultado-almacen-{requisicion.pk}",
@@ -4493,120 +4493,10 @@ def baja_imprimir(request, pk):
 
 
 
-@login_required
-@permiso_modulo_required("PROYECTOS", "editar")
-def conclusion_visita(request, vale_id):
-    vale = get_object_or_404(
-        ValeSalidaAlmacen.objects.select_related(
-            "preparacion__requisicion__expediente",
-            "preparacion__requisicion__cliente",
-            "conclusion_visita__registrada_por",
-        ),
-        pk=vale_id,
-    )
-    if request.method == "POST":
-        try:
-            with transaction.atomic():
-                conclusion = registrar_conclusion_visita(
-                    vale.pk,
-                    request.user,
-                    request.POST.get("resultado"),
-                    request.POST.get("observaciones"),
-                    request.POST.get("pendientes"),
-                    None,
-                )
-                if conclusion.resultado == ConclusionVisitaAlmacen.Resultado.TRABAJO_CONCLUIDO:
-                    expediente = cerrar_servicio_desde_visita(vale.pk, request.user)
-                    messages.success(
-                        request,
-                        f"La visita terminó y el servicio {expediente.folio} quedó cerrado.",
-                    )
-                else:
-                    messages.success(
-                        request,
-                        "La visita terminó y ya puedes preparar la siguiente visita.",
-                    )
-            return redirect(f"{reverse('ventas:proyectos_resultados_almacen')}?embed=1")
-        except ErrorConclusionVisita as error:
-            messages.error(request, str(error))
-    return render(
-        request,
-        "almacen/visitas/conclusion.html",
-        {"vale": vale, "resultados": ConclusionVisitaAlmacen.Resultado.choices},
-    )
 
 
-@login_required
-@permiso_modulo_required("PROYECTOS", "crear")
-def preparar_siguiente_visita(request, pk):
-    requisicion = get_object_or_404(
-        RequisicionMaterialVenta.objects.select_related(
-            "expediente", "cliente", "cotizacion"
-        ),
-        pk=pk,
-        activo=True,
-    )
-    if request.method == "POST":
-        productos_ids = request.POST.getlist("producto_id")
-        cantidades = request.POST.getlist("cantidad")
-        notas = request.POST.getlist("observaciones_partida")
-        partidas = [
-            {
-                "producto_id": producto_id,
-                "cantidad": cantidades[indice] if indice < len(cantidades) else "",
-                "observaciones": notas[indice] if indice < len(notas) else "",
-            }
-            for indice, producto_id in enumerate(productos_ids)
-            if producto_id
-        ]
-        try:
-            preparacion = crear_preparacion_siguiente_visita(
-                requisicion.pk,
-                request.user,
-                partidas,
-                request.POST.get("observaciones"),
-            )
-            messages.success(
-                request,
-                f"La visita {preparacion.numero_visita} fue enviada a Almacén.",
-            )
-            return redirect(
-                f"{reverse('ventas:proyectos_resultados_almacen')}?embed=1"
-            )
-        except ErrorConclusionVisita as error:
-            messages.error(request, str(error))
-
-    productos = ProductoAlmacen.objects.select_related("unidad", "categoria").filter(
-        activo=True
-    ).exclude(tipo_control=ProductoAlmacen.TipoControl.SIN_CLASIFICAR).order_by(
-        "tipo_control", "nombre"
-    )
-    ultima_preparacion = requisicion.preparaciones_almacen.order_by(
-        "-numero_visita", "-pk"
-    ).first()
-    return render(
-        request,
-        "almacen/visitas/preparar_siguiente.html",
-        {
-            "requisicion": requisicion,
-            "productos": productos,
-            "siguiente_numero": (ultima_preparacion.numero_visita + 1)
-            if ultima_preparacion
-            else 1,
-        },
-    )
 
 
-@login_required
-@permiso_modulo_required("PROYECTOS", "editar")
-@require_POST
-def cerrar_servicio(request, vale_id):
-    try:
-        expediente = cerrar_servicio_desde_visita(vale_id, request.user)
-        messages.success(request, f"El servicio {expediente.folio} fue cerrado correctamente.")
-    except ErrorConclusionVisita as error:
-        messages.error(request, str(error))
-    return redirect(f"{reverse('almacen:conclusion_visita', args=[vale_id])}?embed=1")
 
 
 @login_required

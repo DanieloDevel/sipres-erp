@@ -1,0 +1,457 @@
+{% extends 'base/base_embed.html' %}
+{% load static humanize %}
+
+{% block extra_css %}
+<link rel="stylesheet"
+      href="{% static 'css/modules/proyectos/requisiciones_resultado_almacen.css' %}?v=2">
+{% endblock %}
+
+{% block content %}
+
+<div class="ui-page ventas-resultado-almacen-page">
+
+
+    <!-- =========================================================
+         ENCABEZADO
+    ========================================================== -->
+
+    <div class="ui-header ventas-resultado-header">
+
+        <div>
+
+            <span class="ui-section-label">
+                Proyectos
+            </span>
+
+            <h1>
+                Resultado de Almacén
+            </h1>
+
+            <p>
+                Revisa la disponibilidad de los materiales y decide
+                qué hacer únicamente en los casos que requieren atención.
+            </p>
+
+        </div>
+
+
+        <div class="ventas-resultado-actions">
+
+            {% if origen == "proyectos_aprobadas" %}
+
+                <a href="{% url 'proyectos:cotizaciones_aprobadas' %}?embed=1"
+                   class="btn btn-outline-secondary">
+
+                    <i class="bi bi-arrow-left"></i>
+                    Volver a cotizaciones aprobadas
+
+                </a>
+
+            {% elif origen == "aceptadas" %}
+
+                <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
+                   class="btn btn-outline-secondary">
+
+                    <i class="bi bi-arrow-left"></i>
+                    Volver
+
+                </a>
+
+            {% else %}
+
+                <a href="{% url 'proyectos:resultados_almacen' %}?embed=1"
+                   class="btn btn-outline-secondary">
+
+                    <i class="bi bi-arrow-left"></i>
+                    Volver
+
+                </a>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+
+    <!-- =========================================================
+         REFERENCIA
+    ========================================================== -->
+
+    <div class="ventas-resultado-referencia">
+
+        <div>
+            <span>Cliente</span>
+
+            <strong>
+                {{ requisicion.cliente.nombre_comercial }}
+            </strong>
+        </div>
+
+
+        <div>
+            <span>Cotización</span>
+
+            <strong>
+                {{ requisicion.cotizacion.folio }}
+            </strong>
+        </div>
+
+
+        <div>
+            <span>Requisición</span>
+
+            <strong>
+                {{ requisicion.folio }}
+            </strong>
+        </div>
+
+
+        <div>
+            <span>Estado</span>
+
+            <strong>
+                {{ requisicion.get_estado_display }}
+            </strong>
+        </div>
+
+    </div>
+
+
+
+    <!-- =========================================================
+         RESUMEN
+    ========================================================== -->
+
+    <div class="ventas-resultado-resumen-nuevo">
+
+
+        <div class="ventas-resumen-item">
+
+            <div class="ventas-resumen-icono">
+                <i class="bi bi-box-seam"></i>
+            </div>
+
+            <div>
+                <strong>{{ resumen.total }}</strong>
+                <span>Materiales</span>
+            </div>
+
+        </div>
+
+
+        <div class="ventas-resumen-item resumen-resuelto">
+
+            <div class="ventas-resumen-icono">
+                <i class="bi bi-check-lg"></i>
+            </div>
+
+            <div>
+                <strong>{{ resumen.resueltas }}</strong>
+                <span>Resueltos</span>
+            </div>
+
+        </div>
+
+
+        <div class="ventas-resumen-item
+                    {% if resumen.pendientes %}resumen-pendiente{% endif %}">
+
+            <div class="ventas-resumen-icono">
+                <i class="bi bi-exclamation-lg"></i>
+            </div>
+
+            <div>
+                <strong>{{ resumen.pendientes }}</strong>
+                <span>Pendientes</span>
+            </div>
+
+        </div>
+
+
+        <div class="ventas-resumen-item resumen-compra">
+
+            <div class="ventas-resumen-icono">
+                <i class="bi bi-cart3"></i>
+            </div>
+
+            <div>
+                <strong>{{ resumen.comprar }}</strong>
+                <span>Con compra</span>
+            </div>
+
+        </div>
+
+    </div>
+
+
+
+    <!-- =========================================================
+         RELACIÓN COMPLETA
+    ========================================================== -->
+
+    {% if validaciones %}
+        <section class="ventas-materiales-seccion">
+            <div class="ventas-seccion-header">
+                <div>
+                    <h2>
+                        <i class="bi bi-card-checklist"></i>
+                        Relación completa de materiales
+                    </h2>
+                    <p>
+                        Aquí se muestra todo lo solicitado a Almacén. Las partidas
+                        completas son informativas y las incidencias requieren decisión.
+                    </p>
+                </div>
+                <span class="ventas-seccion-contador contador-pendiente">
+                    {{ resumen.total }}
+                </span>
+            </div>
+
+            <div class="ventas-materiales-lista">
+                {% for validacion in validaciones %}
+                    {% include 'proyectos/requisiciones/partials/tarjeta_resultado_almacen.html' %}
+                {% endfor %}
+            </div>
+        </section>
+    {% else %}
+        <div class="alert alert-warning">
+            Almacén todavía no ha generado validaciones para las partidas activas.
+        </div>
+    {% endif %}
+
+
+    <!-- =========================================================
+         RESUMEN FINAL
+    ========================================================== -->
+
+    <div class="ventas-cierre-card">
+
+
+        <div>
+
+            {% if resumen.pendientes > 0 %}
+
+                <span class="ventas-cierre-estado cierre-pendiente">
+                    <i class="bi bi-clock-fill"></i>
+                    Revisión pendiente
+                </span>
+
+                <h3>
+                    Faltan decisiones por tomar
+                </h3>
+
+                <p>
+                    Resuelve las {{ resumen.pendientes }}
+                    partida{{ resumen.pendientes|pluralize:"s" }}
+                    pendiente{{ resumen.pendientes|pluralize:"s" }}
+                    antes de finalizar.
+                </p>
+
+
+            {% else %}
+
+                <span class="ventas-cierre-estado cierre-listo">
+                    <i class="bi bi-check-circle-fill"></i>
+                    Revisión completa
+                </span>
+
+                <h3>
+                    Todos los materiales están resueltos
+                </h3>
+
+                <p>
+                    Ya puedes revisar el resultado completo
+                    antes de confirmar las decisiones.
+                </p>
+
+            {% endif %}
+
+        </div>
+
+
+        <div class="ventas-cierre-resumen">
+
+            <div>
+                <span>Materiales</span>
+                <strong>{{ resumen.total }}</strong>
+            </div>
+
+            <div>
+                <span>Resueltos</span>
+                <strong>{{ resumen.resueltas }}</strong>
+            </div>
+
+            <div>
+                <span>A preparar</span>
+                <strong>{{ resumen.preparables }}</strong>
+            </div>
+
+            <div>
+                <span>Con compra</span>
+                <strong>{{ resumen.comprar }}</strong>
+            </div>
+
+        </div>
+        <div class="ventas-cierre-accion">
+
+
+            {% if requisicion.proyectos_reviso_resultado_almacen %}
+
+                <div class="ventas-confirmacion-final">
+
+                    <i class="bi bi-check-circle-fill"></i>
+
+                    <div>
+                        <strong>Instrucción enviada a Almacén</strong>
+
+                        <span>
+                            Proyectos cerró la revisión. Almacén ya puede generar la orden de apartado y comenzar la preparación.
+                        </span>
+                    </div>
+
+                </div>
+
+
+            {% elif resumen.pendientes > 0 %}
+
+                <button type="button"
+                        class="btn btn-primary btn-lg"
+                        disabled>
+
+                    <i class="bi bi-check2-circle"></i>
+                    Confirmar y enviar a Almacén
+
+                </button>
+
+                <small class="ventas-confirmar-ayuda">
+                    Resuelve primero todas las partidas. Después Almacén podrá generar la orden de apartado.
+                </small>
+
+
+            {% else %}
+
+                <form method="post"
+                    action="{% url 'proyectos:confirmar_decisiones' requisicion.pk %}?embed=1"
+                    onsubmit="return confirm('¿Confirmas las decisiones técnicas y deseas enviar a Almacén la instrucción para generar la orden de apartado?');">
+
+                    {% csrf_token %}
+
+                    <button type="submit"
+                            class="btn btn-primary btn-lg">
+
+                        <i class="bi bi-check2-circle"></i>
+                        Confirmar y enviar instrucción a Almacén
+
+                    </button>
+
+                </form>
+
+                <small class="ventas-confirmar-ayuda">
+                    Esta acción cierra la revisión técnica y habilita a Almacén para generar la orden de apartado. No descuenta inventario todavía.
+                </small>
+
+            {% endif %}
+
+
+        </div>
+
+    </div>
+
+
+</div>
+
+
+{% if requisicion.proyectos_reviso_resultado_almacen and preparacion_actual %}
+
+<div class="card mb-4">
+
+    <div class="card-body">
+
+        <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+
+            <div>
+
+                <span class="badge bg-primary mb-2">
+                    Visita {{ preparacion_actual.numero_visita }}
+                </span>
+
+                {% if preparacion_actual.fecha_programada %}
+
+                    <h5 class="mb-1">
+                        Servicio programado
+                    </h5>
+
+                    <p class="mb-2">
+                        <i class="bi bi-calendar-event"></i>
+
+                        {{ preparacion_actual.fecha_programada|date:"d/m/Y" }}
+
+                        {% if preparacion_actual.hora_programada %}
+                            ·
+                            <i class="bi bi-clock"></i>
+                            {{ preparacion_actual.hora_programada|time:"H:i" }}
+                        {% endif %}
+                    </p>
+
+                    <div class="small text-muted">
+
+                        {% for tecnico in preparacion_actual.instaladores_programados.all %}
+
+                            <span class="me-3">
+                                <i class="bi bi-person"></i>
+                                {{ tecnico.nombre_completo }}
+                            </span>
+
+                        {% empty %}
+
+                            <span>
+                                Sin instaladores asignados.
+                            </span>
+
+                        {% endfor %}
+
+                    </div>
+
+                {% else %}
+
+                    <h5 class="mb-1">
+                        Pendiente de programación
+                    </h5>
+
+                    <p class="text-muted mb-0">
+                        Define la fecha y los técnicos que realizarán esta visita.
+                    </p>
+
+                {% endif %}
+
+            </div>
+
+
+            <div>
+
+                <a href="{% url 'proyectos:programar_visita' requisicion.pk preparacion_actual.pk %}?embed=1"
+                   class="btn {% if preparacion_actual.fecha_programada %}btn-outline-primary{% else %}btn-primary{% endif %}">
+
+                    <i class="bi bi-calendar-check"></i>
+
+                    {% if preparacion_actual.fecha_programada %}
+                        Reprogramar visita
+                    {% else %}
+                        Programar visita
+                    {% endif %}
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endif %}
+
+{% endblock %}

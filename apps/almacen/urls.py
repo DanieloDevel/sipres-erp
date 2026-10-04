@@ -1,5 +1,6 @@
 from django.urls import path
 
+from apps.proyectos import views as proyectos_views
 from . import views
 
 app_name = "almacen"
@@ -145,17 +146,22 @@ urlpatterns = [
     ),
     path(
         "vales/<int:vale_id>/conclusion/",
-        views.conclusion_visita,
+        proyectos_views.conclusion_visita,
         name="conclusion_visita",
     ),
     path(
         "requisiciones/<int:pk>/visitas/siguiente/",
-        views.preparar_siguiente_visita,
+        proyectos_views.preparar_siguiente_visita,
         name="preparar_siguiente_visita",
     ),
     path(
+        "preparaciones/<int:pk>/enviar-almacen/",
+        proyectos_views.enviar_siguiente_visita_almacen,
+        name="enviar_siguiente_visita_almacen",
+    ),
+    path(
         "vales/<int:vale_id>/cerrar-servicio/",
-        views.cerrar_servicio,
+        proyectos_views.cerrar_servicio,
         name="cerrar_servicio",
     ),
     path(

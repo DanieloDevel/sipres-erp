@@ -230,7 +230,7 @@ class TransicionesFlujoVentasTests(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(
             respuesta,
-            reverse("ventas:proyectos_cotizaciones_aprobadas") + "?embed=1",
+            reverse("proyectos:cotizaciones_aprobadas") + "?embed=1",
         )
         self.assertContains(
             respuesta,

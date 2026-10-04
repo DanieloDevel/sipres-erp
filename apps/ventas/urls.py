@@ -1,5 +1,7 @@
 from django.urls import path
 
+from apps.proyectos import views as proyectos_views
+
 from . import views
 
 app_name = "ventas"
@@ -211,7 +213,7 @@ urlpatterns = [
         name="cotizacion_registrar_anticipo",
     ),
     path("cotizaciones/<int:pk>/enviar-proyectos/", views.cotizacion_enviar_proyectos, name="cotizacion_enviar_proyectos"),
-    path("proyectos/cotizaciones-aprobadas/", views.proyectos_cotizaciones_aprobadas, name="proyectos_cotizaciones_aprobadas"),
+    path("proyectos/cotizaciones-aprobadas/", proyectos_views.proyectos_cotizaciones_aprobadas, name="proyectos_cotizaciones_aprobadas"),
     path(
         "cotizaciones/<int:pk>/copiar-version/",
         views.cotizacion_copiar_nueva_version,
@@ -224,7 +226,7 @@ urlpatterns = [
     ),
     path(
         "cotizaciones/<int:pk>/generar-requisicion-material/",
-        views.cotizacion_generar_requisicion_material,
+        proyectos_views.cotizacion_generar_requisicion_material,
         name="cotizacion_generar_requisicion_material",
     ),
     path(
@@ -233,27 +235,47 @@ urlpatterns = [
         name="requisicion_material_detail",
     ),
     path(
+        "proyectos/visitas/<int:pk>/conciliacion-materiales/",
+        proyectos_views.proyectos_conciliacion_visita,
+        name="proyectos_conciliacion_visita",
+    ),
+    path(
+        "proyectos/requisiciones/<int:pk>/conciliacion-servicio/",
+        proyectos_views.proyectos_conciliacion_servicio,
+        name="proyectos_conciliacion_servicio",
+    ),
+    path(
+        "proyectos/requisiciones/<int:pk>/enviar-almacen/",
+        proyectos_views.proyectos_enviar_requisicion_almacen,
+        name="proyectos_enviar_requisicion_almacen",
+    ),
+    path(
         "requisiciones/material/<int:pk>/pdf/",
         views.requisicion_material_pdf,
         name="requisicion_material_pdf",
     ),
     path(
         "proyectos/requisiciones/<int:pk>/resultado-almacen/",
-        views.proyectos_resultado_almacen,
+        proyectos_views.proyectos_resultado_almacen,
         name="proyectos_resultado_almacen",
     ),
     path(
         "proyectos/requisiciones/<int:pk>/resultado-almacen/<int:validacion_pk>/decidir/",
-        views.requisicion_material_decidir_validacion_proyectos,
+        proyectos_views.requisicion_material_decidir_validacion_proyectos,
         name="requisicion_material_decidir_validacion_proyectos",
     ),
     path(
         "proyectos/requisiciones/<int:pk>/resultado-almacen/confirmar/",
-        views.requisicion_material_confirmar_decisiones_proyectos,
+        proyectos_views.requisicion_material_confirmar_decisiones_proyectos,
         name="requisicion_material_confirmar_decisiones_proyectos",
     ),
     path(
-        "proyectos/resultados-almacen/", views.proyectos_resultados_almacen_index, name="proyectos_resultados_almacen"
+        "proyectos/requisiciones/<int:requisicion_pk>/visitas/<int:pk>/programar/",
+        proyectos_views.proyectos_programar_visita,
+        name="proyectos_programar_visita",
+    ),
+    path(
+        "proyectos/resultados-almacen/", proyectos_views.proyectos_resultados_almacen_index, name="proyectos_resultados_almacen"
     ),
     path(
         "ajax/productos-almacen/buscar/",

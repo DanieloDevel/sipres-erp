@@ -1,0 +1,51 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
+{% block title %}Proyectos | SiPREs{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="ui-page">
+    <div class="ui-header">
+        <div>
+            <h2>
+                <i class="bi bi-kanban"></i>
+                Proyectos
+            </h2>
+            <p>Gestión y seguimiento operativo de proyectos y servicios.</p>
+        </div>
+    </div>
+
+    <div class="ui-card mt-3">
+        <div class="ui-section-title">
+            <div>
+                <h3>Panel de Proyectos</h3>
+                <p>Este módulo será el punto de entrada independiente para las operaciones de Proyectos.</p>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            <a class="ui-btn-primary"
+               href="{% url 'proyectos:cotizaciones_aprobadas' %}?embed=1"
+               data-open-tab="true"
+               data-tab-id="proyectos-cotizaciones-aprobadas"
+               data-tab-title="Proyectos - Cotizaciones aprobadas"
+               data-tab-icon="bi-diagram-3"
+               data-tab-url="{% url 'proyectos:cotizaciones_aprobadas' %}?embed=1">
+                <i class="bi bi-diagram-3"></i> Cotizaciones recibidas
+            </a>
+            <a class="ui-btn-light"
+               href="{% url 'proyectos:resultados_almacen' %}?embed=1"
+               data-open-tab="true"
+               data-tab-id="proyectos-resultados-almacen"
+               data-tab-title="Proyectos - Resultados de Almacén"
+               data-tab-icon="bi-clipboard-check"
+               data-tab-url="{% url 'proyectos:resultados_almacen' %}?embed=1">
+                <i class="bi bi-clipboard-check"></i> Resultados de Almacén
+            </a>
+        </div>
+    </div>
+</section>
+{% endblock %}
