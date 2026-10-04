@@ -12,6 +12,26 @@ class ErrorResolucionAlmacen(ValueError):
     pass
 
 
+ESTADOS_CUARENTENA_BLOQUEANTES = (
+    CuarentenaAlmacen.Estado.PENDIENTE_REVISION,
+    CuarentenaAlmacen.Estado.REPARACION,
+)
+
+
+def cuarentenas_bloqueantes_visita(preparacion):
+    return CuarentenaAlmacen.objects.filter(
+        detalle_devolucion__devolucion__vale__preparacion=preparacion,
+        estado__in=ESTADOS_CUARENTENA_BLOQUEANTES,
+    )
+
+
+def cuarentenas_bloqueantes_servicio(expediente):
+    return CuarentenaAlmacen.objects.filter(
+        detalle_devolucion__devolucion__vale__preparacion__requisicion__expediente=expediente,
+        estado__in=ESTADOS_CUARENTENA_BLOQUEANTES,
+    )
+
+
 @transaction.atomic
 def resolver_cuarentena(cuarentena_id, accion, usuario, resolucion):
     texto = (resolucion or "").strip()

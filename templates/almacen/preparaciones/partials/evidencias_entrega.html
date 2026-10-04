@@ -1,0 +1,66 @@
+<div class="preparacion-cierre" id="evidencias-entrega">
+    <div>
+        <strong>Evidencias de {{ vale_salida.folio }} antes de descontar</strong>
+        {% if faltantes_evidencia %}
+        <span>Falta: {{ faltantes_evidencia|join:", " }}.</span>
+        {% else %}
+        <span>Expediente completo. Ya puedes confirmar esta entrega física.</span>
+        {% endif %}
+    </div>
+
+    <form method="post" enctype="multipart/form-data"
+          action="{% url 'almacen:cargar_evidencia_entrega' vale_salida.pk %}"
+          class="vale-form">
+        {% csrf_token %}
+
+        <label for="foto-material-{{ vale_salida.pk }}">Foto del material en conjunto</label>
+        <div class="evidencia-selector">
+            <input class="form-control" id="foto-material-{{ vale_salida.pk }}" type="file"
+                   name="foto_material" accept="image/*" capture="environment">
+            <button class="btn btn-outline-secondary js-ver-evidencia" type="button"
+                    data-input-id="foto-material-{{ vale_salida.pk }}"
+                    data-existing-url="{% if evidencia_material_actual %}{{ evidencia_material_actual.archivo.url }}{% endif %}"
+                    {% if not evidencia_material_actual %}disabled{% endif %}>
+                <i class="bi bi-eye"></i> <span>Ver documento cargado</span>
+            </button>
+        </div>
+
+        <label for="foto-herramienta-{{ vale_salida.pk }}">Foto de herramientas / condición</label>
+        <div class="evidencia-selector">
+            <input class="form-control" id="foto-herramienta-{{ vale_salida.pk }}" type="file"
+                   name="foto_herramienta" accept="image/*" capture="environment">
+            <button class="btn btn-outline-secondary js-ver-evidencia" type="button"
+                    data-input-id="foto-herramienta-{{ vale_salida.pk }}"
+                    data-existing-url="{% if evidencia_herramienta_actual %}{{ evidencia_herramienta_actual.archivo.url }}{% endif %}"
+                    {% if not evidencia_herramienta_actual %}disabled{% endif %}>
+                <i class="bi bi-eye"></i> <span>Ver documento cargado</span>
+            </button>
+        </div>
+
+        <label for="vale-firmado-{{ vale_salida.pk }}">Vale firmado (foto o PDF)</label>
+        <div class="evidencia-selector">
+            <input class="form-control" id="vale-firmado-{{ vale_salida.pk }}" type="file"
+                   name="vale_firmado" accept="image/*,application/pdf" capture="environment">
+            <button class="btn btn-outline-secondary js-ver-evidencia" type="button"
+                    data-input-id="vale-firmado-{{ vale_salida.pk }}"
+                    data-existing-url="{% if evidencia_vale_firmado_actual %}{{ evidencia_vale_firmado_actual.archivo.url }}{% endif %}"
+                    {% if not evidencia_vale_firmado_actual %}disabled{% endif %}>
+                <i class="bi bi-eye"></i> <span>Ver documento cargado</span>
+            </button>
+        </div>
+
+        <textarea class="form-control" name="observaciones_evidencia" rows="2"
+                  placeholder="Observaciones de evidencia"></textarea>
+        <button class="btn btn-primary" type="submit">
+            <i class="bi bi-cloud-arrow-up"></i> Cargar evidencias de esta salida
+        </button>
+    </form>
+
+    <form method="post" action="{% url 'almacen:confirmar_entrega_servicio' preparacion.pk %}?embed=1">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-success" {% if faltantes_evidencia %}disabled{% endif %}
+                onclick="return confirm('¿Confirmar esta entrega? Ahora sí se descontarán sus existencias.');">
+            Entregar esta salida y descontar inventario
+        </button>
+    </form>
+</div>

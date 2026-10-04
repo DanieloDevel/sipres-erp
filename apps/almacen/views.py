@@ -4,7 +4,12 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.sistema.decorators import permiso_modulo_required
+from apps.sistema.models import NotificacionSistema
 from apps.sistema.services.permisos_service import usuario_tiene_permiso
+from apps.sistema.services.flujo_notificaciones_service import (
+    notificar_evento_flujo,
+    resolver_evento_flujo,
+)
 from apps.ventas.models import RequisicionMaterialVenta
 
 from django.contrib import messages
@@ -57,6 +62,7 @@ from django.urls import reverse
 from django.db import transaction
 from django.views.decorators.http import require_POST
 from django.core.paginator import Paginator
+from django.core.exceptions import PermissionDenied
 
 from .services import (
     ErrorCierrePreparacion,
@@ -64,9 +70,13 @@ from .services import (
     ErrorReservaMaterial,
     cerrar_preparacion_para_entrega,
     confirmar_entrega_preparacion,
-    asignaciones_instaladores_preparacion,
+    instaladores_programados_preparacion,
     evidencias_faltantes,
     generar_vale_preparacion,
+    generar_salida_adicional_visita,
+    ErrorCompraExterna,
+    conciliar_compra_externa,
+    registrar_compra_externa_directa,
     registrar_impresion_vale,
     ErrorDevolucionAlmacen,
     cantidad_consumida_detalle,
@@ -77,12 +87,18 @@ from .services import (
     liberar_reservas_detalle,
     reservar_material_detalle,
     cantidad_disponible_devolucion_detalle,
+    vale_operativo_preparacion,
+    vales_preparacion_terminados,
     ErrorResolucionAlmacen,
     resolver_cuarentena,
     resolver_incidencia,
     ErrorBajaAlmacen, solicitar_baja, generar_formato_baja, cargar_formato_baja, aplicar_baja,
     ErrorConclusionVisita, registrar_conclusion_visita, cerrar_servicio_desde_visita,
     crear_preparacion_siguiente_visita,
+    asegurar_preparacion_enviada_almacen,
+    enviar_visita_sucesiva_almacen,
+    ErrorSolicitudPreparacion,
+    preparacion_enviada_almacen,
     ErrorCorreccionDevolucion, solicitar_correccion_devolucion, resolver_correccion_devolucion,
     construir_historial_almacen,
 )
@@ -97,7 +113,16 @@ from .models import (
     BajaAlmacen,
     ConclusionVisitaAlmacen,
     CorreccionDevolucionAlmacen,
+    CompraExternaServicio,
 )
+
+
+def asegurar_requisicion_enviada_almacen(requisicion):
+    """Impide operar el borrador que Proyectos usa para programar la visita."""
+    if requisicion.estado == RequisicionMaterialVenta.EstadoRequisicion.GENERADA:
+        raise PermissionDenied(
+            "La requisición todavía no fue enviada formalmente a Almacén."
+        )
 
 
 def normalizar_texto_almacen(texto):
@@ -945,13 +970,15 @@ def generar_preparacion_servicio(requisicion, usuario):
 def configurar_estado_operativo_requisicion(requisicion):
     preparaciones = getattr(requisicion, "preparaciones_almacen", None)
     preparacion = (
-        preparaciones.order_by("-numero_visita", "-pk").first()
+        preparaciones.filter(
+            Q(numero_visita=1) | Q(fecha_solicitud__isnull=False)
+        ).order_by("-numero_visita", "-pk").first()
         if preparaciones is not None
         else None
     )
     requisicion.preparacion_operativa = preparacion
     requisicion.vale_operativo = (
-        getattr(preparacion, "vale_salida", None) if preparacion else None
+        vale_operativo_preparacion(preparacion) if preparacion else None
     )
     if not preparacion:
         return False
@@ -964,23 +991,30 @@ def configurar_estado_operativo_requisicion(requisicion):
         requisicion.asistente_prioridad = 1
     elif preparacion.estado == PreparacionServicioAlmacen.Estado.ENTREGADA:
         vale = requisicion.vale_operativo
-        visita_terminada = bool(
-            vale
-            and (
-                vale.estado == ValeSalidaAlmacen.Estado.VISITA_TERMINADA
-                or (
-                    vale.estado == ValeSalidaAlmacen.Estado.ENTREGADO
-                    and vale.detalles.exists()
-                    and all(
-                        cantidad_disponible_devolucion_detalle(detalle)
-                        <= Decimal("0.00")
-                        for detalle in vale.detalles.all()
-                    )
-                )
+        if vale and vale.estado in {
+            ValeSalidaAlmacen.Estado.BORRADOR,
+            ValeSalidaAlmacen.Estado.IMPRESO,
+        }:
+            requisicion.asistente_estado, requisicion.asistente_prioridad = "EVIDENCIAS", 1
+            return True
+
+        visita_terminada = vales_preparacion_terminados(preparacion)
+        compra_externa_pendiente = preparacion.compras_externas.filter(
+            estado=CompraExternaServicio.Estado.PENDIENTE_CONCILIACION,
+        ).exists()
+        if compra_externa_pendiente:
+            requisicion.asistente_estado, requisicion.asistente_prioridad = (
+                "CONCILIACION_EXTERNA",
+                1,
             )
-        )
-        if visita_terminada:
-            conclusion = getattr(vale, "conclusion_visita", None)
+        elif visita_terminada:
+            conclusion = (
+                ConclusionVisitaAlmacen.objects.filter(
+                    vale__preparacion=preparacion,
+                )
+                .order_by("-pk")
+                .first()
+            )
             if requisicion.expediente.estado == requisicion.expediente.EstadoExpediente.CERRADO:
                 requisicion.asistente_estado, requisicion.asistente_prioridad = "SERVICIO_CERRADO", 9
             elif conclusion and conclusion.resultado == ConclusionVisitaAlmacen.Resultado.REQUIERE_OTRA_VISITA:
@@ -1008,7 +1042,7 @@ def configurar_seguimiento_requisicion(requisicion):
         etapa_actual = 4
 
     estado_operativo = getattr(requisicion, "asistente_estado", "")
-    if estado_operativo == "DEVOLUCION":
+    if estado_operativo in {"DEVOLUCION", "CONCILIACION_EXTERNA"}:
         etapa_actual = 5
     elif estado_operativo in {
         "VISITA_TERMINADA",
@@ -1054,6 +1088,7 @@ def orden_preparacion_servicio(request, pk):
         pk=pk,
         activo=True,
     )
+    asegurar_requisicion_enviada_almacen(requisicion)
 
     # ============================================================
     # LA ORDEN SOLO EXISTE DESPUÉS DEL CIERRE FORMAL DE PROYECTOS
@@ -1301,6 +1336,7 @@ def iniciar_preparacion_servicio(request, pk):
         pk=pk,
         activo=True,
     )
+    asegurar_requisicion_enviada_almacen(requisicion)
 
     if request.method != "POST":
         return redirect(f"{reverse('almacen:index')}?embed=1")
@@ -1309,6 +1345,12 @@ def iniciar_preparacion_servicio(request, pk):
         preparacion, creada = generar_preparacion_servicio(
             requisicion,
             request.user,
+        )
+
+        resolver_evento_flujo(
+            evento="DECISION_PROYECTOS_CONFIRMADA",
+            referencia_id=requisicion.pk,
+            modulo_destino=NotificacionSistema.ModuloDestino.ALMACEN,
         )
 
     except ValueError as exc:
@@ -1350,6 +1392,11 @@ def preparacion_servicio(request, pk):
         ),
         pk=pk,
     )
+    asegurar_requisicion_enviada_almacen(preparacion.requisicion)
+    try:
+        asegurar_preparacion_enviada_almacen(preparacion)
+    except ErrorSolicitudPreparacion as exc:
+        raise PermissionDenied(str(exc)) from exc
     detalles = list(
         PreparacionServicioDetalle.objects.select_related(
             "detalle_requisicion",
@@ -1553,20 +1600,24 @@ def preparacion_servicio(request, pk):
         and not detalles_bloqueantes_cierre
     )
 
-    vale_salida = (
+    vales_salida = list(
         ValeSalidaAlmacen.objects.prefetch_related(
             "instaladores", "evidencias", "detalles"
         )
         .filter(preparacion=preparacion)
-        .first()
+        .order_by("-numero_salida", "-pk")
     )
+    vale_salida = vale_operativo_preparacion(preparacion)
     faltantes_evidencia = evidencias_faltantes(vale_salida) if vale_salida else []
     evidencias_entrega = {}
     if vale_salida:
         for evidencia in vale_salida.evidencias.all():
             evidencias_entrega[evidencia.tipo] = evidencia
-    site_survey_origen, instaladores_asignados = asignaciones_instaladores_preparacion(
-        preparacion
+    instaladores_programados = instaladores_programados_preparacion(preparacion)
+    compras_externas = list(
+        preparacion.compras_externas.select_related(
+            "producto", "existencia_destino__ubicacion"
+        ).all()
     )
 
     productos_agregables = (
@@ -1634,6 +1685,7 @@ def preparacion_servicio(request, pk):
         "detalles_bloqueantes_cierre": detalles_bloqueantes_cierre,
         "puede_cerrar_preparacion": puede_cerrar_preparacion,
         "vale_salida": vale_salida,
+        "vales_salida": vales_salida,
         "faltantes_evidencia": faltantes_evidencia,
         "evidencia_material_actual": evidencias_entrega.get(
             EvidenciaEntregaAlmacen.Tipo.MATERIAL_CONJUNTO
@@ -1644,10 +1696,10 @@ def preparacion_servicio(request, pk):
         "evidencia_vale_firmado_actual": evidencias_entrega.get(
             EvidenciaEntregaAlmacen.Tipo.VALE_FIRMADO
         ),
-        "site_survey_origen": site_survey_origen,
-        "instaladores_asignados": instaladores_asignados,
-        "instaladores_asignados_validos": bool(instaladores_asignados)
-        and all(asignacion.trabajador_id for asignacion in instaladores_asignados),
+        "instaladores_programados": instaladores_programados,
+        "programacion_vale_completa": bool(preparacion.fecha_programada)
+        and bool(instaladores_programados),
+        "compras_externas": compras_externas,
     }
 
     return render(
@@ -1678,6 +1730,30 @@ def finalizar_preparacion_entrega(request, pk):
                     f"Preparación cerrada con {resultado.total_partidas} partida(s) "
                     f"y {resultado.total_reservado} unidades reservadas."
                 ),
+            )
+            resolver_evento_flujo(
+                evento="VISITA_ADICIONAL_SOLICITADA",
+                referencia_id=preparacion.pk,
+                modulo_destino=NotificacionSistema.ModuloDestino.ALMACEN,
+            )
+            notificar_evento_flujo(
+                evento="MATERIAL_LISTO_ENTREGA",
+                referencia_id=preparacion.pk,
+                titulo="Material listo para entrega",
+                mensaje=(
+                    f"La visita {preparacion.numero_visita} de "
+                    f"{preparacion.requisicion.folio} está preparada."
+                ),
+                modulo_origen="ALMACEN",
+                modulo_destino=NotificacionSistema.ModuloDestino.PROYECTOS,
+                tipo=NotificacionSistema.TipoNotificacion.INFO,
+                url_destino=(
+                    f"{reverse('almacen:preparacion_servicio', args=[preparacion.pk])}"
+                    "?embed=1"
+                ),
+                tab_id=f"almacen-preparacion-{preparacion.pk}",
+                tab_title="Almacén - Material listo",
+                tab_icon="bi-box-seam",
             )
 
     except ErrorCierrePreparacion as error:
@@ -1734,6 +1810,30 @@ def confirmar_entrega_servicio(request, pk):
                     f"con {resultado.total_partidas} partida(s)."
                 ),
             )
+            resolver_evento_flujo(
+                evento="MATERIAL_LISTO_ENTREGA",
+                referencia_id=preparacion.pk,
+                modulo_destino=NotificacionSistema.ModuloDestino.PROYECTOS,
+            )
+            notificar_evento_flujo(
+                evento="MATERIAL_ENTREGADO",
+                referencia_id=preparacion.pk,
+                titulo="Material entregado a instaladores",
+                mensaje=(
+                    f"La visita {preparacion.numero_visita} de "
+                    f"{preparacion.requisicion.folio} está en sitio / instalación."
+                ),
+                modulo_origen="ALMACEN",
+                modulo_destino=NotificacionSistema.ModuloDestino.PROYECTOS,
+                tipo=NotificacionSistema.TipoNotificacion.INFO,
+                url_destino=(
+                    f"{reverse('almacen:preparacion_servicio', args=[preparacion.pk])}"
+                    "?embed=1"
+                ),
+                tab_id=f"almacen-entrega-{preparacion.pk}",
+                tab_title="Almacén - Entrega confirmada",
+                tab_icon="bi-truck",
+            )
 
     except ErrorEntregaAlmacen as error:
 
@@ -1763,6 +1863,236 @@ def generar_vale_salida(request, pk):
     except (ErrorEntregaAlmacen, ValueError) as error:
         messages.error(request, str(error))
         return redirect(f"{reverse('almacen:preparacion_servicio', args=[pk])}?embed=1")
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "editar")
+@require_POST
+def generar_salida_adicional(request, pk):
+
+    producto_ids = request.POST.getlist(
+        "producto_id"
+    )
+
+    cantidades = request.POST.getlist(
+        "cantidad"
+    )
+
+    if len(producto_ids) != len(cantidades):
+
+        messages.error(
+            request,
+            "La lista de materiales recibida no es válida.",
+        )
+
+        return redirect(
+            f"{reverse('almacen:material_urgente_servicio', args=[pk])}?embed=1"
+        )
+
+    partidas = []
+
+    for producto_id, cantidad in zip(
+        producto_ids,
+        cantidades,
+    ):
+
+        if not producto_id and not cantidad:
+            continue
+
+        partidas.append(
+            {
+                "producto_id": producto_id,
+                "cantidad": cantidad,
+            }
+        )
+
+    try:
+
+        vale = generar_salida_adicional_visita(
+            preparacion_id=pk,
+            usuario=request.user,
+            partidas=partidas,
+            observaciones=request.POST.get(
+                "observaciones"
+            ),
+        )
+
+        messages.success(
+            request,
+            (
+                f"Se generó el vale adicional {vale.folio} "
+                f"con {vale.detalles.count()} partida(s). "
+                "Ahora imprime el vale y registra sus evidencias "
+                "antes de confirmar la entrega."
+            ),
+        )
+
+        return redirect(
+            f"{reverse('almacen:material_urgente_servicio', args=[pk])}?embed=1"
+        )
+
+    except (
+        ErrorEntregaAlmacen,
+        ValueError,
+    ) as error:
+
+        messages.error(
+            request,
+            str(error),
+        )
+
+        return redirect(
+            f"{reverse('almacen:material_urgente_servicio', args=[pk])}?embed=1"
+        )
+
+@login_required
+@permiso_modulo_required("ALMACEN", "editar")
+def material_urgente_servicio(request, pk):
+    preparacion = get_object_or_404(
+        PreparacionServicioAlmacen.objects.select_related(
+            "requisicion__cliente", "requisicion__expediente"
+        ),
+        pk=pk,
+        estado=PreparacionServicioAlmacen.Estado.ENTREGADA,
+    )
+    productos = list(
+        ProductoAlmacen.objects.filter(activo=True)
+        .select_related("unidad")
+        .prefetch_related("existencias")
+        .order_by("nombre")
+    )
+    for producto in productos:
+        producto.disponible_visual = sum(
+            (existencia.cantidad_disponible or Decimal("0.00"))
+            for existencia in producto.existencias.all()
+            if existencia.activo
+        )
+    return render(
+        request,
+        "almacen/preparaciones/material_urgente.html",
+        {
+            "preparacion": preparacion,
+            "productos": productos,
+            "compras_externas": preparacion.compras_externas.select_related(
+                "producto", "existencia_destino__ubicacion"
+            ).all(),
+            "vales_adicionales": preparacion.vales_salida.filter(
+                tipo_salida=ValeSalidaAlmacen.TipoSalida.ADICIONAL
+            ).order_by("-numero_salida"),
+        },
+    )
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "editar")
+def compra_externa_servicio(request, pk):
+    preparacion = get_object_or_404(
+        PreparacionServicioAlmacen.objects.select_related(
+            "requisicion__cliente", "requisicion__expediente"
+        ),
+        pk=pk,
+        estado=PreparacionServicioAlmacen.Estado.ENTREGADA,
+    )
+    productos = ProductoAlmacen.objects.filter(activo=True).order_by("nombre")
+    return render(
+        request,
+        "almacen/preparaciones/compra_externa.html",
+        {
+            "preparacion": preparacion,
+            "productos": productos,
+            "compras_externas": preparacion.compras_externas.select_related(
+                "producto", "existencia_destino__ubicacion"
+            ).all(),
+        },
+    )
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "editar")
+@require_POST
+def registrar_compra_externa_servicio(request, pk):
+    try:
+        compra = registrar_compra_externa_directa(
+            pk, request.user,
+            request.POST.get("descripcion"), request.POST.get("unidad"),
+            request.POST.get("cantidad"), request.POST.get("costo_unitario"),
+            request.POST.get("motivo"), request.FILES.get("comprobante"),
+            request.POST.get("producto_id"), request.POST.get("proveedor"),
+        )
+        for destino in (
+            NotificacionSistema.ModuloDestino.PROYECTOS,
+            NotificacionSistema.ModuloDestino.VENTAS,
+        ):
+            notificar_evento_flujo(
+                evento="COMPRA_EXTERNA_SERVICIO_REGISTRADA",
+                referencia_id=compra.pk,
+                titulo="Compra externa registrada en servicio",
+                mensaje=(
+                    f"Se compraron {compra.cantidad_comprada} {compra.unidad} de "
+                    f"{compra.descripcion} directamente para la visita."
+                ),
+                modulo_origen="ALMACEN",
+                modulo_destino=destino,
+                tipo=NotificacionSistema.TipoNotificacion.ALERTA,
+                url_destino=f"{reverse('almacen:preparacion_servicio', args=[pk])}?embed=1",
+                tab_id=f"almacen-preparacion-{pk}",
+                tab_title="Almacén - Compra externa",
+                tab_icon="bi-receipt",
+            )
+        messages.success(request, "Compra externa registrada; queda pendiente de conciliación.")
+    except (ErrorCompraExterna, ValueError) as error:
+        messages.error(request, str(error))
+    return redirect(f"{reverse('almacen:compra_externa_servicio', args=[pk])}?embed=1")
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "editar")
+@require_POST
+def conciliar_compra_externa_servicio(request, pk, compra_pk):
+    get_object_or_404(
+        CompraExternaServicio,
+        pk=compra_pk,
+        preparacion_id=pk,
+    )
+    try:
+        compra = conciliar_compra_externa(
+            compra_pk, request.user,
+            request.POST.get("cantidad_utilizada"),
+            request.POST.get("cantidad_sobrante"),
+            request.POST.get("cantidad_merma"),
+            request.POST.get("observaciones"),
+            request.FILES.get("evidencia_conciliacion"),
+        )
+        for destino in (
+            NotificacionSistema.ModuloDestino.PROYECTOS,
+            NotificacionSistema.ModuloDestino.VENTAS,
+        ):
+            notificar_evento_flujo(
+                evento="COMPRA_EXTERNA_SERVICIO_CONCILIADA",
+                referencia_id=compra.pk,
+                titulo="Compra externa conciliada",
+                mensaje=(
+                    f"{compra.descripcion}: utilizado {compra.cantidad_utilizada}, "
+                    f"sobrante recibido {compra.cantidad_sobrante_recibida}, "
+                    f"merma {compra.cantidad_merma}."
+                ),
+                modulo_origen="ALMACEN",
+                modulo_destino=destino,
+                tipo=NotificacionSistema.TipoNotificacion.INFO,
+                url_destino=f"{reverse('almacen:preparacion_servicio', args=[pk])}?embed=1",
+                tab_id=f"almacen-preparacion-{pk}",
+                tab_title="Almacén - Compra externa conciliada",
+                tab_icon="bi-check2-circle",
+            )
+        messages.success(request, "Compra externa conciliada correctamente.")
+    except (ErrorCompraExterna, ValueError) as error:
+        messages.error(request, str(error))
+    if request.GET.get("origen") == "devolucion" and request.GET.get("vale_id"):
+        return redirect(
+            f"{reverse('almacen:registrar_devolucion', args=[request.GET['vale_id']])}"
+            "?embed=1#compras-externas"
+        )
+    return redirect(f"{reverse('almacen:compra_externa_servicio', args=[pk])}?embed=1")
 
 
 @login_required
@@ -1928,9 +2258,59 @@ def registrar_devolucion(request, vale_id):
                         ),
                     )
 
+                vale.refresh_from_db(fields=["estado"])
+                if vale.estado == ValeSalidaAlmacen.Estado.VISITA_TERMINADA:
+                    resolver_evento_flujo(
+                        evento="MATERIAL_ENTREGADO",
+                        referencia_id=vale.preparacion_id,
+                        modulo_destino=NotificacionSistema.ModuloDestino.PROYECTOS,
+                    )
+                    notificar_evento_flujo(
+                        evento="DEVOLUCION_VISITA_COMPLETA",
+                        referencia_id=vale.pk,
+                        titulo="Devolución de visita registrada",
+                        mensaje=(
+                            f"El vale {vale.folio} quedó resuelto; Proyectos debe "
+                            "concluir la visita."
+                        ),
+                        modulo_origen="ALMACEN",
+                        modulo_destino=NotificacionSistema.ModuloDestino.PROYECTOS,
+                        tipo=NotificacionSistema.TipoNotificacion.ALERTA,
+                        url_destino=(
+                            f"{reverse('almacen:conclusion_visita', args=[vale.pk])}"
+                            "?embed=1"
+                        ),
+                        tab_id=f"proyectos-conclusion-visita-{vale.pk}",
+                        tab_title="Proyectos - Concluir visita",
+                        tab_icon="bi-flag",
+                    )
+
+            # Cada vale conserva su devolución independiente. Cuando la salida
+            # actual ya quedó conciliada, continúa con la siguiente salida de
+            # esta misma visita para no dejar ocultos los vales adicionales.
+            vale.refresh_from_db(fields=["estado"])
+            siguiente_vale = None
+            if vale.estado == ValeSalidaAlmacen.Estado.VISITA_TERMINADA:
+                for candidato in (
+                    ValeSalidaAlmacen.objects.filter(
+                        preparacion_id=vale.preparacion_id,
+                        estado=ValeSalidaAlmacen.Estado.ENTREGADO,
+                    )
+                    .exclude(pk=vale.pk)
+                    .prefetch_related("detalles__detalles_devolucion", "detalles__incidencias_devolucion")
+                    .order_by("numero_salida", "pk")
+                ):
+                    if any(
+                        cantidad_disponible_devolucion_detalle(detalle)
+                        > Decimal("0.00")
+                        for detalle in candidato.detalles.all()
+                    ):
+                        siguiente_vale = candidato
+                        break
+
             return redirect(
                 "almacen:registrar_devolucion",
-                vale_id=vale.pk,
+                vale_id=(siguiente_vale or vale).pk,
             )
 
         except (
@@ -2049,6 +2429,39 @@ def registrar_devolucion(request, vale_id):
         Decimal("0.00"),
     )
 
+    vales_visita = list(
+        ValeSalidaAlmacen.objects.filter(
+            preparacion_id=vale.preparacion_id,
+            estado__in=[
+                ValeSalidaAlmacen.Estado.ENTREGADO,
+                ValeSalidaAlmacen.Estado.VISITA_TERMINADA,
+            ],
+        )
+        .prefetch_related(
+            "detalles__detalles_devolucion",
+            "detalles__incidencias_devolucion",
+        )
+        .order_by("numero_salida", "pk")
+    )
+    for vale_visita in vales_visita:
+        vale_visita.es_actual_devolucion = vale_visita.pk == vale.pk
+        vale_visita.partidas_devolucion = list(vale_visita.detalles.all())
+        vale_visita.cantidad_pendiente_registro = sum(
+            (
+                cantidad_disponible_devolucion_detalle(detalle)
+                for detalle in vale_visita.partidas_devolucion
+            ),
+            Decimal("0.00"),
+        )
+        vale_visita.devolucion_resuelta = (
+            vale_visita.cantidad_pendiente_registro <= Decimal("0.00")
+        )
+    compras_externas_visita = list(
+        vale.preparacion.compras_externas.select_related(
+            "producto", "existencia_destino__ubicacion"
+        ).order_by("fecha_compra", "pk")
+    )
+
     return render(
         request,
         "almacen/devoluciones/registrar.html",
@@ -2063,6 +2476,8 @@ def registrar_devolucion(request, vale_id):
             "total_consumido": total_consumido,
             "total_pendiente": total_pendiente,
             "total_disponible_devolucion": total_disponible_devolucion,
+            "vales_visita": vales_visita,
+            "compras_externas_visita": compras_externas_visita,
         },
     )
 
@@ -2127,9 +2542,16 @@ def actualizar_apartado_preparacion(request, pk, detalle_pk):
 def agregar_elemento_preparacion(request, pk):
 
     preparacion = get_object_or_404(
-        PreparacionServicioAlmacen.objects.select_for_update(),
+        PreparacionServicioAlmacen.objects.select_for_update().select_related(
+            "requisicion"
+        ),
         pk=pk,
     )
+    asegurar_requisicion_enviada_almacen(preparacion.requisicion)
+    try:
+        asegurar_preparacion_enviada_almacen(preparacion)
+    except ErrorSolicitudPreparacion as exc:
+        raise PermissionDenied(str(exc)) from exc
 
     if request.method != "POST":
         return redirect(
@@ -2344,7 +2766,7 @@ def almacen_index(request):
             "expediente",
             "generada_por",
         )
-        .prefetch_related("preparaciones_almacen__vale_salida")
+        .prefetch_related("preparaciones_almacen__vales_salida")
         .filter(
             activo=True,
             estado__in=estados_visibles,
@@ -2492,7 +2914,7 @@ def requisiciones_pendientes(request):
             "expediente",
             "generada_por",
         )
-        .prefetch_related("preparaciones_almacen__vale_salida")
+        .prefetch_related("preparaciones_almacen__vales_salida")
         .filter(
             activo=True,
             estado__in=estados_visibles_almacen,
@@ -2871,6 +3293,7 @@ def validar_requisicion(request, pk):
         pk=pk,
         activo=True,
     )
+    asegurar_requisicion_enviada_almacen(requisicion)
 
     if not requisicion.resultado_almacen_enviado:
         prevalidar_requisicion_automaticamente(requisicion)
@@ -2952,18 +3375,18 @@ def validar_requisicion(request, pk):
             ]:
                 total_sin_existencia += 1
 
-        context = {
-            "requisicion": requisicion,
-            "validaciones": validaciones,
-            "validaciones_atencion": validaciones_atencion,
-            "validaciones_listas": validaciones_listas,
-            "total_partidas": len(validaciones),
-            "total_completas": total_completas,
-            "total_atencion": len(validaciones_atencion),
-            "total_parciales": total_parciales,
-            "total_alternativas": total_alternativas,
-            "total_sin_existencia": total_sin_existencia,
-        }
+    context = {
+        "requisicion": requisicion,
+        "validaciones": validaciones,
+        "validaciones_atencion": validaciones_atencion,
+        "validaciones_listas": validaciones_listas,
+        "total_partidas": len(validaciones),
+        "total_completas": total_completas,
+        "total_atencion": len(validaciones_atencion),
+        "total_parciales": total_parciales,
+        "total_alternativas": total_alternativas,
+        "total_sin_existencia": total_sin_existencia,
+    }
 
     return render(request, "almacen/requisiciones/validar_requisicion.html", context)
 
@@ -3014,6 +3437,7 @@ def reabrir_validacion_requisicion(request, pk, validacion_pk):
         pk=pk,
         activo=True,
     )
+    asegurar_requisicion_enviada_almacen(requisicion)
 
     if request.method != "POST":
         return redirect(
@@ -3022,7 +3446,9 @@ def reabrir_validacion_requisicion(request, pk, validacion_pk):
 
     if (
         requisicion.proyectos_reviso_resultado_almacen
-        or PreparacionServicioAlmacen.objects.filter(requisicion=requisicion).exists()
+        or PreparacionServicioDetalle.objects.filter(
+            preparacion__requisicion=requisicion
+        ).exists()
     ):
         messages.error(
             request,
@@ -3062,6 +3488,12 @@ def reabrir_validacion_requisicion(request, pk, validacion_pk):
         pk=validacion_pk,
         requisicion=requisicion,
     )
+    modo_diferencia_fisica = (
+        "&modo=diferencia_fisica"
+        if validacion.estado
+        == ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_EXACTO
+        else ""
+    )
 
     # ============================================================
     # MOTIVO OBLIGATORIO
@@ -3098,7 +3530,8 @@ def reabrir_validacion_requisicion(request, pk, validacion_pk):
         )
 
         return redirect(
-            f"{reverse('almacen:validar_requisicion_detalle', args=[requisicion.pk, validacion.pk])}?embed=1"
+            f"{reverse('almacen:validar_requisicion_detalle', args=[requisicion.pk, validacion.pk])}"
+            f"?embed=1{modo_diferencia_fisica}"
         )
 
     # ============================================================
@@ -3131,6 +3564,22 @@ def reabrir_validacion_requisicion(request, pk, validacion_pk):
 
     validacion.save()
 
+    # `save()` conserva compatibilidad histórica convirtiendo una existencia
+    # exacta pendiente en SIN_ACCION. En una reapertura eso sería incorrecto:
+    # la decisión anterior debe quedar invalidada incluso si antes era exacta,
+    # porque el nuevo conteo todavía puede convertirla en parcial o faltante.
+    ValidacionRequisicionAlmacen.objects.filter(pk=validacion.pk).update(
+        decision_proyectos=ValidacionRequisicionAlmacen.DecisionProyectos.PENDIENTE,
+        decision_proyectos_por=None,
+        fecha_decision_proyectos=None,
+        observaciones_proyectos=None,
+        requiere_decision_proyectos=True,
+        prevalidado_automaticamente=False,
+    )
+    validacion.decision_proyectos = (
+        ValidacionRequisicionAlmacen.DecisionProyectos.PENDIENTE
+    )
+
     # ============================================================
     # LA REQUISICIÓN YA NO PUEDE CONSIDERARSE REVISADA POR PROYECTOS
     # ============================================================
@@ -3158,7 +3607,8 @@ def reabrir_validacion_requisicion(request, pk, validacion_pk):
     )
 
     return redirect(
-        f"{reverse('almacen:validar_requisicion_detalle', args=[requisicion.pk, validacion.pk])}?embed=1"
+        f"{reverse('almacen:validar_requisicion_detalle', args=[requisicion.pk, validacion.pk])}"
+        f"?embed=1{modo_diferencia_fisica}"
     )
 
 
@@ -3175,6 +3625,7 @@ def validar_requisicion_detalle(request, pk, validacion_pk):
         pk=pk,
         activo=True,
     )
+    asegurar_requisicion_enviada_almacen(requisicion)
     validacion = get_object_or_404(
         ValidacionRequisicionAlmacen.objects.select_related(
             "detalle_requisicion",
@@ -3190,6 +3641,10 @@ def validar_requisicion_detalle(request, pk, validacion_pk):
         pk=validacion_pk,
         requisicion=requisicion,
     )
+    modo_revision = (
+        request.POST.get("modo_revision") or request.GET.get("modo") or ""
+    ).strip()
+    es_diferencia_fisica = modo_revision == "diferencia_fisica"
 
     correccion_abierta = (
         validacion.correcciones.filter(
@@ -3276,6 +3731,16 @@ def validar_requisicion_detalle(request, pk, validacion_pk):
         observaciones_almacen = request.POST.get(
             f"observaciones_almacen_{detalle.pk}", ""
         ).strip()
+
+        if es_diferencia_fisica and not observaciones_almacen:
+            messages.error(
+                request,
+                "Explica la diferencia física encontrada antes de guardar el ajuste.",
+            )
+            return redirect(
+                f"{reverse('almacen:validar_requisicion_detalle', args=[requisicion.pk, validacion.pk])}"
+                "?embed=1&modo=diferencia_fisica"
+            )
 
         producto_exacto = None
         producto_alternativo = None
@@ -3454,6 +3919,8 @@ def validar_requisicion_detalle(request, pk, validacion_pk):
         "productos_almacen": productos_almacen,
         "estados_validacion": ValidacionRequisicionAlmacen.EstadoValidacion.choices,
         "correccion_abierta": correccion_abierta,
+        "modo_revision": modo_revision,
+        "es_diferencia_fisica": es_diferencia_fisica,
     }
 
     return render(
@@ -3473,6 +3940,7 @@ def recalcular_validacion_requisicion(request, pk):
         pk=pk,
         activo=True,
     )
+    asegurar_requisicion_enviada_almacen(requisicion)
 
     if request.method != "POST":
         return redirect(
@@ -3508,6 +3976,7 @@ def finalizar_validacion_requisicion(request, pk):
         pk=pk,
         activo=True,
     )
+    asegurar_requisicion_enviada_almacen(requisicion)
 
     if request.method != "POST":
         return redirect(
@@ -3570,6 +4039,27 @@ def finalizar_validacion_requisicion(request, pk):
             "resultado_proyectos_revisado_por",
             "actualizado_en",
         ]
+    )
+    resolver_evento_flujo(
+        evento="REQUISICION_ENVIADA_ALMACEN",
+        referencia_id=requisicion.pk,
+        modulo_destino=NotificacionSistema.ModuloDestino.ALMACEN,
+    )
+    notificar_evento_flujo(
+        evento="RESULTADO_ALMACEN_ENVIADO",
+        referencia_id=requisicion.pk,
+        titulo="Resultado de Almacén listo para revisión",
+        mensaje=f"{requisicion.folio} requiere revisión técnica de Proyectos.",
+        modulo_origen="ALMACEN",
+        modulo_destino=NotificacionSistema.ModuloDestino.PROYECTOS,
+        tipo=NotificacionSistema.TipoNotificacion.ALERTA,
+        url_destino=(
+            f"{reverse('ventas:proyectos_resultado_almacen', args=[requisicion.pk])}"
+            "?embed=1"
+        ),
+        tab_id=f"proyectos-resultado-almacen-{requisicion.pk}",
+        tab_title="Proyectos - Resultado de Almacén",
+        tab_icon="bi-clipboard2-check",
     )
     messages.success(
         request,
@@ -3993,6 +4483,14 @@ def baja_imprimir(request, pk):
         messages.error(request, "Primero genera el formato para asignarle un folio.")
         return redirect(f"{reverse('almacen:baja_detalle', args=[pk])}?embed=1")
     return render(request, "almacen/bajas/imprimir.html", {"baja": baja})
+
+
+
+
+
+
+
+
 
 
 @login_required

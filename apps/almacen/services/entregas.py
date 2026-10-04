@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Max
 from django.utils import timezone
 
 from apps.almacen.models import (
@@ -19,8 +20,6 @@ from apps.almacen.models import (
 from apps.recursos_humanos.services.instaladores_service import (
     tecnicos_instaladores_activos,
 )
-from apps.ventas.models import SiteSurveyEntrada
-from django.db.models import Q
 
 
 CERO = Decimal("0.00")
@@ -51,24 +50,85 @@ def instaladores_disponibles():
     return tecnicos_instaladores_activos()
 
 
-def asignaciones_instaladores_preparacion(preparacion):
-    requisicion = preparacion.requisicion
-    site_survey = (
-        SiteSurveyEntrada.objects.prefetch_related(
-            "instaladores_asignados__trabajador__area",
-            "instaladores_asignados__trabajador__puesto",
-        )
-        .filter(
-            Q(expediente_id=requisicion.expediente_id)
-            | Q(cotizacion_id=requisicion.cotizacion_id),
-            activo=True,
-        )
-        .order_by("-recibido_en", "-pk")
-        .first()
+def instaladores_programados_preparacion(preparacion):
+    """Técnicos realmente asignados a esta visita, no los propuestos originalmente."""
+    return list(
+        preparacion.instaladores_programados.select_related(
+            "area",
+            "puesto",
+        ).order_by("apellido_paterno", "apellido_materno", "nombre", "pk")
     )
-    return site_survey, list(
-        site_survey.instaladores_asignados.filter(activo=True) if site_survey else []
+
+
+def vale_inicial_preparacion(preparacion):
+    return preparacion.vales_salida.order_by("numero_salida", "pk").first()
+
+
+def ultimo_vale_preparacion(preparacion):
+    return preparacion.vales_salida.order_by("-numero_salida", "-pk").first()
+
+
+def vale_operativo_preparacion(preparacion):
+    """Selecciona el vale que todavía requiere la siguiente acción operativa."""
+    vales = list(
+        preparacion.vales_salida.prefetch_related("detalles").order_by(
+            "numero_salida", "pk"
+        )
     )
+    if not vales:
+        return None
+
+    for vale in vales:
+        if vale.estado in {
+            ValeSalidaAlmacen.Estado.BORRADOR,
+            ValeSalidaAlmacen.Estado.IMPRESO,
+        }:
+            return vale
+
+    # Import local para evitar acoplar la carga de ambos servicios.
+    from .devoluciones import cantidad_disponible_devolucion_detalle
+
+    for vale in vales:
+        if vale.estado != ValeSalidaAlmacen.Estado.ENTREGADO:
+            continue
+        detalles = list(vale.detalles.all())
+        if not detalles or any(
+            cantidad_disponible_devolucion_detalle(detalle) > CERO
+            for detalle in detalles
+        ):
+            return vale
+
+    # Todos están conciliados: el último queda como ancla documental para
+    # registrar o consultar la conclusión global de la visita.
+    return vales[-1]
+
+
+def vales_preparacion_terminados(preparacion):
+    """Indica si ningún vale de la visita conserva una acción logística."""
+    vales = list(
+        preparacion.vales_salida.prefetch_related("detalles").order_by(
+            "numero_salida", "pk"
+        )
+    )
+    if not vales:
+        return False
+
+    from .devoluciones import cantidad_disponible_devolucion_detalle
+
+    for vale in vales:
+        if vale.estado in {
+            ValeSalidaAlmacen.Estado.BORRADOR,
+            ValeSalidaAlmacen.Estado.IMPRESO,
+        }:
+            return False
+        if vale.estado == ValeSalidaAlmacen.Estado.ENTREGADO:
+            detalles = list(vale.detalles.all())
+            if not detalles or any(
+                cantidad_disponible_devolucion_detalle(detalle) > CERO
+                for detalle in detalles
+            ):
+                return False
+    return True
 
 
 @transaction.atomic
@@ -79,28 +139,47 @@ def generar_vale_preparacion(preparacion_id, usuario, observaciones=None):
         .select_related("requisicion")
         .get(pk=preparacion_id)
     )
-    existente = ValeSalidaAlmacen.objects.filter(preparacion=preparacion).first()
+    from apps.ventas.models import RequisicionMaterialVenta
+    from .preparaciones import (
+        ErrorSolicitudPreparacion,
+        asegurar_preparacion_enviada_almacen,
+    )
+
+    try:
+        asegurar_preparacion_enviada_almacen(preparacion)
+    except ErrorSolicitudPreparacion as exc:
+        raise ErrorEntregaAlmacen(str(exc)) from exc
+
+    if (
+        preparacion.requisicion.estado
+        == RequisicionMaterialVenta.EstadoRequisicion.GENERADA
+    ):
+        raise ErrorEntregaAlmacen(
+            "La requisición todavía no fue enviada a Almacén."
+        )
+    existente = ValeSalidaAlmacen.objects.filter(
+        preparacion=preparacion,
+        numero_salida=1,
+    ).first()
     if existente:
         return existente, True
     if preparacion.estado != PreparacionServicioAlmacen.Estado.LISTA_ENTREGA:
         raise ErrorEntregaAlmacen("La preparación debe estar cerrada y lista para entrega.")
 
-    site_survey, asignaciones = asignaciones_instaladores_preparacion(preparacion)
-    if not site_survey or not asignaciones:
+    if not preparacion.fecha_programada:
         raise ErrorEntregaAlmacen(
-            "El servicio no tiene instaladores asignados desde el Site Survey."
+            "La visita debe tener una fecha programada antes de generar el vale."
         )
-    no_vinculadas = [a.nombre_snapshot for a in asignaciones if not a.trabajador_id]
-    if no_vinculadas:
+
+    instaladores = instaladores_programados_preparacion(preparacion)
+    if not instaladores:
         raise ErrorEntregaAlmacen(
-            "Hay instaladores del Site Survey pendientes de vincular con RH: "
-            + ", ".join(no_vinculadas)
-            + "."
+            "La visita debe tener al menos un instalador programado antes de generar el vale."
         )
     vigentes = set(instaladores_disponibles().values_list("pk", flat=True))
-    if any(a.trabajador_id not in vigentes for a in asignaciones):
+    if any(instalador.pk not in vigentes for instalador in instaladores):
         raise ErrorEntregaAlmacen(
-            "Uno de los instaladores asignados ya no es un técnico activo."
+            "Uno de los instaladores programados ya no es un técnico activo."
         )
 
     reservas = list(
@@ -118,13 +197,14 @@ def generar_vale_preparacion(preparacion_id, usuario, observaciones=None):
     vale = ValeSalidaAlmacen.objects.create(
         preparacion=preparacion,
         folio=f"VS-{preparacion.pk:08d}",
+        numero_salida=1,
+        tipo_salida=ValeSalidaAlmacen.TipoSalida.INICIAL,
         estado=ValeSalidaAlmacen.Estado.BORRADOR,
         generado_por=usuario,
         fecha_generacion=timezone.now(),
         observaciones=(observaciones or "").strip() or None,
     )
-    for asignacion in asignaciones:
-        trabajador = asignacion.trabajador
+    for trabajador in instaladores:
         ValeSalidaAlmacenInstalador.objects.create(
             vale=vale,
             trabajador=trabajador,
@@ -149,6 +229,351 @@ def generar_vale_preparacion(preparacion_id, usuario, observaciones=None):
         )
     return vale, False
 
+
+@transaction.atomic
+def generar_salida_adicional_visita(
+    preparacion_id,
+    usuario,
+    producto_id=None,
+    cantidad=None,
+    observaciones=None,
+    partidas=None,
+):
+    """
+    Reserva material y genera UN solo vale adicional para una visita en sitio.
+
+    Permite:
+    - compatibilidad histórica con producto_id + cantidad;
+    - varias partidas en una misma salida mediante `partidas`.
+
+    Ejemplo:
+    partidas = [
+        {"producto_id": 10, "cantidad": "5"},
+        {"producto_id": 20, "cantidad": "2"},
+    ]
+    """
+
+    from .reservas import reservar_material_detalle
+
+    # ============================================================
+    # NORMALIZAR PARTIDAS
+    # ============================================================
+
+    if partidas is None:
+        partidas = [
+            {
+                "producto_id": producto_id,
+                "cantidad": cantidad,
+            }
+        ]
+
+    if not isinstance(partidas, (list, tuple)) or not partidas:
+        raise ErrorEntregaAlmacen(
+            "Agrega al menos un material o herramienta."
+        )
+
+    # Agrupamos productos repetidos para evitar dos partidas
+    # del mismo producto dentro del mismo vale.
+    solicitudes = {}
+
+    for partida in partidas:
+
+        producto_partida_id = partida.get("producto_id")
+        cantidad_partida = partida.get("cantidad")
+
+        try:
+            producto_partida_id = int(producto_partida_id)
+        except (TypeError, ValueError):
+            raise ErrorEntregaAlmacen(
+                "Selecciona correctamente todos los productos."
+            )
+
+        try:
+            cantidad_partida = Decimal(str(cantidad_partida))
+        except (TypeError, ValueError, ArithmeticError):
+            raise ErrorEntregaAlmacen(
+                "Todas las cantidades deben ser válidas."
+            )
+
+        if cantidad_partida <= CERO:
+            raise ErrorEntregaAlmacen(
+                "Todas las cantidades deben ser mayores que cero."
+            )
+
+        solicitudes.setdefault(
+            producto_partida_id,
+            CERO,
+        )
+
+        solicitudes[producto_partida_id] += cantidad_partida
+
+    # ============================================================
+    # BLOQUEAR VISITA
+    # ============================================================
+
+    preparacion = (
+        PreparacionServicioAlmacen.objects
+        .select_for_update()
+        .select_related(
+            "requisicion__expediente",
+        )
+        .get(
+            pk=preparacion_id,
+        )
+    )
+
+    if preparacion.estado != PreparacionServicioAlmacen.Estado.ENTREGADA:
+        raise ErrorEntregaAlmacen(
+            "Solo puede entregarse material adicional "
+            "cuando la visita está en sitio."
+        )
+
+    if preparacion.requisicion.expediente.estado == "CERRADO":
+        raise ErrorEntregaAlmacen(
+            "El servicio ya está cerrado."
+        )
+
+    # Solo BORRADOR e IMPRESO representan una salida todavía pendiente.
+    # Un vale CANCELADO no debe bloquear salidas futuras.
+    if preparacion.vales_salida.filter(
+        estado__in=[
+            ValeSalidaAlmacen.Estado.BORRADOR,
+            ValeSalidaAlmacen.Estado.IMPRESO,
+        ]
+    ).exists():
+        raise ErrorEntregaAlmacen(
+            "Ya existe un vale pendiente de completar para esta visita."
+        )
+
+    # ============================================================
+    # VALIDAR PRODUCTOS
+    # ============================================================
+
+    productos = list(
+        ProductoAlmacen.objects
+        .select_for_update()
+        .select_related(
+            "unidad",
+        )
+        .filter(
+            pk__in=solicitudes.keys(),
+            activo=True,
+        )
+    )
+
+    productos_por_id = {
+        producto.pk: producto
+        for producto in productos
+    }
+
+    if len(productos_por_id) != len(solicitudes):
+        raise ErrorEntregaAlmacen(
+            "Uno o más productos seleccionados no existen o están inactivos."
+        )
+
+    for producto in productos:
+
+        if producto.tipo_control not in {
+            ProductoAlmacen.TipoControl.CONSUMIBLE,
+            ProductoAlmacen.TipoControl.RETORNABLE,
+        }:
+            raise ErrorEntregaAlmacen(
+                (
+                    f"{producto.nombre} debe estar clasificado "
+                    "antes de entregarse."
+                )
+            )
+
+    # ============================================================
+    # INSTALADORES
+    # ============================================================
+
+    instaladores = instaladores_programados_preparacion(
+        preparacion
+    )
+
+    if not instaladores:
+        raise ErrorEntregaAlmacen(
+            "La visita no tiene instaladores programados."
+        )
+
+    # ============================================================
+    # SIGUIENTE NÚMERO DE SALIDA
+    # ============================================================
+
+    numero_salida = (
+        preparacion.vales_salida.aggregate(
+            numero=Max("numero_salida")
+        )["numero"]
+        or 0
+    ) + 1
+
+    # ============================================================
+    # CREAR PARTIDAS ADICIONALES
+    # ============================================================
+
+    detalles_creados = []
+
+    for producto_partida_id, cantidad_partida in solicitudes.items():
+
+        producto = productos_por_id[producto_partida_id]
+
+        origen = (
+            PreparacionServicioDetalle.Origen.HERRAMIENTA
+            if producto.tipo_control
+            == ProductoAlmacen.TipoControl.RETORNABLE
+            else PreparacionServicioDetalle.Origen.EXTRA
+        )
+
+        detalle = PreparacionServicioDetalle.objects.create(
+            preparacion=preparacion,
+            producto=producto,
+            origen=origen,
+            cantidad_cotizada=CERO,
+            cantidad_objetivo=cantidad_partida,
+            estado=PreparacionServicioDetalle.Estado.PENDIENTE,
+            observaciones=(observaciones or "").strip() or None,
+            agregado_por=usuario,
+        )
+
+        detalles_creados.append(
+            (
+                detalle,
+                producto,
+            )
+        )
+
+    # ============================================================
+    # RESERVAR TODO
+    #
+    # El motor normal solo permite reservar mientras la preparación
+    # está abierta. El cambio queda dentro de esta transacción.
+    #
+    # Si UNA sola partida falla, transaction.atomic revierte TODAS.
+    # ============================================================
+
+    preparacion.estado = (
+        PreparacionServicioAlmacen.Estado.EN_PREPARACION
+    )
+
+    preparacion.save(
+        update_fields=[
+            "estado",
+            "actualizado_en",
+        ]
+    )
+
+    reservas_por_detalle = []
+
+    for detalle, producto in detalles_creados:
+
+        resultado = reservar_material_detalle(
+            detalle.pk,
+            usuario,
+        )
+
+        if not resultado.completa:
+            raise ErrorEntregaAlmacen(
+                (
+                    f"La existencia disponible de {producto.nombre} "
+                    "no cubre completamente la salida adicional."
+                )
+            )
+
+        reservas = list(
+            ReservaMaterialAlmacen.objects
+            .select_related(
+                "detalle_preparacion__producto__unidad",
+                "existencia",
+            )
+            .filter(
+                detalle_preparacion=detalle,
+                estado=ReservaMaterialAlmacen.Estado.ACTIVA,
+            )
+        )
+
+        if not reservas:
+            raise ErrorEntregaAlmacen(
+                (
+                    f"No fue posible reservar existencia "
+                    f"para {producto.nombre}."
+                )
+            )
+
+        reservas_por_detalle.append(
+            (
+                detalle,
+                producto,
+                reservas,
+            )
+        )
+
+    # Volvemos a EN SITIO.
+    preparacion.estado = (
+        PreparacionServicioAlmacen.Estado.ENTREGADA
+    )
+
+    preparacion.save(
+        update_fields=[
+            "estado",
+            "actualizado_en",
+        ]
+    )
+
+    # ============================================================
+    # CREAR UN SOLO VALE
+    # ============================================================
+
+    vale = ValeSalidaAlmacen.objects.create(
+        preparacion=preparacion,
+        folio=(
+            f"VS-{preparacion.pk:08d}-"
+            f"{numero_salida:02d}"
+        ),
+        numero_salida=numero_salida,
+        tipo_salida=ValeSalidaAlmacen.TipoSalida.ADICIONAL,
+        estado=ValeSalidaAlmacen.Estado.BORRADOR,
+        generado_por=usuario,
+        fecha_generacion=timezone.now(),
+        observaciones=(observaciones or "").strip() or None,
+    )
+
+    # ============================================================
+    # SNAPSHOT DE INSTALADORES
+    # ============================================================
+
+    for trabajador in instaladores:
+
+        ValeSalidaAlmacenInstalador.objects.create(
+            vale=vale,
+            trabajador=trabajador,
+            nombre_snapshot=trabajador.nombre_completo,
+            puesto_snapshot=trabajador.puesto.nombre,
+        )
+
+    # ============================================================
+    # SNAPSHOT DE TODAS LAS PARTIDAS DEL VALE
+    # ============================================================
+
+    for detalle, producto, reservas in reservas_por_detalle:
+
+        for reserva in reservas:
+
+            ValeSalidaAlmacenDetalle.objects.create(
+                vale=vale,
+                reserva=reserva,
+                detalle_preparacion=detalle,
+                producto=producto,
+                existencia_origen=reserva.existencia,
+                cantidad=reserva.cantidad,
+                tipo_control=producto.tipo_control,
+                origen_preparacion=detalle.origen,
+                producto_nombre=producto.nombre,
+                producto_codigo=producto.codigo or None,
+                unidad=_unidad_snapshot(producto),
+            )
+
+    return vale
 
 @transaction.atomic
 def registrar_impresion_vale(vale_id):
@@ -268,9 +693,9 @@ def confirmar_entrega_preparacion(
     activas en material entregado.
 
     La operación es idempotente:
-    - una preparación solo genera un vale;
-    - si se llama nuevamente, devuelve el vale existente;
-    - nunca descuenta dos veces el inventario.
+    - una preparación puede tener varias salidas;
+    - cada confirmación procesa únicamente el vale pendiente actual;
+    - un vale ya entregado nunca vuelve a descontar inventario.
 
     Al entregar:
     - cantidad_total disminuye;
@@ -298,42 +723,78 @@ def confirmar_entrega_preparacion(
         )
     )
 
-
     # ============================================================
-    # IDEMPOTENCIA
+    # VALE PENDIENTE DE ENTREGA
     #
-    # Si ya existe vale, esta preparación ya fue entregada.
-    # Nunca volvemos a descontar inventario.
+    # Una misma visita puede tener:
+    # - vale inicial;
+    # - uno o más vales adicionales.
+    #
+    # Para confirmar una entrega únicamente puede existir como
+    # pendiente un vale BORRADOR o IMPRESO.
     # ============================================================
 
     vale_existente = (
         ValeSalidaAlmacen.objects
+        .select_for_update()
         .filter(
             preparacion=preparacion,
+            estado__in=[
+                ValeSalidaAlmacen.Estado.BORRADOR,
+                ValeSalidaAlmacen.Estado.IMPRESO,
+            ],
+        )
+        .order_by(
+            "-numero_salida",
+            "-pk",
         )
         .first()
     )
 
-    if vale_existente and vale_existente.estado == ValeSalidaAlmacen.Estado.ENTREGADO:
-        return _resultado_desde_vale(
-            vale_existente,
-            sin_cambios=True,
+    # ============================================================
+    # IDEMPOTENCIA
+    #
+    # Si ya no existe un vale pendiente, pero la última salida ya
+    # fue entregada o incluso terminó su devolución, no volvemos
+    # a descontar inventario.
+    # ============================================================
+
+    if vale_existente is None:
+
+        ultimo_vale = ultimo_vale_preparacion(
+            preparacion
         )
 
-
-    # ============================================================
-    # ESTADO OBLIGATORIO
-    # ============================================================
-
-    if (
-        preparacion.estado
-        != PreparacionServicioAlmacen.Estado.LISTA_ENTREGA
-    ):
-
         if (
-            preparacion.estado
-            == PreparacionServicioAlmacen.Estado.ENTREGADA
+            ultimo_vale
+            and ultimo_vale.estado
+            in {
+                ValeSalidaAlmacen.Estado.ENTREGADO,
+                ValeSalidaAlmacen.Estado.VISITA_TERMINADA,
+            }
         ):
+
+            return _resultado_desde_vale(
+                ultimo_vale,
+                sin_cambios=True,
+            )
+
+        raise ErrorEntregaAlmacen(
+            "No existe un vale pendiente de entrega para esta visita."
+        )
+
+    estado_valido = (
+        preparacion.estado == PreparacionServicioAlmacen.Estado.LISTA_ENTREGA
+        or (
+            vale_existente
+            and vale_existente.tipo_salida == ValeSalidaAlmacen.TipoSalida.ADICIONAL
+            and preparacion.estado == PreparacionServicioAlmacen.Estado.ENTREGADA
+        )
+    )
+
+    if not estado_valido:
+
+        if preparacion.estado == PreparacionServicioAlmacen.Estado.ENTREGADA:
 
             raise ErrorEntregaAlmacen(
                 (
@@ -349,8 +810,18 @@ def confirmar_entrega_preparacion(
                 "lista para entrega."
             )
         )
+    detalle_ids_vale = set(
+        vale_existente.detalles.values_list(
+            "detalle_preparacion_id",
+            flat=True,
+        )
+    )
 
+    if not detalle_ids_vale:
 
+        raise ErrorEntregaAlmacen(
+            "El vale pendiente no contiene partidas para entregar."
+        )
     # ============================================================
     # BLOQUEAR DETALLES DE PREPARACIÓN
     # ============================================================
@@ -364,6 +835,7 @@ def confirmar_entrega_preparacion(
         )
         .filter(
             preparacion=preparacion,
+            pk__in=detalle_ids_vale,
         )
         .order_by(
             "pk",
@@ -387,7 +859,17 @@ def confirmar_entrega_preparacion(
     # ============================================================
     # BLOQUEAR RESERVAS ACTIVAS
     # ============================================================
+    reserva_ids_vale = set(
+        vale_existente.detalles.values_list(
+            "reserva_id",
+            flat=True,
+        )
+    )
 
+    if not reserva_ids_vale:
+        raise ErrorEntregaAlmacen(
+            "El vale pendiente no contiene reservas asociadas."
+        )
     reservas = list(
         ReservaMaterialAlmacen.objects
         .select_for_update()
@@ -398,6 +880,7 @@ def confirmar_entrega_preparacion(
             "existencia",
         )
         .filter(
+            pk__in=reserva_ids_vale,
             detalle_preparacion__preparacion=preparacion,
             estado=ReservaMaterialAlmacen.Estado.ACTIVA,
         )
@@ -415,6 +898,35 @@ def confirmar_entrega_preparacion(
                 "pero no tiene reservas activas."
             )
         )
+
+    # En salidas adicionales solo se validan las partidas que pertenecen
+    # al vale pendiente actual; las anteriores ya tienen reservas consumidas.
+    ids_detalles_reservados = {
+        reserva.detalle_preparacion_id for reserva in reservas
+    }
+    detalles_operativos = [
+        detalle
+        for detalle in detalles_operativos
+        if detalle.pk in ids_detalles_reservados
+    ]
+    ids_detalles_reservados = {
+        reserva.detalle_preparacion_id
+        for reserva in reservas
+    }
+
+    if ids_detalles_reservados != detalle_ids_vale:
+        raise ErrorEntregaAlmacen(
+            (
+                "Las reservas activas no coinciden con las "
+                "partidas del vale pendiente."
+            )
+        )
+
+    detalles_operativos = [
+        detalle
+        for detalle in detalles_operativos
+        if detalle.pk in ids_detalles_reservados
+    ]
 
 
     # ============================================================

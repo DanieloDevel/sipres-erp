@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from apps.almacen.models import (
     ConclusionVisitaAlmacen,
-    CuarentenaAlmacen,
+    CompraExternaServicio,
     IncidenciaDevolucionAlmacen,
     PreparacionServicioAlmacen,
     PreparacionServicioDetalle,
@@ -16,10 +16,111 @@ from apps.almacen.models import (
 from apps.ventas.models import ExpedienteServicio
 
 from .devoluciones import cantidad_disponible_devolucion_detalle
+from .incidencias import cuarentenas_bloqueantes_servicio
+
+from apps.recursos_humanos.services.instaladores_service import (
+    tecnicos_instaladores_activos,
+)
 
 
 class ErrorConclusionVisita(ValueError):
     pass
+
+class ErrorProgramacionVisita(ValueError):
+    pass
+
+
+@transaction.atomic
+def programar_visita_servicio(
+    preparacion_id,
+    usuario,
+    fecha_programada,
+    hora_programada=None,
+    instaladores_ids=None,
+    observaciones=None,
+):
+    preparacion = (
+        PreparacionServicioAlmacen.objects
+        .select_for_update()
+        .select_related(
+            "requisicion__expediente",
+        )
+        .prefetch_related(
+            "instaladores_programados",
+        )
+        .get(pk=preparacion_id)
+    )
+
+    expediente = preparacion.requisicion.expediente
+
+    if expediente.estado == ExpedienteServicio.EstadoExpediente.CERRADO:
+        raise ErrorProgramacionVisita(
+            "El servicio ya está cerrado."
+        )
+
+    vale = getattr(preparacion, "vale_salida", None)
+
+    if vale:
+        raise ErrorProgramacionVisita(
+            "La visita ya tiene un vale generado y no puede reprogramarse."
+        )
+
+    if not fecha_programada:
+        raise ErrorProgramacionVisita(
+            "Selecciona la fecha de la visita."
+        )
+
+    if fecha_programada < timezone.localdate():
+        raise ErrorProgramacionVisita(
+            "La visita no puede programarse en una fecha anterior a hoy."
+        )
+
+    instaladores_ids = {
+        int(instalador_id)
+        for instalador_id in (instaladores_ids or [])
+        if str(instalador_id).isdigit()
+    }
+
+    if not instaladores_ids:
+        raise ErrorProgramacionVisita(
+            "Selecciona al menos un instalador."
+        )
+
+    instaladores_validos = list(
+        tecnicos_instaladores_activos().filter(
+            pk__in=instaladores_ids,
+        )
+    )
+
+    if len(instaladores_validos) != len(instaladores_ids):
+        raise ErrorProgramacionVisita(
+            "Uno de los instaladores seleccionados no es un técnico activo."
+        )
+
+    preparacion.fecha_programada = fecha_programada
+    preparacion.hora_programada = hora_programada
+    preparacion.observaciones_programacion = (
+        (observaciones or "").strip() or None
+    )
+    preparacion.programada_por = usuario
+    preparacion.fecha_programacion = timezone.now()
+
+    preparacion.save(
+        update_fields=[
+            "fecha_programada",
+            "hora_programada",
+            "observaciones_programacion",
+            "programada_por",
+            "fecha_programacion",
+            "actualizado_en",
+        ]
+    )
+
+    preparacion.instaladores_programados.set(
+        instaladores_validos
+    )
+
+    return preparacion
 
 
 @transaction.atomic
@@ -36,14 +137,17 @@ def crear_preparacion_siguiente_visita(requisicion_id, usuario, partidas, observ
     preparaciones = list(
         PreparacionServicioAlmacen.objects.select_for_update()
         .filter(requisicion=requisicion)
-        .select_related("vale_salida__conclusion_visita")
+        .prefetch_related("vales_salida__conclusion_visita")
         .order_by("numero_visita", "pk")
     )
     if not preparaciones:
         raise ErrorConclusionVisita("La requisición todavía no tiene una primera visita.")
     ultima = preparaciones[-1]
-    vale = getattr(ultima, "vale_salida", None)
-    conclusion = getattr(vale, "conclusion_visita", None) if vale else None
+    conclusion = (
+        ConclusionVisitaAlmacen.objects.filter(vale__preparacion=ultima)
+        .order_by("-pk")
+        .first()
+    )
     if not conclusion or conclusion.resultado != ConclusionVisitaAlmacen.Resultado.REQUIERE_OTRA_VISITA:
         raise ErrorConclusionVisita(
             "La visita anterior debe estar concluida como 'Requiere otra visita'."
@@ -87,9 +191,7 @@ def crear_preparacion_siguiente_visita(requisicion_id, usuario, partidas, observ
     preparacion = PreparacionServicioAlmacen.objects.create(
         requisicion=requisicion,
         numero_visita=siguiente_numero,
-        estado=PreparacionServicioAlmacen.Estado.EN_PREPARACION,
-        solicitada_por=usuario,
-        fecha_solicitud=timezone.now(),
+        estado=PreparacionServicioAlmacen.Estado.PENDIENTE,
         observaciones=(observaciones or "").strip() or None,
     )
     for producto_id, cantidad, nota in partidas_limpias:
@@ -127,8 +229,31 @@ def registrar_conclusion_visita(vale_id, usuario, resultado, resumen, pendientes
     ).get(pk=vale_id)
     if hasattr(vale, "conclusion_visita"):
         return vale.conclusion_visita
-    if not visita_logisticamente_terminada(vale):
+    vales_visita = list(
+        ValeSalidaAlmacen.objects.select_for_update()
+        .filter(preparacion=vale.preparacion)
+        .prefetch_related("detalles")
+        .order_by("numero_salida", "pk")
+    )
+    if any(
+        item.estado not in {
+            ValeSalidaAlmacen.Estado.ENTREGADO,
+            ValeSalidaAlmacen.Estado.VISITA_TERMINADA,
+        }
+        for item in vales_visita
+    ):
+        raise ErrorConclusionVisita(
+            "Todos los vales de la visita deben estar entregados antes de concluirla."
+        )
+    if any(not visita_logisticamente_terminada(item) for item in vales_visita):
         raise ErrorConclusionVisita("Primero deben resolverse todas las partidas de la visita.")
+    if CompraExternaServicio.objects.filter(
+        preparacion=vale.preparacion,
+        estado=CompraExternaServicio.Estado.PENDIENTE_CONCILIACION,
+    ).exists():
+        raise ErrorConclusionVisita(
+            "La visita tiene compras externas pendientes de conciliación."
+        )
     resumen = (resumen or "").strip()
     pendientes = (pendientes or "").strip()
     if not resumen:
@@ -171,12 +296,17 @@ def cerrar_servicio_desde_visita(vale_id, usuario):
     ).prefetch_related("detalles")
     if any(not visita_logisticamente_terminada(item) for item in vales):
         raise ErrorConclusionVisita("El servicio todavía tiene visitas con materiales pendientes.")
-    if vales.exclude(conclusion_visita__isnull=False).exists():
+    preparaciones = list(
+        PreparacionServicioAlmacen.objects.filter(
+            requisicion__expediente=expediente,
+        ).prefetch_related("vales_salida__conclusion_visita")
+    )
+    if any(
+        not any(hasattr(item, "conclusion_visita") for item in preparacion.vales_salida.all())
+        for preparacion in preparaciones
+    ):
         raise ErrorConclusionVisita("Todas las visitas deben tener una conclusión registrada.")
-    if CuarentenaAlmacen.objects.filter(
-        detalle_devolucion__devolucion__vale__preparacion__requisicion__expediente=expediente,
-        estado__in=[CuarentenaAlmacen.Estado.PENDIENTE_REVISION, CuarentenaAlmacen.Estado.REPARACION],
-    ).exists():
+    if cuarentenas_bloqueantes_servicio(expediente).exists():
         raise ErrorConclusionVisita("Existen herramientas en cuarentena pendientes de resolver.")
     if IncidenciaDevolucionAlmacen.objects.filter(
         vale__preparacion__requisicion__expediente=expediente,

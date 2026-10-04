@@ -160,7 +160,7 @@
             {% if vale_salida %}
             <span>Vale {{ vale_salida.folio }}: {{ vale_salida.get_estado_display }}.</span>
             {% else %}
-            <span>Selecciona los instaladores y genera el vale. Esto todavía no descuenta inventario.</span>
+            <span>Verifica la programación de la visita y genera el vale. Esto todavía no descuenta inventario.</span>
             {% endif %}
 
         </div>
@@ -171,22 +171,31 @@
 
             {% csrf_token %}
 
-            <strong>Instaladores asignados desde Site Survey</strong>
+            <strong>Programación de la visita {{ preparacion.numero_visita }}</strong>
             <div class="form-control">
-                {% for asignacion in instaladores_asignados %}
                 <div>
-                    {{ asignacion.nombre_snapshot }}
-                    {% if not asignacion.trabajador_id %}<span class="text-danger">— pendiente de vincular con RH</span>{% endif %}
+                    <strong>Fecha:</strong>
+                    {% if preparacion.fecha_programada %}
+                        {{ preparacion.fecha_programada|date:"d/m/Y" }}
+                        {% if preparacion.hora_programada %}a las {{ preparacion.hora_programada|time:"H:i" }}{% endif %}
+                    {% else %}
+                        <span class="text-danger">Pendiente de programar</span>
+                    {% endif %}
+                </div>
+                <strong>Instaladores programados</strong>
+                {% for instalador in instaladores_programados %}
+                <div>
+                    {{ instalador.nombre_completo }} — {{ instalador.puesto.nombre }}
                 </div>
                 {% empty %}
-                <span class="text-danger">Este servicio no tiene instaladores asignados.</span>
+                <span class="text-danger">Esta visita no tiene instaladores programados.</span>
                 {% endfor %}
             </div>
             <textarea name="observaciones" class="form-control mt-2" rows="2" placeholder="Observaciones / condición de salida"></textarea>
 
             <button type="submit"
                     class="btn btn-success"
-                    {% if not instaladores_asignados_validos %}disabled{% endif %}>
+                    {% if not programacion_vale_completa %}disabled{% endif %}>
 
                 <i class="bi bi-printer"></i>
                 Generar e imprimir vale
@@ -205,61 +214,11 @@
     </div>
 
     {% if vale_salida and vale_salida.estado != "ENTREGADO" %}
-    <div class="preparacion-cierre" id="evidencias-entrega">
-        <div>
-            <strong>Evidencias antes de descontar</strong>
-            {% if faltantes_evidencia %}
-            <span>Falta: {{ faltantes_evidencia|join:", " }}.</span>
-            {% else %}
-            <span>Expediente completo. Ya puedes confirmar la entrega física.</span>
-            {% endif %}
-        </div>
-        <form method="post" enctype="multipart/form-data" action="{% url 'almacen:cargar_evidencia_entrega' vale_salida.pk %}" class="vale-form">
-            {% csrf_token %}
-            <label>Foto del material en conjunto</label>
-            <div class="evidencia-selector">
-                <input class="form-control" id="foto-material" type="file" name="foto_material" accept="image/*" capture="environment">
-                <button class="btn btn-outline-secondary js-ver-evidencia" type="button"
-                        data-input-id="foto-material"
-                        data-existing-url="{% if evidencia_material_actual %}{{ evidencia_material_actual.archivo.url }}{% endif %}"
-                        {% if not evidencia_material_actual %}disabled{% endif %}>
-                    <i class="bi bi-eye"></i> <span>Ver documento cargado</span>
-                </button>
-            </div>
-            <label>Foto de herramientas / condición</label>
-            <div class="evidencia-selector">
-                <input class="form-control" id="foto-herramienta" type="file" name="foto_herramienta" accept="image/*" capture="environment">
-                <button class="btn btn-outline-secondary js-ver-evidencia" type="button"
-                        data-input-id="foto-herramienta"
-                        data-existing-url="{% if evidencia_herramienta_actual %}{{ evidencia_herramienta_actual.archivo.url }}{% endif %}"
-                        {% if not evidencia_herramienta_actual %}disabled{% endif %}>
-                    <i class="bi bi-eye"></i> <span>Ver documento cargado</span>
-                </button>
-            </div>
-            <label>Vale firmado (foto o PDF)</label>
-            <div class="evidencia-selector">
-                <input class="form-control" id="vale-firmado" type="file" name="vale_firmado" accept="image/*,application/pdf" capture="environment">
-                <button class="btn btn-outline-secondary js-ver-evidencia" type="button"
-                        data-input-id="vale-firmado"
-                        data-existing-url="{% if evidencia_vale_firmado_actual %}{{ evidencia_vale_firmado_actual.archivo.url }}{% endif %}"
-                        {% if not evidencia_vale_firmado_actual %}disabled{% endif %}>
-                    <i class="bi bi-eye"></i> <span>Ver documento cargado</span>
-                </button>
-            </div>
-            <textarea class="form-control" name="observaciones_evidencia" rows="2" placeholder="Observaciones de evidencia"></textarea>
-            <button class="btn btn-primary" type="submit">Cargar evidencias</button>
-        </form>
-        <form method="post" action="{% url 'almacen:confirmar_entrega_servicio' preparacion.pk %}?embed=1">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-success" {% if faltantes_evidencia %}disabled{% endif %}
-                    onclick="return confirm('¿Confirmar entrega? Ahora sí se descontarán las existencias.');">
-                Entregar y descontar inventario
-            </button>
-        </form>
-    </div>
+        {% include "almacen/preparaciones/partials/evidencias_entrega.html" %}
     {% endif %}
 
     {% elif preparacion.estado == "ENTREGADA" and vale_salida %}
+    {% if vale_salida.estado == "ENTREGADO" or vale_salida.estado == "VISITA_TERMINADA" %}
     <div class="preparacion-cierre listo">
         <div><strong>Entrega confirmada — {{ vale_salida.folio }}</strong><span>Inventario descontado el {{ vale_salida.fecha_entrega|date:"d/m/Y H:i" }}.</span></div>
         <div class="entrega-confirmada-acciones">
@@ -271,6 +230,39 @@
             {% endif %}
         </div>
     </div>
+    <a class="btn btn-primary" href="{% url 'almacen:material_urgente_servicio' preparacion.pk %}?embed=1">
+        <i class="bi bi-lightning-charge"></i> Entrega urgente desde Almacén
+    </a>
+    <a class="btn btn-outline-warning" href="{% url 'almacen:compra_externa_servicio' preparacion.pk %}?embed=1">
+        <i class="bi bi-receipt"></i> Registrar material externo
+    </a>
+    {% else %}
+    <div class="preparacion-cierre bloqueado">
+        <div>
+            <strong>Salida adicional {{ vale_salida.folio }} pendiente</strong>
+            <span>Carga las evidencias y confirma la entrega para descontar este material.</span>
+        </div>
+        <a class="btn btn-outline-primary" target="_blank" href="{% url 'almacen:imprimir_vale_salida' vale_salida.pk %}">
+            <i class="bi bi-printer"></i> Ver o imprimir vale adicional
+        </a>
+    </div>
+    {% include "almacen/preparaciones/partials/evidencias_entrega.html" %}
+    {% endif %}
+
+    {% if vales_salida|length > 1 %}
+    <div class="preparacion-cierre">
+        <div>
+            <strong>Historial de salidas de esta visita</strong>
+            {% for vale in vales_salida %}
+            <span>
+                Salida {{ vale.numero_salida }} · {{ vale.get_tipo_salida_display }} ·
+                {{ vale.folio }} · {{ vale.get_estado_display }}
+                — <a target="_blank" href="{% url 'almacen:imprimir_vale_salida' vale.pk %}">ver vale</a>
+            </span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
 
     {% elif preparacion_modificable %}
 
@@ -680,6 +672,7 @@
                                                             · {{ reserva.cantidad|floatformat:2 }}
                                                         </strong>
 
+
                                                     </div>
 
                                                 </div>
@@ -709,6 +702,7 @@
                                                 <small>
                                                     Ubicación sugerida
                                                 </small>
+
 
                                             </div>
 
@@ -1312,6 +1306,7 @@ document.querySelectorAll(".js-ver-evidencia").forEach(boton => {
 });
 
 </script>
+
 
 
 {% endblock %}

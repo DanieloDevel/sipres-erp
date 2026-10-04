@@ -5,17 +5,28 @@ from .reservas import (
     reservar_material_detalle,
 )
 from .preparaciones import (
+    crear_borrador_visita_inicial,
     ErrorCierrePreparacion,
+    ErrorSolicitudPreparacion,
     ResultadoCierrePreparacion,
     cerrar_preparacion_para_entrega,
+    asegurar_preparacion_enviada_almacen,
+    enviar_visita_sucesiva_almacen,
+    preparacion_enviada_almacen,
+    solicitar_visita_inicial,
 )
 from .entregas import (
     ErrorEntregaAlmacen,
     ResultadoEntregaAlmacen,
     confirmar_entrega_preparacion,
-    asignaciones_instaladores_preparacion,
+    instaladores_programados_preparacion,
+    ultimo_vale_preparacion,
+    vale_inicial_preparacion,
+    vale_operativo_preparacion,
+    vales_preparacion_terminados,
     evidencias_faltantes,
     generar_vale_preparacion,
+    generar_salida_adicional_visita,
     instaladores_disponibles,
     registrar_impresion_vale,
 )
@@ -30,9 +41,15 @@ from .devoluciones import (
 )
 from .incidencias import ErrorResolucionAlmacen, resolver_cuarentena, resolver_incidencia
 from .bajas import ErrorBajaAlmacen, solicitar_baja, generar_formato_baja, cargar_formato_baja, aplicar_baja
-from .visitas import ErrorConclusionVisita, crear_preparacion_siguiente_visita, registrar_conclusion_visita, cerrar_servicio_desde_visita
+from .visitas import ErrorConclusionVisita, crear_preparacion_siguiente_visita, registrar_conclusion_visita, cerrar_servicio_desde_visita, ErrorProgramacionVisita, programar_visita_servicio
 from .correcciones_devolucion import ErrorCorreccionDevolucion, solicitar_correccion_devolucion, resolver_correccion_devolucion
 from .historial import construir_historial_almacen
+from .compras_externas import (
+    ErrorCompraExterna,
+    conciliar_compra_externa,
+    registrar_compra_externa_directa,
+)
+from .conciliacion_materiales import obtener_conciliacion_servicio, obtener_conciliacion_visita
 
 __all__ = [
     "ErrorReservaMaterial",
@@ -42,13 +59,24 @@ __all__ = [
     "ErrorCierrePreparacion",
     "ResultadoCierrePreparacion",
     "cerrar_preparacion_para_entrega",
+    "ErrorSolicitudPreparacion",
+    "solicitar_visita_inicial",
+    "crear_borrador_visita_inicial",
+    "asegurar_preparacion_enviada_almacen",
+    "enviar_visita_sucesiva_almacen",
+    "preparacion_enviada_almacen",
 
     "ErrorEntregaAlmacen",
     "ResultadoEntregaAlmacen",
     "confirmar_entrega_preparacion",
-    "asignaciones_instaladores_preparacion",
+    "instaladores_programados_preparacion",
+    "ultimo_vale_preparacion",
+    "vale_inicial_preparacion",
+    "vale_operativo_preparacion",
+    "vales_preparacion_terminados",
     "evidencias_faltantes",
     "generar_vale_preparacion",
+    "generar_salida_adicional_visita",
     "instaladores_disponibles",
     "registrar_impresion_vale",
     "ErrorDevolucionAlmacen",
@@ -71,8 +99,15 @@ __all__ = [
     "crear_preparacion_siguiente_visita",
     "registrar_conclusion_visita",
     "cerrar_servicio_desde_visita",
+    "ErrorProgramacionVisita",
+    "programar_visita_servicio",
     "ErrorCorreccionDevolucion",
     "solicitar_correccion_devolucion",
     "resolver_correccion_devolucion",
     "construir_historial_almacen",
+    "ErrorCompraExterna",
+    "conciliar_compra_externa",
+    "registrar_compra_externa_directa",
+    "obtener_conciliacion_visita",
+    "obtener_conciliacion_servicio",
 ]

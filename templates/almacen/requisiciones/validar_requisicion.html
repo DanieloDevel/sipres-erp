@@ -170,8 +170,8 @@
                 </strong>
 
                 <p>
-                    Los materiales disponibles ya fueron resueltos
-                    automáticamente y no necesitan captura adicional.
+                    La relación conserva visibles también los materiales completos
+                    para que puedas comprobarlos físicamente.
                 </p>
             </div>
 
@@ -201,10 +201,10 @@
 
 
     <!-- =========================================================
-         REQUIEREN ATENCIÓN
+         RELACIÓN COMPLETA
     ========================================================== -->
 
-    {% if validaciones_atencion %}
+    {% if validaciones %}
 
         <section class="validar-materiales-seccion">
 
@@ -213,19 +213,20 @@
                 <div>
 
                     <h2>
-                        <i class="bi bi-exclamation-triangle-fill"></i>
-                        Requieren atención
+                        <i class="bi bi-card-checklist"></i>
+                        Material requerido por Proyectos
                     </h2>
 
                     <p>
-                        Revisa estos materiales antes de enviar
-                        el resultado a Proyectos.
+                        Revisa la relación completa antes de enviar
+                        el resultado a Proyectos. Las partidas completas
+                        también deben comprobarse físicamente.
                     </p>
 
                 </div>
 
                 <span class="validar-contador-atencion">
-                    {{ total_atencion }}
+                    {{ total_partidas }}
                 </span>
 
             </div>
@@ -234,11 +235,11 @@
             <div class="validar-materiales-lista">
 
 
-                {% for validacion in validaciones_atencion %}
+                {% for validacion in validaciones %}
                 {% with detalle=validacion.detalle_requisicion %}
 
 
-                    <article class="validar-material-card material-atencion">
+                    <article class="validar-material-card {% if validacion.estado == 'DISPONIBLE_EXACTO' %}material-ok{% else %}material-atencion{% endif %}">
 
 
                         <!-- IMAGEN -->
@@ -274,7 +275,14 @@
                                 </span>
 
 
-                                {% if validacion.estado == "DISPONIBLE_PARCIAL" %}
+                                {% if validacion.estado == "DISPONIBLE_EXACTO" %}
+
+                                    <span class="validar-estado estado-ok">
+                                        <i class="bi bi-check-circle-fill"></i>
+                                        Completo
+                                    </span>
+
+                                {% elif validacion.estado == "DISPONIBLE_PARCIAL" %}
 
                                     <span class="validar-estado estado-parcial">
                                         <i class="bi bi-exclamation-circle-fill"></i>
@@ -387,6 +395,14 @@
                                     </strong>
                                 </div>
 
+                                <div>
+                                    <span>Cubiertos</span>
+
+                                    <strong>
+                                        {{ validacion.cantidad_cubierta|floatformat:2 }}
+                                    </strong>
+                                </div>
+
 
                                 <div>
                                     <span>Faltan</span>
@@ -421,9 +437,9 @@
 
                             <!-- UBICACIÓN -->
 
-                            {% if validacion.primera_sugerencia %}
+                            {% if validacion.sugerencias_toma.all %}
 
-                                {% with sugerencia=validacion.primera_sugerencia %}
+                                {% for sugerencia in validacion.sugerencias_toma.all %}
 
                                     <div class="validar-ubicacion">
 
@@ -431,9 +447,7 @@
 
                                         <div>
 
-                                            <span>
-                                                Tomar material de
-                                            </span>
+                                            <span>Tomar {{ sugerencia.cantidad_sugerida_tomar|floatformat:2 }} de</span>
 
                                             <strong>
 
@@ -449,20 +463,11 @@
                                             </strong>
 
 
-                                            {% if validacion.sugerencias_toma.count > 1 %}
-
-                                                <small>
-                                                    y {{ validacion.sugerencias_toma.count|add:"-1" }}
-                                                    ubicación(es) más
-                                                </small>
-
-                                            {% endif %}
-
                                         </div>
 
                                     </div>
 
-                                {% endwith %}
+                                {% endfor %}
 
                             {% endif %}
 
@@ -475,11 +480,15 @@
 
                             {% if not requisicion.resultado_almacen_enviado %}
 
-                                <a href="{% url 'almacen:validar_requisicion_detalle' requisicion.pk validacion.pk %}?embed=1"
-                                class="btn btn-primary">
+                                <a href="{% url 'almacen:validar_requisicion_detalle' requisicion.pk validacion.pk %}?embed=1{% if validacion.estado == 'DISPONIBLE_EXACTO' %}&amp;modo=diferencia_fisica{% endif %}"
+                                class="btn {% if validacion.estado == 'DISPONIBLE_EXACTO' %}btn-outline-warning{% else %}btn-primary{% endif %}">
 
-                                    <i class="bi bi-search"></i>
-                                    Revisar situación
+                                    <i class="bi {% if validacion.estado == 'DISPONIBLE_EXACTO' %}bi-exclamation-diamond{% else %}bi-search{% endif %}"></i>
+                                    {% if validacion.estado == 'DISPONIBLE_EXACTO' %}
+                                        Reportar diferencia física
+                                    {% else %}
+                                        Revisar situación
+                                    {% endif %}
 
                                 </a>
 
@@ -499,7 +508,11 @@
                                             data-bs-target="#modalCorregirValidacion{{ validacion.pk }}">
 
                                         <i class="bi bi-pencil-square"></i>
-                                        Corregir
+                                        {% if validacion.estado == 'DISPONIBLE_EXACTO' %}
+                                            Reportar diferencia física
+                                        {% else %}
+                                            Corregir
+                                        {% endif %}
 
                                     </button>
 
@@ -524,230 +537,6 @@
 
 
             </div>
-
-        </section>
-
-    {% endif %}
-
-
-
-    <!-- =========================================================
-         MATERIALES DISPONIBLES
-    ========================================================== -->
-
-    {% if validaciones_listas %}
-
-        <section class="validar-materiales-seccion validar-materiales-ok">
-
-            <details {% if not validaciones_atencion %}open{% endif %}>
-
-                <summary>
-
-                    <div>
-
-                        <h2>
-                            <i class="bi bi-check-circle-fill"></i>
-                            Material disponible
-                        </h2>
-
-                        <p>
-                            Estas partidas pueden cubrirse
-                            con las existencias actuales.
-                        </p>
-
-                    </div>
-
-                    <span class="validar-contador-ok">
-                        {{ total_completas }}
-                    </span>
-
-                </summary>
-
-
-                <div class="validar-materiales-lista">
-
-
-                    {% for validacion in validaciones_listas %}
-                    {% with detalle=validacion.detalle_requisicion %}
-
-
-                        <article class="validar-material-card material-ok">
-
-
-                            <div class="validar-material-imagen">
-
-                                {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
-
-                                    <img src="{{ detalle.producto_cotizable.imagen.url }}"
-                                         alt="{{ detalle.descripcion }}">
-
-                                {% else %}
-
-                                    <div class="validar-material-placeholder">
-                                        <i class="bi bi-box"></i>
-                                    </div>
-
-                                {% endif %}
-
-                            </div>
-
-
-
-                            <div class="validar-material-info">
-
-                                <div class="validar-material-superior">
-
-                                    <span class="validar-partida">
-                                        Material {{ detalle.partida }}
-                                    </span>
-
-                                    <span class="validar-estado estado-ok">
-                                        <i class="bi bi-check-circle-fill"></i>
-                                        Disponible
-                                    </span>
-
-                                </div>
-
-
-                                <h3>
-                                    {{ detalle.descripcion }}
-                                </h3>
-
-
-                                {% if validacion.producto_resultado %}
-
-                                    <div class="validar-producto-encontrado">
-
-                                        <i class="bi bi-box-seam"></i>
-
-                                        <div>
-
-                                            <span>
-                                                Producto
-                                            </span>
-
-                                            <strong>
-                                                {{ validacion.producto_resultado.nombre }}
-                                            </strong>
-
-                                        </div>
-
-                                    </div>
-
-                                {% endif %}
-
-
-                                <div class="validar-material-cantidades">
-
-                                    <div>
-                                        <span>Necesitan</span>
-                                        <strong>
-                                            {{ detalle.cantidad_requerida|floatformat:2 }}
-                                        </strong>
-                                    </div>
-
-                                    <div>
-                                        <span>Disponibles</span>
-                                        <strong>
-                                            {{ validacion.disponible_visual|floatformat:2 }}
-                                        </strong>
-                                    </div>
-
-                                    <div>
-                                        <span>Faltan</span>
-                                        <strong class="texto-ok">
-                                            0
-                                        </strong>
-                                    </div>
-
-                                </div>
-
-
-                                {% if validacion.primera_sugerencia %}
-
-                                    {% with sugerencia=validacion.primera_sugerencia %}
-
-                                        <div class="validar-ubicacion">
-
-                                            <i class="bi bi-geo-alt-fill"></i>
-
-                                            <div>
-
-                                                <span>
-                                                    Ubicación sugerida
-                                                </span>
-
-                                                <strong>
-                                                    {{ sugerencia.existencia.ubicacion.nombre }}
-                                                </strong>
-
-                                            </div>
-
-                                        </div>
-
-                                    {% endwith %}
-
-                                {% endif %}
-
-                            </div>
-
-
-
-                            <div class="validar-material-accion">
-
-                                {% if not requisicion.resultado_almacen_enviado %}
-
-                                    <a href="{% url 'almacen:validar_requisicion_detalle' requisicion.pk validacion.pk %}?embed=1"
-                                    class="btn btn-outline-secondary">
-
-                                        <i class="bi bi-pencil"></i>
-                                        Ajustar
-
-                                    </a>
-
-                                {% else %}
-
-                                    <div class="validar-material-acciones-enviado">
-
-                                        <span class="validar-material-bloqueado">
-                                            <i class="bi bi-check-circle-fill"></i>
-                                            Enviado a Proyectos
-                                        </span>
-
-
-                                        <button type="button"
-                                                class="btn btn-outline-warning"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#modalCorregirValidacion{{ validacion.pk }}">
-
-                                            <i class="bi bi-pencil-square"></i>
-                                            Corregir
-
-                                        </button>
-
-                                    </div>
-
-                                {% endif %}
-
-                            </div>
-
-
-                        </article>
-
-                        {% if requisicion.resultado_almacen_enviado %}
-
-                            {% include 'almacen/requisiciones/partials/modal_corregir_validacion.html' %}
-
-                        {% endif %}
-
-
-                    {% endwith %}
-                    {% endfor %}
-
-
-                </div>
-
-            </details>
 
         </section>
 
@@ -875,5 +664,6 @@
 
 
 </div>
+
 
 {% endblock %}

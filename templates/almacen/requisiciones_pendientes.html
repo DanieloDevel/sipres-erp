@@ -140,7 +140,7 @@
                 <div class="almacen-requisicion-estado-icono">
 
 
-                    {% if requisicion.asistente_estado == "DEVOLUCION" %}
+                    {% if requisicion.asistente_estado == "DEVOLUCION" or requisicion.asistente_estado == "CONCILIACION_EXTERNA" %}
 
                         <div class="almacen-icono-circulo estado-en-sitio">
                             <i class="bi bi-geo-alt-fill"></i>
@@ -204,6 +204,8 @@
                                 En sitio / instalación
                             </span>
 
+                        {% elif requisicion.asistente_estado == "CONCILIACION_EXTERNA" %}
+                            <span class="almacen-estado almacen-estado-revision">Conciliación externa pendiente</span>
                         {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}
 
                             <span class="almacen-requisicion-estado estado-visita-terminada">
@@ -508,6 +510,8 @@
                         <a href="{% url 'almacen:preparacion_servicio' requisicion.preparacion_operativa.pk %}?embed=1" class="btn btn-success almacen-accion-principal"><i class="bi bi-arrow-right-circle"></i> Continuar proceso</a>
                     {% elif requisicion.asistente_estado == "DEVOLUCION" %}
                         <a href="{% url 'almacen:registrar_devolucion' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-success almacen-accion-principal"><i class="bi bi-box-arrow-in-down"></i> Registrar devolución</a>
+                    {% elif requisicion.asistente_estado == "CONCILIACION_EXTERNA" %}
+                        <a href="{% url 'almacen:registrar_devolucion' requisicion.vale_operativo.pk %}?embed=1#compras-externas" class="btn btn-warning almacen-accion-principal"><i class="bi bi-receipt-cutoff"></i> Conciliar material externo</a>
                     {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}
                         <span class="almacen-asistente-sin-accion"><i class="bi bi-clock"></i> Recepción concluida · esperando definición de Proyectos</span>
                     {% elif requisicion.asistente_estado == "REQUIERE_OTRA_VISITA" or requisicion.asistente_estado == "LISTO_CERRAR_SERVICIO" or requisicion.asistente_estado == "SERVICIO_CERRADO" %}
@@ -554,6 +558,17 @@
 
                         </a>
 
+                    {% endif %}
+
+                    {% if requisicion.asistente_estado == "DEVOLUCION" and requisicion.preparacion_operativa %}
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="{% url 'almacen:material_urgente_servicio' requisicion.preparacion_operativa.pk %}?embed=1">
+                        <i class="bi bi-lightning-charge"></i> Entrega urgente
+                    </a>
+                    <a class="btn btn-sm btn-outline-warning"
+                       href="{% url 'almacen:compra_externa_servicio' requisicion.preparacion_operativa.pk %}?embed=1">
+                        <i class="bi bi-receipt"></i> Registrar material externo
+                    </a>
                     {% endif %}
 
 

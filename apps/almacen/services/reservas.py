@@ -29,6 +29,24 @@ class ResultadoReservaMaterial:
 
 
 def _validar_preparacion_modificable(detalle, para_reservar=True):
+    from .preparaciones import (
+        ErrorSolicitudPreparacion,
+        asegurar_preparacion_enviada_almacen,
+    )
+    from apps.ventas.models import RequisicionMaterialVenta
+
+    if (
+        detalle.preparacion.requisicion.estado
+        == RequisicionMaterialVenta.EstadoRequisicion.GENERADA
+    ):
+        raise ErrorReservaMaterial(
+            "La requisición todavía no fue enviada a Almacén."
+        )
+    try:
+        asegurar_preparacion_enviada_almacen(detalle.preparacion)
+    except ErrorSolicitudPreparacion as exc:
+        raise ErrorReservaMaterial(str(exc)) from exc
+
     estados_modificables = {
         PreparacionServicioAlmacen.Estado.PENDIENTE,
         PreparacionServicioAlmacen.Estado.EN_PREPARACION,

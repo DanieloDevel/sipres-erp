@@ -1,0 +1,338 @@
+{% extends 'base/base_embed.html' %}
+{% load static humanize %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<style>
+.urgente-partidas {
+    display: grid;
+    gap: 12px;
+}
+
+.urgente-partida {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 160px auto;
+    gap: 10px;
+    align-items: end;
+    padding: 14px;
+    border: 1px solid #dce3ec;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.urgente-partida-accion {
+    padding-bottom: 1px;
+}
+
+@media (max-width: 700px) {
+
+    .urgente-partida {
+        grid-template-columns: 1fr;
+    }
+
+    .urgente-partida-accion {
+        display: flex;
+        justify-content: flex-end;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="urgente-page">
+  <header class="urgente-header">
+    <div>
+      <span class="almacen-modulo-label">Almacén · Visita {{ preparacion.numero_visita }}</span>
+      <h1>Material urgente en sitio</h1>
+      <p>{{ preparacion.requisicion.folio }} · {{ preparacion.requisicion.cliente.nombre_comercial }}</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"><i class="bi bi-arrow-left"></i> Volver a requisiciones</a>
+  </header>
+
+  <div class="urgente-grid">
+    <section class="urgente-panel" id="salida-almacen">
+      <h2><i class="bi bi-box-arrow-right"></i> Entregar desde Almacén</h2>
+      <p>Usa existencia disponible y genera un vale adicional para esta misma visita.</p>
+      <form method="post"
+            action="{% url 'almacen:generar_salida_adicional' preparacion.pk %}?embed=1"
+            class="urgente-form"
+            id="formSalidaUrgente">
+
+          {% csrf_token %}
+
+          <div id="partidasUrgentes"
+              class="urgente-partidas">
+
+              <div class="urgente-partida"
+                  data-partida-urgente>
+
+                  <div class="urgente-partida-producto">
+
+                      <label class="form-label">
+                          Material o herramienta
+                      </label>
+
+                      <select name="producto_id"
+                              class="form-select"
+                              required>
+
+                          <option value="">
+                              Selecciona material o herramienta
+                          </option>
+
+                          {% for producto in productos %}
+
+                              <option value="{{ producto.pk }}">
+                                  {{ producto.nombre }}
+                                  · disponible {{ producto.disponible_visual }}
+                              </option>
+
+                          {% endfor %}
+
+                      </select>
+
+                  </div>
+
+
+                  <div class="urgente-partida-cantidad">
+
+                      <label class="form-label">
+                          Cantidad
+                      </label>
+
+                      <input type="number"
+                            name="cantidad"
+                            min="0.01"
+                            step="0.01"
+                            class="form-control"
+                            placeholder="Cantidad"
+                            required>
+
+                  </div>
+
+
+                  <div class="urgente-partida-accion">
+
+                      <button type="button"
+                              class="btn btn-outline-danger"
+                              data-quitar-partida
+                              title="Quitar partida">
+
+                          <i class="bi bi-trash"></i>
+
+                      </button>
+
+                  </div>
+
+              </div>
+
+          </div>
+
+
+          <div>
+
+              <button type="button"
+                      class="btn btn-outline-primary"
+                      id="agregarPartidaUrgente">
+
+                  <i class="bi bi-plus-lg"></i>
+                  Agregar otro material o herramienta
+
+              </button>
+
+          </div>
+
+
+          <div>
+
+              <label class="form-label"
+                    for="observacionesUrgentes">
+
+                  Motivo / observaciones
+
+              </label>
+
+              <textarea name="observaciones"
+                        id="observacionesUrgentes"
+                        class="form-control"
+                        rows="3"
+                        placeholder="Ej. Material adicional solicitado por los instaladores para continuar el servicio"></textarea>
+
+          </div>
+
+
+          <button class="btn btn-primary"
+                  type="submit">
+
+              <i class="bi bi-file-earmark-plus"></i>
+              Generar vale adicional
+
+          </button>
+
+      </form>
+
+
+      <template id="templatePartidaUrgente">
+
+          <div class="urgente-partida"
+              data-partida-urgente>
+
+              <div class="urgente-partida-producto">
+
+                  <label class="form-label">
+                      Material o herramienta
+                  </label>
+
+                  <select name="producto_id"
+                          class="form-select"
+                          required>
+
+                      <option value="">
+                          Selecciona material o herramienta
+                      </option>
+
+                      {% for producto in productos %}
+
+                          <option value="{{ producto.pk }}">
+                              {{ producto.nombre }}
+                              · disponible {{ producto.disponible_visual }}
+                          </option>
+
+                      {% endfor %}
+
+                  </select>
+
+              </div>
+
+
+              <div class="urgente-partida-cantidad">
+
+                  <label class="form-label">
+                      Cantidad
+                  </label>
+
+                  <input type="number"
+                        name="cantidad"
+                        min="0.01"
+                        step="0.01"
+                        class="form-control"
+                        placeholder="Cantidad"
+                        required>
+
+              </div>
+
+
+              <div class="urgente-partida-accion">
+
+                  <button type="button"
+                          class="btn btn-outline-danger"
+                          data-quitar-partida
+                          title="Quitar partida">
+
+                      <i class="bi bi-trash"></i>
+
+                  </button>
+
+              </div>
+
+          </div>
+
+      </template>
+      {% if vales_adicionales %}<div class="urgente-lista">{% for vale in vales_adicionales %}<div class="urgente-item"><strong>{{ vale.folio }}</strong><div class="urgente-meta">Salida {{ vale.numero_salida }} · {{ vale.get_estado_display }}</div><a target="_blank" href="{% url 'almacen:imprimir_vale_salida' vale.pk %}">Ver vale</a></div>{% endfor %}</div>{% endif %}
+    </section>
+
+  </div>
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const contenedor = document.getElementById(
+        "partidasUrgentes"
+    );
+
+    const template = document.getElementById(
+        "templatePartidaUrgente"
+    );
+
+    const botonAgregar = document.getElementById(
+        "agregarPartidaUrgente"
+    );
+
+
+    function actualizarBotonesQuitar() {
+
+        const filas = contenedor.querySelectorAll(
+            "[data-partida-urgente]"
+        );
+
+        filas.forEach(function (fila) {
+
+            const boton = fila.querySelector(
+                "[data-quitar-partida]"
+            );
+
+            if (!boton) {
+                return;
+            }
+
+            boton.disabled = filas.length <= 1;
+
+        });
+
+    }
+
+
+    botonAgregar?.addEventListener(
+        "click",
+        function () {
+
+            const fragmento = template.content.cloneNode(
+                true
+            );
+
+            contenedor.appendChild(
+                fragmento
+            );
+
+            actualizarBotonesQuitar();
+
+        }
+    );
+
+
+    contenedor?.addEventListener(
+        "click",
+        function (event) {
+
+            const boton = event.target.closest(
+                "[data-quitar-partida]"
+            );
+
+            if (!boton) {
+                return;
+            }
+
+            const filas = contenedor.querySelectorAll(
+                "[data-partida-urgente]"
+            );
+
+            if (filas.length <= 1) {
+                return;
+            }
+
+            boton.closest(
+                "[data-partida-urgente]"
+            )?.remove();
+
+            actualizarBotonesQuitar();
+
+        }
+    );
+
+
+    actualizarBotonesQuitar();
+
+});
+</script>
+{% endblock %}

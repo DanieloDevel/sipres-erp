@@ -1,4 +1,5 @@
 from django.urls import path
+
 from . import views
 
 app_name = "almacen"
@@ -101,6 +102,31 @@ urlpatterns = [
         "preparaciones/<int:pk>/generar-vale/",
         views.generar_vale_salida,
         name="generar_vale_salida",
+    ),
+    path(
+        "preparaciones/<int:pk>/salida-adicional/",
+        views.generar_salida_adicional,
+        name="generar_salida_adicional",
+    ),
+    path(
+        "preparaciones/<int:pk>/material-urgente/",
+        views.material_urgente_servicio,
+        name="material_urgente_servicio",
+    ),
+    path(
+        "preparaciones/<int:pk>/compra-externa/",
+        views.registrar_compra_externa_servicio,
+        name="registrar_compra_externa_servicio",
+    ),
+    path(
+        "preparaciones/<int:pk>/compras-externas/nueva/",
+        views.compra_externa_servicio,
+        name="compra_externa_servicio",
+    ),
+    path(
+        "preparaciones/<int:pk>/compra-externa/<int:compra_pk>/conciliar/",
+        views.conciliar_compra_externa_servicio,
+        name="conciliar_compra_externa_servicio",
     ),
     path(
         "vales/<int:vale_id>/imprimir/",

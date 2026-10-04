@@ -62,6 +62,73 @@
     </div>
 
 
+    <!-- =========================================================
+         SALIDAS DE LA VISITA
+    ========================================================== -->
+
+    {% if vales_visita|length > 1 %}
+    <section class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-3">
+                <div>
+                    <h2 class="h5 mb-1">
+                        <i class="bi bi-list-check"></i>
+                        Salidas de material de esta visita
+                    </h2>
+                    <p class="text-muted mb-0">
+                        Cada vale se concilia por separado para conservar sus movimientos y evidencias.
+                    </p>
+                </div>
+                <span class="badge text-bg-primary">{{ vales_visita|length }} vales</span>
+            </div>
+
+            <div class="row g-3">
+                {% for vale_visita in vales_visita %}
+                <div class="col-12 col-xl-6">
+                    <article class="card h-100 {% if vale_visita.es_actual_devolucion %}border-primary{% endif %}">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div>
+                                    <strong>Salida {{ vale_visita.numero_salida }} · {{ vale_visita.folio }}</strong>
+                                    <div class="small text-muted">{{ vale_visita.get_tipo_salida_display }}</div>
+                                </div>
+                                {% if vale_visita.es_actual_devolucion %}
+                                    <span class="badge text-bg-primary">Capturando ahora</span>
+                                {% elif vale_visita.devolucion_resuelta %}
+                                    <span class="badge text-bg-success">Conciliada</span>
+                                {% else %}
+                                    <span class="badge text-bg-warning">Pendiente</span>
+                                {% endif %}
+                            </div>
+
+                            <ul class="small mb-3 ps-3">
+                                {% for partida in vale_visita.partidas_devolucion %}
+                                    <li>{{ partida.producto_nombre }} · {{ partida.cantidad|floatformat:2 }} {{ partida.unidad }}</li>
+                                {% empty %}
+                                    <li class="text-muted">Sin partidas registradas.</li>
+                                {% endfor %}
+                            </ul>
+
+                            {% if not vale_visita.es_actual_devolucion %}
+                                <a class="btn btn-sm {% if vale_visita.devolucion_resuelta %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}"
+                                   href="{% url 'almacen:registrar_devolucion' vale_visita.pk %}?embed=1">
+                                    {% if vale_visita.devolucion_resuelta %}
+                                        Consultar devolución
+                                    {% else %}
+                                        Registrar devolución de esta salida
+                                    {% endif %}
+                                </a>
+                            {% endif %}
+                        </div>
+                    </article>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+
 
     <!-- =========================================================
          RESUMEN
@@ -650,6 +717,86 @@
 
 
     </form>
+
+    {% if compras_externas_visita %}
+    <section class="card border-0 shadow-sm mt-4" id="compras-externas">
+        <div class="card-body">
+            <h2 class="h5"><i class="bi bi-receipt"></i> Material comprado externamente</h2>
+            <p class="text-muted">
+                Concilia lo utilizado en sitio y recibe únicamente el sobrante que llegó físicamente a Almacén.
+            </p>
+
+            <div class="d-grid gap-3">
+                {% for compra in compras_externas_visita %}
+                <article class="border rounded-3 p-3">
+                    <div class="d-flex justify-content-between gap-3 flex-wrap">
+                        <div>
+                            <strong>{{ compra.descripcion }}</strong>
+                            <div class="small text-muted">
+                                Comprado: {{ compra.cantidad_comprada }} {{ compra.unidad }} ·
+                                ${{ compra.importe_total|floatformat:2 }} ·
+                                <a href="{{ compra.comprobante.url }}" target="_blank">Ver comprobante</a>
+                            </div>
+                        </div>
+                        {% if compra.estado == "CONCILIADA" %}
+                            <span class="badge text-bg-success">Conciliada</span>
+                        {% else %}
+                            <span class="badge text-bg-warning">Pendiente de conciliación</span>
+                        {% endif %}
+                    </div>
+
+                    {% if compra.estado == "PENDIENTE_CONCILIACION" %}
+                    <form method="post" enctype="multipart/form-data"
+                          action="{% url 'almacen:conciliar_compra_externa_servicio' vale.preparacion.pk compra.pk %}?embed=1&origen=devolucion&vale_id={{ vale.pk }}"
+                          class="row g-3 mt-1">
+                        {% csrf_token %}
+                        <div class="col-12 col-md-4">
+                            <label class="form-label">Utilizado en sitio</label>
+                            <input class="form-control" type="number" min="0" step="0.01"
+                                   name="cantidad_utilizada" required>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label">Sobrante recibido</label>
+                            <input class="form-control" type="number" min="0" step="0.01"
+                                   name="cantidad_sobrante" required>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label">Merma</label>
+                            <input class="form-control" type="number" min="0" step="0.01"
+                                   name="cantidad_merma" value="0" required>
+                        </div>
+                        <div class="col-12 col-lg-6">
+                            <label class="form-label">Evidencia de conciliación</label>
+                            <input class="form-control" type="file" name="evidencia_conciliacion"
+                                   accept="image/jpeg,image/png,image/webp" capture="environment" required>
+                            <div class="form-text">
+                                Fotografía del sobrante recibido o referencia del material utilizado completamente en sitio.
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6">
+                            <label class="form-label">Observaciones</label>
+                            <textarea class="form-control" name="observaciones" rows="2"></textarea>
+                        </div>
+                        <div class="col-12">
+                            <button class="btn btn-success" type="submit">
+                                <i class="bi bi-check2-circle"></i> Conciliar material externo
+                            </button>
+                        </div>
+                    </form>
+                    {% else %}
+                    <div class="mt-2 small">
+                        Utilizado: <strong>{{ compra.cantidad_utilizada }}</strong> ·
+                        Sobrante recibido: <strong>{{ compra.cantidad_sobrante_recibida }}</strong> ·
+                        Merma: <strong>{{ compra.cantidad_merma }}</strong>
+                        {% if compra.evidencia_conciliacion %}· <a target="_blank" href="{{ compra.evidencia_conciliacion.url }}">Ver evidencia</a>{% endif %}
+                    </div>
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
 
 
 </div>

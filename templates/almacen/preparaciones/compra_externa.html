@@ -1,0 +1,72 @@
+{% extends 'base/base_embed.html' %}
+{% load static humanize %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+{% endblock %}
+
+{% block content %}
+<main class="urgente-page">
+    <header class="urgente-header">
+        <div>
+            <span class="almacen-modulo-label">Almacén · Visita {{ preparacion.numero_visita }}</span>
+            <h1>Material externo directo al sitio</h1>
+            <p>{{ preparacion.requisicion.folio }} · {{ preparacion.requisicion.cliente.nombre_comercial }}</p>
+        </div>
+        <a class="btn btn-outline-secondary" href="{% url 'almacen:requisiciones_pendientes' %}?embed=1">
+            <i class="bi bi-arrow-left"></i> Volver a requisiciones
+        </a>
+    </header>
+
+    <section class="urgente-panel">
+        <h2><i class="bi bi-receipt"></i> Registrar material comprado externamente</h2>
+        <p>
+            Este material llega directamente al sitio y no se descuenta de Almacén.
+            El comprobante y su conciliación quedarán ligados a esta visita.
+        </p>
+        <form method="post" enctype="multipart/form-data"
+              action="{% url 'almacen:registrar_compra_externa_servicio' preparacion.pk %}?embed=1"
+              class="urgente-form">
+            {% csrf_token %}
+            <input class="form-control" name="descripcion" placeholder="Descripción del material" required>
+            <div class="urgente-conciliacion">
+                <input class="form-control" name="unidad" placeholder="Unidad" required>
+                <input class="form-control" type="number" min="0.01" step="0.01" name="cantidad" placeholder="Cantidad" required>
+                <input class="form-control" type="number" min="0" step="0.01" name="costo_unitario" placeholder="Costo unitario" required>
+            </div>
+            <input class="form-control" name="proveedor" placeholder="Proveedor (opcional)">
+            <select class="form-select" name="producto_id">
+                <option value="">Sin relación con catálogo</option>
+                {% for producto in productos %}<option value="{{ producto.pk }}">{{ producto.nombre }}</option>{% endfor %}
+            </select>
+            <div class="form-text">
+                Relaciónalo con el catálogo si un posible sobrante debe ingresar después a Almacén.
+            </div>
+            <textarea class="form-control" name="motivo" rows="3" placeholder="Motivo de la compra urgente" required></textarea>
+            <label class="form-label">Ticket, factura o comprobante</label>
+            <input class="form-control" type="file" name="comprobante" accept=".pdf,.jpg,.jpeg,.png,.webp" required>
+            <button class="btn btn-warning" type="submit">
+                <i class="bi bi-receipt"></i> Registrar material externo
+            </button>
+        </form>
+    </section>
+
+    {% if compras_externas %}
+    <section class="urgente-panel mt-3">
+        <h2>Material externo registrado en esta visita</h2>
+        <p>La conciliación se realiza junto con la devolución de materiales al terminar la visita.</p>
+        <div class="urgente-lista">
+            {% for compra in compras_externas %}
+            <article class="urgente-item">
+                <strong>{{ compra.descripcion }} · {{ compra.cantidad_comprada }} {{ compra.unidad }}</strong>
+                <div class="urgente-meta">
+                    {{ compra.get_estado_display }} · ${{ compra.importe_total|floatformat:2 }} ·
+                    <a target="_blank" href="{{ compra.comprobante.url }}">Ver comprobante</a>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

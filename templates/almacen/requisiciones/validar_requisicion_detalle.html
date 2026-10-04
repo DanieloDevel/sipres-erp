@@ -86,6 +86,15 @@
           class="validar-detalle-form">
 
         {% csrf_token %}
+        <input type="hidden" name="modo_revision" value="{{ modo_revision }}">
+
+        {% if es_diferencia_fisica %}
+            <div class="alert alert-warning">
+                <strong>Revisión física:</strong>
+                registra la cantidad encontrada realmente y explica la diferencia.
+                Este ajuste no modifica las existencias del inventario.
+            </div>
+        {% endif %}
 
 
         <!-- =====================================================
@@ -594,6 +603,7 @@
                                         {% endif %}
                                     </p>
 
+
                                 </div>
 
 
@@ -861,13 +871,18 @@
                     <div class="col-md-12">
 
                         <label class="form-label">
-                            Observaciones
+                            {% if es_diferencia_fisica %}
+                                Motivo de la diferencia física
+                            {% else %}
+                                Observaciones
+                            {% endif %}
                         </label>
 
                         <textarea name="observaciones_almacen_{{ detalle.pk }}"
                                   class="form-control"
                                   rows="3"
-                                  placeholder="Explica únicamente lo necesario para que Ventas comprenda el ajuste.">{{ validacion.observaciones_almacen|default:"" }}</textarea>
+                                  {% if es_diferencia_fisica %}required{% endif %}
+                                  placeholder="{% if es_diferencia_fisica %}Explica qué cantidad se encontró físicamente y la diferencia contra el sistema.{% else %}Explica únicamente lo necesario para que Proyectos comprenda el ajuste.{% endif %}">{{ validacion.observaciones_almacen|default:"" }}</textarea>
 
                     </div>
 
@@ -884,7 +899,11 @@
                             class="btn btn-warning">
 
                         <i class="bi bi-save"></i>
-                        Guardar ajuste manual
+                        {% if es_diferencia_fisica %}
+                            Guardar diferencia física
+                        {% else %}
+                            Guardar ajuste manual
+                        {% endif %}
 
                     </button>
 
@@ -937,5 +956,6 @@
 
 
 </div>
+
 
 {% endblock %}

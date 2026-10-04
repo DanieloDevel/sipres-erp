@@ -26,13 +26,207 @@ class ResultadoCierrePreparacion:
     sin_cambios: bool = False
 
 
+
+class ErrorSolicitudPreparacion(ValueError):
+    """Error funcional al solicitar una visita para preparación."""
+
+
+def preparacion_enviada_almacen(preparacion):
+    """Distingue el borrador de Proyectos de una visita autorizada para Almacén."""
+    if preparacion.numero_visita == 1:
+        from apps.ventas.models import RequisicionMaterialVenta
+
+        return (
+            preparacion.requisicion.estado
+            != RequisicionMaterialVenta.EstadoRequisicion.GENERADA
+        )
+    return preparacion.fecha_solicitud is not None
+
+
+def asegurar_preparacion_enviada_almacen(preparacion):
+    if not preparacion_enviada_almacen(preparacion):
+        raise ErrorSolicitudPreparacion(
+            "La visita todavía no fue enviada a Almacén."
+        )
+
+
+@transaction.atomic
+def enviar_visita_sucesiva_almacen(preparacion_id, usuario):
+    """Autoriza expresamente a Almacén una visita N ya definida y programada."""
+    from apps.recursos_humanos.services.instaladores_service import (
+        tecnicos_instaladores_activos,
+    )
+
+    preparacion = (
+        PreparacionServicioAlmacen.objects.select_for_update()
+        .select_related("requisicion__expediente")
+        .prefetch_related("instaladores_programados")
+        .get(pk=preparacion_id)
+    )
+    if preparacion.numero_visita <= 1:
+        raise ErrorSolicitudPreparacion(
+            "Esta operación corresponde únicamente a visitas sucesivas."
+        )
+    if preparacion.fecha_solicitud:
+        return preparacion, False
+    if preparacion.requisicion.expediente.estado == "CERRADO":
+        raise ErrorSolicitudPreparacion("El servicio ya está cerrado.")
+    if not preparacion.fecha_programada:
+        raise ErrorSolicitudPreparacion(
+            "Programa la fecha de la visita antes de enviarla a Almacén."
+        )
+    ids_programados = set(
+        preparacion.instaladores_programados.values_list("pk", flat=True)
+    )
+    ids_vigentes = set(
+        tecnicos_instaladores_activos()
+        .filter(pk__in=ids_programados)
+        .values_list("pk", flat=True)
+    )
+    if not ids_programados or ids_programados != ids_vigentes:
+        raise ErrorSolicitudPreparacion(
+            "La visita debe tener al menos un técnico activo válido."
+        )
+    preparacion.estado = PreparacionServicioAlmacen.Estado.EN_PREPARACION
+    preparacion.solicitada_por = usuario
+    preparacion.fecha_solicitud = timezone.now()
+    preparacion.iniciada_por = usuario
+    preparacion.fecha_inicio = timezone.now()
+    preparacion.save(
+        update_fields=[
+            "estado", "solicitada_por", "fecha_solicitud", "iniciada_por",
+            "fecha_inicio", "actualizado_en",
+        ]
+    )
+    return preparacion, True
+
+
+@transaction.atomic
+def crear_borrador_visita_inicial(requisicion_id, usuario):
+    """Crea la visita 1 únicamente para programarla antes del envío a Almacén."""
+    from apps.ventas.models import RequisicionMaterialVenta
+
+    requisicion = RequisicionMaterialVenta.objects.select_for_update().get(
+        pk=requisicion_id,
+        activo=True,
+    )
+    if requisicion.estado != RequisicionMaterialVenta.EstadoRequisicion.GENERADA:
+        raise ErrorSolicitudPreparacion(
+            "Solo una requisición generada puede preparar su programación inicial."
+        )
+
+    preparacion, creada = PreparacionServicioAlmacen.objects.get_or_create(
+        requisicion=requisicion,
+        numero_visita=1,
+        defaults={"estado": PreparacionServicioAlmacen.Estado.PENDIENTE},
+    )
+    return preparacion, creada
+
+
+@transaction.atomic
+def solicitar_visita_inicial(requisicion_id, usuario):
+    """
+    Crea o recupera la visita inicial solicitada por Proyectos.
+
+    No inicia la preparación física.
+    Esa acción corresponde posteriormente a Almacén.
+    """
+    from apps.ventas.models import (
+        ExpedienteServicio,
+        RequisicionMaterialVenta,
+    )
+
+    requisicion = (
+        RequisicionMaterialVenta.objects
+        .select_for_update()
+        .select_related("expediente")
+        .get(
+            pk=requisicion_id,
+            activo=True,
+        )
+    )
+
+    if (
+        requisicion.expediente.estado
+        == ExpedienteServicio.EstadoExpediente.CERRADO
+    ):
+        raise ErrorSolicitudPreparacion(
+            "El servicio ya está cerrado."
+        )
+
+    if not requisicion.resultado_almacen_enviado:
+        raise ErrorSolicitudPreparacion(
+            "Almacén todavía no ha enviado el resultado de la revisión."
+        )
+
+    if not requisicion.proyectos_reviso_resultado_almacen:
+        raise ErrorSolicitudPreparacion(
+            "Proyectos todavía no ha confirmado sus decisiones."
+        )
+
+    estados_permitidos = {
+        RequisicionMaterialVenta.EstadoRequisicion.COMPLETA,
+        RequisicionMaterialVenta.EstadoRequisicion.LISTA_PARA_COMPRAS,
+    }
+
+    if requisicion.estado not in estados_permitidos:
+        raise ErrorSolicitudPreparacion(
+            "La requisición todavía no está lista para solicitar preparación."
+        )
+
+    preparacion, creada = (
+        PreparacionServicioAlmacen.objects.get_or_create(
+            requisicion=requisicion,
+            numero_visita=1,
+            defaults={
+                "estado": PreparacionServicioAlmacen.Estado.PENDIENTE,
+                "solicitada_por": usuario,
+                "fecha_solicitud": timezone.now(),
+            },
+        )
+    )
+
+    # Compatibilidad con registros creados previamente sin
+    # información formal de solicitud.
+    campos_actualizados = []
+
+    if preparacion.solicitada_por_id is None:
+        preparacion.solicitada_por = usuario
+        campos_actualizados.append("solicitada_por")
+
+    if preparacion.fecha_solicitud is None:
+        preparacion.fecha_solicitud = timezone.now()
+        campos_actualizados.append("fecha_solicitud")
+
+    if campos_actualizados:
+        campos_actualizados.append("actualizado_en")
+        preparacion.save(update_fields=campos_actualizados)
+
+    return preparacion, creada
+
 @transaction.atomic
 def cerrar_preparacion_para_entrega(preparacion_id, usuario=None):
     """Valida y bloquea una preparación antes de su entrega física."""
 
-    preparacion = PreparacionServicioAlmacen.objects.select_for_update().get(
-        pk=preparacion_id
+    preparacion = (
+        PreparacionServicioAlmacen.objects.select_for_update()
+        .select_related("requisicion")
+        .get(pk=preparacion_id)
     )
+    from apps.ventas.models import RequisicionMaterialVenta
+
+    try:
+        asegurar_preparacion_enviada_almacen(preparacion)
+    except ErrorSolicitudPreparacion as exc:
+        raise ErrorCierrePreparacion(str(exc)) from exc
+
+    if (
+        preparacion.requisicion.estado
+        == RequisicionMaterialVenta.EstadoRequisicion.GENERADA
+    ):
+        raise ErrorCierrePreparacion(
+            "La requisición todavía no fue enviada a Almacén."
+        )
 
     if preparacion.estado == PreparacionServicioAlmacen.Estado.LISTA_ENTREGA:
         return ResultadoCierrePreparacion(

@@ -325,6 +325,7 @@
                             {% elif requisicion.asistente_estado == "GENERAR_VALE" %}<i class="bi bi-printer"></i>
                             {% elif requisicion.asistente_estado == "EVIDENCIAS" %}<i class="bi bi-camera"></i>
                             {% elif requisicion.asistente_estado == "DEVOLUCION" %}<i class="bi bi-box-arrow-in-down"></i>
+                            {% elif requisicion.asistente_estado == "CONCILIACION_EXTERNA" %}<i class="bi bi-receipt-cutoff"></i>
                             {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}<i class="bi bi-check-circle-fill"></i>
                             {% elif requisicion.asistente_estado == "REQUIERE_OTRA_VISITA" %}<i class="bi bi-calendar-plus"></i>
                             {% elif requisicion.asistente_estado == "LISTO_CERRAR_SERVICIO" %}<i class="bi bi-flag-fill"></i>
@@ -341,6 +342,17 @@
 
                                 <i class="bi bi-info-circle-fill"></i>
 
+                            {% endif %}
+
+                            {% if requisicion.asistente_estado == "DEVOLUCION" and requisicion.preparacion_operativa %}
+                            <a class="btn btn-outline-primary mt-2"
+                               href="{% url 'almacen:material_urgente_servicio' requisicion.preparacion_operativa.pk %}?embed=1">
+                                <i class="bi bi-lightning-charge"></i> Entrega urgente
+                            </a>
+                            <a class="btn btn-outline-warning mt-2"
+                               href="{% url 'almacen:compra_externa_servicio' requisicion.preparacion_operativa.pk %}?embed=1">
+                                <i class="bi bi-receipt"></i> Registrar material externo
+                            </a>
                             {% endif %}
 
                         </div>
@@ -381,6 +393,7 @@
                                 {% elif requisicion.asistente_estado == "GENERAR_VALE" %}<span class="almacen-estado almacen-estado-preparar">Lista para generar vale</span>
                                 {% elif requisicion.asistente_estado == "EVIDENCIAS" %}<span class="almacen-estado almacen-estado-revision">Entrega y evidencias</span>
                                 {% elif requisicion.asistente_estado == "DEVOLUCION" %}<span class="almacen-estado almacen-estado-en-sitio">En sitio / instalación</span>
+                                {% elif requisicion.asistente_estado == "CONCILIACION_EXTERNA" %}<span class="almacen-estado almacen-estado-revision">Conciliación externa pendiente</span>
                                 {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}<span class="almacen-estado almacen-estado-preparar">Visita terminada</span>
                                 {% elif requisicion.asistente_estado == "REQUIERE_OTRA_VISITA" %}<span class="almacen-estado almacen-estado-revision">Requiere otra visita</span>
                                 {% elif requisicion.asistente_estado == "LISTO_CERRAR_SERVICIO" %}<span class="almacen-estado almacen-estado-preparar">Trabajo concluido</span>
@@ -470,6 +483,7 @@
                                 {% elif requisicion.asistente_estado == "GENERAR_VALE" %}<i class="bi bi-printer"></i><span>La preparación está completa. Genera el vale con los instaladores asignados.</span>
                                 {% elif requisicion.asistente_estado == "EVIDENCIAS" %}<i class="bi bi-camera"></i><span>Reúne fotografías y vale firmado para confirmar la entrega.</span>
                                 {% elif requisicion.asistente_estado == "DEVOLUCION" %}<i class="bi bi-geo-alt-fill"></i><span>El material fue entregado y los instaladores están en sitio. Puedes consultar el vale firmado o registrar lo que regresa.</span>
+                                {% elif requisicion.asistente_estado == "CONCILIACION_EXTERNA" %}<i class="bi bi-receipt-cutoff"></i><span>Los vales ya terminaron, pero falta conciliar material comprado externamente.</span>
                                 {% elif requisicion.asistente_estado == "ORDEN_PREPARACION" %}
 
                                     <i class="bi bi-clipboard-check-fill"></i>
@@ -578,6 +592,8 @@
                             {% elif requisicion.asistente_estado == "DEVOLUCION" %}
                                 <a href="{% url 'almacen:registrar_devolucion' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-success"><i class="bi bi-box-arrow-in-down"></i> Registrar devolución</a>
                                 <a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-outline-primary mt-2"><i class="bi bi-printer"></i> Reimprimir vale</a>
+                            {% elif requisicion.asistente_estado == "CONCILIACION_EXTERNA" %}
+                                <a href="{% url 'almacen:registrar_devolucion' requisicion.vale_operativo.pk %}?embed=1#compras-externas" class="btn btn-warning"><i class="bi bi-receipt-cutoff"></i> Conciliar material externo</a>
                             {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}
                                 <span class="almacen-asistente-sin-accion"><i class="bi bi-clock"></i> Recepción concluida · esperando definición de Proyectos</span>
                                 <a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-outline-primary mt-2"><i class="bi bi-printer"></i> Reimprimir vale</a>

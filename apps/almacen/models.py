@@ -707,6 +707,39 @@ class PreparacionServicioAlmacen(models.Model):
     )
 
     fecha_solicitud = models.DateTimeField(blank=True, null=True)
+    fecha_programada = models.DateField(
+        blank=True,
+        null=True,
+    )
+
+    hora_programada = models.TimeField(
+        blank=True,
+        null=True,
+    )
+
+    observaciones_programacion = models.TextField(
+        blank=True,
+        null=True,
+    )
+
+    programada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="visitas_servicio_programadas",
+    )
+
+    fecha_programacion = models.DateTimeField(
+        blank=True,
+        null=True,
+    )
+
+    instaladores_programados = models.ManyToManyField(
+        "recursos_humanos.Trabajador",
+        blank=True,
+        related_name="visitas_servicio_asignadas",
+    )
 
     estado = models.CharField(
         max_length=30,
@@ -765,6 +798,10 @@ class PreparacionServicioAlmacen(models.Model):
             f"- Visita {self.numero_visita} - {self.get_estado_display()}"
         )
 
+    @property
+    def vale_salida(self):
+        """Vale inicial, conservado como acceso compatible para el flujo histórico."""
+        return self.vales_salida.order_by("numero_salida", "pk").first()
 
 class PreparacionServicioDetalle(models.Model):
     
@@ -998,6 +1035,10 @@ class ReservaMaterialAlmacen(models.Model):
 
 
 class ValeSalidaAlmacen(models.Model):
+    class TipoSalida(models.TextChoices):
+        INICIAL = "INICIAL", "Salida inicial"
+        ADICIONAL = "ADICIONAL", "Salida adicional en sitio"
+
     class Estado(models.TextChoices):
         BORRADOR = "BORRADOR", "Borrador"
         IMPRESO = "IMPRESO", "Impreso / pendiente de evidencias"
@@ -1009,14 +1050,22 @@ class ValeSalidaAlmacen(models.Model):
     Documento que deja evidencia de la entrega física de una
     preparación de Almacén.
 
-    Una preparación solo puede producir un vale de salida.
+    Una preparación puede producir un vale inicial y salidas adicionales.
     Imprimir o reimprimir este vale NO modifica inventario.
     """
 
-    preparacion = models.OneToOneField(
+    preparacion = models.ForeignKey(
         PreparacionServicioAlmacen,
         on_delete=models.PROTECT,
-        related_name="vale_salida",
+        related_name="vales_salida",
+    )
+
+    numero_salida = models.PositiveIntegerField(default=1)
+
+    tipo_salida = models.CharField(
+        max_length=20,
+        choices=TipoSalida.choices,
+        default=TipoSalida.INICIAL,
     )
 
     folio = models.CharField(
@@ -1092,6 +1141,12 @@ class ValeSalidaAlmacen(models.Model):
         ordering = [
             "-creado_en",
             "-pk",
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["preparacion", "numero_salida"],
+                name="almacen_vale_numero_salida_unico",
+            ),
         ]
 
     def __str__(self):
@@ -1975,3 +2030,84 @@ class CorreccionValidacionAlmacen(models.Model):
             f"{self.validacion.detalle_requisicion.partida} "
             f"- {self.get_estado_display()}"
         )
+
+
+def comprobante_compra_externa_upload_to(instance, filename):
+    return f"almacen/compras_externas/{instance.preparacion_id}/{filename}"
+
+
+def evidencia_conciliacion_compra_externa_upload_to(instance, filename):
+    return (
+        f"almacen/compras_externas/{instance.preparacion_id}/"
+        f"conciliacion/{filename}"
+    )
+
+
+class CompraExternaServicio(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE_CONCILIACION = "PENDIENTE_CONCILIACION", "Pendiente de conciliación"
+        CONCILIADA = "CONCILIADA", "Conciliada"
+        CANCELADA = "CANCELADA", "Cancelada"
+
+    preparacion = models.ForeignKey(
+        PreparacionServicioAlmacen, on_delete=models.PROTECT, related_name="compras_externas"
+    )
+    producto = models.ForeignKey(
+        ProductoAlmacen, on_delete=models.PROTECT,
+        related_name="compras_externas_servicio", blank=True, null=True,
+    )
+    descripcion = models.CharField(max_length=255)
+    unidad = models.CharField(max_length=50)
+    cantidad_comprada = models.DecimalField(max_digits=12, decimal_places=2)
+    costo_unitario = models.DecimalField(max_digits=12, decimal_places=2)
+    proveedor = models.CharField(max_length=180, blank=True, null=True)
+    comprobante = models.FileField(upload_to=comprobante_compra_externa_upload_to)
+    evidencia_conciliacion = models.FileField(
+        upload_to=evidencia_conciliacion_compra_externa_upload_to,
+        blank=True,
+        null=True,
+    )
+    motivo_urgencia = models.TextField()
+    estado = models.CharField(
+        max_length=30, choices=Estado.choices, default=Estado.PENDIENTE_CONCILIACION
+    )
+    cantidad_utilizada = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    cantidad_sobrante_recibida = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    cantidad_merma = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    existencia_destino = models.ForeignKey(
+        ExistenciaAlmacen, on_delete=models.PROTECT,
+        related_name="sobrantes_compra_externa", blank=True, null=True,
+    )
+    observaciones_conciliacion = models.TextField(blank=True, null=True)
+    registrada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="compras_externas_servicio_registradas",
+    )
+    conciliada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="compras_externas_servicio_conciliadas", blank=True, null=True,
+    )
+    fecha_compra = models.DateTimeField(default=timezone.now)
+    fecha_conciliacion = models.DateTimeField(blank=True, null=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-fecha_compra", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad_comprada__gt=0), name="almacen_compra_ext_cantidad_gt_0"
+            ),
+            models.CheckConstraint(
+                condition=Q(costo_unitario__gte=0), name="almacen_compra_ext_costo_gte_0"
+            ),
+        ]
+
+    @property
+    def importe_total(self):
+        return (self.cantidad_comprada or Decimal("0.00")) * (
+            self.costo_unitario or Decimal("0.00")
+        )
+
+    def __str__(self):
+        return f"{self.preparacion} - {self.descripcion}"
