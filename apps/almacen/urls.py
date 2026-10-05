@@ -3,6 +3,7 @@ from django.urls import path
 from apps.proyectos import views as proyectos_views
 from . import views
 from . import views_paqueteria
+from . import views_entregas_internas
 
 app_name = "almacen"
 
@@ -16,6 +17,9 @@ urlpatterns = [
     path("paqueteria/<int:pk>/contenido/", views_paqueteria.paqueteria_contenido, name="paqueteria_contenido"),
     path("paqueteria/<int:pk>/ingresar-inventario/", views_paqueteria.paqueteria_ingresar_inventario, name="paqueteria_ingresar_inventario"),
     path("paqueteria/<int:pk>/entregar/", views_paqueteria.paqueteria_entregar, name="paqueteria_entregar"),
+    path("entregas-internas/", views_entregas_internas.entregas_internas_index, name="entregas_internas"),
+    path("entregas-internas/registrar/", views_entregas_internas.entrega_interna_registrar, name="entrega_interna_registrar"),
+    path("entregas-internas/<int:pk>/", views_entregas_internas.entrega_interna_detalle, name="entrega_interna_detalle"),
     path(
         "requisiciones/",
         views.requisiciones_pendientes,

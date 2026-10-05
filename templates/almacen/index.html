@@ -68,6 +68,18 @@
 
         <div class="almacen-operacion-grid">
 
+            <a href="{% url 'almacen:entregas_internas' %}?embed=1"
+               class="almacen-operacion-card"
+               data-open-tab="true"
+               data-tab-id="almacen-abastecimiento-interno"
+               data-tab-title="Abastecimiento interno"
+               data-tab-icon="bi-journal-check"
+               data-tab-url="{% url 'almacen:entregas_internas' %}?embed=1">
+                <div class="almacen-operacion-icono"><i class="bi bi-journal-check"></i></div>
+                <div class="almacen-operacion-contenido"><h3>Abastecimiento interno</h3><p>Registra entregas a empleados respaldadas por vale físico.</p></div>
+                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
+            </a>
+
             <a href="{% url 'almacen:paqueteria' %}?embed=1"
                class="almacen-operacion-card"
                data-open-tab="true"

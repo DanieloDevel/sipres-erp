@@ -2401,3 +2401,115 @@ class HistorialPaqueteAlmacen(models.Model):
 
     class Meta:
         ordering = ["creado_en", "pk"]
+
+
+def evidencia_entrega_interna_upload_to(instance, filename):
+    return f"almacen/entregas_internas/{instance.entrega_id}/{filename}"
+
+
+class EntregaInternaAlmacen(models.Model):
+    """Salida para consumo laboral interno respaldada por un vale físico."""
+
+    class Estado(models.TextChoices):
+        ENTREGADA = "ENTREGADA", "Entregada"
+        CANCELADA = "CANCELADA", "Cancelada"
+
+    folio = models.CharField(max_length=40, unique=True, blank=True)
+    trabajador = models.ForeignKey(
+        "recursos_humanos.Trabajador", on_delete=models.PROTECT,
+        related_name="entregas_internas_almacen",
+    )
+    estado = models.CharField(
+        max_length=20, choices=Estado.choices, default=Estado.ENTREGADA,
+    )
+    vale_fisico_autorizado = models.BooleanField(default=False)
+    almacenista = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="entregas_internas_almacen_registradas",
+    )
+    fecha_entrega = models.DateTimeField(default=timezone.now)
+    observaciones = models.TextField(blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-fecha_entrega", "-pk"]
+        verbose_name = "Entrega interna de almacén"
+        verbose_name_plural = "Entregas internas de almacén"
+
+    def save(self, *args, **kwargs):
+        if not self.folio:
+            self.folio = f"EI-{self.fecha_entrega:%Y}-{uuid.uuid4().hex[:10].upper()}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.folio or "Entrega interna"
+
+
+class EntregaInternaAlmacenDetalle(models.Model):
+    entrega = models.ForeignKey(
+        EntregaInternaAlmacen, on_delete=models.PROTECT, related_name="detalles",
+    )
+    existencia_origen = models.ForeignKey(
+        ExistenciaAlmacen, on_delete=models.PROTECT,
+        related_name="salidas_entrega_interna",
+    )
+    producto = models.ForeignKey(
+        ProductoAlmacen, on_delete=models.PROTECT,
+        related_name="entregas_internas",
+    )
+    cantidad_entregada = models.DecimalField(max_digits=12, decimal_places=2)
+    requiere_devolucion = models.BooleanField(default=False)
+    material_devuelto = models.CharField(max_length=255, blank=True)
+    cantidad_devuelta = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"),
+    )
+    producto_nombre = models.CharField(max_length=255)
+    producto_codigo = models.CharField(max_length=100, blank=True)
+    unidad = models.CharField(max_length=100, blank=True)
+    ubicacion_origen = models.CharField(max_length=300)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad_entregada__gt=0),
+                name="almacen_ent_int_cantidad_gt_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(cantidad_devuelta__gte=0),
+                name="almacen_ent_int_devuelta_gte_0",
+            ),
+        ]
+
+
+class EvidenciaEntregaInternaAlmacen(models.Model):
+    entrega = models.ForeignKey(
+        EntregaInternaAlmacen, on_delete=models.PROTECT, related_name="evidencias",
+    )
+    archivo = models.FileField(upload_to=evidencia_entrega_interna_upload_to)
+    cargada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="evidencias_entregas_internas_cargadas",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["creado_en", "pk"]
+
+
+class HistorialEntregaInternaAlmacen(models.Model):
+    entrega = models.ForeignKey(
+        EntregaInternaAlmacen, on_delete=models.PROTECT, related_name="historial",
+    )
+    accion = models.CharField(max_length=80)
+    detalle = models.TextField(blank=True)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="historial_entregas_internas_almacen",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["creado_en", "pk"]

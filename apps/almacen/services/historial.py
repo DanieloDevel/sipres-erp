@@ -6,6 +6,7 @@ from apps.almacen.models import (
     CorreccionDevolucionAlmacen,
     CuarentenaAlmacen,
     DevolucionAlmacenDetalle,
+    EntregaInternaAlmacenDetalle,
     IncidenciaDevolucionAlmacen,
     ReservaMaterialAlmacen,
 )
@@ -35,6 +36,17 @@ def _nombre(usuario):
 
 def construir_historial_almacen(limite=2000):
     eventos = []
+    entregas_internas = EntregaInternaAlmacenDetalle.objects.select_related(
+        "entrega__almacenista", "entrega__trabajador", "producto",
+    ).filter(entrega__estado="ENTREGADA").order_by("-creado_en")[:limite]
+    for item in entregas_internas:
+        eventos.append(EventoHistorialAlmacen(
+            item.creado_en, "ENTREGA_INTERNA", "Entrega interna",
+            item.producto_id, item.producto_nombre, item.cantidad_entregada,
+            "SALIDA", item.entrega.folio, "", item.ubicacion_origen,
+            _nombre(item.entrega.almacenista),
+            f"Entrega a {item.entrega.trabajador.nombre_completo}",
+        ))
     reservas = ReservaMaterialAlmacen.objects.select_related(
         "existencia__producto", "existencia__ubicacion", "reservada_por",
         "liberada_por", "consumida_por",
