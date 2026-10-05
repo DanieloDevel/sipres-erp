@@ -188,160 +188,38 @@
 
 
     <!-- =========================================================
-         PENDIENTES
+         RELACIÓN COMPLETA
     ========================================================== -->
 
-    {% if validaciones_pendientes %}
-
-        <section class="ventas-materiales-seccion ventas-seccion-pendientes">
-
-
+    {% if validaciones %}
+        <section class="ventas-materiales-seccion">
             <div class="ventas-seccion-header">
-
                 <div>
-
                     <h2>
-                        <i class="bi bi-exclamation-triangle-fill"></i>
-                        Requieren tu decisión
+                        <i class="bi bi-card-checklist"></i>
+                        Relación completa de materiales
                     </h2>
-
                     <p>
-                        Almacén encontró faltantes, diferencias o alternativas.
-                        Decide qué debe hacerse con cada material.
+                        Aquí se muestra todo lo solicitado a Almacén. Las partidas
+                        completas son informativas y las incidencias requieren decisión.
                     </p>
-
                 </div>
-
-
                 <span class="ventas-seccion-contador contador-pendiente">
-                    {{ resumen.pendientes }}
+                    {{ resumen.total }}
                 </span>
-
             </div>
-
 
             <div class="ventas-materiales-lista">
-
-                {% for validacion in validaciones_pendientes %}
-
+                {% for validacion in validaciones %}
                     {% include 'ventas/requisiciones/partials/tarjeta_resultado_almacen.html' %}
-
                 {% endfor %}
-
             </div>
-
         </section>
-
+    {% else %}
+        <div class="alert alert-warning">
+            Almacén todavía no ha generado validaciones para las partidas activas.
+        </div>
     {% endif %}
-
-
-
-    <!-- =========================================================
-         DISPONIBLES AUTOMÁTICAMENTE
-    ========================================================== -->
-
-    {% if validaciones_disponibles %}
-
-        <section class="ventas-materiales-seccion">
-
-
-            <details {% if not validaciones_pendientes %}open{% endif %}>
-
-
-                <summary class="ventas-seccion-summary">
-
-                    <div>
-
-                        <h2>
-                            <i class="bi bi-check-circle-fill"></i>
-                            Disponibles en Almacén
-                        </h2>
-
-                        <p>
-                            Estas partidas pueden cubrirse completamente
-                            con la existencia reportada.
-                        </p>
-
-                    </div>
-
-
-                    <span class="ventas-seccion-contador contador-disponible">
-                        {{ resumen.disponibles }}
-                    </span>
-
-                </summary>
-
-
-                <div class="ventas-materiales-lista">
-
-                    {% for validacion in validaciones_disponibles %}
-
-                        {% include 'ventas/requisiciones/partials/tarjeta_resultado_almacen.html' %}
-
-                    {% endfor %}
-
-                </div>
-
-            </details>
-
-        </section>
-
-    {% endif %}
-
-
-
-    <!-- =========================================================
-         DECISIONES YA GUARDADAS
-    ========================================================== -->
-
-    {% if validaciones_resueltas %}
-
-        <section class="ventas-materiales-seccion">
-
-
-            <details>
-
-
-                <summary class="ventas-seccion-summary">
-
-                    <div>
-
-                        <h2>
-                            <i class="bi bi-check2-square"></i>
-                            Decisiones guardadas
-                        </h2>
-
-                        <p>
-                            Puedes revisar o cambiar una decisión
-                            antes de confirmar el resultado completo.
-                        </p>
-
-                    </div>
-
-
-                    <span class="ventas-seccion-contador contador-resuelto">
-                        {{ validaciones_resueltas|length }}
-                    </span>
-
-                </summary>
-
-
-                <div class="ventas-materiales-lista">
-
-                    {% for validacion in validaciones_resueltas %}
-
-                        {% include 'ventas/requisiciones/partials/tarjeta_resultado_almacen.html' %}
-
-                    {% endfor %}
-
-                </div>
-
-            </details>
-
-        </section>
-
-    {% endif %}
-
 
 
     <!-- =========================================================
@@ -483,5 +361,97 @@
 
 
 </div>
+
+
+{% if requisicion.proyectos_reviso_resultado_almacen and preparacion_actual %}
+
+<div class="card mb-4">
+
+    <div class="card-body">
+
+        <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+
+            <div>
+
+                <span class="badge bg-primary mb-2">
+                    Visita {{ preparacion_actual.numero_visita }}
+                </span>
+
+                {% if preparacion_actual.fecha_programada %}
+
+                    <h5 class="mb-1">
+                        Servicio programado
+                    </h5>
+
+                    <p class="mb-2">
+                        <i class="bi bi-calendar-event"></i>
+
+                        {{ preparacion_actual.fecha_programada|date:"d/m/Y" }}
+
+                        {% if preparacion_actual.hora_programada %}
+                            ·
+                            <i class="bi bi-clock"></i>
+                            {{ preparacion_actual.hora_programada|time:"H:i" }}
+                        {% endif %}
+                    </p>
+
+                    <div class="small text-muted">
+
+                        {% for tecnico in preparacion_actual.instaladores_programados.all %}
+
+                            <span class="me-3">
+                                <i class="bi bi-person"></i>
+                                {{ tecnico.nombre_completo }}
+                            </span>
+
+                        {% empty %}
+
+                            <span>
+                                Sin instaladores asignados.
+                            </span>
+
+                        {% endfor %}
+
+                    </div>
+
+                {% else %}
+
+                    <h5 class="mb-1">
+                        Pendiente de programación
+                    </h5>
+
+                    <p class="text-muted mb-0">
+                        Define la fecha y los técnicos que realizarán esta visita.
+                    </p>
+
+                {% endif %}
+
+            </div>
+
+
+            <div>
+
+                <a href="{% url 'ventas:proyectos_programar_visita' requisicion.pk preparacion_actual.pk %}?embed=1"
+                   class="btn {% if preparacion_actual.fecha_programada %}btn-outline-primary{% else %}btn-primary{% endif %}">
+
+                    <i class="bi bi-calendar-check"></i>
+
+                    {% if preparacion_actual.fecha_programada %}
+                        Reprogramar visita
+                    {% else %}
+                        Programar visita
+                    {% endif %}
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endif %}
 
 {% endblock %}

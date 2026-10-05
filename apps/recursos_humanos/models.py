@@ -8,7 +8,8 @@ from django.core.validators import MinValueValidator
 from django.utils import timezone
 from django.conf import settings
 from apps.direccion.models import Empresa
-from datetime import time
+from datetime import time, timedelta
+from dateutil.relativedelta import relativedelta
 
 
 class Area(models.Model):
@@ -566,6 +567,17 @@ class ContratoTrabajador(models.Model):
         related_name='contratos',
         verbose_name='Configuración salarial aplicada',
     )
+    salario_minimo_referencia = models.ForeignKey(
+        'direccion.SalarioMinimoGeneral',
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name='contratos_validados',
+        verbose_name='Salario mínimo general de referencia',
+        help_text=(
+            'Salario mínimo general vigente utilizado para validar el contrato.'
+        ),
+    )
     salario_contractual_diario = models.DecimalField(
         max_digits=10,
         decimal_places=2,
@@ -611,6 +623,11 @@ class ContratoTrabajador(models.Model):
     )
 
     fecha_generacion = models.DateTimeField(auto_now_add=True)
+    fecha_generacion_documento = models.DateTimeField(
+        blank=True,
+        null=True,
+        verbose_name='Fecha real de generación del documento',
+    )
     fecha_firma = models.DateField(blank=True, null=True)
 
     observaciones = models.TextField(blank=True, null=True)
@@ -637,6 +654,21 @@ class ContratoTrabajador(models.Model):
     @property
     def tipo_contrato_flujo_display(self):
         if self.tipo_relacion:
+            if (
+                self.tipo_regimen_inicial == self.TipoRegimenInicial.PRUEBA
+                and self.numero_prueba in (1, 2, 3)
+            ):
+                return f'Contrato de prueba {self.numero_prueba}'
+            if (
+                self.tipo_relacion == self.TipoRelacion.TIEMPO_DETERMINADO
+                and self.tipo_regimen_inicial == self.TipoRegimenInicial.NINGUNO
+                and self.numero_prueba is None
+                and self.fecha_inicio
+                and self.fecha_fin
+                and self.fecha_fin
+                == self.fecha_inicio + relativedelta(years=1) - timedelta(days=1)
+            ):
+                return 'Contrato anual'
             etiqueta = self.get_tipo_relacion_display()
             if self.tipo_regimen_inicial == self.TipoRegimenInicial.PRUEBA:
                 regimen = 'Periodo de prueba'

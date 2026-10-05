@@ -8,6 +8,11 @@ app_name = "ventas"
 
 urlpatterns = [
     path("", views.ventas_index, name="index"),
+    path(
+        "seguimiento-servicios/",
+        views.seguimiento_servicios_index,
+        name="seguimiento_servicios",
+    ),
     path("clientes/", views.clientes_index, name="clientes"),
     path("clientes/nuevo/", views.cliente_create, name="cliente_create"),
     path("clientes/<int:pk>/", views.cliente_detail, name="cliente_detail"),
@@ -212,8 +217,16 @@ urlpatterns = [
         views.cotizacion_registrar_anticipo,
         name="cotizacion_registrar_anticipo",
     ),
-    path("cotizaciones/<int:pk>/enviar-proyectos/", views.cotizacion_enviar_proyectos, name="cotizacion_enviar_proyectos"),
-    path("proyectos/cotizaciones-aprobadas/", proyectos_views.proyectos_cotizaciones_aprobadas, name="proyectos_cotizaciones_aprobadas"),
+    path(
+        "cotizaciones/<int:pk>/enviar-proyectos/",
+        views.cotizacion_enviar_proyectos,
+        name="cotizacion_enviar_proyectos",
+    ),
+    path(
+        "proyectos/cotizaciones-aprobadas/",
+        proyectos_views.proyectos_cotizaciones_aprobadas,
+        name="proyectos_cotizaciones_aprobadas",
+    ),
     path(
         "cotizaciones/<int:pk>/copiar-version/",
         views.cotizacion_copiar_nueva_version,
@@ -240,9 +253,19 @@ urlpatterns = [
         name="proyectos_conciliacion_visita",
     ),
     path(
+        "visitas/<int:pk>/conciliacion-materiales/",
+        views.ventas_conciliacion_visita,
+        name="ventas_conciliacion_visita",
+    ),
+    path(
         "proyectos/requisiciones/<int:pk>/conciliacion-servicio/",
         proyectos_views.proyectos_conciliacion_servicio,
         name="proyectos_conciliacion_servicio",
+    ),
+    path(
+        "requisiciones/<int:pk>/conciliacion-servicio/",
+        views.ventas_conciliacion_servicio,
+        name="ventas_conciliacion_servicio",
     ),
     path(
         "proyectos/requisiciones/<int:pk>/enviar-almacen/",
@@ -275,7 +298,9 @@ urlpatterns = [
         name="proyectos_programar_visita",
     ),
     path(
-        "proyectos/resultados-almacen/", proyectos_views.proyectos_resultados_almacen_index, name="proyectos_resultados_almacen"
+        "proyectos/resultados-almacen/",
+        proyectos_views.proyectos_resultados_almacen_index,
+        name="proyectos_resultados_almacen",
     ),
     path(
         "ajax/productos-almacen/buscar/",

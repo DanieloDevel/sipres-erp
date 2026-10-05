@@ -1,0 +1,233 @@
+.programar-visita-page { gap: 1rem; }
+
+.visita-context-card { padding: 1rem 1.125rem; }
+
+.visita-context-grid {
+    display: grid;
+    grid-template-columns: minmax(150px, .8fr) minmax(160px, 1fr) minmax(240px, 1.7fr) minmax(90px, .45fr);
+}
+
+.visita-context-item {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: .3rem;
+    padding: .15rem 1rem;
+    border-left: 1px solid var(--sipres-border);
+}
+
+.visita-context-item:first-child { padding-left: 0; border-left: 0; }
+.visita-context-item:last-child { padding-right: 0; }
+
+.visita-context-item > span {
+    color: var(--sipres-muted);
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+}
+
+.visita-context-item > strong {
+    overflow: hidden;
+    color: var(--sipres-text);
+    font-size: .94rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.visita-context-primary > strong {
+    color: var(--sipres-primary-dark);
+    font-size: 1.08rem;
+}
+
+.visita-context-client > strong { white-space: normal; }
+.visita-programacion-form { gap: 1rem; }
+.visita-form-section { padding: 1rem 1.125rem; }
+
+.visita-section-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    margin-bottom: .95rem;
+}
+
+.visita-section-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    color: var(--sipres-primary);
+    background: var(--sipres-primary-soft);
+    border-radius: 9px;
+    font-size: 1rem;
+}
+
+.visita-section-heading h2 {
+    margin: 0;
+    color: var(--sipres-text);
+    font-size: 1.04rem;
+    font-weight: 800;
+}
+
+.visita-section-heading p {
+    margin: .18rem 0 0;
+    color: var(--sipres-muted);
+    font-size: .8rem;
+    line-height: 1.4;
+}
+
+.visita-date-grid { max-width: 820px; }
+
+.visita-technicians-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .65rem;
+}
+
+.visita-technician-card {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    gap: .75rem;
+    min-height: 94px;
+    padding: .85rem;
+    color: var(--sipres-text);
+    background: var(--sipres-surface);
+    border: 1px solid var(--sipres-border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: border-color .16s ease, background .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.visita-technician-card:hover {
+    border-color: #93b4f8;
+    box-shadow: 0 6px 16px rgba(15, 97, 255, .08);
+    transform: translateY(-1px);
+}
+
+.visita-technician-card.is-suggested {
+    border-color: #b4cdfc;
+    background: #f7faff;
+}
+
+.visita-technician-card:has(.visita-technician-check:checked) {
+    border-color: var(--sipres-primary);
+    background: var(--sipres-primary-soft);
+    box-shadow: 0 0 0 2px rgba(15, 97, 255, .1);
+}
+
+.visita-technician-card:focus-within {
+    border-color: var(--sipres-primary);
+    box-shadow: 0 0 0 3px rgba(15, 97, 255, .14);
+}
+
+.visita-technician-check {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.visita-technician-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 23px;
+    width: 23px;
+    height: 23px;
+    color: transparent;
+    background: var(--sipres-surface);
+    border: 2px solid #94a3b8;
+    border-radius: 7px;
+    transition: color .16s ease, background .16s ease, border-color .16s ease;
+}
+
+.visita-technician-check:checked + .visita-technician-control {
+    color: #fff;
+    background: var(--sipres-primary);
+    border-color: var(--sipres-primary);
+}
+
+.visita-technician-info {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .18rem;
+}
+
+.visita-technician-info strong {
+    overflow: hidden;
+    width: 100%;
+    font-size: .88rem;
+    font-weight: 750;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.visita-technician-info small { color: var(--sipres-muted); font-size: .77rem; }
+.visita-technician-info .sipres-badge { margin-top: .28rem; }
+.visita-no-technicians { grid-column: 1 / -1; margin: 0; }
+.visita-observations { min-height: 88px; }
+
+.visita-form-actions {
+    align-items: center;
+    padding-top: .15rem;
+}
+
+.visita-ready-card {
+    padding: 1rem 1.125rem;
+    border-color: #b4cdfc;
+    background: #f8fbff;
+}
+
+.visita-ready-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.visita-ready-content h2 {
+    margin: .45rem 0 .18rem;
+    color: var(--sipres-text);
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.visita-ready-content p { margin: 0; color: var(--sipres-muted); font-size: .82rem; }
+.visita-ready-content form { margin: 0; }
+
+@media (max-width: 991.98px) {
+    .visita-context-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .visita-context-item:nth-child(3) { padding-left: 0; border-left: 0; }
+    .visita-context-item:nth-child(n + 3) { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--sipres-border); }
+    .visita-technicians-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 680px) {
+    .visita-context-grid,
+    .visita-date-grid,
+    .visita-technicians-grid { grid-template-columns: 1fr; }
+    .visita-context-item,
+    .visita-context-item:first-child,
+    .visita-context-item:nth-child(3) {
+        margin-top: 0;
+        padding: .68rem 0;
+        border-top: 1px solid var(--sipres-border);
+        border-left: 0;
+    }
+    .visita-context-item:first-child { padding-top: 0; border-top: 0; }
+    .visita-form-actions,
+    .visita-form-actions .sipres-btn,
+    .visita-ready-content,
+    .visita-ready-content form,
+    .visita-ready-content .sipres-btn { width: 100%; }
+    .visita-form-actions,
+    .visita-ready-content { align-items: stretch; flex-direction: column; }
+    .visita-form-actions .sipres-btn { justify-content: center; }
+}

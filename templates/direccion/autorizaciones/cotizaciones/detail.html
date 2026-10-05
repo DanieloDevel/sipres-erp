@@ -219,9 +219,10 @@
                                 {% endif %}
 
                                 <div class="direccion-partida-texto">
-                                    <strong>{{ detalle.descripcion }}</strong>
-
-                                    {% if detalle.producto_cotizable %}
+                                    <strong>{{ detalle.nombre_concepto|default:detalle.descripcion }}</strong>
+                                    {% if detalle.descripcion and detalle.descripcion != detalle.nombre_concepto %}
+                                        <small>{{ detalle.descripcion|linebreaksbr }}</small>
+                                    {% elif detalle.producto_cotizable %}
                                         <small>{{ detalle.producto_cotizable.nombre }}</small>
                                     {% endif %}
                                 </div>

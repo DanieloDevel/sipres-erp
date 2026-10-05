@@ -34,12 +34,12 @@ from apps.recursos_humanos.views import (
 from apps.sistema.decorators import permiso_modulo_required
 
 from .forms import (
-    ConfiguracionSalarioContractualForm,
     EmpresaForm,
     OrganigramaEmpresaForm,
+    SalarioMinimoGeneralForm,
 )
 
-from .models import Empresa, ConfiguracionSalarioContractual
+from .models import Empresa, SalarioMinimoGeneral
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -48,6 +48,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from apps.sistema.decorators import permiso_modulo_required
+from apps.sistema.models import NotificacionSistema
+from apps.sistema.services.flujo_notificaciones_service import (
+    notificar_evento_flujo,
+    resolver_evento_flujo,
+)
 from apps.ventas.models import Cotizacion
 
 from django.contrib import messages
@@ -71,11 +76,11 @@ def direccion_index(request):
 @login_required
 @permiso_modulo_required('DIRECCION', 'ver')
 def salarios_contractuales_index(request):
-    configuraciones = ConfiguracionSalarioContractual.objects.select_related(
+    salarios_minimos = SalarioMinimoGeneral.objects.select_related(
         'creado_por'
     ).all()
     return render(request, 'direccion/salarios_contractuales/index.html', {
-        'configuraciones': configuraciones,
+        'salarios_minimos': salarios_minimos,
         'hoy': timezone.localdate(),
     })
 
@@ -83,35 +88,35 @@ def salarios_contractuales_index(request):
 @login_required
 @permiso_modulo_required('DIRECCION', 'autorizar')
 def salario_contractual_create(request):
-    form = ConfiguracionSalarioContractualForm(request.POST or None)
+    form = SalarioMinimoGeneralForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
-        configuracion = form.save(commit=False)
-        configuracion.creado_por = request.user
-        configuracion.save()
-        messages.success(request, 'Configuración salarial registrada correctamente.')
+        salario_minimo = form.save(commit=False)
+        salario_minimo.creado_por = request.user
+        salario_minimo.save()
+        messages.success(request, 'Salario mínimo general registrado correctamente.')
         return redirect('/direccion/salarios-contractuales/?embed=1')
     return render(request, 'direccion/salarios_contractuales/form.html', {
         'form': form,
-        'titulo': 'Nueva configuración salarial',
+        'titulo': 'Nuevo salario mínimo general',
     })
 
 
 @login_required
 @permiso_modulo_required('DIRECCION', 'autorizar')
 def salario_contractual_update(request, pk):
-    configuracion = get_object_or_404(ConfiguracionSalarioContractual, pk=pk)
-    form = ConfiguracionSalarioContractualForm(
+    salario_minimo = get_object_or_404(SalarioMinimoGeneral, pk=pk)
+    form = SalarioMinimoGeneralForm(
         request.POST or None,
-        instance=configuracion,
+        instance=salario_minimo,
     )
     if request.method == 'POST' and form.is_valid():
         form.save()
-        messages.success(request, 'Configuración salarial actualizada.')
+        messages.success(request, 'Salario mínimo general actualizado.')
         return redirect('/direccion/salarios-contractuales/?embed=1')
     return render(request, 'direccion/salarios_contractuales/form.html', {
         'form': form,
-        'configuracion': configuracion,
-        'titulo': 'Editar configuración salarial',
+        'salario_minimo': salario_minimo,
+        'titulo': 'Editar salario mínimo general',
     })
 
 
@@ -1513,6 +1518,25 @@ def cotizacion_autorizacion_aprobar(request, pk):
     cotizacion.observaciones_direccion = request.POST.get('observaciones_direccion', '').strip()
     cotizacion.save()
 
+    resolver_evento_flujo(
+        evento="COTIZACION_REVISION_DIRECCION",
+        referencia_id=cotizacion.pk,
+        modulo_destino=NotificacionSistema.ModuloDestino.DIRECCION,
+    )
+    notificar_evento_flujo(
+        evento="COTIZACION_APROBADA",
+        referencia_id=cotizacion.pk,
+        titulo="Cotización autorizada por Dirección",
+        mensaje=f"{cotizacion.folio} ya puede continuar con el envío al cliente.",
+        modulo_origen="DIRECCION",
+        modulo_destino=NotificacionSistema.ModuloDestino.VENTAS,
+        tipo=NotificacionSistema.TipoNotificacion.ALERTA,
+        url_destino=f"/ventas/cotizaciones/{cotizacion.pk}/?embed=1&origen=envio",
+        tab_id=f"ventas-cotizacion-{cotizacion.pk}",
+        tab_title="Ventas - Cotización autorizada",
+        tab_icon="bi-check-circle",
+    )
+
     messages.success(request, f'La cotización {cotizacion.folio} fue aprobada correctamente.')
 
     return redirect('direccion:autorizaciones_cotizacion_detail', pk=cotizacion.pk)
@@ -1541,6 +1565,26 @@ def cotizacion_autorizacion_solicitar_correccion(request, pk):
     cotizacion.aprobada_por = None
     cotizacion.fecha_aprobacion = None
     cotizacion.save()
+
+    resolver_evento_flujo(
+        evento="COTIZACION_REVISION_DIRECCION",
+        referencia_id=cotizacion.pk,
+        modulo_destino=NotificacionSistema.ModuloDestino.DIRECCION,
+    )
+    notificar_evento_flujo(
+        evento="COTIZACION_CORRECCION_SOLICITADA",
+        referencia_id=cotizacion.pk,
+        titulo="Dirección solicitó corregir la cotización",
+        mensaje=f"{cotizacion.folio} · {observaciones}",
+        modulo_origen="DIRECCION",
+        modulo_destino=NotificacionSistema.ModuloDestino.VENTAS,
+        tipo=NotificacionSistema.TipoNotificacion.ADVERTENCIA,
+        url_destino=f"/ventas/cotizaciones/{cotizacion.pk}/?embed=1&origen=envio",
+        tab_id=f"ventas-cotizacion-{cotizacion.pk}",
+        tab_title="Ventas - Corregir cotización",
+        tab_icon="bi-exclamation-triangle",
+        reactivar_si_resuelta=True,
+    )
 
     messages.warning(request, f'Se solicitó corrección para la cotización {cotizacion.folio}.')
 

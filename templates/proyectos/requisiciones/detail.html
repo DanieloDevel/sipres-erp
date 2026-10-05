@@ -2,52 +2,46 @@
 {% load static humanize %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}?v=requisicion-material-1">
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/requisicion_material.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
-<div class="ui-page ventas-page">
+<div class="sipres-page proyectos-requisicion-page">
 
-    <div class="ui-header">
-        <div>
-            <span class="ui-section-label">Ventas</span>
-
-            <h1>Requisición de material</h1>
-
-            <p>
-                Documento generado desde la cotización aceptada para enviar a Almacén
-                y validar disponibilidad de materiales.
-            </p>
+    <header class="sipres-page-header">
+        <div class="sipres-page-heading">
+            <h1 class="sipres-page-title">Requisición de material</h1>
+            <p class="sipres-page-subtitle">Material solicitado para preparar el servicio.</p>
         </div>
 
-        <div class="ui-header-actions">
+        <div class="sipres-page-actions requisicion-header-actions">
             {% if origen == "almacen" %}
                 <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
-                class="btn btn-outline-secondary">
+                class="sipres-btn sipres-btn-secondary">
                     <i class="bi bi-arrow-left"></i>
                     Volver
                 </a>
             {% elif origen == "proyectos_aprobadas" %}
                 <a href="{% url 'proyectos:cotizaciones_aprobadas' %}?embed=1"
-                class="btn btn-outline-secondary">
+                class="sipres-btn sipres-btn-secondary">
                     <i class="bi bi-arrow-left"></i>
                     Volver a Proyectos
                 </a>
             {% elif origen == "resultados_almacen" %}
                 <a href="{% url 'proyectos:resultados_almacen' %}?embed=1"
-                class="btn btn-outline-secondary">
+                class="sipres-btn sipres-btn-secondary">
                     <i class="bi bi-arrow-left"></i>
                     Volver a resultados
                 </a>
             {% elif origen == "aceptadas" %}
                 <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
-                class="btn btn-outline-secondary">
+                class="sipres-btn sipres-btn-secondary">
                     <i class="bi bi-arrow-left"></i>
                     Volver
                 </a>
             {% else %}
                 <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
-                class="btn btn-outline-secondary">
+                class="sipres-btn sipres-btn-secondary">
                     <i class="bi bi-arrow-left"></i>
                     Volver
                 </a>
@@ -55,66 +49,65 @@
 
             <a href="{% url 'ventas:requisicion_material_pdf' requisicion.pk %}?modo=inline"
                target="_blank"
-               class="btn btn-outline-primary">
+               rel="noopener"
+               class="sipres-btn sipres-btn-secondary">
                 <i class="bi bi-eye"></i>
                 Ver PDF
             </a>
 
             <a href="{% url 'ventas:requisicion_material_pdf' requisicion.pk %}"
-               class="btn btn-danger">
+               class="sipres-btn sipres-btn-danger">
                 <i class="bi bi-file-earmark-pdf"></i>
                 Descargar PDF
             </a>
         </div>
-    </div>
+    </header>
 
-    <div class="ui-card">
-        <div class="row g-3">
-            <div class="col-md-3">
-                <div class="ventas-kpi-card">
-                    <span>Folio requisición</span>
-                    <strong>{{ requisicion.folio }}</strong>
-                </div>
+    <section class="sipres-card requisicion-summary" aria-label="Resumen de la requisición">
+        <div class="requisicion-summary-grid">
+            <div class="requisicion-summary-item requisicion-summary-primary">
+                <span class="requisicion-summary-label">Requisición</span>
+                <strong>{{ requisicion.folio }}</strong>
             </div>
-
-            <div class="col-md-3">
-                <div class="ventas-kpi-card">
-                    <span>Cotización</span>
-                    <strong>{{ requisicion.cotizacion.folio }}</strong>
-                </div>
+            <div class="requisicion-summary-item">
+                <span class="requisicion-summary-label">Cotización</span>
+                <strong>{{ requisicion.cotizacion.folio }}</strong>
             </div>
-
-            <div class="col-md-3">
-                <div class="ventas-kpi-card">
-                    <span>Cliente</span>
-                    <strong>{{ requisicion.cliente.nombre_comercial }}</strong>
-                </div>
+            <div class="requisicion-summary-item requisicion-summary-client">
+                <span class="requisicion-summary-label">Cliente</span>
+                <strong>{{ requisicion.cliente.nombre_comercial }}</strong>
             </div>
-
-            <div class="col-md-3">
-                <div class="ventas-kpi-card">
-                    <span>Estado</span>
-                    <strong>{{ requisicion.get_estado_display }}</strong>
-                </div>
+            <div class="requisicion-summary-item">
+                <span class="requisicion-summary-label">Estado</span>
+                <span class="sipres-badge {% if requisicion.estado == 'GENERADA' %}sipres-badge--warning{% else %}sipres-badge--info{% endif %}">
+                    {{ requisicion.get_estado_display }}
+                </span>
             </div>
         </div>
-    </div>
+    </section>
 
     {% if requisicion.estado == "GENERADA" %}
-    <div class="ui-card border-warning">
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <span class="badge text-bg-warning mb-2">Pendiente de envío</span>
-                <h2 class="h5 mb-2">Esta requisición todavía no fue enviada a Almacén</h2>
-                <p class="text-muted mb-0">
-                    Primero programa la fecha y los técnicos de la visita. Almacén no puede
-                    verla, validarla ni apartar material mientras permanezca en este estado.
+    <section class="sipres-card requisicion-flow-card">
+        <div class="requisicion-flow-content">
+            <div class="requisicion-flow-copy">
+                <div class="requisicion-flow-status">
+                    <span class="requisicion-summary-label">Estado operativo</span>
+                    <span class="sipres-badge sipres-badge--warning">Pendiente de envío</span>
+                </div>
+                {% if preparacion_inicial and preparacion_inicial.fecha_programada and preparacion_inicial.instaladores_programados.exists %}
+                    <h2>Siguiente paso: enviar a Almacén</h2>
+                {% else %}
+                    <h2>Siguiente paso: programar visita</h2>
+                {% endif %}
+                <p>
+                    Programa la fecha y los técnicos antes del envío. Mientras siga pendiente,
+                    Almacén no puede verla, validarla ni apartar material.
                 </p>
             </div>
 
             {% if preparacion_inicial %}
-            <div class="d-flex flex-wrap gap-2">
-                <a class="btn btn-outline-primary"
+            <div class="requisicion-flow-actions">
+                <a class="sipres-btn sipres-btn-primary"
                    href="{% url 'proyectos:programar_visita' requisicion.pk preparacion_inicial.pk %}?embed=1">
                     <i class="bi bi-calendar-check"></i>
                     {% if preparacion_inicial.fecha_programada %}Reprogramar visita{% else %}Programar visita{% endif %}
@@ -122,10 +115,12 @@
 
                 {% if preparacion_inicial.fecha_programada and preparacion_inicial.instaladores_programados.exists %}
                 <form method="post"
-                      action="{% url 'proyectos:enviar_requisicion_almacen' requisicion.pk %}">
+                      action="{% url 'proyectos:enviar_requisicion_almacen' requisicion.pk %}"
+                      data-sipres-confirm="true"
+                      data-confirm-title="Enviar requisición a Almacén"
+                      data-confirm-message="La requisición programada será enviada a Almacén para continuar con su validación. ¿Deseas continuar?">
                     {% csrf_token %}
-                    <button class="btn btn-primary" type="submit"
-                            onclick="return confirm('¿Enviar esta requisición programada a Almacén?');">
+                    <button class="sipres-btn sipres-btn-success" type="submit">
                         <i class="bi bi-send"></i> Enviar requisición a Almacén
                     </button>
                 </form>
@@ -135,138 +130,136 @@
         </div>
 
         {% if preparacion_inicial and preparacion_inicial.fecha_programada %}
-        <hr>
-        <div class="row g-3">
-            <div class="col-md-3"><strong>Visita</strong><br>{{ preparacion_inicial.numero_visita }}</div>
-            <div class="col-md-3"><strong>Fecha</strong><br>{{ preparacion_inicial.fecha_programada|date:"d/m/Y" }}</div>
-            <div class="col-md-3"><strong>Hora</strong><br>{{ preparacion_inicial.hora_programada|time:"H:i"|default:"Por definir" }}</div>
-            <div class="col-md-3">
-                <strong>Técnicos</strong><br>
-                {% for tecnico in preparacion_inicial.instaladores_programados.all %}
-                    {{ tecnico.nombre_completo }}{% if not forloop.last %}, {% endif %}
-                {% empty %}
-                    Sin técnicos asignados
-                {% endfor %}
+        <div class="requisicion-visit-summary" aria-label="Visita programada">
+            <div><span>Visita</span><strong>{{ preparacion_inicial.numero_visita }}</strong></div>
+            <div><span>Fecha</span><strong>{{ preparacion_inicial.fecha_programada|date:"d/m/Y" }}</strong></div>
+            <div><span>Hora</span><strong>{{ preparacion_inicial.hora_programada|time:"H:i"|default:"Por definir" }}</strong></div>
+            <div>
+                <span>Técnicos</span>
+                <strong>
+                    {% for tecnico in preparacion_inicial.instaladores_programados.all %}
+                        {{ tecnico.nombre_completo }}{% if not forloop.last %}, {% endif %}
+                    {% empty %}
+                        Sin técnicos asignados
+                    {% endfor %}
+                </strong>
             </div>
         </div>
         {% endif %}
-    </div>
+    </section>
     {% endif %}
 
     {% if preparaciones %}
-    <div class="ui-card">
-        <h2 class="h5">Conciliaciones por visita</h2>
-        <a class="btn btn-primary mb-3" href="{% url 'proyectos:conciliacion_servicio' requisicion.pk %}?embed=1"><i class="bi bi-bar-chart"></i> Ver acumulado del servicio</a>
-        <div class="d-flex flex-wrap gap-2">
+    <section class="sipres-card requisicion-visits-card">
+        <div class="requisicion-section-heading">
+            <div>
+                <h2>Conciliaciones por visita</h2>
+                <p>Consulta el seguimiento registrado para cada visita del servicio.</p>
+            </div>
+            <a class="sipres-btn sipres-btn-primary" href="{% url 'proyectos:conciliacion_servicio' requisicion.pk %}?embed=1"><i class="bi bi-bar-chart"></i> Ver acumulado del servicio</a>
+        </div>
+        <div class="requisicion-visit-actions">
         {% for visita in preparaciones %}
-            <a class="btn btn-outline-primary" href="{% url 'proyectos:conciliacion_visita' visita.pk %}?embed=1">
+            <a class="sipres-btn sipres-btn-secondary" href="{% url 'proyectos:conciliacion_visita' visita.pk %}?embed=1">
                 <i class="bi bi-card-checklist"></i> Visita {{ visita.numero_visita }}
             </a>
         {% endfor %}
         </div>
-    </div>
+    </section>
     {% endif %}
 
-    <div class="ui-card">
-        <div class="row g-3">
-            <div class="col-md-6">
-                <p class="mb-1">
-                    <strong>Expediente:</strong>
-                    {% if requisicion.expediente %}
-                        {{ requisicion.expediente.folio }}
-                    {% else %}
-                        Sin expediente
-                    {% endif %}
-                </p>
-
-                <p class="mb-1">
-                    <strong>Fecha de generación:</strong>
-                    {{ requisicion.fecha_generacion|date:"d/m/Y H:i" }}
-                </p>
-
-                <p class="mb-1">
-                    <strong>Fecha de envío a almacén:</strong>
-                    {% if requisicion.fecha_envio_almacen %}
-                        {{ requisicion.fecha_envio_almacen|date:"d/m/Y H:i" }}
-                    {% else %}
-                        Sin enviar
-                    {% endif %}
-                </p>
+    <section class="sipres-card requisicion-details-card">
+        <div class="requisicion-details-grid">
+            <div class="requisicion-detail-item">
+                <span>Expediente</span>
+                <strong>{% if requisicion.expediente %}{{ requisicion.expediente.folio }}{% else %}Sin expediente{% endif %}</strong>
             </div>
-
-            <div class="col-md-6">
-                <p class="mb-1">
-                    <strong>Generada por:</strong>
+            <div class="requisicion-detail-item">
+                <span>Fecha de generación</span>
+                <strong>{{ requisicion.fecha_generacion|date:"d/m/Y H:i" }}</strong>
+            </div>
+            <div class="requisicion-detail-item">
+                <span>Fecha de envío a Almacén</span>
+                <strong>{% if requisicion.fecha_envio_almacen %}{{ requisicion.fecha_envio_almacen|date:"d/m/Y H:i" }}{% else %}Sin enviar{% endif %}</strong>
+            </div>
+            <div class="requisicion-detail-item">
+                <span>Generada por</span>
+                <strong>
                     {% if requisicion.generada_por %}
                         {{ requisicion.generada_por.get_full_name|default:requisicion.generada_por.username }}
                     {% else %}
                         Sin dato
                     {% endif %}
-                </p>
-
-                <p class="mb-1">
-                    <strong>Observaciones:</strong>
-                    {{ requisicion.observaciones|default:"Sin observaciones" }}
-                </p>
+                </strong>
+            </div>
+            <div class="requisicion-detail-item requisicion-detail-observations">
+                <span>Observaciones</span>
+                <strong>{{ requisicion.observaciones|default:"Sin observaciones" }}</strong>
             </div>
         </div>
-    </div>
+    </section>
 
-    <div class="ui-card">
-        <div class="table-responsive">
-            <table class="table ui-table ventas-envio-table align-middle">
+    <section class="sipres-card requisicion-materials-card">
+        <div class="requisicion-section-heading">
+            <div>
+                <h2>Materiales solicitados</h2>
+                <p>Partidas incluidas en la requisición para preparar el servicio.</p>
+            </div>
+            <span class="sipres-badge sipres-badge--info">{{ detalles|length }} partida{{ detalles|length|pluralize }}</span>
+        </div>
+        <div class="sipres-table-wrap">
+            <table class="sipres-table requisicion-materials-table">
                 <thead>
                     <tr>
-                        <th>#</th>
-                        <th>Partida</th>
-                        <th>Tipo</th>
-                        <th>Descripción</th>
-                        <th>Cantidad requerida</th>
-                        <th>Unidad</th>
-                        <th>Observaciones</th>
+                        <th scope="col">#</th>
+                        <th scope="col">Partida</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Descripción</th>
+                        <th scope="col">Cantidad requerida</th>
+                        <th scope="col">Unidad</th>
+                        <th scope="col">Observaciones</th>
                     </tr>
                 </thead>
 
                 <tbody>
                     {% for detalle in detalles %}
                     <tr>
-                        <td>{{ forloop.counter }}</td>
+                        <td class="requisicion-row-number">{{ forloop.counter }}</td>
 
                         <td>
                             <strong>{{ detalle.partida }}</strong>
                         </td>
 
                         <td>
-                            <span class="badge bg-light text-dark">
+                            <span class="sipres-badge sipres-badge--muted">
                                 {{ detalle.tipo }}
                             </span>
                         </td>
 
-                        <td>
+                        <td class="requisicion-description">
                             <strong>{{ detalle.descripcion }}</strong>
 
                             {% if detalle.producto_cotizable %}
-                            <div class="small text-muted">
+                            <span>
                                 Catálogo: {{ detalle.producto_cotizable.nombre }}
-                            </div>
+                            </span>
                             {% endif %}
                         </td>
 
-                        <td>
-                            <strong>{{ detalle.cantidad_requerida|floatformat:2 }}</strong>
-                        </td>
+                        <td class="requisicion-quantity">{{ detalle.cantidad_requerida|floatformat:2 }}</td>
 
-                        <td>
+                        <td class="requisicion-secondary-value">
                             {{ detalle.unidad|default:"-" }}
                         </td>
 
-                        <td>
+                        <td class="{% if not detalle.observaciones %}requisicion-empty-value{% endif %}">
                             {{ detalle.observaciones|default:"-" }}
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="7" class="text-center text-muted py-4">
+                        <td colspan="7" class="requisicion-empty-state">
+                            <i class="bi bi-inbox" aria-hidden="true"></i>
                             Esta requisición no tiene materiales registrados.
                         </td>
                     </tr>
@@ -274,7 +267,11 @@
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/proyectos-requisicion-material.js' %}?v=1"></script>
 {% endblock %}

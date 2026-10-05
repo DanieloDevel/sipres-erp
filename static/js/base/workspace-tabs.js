@@ -65,14 +65,46 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
+            if (tab.dataset.stale === "true") {
+                const panel = document.querySelector(
+                    `.workspace-panel[data-panel-id="${tab.dataset.tabId}"]`
+                );
+                const iframe = panel?.querySelector("iframe");
+                if (iframe) iframe.src = tab.dataset.url;
+                tab.dataset.stale = "false";
+                tab.classList.remove("is-stale");
+            }
+
             activateTab(tab.dataset.tabId);
         });
     }
 
-    function createTab({ id, title, url, icon }) {
+    function createTab({ id, title, url, icon, reload = false }) {
         const existingTab = document.querySelector(`.workspace-tab[data-tab-id="${id}"]`);
 
         if (existingTab) {
+            const existingPanel = document.querySelector(
+                `.workspace-panel[data-panel-id="${id}"]`
+            );
+            const existingIframe = existingPanel?.querySelector("iframe");
+
+            if (existingTab.dataset.url !== url || reload) {
+                existingTab.dataset.url = url;
+                existingTab.dataset.title = title;
+                existingTab.dataset.icon = icon;
+
+                const titleNode = existingTab.querySelector("span:not(.workspace-tab-close)");
+                const iconNode = existingTab.querySelector("i");
+                if (titleNode) titleNode.textContent = title;
+                if (iconNode) iconNode.className = `bi ${icon}`;
+                if (existingIframe) existingIframe.src = url;
+
+                existingTab.dataset.stale = "false";
+                existingTab.classList.remove("is-stale");
+
+                saveOpenTabs();
+            }
+
             activateTab(id);
             return;
         }
@@ -85,13 +117,17 @@ document.addEventListener("DOMContentLoaded", () => {
         tab.dataset.url = url;
         tab.dataset.icon = icon;
 
-        tab.innerHTML = `
-            <i class="bi ${icon}"></i>
-            <span>${title}</span>
-            <span class="workspace-tab-close" title="Cerrar">
-                <i class="bi bi-x"></i>
-            </span>
-        `;
+        const tabIcon = document.createElement("i");
+        tabIcon.className = `bi ${icon}`;
+        const tabTitle = document.createElement("span");
+        tabTitle.textContent = title;
+        const closeButton = document.createElement("span");
+        closeButton.className = "workspace-tab-close";
+        closeButton.title = "Cerrar";
+        const closeIcon = document.createElement("i");
+        closeIcon.className = "bi bi-x";
+        closeButton.appendChild(closeIcon);
+        tab.append(tabIcon, tabTitle, closeButton);
 
         const panel = document.createElement("section");
         panel.className = "workspace-panel";
@@ -112,6 +148,63 @@ document.addEventListener("DOMContentLoaded", () => {
         saveOpenTabs();
     }
 
+    /*
+     * API pública para componentes que crean accesos dinámicamente
+     * (por ejemplo, la campanita de notificaciones). Los enlaces del
+     * sidebar se enlazan al cargar el DOM, pero una notificación aparece
+     * después mediante polling y debe poder abrirse dentro del workspace.
+     */
+    window.sipresOpenWorkspaceTab = function ({ id, title, url, icon, reload = false }) {
+        if (!url) return;
+
+        let safeUrl;
+        try {
+            const resolvedUrl = new URL(url, window.location.origin);
+            if (resolvedUrl.origin !== window.location.origin) return;
+            safeUrl = `${resolvedUrl.pathname}${resolvedUrl.search}${resolvedUrl.hash}`;
+        } catch (error) {
+            return;
+        }
+
+        const safeTitle = title || "SiPREs";
+        const safeIcon = /^bi-[a-z0-9-]+$/i.test(icon || "")
+            ? icon
+            : "bi-circle";
+        const safeId = normalizeTabId(id || safeTitle);
+
+        createTab({
+            id: safeId,
+            title: safeTitle,
+            url: safeUrl,
+            icon: safeIcon,
+            reload
+        });
+    };
+
+    window.sipresMarkWorkspaceTabStale = function (tabId) {
+        const safeId = normalizeTabId(tabId || "");
+        const tab = document.querySelector(`.workspace-tab[data-tab-id="${safeId}"]`);
+        if (!tab) return;
+
+        tab.dataset.stale = "true";
+        tab.classList.add("is-stale");
+        tab.title = "Hay información nueva. Se actualizará al abrir esta pestaña.";
+    };
+
+    window.addEventListener("message", function (event) {
+        if (event.origin !== window.location.origin) return;
+        if (event.data?.type !== "sipres:open-workspace-tab") return;
+
+        const tab = event.data.tab || {};
+        window.sipresOpenWorkspaceTab({
+            id: tab.id,
+            title: tab.title,
+            url: tab.url,
+            icon: tab.icon,
+            reload: tab.reload !== false
+        });
+    });
+
     document.querySelectorAll(".workspace-tab").forEach((tab) => {
         bindTabEvents(tab);
     });
@@ -125,7 +218,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const icon = link.dataset.tabIcon || "bi-circle";
             const id = normalizeTabId(link.dataset.tabId || title);
 
-            createTab({ id, title, url, icon });
+            createTab({ id, title, url, icon, reload: true });
         });
     });
 

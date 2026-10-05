@@ -1,6 +1,6 @@
 # Observaciones funcionales de Recursos Humanos
 
-Fecha de actualización: 2026-09-17.
+Fecha de actualización: 2026-10-04.
 
 Este documento aterriza las observaciones proporcionadas por el usuario. No
 declara implementada una función por el solo hecho de aparecer aquí.
@@ -36,8 +36,8 @@ vez. Al editar área o puesto se actualiza el rol del mismo usuario.
 
 Estado actual: implementados la validación de extensión, contenido y tamaño;
 reemplazo transaccional que deja una sola versión activa por tipo; foto del
-trabajador; y descarga ZIP de documentos activos con índice. La precarga de
-formularios continúa como mejora transversal pendiente.
+trabajador; descarga ZIP de documentos activos con índice; y precarga ISO de
+fechas existentes en los formularios editables de RRHH.
 
 ## Directorio y reportes
 
@@ -51,7 +51,8 @@ formularios continúa como mejora transversal pendiente.
 
 Estado actual: implementados filtros de búsqueda, sexo, empresa, área, puesto y
 estado; apartado separado de bajas; y exportación Excel de la lista filtrada sin
-salario, CURP, RFC, NSS ni otros datos fiscales sensibles.
+salario, CURP, RFC, NSS ni otros datos fiscales sensibles. El área fue renombrada
+a `Área contable` mediante la migración `0052`.
 
 ## Salarios y contratos
 
@@ -62,12 +63,11 @@ salario, CURP, RFC, NSS ni otros datos fiscales sensibles.
 - El tratamiento legal, fiscal y de privacidad de ambos importes debe ser
   validado por el cliente y sus asesores; el sistema no presupone esa validez.
 
-Estado actual: implementado mediante Dirección `0002` y RRHH `0033`. El salario
-real queda en el expediente interno; los contratos nuevos toman y congelan la
-configuración aplicable a su fecha de inicio. No se cargó un monto inicial y los
-contratos previos se marcan sin dato verificable en vez de copiarles
-artificialmente el salario real. Se registraron $315.04 diarios para 2026 con
-base en la indicación del cliente; 2027 permanece sin configuración.
+Estado actual: el salario real diario del trabajador es la fuente de los
+contratos nuevos y se conserva como snapshot. `SalarioMinimoGeneral` funciona
+únicamente como piso y referencia histórica; `ConfiguracionSalarioContractual`
+permanece intacta para contratos legacy. Los contratos previos no se
+reinterpretan y existe un recordatorio anual para registrar el mínimo siguiente.
 
 ## Documentos y plantillas
 
@@ -108,8 +108,8 @@ laboral continúa bloqueada mientras exista cualquier resguardo pendiente.
 ## Actas administrativas
 
 - Los testigos permitidos serán Fabiola Preza y Anabell Coria.
-- Antes de fijarlos por nombre se deben identificar sus registros reales y una
-  regla estable —puesto, usuario o configuración— para evitar depender de texto.
+- Implementado mediante sus usuarios estables `fabiola.preza` y
+  `anabell.coria`; el formulario no depende del texto del nombre o puesto.
 
 ## Vacaciones, servicios e incapacidades
 
@@ -130,9 +130,9 @@ laboral continúa bloqueada mientras exista cualquier resguardo pendiente.
   declaración, verificación, avisos, calendario quincenal, gestión manual y
   alertas. La conexión futura con nómina y modalidades no confirmadas permanece
   fuera de esta primera versión.
-- Incorporar un PDF oficial de organigrama por empresa. RRHH podrá subirlo o
-  reemplazarlo y cada trabajador lo consultará desde Mi Espacio. Se descartó por
-  ahora construir un árbol dinámico general/por área.
+- ~~Incorporar un PDF oficial de organigrama por empresa.~~ Implementado: RRHH
+  puede reemplazarlo y cada trabajador consulta únicamente el de su empresa
+  desde Mi Espacio.
 
 ## Orden propuesto
 

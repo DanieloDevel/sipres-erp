@@ -1,0 +1,295 @@
+/* =========================================================
+   VENTAS - COTIZACIONES ACEPTADAS / ANTICIPOS
+   ========================================================= */
+
+
+/* ---------------------------------------------------------
+   CABECERA Y FILTROS
+   --------------------------------------------------------- */
+
+.ventas-envio-header-compacto {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 14px;
+}
+
+.ventas-envio-header-title {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ventas-envio-header-title h1 {
+    margin-bottom: 2px;
+}
+
+.ventas-envio-header-title p {
+    margin: 0;
+    color: #64748b;
+}
+
+.ventas-envio-filtros-compactos {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex: 0 1 760px;
+}
+
+.ventas-envio-filter-field {
+    min-width: 180px;
+}
+
+.ventas-envio-filter-search {
+    flex: 1 1 340px;
+}
+
+.ventas-envio-filter-field label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.ventas-envio-filter-actions {
+    display: flex;
+    gap: 7px;
+    flex-shrink: 0;
+}
+
+
+/* =========================================================
+   TABLA DE COTIZACIONES ACEPTADAS
+   ========================================================= */
+
+.ventas-aceptadas-table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.ventas-aceptadas-table th,
+.ventas-aceptadas-table td {
+    vertical-align: middle;
+}
+
+/* # */
+.ventas-aceptadas-table th:nth-child(1),
+.ventas-aceptadas-table td:nth-child(1) {
+    width: 2%;
+}
+
+/* Folio */
+.ventas-aceptadas-table th:nth-child(2),
+.ventas-aceptadas-table td:nth-child(2) {
+    width: 16%;
+}
+
+/* Cliente */
+.ventas-aceptadas-table th:nth-child(3),
+.ventas-aceptadas-table td:nth-child(3) {
+    width: 10%;
+}
+
+/* Tipo cliente */
+.ventas-aceptadas-table th:nth-child(4),
+.ventas-aceptadas-table td:nth-child(4) {
+    width: 7%;
+}
+
+/* Total */
+.ventas-aceptadas-table th:nth-child(5),
+.ventas-aceptadas-table td:nth-child(5) {
+    width: 6%;
+}
+
+/* Anticipo */
+.ventas-aceptadas-table th:nth-child(6),
+.ventas-aceptadas-table td:nth-child(6) {
+    width: 7%;
+}
+
+/* Recibido */
+.ventas-aceptadas-table th:nth-child(7),
+.ventas-aceptadas-table td:nth-child(7) {
+    width: 6%;
+}
+
+/* Restante */
+.ventas-aceptadas-table th:nth-child(8),
+.ventas-aceptadas-table td:nth-child(8) {
+    width: 8%;
+}
+
+/* Estado */
+.ventas-aceptadas-table th:nth-child(9),
+.ventas-aceptadas-table td:nth-child(9) {
+    width: 8%;
+}
+
+/* Expediente */
+.ventas-aceptadas-table th:nth-child(10),
+.ventas-aceptadas-table td:nth-child(10) {
+    width: 10%;
+}
+
+/* Acciones */
+.ventas-aceptadas-table th:nth-child(11),
+.ventas-aceptadas-table td:nth-child(11) {
+    width: 20%;
+    min-width: 300px;
+}
+
+
+/* =========================================================
+   ACCIONES
+   ========================================================= */
+
+.ventas-aceptadas-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ventas-aceptadas-actions form {
+    display: inline-flex;
+    margin: 0;
+    width: auto;
+}
+
+.ventas-aceptadas-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+
+    min-height: 34px;
+    padding: 0.35rem 0.6rem;
+
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.ventas-aceptadas-actions .badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    white-space: nowrap;
+}
+
+
+/* Evitar cortes innecesarios */
+
+.ventas-aceptadas-table td:nth-child(2) strong,
+.ventas-aceptadas-table td:nth-child(10) strong {
+    white-space: nowrap;
+}
+
+.ventas-aceptadas-table .badge {
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 1200px) {
+
+    .ventas-aceptadas-table {
+        min-width: 1350px;
+        table-layout: fixed;
+    }
+
+    .ventas-aceptadas-table th:nth-child(11),
+    .ventas-aceptadas-table td:nth-child(11) {
+        min-width: 300px;
+    }
+}
+
+
+@media (max-width: 768px) {
+
+    .ventas-envio-filtros-compactos {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .ventas-envio-filter-field,
+    .ventas-envio-filter-search {
+        width: 100%;
+    }
+
+    .ventas-envio-filter-actions {
+        justify-content: flex-end;
+    }
+}
+
+/* Fase visual 2: composición específica sobre componentes SiPREs. */
+.ventas-list-page { padding: 14px 16px; }
+.ventas-list-filters {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) minmax(190px, 260px) auto;
+    align-items: end;
+    gap: 10px;
+}
+.ventas-list-filter-actions { display: flex; gap: 8px; }
+.ventas-list-card { padding: 0; overflow: hidden; }
+.ventas-aceptadas-table { min-width: 1500px; table-layout: auto; }
+.ventas-aceptadas-table th:nth-child(1) { width: 46px; }
+.ventas-aceptadas-table th:nth-child(2) { width: 170px; }
+.ventas-aceptadas-table th:nth-child(3) { width: 150px; }
+.ventas-aceptadas-table th:nth-child(4) { width: 115px; }
+.ventas-aceptadas-table th:nth-child(5),
+.ventas-aceptadas-table th:nth-child(6),
+.ventas-aceptadas-table th:nth-child(7) { width: 125px; }
+.ventas-aceptadas-table th:nth-child(8) { width: 165px; }
+.ventas-aceptadas-table th:nth-child(9) { width: 145px; }
+.ventas-aceptadas-table th:nth-child(10) { width: 145px; }
+.ventas-aceptadas-table th:nth-child(11) { min-width: 360px; }
+.ventas-list-folio {
+    display: block;
+    color: var(--sipres-primary-dark);
+    font-size: 0.92rem;
+    font-weight: 850;
+    white-space: nowrap;
+}
+.ventas-list-secondary {
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: 0.76rem;
+    line-height: 1.35;
+}
+.ventas-list-amount {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.ventas-list-balance {
+    display: block;
+    color: #b45309;
+    font-size: 0.94rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.ventas-aceptadas-actions .sipres-btn { flex: 0 0 auto; white-space: nowrap; }
+.ventas-list-empty {
+    min-height: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--sipres-muted);
+}
+.ventas-list-empty i { color: var(--sipres-primary); font-size: 1.25rem; }
+
+@media (max-width: 900px) {
+    .ventas-list-page { padding: 12px; }
+    .ventas-list-filters { grid-template-columns: 1fr 1fr; }
+    .ventas-list-filter-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) {
+    .ventas-list-filters { grid-template-columns: 1fr; }
+    .ventas-list-filter-actions { grid-column: auto; }
+    .ventas-list-filter-actions .sipres-btn { flex: 1; }
+}

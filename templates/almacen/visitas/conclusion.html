@@ -13,7 +13,7 @@
             <h1>Definir resultado de la visita {{ vale.preparacion.numero_visita }}</h1>
             <p>{{ vale.preparacion.requisicion.cliente.nombre_comercial }} · {{ vale.preparacion.requisicion.folio }}</p>
         </div>
-        <a href="{% url 'ventas:proyectos_resultados_almacen' %}?embed=1" class="btn btn-outline-secondary">
+        <a href="{% url 'proyectos:resultados_almacen' %}?embed=1" class="btn btn-outline-secondary">
             <i class="bi bi-arrow-left"></i> Volver a resultados
         </a>
     </header>
@@ -26,6 +26,15 @@
     <div class="alert alert-info">
         El reporte técnico y sus evidencias se gestionan en el sistema operativo externo. Si eliges otra visita,
         después podrás indicar en SiPREs los materiales y herramientas adicionales.
+    </div>
+
+    <div class="mb-4">
+        <a class="btn btn-primary" href="{% url 'proyectos:conciliacion_visita' vale.preparacion.pk %}?embed=1">
+            <i class="bi bi-card-checklist"></i> Ver conciliación de materiales
+        </a>
+        <a class="btn btn-outline-primary" href="{% url 'proyectos:conciliacion_servicio' vale.preparacion.requisicion.pk %}?embed=1">
+            <i class="bi bi-layers"></i> Ver acumulado del servicio
+        </a>
     </div>
 
     {% if vale.conclusion_visita %}

@@ -1,6 +1,7 @@
 from unittest.mock import patch
 import json
 from decimal import Decimal
+from datetime import timedelta
 
 from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
@@ -29,10 +30,25 @@ from apps.ventas.services.responsables import (
     obtener_responsable_ventas_fijo,
 )
 from apps.sistema.models import PerfilUsuarioSistema, RolSistema
+from apps.sistema.models import NotificacionSistema
+from apps.almacen.models import (
+    AlmacenFisico,
+    CategoriaAlmacen,
+    ExistenciaAlmacen,
+    PreparacionServicioAlmacen,
+    ProductoAlmacen,
+    SugerenciaTomaExistenciaRequisicion,
+    UbicacionAlmacen,
+    UnidadMedidaAlmacen,
+    ValidacionRequisicionAlmacen,
+)
+from apps.almacen.services import solicitar_visita_inicial
+from apps.sistema.services.flujo_notificaciones_service import clave_evento_flujo
 from apps.ventas.services.flujo_expediente import (
     validar_expediente_para_cotizar,
     marcar_expediente_cotizado,
 )
+from apps.ventas.services.cotizacion_validator import validar_cotizacion
 
 
 @override_settings(SITE_SURVEY_API_KEY="clave-prueba")
@@ -98,6 +114,63 @@ class TransicionesFlujoVentasTests(TestCase):
         self.expediente.site_survey_externo_id = ""
         with self.assertRaises(ValidationError):
             validar_expediente_para_cotizar(self.expediente)
+
+    def test_expediente_cerrado_es_historico_y_expone_documentos(self):
+        cotizacion = Cotizacion.objects.create(
+            expediente=self.expediente,
+            cliente=self.cliente,
+            asunto="Cotización histórica",
+            estado=Cotizacion.EstadoCotizacion.APROBADA,
+        )
+        self.expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
+        self.expediente.save(update_fields=["estado"])
+
+        respuesta = self.client.get(
+            reverse("ventas:expediente_detail", args=[self.expediente.pk])
+        )
+
+        self.assertContains(respuesta, "Servicio cerrado")
+        self.assertContains(respuesta, "Nueva cotización deshabilitada")
+        self.assertContains(respuesta, "Ver Site Survey")
+        self.assertContains(
+            respuesta,
+            reverse("ventas:site_survey_detail", args=[self.site.pk]),
+        )
+        self.assertContains(respuesta, "origen=expediente")
+        self.assertContains(respuesta, f"expediente_id={self.expediente.pk}")
+        self.assertContains(
+            respuesta,
+            reverse("ventas:cotizacion_pdf", args=[cotizacion.pk]),
+        )
+
+    def test_ruta_nueva_cotizacion_cerrada_regresa_al_expediente(self):
+        self.expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
+        self.expediente.save(update_fields=["estado"])
+
+        respuesta = self.client.get(
+            reverse("ventas:cotizacion_create", args=[self.expediente.pk])
+        )
+
+        self.assertRedirects(
+            respuesta,
+            f"{reverse('ventas:expediente_detail', args=[self.expediente.pk])}?embed=1",
+            fetch_redirect_response=False,
+        )
+
+    def test_site_survey_abierto_desde_expediente_vuelve_al_expediente(self):
+        respuesta = self.client.get(
+            reverse("ventas:site_survey_detail", args=[self.site.pk]),
+            {
+                "origen": "expediente",
+                "expediente_id": self.expediente.pk,
+            },
+        )
+
+        self.assertContains(respuesta, "Volver al expediente")
+        self.assertContains(
+            respuesta,
+            reverse("ventas:expediente_detail", args=[self.expediente.pk]),
+        )
 
     def test_cotizacion_adicional_no_retrocede_operacion(self):
         self.expediente.estado = "LISTO_PARA_OPERACION"
@@ -267,6 +340,245 @@ class TransicionesFlujoVentasTests(TestCase):
         self.assertContains(respuesta, "Volver a expedientes")
 
 
+class ProgramacionPreviaAlmacenTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_superuser(
+            username="proyectos-programacion",
+            password="prueba",
+            email="proyectos@example.test",
+        )
+        self.cliente = Cliente.objects.create(nombre_comercial="Cliente programación")
+        self.expediente = ExpedienteServicio.objects.create(
+            cliente=self.cliente,
+            descripcion_solicitud="Servicio programado antes de Almacén",
+            estado=ExpedienteServicio.EstadoExpediente.LISTO_PARA_OPERACION,
+        )
+        self.cotizacion = Cotizacion.objects.create(
+            expediente=self.expediente,
+            cliente=self.cliente,
+            asunto="Cotización programable",
+            estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+            fecha_envio_proyectos=timezone.now(),
+        )
+        CotizacionDetalle.objects.create(
+            cotizacion=self.cotizacion,
+            partida=1,
+            tipo=CotizacionDetalle.TipoConcepto.MATERIAL,
+            descripcion="Cable de prueba",
+            cantidad=Decimal("10.00"),
+            unidad="M",
+        )
+        ControlAnticipoCotizacion.objects.create(
+            cotizacion=self.cotizacion,
+            estado=ControlAnticipoCotizacion.EstadoAnticipo.NO_REQUIERE,
+        )
+        area = Area.objects.create(nombre="Técnicos")
+        puesto = Puesto.objects.create(nombre="Operativo de área")
+        self.sugerido = Trabajador.objects.create(
+            nombre="Técnico",
+            apellido_paterno="Sugerido",
+            sexo=Trabajador.Sexo.FEMENINO,
+            curp="PROG000101HVZRRS01",
+            rfc="PROG000101AA1",
+            area=area,
+            puesto=puesto,
+            salario_real_diario=Decimal("300.00"),
+            estado_laboral=Trabajador.EstadoLaboral.ACTIVO,
+        )
+        self.no_sugerido = Trabajador.objects.create(
+            nombre="Técnico",
+            apellido_paterno="Disponible",
+            sexo=Trabajador.Sexo.FEMENINO,
+            curp="PROG000101HVZRRS02",
+            rfc="PROG000101AA2",
+            area=area,
+            puesto=puesto,
+            salario_real_diario=Decimal("300.00"),
+            estado_laboral=Trabajador.EstadoLaboral.ACTIVO,
+        )
+        self.site_survey = SiteSurveyEntrada.objects.create(
+            sistema_origen="pruebas-programacion",
+            folio_externo="SS-PROGRAMACION-001",
+            titulo_proyecto="Programación previa",
+            cliente_nombre=self.cliente.nombre_comercial,
+            cliente_direccion="Sitio",
+            expediente=self.expediente,
+            cotizacion=self.cotizacion,
+        )
+        SiteSurveyInstaladorAsignado.objects.create(
+            site_survey=self.site_survey,
+            trabajador=self.sugerido,
+            nombre_snapshot=self.sugerido.nombre_completo,
+        )
+        self.client.force_login(self.usuario)
+
+    def crear_borrador(self):
+        respuesta = self.client.post(
+            reverse(
+                "ventas:cotizacion_generar_requisicion_material",
+                args=[self.cotizacion.pk],
+            )
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        requisicion = RequisicionMaterialVenta.objects.get(cotizacion=self.cotizacion)
+        preparacion = PreparacionServicioAlmacen.objects.get(
+            requisicion=requisicion,
+            numero_visita=1,
+        )
+        return requisicion, preparacion
+
+    def test_crear_requisicion_deja_borrador_fuera_de_almacen(self):
+        requisicion, preparacion = self.crear_borrador()
+
+        self.assertEqual(
+            requisicion.estado,
+            RequisicionMaterialVenta.EstadoRequisicion.GENERADA,
+        )
+        self.assertIsNone(requisicion.fecha_envio_almacen)
+        self.assertEqual(preparacion.estado, PreparacionServicioAlmacen.Estado.PENDIENTE)
+        bandeja = self.client.get(reverse("almacen:requisiciones_pendientes"))
+        self.assertNotIn(requisicion, list(bandeja.context["requisiciones"]))
+        self.assertEqual(
+            self.client.get(
+                reverse("almacen:validar_requisicion", args=[requisicion.pk])
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse("almacen:preparacion_servicio", args=[preparacion.pk])
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("almacen:iniciar_preparacion_servicio", args=[requisicion.pk])
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("almacen:agregar_elemento_preparacion", args=[preparacion.pk]),
+                {"producto_id": "1", "cantidad": "1"},
+            ).status_code,
+            403,
+        )
+
+    def test_programador_muestra_todos_y_destaca_solo_sugerido(self):
+        requisicion, preparacion = self.crear_borrador()
+        asignacion_antes = list(
+            self.site_survey.instaladores_asignados.values_list(
+                "pk", "trabajador_id", "nombre_snapshot"
+            )
+        )
+        respuesta = self.client.get(
+            reverse(
+                "ventas:proyectos_programar_visita",
+                args=[requisicion.pk, preparacion.pk],
+            )
+        )
+
+        self.assertContains(respuesta, self.sugerido.nombre_completo)
+        self.assertContains(respuesta, self.no_sugerido.nombre_completo)
+        self.assertContains(respuesta, "Sugerido en Site Survey", count=1)
+
+        fecha = timezone.localdate() + timedelta(days=2)
+        self.client.post(
+            reverse(
+                "ventas:proyectos_programar_visita",
+                args=[requisicion.pk, preparacion.pk],
+            ),
+            {
+                "fecha_programada": fecha.isoformat(),
+                "hora_programada": "09:30",
+                "instaladores": [str(self.no_sugerido.pk)],
+            },
+        )
+        preparacion.refresh_from_db()
+        self.assertEqual(
+            list(preparacion.instaladores_programados.all()),
+            [self.no_sugerido],
+        )
+        self.assertEqual(
+            asignacion_antes,
+            list(
+                self.site_survey.instaladores_asignados.values_list(
+                    "pk", "trabajador_id", "nombre_snapshot"
+                )
+            ),
+        )
+
+    def test_envio_exige_programacion_y_es_idempotente(self):
+        requisicion, preparacion = self.crear_borrador()
+        url = reverse(
+            "ventas:proyectos_enviar_requisicion_almacen",
+            args=[requisicion.pk],
+        )
+
+        self.client.post(url)
+        requisicion.refresh_from_db()
+        self.assertEqual(requisicion.estado, "GENERADA")
+
+        preparacion.fecha_programada = timezone.localdate() + timedelta(days=1)
+        preparacion.save(update_fields=["fecha_programada", "actualizado_en"])
+        self.client.post(url)
+        requisicion.refresh_from_db()
+        self.assertEqual(requisicion.estado, "GENERADA")
+
+        preparacion.instaladores_programados.add(self.no_sugerido)
+        self.client.post(url)
+        requisicion.refresh_from_db()
+        fecha_envio = requisicion.fecha_envio_almacen
+        self.assertEqual(requisicion.estado, "ENVIADA_ALMACEN")
+        self.assertIsNotNone(fecha_envio)
+
+        self.client.post(url)
+        requisicion.refresh_from_db()
+        self.assertEqual(requisicion.fecha_envio_almacen, fecha_envio)
+        self.assertEqual(
+            NotificacionSistema.objects.filter(
+                referencia_modelo=clave_evento_flujo("REQUISICION_ENVIADA_ALMACEN"),
+                referencia_id=requisicion.pk,
+            ).count(),
+            1,
+        )
+        self.assertEqual(
+            PreparacionServicioAlmacen.objects.filter(
+                requisicion=requisicion,
+                numero_visita=1,
+            ).count(),
+            1,
+        )
+
+    def test_solicitud_posterior_reutiliza_visita_programada(self):
+        requisicion, preparacion = self.crear_borrador()
+        fecha = timezone.localdate() + timedelta(days=3)
+        preparacion.fecha_programada = fecha
+        preparacion.save(update_fields=["fecha_programada", "actualizado_en"])
+        preparacion.instaladores_programados.add(self.sugerido)
+        requisicion.estado = RequisicionMaterialVenta.EstadoRequisicion.COMPLETA
+        requisicion.resultado_almacen_enviado = True
+        requisicion.proyectos_reviso_resultado_almacen = True
+        requisicion.save()
+
+        reutilizada, creada = solicitar_visita_inicial(requisicion.pk, self.usuario)
+        reutilizada.refresh_from_db()
+
+        self.assertFalse(creada)
+        self.assertEqual(reutilizada.pk, preparacion.pk)
+        self.assertEqual(reutilizada.fecha_programada, fecha)
+        self.assertEqual(
+            list(reutilizada.instaladores_programados.all()),
+            [self.sugerido],
+        )
+        self.assertIsNotNone(reutilizada.fecha_solicitud)
+        self.assertEqual(
+            PreparacionServicioAlmacen.objects.filter(
+                requisicion=requisicion,
+                numero_visita=1,
+            ).count(),
+            1,
+        )
 class GeneracionRequisicionTests(TestCase):
     def setUp(self):
         cliente = Cliente.objects.create(nombre_comercial="Cliente requisición")
@@ -495,4 +807,687 @@ class ExpedienteAsistenteTests(TestCase):
         })
         self.assertTrue(form.is_valid(), form.errors)
 
-# Create your tests here.
+
+class ExpedienteDesdeClienteTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        rol_jefa = RolSistema.objects.create(
+            nombre="Ventas - Jefatura expedientes desde cliente",
+            area=RolSistema.AreaSistema.VENTAS,
+            jerarquia=RolSistema.Jerarquia.JEFE_AREA,
+        )
+        rol_operativo = RolSistema.objects.create(
+            nombre="Ventas - Cotizador expedientes desde cliente",
+            area=RolSistema.AreaSistema.VENTAS,
+            jerarquia=RolSistema.Jerarquia.OPERATIVO_AREA,
+        )
+        cls.jefa = User.objects.create_user(username="jefa-expediente-cliente")
+        cls.cotizador = User.objects.create_user(username="cotizador-expediente-cliente")
+        cls.admin = User.objects.create_superuser(
+            username="admin-expediente-cliente",
+            email="admin-expediente-cliente@example.test",
+            password="prueba",
+        )
+        PerfilUsuarioSistema.objects.create(usuario=cls.jefa, rol=rol_jefa)
+        PerfilUsuarioSistema.objects.create(usuario=cls.cotizador, rol=rol_operativo)
+
+        cls.cliente = Cliente.objects.create(
+            nombre_comercial="Cliente con nuevo servicio",
+            telefono="2280000000",
+            correo="cliente@example.test",
+        )
+        cls.contacto_secundario = ContactoCliente.objects.create(
+            cliente=cls.cliente,
+            nombre="Contacto secundario",
+            telefono="2281111111",
+            correo="secundario@example.test",
+        )
+        cls.contacto_principal = ContactoCliente.objects.create(
+            cliente=cls.cliente,
+            nombre="Contacto principal",
+            telefono="2282222222",
+            correo="principal@example.test",
+            principal=True,
+        )
+        cls.direccion_oficina = DireccionCliente.objects.create(
+            cliente=cls.cliente,
+            tipo=DireccionCliente.TipoDireccion.OFICINA,
+            nombre_referencia="Oficina administrativa",
+            direccion="Calle Oficina 1",
+            principal=True,
+        )
+        cls.direccion_servicio = DireccionCliente.objects.create(
+            cliente=cls.cliente,
+            tipo=DireccionCliente.TipoDireccion.SERVICIO,
+            nombre_referencia="Planta principal",
+            direccion="Calle Servicio 2",
+            principal=True,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def url_alta(self):
+        return (
+            reverse("ventas:expediente_create")
+            + f"?cliente={self.cliente.pk}&origen=cliente&embed=1"
+        )
+
+    def test_precarga_datos_principales_desde_cliente(self):
+        response = self.client.get(self.url_alta())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["form"].initial["cliente"], self.cliente)
+        self.assertEqual(
+            response.context["form"].initial["contacto"],
+            self.contacto_principal,
+        )
+        self.assertEqual(
+            response.context["form"].initial["direccion_servicio"],
+            self.direccion_servicio,
+        )
+        self.assertEqual(
+            response.context["form"].initial["telefono_contacto"],
+            self.contacto_principal.telefono,
+        )
+        self.assertEqual(
+            response.context["form"].initial["correo_contacto"],
+            self.contacto_principal.correo,
+        )
+        self.assertTrue(response.context["desde_cliente"])
+        self.assertContains(response, "Volver al cliente")
+
+    def test_opciones_ajax_solo_incluyen_direcciones_de_servicio(self):
+        response = self.client.get(
+            reverse("ventas:cliente_opciones_ajax"),
+            {"cliente_id": self.cliente.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        ids = {item["id"] for item in response.json()["direcciones"]}
+        self.assertEqual(ids, {self.direccion_servicio.pk})
+        self.assertNotIn(self.direccion_oficina.pk, ids)
+
+    def test_ficha_del_cliente_ofrece_crear_expediente_contextual(self):
+        response = self.client.get(
+            reverse("ventas:cliente_detail", args=[self.cliente.pk]) + "?embed=1"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Crear expediente")
+        self.assertContains(
+            response,
+            f"cliente={self.cliente.pk}&origen=cliente&embed=1",
+        )
+
+    def test_post_crea_nuevo_expediente_sin_modificar_cliente(self):
+        expedientes_antes = self.cliente.expedientes.count()
+        response = self.client.post(
+            reverse("ventas:expediente_create"),
+            {
+                "origen": "cliente",
+                "cliente_origen_id": self.cliente.pk,
+                "cliente": self.cliente.pk,
+                "contacto": self.contacto_principal.pk,
+                "direccion_servicio": self.direccion_servicio.pk,
+                "telefono_contacto": self.contacto_principal.telefono,
+                "correo_contacto": self.contacto_principal.correo,
+                "origen_solicitud": ExpedienteServicio.OrigenSolicitud.LLAMADA,
+                "descripcion_solicitud": "Instalación solicitada por el cliente",
+                "requiere_site_survey": "on",
+                "cotizador_responsable": self.cotizador.pk,
+                "activo": "on",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.cliente.expedientes.count(), expedientes_antes + 1)
+        expediente = self.cliente.expedientes.latest("pk")
+        self.assertEqual(expediente.contacto, self.contacto_principal)
+        self.assertEqual(expediente.direccion_servicio, self.direccion_servicio)
+        self.assertEqual(expediente.responsable_ventas, self.jefa)
+        self.assertEqual(expediente.creado_por, self.admin)
+
+class RelacionCompletaResultadoAlmacenProyectosTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_superuser(
+            username="proyectos-relacion-completa",
+            email="proyectos-relacion@example.test",
+            password="prueba",
+        )
+        self.client.force_login(self.usuario)
+        cliente = Cliente.objects.create(nombre_comercial="Cliente resultado completo")
+        expediente = ExpedienteServicio.objects.create(
+            cliente=cliente,
+            descripcion_solicitud="Resultado completo de Almacén",
+        )
+        cotizacion = Cotizacion.objects.create(
+            expediente=expediente,
+            cliente=cliente,
+            asunto="Cotización resultado completo",
+        )
+        self.requisicion = RequisicionMaterialVenta.objects.create(
+            cotizacion=cotizacion,
+            expediente=expediente,
+            cliente=cliente,
+            estado=RequisicionMaterialVenta.EstadoRequisicion.VALIDADA_ALMACEN,
+            resultado_almacen_enviado=True,
+        )
+        almacen = AlmacenFisico.objects.create(
+            empresa=AlmacenFisico.Empresa.GDS,
+            nombre="Almacén Proyectos completo",
+        )
+        self.ubicacion = UbicacionAlmacen.objects.create(
+            almacen=almacen,
+            nombre="Rack C resultado completo",
+        )
+        categoria = CategoriaAlmacen.objects.create(nombre="Resultado Proyectos")
+        unidad = UnidadMedidaAlmacen.objects.create(
+            nombre="Pieza resultado",
+            clave="PZA-RP",
+        )
+        self.validaciones = []
+
+        estados = [
+            ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_EXACTO,
+            ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_EXACTO,
+            ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_EXACTO,
+            ValidacionRequisicionAlmacen.EstadoValidacion.ALTERNATIVA_PROPUESTA,
+            ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_PARCIAL,
+        ]
+        for partida, estado in enumerate(estados, start=1):
+            producto = ProductoAlmacen.objects.create(
+                codigo=f"RP-{partida:03d}",
+                nombre=f"Producto solicitado {partida}",
+                categoria=categoria,
+                unidad=unidad,
+            )
+            existencia = ExistenciaAlmacen.objects.create(
+                producto=producto,
+                ubicacion=self.ubicacion,
+                cantidad_total=Decimal("20.00"),
+            )
+            detalle = RequisicionMaterialVentaDetalle.objects.create(
+                requisicion=self.requisicion,
+                partida=partida,
+                tipo="MATERIAL",
+                descripcion=f"Material solicitado {partida}",
+                cantidad_requerida=Decimal("10.00"),
+            )
+            alternativa = None
+            disponible = Decimal("20.00")
+            cubierto = Decimal("10.00")
+            if estado == ValidacionRequisicionAlmacen.EstadoValidacion.ALTERNATIVA_PROPUESTA:
+                alternativa = ProductoAlmacen.objects.create(
+                    codigo="RP-ALT",
+                    nombre="Switch alternativo X",
+                    categoria=categoria,
+                    unidad=unidad,
+                )
+                disponible = Decimal("0.00")
+            elif estado == ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_PARCIAL:
+                disponible = Decimal("4.00")
+                cubierto = Decimal("4.00")
+
+            validacion = ValidacionRequisicionAlmacen.objects.create(
+                requisicion=self.requisicion,
+                detalle_requisicion=detalle,
+                estado=estado,
+                producto_exacto=producto,
+                producto_alternativo=alternativa,
+                cantidad_requerida=Decimal("10.00"),
+                cantidad_disponible_exacta=disponible,
+                cantidad_disponible_alternativa=(
+                    Decimal("10.00") if alternativa else Decimal("0.00")
+                ),
+                cantidad_cubierta=cubierto,
+                observaciones_almacen=f"Resultado físico partida {partida}",
+                requiere_decision_proyectos=estado
+                != ValidacionRequisicionAlmacen.EstadoValidacion.DISPONIBLE_EXACTO,
+            )
+            SugerenciaTomaExistenciaRequisicion.objects.create(
+                validacion=validacion,
+                existencia=existencia,
+                cantidad_disponible_antes=Decimal("20.00"),
+                cantidad_sugerida_tomar=cubierto,
+                cantidad_disponible_despues=Decimal("20.00") - cubierto,
+            )
+            self.validaciones.append(validacion)
+
+        self.url_resultado = reverse(
+            "ventas:proyectos_resultado_almacen",
+            args=[self.requisicion.pk],
+        )
+        self.url_confirmar = reverse(
+            "ventas:requisicion_material_confirmar_decisiones_proyectos",
+            args=[self.requisicion.pk],
+        )
+
+    def _decidir(self, validacion, decision):
+        return self.client.post(
+            reverse(
+                "ventas:requisicion_material_decidir_validacion_proyectos",
+                args=[self.requisicion.pk, validacion.pk],
+            ),
+            {"decision_proyectos": decision},
+        )
+
+    def test_proyectos_ve_cinco_partidas_en_una_relacion_incluidas_completas(self):
+        respuesta = self.client.get(self.url_resultado)
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(len(respuesta.context["validaciones"]), 5)
+        for partida in range(1, 6):
+            self.assertContains(respuesta, f"Material solicitado {partida}")
+        self.assertContains(respuesta, "estado-disponible", count=3)
+        self.assertContains(respuesta, "Ninguna decisión necesaria", count=3)
+        self.assertContains(respuesta, self.ubicacion.nombre)
+        self.assertContains(respuesta, "Resultado físico partida 1")
+        self.assertNotContains(
+            respuesta,
+            "Cambiar la acción",
+        )
+
+    def test_alternativa_y_parcial_permanecen_pendientes_de_decision(self):
+        respuesta = self.client.get(self.url_resultado)
+
+        self.assertEqual(respuesta.context["resumen"]["pendientes"], 2)
+        self.assertContains(respuesta, "Alternativa propuesta")
+        self.assertContains(respuesta, "Disponible parcialmente")
+        self.assertContains(respuesta, "¿Qué quieres hacer con este material?", count=2)
+
+    def test_guardar_decision_no_confirma_y_confirmar_bloquea_otra_pendiente(self):
+        alternativa = self.validaciones[3]
+        self._decidir(alternativa, "ACEPTAR_ALTERNATIVA")
+
+        self.requisicion.refresh_from_db()
+        self.assertFalse(self.requisicion.proyectos_reviso_resultado_almacen)
+
+        self.client.post(self.url_confirmar)
+        self.requisicion.refresh_from_db()
+        self.assertFalse(self.requisicion.proyectos_reviso_resultado_almacen)
+
+    def test_confirmar_normaliza_completas_y_funciona_al_resolver_incidencias(self):
+        self._decidir(self.validaciones[3], "ACEPTAR_ALTERNATIVA")
+        self._decidir(self.validaciones[4], "CONTINUAR_CON_DISPONIBLE")
+
+        self.client.post(self.url_confirmar)
+
+        self.requisicion.refresh_from_db()
+        self.assertTrue(self.requisicion.proyectos_reviso_resultado_almacen)
+        for validacion in self.validaciones[:3]:
+            validacion.refresh_from_db()
+            self.assertEqual(validacion.decision_proyectos, "USAR_EXISTENCIA")
+
+    def test_resultado_final_muestra_producto_y_cantidad_que_se_prepararan(self):
+        self._decidir(self.validaciones[3], "ACEPTAR_ALTERNATIVA")
+        self._decidir(self.validaciones[4], "CONTINUAR_CON_DISPONIBLE")
+
+        respuesta = self.client.get(self.url_resultado)
+
+        self.assertContains(respuesta, "Switch alternativo X")
+        self.assertContains(respuesta, "4.00")
+        self.assertContains(respuesta, "Resultado para preparación")
+
+    def test_correccion_de_almacen_actualiza_vista_e_invalida_decision(self):
+        validacion = self.validaciones[0]
+        validacion.refresh_from_db()
+        self.assertEqual(validacion.decision_proyectos, "SIN_ACCION")
+
+        self.client.post(
+            reverse(
+                "almacen:reabrir_validacion_requisicion",
+                args=[self.requisicion.pk, validacion.pk],
+            ),
+            {"motivo": "La existencia completa no coincide con el conteo"},
+        )
+        detalle = validacion.detalle_requisicion
+        self.client.post(
+            reverse(
+                "almacen:validar_requisicion_detalle",
+                args=[self.requisicion.pk, validacion.pk],
+            ),
+            {
+                "modo_revision": "diferencia_fisica",
+                "accion_validacion": "ajustar",
+                f"estado_{detalle.pk}": "DISPONIBLE_PARCIAL",
+                f"producto_exacto_{detalle.pk}": validacion.producto_exacto_id,
+                f"producto_alternativo_{detalle.pk}": "",
+                f"cantidad_disponible_exacta_{detalle.pk}": "3",
+                f"cantidad_disponible_alternativa_{detalle.pk}": "0",
+                f"cantidad_cubierta_{detalle.pk}": "3",
+                f"observaciones_almacen_{detalle.pk}": "Conteo corregido: solo tres piezas",
+            },
+        )
+
+        validacion.refresh_from_db()
+        respuesta = self.client.get(self.url_resultado)
+        self.assertEqual(validacion.decision_proyectos, "PENDIENTE")
+        self.assertEqual(validacion.estado, "DISPONIBLE_PARCIAL")
+        self.assertContains(respuesta, "Conteo corregido: solo tres piezas")
+        self.assertContains(respuesta, "Disponible parcialmente")
+
+
+class CotizacionDescripcionManualDireccionTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_superuser(
+            username="admin-descripcion-manual",
+            password="prueba",
+            email="descripcion@example.com",
+        )
+        self.client.force_login(self.usuario)
+        self.cliente = Cliente.objects.create(
+            nombre_comercial="Cliente descripción manual",
+        )
+        self.expediente = ExpedienteServicio.objects.create(
+            cliente=self.cliente,
+            descripcion_solicitud="Servicio para probar conceptos manuales",
+            requiere_site_survey=False,
+            estado=ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR,
+            creado_por=self.usuario,
+        )
+        self.cotizacion = Cotizacion.objects.create(
+            expediente=self.expediente,
+            cliente=self.cliente,
+            asunto="Cotización con concepto manual",
+            creada_por=self.usuario,
+        )
+
+    def test_descripcion_manual_aparece_en_direccion_desde_primer_guardado(self):
+        descripcion = (
+            "Suministro e instalación especial.\n"
+            "Incluye fijación, configuración y pruebas finales."
+        )
+        respuesta = self.client.post(
+            reverse(
+                "ventas:cotizacion_agregar_manual",
+                args=[self.cotizacion.pk],
+            ),
+            {
+                "tipo": CotizacionDetalle.TipoConcepto.SERVICIO,
+                "cantidad": "1.00",
+                "descripcion": descripcion,
+                "unidad": "SERV",
+                "clave_sat": "81112100",
+                "unidad_sat": "E48",
+                "costo_unitario": "1500.00",
+                "porcentaje_ganancia": "30.00",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+
+        detalle = self.cotizacion.detalles.get()
+        self.assertEqual(detalle.descripcion, descripcion)
+
+        direccion = self.client.get(
+            reverse(
+                "direccion:autorizaciones_cotizacion_detail",
+                args=[self.cotizacion.pk],
+            )
+        )
+        self.assertEqual(direccion.status_code, 200)
+        self.assertContains(direccion, "Suministro e instalación especial.")
+        self.assertContains(
+            direccion,
+            "Incluye fijación, configuración y pruebas finales.",
+        )
+
+    def test_guardado_global_persiste_descripcion_antes_de_direccion(self):
+        detalle = CotizacionDetalle.objects.create(
+            cotizacion=self.cotizacion,
+            partida=1,
+            tipo=CotizacionDetalle.TipoConcepto.SERVICIO,
+            cantidad=Decimal("1.00"),
+            nombre_concepto="Servicio manual",
+            descripcion="Descripción anterior",
+            unidad="SERV",
+            costo_unitario=Decimal("1000.00"),
+            porcentaje_ganancia=Decimal("25.00"),
+        )
+        descripcion_nueva = "Descripción definitiva visible para Dirección"
+        respuesta = self.client.post(
+            reverse(
+                "ventas:cotizacion_detalles_guardar_cambios_ajax",
+                args=[self.cotizacion.pk],
+            ),
+            data=json.dumps(
+                {
+                    "detalles": [
+                        {
+                            "id": detalle.pk,
+                            "cantidad": "1.00",
+                            "clave_sat": "81112100",
+                            "costo_unitario": "1000.00",
+                            "porcentaje_ganancia": "25.00",
+                            "nombre_concepto": "Servicio manual",
+                            "descripcion": descripcion_nueva,
+                        }
+                    ]
+                }
+            ),
+            content_type="application/json",
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.json()["ok"])
+
+        detalle.refresh_from_db()
+        self.assertEqual(detalle.descripcion, descripcion_nueva)
+
+        direccion = self.client.get(
+            reverse(
+                "direccion:autorizaciones_cotizacion_detail",
+                args=[self.cotizacion.pk],
+            )
+        )
+        self.assertContains(direccion, descripcion_nueva)
+
+    def test_cotizador_publica_scripts_actualizados_de_guardado_y_envio(self):
+        respuesta = self.client.get(
+            reverse("ventas:cotizacion_detail", args=[self.cotizacion.pk])
+        )
+        self.assertContains(respuesta, "guardar_cambios.js?v=3")
+        self.assertContains(respuesta, "enviar_direccion.js?v=2")
+
+
+class CotizacionValidacionImagenesTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_superuser(
+            username="admin-validacion-imagen",
+            password="prueba",
+            email="imagen@example.com",
+        )
+        self.client.force_login(self.usuario)
+        self.cliente = Cliente.objects.create(
+            nombre_comercial="Cliente validación imagen",
+        )
+        self.expediente = ExpedienteServicio.objects.create(
+            cliente=self.cliente,
+            descripcion_solicitud="Servicio para validar imágenes",
+            requiere_site_survey=False,
+            estado=ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR,
+            creado_por=self.usuario,
+        )
+        self.cotizacion = Cotizacion.objects.create(
+            expediente=self.expediente,
+            cliente=self.cliente,
+            asunto="Cotización con validación de imágenes",
+            creada_por=self.usuario,
+        )
+
+    def crear_detalle(self, *, tipo, partida=1, imagen=False):
+        detalle = CotizacionDetalle.objects.create(
+            cotizacion=self.cotizacion,
+            partida=partida,
+            tipo=tipo,
+            cantidad=Decimal("1.00"),
+            nombre_concepto=f"Concepto partida {partida}",
+            descripcion=f"Descripción completa de partida {partida}",
+            unidad="PZA",
+            clave_sat="31162800",
+            unidad_sat="H87",
+            costo_unitario=Decimal("100.00"),
+            porcentaje_ganancia=Decimal("25.00"),
+        )
+        if imagen:
+            CotizacionDetalle.objects.filter(pk=detalle.pk).update(
+                imagen_manual=f"ventas/cotizaciones/conceptos/prueba-{detalle.pk}.png"
+            )
+            detalle.refresh_from_db()
+        return detalle
+
+    def test_producto_sin_imagen_identifica_partida_y_bloquea(self):
+        detalle = self.crear_detalle(
+            tipo=CotizacionDetalle.TipoConcepto.MATERIAL,
+            partida=3,
+        )
+
+        resultado = validar_cotizacion(self.cotizacion)
+        errores_imagen = [
+            error
+            for error in resultado["errores"]
+            if error["codigo"] == "IMAGEN_PRODUCTO_FALTANTE"
+        ]
+
+        self.assertFalse(resultado["puede_validar"])
+        self.assertEqual(len(errores_imagen), 1)
+        self.assertEqual(errores_imagen[0]["detalle_id"], detalle.pk)
+        self.assertEqual(errores_imagen[0]["partida"], 3)
+        self.assertIn("partida 3", errores_imagen[0]["mensaje"])
+        self.assertIn("Concepto partida 3", errores_imagen[0]["mensaje"])
+
+    def test_servicio_y_mano_de_obra_no_requieren_imagen(self):
+        self.crear_detalle(
+            tipo=CotizacionDetalle.TipoConcepto.SERVICIO,
+            partida=1,
+        )
+        self.crear_detalle(
+            tipo=CotizacionDetalle.TipoConcepto.MANO_OBRA,
+            partida=2,
+        )
+
+        resultado = validar_cotizacion(self.cotizacion)
+
+        self.assertFalse(
+            any(
+                error["codigo"] == "IMAGEN_PRODUCTO_FALTANTE"
+                for error in resultado["errores"]
+            )
+        )
+
+    def test_producto_manual_con_imagen_cumple_validacion_de_foto(self):
+        self.crear_detalle(
+            tipo=CotizacionDetalle.TipoConcepto.EQUIPO,
+            imagen=True,
+        )
+
+        resultado = validar_cotizacion(self.cotizacion)
+
+        self.assertFalse(
+            any(
+                error["codigo"] == "IMAGEN_PRODUCTO_FALTANTE"
+                for error in resultado["errores"]
+            )
+        )
+
+    def test_envio_a_direccion_revalida_y_bloquea_imagen_faltante(self):
+        self.crear_detalle(
+            tipo=CotizacionDetalle.TipoConcepto.MATERIAL,
+        )
+        self.cotizacion.validada = True
+        self.cotizacion.validada_en = timezone.now()
+        self.cotizacion.validada_por = self.usuario
+        self.cotizacion.recalcular_totales()
+        self.cotizacion.save(
+            update_fields=["validada", "validada_en", "validada_por"]
+        )
+
+        respuesta = self.client.post(
+            reverse(
+                "ventas:cotizacion_enviar_revision",
+                args=[self.cotizacion.pk],
+            )
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        self.cotizacion.refresh_from_db()
+        self.assertEqual(
+            self.cotizacion.estado,
+            Cotizacion.EstadoCotizacion.BORRADOR,
+        )
+        self.assertFalse(self.cotizacion.validada)
+        self.assertTrue(
+            any(
+                error["codigo"] == "IMAGEN_PRODUCTO_FALTANTE"
+                for error in self.cotizacion.resultado_validacion["errores"]
+            )
+        )
+
+
+class CotizacionesAceptadasSaldoTotalTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_superuser(
+            username="admin-saldo-total",
+            password="prueba",
+            email="saldo@example.com",
+        )
+        self.client.force_login(self.usuario)
+        self.cliente = Cliente.objects.create(
+            nombre_comercial="Cliente saldo total",
+        )
+        self.expediente = ExpedienteServicio.objects.create(
+            cliente=self.cliente,
+            descripcion_solicitud="Servicio con anticipo",
+            requiere_site_survey=False,
+            creado_por=self.usuario,
+        )
+        self.cotizacion = Cotizacion.objects.create(
+            expediente=self.expediente,
+            cliente=self.cliente,
+            asunto="Cotización aceptada con saldo",
+            estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+            total=Decimal("10000.00"),
+            creada_por=self.usuario,
+        )
+
+    def test_anticipo_cubierto_aun_muestra_resto_del_total(self):
+        control = ControlAnticipoCotizacion.objects.create(
+            cotizacion=self.cotizacion,
+            porcentaje_requerido=Decimal("70.00"),
+            monto_requerido=Decimal("7000.00"),
+            monto_recibido=Decimal("7000.00"),
+            estado=ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO,
+        )
+
+        self.assertEqual(control.saldo_pendiente, Decimal("0.00"))
+        self.assertEqual(control.saldo_total_pendiente, Decimal("3000.00"))
+
+        respuesta = self.client.get(
+            reverse("ventas:cotizaciones_aceptadas")
+        )
+        control_renderizado = respuesta.context["cotizaciones"][0].control_anticipo_obj
+        self.assertEqual(
+            control_renderizado.saldo_total_pendiente,
+            Decimal("3000.00"),
+        )
+        self.assertContains(respuesta, "Saldo total pendiente")
+        self.assertContains(respuesta, "Total menos pagos registrados")
+
+    def test_saldo_total_resta_todos_los_pagos_y_no_baja_de_cero(self):
+        control = ControlAnticipoCotizacion.objects.create(
+            cotizacion=self.cotizacion,
+            monto_requerido=Decimal("7000.00"),
+            monto_recibido=Decimal("4000.00"),
+        )
+        self.assertEqual(control.saldo_total_pendiente, Decimal("6000.00"))
+
+        control.monto_recibido = Decimal("11000.00")
+        self.assertEqual(control.saldo_total_pendiente, Decimal("0.00"))
+
+    def test_sin_control_muestra_total_completo_como_pendiente(self):
+        respuesta = self.client.get(
+            reverse("ventas:cotizaciones_aceptadas")
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Sin pagos registrados")

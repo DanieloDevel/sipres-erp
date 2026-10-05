@@ -1,23 +1,33 @@
-<div class="preparacion-cierre" id="evidencias-entrega">
-    <div>
-        <strong>Evidencias de {{ vale_salida.folio }} antes de descontar</strong>
+<section class="sipres-card preparacion-evidencias" id="evidencias-entrega">
+    <div class="preparacion-evidencias-header">
+        <div>
+            <span class="preparacion-evidencias-eyebrow">Confirmación de entrega</span>
+        <strong>Evidencias de {{ vale_salida.folio }}</strong>
         {% if faltantes_evidencia %}
         <span>Falta: {{ faltantes_evidencia|join:", " }}.</span>
         {% else %}
         <span>Expediente completo. Ya puedes confirmar esta entrega física.</span>
         {% endif %}
+        </div>
+        <i class="bi bi-clipboard2-check"></i>
     </div>
 
     <form method="post" enctype="multipart/form-data"
           action="{% url 'almacen:cargar_evidencia_entrega' vale_salida.pk %}"
-          class="vale-form">
+          class="sipres-form vale-form preparacion-evidencias-form">
         {% csrf_token %}
 
-        <label for="foto-material-{{ vale_salida.pk }}">Foto del material en conjunto</label>
-        <div class="evidencia-selector">
-            <input class="form-control" id="foto-material-{{ vale_salida.pk }}" type="file"
+        <div class="evidencia-item">
+            <div class="evidencia-item-info">
+                <strong>Material en conjunto</strong>
+                <span class="evidencia-file-name" data-file-name-for="foto-material-{{ vale_salida.pk }}">{% if evidencia_material_actual %}Documento cargado{% else %}Sin archivo seleccionado{% endif %}</span>
+            </div>
+            <input class="visually-hidden evidencia-file-input" id="foto-material-{{ vale_salida.pk }}" type="file"
                    name="foto_material" accept="image/*" capture="environment">
-            <button class="btn btn-outline-secondary js-ver-evidencia" type="button"
+            <label class="sipres-btn sipres-btn-secondary evidencia-upload-button" for="foto-material-{{ vale_salida.pk }}">
+                <i class="bi bi-plus-lg"></i> Agregar evidencia
+            </label>
+            <button class="sipres-btn sipres-btn-secondary js-ver-evidencia" type="button"
                     data-input-id="foto-material-{{ vale_salida.pk }}"
                     data-existing-url="{% if evidencia_material_actual %}{{ evidencia_material_actual.archivo.url }}{% endif %}"
                     {% if not evidencia_material_actual %}disabled{% endif %}>
@@ -25,11 +35,17 @@
             </button>
         </div>
 
-        <label for="foto-herramienta-{{ vale_salida.pk }}">Foto de herramientas / condición</label>
-        <div class="evidencia-selector">
-            <input class="form-control" id="foto-herramienta-{{ vale_salida.pk }}" type="file"
+        <div class="evidencia-item">
+            <div class="evidencia-item-info">
+                <strong>Herramientas y condición</strong>
+                <span class="evidencia-file-name" data-file-name-for="foto-herramienta-{{ vale_salida.pk }}">{% if evidencia_herramienta_actual %}Documento cargado{% else %}Sin archivo seleccionado{% endif %}</span>
+            </div>
+            <input class="visually-hidden evidencia-file-input" id="foto-herramienta-{{ vale_salida.pk }}" type="file"
                    name="foto_herramienta" accept="image/*" capture="environment">
-            <button class="btn btn-outline-secondary js-ver-evidencia" type="button"
+            <label class="sipres-btn sipres-btn-secondary evidencia-upload-button" for="foto-herramienta-{{ vale_salida.pk }}">
+                <i class="bi bi-plus-lg"></i> Agregar evidencia
+            </label>
+            <button class="sipres-btn sipres-btn-secondary js-ver-evidencia" type="button"
                     data-input-id="foto-herramienta-{{ vale_salida.pk }}"
                     data-existing-url="{% if evidencia_herramienta_actual %}{{ evidencia_herramienta_actual.archivo.url }}{% endif %}"
                     {% if not evidencia_herramienta_actual %}disabled{% endif %}>
@@ -37,11 +53,17 @@
             </button>
         </div>
 
-        <label for="vale-firmado-{{ vale_salida.pk }}">Vale firmado (foto o PDF)</label>
-        <div class="evidencia-selector">
-            <input class="form-control" id="vale-firmado-{{ vale_salida.pk }}" type="file"
+        <div class="evidencia-item">
+            <div class="evidencia-item-info">
+                <strong>Vale firmado</strong>
+                <span class="evidencia-file-name" data-file-name-for="vale-firmado-{{ vale_salida.pk }}">{% if evidencia_vale_firmado_actual %}Documento cargado{% else %}Sin archivo seleccionado{% endif %}</span>
+            </div>
+            <input class="visually-hidden evidencia-file-input" id="vale-firmado-{{ vale_salida.pk }}" type="file"
                    name="vale_firmado" accept="image/*,application/pdf" capture="environment">
-            <button class="btn btn-outline-secondary js-ver-evidencia" type="button"
+            <label class="sipres-btn sipres-btn-secondary evidencia-upload-button" for="vale-firmado-{{ vale_salida.pk }}">
+                <i class="bi bi-plus-lg"></i> Agregar evidencia
+            </label>
+            <button class="sipres-btn sipres-btn-secondary js-ver-evidencia" type="button"
                     data-input-id="vale-firmado-{{ vale_salida.pk }}"
                     data-existing-url="{% if evidencia_vale_firmado_actual %}{{ evidencia_vale_firmado_actual.archivo.url }}{% endif %}"
                     {% if not evidencia_vale_firmado_actual %}disabled{% endif %}>
@@ -49,18 +71,21 @@
             </button>
         </div>
 
-        <textarea class="form-control" name="observaciones_evidencia" rows="2"
+        <textarea class="sipres-textarea" name="observaciones_evidencia" rows="2"
                   placeholder="Observaciones de evidencia"></textarea>
-        <button class="btn btn-primary" type="submit">
+        <button class="sipres-btn sipres-btn-primary preparacion-evidencias-submit" type="submit">
             <i class="bi bi-cloud-arrow-up"></i> Cargar evidencias de esta salida
         </button>
     </form>
 
-    <form method="post" action="{% url 'almacen:confirmar_entrega_servicio' preparacion.pk %}?embed=1">
+    <form method="post"
+          action="{% url 'almacen:confirmar_entrega_servicio' preparacion.pk %}?embed=1"
+          data-sipres-confirm="true"
+          data-confirm-title="Confirmar entrega"
+          data-confirm-message="La entrega será confirmada y se descontarán las existencias correspondientes. ¿Deseas continuar?">
         {% csrf_token %}
-        <button type="submit" class="btn btn-success" {% if faltantes_evidencia %}disabled{% endif %}
-                onclick="return confirm('¿Confirmar esta entrega? Ahora sí se descontarán sus existencias.');">
-            Entregar esta salida y descontar inventario
+        <button type="submit" class="sipres-btn sipres-btn-success" {% if faltantes_evidencia %}disabled{% endif %}>
+            <i class="bi bi-check2-circle"></i> Entregar esta salida y descontar inventario
         </button>
     </form>
-</div>
+</section>

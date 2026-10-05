@@ -1,4 +1,5 @@
 from decimal import Decimal
+import re
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -134,6 +135,20 @@ class UbicacionAlmacen(models.Model):
         if self.almacen:
             return f"{self.almacen} / {self.nombre}"
         return self.nombre
+
+    @property
+    def clave_rack_mapa(self):
+        """Letra del rack representado en el plano del Almacén Principal GDS."""
+        if not self.almacen or self.almacen.empresa != AlmacenFisico.Empresa.GDS:
+            return ""
+        if self.almacen.nombre.strip().casefold() != "almacén principal".casefold():
+            return ""
+        coincidencia = re.fullmatch(r"\s*Rack\s+([A-R])\s*", self.rack or "", re.IGNORECASE)
+        return coincidencia.group(1).upper() if coincidencia else ""
+
+    @property
+    def tiene_mapa_rack(self):
+        return bool(self.clave_rack_mapa)
 
 
 class ProductoAlmacen(models.Model):

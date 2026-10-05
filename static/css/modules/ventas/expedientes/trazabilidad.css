@@ -1,0 +1,45 @@
+.service-trace { margin-bottom: 18px; padding: 20px; border: 1px solid #dde5f0; border-radius: 16px; background: #f8fafc; }
+.service-trace-heading,.service-trace-panel-heading,.service-visit header,.service-visit footer { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.service-trace-heading h2,.service-trace-panel-heading h3 { margin:4px 0 3px; color:#111827; }
+.service-trace-heading h2 { font-size:1.25rem; } .service-trace-panel-heading h3 { font-size:1rem; }
+.service-trace-heading p,.service-trace-panel-heading p { margin:0; color:#64748b; font-size:.82rem; }
+.service-trace-status,.service-visit-chip { display:inline-flex; align-items:center; gap:6px; padding:6px 9px; border-radius:999px; font-size:.72rem; font-weight:700; white-space:nowrap; }
+.service-trace-status.is-en_proceso,.service-visit-chip.is-progress { background:#e8f1ff; color:#1d4ed8; }
+.service-trace-status.is-requiere_atencion { background:#fff4d6; color:#92400e; }
+.service-trace-status.is-terminado,.service-visit-chip.is-ok { background:#dcfce7; color:#166534; }
+.service-visit-chip.is-cancelled { background:#fee2e2; color:#991b1b; }
+.service-trace-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:18px 0; }
+.service-trace-summary article { min-height:108px; padding:15px; border:1px solid #e2e8f0; border-radius:13px; background:#fff; }
+.service-trace-summary span,.service-trace-summary small { display:block; color:#64748b; font-size:.74rem; }
+.service-trace-summary strong { display:block; margin:7px 0; color:#0f172a; font-size:.98rem; }
+.service-trace-alerts { margin-bottom:16px; padding:12px 15px; border:1px solid #f3d28c; border-radius:12px; background:#fffbeb; color:#854d0e; }
+.service-trace-alerts-title { display:flex; gap:8px; align-items:center; } .service-trace-alerts ul { margin:7px 0 0 24px; padding:0; } .service-trace-alerts li { margin:3px 0; font-size:.82rem; }
+.service-trace-layout { display:grid; grid-template-columns:minmax(300px,.9fr) minmax(380px,1.25fr); gap:14px; }
+.service-trace-panel { min-width:0; padding:16px; border:1px solid #e2e8f0; border-radius:14px; background:#fff; }
+.service-trace-panel-heading { padding-bottom:12px; border-bottom:1px solid #edf1f5; } .service-trace-panel-heading>span { color:#475569; font-weight:700; }
+.service-timeline,.service-visit-timeline { margin:0; padding:14px 0 0; list-style:none; }
+.service-timeline>li { position:relative; display:grid; grid-template-columns:28px minmax(0,1fr); gap:10px; min-height:62px; }
+.service-timeline>li:not(:last-child)::before { content:""; position:absolute; left:13px; top:27px; bottom:-1px; width:2px; background:#dbe4ee; }
+.service-timeline-marker { position:relative; z-index:1; display:grid; place-items:center; width:28px; height:28px; border:2px solid #cbd5e1; border-radius:50%; background:#fff; color:#94a3b8; font-size:.72rem; }
+.service-timeline .is-completado .service-timeline-marker { border-color:#22c55e; background:#22c55e; color:#fff; }
+.service-timeline .is-cancelado .service-timeline-marker { border-color:#ef4444; background:#ef4444; color:#fff; }
+.service-timeline .is-actual .service-timeline-marker { border:7px solid #2563eb; box-shadow:0 0 0 4px #dbeafe; }
+.service-timeline .is-pendiente .service-timeline-marker { background:#f1f5f9; }
+.service-timeline-content { padding:2px 0 14px; min-width:0; }
+.service-timeline-title { display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
+.service-timeline-title strong { color:#172033; font-size:.87rem; } .service-timeline-title span { padding:2px 6px; border-radius:999px; background:#eef2ff; color:#3730a3; font-size:.65rem; font-weight:700; }
+.service-timeline-meta { display:flex; flex-wrap:wrap; gap:10px; margin-top:3px; color:#64748b; font-size:.72rem; } .service-timeline-content p { margin:5px 0 0; color:#64748b; font-size:.75rem; }
+.service-visits { display:grid; gap:11px; padding-top:14px; } .service-visit { padding:14px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; }
+.service-visit.is-operativa { border-color:#93b4ff; box-shadow:0 0 0 2px #edf4ff inset; } .service-visit.is-cancelada { border-color:#fecaca; background:#fffafa; }
+.service-visit header>div { display:flex; flex-direction:column; gap:2px; } .service-visit header>div>span { color:#64748b; font-size:.72rem; font-weight:700; text-transform:uppercase; }
+.service-visit header strong { color:#172033; font-size:.9rem; } .service-visit-schedule { margin-top:10px; color:#475569; font-size:.78rem; }
+.service-visit-timeline>li { display:grid; grid-template-columns:22px minmax(0,1fr); gap:8px; padding:6px 0; }
+.service-visit-timeline>li>span { display:grid; place-items:center; width:20px; height:20px; border-radius:50%; background:#dcfce7; color:#15803d; font-size:.64rem; }
+.service-visit-timeline>li.is-cancelado>span { background:#fee2e2; color:#b91c1c; }
+.service-visit-timeline strong,.service-visit-timeline small { display:block; } .service-visit-timeline strong { color:#27364b; font-size:.79rem; }
+.service-visit-timeline small { margin-top:2px; color:#64748b; font-size:.69rem; } .service-visit-timeline p { margin:3px 0 0; color:#64748b; font-size:.72rem; }
+.service-visit footer { margin-top:8px; padding-top:10px; border-top:1px solid #edf1f5; color:#64748b; font-size:.72rem; } .service-visit footer strong { color:#334155; }
+.service-visits-empty { display:flex; flex-direction:column; align-items:center; padding:28px; text-align:center; color:#64748b; }
+.service-visits-empty i { margin-bottom:8px; font-size:1.7rem; } .service-visits-empty strong { color:#334155; } .service-visits-empty span { margin-top:4px; font-size:.77rem; }
+@media (max-width:1050px) { .service-trace-layout { grid-template-columns:1fr; } }
+@media (max-width:720px) { .service-trace { padding:14px; } .service-trace-heading { flex-direction:column; } .service-trace-summary { grid-template-columns:1fr; } .service-trace-summary article { min-height:auto; } .service-visit header,.service-visit footer { flex-direction:column; gap:7px; } }

@@ -159,3 +159,100 @@ class ConfiguracionSalarioContractual(models.Model):
     def save(self, *args, **kwargs):
         self.full_clean()
         return super().save(*args, **kwargs)
+
+
+class SalarioMinimoGeneral(models.Model):
+    anio = models.PositiveSmallIntegerField(
+        unique=True,
+        verbose_name='Año',
+    )
+    monto_diario = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        verbose_name='Monto diario',
+    )
+    vigencia_inicio = models.DateField(verbose_name='Inicio de vigencia')
+    vigencia_fin = models.DateField(verbose_name='Fin de vigencia')
+    fuente_referencia = models.CharField(
+        max_length=255,
+        verbose_name='Fuente o referencia de la resolución',
+    )
+    observaciones = models.TextField(blank=True, null=True)
+    activo = models.BooleanField(default=True)
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='salarios_minimos_generales_creados',
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Salario mínimo general'
+        verbose_name_plural = 'Salarios mínimos generales'
+        ordering = ['-vigencia_inicio', '-id']
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(monto_diario__gt=0),
+                name='direccion_smg_monto_positivo',
+            ),
+            models.CheckConstraint(
+                condition=Q(vigencia_fin__gte=models.F('vigencia_inicio')),
+                name='direccion_smg_vigencia_valida',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.anio}: ${self.monto_diario} diarios'
+
+    @property
+    def vigente_hoy(self):
+        hoy = timezone.localdate()
+        return (
+            self.activo
+            and self.vigencia_inicio <= hoy <= self.vigencia_fin
+        )
+
+    def clean(self):
+        errores = {}
+        if self.monto_diario is not None and self.monto_diario <= 0:
+            errores['monto_diario'] = 'El monto diario debe ser mayor que cero.'
+        if (
+            self.vigencia_inicio
+            and self.vigencia_fin
+            and self.vigencia_fin < self.vigencia_inicio
+        ):
+            errores['vigencia_fin'] = (
+                'El fin de vigencia no puede ser anterior al inicio.'
+            )
+        if self.activo and self.vigencia_inicio and self.vigencia_fin:
+            traslapados = type(self).objects.filter(activo=True).exclude(pk=self.pk)
+            traslapados = traslapados.filter(
+                vigencia_inicio__lte=self.vigencia_fin,
+                vigencia_fin__gte=self.vigencia_inicio,
+            )
+            if traslapados.exists():
+                errores['vigencia_inicio'] = (
+                    'La vigencia se traslapa con otro salario mínimo general activo.'
+                )
+        if self.pk and self.contratos_validados.exists():
+            original = type(self).objects.get(pk=self.pk)
+            for field_name in (
+                'anio',
+                'monto_diario',
+                'vigencia_inicio',
+                'vigencia_fin',
+            ):
+                if getattr(self, field_name) != getattr(original, field_name):
+                    errores[field_name] = (
+                        'Este valor ya fue utilizado para validar contratos y no '
+                        'puede modificarse.'
+                    )
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)

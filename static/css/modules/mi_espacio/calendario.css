@@ -1,6 +1,5 @@
 /* =========================================================
    MI ESPACIO
-   Archivo: static/css/modules/mi_espacio/calendario.css
 ========================================================= */
 
 html,
@@ -12,9 +11,10 @@ body {
     overflow-y: auto !important;
 }
 
-/* =========================
-   CONTENEDOR
-========================= */
+
+/* =========================================================
+   PÁGINA
+========================================================= */
 
 .mi-espacio-page {
     width: 100%;
@@ -22,311 +22,411 @@ body {
     min-width: 0;
     padding: 0 0 28px;
     box-sizing: border-box;
-    overflow-x: hidden;
 }
 
-/* =========================
-   CARDS BASE
-========================= */
+
+/* =========================================================
+   BASE
+========================================================= */
 
 .mi-summary-card,
-.mi-clock-card,
 .mi-actions-panel,
 .mi-card,
 .mi-empty-card {
     background: #ffffff;
     border: 1px solid #dde0e6;
-    border-radius: 24px;
-    box-shadow: 0 18px 45px rgba(18, 21, 24, 0.08);
+    border-radius: 22px;
+    box-shadow: 0 12px 32px rgba(18, 21, 24, 0.07);
     box-sizing: border-box;
 }
 
-/* =========================
-   FRANJA SUPERIOR
-========================= */
 
-.mi-top-strip {
+/* =========================================================
+   LAYOUT GENERAL
+========================================================= */
+
+.mi-dashboard-layout {
     display: grid;
-    grid-template-columns: minmax(0, 0.3fr) 200px;
-    gap: 16px;
-    align-items: stretch;
+    grid-template-columns: 290px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
     width: 100%;
-    max-width: 100%;
     min-width: 0;
-    margin-bottom: 16px;
 }
 
+.mi-sidebar-column {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.mi-content-column {
+    width: 100%;
+    min-width: 0;
+}
+
+
+/* =========================================================
+   BIENVENIDA
+========================================================= */
+
 .mi-summary-card {
-    padding: 22px 24px;
     position: relative;
+    padding: 20px;
     overflow: hidden;
 }
 
 .mi-summary-card::after {
     content: "";
     position: absolute;
-    top: -90px;
-    right: -90px;
-    width: 210px;
-    height: 210px;
-    border-radius: 999px;
-    background: rgba(15, 97, 255, 0.10);
+    width: 170px;
+    height: 170px;
+    right: -75px;
+    top: -80px;
+    border-radius: 50%;
+    background: rgba(15, 97, 255, 0.08);
+    pointer-events: none;
+}
+
+.mi-summary-main {
+    position: relative;
+    z-index: 1;
 }
 
 .mi-eyebrow {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
+    gap: 7px;
+    margin-bottom: 13px;
+    padding: 7px 11px;
     border-radius: 999px;
     background: #d0e1ff;
     color: #001d6c;
-    font-size: 0.82rem;
+    font-size: 0.76rem;
     font-weight: 800;
-    margin-bottom: 14px;
 }
 
 .mi-summary-card h1 {
-    margin: 0 0 8px;
+    position: relative;
+    z-index: 1;
+    margin: 0 0 7px;
     color: #001d6c;
-    font-size: clamp(1.7rem, 2.3vw, 2.3rem);
+    font-size: 1.7rem;
     font-weight: 900;
-    letter-spacing: -0.03em;
     line-height: 1.08;
+    letter-spacing: -0.035em;
 }
 
 .mi-summary-card p {
+    position: relative;
+    z-index: 1;
     margin: 0;
     color: #696f77;
-    font-size: 1rem;
-    line-height: 1.55;
+    font-size: 0.88rem;
+    line-height: 1.5;
 }
 
-.mi-clock-card {
-    padding: 20px;
-    background:
-        radial-gradient(circle at top right, rgba(208, 225, 255, 0.24), transparent 35%),
-        linear-gradient(135deg, #001d6c 0%, #0f61ff 100%);
-    color: #ffffff;
+
+/* =========================================================
+   RELOJ DENTRO DE BIENVENIDA
+========================================================= */
+
+.mi-summary-time {
+    position: relative;
+    z-index: 1;
     display: flex;
-    flex-direction: column;
+    align-items: center;
+    gap: 11px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid #e8ebef;
+}
+
+.mi-summary-time-icon {
+    display: flex;
+    align-items: center;
     justify-content: center;
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    border-radius: 12px;
+    background: #001d6c;
+    color: #ffffff;
 }
 
 .mi-clock {
-    font-size: clamp(1.9rem, 2.8vw, 2.7rem);
+    color: #001d6c;
+    font-size: 1.55rem;
     font-weight: 900;
     line-height: 1;
     letter-spacing: -0.04em;
 }
 
 .mi-date {
-    margin-top: 10px;
-    color: #d0e1ff;
-    font-size: 1rem;
+    margin-top: 5px;
+    color: #696f77;
+    font-size: 0.74rem;
     font-weight: 700;
+    line-height: 1.35;
     text-transform: capitalize;
-    line-height: 1.45;
 }
 
-/* =========================
-   LAYOUT PRINCIPAL
-========================= */
 
-.mi-main-layout {
-    display: grid;
-    grid-template-columns: 320px minmax(0, 1fr);
-    gap: 16px;
-    align-items: start;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-}
+/* =========================================================
+   ACCESOS RÁPIDOS
+========================================================= */
 
 .mi-actions-panel {
-    padding: 18px;
-}
-
-@media (min-width: 1025px) {
-    .mi-actions-panel {
-        position: sticky;
-        top: 12px;
-    }
+    padding: 16px;
 }
 
 .mi-panel-head {
-    margin-bottom: 14px;
+    margin-bottom: 13px;
 }
 
 .mi-panel-head h2 {
-    margin: 0 0 6px;
-    color: #001d6c;
-    font-size: 1.1rem;
-    font-weight: 900;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
+    margin: 0 0 5px;
+    color: #001d6c;
+    font-size: 1rem;
+    font-weight: 900;
 }
 
 .mi-panel-head p {
     margin: 0;
     color: #696f77;
-    font-size: 0.92rem;
-    line-height: 1.5;
+    font-size: 0.8rem;
+    line-height: 1.4;
 }
 
 .mi-actions-list {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 9px;
 }
 
 .mi-action-card {
     width: 100%;
-    min-height: 92px;
-    padding: 14px;
+    min-height: 72px;
+    padding: 11px 12px;
     border: 1px solid #dde0e6;
-    border-radius: 18px;
+    border-radius: 15px;
     background: #ffffff;
     color: #20272a;
     text-decoration: none;
     display: flex;
     align-items: center;
-    gap: 12px;
-    box-shadow: 0 12px 26px rgba(18, 21, 24, 0.06);
-    transition: 0.2s ease;
+    gap: 10px;
     box-sizing: border-box;
+    transition:
+        border-color .18s ease,
+        background .18s ease,
+        transform .18s ease,
+        box-shadow .18s ease;
+}
+
+button.mi-action-card {
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
 }
 
 .mi-action-card:hover {
     transform: translateY(-1px);
-    border-color: rgba(15, 97, 255, 0.35);
+    border-color: rgba(15, 97, 255, .38);
+    background: #fbfdff;
     color: #001d6c;
+    box-shadow: 0 8px 20px rgba(18, 21, 24, .06);
 }
 
-.mi-action-card>i {
-    width: 42px;
-    height: 42px;
-    min-width: 42px;
-    border-radius: 14px;
-    background: #d0e1ff;
-    color: #0f61ff;
+.mi-action-card > i:first-child {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.15rem;
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    border-radius: 12px;
+    background: #d0e1ff;
+    color: #0f61ff;
+    font-size: 1rem;
+}
+
+.mi-action-card > div {
+    flex: 1;
+    min-width: 0;
 }
 
 .mi-action-card strong {
     display: block;
     color: #121518;
-    font-size: 0.92rem;
+    font-size: 0.84rem;
     font-weight: 900;
     line-height: 1.2;
 }
 
 .mi-action-card span {
     display: block;
-    margin-top: 4px;
+    margin-top: 3px;
     color: #696f77;
-    font-size: 0.8rem;
+    font-size: 0.72rem;
     line-height: 1.35;
 }
 
-.mi-content-column {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
+.mi-action-disabled {
+    opacity: .52;
+    cursor: default;
+    pointer-events: none;
 }
 
-/* =========================
+
+/* =========================================================
+   ACCIÓN SENSIBLE
+========================================================= */
+
+.mi-sensitive-section {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #e7e9ed;
+}
+
+.mi-sensitive-heading {
+    margin-bottom: 8px;
+}
+
+.mi-sensitive-heading span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #8a5b00;
+    font-size: .69rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+.mi-action-sensitive {
+    min-height: 68px;
+    border-color: #efd594;
+    background: #fffdf7;
+}
+
+.mi-action-sensitive:hover {
+    border-color: #d6a737;
+    background: #fffaf0;
+    color: #5f4300;
+}
+
+.mi-action-sensitive > i:first-child {
+    background: #fff0c7;
+    color: #946200;
+}
+
+.mi-action-arrow {
+    margin-left: auto;
+    color: #8c9298;
+    font-size: .82rem;
+}
+
+
+/* =========================================================
    CALENDARIO
-========================= */
+========================================================= */
 
 .mi-card {
-    padding: 18px;
+    padding: 20px;
 }
 
 .mi-calendar-card {
     width: 100%;
-    max-width: 100%;
     min-width: 0;
-    margin: 0 0 28px;
-    overflow: visible;
+    margin: 0;
 }
 
 .mi-card-header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 14px;
+    margin-bottom: 16px;
+}
+
+.mi-calendar-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 5px;
+    color: #0f61ff;
+    font-size: .7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .04em;
 }
 
 .mi-card-header h2 {
     margin: 0;
     color: #001d6c;
-    font-size: 1.15rem;
+    font-size: 1.2rem;
     font-weight: 900;
-    display: flex;
-    align-items: center;
-    gap: 8px;
 }
 
 .mi-card-header p {
     margin: 5px 0 0;
     color: #696f77;
-    font-size: 0.92rem;
-    line-height: 1.5;
+    font-size: .84rem;
+    line-height: 1.45;
 }
+
+
+/* =========================================================
+   FULLCALENDAR
+========================================================= */
 
 #miEspacioCalendar {
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    height: auto !important;
-    overflow: visible;
 }
-
-/* =========================
-   FULLCALENDAR
-========================= */
 
 #miEspacioCalendar .fc {
     width: 100% !important;
     max-width: 100% !important;
-    height: auto !important;
     font-family: inherit;
     --fc-border-color: #dde0e6;
-    --fc-today-bg-color: rgba(15, 97, 255, 0.08);
+    --fc-today-bg-color: rgba(15, 97, 255, .07);
 }
 
 #miEspacioCalendar .fc-toolbar.fc-header-toolbar {
-    margin-bottom: 10px;
+    margin-bottom: 13px;
     gap: 8px;
 }
 
 #miEspacioCalendar .fc-toolbar-title {
     color: #001d6c;
+    font-size: 1.3rem;
     font-weight: 900;
     text-transform: capitalize;
-    font-size: 1.28rem;
-    line-height: 1.15;
 }
 
 #miEspacioCalendar .fc-button-primary {
     background: #001d6c;
     border-color: #001d6c;
-    border-radius: 10px;
-    font-weight: 800;
+    border-radius: 9px;
     box-shadow: none;
-    padding: 5px 10px;
-    font-size: 0.82rem;
+    font-size: .78rem;
+    font-weight: 800;
+    padding: 6px 10px;
 }
 
 #miEspacioCalendar .fc-button-primary:hover {
+    background: #0f61ff;
+    border-color: #0f61ff;
+}
+
+#miEspacioCalendar .fc-button-primary:not(:disabled).fc-button-active {
     background: #0f61ff;
     border-color: #0f61ff;
 }
@@ -338,62 +438,56 @@ body {
 
 #miEspacioCalendar .fc-scrollgrid {
     width: 100% !important;
-    border-radius: 16px;
+    border-radius: 14px;
     overflow: hidden;
-}
-
-#miEspacioCalendar .fc-view-harness,
-#miEspacioCalendar .fc-view-harness-active {
-    height: auto !important;
-    min-height: 0 !important;
 }
 
 #miEspacioCalendar .fc-daygrid-body,
 #miEspacioCalendar .fc-scrollgrid-sync-table {
     width: 100% !important;
-    height: auto !important;
+}
+
+#miEspacioCalendar .fc-col-header-cell {
+    background: #f7f9fc;
 }
 
 #miEspacioCalendar .fc-col-header-cell-cushion {
+    padding: 7px 3px;
     color: #001d6c;
-    text-decoration: none;
+    font-size: .75rem;
     font-weight: 900;
-    font-size: 0.78rem;
-    padding: 4px 2px;
+    text-decoration: none;
 }
 
 #miEspacioCalendar .fc-daygrid-day.fc-day-today {
-    background: rgba(15, 97, 255, 0.08);
+    background: rgba(15, 97, 255, .07);
 }
 
 #miEspacioCalendar .fc-daygrid-day-frame {
-    min-height: 72px;
-    padding: 3px 5px;
-}
-
-#miEspacioCalendar .fc-daygrid-day-top {
-    margin-bottom: 1px;
+    min-height: 96px;
+    padding: 4px 5px;
 }
 
 #miEspacioCalendar .fc-daygrid-day-number {
+    padding: 3px;
     color: #20272a;
+    font-size: .76rem;
     font-weight: 800;
     text-decoration: none;
-    font-size: 0.78rem;
-    padding: 2px;
 }
 
 #miEspacioCalendar .fc-daygrid-day-events {
-    margin-top: 1px;
-    min-height: 24px;
+    min-height: 46px;
+    margin-top: 2px;
 }
 
 #miEspacioCalendar .fc-event {
+    margin-bottom: 2px;
+    padding: 2px 5px;
     border-radius: 6px;
-    padding: 1px 4px;
+    font-size: .68rem;
     font-weight: 800;
-    font-size: 0.62rem;
-    line-height: 1.05;
+    line-height: 1.15;
     overflow: hidden;
 }
 
@@ -404,9 +498,84 @@ body {
     white-space: nowrap;
 }
 
-/* =========================
-   EMPTY ADMIN
-========================= */
+#miEspacioCalendar .fc-daygrid-more-link {
+    color: #0f61ff;
+    font-size: .67rem;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+
+/* =========================================================
+   MODAL RENUNCIA
+========================================================= */
+
+.mi-renuncia-modal .modal-content {
+    border: 0;
+    border-radius: 20px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .18);
+}
+
+.mi-renuncia-modal .modal-body {
+    padding: 26px 26px 14px;
+    text-align: center;
+}
+
+.mi-renuncia-modal-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 14px;
+    border-radius: 17px;
+    background: #fff0c7;
+    color: #946200;
+    font-size: 1.45rem;
+}
+
+.mi-renuncia-modal h5 {
+    margin: 0 0 10px;
+    color: #121518;
+    font-size: 1.15rem;
+    font-weight: 900;
+}
+
+.mi-renuncia-modal p {
+    margin: 0 0 8px;
+    color: #565d64;
+    font-size: .9rem;
+    line-height: 1.5;
+}
+
+.mi-renuncia-modal-note {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #f6f7f9;
+    font-size: .8rem !important;
+}
+
+.mi-renuncia-modal .modal-footer {
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 24px 22px;
+    border-top: 0;
+}
+
+
+/* =========================================================
+   CUENTA ADMINISTRATIVA
+========================================================= */
+
+.mi-admin-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.mi-summary-card-admin {
+    max-width: 760px;
+}
 
 .mi-empty-card {
     padding: 24px;
@@ -422,10 +591,10 @@ body {
     text-align: center;
 }
 
-.mi-empty-state i {
-    font-size: 2.2rem;
+.mi-empty-state > i {
     margin-bottom: 8px;
     color: #0f61ff;
+    font-size: 2.2rem;
 }
 
 .mi-empty-state h4 {
@@ -438,62 +607,86 @@ body {
 .mi-empty-state p {
     max-width: 620px;
     margin: 8px 0 0;
-    font-size: 0.9rem;
+    font-size: .9rem;
     line-height: 1.5;
 }
+
 
 /* =========================================================
    RESPONSIVE
 ========================================================= */
 
 @media (max-width: 1200px) {
-    .mi-main-layout {
-        grid-template-columns: 280px minmax(0, 1fr);
+
+    .mi-dashboard-layout {
+        grid-template-columns: 260px minmax(0, 1fr);
+    }
+
+    #miEspacioCalendar .fc-daygrid-day-frame {
+        min-height: 88px;
     }
 }
 
-@media (max-width: 1024px) {
+
+@media (max-width: 900px) {
+
     .mi-espacio-page {
         padding: 14px;
-        padding-bottom: 32px;
+        padding-bottom: 30px;
     }
 
-    .mi-top-strip {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 14px;
-        margin-bottom: 14px;
+    .mi-dashboard-layout {
+        grid-template-columns: 1fr;
     }
 
-    .mi-main-layout {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 14px;
+    .mi-actions-list {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    .mi-actions-panel {
-        position: static;
-        top: auto;
-        order: 1;
+    .mi-sensitive-section {
+        margin-top: 14px;
     }
 
-    .mi-content-column {
-        order: 2;
+    .mi-action-sensitive {
+        max-width: 340px;
     }
 
-    .mi-card-header {
-        display: block;
+    #miEspacioCalendar .fc-toolbar.fc-header-toolbar {
+        flex-wrap: wrap;
+    }
+}
+
+
+@media (max-width: 720px) {
+
+    .mi-summary-card,
+    .mi-actions-panel,
+    .mi-card,
+    .mi-empty-card {
+        border-radius: 18px;
+    }
+
+    .mi-actions-list {
+        grid-template-columns: 1fr;
+    }
+
+    .mi-action-sensitive {
+        max-width: none;
+    }
+
+    .mi-card {
+        padding: 15px;
     }
 
     #miEspacioCalendar {
         overflow-x: auto;
-        overflow-y: visible;
     }
 
     #miEspacioCalendar .fc-toolbar.fc-header-toolbar {
         display: flex;
         flex-direction: column;
         align-items: stretch;
-        justify-content: center;
-        gap: 8px;
     }
 
     #miEspacioCalendar .fc-toolbar-chunk {
@@ -501,185 +694,60 @@ body {
         justify-content: center;
         align-items: center;
         flex-wrap: wrap;
-        gap: 6px;
+        gap: 5px;
     }
 
     #miEspacioCalendar .fc-toolbar-title {
         width: 100%;
         text-align: center;
-        font-size: 1.08rem;
-        white-space: normal;
-    }
-
-    #miEspacioCalendar .fc-button-primary {
-        padding: 5px 8px;
-        font-size: 0.74rem;
-    }
-}
-
-@media (max-width: 720px) {
-
-    .mi-summary-card,
-    .mi-clock-card,
-    .mi-actions-panel,
-    .mi-card,
-    .mi-empty-card {
-        border-radius: 22px;
-        padding: 16px;
-    }
-
-    .mi-summary-card::after {
-        width: 150px;
-        height: 150px;
-        top: -68px;
-        right: -68px;
-    }
-
-    .mi-eyebrow {
-        font-size: 0.76rem;
-        padding: 7px 11px;
-        margin-bottom: 12px;
-    }
-
-    .mi-summary-card h1 {
-        font-size: 1.55rem;
-    }
-
-    .mi-summary-card p {
-        font-size: 0.88rem;
-    }
-
-    .mi-clock {
-        font-size: 1.95rem;
-    }
-
-    .mi-date {
-        font-size: 0.84rem;
-    }
-
-    .mi-panel-head h2 {
-        font-size: 1rem;
-    }
-
-    .mi-panel-head p {
-        font-size: 0.84rem;
-    }
-
-    .mi-action-card {
-        min-height: 78px;
-        padding: 12px;
-    }
-
-    .mi-action-card>i {
-        width: 40px;
-        height: 40px;
-        min-width: 40px;
-        border-radius: 13px;
-    }
-
-    .mi-action-card strong {
-        font-size: 0.9rem;
-    }
-
-    .mi-action-card span {
-        font-size: 0.76rem;
-    }
-
-    .mi-card-header h2 {
-        font-size: 1rem;
-    }
-
-    .mi-card-header p {
-        font-size: 0.82rem;
-        line-height: 1.4;
-    }
-
-    #miEspacioCalendar .fc-col-header-cell-cushion {
-        font-size: 0.64rem;
-        padding: 4px 1px;
+        font-size: 1.05rem;
     }
 
     #miEspacioCalendar .fc-daygrid-day-frame {
-        min-height: 56px;
+        min-height: 65px;
         padding: 2px;
     }
 
-    #miEspacioCalendar .fc-daygrid-day-top {
-        justify-content: center;
+    #miEspacioCalendar .fc-col-header-cell-cushion {
+        font-size: .62rem;
     }
 
     #miEspacioCalendar .fc-daygrid-day-number {
-        font-size: 0.64rem;
-    }
-
-    #miEspacioCalendar .fc-daygrid-day-events {
-        min-height: 18px;
-        max-height: none;
+        font-size: .63rem;
     }
 
     #miEspacioCalendar .fc-event {
-        font-size: 0.5rem;
         padding: 1px 2px;
+        font-size: .52rem;
     }
 }
 
+
 @media (max-width: 480px) {
+
     .mi-espacio-page {
         padding: 10px;
-        padding-bottom: 28px;
+        padding-bottom: 26px;
     }
 
-    .mi-top-strip,
-    .mi-main-layout {
-        gap: 12px;
-    }
-
-    .mi-summary-card,
-    .mi-clock-card,
-    .mi-actions-panel,
-    .mi-calendar-card,
-    .mi-empty-card {
-        border-radius: 20px;
+    .mi-summary-card {
+        padding: 17px;
     }
 
     .mi-summary-card h1 {
-        font-size: 1.42rem;
-    }
-
-    .mi-summary-card p {
-        font-size: 0.82rem;
+        font-size: 1.45rem;
     }
 
     .mi-clock {
-        font-size: 1.72rem;
+        font-size: 1.35rem;
     }
 
     .mi-date {
-        font-size: 0.78rem;
-    }
-
-    #miEspacioCalendar .fc-toolbar-title {
-        font-size: 0.96rem;
+        font-size: .68rem;
     }
 
     #miEspacioCalendar .fc-button-primary {
-        font-size: 0.68rem;
         padding: 5px 7px;
-    }
-
-    #miEspacioCalendar .fc-col-header-cell-cushion {
-        font-size: 0.58rem;
-    }
-
-    #miEspacioCalendar .fc-daygrid-day-frame {
-        min-height: 52px;
-    }
-
-    #miEspacioCalendar .fc-daygrid-day-number {
-        font-size: 0.6rem;
-    }
-
-    #miEspacioCalendar .fc-event {
-        font-size: 0.48rem;
+        font-size: .66rem;
     }
 }

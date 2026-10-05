@@ -62,13 +62,212 @@ def trabajador_tiene_periodo_prueba_previo_misma_empresa(
     ).exists()
 
 
-def validar_periodo_prueba_disponible(trabajador, *, excluir_contrato_id=None):
-    if trabajador_tiene_periodo_prueba_previo_misma_empresa(
-        trabajador, excluir_contrato_id=excluir_contrato_id
-    ):
-        raise ValidationError(
-            'Ya existe un antecedente que impide registrar esta configuración.'
+ESTADOS_SECUENCIA_COMPLETADOS = {
+    ContratoTrabajador.EstadoContrato.GENERADO,
+    ContratoTrabajador.EstadoContrato.DESCARGADO,
+    ContratoTrabajador.EstadoContrato.FIRMADO,
+    ContratoTrabajador.EstadoContrato.ARCHIVADO,
+}
+
+
+def obtener_contratos_identidad_empresa(trabajador, *, excluir_contrato_id=None):
+    """Contratos no cancelados de la identidad laboral para el patrón actual."""
+    if not trabajador or not trabajador.pk or not trabajador.empresa_id:
+        return ContratoTrabajador.objects.none()
+    ingresos_ids = [
+        ingreso.pk
+        for ingreso in obtener_ingresos_anteriores(trabajador)
+        if ingreso.empresa_id == trabajador.empresa_id
+    ]
+    contratos = ContratoTrabajador.objects.filter(
+        trabajador_id__in=ingresos_ids,
+    ).exclude(estado=ContratoTrabajador.EstadoContrato.CANCELADO)
+    if excluir_contrato_id:
+        contratos = contratos.exclude(pk=excluir_contrato_id)
+    return contratos
+
+
+def _es_prueba_secuencia(contrato):
+    return bool(
+        contrato.numero_prueba in (1, 2, 3)
+        and (
+            contrato.tipo_contrato
+            == ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS
+            or contrato.tipo_regimen_inicial
+            == ContratoTrabajador.TipoRegimenInicial.PRUEBA
         )
+    )
+
+
+def _es_anual_secuencia(contrato):
+    if contrato.tipo_contrato == ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO:
+        return True
+    return bool(
+        not contrato.tipo_contrato
+        and contrato.tipo_relacion
+        == ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO
+        and contrato.tipo_regimen_inicial
+        == ContratoTrabajador.TipoRegimenInicial.NINGUNO
+        and contrato.fecha_inicio
+        and contrato.fecha_fin
+        and contrato.fecha_fin
+        == contrato.fecha_inicio + relativedelta(years=1) - timedelta(days=1)
+    )
+
+
+def contrato_pertenece_secuencia_inicial(contrato):
+    if _es_prueba_secuencia(contrato):
+        return True
+    if not _es_anual_secuencia(contrato) or not contrato.trabajador_id:
+        return False
+    numeros = set(
+        obtener_contratos_identidad_empresa(
+            contrato.trabajador, excluir_contrato_id=contrato.pk
+        ).filter(numero_prueba__in=(1, 2, 3)).values_list("numero_prueba", flat=True)
+    )
+    return {1, 2, 3}.issubset(numeros)
+
+
+def obtener_siguiente_numero_prueba(
+    trabajador, *, excluir_contrato_id=None, exigir_predecesores_completados=False
+):
+    """Devuelve 1, 2, 3 o ``None`` para la secuencia inicial de la empresa."""
+    contratos = list(
+        obtener_contratos_identidad_empresa(
+            trabajador, excluir_contrato_id=excluir_contrato_id
+        ).order_by("fecha_inicio", "fecha_generacion", "pk")
+    )
+    pruebas = {contrato.numero_prueba: contrato for contrato in contratos if _es_prueba_secuencia(contrato)}
+    if {1, 2, 3}.issubset(pruebas) and any(
+        _es_anual_secuencia(contrato) for contrato in contratos
+    ):
+        return None
+    numeros = set(pruebas)
+    if 2 in numeros and 1 not in numeros:
+        raise ValidationError("La secuencia contractual registrada está incompleta.")
+    if 3 in numeros and not {1, 2}.issubset(numeros):
+        raise ValidationError("La secuencia contractual registrada está incompleta.")
+
+    siguiente = next((numero for numero in (1, 2, 3) if numero not in numeros), None)
+    if exigir_predecesores_completados and siguiente and siguiente > 1:
+        anterior = pruebas[siguiente - 1]
+        if anterior.estado not in ESTADOS_SECUENCIA_COMPLETADOS:
+            raise ValidationError("El contrato anterior debe generarse antes de continuar.")
+    return siguiente
+
+
+def obtener_etapa_contractual_siguiente(trabajador, *, excluir_contrato_id=None):
+    """Resuelve la única etapa que puede capturarse para persona y empresa."""
+    contratos = list(
+        obtener_contratos_identidad_empresa(
+            trabajador, excluir_contrato_id=excluir_contrato_id
+        ).order_by("fecha_inicio", "fecha_generacion", "pk")
+    )
+    pruebas = [contrato for contrato in contratos if _es_prueba_secuencia(contrato)]
+    numeros_prueba = {contrato.numero_prueba for contrato in pruebas}
+    anuales = [
+        contrato
+        for contrato in contratos
+        if {1, 2, 3}.issubset(numeros_prueba) and _es_anual_secuencia(contrato)
+    ]
+
+    numero = obtener_siguiente_numero_prueba(
+        trabajador,
+        excluir_contrato_id=excluir_contrato_id,
+        exigir_predecesores_completados=True,
+    )
+    if numero:
+        anterior = next(
+            (contrato for contrato in pruebas if contrato.numero_prueba == numero - 1),
+            None,
+        )
+        return {
+            "codigo": f"PRUEBA_{numero}",
+            "nombre": f"Prueba {numero} de 3 · 30 días",
+            "numero_prueba": numero,
+            "fecha_inicio_obligatoria": numero > 1,
+            "fecha_inicio_sugerida": (
+                anterior.fecha_fin + timedelta(days=1)
+                if anterior and anterior.fecha_fin
+                else trabajador.fecha_ingreso
+            ),
+        }
+
+    prueba_tres = next(
+        (contrato for contrato in pruebas if contrato.numero_prueba == 3), None
+    )
+    if not prueba_tres or prueba_tres.estado not in ESTADOS_SECUENCIA_COMPLETADOS:
+        raise ValidationError("El tercer contrato de prueba debe generarse antes de continuar.")
+    anterior = max(
+        anuales or [prueba_tres],
+        key=lambda contrato: (contrato.fecha_fin or contrato.fecha_inicio, contrato.pk),
+    )
+    if anuales and anterior.estado not in ESTADOS_SECUENCIA_COMPLETADOS:
+        raise ValidationError("El contrato anual anterior debe generarse antes de continuar.")
+    es_renovacion = bool(anuales)
+    return {
+        "codigo": "RENOVACION_ANUAL" if es_renovacion else "ANUAL",
+        "nombre": "Renovación anual" if es_renovacion else "Contrato anual",
+        "numero_prueba": None,
+        "fecha_inicio_obligatoria": True,
+        "fecha_inicio_sugerida": (
+            anterior.fecha_fin + timedelta(days=1) if anterior.fecha_fin else None
+        ),
+    }
+
+
+def validar_borrador_secuencia(
+    trabajador,
+    *,
+    tipo_relacion,
+    tipo_regimen_inicial,
+    dias_regimen_inicial,
+    fecha_inicio,
+    fecha_fin,
+    excluir_contrato_id=None,
+):
+    etapa = obtener_etapa_contractual_siguiente(
+        trabajador, excluir_contrato_id=excluir_contrato_id
+    )
+    es_prueba = etapa["codigo"].startswith("PRUEBA_")
+    regimen_esperado = (
+        ContratoTrabajador.TipoRegimenInicial.PRUEBA
+        if es_prueba
+        else ContratoTrabajador.TipoRegimenInicial.NINGUNO
+    )
+    if (
+        tipo_relacion != ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO
+        or tipo_regimen_inicial != regimen_esperado
+        or (es_prueba and dias_regimen_inicial != 30)
+    ):
+        raise ValidationError("La configuración no corresponde con la etapa contractual siguiente.")
+
+    if not fecha_inicio or not fecha_fin:
+        raise ValidationError("Captura la vigencia completa del contrato.")
+    inicio_esperado = etapa.get("fecha_inicio_sugerida")
+    if etapa.get("fecha_inicio_obligatoria") and inicio_esperado and fecha_inicio != inicio_esperado:
+        raise ValidationError("La fecha inicial debe continuar la vigencia contractual anterior.")
+    fin_esperado = (
+        fecha_inicio + timedelta(days=29)
+        if es_prueba
+        else fecha_inicio + relativedelta(years=1) - timedelta(days=1)
+    )
+    if fecha_fin != fin_esperado:
+        raise ValidationError("La vigencia capturada no corresponde con la etapa contractual.")
+    return etapa
+
+
+def validar_periodo_prueba_disponible(trabajador, *, excluir_contrato_id=None):
+    numero = obtener_siguiente_numero_prueba(
+        trabajador,
+        excluir_contrato_id=excluir_contrato_id,
+        exigir_predecesores_completados=True,
+    )
+    if numero is None:
+        raise ValidationError(
+            'La secuencia de contratos de prueba ya está completa.'
+        )
+    return numero
 
 
 def validar_ausencia_traslape_contractual(
@@ -164,6 +363,12 @@ def validar_flujo_contrato(trabajador, tipo_contrato):
 
     if tipo_contrato == ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS:
         validar_periodo_prueba_disponible(trabajador)
+    elif tipo_contrato == ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO:
+        etapa = obtener_etapa_contractual_siguiente(trabajador)
+        if etapa["codigo"] != "ANUAL":
+            raise ValidationError(
+                'El contrato anual requiere completar previamente las tres pruebas.'
+            )
 
 
 def preparar_contrato_flujo(contrato):
@@ -173,9 +378,7 @@ def preparar_contrato_flujo(contrato):
     validar_flujo_contrato(trabajador, tipo_contrato)
 
     if tipo_contrato == ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS:
-        # Se conserva el campo histórico, pero las nuevas operaciones ya no
-        # generan una secuencia 1/3, 2/3, 3/3.
-        contrato.numero_prueba = 1
+        contrato.numero_prueba = validar_periodo_prueba_disponible(trabajador)
 
     elif tipo_contrato == ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO:
         contrato.numero_prueba = None

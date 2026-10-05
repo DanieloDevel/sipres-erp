@@ -8,46 +8,38 @@
       href="{% static 'css/modules/almacen/pages/validar_requisicion.css' %}?v=1">
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/pages/validar_requisicion_detalle_simple.css' %}?v=1">
+<link rel="stylesheet"
+      href="{% static 'css/modules/almacen/pages/validar_requisicion_sipres.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
 
-<div class="almacen-page validar-detalle-simple">
+<div class="sipres-page almacen-page validar-detalle-simple">
 
 
     <!-- =========================================================
          ENCABEZADO
     ========================================================== -->
 
-    <div class="validar-detalle-header">
+    <header class="sipres-page-header validar-detalle-header">
 
         <div>
 
-            <span class="almacen-modulo-label">
-                Almacén
-            </span>
-
-            <h1>
-                Revisar material
-            </h1>
-
-            <p>
-                Confirma el resultado encontrado por SiPREs.
-                Solo realiza un ajuste si la información no es correcta.
-            </p>
+            <h1 class="sipres-page-title">Revisar material</h1>
+            <p class="sipres-page-subtitle">Confirma el resultado o ajusta únicamente la información necesaria.</p>
 
         </div>
 
 
         <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
-           class="btn btn-outline-secondary">
+           class="sipres-btn sipres-btn-secondary">
 
             <i class="bi bi-arrow-left"></i>
             Volver a materiales
 
         </a>
 
-    </div>
+    </header>
 
 
 
@@ -55,7 +47,7 @@
          REFERENCIA
     ========================================================== -->
 
-    <div class="validar-detalle-referencia">
+    <section class="sipres-card validar-detalle-referencia" aria-label="Contexto de la partida">
 
         <div>
             <span>Cliente</span>
@@ -78,18 +70,25 @@
             </strong>
         </div>
 
-    </div>
+        <div>
+            <span>Estado</span>
+            <span class="sipres-badge {% if validacion.estado == 'DISPONIBLE_EXACTO' %}sipres-badge--success{% elif validacion.estado == 'ALTERNATIVA_PROPUESTA' %}sipres-badge--info{% else %}sipres-badge--warning{% endif %}">
+                {{ validacion.get_estado_display }}
+            </span>
+        </div>
+
+    </section>
 
 
 
     <form method="post"
-          class="validar-detalle-form">
+          class="sipres-form validar-detalle-form">
 
         {% csrf_token %}
         <input type="hidden" name="modo_revision" value="{{ modo_revision }}">
 
         {% if es_diferencia_fisica %}
-            <div class="alert alert-warning">
+            <div class="sipres-alert sipres-alert--warning">
                 <strong>Revisión física:</strong>
                 registra la cantidad encontrada realmente y explica la diferencia.
                 Este ajuste no modifica las existencias del inventario.
@@ -101,7 +100,7 @@
              MATERIAL SOLICITADO
         ====================================================== -->
 
-        <section class="validar-detalle-card">
+        <section class="sipres-card validar-detalle-card">
 
 
             <div class="validar-detalle-card-title">
@@ -215,7 +214,7 @@
              RESULTADO DEL SISTEMA
         ====================================================== -->
 
-        <section class="validar-detalle-card resultado-card">
+        <section class="sipres-card validar-detalle-card resultado-card">
 
 
             <div class="validar-detalle-card-title">
@@ -603,6 +602,7 @@
                                         {% endif %}
                                     </p>
 
+                                    {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=sugerencia.existencia.ubicacion producto=validacion.detalle_requisicion.descripcion cantidad=sugerencia.cantidad_sugerida_tomar %}
 
                                 </div>
 
@@ -896,7 +896,7 @@
                     <button type="submit"
                             name="accion_validacion"
                             value="ajustar"
-                            class="btn btn-warning">
+                            class="sipres-btn sipres-btn-secondary">
 
                         <i class="bi bi-save"></i>
                         {% if es_diferencia_fisica %}
@@ -941,7 +941,7 @@
             <button type="submit"
                     name="accion_validacion"
                     value="confirmar"
-                    class="btn btn-success btn-lg">
+                    class="sipres-btn sipres-btn-success">
 
                 <i class="bi bi-check-circle-fill"></i>
                 El resultado es correcto
@@ -957,5 +957,6 @@
 
 </div>
 
+{% include 'almacen/partials/modal_mapa_rack.html' %}
 
 {% endblock %}

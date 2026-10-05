@@ -9,7 +9,8 @@
 {% block content %}
 <section class="ui-page rh-resguardo-individual">
   <div class="ui-header"><div><h2>{{ titulo }}</h2><p>Un artículo por resguardo; puedes indicar varias piezas del mismo artículo.</p></div>
-    {% if trabajador %}<a class="ui-btn-light" href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1">Volver al expediente</a>
+    {% if volver_trabajador_detail %}<a class="ui-btn-light" href="{% url 'recursos_humanos:trabajador_detail' trabajador.id %}?embed=1">Volver al trabajador</a>
+    {% elif trabajador %}<a class="ui-btn-light" href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1">Volver al expediente</a>
     {% else %}<a class="ui-btn-light" href="{% url 'recursos_humanos:resguardos' %}?embed=1">Volver a resguardos</a>{% endif %}
   </div>
   <form method="post" enctype="multipart/form-data" class="ui-card ui-form-card" novalidate>

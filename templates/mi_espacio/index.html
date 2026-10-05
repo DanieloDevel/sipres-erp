@@ -4,151 +4,260 @@
 {% block title %}Mi espacio{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css">
-<link rel="stylesheet" href="{% static 'css/modules/mi_espacio/calendario.css' %}?v=11">
+<link rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css">
+
+<link rel="stylesheet"
+      href="{% static 'css/modules/mi_espacio/calendario.css' %}?v=12">
 {% endblock %}
 
 {% block content %}
+
 <section class="mi-espacio-page">
 
     {% if trabajador %}
 
-    <div class="mi-top-strip">
+    <div class="mi-dashboard-layout">
 
-        <div class="mi-summary-card">
-            <span class="mi-eyebrow">
-                <i class="bi bi-person-workspace"></i>
-                Mi espacio
-            </span>
+        <!-- =====================================================
+             COLUMNA PERSONAL
+        ====================================================== -->
 
-            <h1>Hola, {{ trabajador.nombre }}</h1>
+        <aside class="mi-sidebar-column">
 
-            <p>
-                {{ trabajador.nombre_completo }}
-                {% if trabajador.puesto %}
-                    · {{ trabajador.puesto.nombre }}
-                {% endif %}
-                {% if trabajador.area %}
-                    · {{ trabajador.area.nombre }}
-                {% endif %}
-            </p>
-        </div>
+            <!-- BIENVENIDA + RELOJ -->
 
-        <div class="mi-clock-card">
-            <div id="miEspacioHora" class="mi-clock">--:--:--</div>
-            <div id="miEspacioFecha" class="mi-date">Cargando fecha...</div>
-        </div>
+            <div class="mi-summary-card">
 
-    </div>
+                <div class="mi-summary-main">
 
-    <div class="mi-main-layout">
+                    <span class="mi-eyebrow">
+                        <i class="bi bi-person-workspace"></i>
+                        Mi espacio
+                    </span>
 
-        <aside class="mi-actions-panel">
-            <div class="mi-panel-head">
-                <h2>
-                    <i class="bi bi-lightning-charge"></i>
-                    Accesos rápidos
-                </h2>
-                <p>Consulta y gestiona tus procesos personales.</p>
-            </div>
+                    <h1>
+                        Hola, {{ trabajador.nombre }}
+                    </h1>
 
-            <div class="mi-actions-list">
+                    <p>
+                        {{ trabajador.nombre_completo }}
 
-                <a href="{% url 'mi_espacio:solicitudes' %}?embed=1"
-                   class="mi-action-card"
-                   data-open-tab="true"
-                   data-tab-id="mi-espacio-solicitudes"
-                   data-tab-title="Mi espacio - Solicitudes"
-                   data-tab-icon="bi-calendar-check"
-                   data-tab-url="{% url 'mi_espacio:solicitudes' %}?embed=1">
-                    <i class="bi bi-calendar-check"></i>
-                    <div>
-                        <strong>Mis solicitudes</strong>
-                        <span>Vacaciones y permisos laborales</span>
-                    </div>
-                </a>
+                        {% if trabajador.puesto %}
+                            · {{ trabajador.puesto.nombre }}
+                        {% endif %}
 
-                <a href="{% url 'mi_espacio:reglamento_interno' %}?embed=1"
-                   class="mi-action-card"
-                   data-open-tab="true"
-                   data-tab-id="mi-espacio-reglamento-interno"
-                   data-tab-title="Mi espacio - Reglamento interno"
-                   data-tab-icon="bi-file-earmark-ruled"
-                   data-tab-url="{% url 'mi_espacio:reglamento_interno' %}?embed=1">
-                    <i class="bi bi-file-earmark-ruled"></i>
-                    <div>
-                        <strong>Reglamento interno</strong>
-                        <span>Consultar el reglamento vigente de la empresa</span>
-                    </div>
-                </a>
+                        {% if trabajador.area %}
+                            · {{ trabajador.area.nombre }}
+                        {% endif %}
+                    </p>
 
-                <a href="{% url 'mi_espacio:renuncia_inicio' %}?embed=1"
-                   class="mi-action-card"
-                   data-open-tab="true"
-                   data-tab-id="mi-espacio-renuncia"
-                   data-tab-title="Mi espacio - Renuncia voluntaria"
-                   data-tab-icon="bi-file-earmark-text"
-                   data-tab-url="{% url 'mi_espacio:renuncia_inicio' %}?embed=1">
-                    <i class="bi bi-file-earmark-text"></i>
-                    <div>
-                        <strong>Renuncia voluntaria</strong>
-                        <span>Generar carta de renuncia voluntaria</span>
-                    </div>
-                </a>
-                {% if trabajador and trabajador.empresa and trabajador.empresa.organigrama_pdf %}
-
-                <a
-                    href="{% url 'mi_espacio:organigrama' %}"
-                    class="mi-action-card"
-                    target="_blank"
-                >
-                    <i class="bi bi-diagram-3"></i>
-
-                    <div>
-                        <strong>Ver organigrama</strong>
-                        <span>
-                            Consultar el organigrama vigente de mi empresa
-                        </span>
-                    </div>
-                </a>
-
-                {% else %}
-
-                <div
-                    class="mi-action-card opacity-50"
-                    aria-disabled="true"
-                >
-                    <i class="bi bi-diagram-3"></i>
-
-                    <div>
-                        <strong>Ver organigrama</strong>
-                        <span>
-                            Organigrama no disponible
-                        </span>
-                    </div>
                 </div>
 
-                {% endif %}
+
+                <div class="mi-summary-time">
+
+                    <div class="mi-summary-time-icon">
+                        <i class="bi bi-clock"></i>
+                    </div>
+
+                    <div>
+                        <div id="miEspacioHora"
+                             class="mi-clock">
+                            --:--:--
+                        </div>
+
+                        <div id="miEspacioFecha"
+                             class="mi-date">
+                            Cargando fecha...
+                        </div>
+                    </div>
+
+                </div>
 
             </div>
+
+
+            <!-- ACCESOS -->
+
+            <div class="mi-actions-panel">
+
+                <div class="mi-panel-head">
+
+                    <h2>
+                        <i class="bi bi-lightning-charge"></i>
+                        Accesos rápidos
+                    </h2>
+
+                    <p>
+                        Consulta y gestiona tus procesos personales.
+                    </p>
+
+                </div>
+
+
+                <div class="mi-actions-list">
+
+                    <!-- SOLICITUDES -->
+
+                    <a href="{% url 'mi_espacio:solicitudes' %}?embed=1"
+                       class="mi-action-card"
+                       data-open-tab="true"
+                       data-tab-id="mi-espacio-solicitudes"
+                       data-tab-title="Mi espacio - Solicitudes"
+                       data-tab-icon="bi-calendar-check"
+                       data-tab-url="{% url 'mi_espacio:solicitudes' %}?embed=1">
+
+                        <i class="bi bi-calendar-check"></i>
+
+                        <div>
+                            <strong>Mis solicitudes</strong>
+
+                            <span>
+                                Vacaciones y permisos laborales
+                            </span>
+                        </div>
+
+                    </a>
+
+
+                    <!-- REGLAMENTO -->
+
+                    <a href="{% url 'mi_espacio:reglamento_interno' %}?embed=1"
+                       class="mi-action-card"
+                       data-open-tab="true"
+                       data-tab-id="mi-espacio-reglamento-interno"
+                       data-tab-title="Mi espacio - Reglamento interno"
+                       data-tab-icon="bi-file-earmark-ruled"
+                       data-tab-url="{% url 'mi_espacio:reglamento_interno' %}?embed=1">
+
+                        <i class="bi bi-file-earmark-ruled"></i>
+
+                        <div>
+                            <strong>Reglamento interno</strong>
+
+                            <span>
+                                Consultar el reglamento vigente
+                            </span>
+                        </div>
+
+                    </a>
+
+
+                    <!-- ORGANIGRAMA -->
+
+                    {% if trabajador.empresa and trabajador.empresa.organigrama_pdf %}
+
+                        <a href="{% url 'mi_espacio:organigrama' %}"
+                           class="mi-action-card"
+                           target="_blank">
+
+                            <i class="bi bi-diagram-3"></i>
+
+                            <div>
+                                <strong>Ver organigrama</strong>
+
+                                <span>
+                                    Consultar el organigrama vigente
+                                </span>
+                            </div>
+
+                        </a>
+
+                    {% else %}
+
+                        <div class="mi-action-card mi-action-disabled"
+                             aria-disabled="true">
+
+                            <i class="bi bi-diagram-3"></i>
+
+                            <div>
+                                <strong>Ver organigrama</strong>
+
+                                <span>
+                                    Organigrama no disponible
+                                </span>
+                            </div>
+
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+
+                <!-- =================================================
+                     ACCIÓN SENSIBLE
+                ================================================== -->
+
+                <div class="mi-sensitive-section">
+
+                    <div class="mi-sensitive-heading">
+
+                        <span>
+                            <i class="bi bi-shield-exclamation"></i>
+                            Acción sensible
+                        </span>
+
+                    </div>
+
+
+                    <button type="button"
+                            class="mi-action-card mi-action-sensitive"
+                            data-bs-toggle="modal"
+                            data-bs-target="#modalRenunciaVoluntaria">
+
+                        <i class="bi bi-door-open"></i>
+
+                        <div>
+                            <strong>Iniciar trámite de renuncia</strong>
+
+                            <span>
+                                Acceder al proceso de renuncia voluntaria
+                            </span>
+                        </div>
+
+                        <i class="bi bi-chevron-right mi-action-arrow"></i>
+
+                    </button>
+
+                </div>
+
+            </div>
+
         </aside>
 
-        <div class="mi-content-column">
+
+        <!-- =====================================================
+             CALENDARIO
+        ====================================================== -->
+
+        <main class="mi-content-column">
 
             <div class="mi-card mi-calendar-card">
 
                 <div class="mi-card-header">
+
                     <div>
+
+                        <span class="mi-calendar-eyebrow">
+                            <i class="bi bi-calendar2-week"></i>
+                            Agenda personal
+                        </span>
+
                         <h2>
-                            <i class="bi bi-calendar3"></i>
                             Mi calendario
                         </h2>
+
                         <p>
-                            Consulta tus días laborables, vacaciones, días no laborables,
-                            memorándums y próximos eventos.
+                            Días laborables, vacaciones, días no laborables,
+                            memorándums, servicios programados y próximos eventos.
                         </p>
+
                     </div>
+
                 </div>
+
 
                 <div id="miEspacioCalendar"
                      data-events-url="{% url 'mi_espacio:calendario_eventos' %}">
@@ -156,53 +265,170 @@
 
             </div>
 
+        </main>
+
+    </div>
+
+
+    <!-- =========================================================
+         MODAL RENUNCIA
+    ========================================================== -->
+
+    <div class="modal fade mi-renuncia-modal"
+         id="modalRenunciaVoluntaria"
+         tabindex="-1"
+         aria-labelledby="modalRenunciaVoluntariaLabel"
+         aria-hidden="true">
+
+        <div class="modal-dialog modal-dialog-centered">
+
+            <div class="modal-content">
+
+                <div class="modal-body">
+
+                    <div class="mi-renuncia-modal-icon">
+                        <i class="bi bi-shield-exclamation"></i>
+                    </div>
+
+                    <h5 id="modalRenunciaVoluntariaLabel">
+                        Iniciar trámite de renuncia
+                    </h5>
+
+                    <p>
+                        Estás por entrar al apartado de
+                        <strong>renuncia voluntaria</strong>.
+                    </p>
+
+                    <p class="mi-renuncia-modal-note">
+                        Entrar a esta sección no envía automáticamente
+                        ninguna renuncia. Podrás revisar la información
+                        antes de continuar con el proceso.
+                    </p>
+
+                </div>
+
+
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-bs-dismiss="modal">
+
+                        Cancelar
+
+                    </button>
+
+
+                    <a href="{% url 'mi_espacio:renuncia_inicio' %}?embed=1"
+                       class="btn btn-warning"
+                       data-bs-dismiss="modal"
+                       data-open-tab="true"
+                       data-tab-id="mi-espacio-renuncia"
+                       data-tab-title="Mi espacio - Renuncia voluntaria"
+                       data-tab-icon="bi-file-earmark-text"
+                       data-tab-url="{% url 'mi_espacio:renuncia_inicio' %}?embed=1">
+
+                        <i class="bi bi-arrow-right-circle"></i>
+                        Continuar al formulario
+
+                    </a>
+
+                </div>
+
+            </div>
+
         </div>
 
     </div>
+
 
     {% else %}
 
-    <div class="mi-top-strip">
+    <!-- =========================================================
+         CUENTA ADMINISTRATIVA
+    ========================================================== -->
 
-        <div class="mi-summary-card">
-            <span class="mi-eyebrow">
-                <i class="bi bi-shield-lock"></i>
-                Cuenta administrativa
-            </span>
+    <div class="mi-admin-layout">
 
-            <h1>Hola, {{ request.user.get_full_name|default:request.user.username }}</h1>
+        <div class="mi-summary-card mi-summary-card-admin">
 
-            <p>
-                Esta cuenta tiene acceso administrativo al sistema, pero no está vinculada
-                a un trabajador operativo.
-            </p>
+            <div class="mi-summary-main">
+
+                <span class="mi-eyebrow">
+                    <i class="bi bi-shield-lock"></i>
+                    Cuenta administrativa
+                </span>
+
+                <h1>
+                    Hola,
+                    {{ request.user.get_full_name|default:request.user.username }}
+                </h1>
+
+                <p>
+                    Esta cuenta tiene acceso administrativo al sistema,
+                    pero no está vinculada a un trabajador operativo.
+                </p>
+
+            </div>
+
+
+            <div class="mi-summary-time">
+
+                <div class="mi-summary-time-icon">
+                    <i class="bi bi-clock"></i>
+                </div>
+
+                <div>
+
+                    <div id="miEspacioHora"
+                         class="mi-clock">
+                        --:--:--
+                    </div>
+
+                    <div id="miEspacioFecha"
+                         class="mi-date">
+                        Cargando fecha...
+                    </div>
+
+                </div>
+
+            </div>
+
         </div>
 
-        <div class="mi-clock-card">
-            <div id="miEspacioHora" class="mi-clock">--:--:--</div>
-            <div id="miEspacioFecha" class="mi-date">Cargando fecha...</div>
+
+        <div class="mi-empty-card">
+
+            <div class="mi-empty-state">
+
+                <i class="bi bi-person-gear"></i>
+
+                <h4>
+                    Funciones laborales no aplicables
+                </h4>
+
+                <p>
+                    Las opciones de vacaciones, renuncia voluntaria,
+                    calendario laboral personal y expediente de trabajador
+                    solo están disponibles para usuarios vinculados a un
+                    registro de trabajador.
+                </p>
+
+            </div>
+
         </div>
 
-    </div>
-
-    <div class="mi-empty-card">
-        <div class="mi-empty-state">
-            <i class="bi bi-person-gear"></i>
-            <h4>Funciones laborales no aplicables</h4>
-            <p>
-                Las opciones de vacaciones, renuncia voluntaria, calendario laboral personal
-                y expediente de trabajador solo están disponibles para usuarios vinculados
-                a un registro de trabajador.
-            </p>
-        </div>
     </div>
 
     {% endif %}
 
 </section>
 
+
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/locales/es.global.min.js"></script>
-<script src="{% static 'js/modules/mi_espacio/calendario.js' %}?v=11"></script>
+
+<script src="{% static 'js/modules/mi_espacio/calendario.js' %}?v=12"></script>
 
 {% endblock %}

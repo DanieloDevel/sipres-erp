@@ -1,0 +1,340 @@
+.seguimiento-page {
+    padding: 24px;
+}
+
+.seguimiento-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 18px;
+}
+
+.seguimiento-header h1 {
+    margin: 4px 0 4px;
+    font-size: 1.65rem;
+    font-weight: 700;
+}
+
+.seguimiento-header p {
+    margin: 0;
+    color: #6b7280;
+}
+
+.seguimiento-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #0f61ff;
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.seguimiento-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.seguimiento-kpi {
+    position: relative;
+    min-height: 94px;
+    padding: 16px 18px;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.seguimiento-kpi span {
+    display: block;
+    color: #6b7280;
+    font-size: .8rem;
+    margin-bottom: 6px;
+}
+
+.seguimiento-kpi strong {
+    font-size: 1.65rem;
+    line-height: 1;
+}
+
+.seguimiento-kpi > i {
+    position: absolute;
+    right: 16px;
+    top: 17px;
+    font-size: 1.35rem;
+    opacity: .22;
+}
+
+.seguimiento-kpi-alerta {
+    border-color: #f2cf87;
+}
+
+.seguimiento-filtros {
+    display: grid;
+    grid-template-columns: minmax(300px, 2fr) repeat(3, minmax(150px, 1fr)) auto;
+    align-items: end;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 14px;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+}
+
+.seguimiento-filtro label {
+    display: block;
+    margin-bottom: 5px;
+    color: #4b5563;
+    font-size: .78rem;
+    font-weight: 600;
+}
+
+.seguimiento-filtro input,
+.seguimiento-filtro select {
+    width: 100%;
+    min-height: 38px;
+    border: 1px solid #d1d5db;
+    border-radius: 9px;
+    background: #fff;
+    padding: 7px 10px;
+}
+
+.seguimiento-input-icon {
+    position: relative;
+}
+
+.seguimiento-input-icon i {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #9ca3af;
+}
+
+.seguimiento-input-icon input {
+    padding-left: 34px;
+}
+
+.seguimiento-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 15px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.seguimiento-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 18px;
+    border-bottom: 1px solid #eef0f3;
+}
+
+.seguimiento-card-header h2 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.seguimiento-card-header p {
+    margin: 2px 0 0;
+    color: #6b7280;
+    font-size: .78rem;
+}
+
+.seguimiento-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.seguimiento-table th {
+    padding: 11px 13px;
+    border-bottom: 1px solid #e5e7eb;
+    color: #6b7280;
+    background: #f8fafc;
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .035em;
+    white-space: nowrap;
+}
+
+.seguimiento-table td {
+    padding: 13px;
+    border-bottom: 1px solid #eef0f3;
+    vertical-align: middle;
+    font-size: .84rem;
+}
+
+.seguimiento-table tbody tr:hover {
+    background: #fbfdff;
+}
+
+.seguimiento-servicio,
+.seguimiento-cliente {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 150px;
+}
+
+.seguimiento-servicio strong,
+.seguimiento-cliente strong {
+    font-size: .86rem;
+}
+
+.seguimiento-servicio small,
+.seguimiento-cliente small,
+.seguimiento-table td > small {
+    display: block;
+    color: #6b7280;
+    font-size: .74rem;
+}
+
+.seguimiento-tipo {
+    width: fit-content;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: #eef4ff;
+    color: #001d6c;
+    font-size: .65rem;
+    font-weight: 700;
+}
+
+.seguimiento-tipo-site {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.seguimiento-etapa {
+    display: inline-block;
+    font-weight: 600;
+}
+
+.seguimiento-alerta-resumen {
+    margin-top: 4px;
+    color: #a16207 !important;
+}
+
+.seguimiento-responsable,
+.seguimiento-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px;
+    border-radius: 999px;
+    font-size: .72rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.seguimiento-responsable {
+    background: #eef2ff;
+    color: #3730a3;
+}
+
+.seguimiento-responsable-almacen {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.seguimiento-responsable-proyectos {
+    background: #f5f3ff;
+    color: #6d28d9;
+}
+
+.seguimiento-responsable-direccion {
+    background: #f8fafc;
+    color: #334155;
+}
+
+.seguimiento-responsable-ventas {
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.seguimiento-responsable-instaladores {
+    background: #fff7ed;
+    color: #c2410c;
+}
+
+.seguimiento-status-ok {
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.seguimiento-status-alerta {
+    background: #fff7ed;
+    color: #c2410c;
+}
+
+.seguimiento-status-proceso {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.seguimiento-siguiente {
+    color: #374151;
+}
+
+.seguimiento-muted {
+    color: #9ca3af;
+    font-size: .76rem;
+}
+
+.seguimiento-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 44px 20px;
+    color: #6b7280;
+}
+
+.seguimiento-empty i {
+    font-size: 1.8rem;
+    opacity: .45;
+}
+
+.seguimiento-paginacion {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    padding: 13px;
+    border-top: 1px solid #eef0f3;
+}
+
+.seguimiento-paginacion a {
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    text-decoration: none;
+}
+
+@media (max-width: 1300px) {
+    .seguimiento-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .seguimiento-filtros {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 760px) {
+    .seguimiento-page {
+        padding: 15px;
+    }
+
+    .seguimiento-kpis,
+    .seguimiento-filtros {
+        grid-template-columns: 1fr;
+    }
+}

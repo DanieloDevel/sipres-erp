@@ -176,6 +176,17 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
+        if (typeof window.sipresOpenWorkspaceTab === "function") {
+            window.sipresOpenWorkspaceTab({
+                id: tabId,
+                title: tabTitle,
+                url: tabUrl,
+                icon: tabIcon,
+                reload: true
+            });
+            return;
+        }
+
         const sidebarLink = document.querySelector(`[data-tab-url="${tabUrl}"]`);
 
         if (sidebarLink) {
@@ -183,19 +194,13 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        const linkTemporal = document.createElement("a");
-        linkTemporal.href = tabUrl;
-        linkTemporal.dataset.openTab = "true";
-        linkTemporal.dataset.tabId = tabId;
-        linkTemporal.dataset.tabTitle = tabTitle;
-        linkTemporal.dataset.tabIcon = tabIcon;
-        linkTemporal.dataset.tabUrl = tabUrl;
-        linkTemporal.style.position = "fixed";
-        linkTemporal.style.left = "-9999px";
-
-        document.body.appendChild(linkTemporal);
-        linkTemporal.click();
-        document.body.removeChild(linkTemporal);
+        /*
+         * Respaldo para páginas antiguas sin workspace: quitamos embed=1
+         * para que la navegación directa conserve el layout completo.
+         */
+        const urlCompleta = new URL(tabUrl, window.location.origin);
+        urlCompleta.searchParams.delete("embed");
+        window.location.assign(urlCompleta.toString());
     }
 
     function mostrarNotificacionChrome(notificacion) {
@@ -241,9 +246,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
         notificaciones.forEach(function (notificacion) {
             const id = String(notificacion.id);
+            const claveVisualizacion = String(
+                notificacion.clave_visualizacion || id
+            );
 
-            if (!id || idsMostradas.has(id)) {
+            if (!id || idsMostradas.has(claveVisualizacion)) {
                 return;
+            }
+
+            if (
+                notificacion.tab_id
+                && typeof window.sipresMarkWorkspaceTabStale === "function"
+            ) {
+                window.sipresMarkWorkspaceTabStale(notificacion.tab_id);
             }
 
             /*
@@ -253,7 +268,11 @@ document.addEventListener("DOMContentLoaded", function () {
             * Así evitamos que al iniciar SiPREs suenen
             * o aparezcan todas las pendientes anteriores.
             */
-            if (!primeraCargaNotificaciones) {
+            const esSonora = ["ALERTA", "ADVERTENCIA"].includes(
+                String(notificacion.tipo || "").toUpperCase()
+            );
+
+            if (!primeraCargaNotificaciones && esSonora) {
                 hayNotificacionesNuevas = true;
 
                 mostrarNotificacionChrome(
@@ -261,7 +280,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 );
             }
 
-            idsMostradas.add(id);
+            idsMostradas.add(claveVisualizacion);
         });
 
         guardarIdsNotificacionesChromeMostradas(
@@ -308,16 +327,25 @@ document.addEventListener("DOMContentLoaded", function () {
             item.type = "button";
             item.className = "topbar-notification-item";
 
-            item.innerHTML = `
-                <div class="topbar-notification-item-icon">
-                    <i class="bi ${notificacion.tab_icon || "bi-bell"}"></i>
-                </div>
-                <div class="topbar-notification-item-body">
-                    <strong>${notificacion.titulo}</strong>
-                    <span>${notificacion.mensaje}</span>
-                    <small>${notificacion.fecha} · ${notificacion.modulo_origen || "Sistema"}</small>
-                </div>
-            `;
+            const iconoContenedor = document.createElement("div");
+            iconoContenedor.className = "topbar-notification-item-icon";
+            const icono = document.createElement("i");
+            const claseIcono = /^bi-[a-z0-9-]+$/i.test(notificacion.tab_icon || "")
+                ? notificacion.tab_icon
+                : "bi-bell";
+            icono.className = `bi ${claseIcono}`;
+            iconoContenedor.appendChild(icono);
+
+            const cuerpo = document.createElement("div");
+            cuerpo.className = "topbar-notification-item-body";
+            const titulo = document.createElement("strong");
+            titulo.textContent = notificacion.titulo || "Notificación";
+            const mensaje = document.createElement("span");
+            mensaje.textContent = notificacion.mensaje || "";
+            const fecha = document.createElement("small");
+            fecha.textContent = `${notificacion.fecha || ""} · ${notificacion.modulo_origen || "Sistema"}`;
+            cuerpo.append(titulo, mensaje, fecha);
+            item.append(iconoContenedor, cuerpo);
 
             item.addEventListener("click", async function () {
                 const marcada = await marcarVista(notificacion.id);
@@ -393,5 +421,5 @@ document.addEventListener("DOMContentLoaded", function () {
 
     cargarNotificaciones();
 
-    setInterval(cargarNotificaciones, 15000);
+    setInterval(cargarNotificaciones, 5000);
 });

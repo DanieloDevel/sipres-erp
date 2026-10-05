@@ -1,0 +1,214 @@
+/* Adaptación visual SiPREs limitada a la revisión de requisiciones. */
+.validar-simple-page,
+.validar-detalle-simple {
+    gap: 1rem;
+    padding-bottom: 2rem;
+}
+
+.validar-simple-header,
+.validar-detalle-header {
+    align-items: flex-start;
+    margin-bottom: 0;
+}
+
+.validar-simple-header-actions { align-items: center; }
+.validar-simple-header-actions form { margin: 0; }
+
+.validar-simple-referencia,
+.validar-detalle-referencia {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(120px, 1fr));
+    gap: 0;
+    margin: 0;
+    padding: 1rem 1.125rem;
+    background: var(--sipres-surface);
+    border-radius: var(--sipres-radius-card);
+}
+
+.validar-detalle-referencia { grid-template-columns: repeat(4, minmax(140px, 1fr)); }
+
+.validar-simple-referencia > div,
+.validar-detalle-referencia > div {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: .3rem;
+    padding: .15rem 1rem;
+    border-left: 1px solid var(--sipres-border);
+}
+
+.validar-simple-referencia > div:first-child,
+.validar-detalle-referencia > div:first-child {
+    padding-left: 0;
+    border-left: 0;
+}
+
+.validar-simple-referencia span:not(.sipres-badge),
+.validar-detalle-referencia span:not(.sipres-badge) {
+    color: var(--sipres-muted);
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+}
+
+.validar-simple-referencia strong,
+.validar-detalle-referencia strong {
+    overflow: hidden;
+    color: var(--sipres-text);
+    font-size: .88rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.validar-simple-referencia > div:first-child strong {
+    color: var(--sipres-primary-dark);
+    font-size: 1.04rem;
+}
+
+.validar-simple-resumen {
+    gap: .65rem;
+    margin: 0;
+}
+
+.validar-resumen-item {
+    min-height: 72px;
+    padding: .75rem 1rem;
+    border-color: var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.validar-resumen-icono {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    font-size: 1rem;
+}
+
+.validar-resumen-item strong { font-size: 1.35rem; }
+.validar-simple-aviso { margin: 0; border-radius: var(--sipres-radius-card); }
+.validar-materiales-seccion { margin: 0; }
+
+.validar-materiales-titulo {
+    margin: 0 0 .7rem;
+    padding: 0 .1rem;
+}
+
+.validar-materiales-titulo h2 { font-size: 1.08rem; font-weight: 800; }
+.validar-materiales-titulo p { max-width: 760px; font-size: .8rem; }
+.validar-materiales-lista { gap: .7rem; }
+
+.validar-material-card {
+    grid-template-columns: 72px minmax(0, 1fr) minmax(160px, auto);
+    gap: .9rem;
+    padding: .9rem 1rem;
+    border-color: var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.validar-material-imagen { width: 68px; height: 68px; }
+.validar-material-superior { margin-bottom: .25rem; }
+.validar-material-info h3 { margin-bottom: .65rem; font-size: .96rem; font-weight: 750; }
+
+.validar-estado {
+    padding: .22rem .58rem;
+    font-size: .72rem;
+    line-height: 1.1;
+}
+
+.validar-material-cantidades {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(85px, 1fr));
+    gap: .45rem;
+}
+
+.validar-material-cantidades > div {
+    padding: .55rem .65rem;
+    background: #f8fafc;
+    border: 1px solid var(--sipres-border);
+    border-radius: 9px;
+}
+
+.validar-material-cantidades span,
+.validar-material-cantidades small {
+    color: var(--sipres-muted);
+    font-size: .69rem;
+}
+
+.validar-material-cantidades strong {
+    color: var(--sipres-text);
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.validar-material-cantidades .texto-alerta { color: var(--sipres-danger); }
+.validar-material-accion { min-width: 158px; }
+.validar-material-accion .sipres-btn { width: 100%; justify-content: center; }
+
+.validar-final-card {
+    margin-top: 0;
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.validar-final-card form { margin: 0; }
+
+/* Detalle de una partida */
+.validar-detalle-form { gap: .85rem; }
+.validar-detalle-card { margin: 0; border-radius: var(--sipres-radius-card); }
+.validar-detalle-card-title { margin-bottom: .85rem; }
+.validar-detalle-necesitan strong { color: var(--sipres-primary-dark); font-variant-numeric: tabular-nums; }
+.validar-detalle-cantidades strong { font-variant-numeric: tabular-nums; }
+
+.validar-ajuste-manual,
+.validar-confirmar-card {
+    margin: 0;
+    border-radius: var(--sipres-radius-card);
+}
+
+.validar-confirmar-card {
+    border: 1px solid #bbf7d0;
+    box-shadow: var(--sipres-shadow-card);
+}
+
+@media (max-width: 1100px) {
+    .validar-simple-referencia { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .validar-simple-referencia > div:nth-child(4) { padding-left: 0; border-left: 0; }
+    .validar-simple-referencia > div:nth-child(n + 4) { margin-top: .7rem; padding-top: .7rem; border-top: 1px solid var(--sipres-border); }
+    .validar-material-card { grid-template-columns: 64px minmax(0, 1fr); }
+    .validar-material-accion { grid-column: 1 / -1; min-width: 0; }
+    .validar-material-accion .sipres-btn { width: auto; }
+}
+
+@media (max-width: 760px) {
+    .validar-simple-referencia,
+    .validar-detalle-referencia,
+    .validar-simple-resumen { grid-template-columns: 1fr; }
+    .validar-simple-referencia > div,
+    .validar-simple-referencia > div:first-child,
+    .validar-simple-referencia > div:nth-child(4),
+    .validar-detalle-referencia > div,
+    .validar-detalle-referencia > div:first-child {
+        margin-top: 0;
+        padding: .65rem 0;
+        border-top: 1px solid var(--sipres-border);
+        border-left: 0;
+    }
+    .validar-simple-referencia > div:first-child,
+    .validar-detalle-referencia > div:first-child { padding-top: 0; border-top: 0; }
+    .validar-material-card { grid-template-columns: 1fr; }
+    .validar-material-imagen { display: none; }
+    .validar-material-cantidades { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .validar-material-accion { grid-column: auto; }
+    .validar-material-accion .sipres-btn,
+    .validar-simple-header-actions,
+    .validar-simple-header-actions .sipres-btn,
+    .validar-simple-header-actions form,
+    .validar-final-card form,
+    .validar-final-card .sipres-btn { width: 100%; }
+}

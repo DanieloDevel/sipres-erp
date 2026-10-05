@@ -1,0 +1,10 @@
+Hola {{ user.get_full_name|default:user.username }},
+
+Recibimos una solicitud para recuperar tu acceso a SiPREs.
+Abre este enlace para establecer una contraseña nueva:
+
+{{ protocol }}://{{ domain }}{% url 'accounts:restablecer_password' uidb64=uid token=token %}
+
+El enlace vence en 30 minutos y solo puede utilizarse una vez.
+Si no solicitaste este cambio, ignora el mensaje. Tu contraseña no se modificará.
+No compartas este enlace con otras personas.

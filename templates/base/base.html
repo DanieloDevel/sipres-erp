@@ -24,6 +24,7 @@
     <link rel="stylesheet" href="{% static 'css/base/dashboard.css' %}">
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/loader.css' %}">
+    <link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
 
     {% block extra_css %}{% endblock %}
 
@@ -86,6 +87,8 @@
     <script src="{% static 'js/base/workspace-tabs.js' %}"></script>
     <script src="{% static 'js/layout/topbar_notifications.js' %}"></script>
     <script src="{% static 'js/base/global_messages.js' %}"></script>
+    {% include 'components/sipres_modal.html' %}
+    <script src="{% static 'js/base/sipres-modal.js' %}"></script>
 
     {% block extra_js %}{% endblock %}
 

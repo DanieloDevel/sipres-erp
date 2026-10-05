@@ -1,13 +1,23 @@
-from datetime import date
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from io import BytesIO
 from unittest.mock import patch
+from dateutil.relativedelta import relativedelta
 
+from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
+from docx import Document
 
-from apps.direccion.models import Empresa
+from apps.direccion.models import (
+    ConfiguracionSalarioContractual,
+    Empresa,
+    SalarioMinimoGeneral,
+)
 from apps.recursos_humanos.forms import ContratoBorradorForm, ContratoFirmadoForm
 from apps.recursos_humanos.models import (
     Area,
@@ -17,7 +27,10 @@ from apps.recursos_humanos.models import (
     Trabajador,
 )
 from apps.recursos_humanos.services.contratos_flujo_service import (
+    obtener_etapa_contractual_siguiente,
+    obtener_siguiente_numero_prueba,
     preparar_contrato_flujo,
+    validar_borrador_secuencia,
     validar_flujo_contrato,
 )
 from apps.recursos_humanos.services.contratos_service import (
@@ -26,6 +39,7 @@ from apps.recursos_humanos.services.contratos_service import (
     generar_contrato_docx,
     generar_contrato_docx_nuevo,
     obtener_plantilla_contrato_nuevo,
+    salario_a_letras,
 )
 from apps.sistema.models import (
     ModuloSistema,
@@ -306,15 +320,14 @@ class ContratosRedisenioFase1Tests(TestCase):
         )
         self.assertTrue(formulario.is_valid(), formulario.errors)
 
-    def test_bloquea_segundo_periodo_prueba_mismo_trabajador(self):
+    def test_habilita_segunda_prueba_despues_de_la_primera(self):
         trabajador = self.crear_trabajador(sufijo="06")
         self.crear_contrato_prueba(trabajador)
-        with self.assertRaises(ValidationError):
-            validar_flujo_contrato(
-                trabajador, ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS
-            )
+        validar_flujo_contrato(
+            trabajador, ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS
+        )
 
-    def test_bloquea_prueba_en_reingreso_de_misma_empresa(self):
+    def test_reingreso_misma_empresa_continua_la_secuencia(self):
         anterior = self.crear_trabajador(sufijo="07")
         self.crear_contrato_prueba(anterior)
         anterior.activo = False
@@ -325,10 +338,9 @@ class ContratosRedisenioFase1Tests(TestCase):
             sufijo="08", anterior=anterior, curp=anterior.curp, rfc=anterior.rfc,
             fecha_ingreso=date(2026, 3, 1),
         )
-        with self.assertRaises(ValidationError):
-            validar_flujo_contrato(
-                nuevo, ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS
-            )
+        validar_flujo_contrato(
+            nuevo, ContratoTrabajador.TipoContrato.PRUEBA_30_DIAS
+        )
 
     def test_empresa_distinta_no_reutiliza_prueba_del_otro_patron(self):
         anterior = self.crear_trabajador(sufijo="09")
@@ -459,6 +471,21 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
         datos.update(cambios)
         return datos
 
+    def datos_secuencia(self, trabajador, **cambios):
+        inicio = trabajador.fecha_ingreso
+        datos = self.datos_borrador(
+            trabajador,
+            tipo_relacion=ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+            fecha_inicio=inicio.isoformat(),
+            fecha_fin=(inicio + timedelta(days=29)).isoformat(),
+            tipo_regimen_inicial=ContratoTrabajador.TipoRegimenInicial.PRUEBA,
+            dias_regimen_inicial="30",
+            supuesto_temporalidad="Secuencia inicial",
+            motivo_temporalidad="Secuencia contractual inicial",
+        )
+        datos.update(cambios)
+        return datos
+
     def crear_plantilla_nueva(
         self, tipo_documento, *, empresa=None, activa=True,
         predeterminada=False, nombre=None,
@@ -540,7 +567,7 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
     def test_cambio_modalidad_invalida_plantilla_anterior(self):
         trabajador = self.crear_trabajador(sufijo="65")
         plantilla = self.crear_plantilla_nueva(
-            PlantillaDocumento.TipoDocumento.TIEMPO_INDETERMINADO,
+            PlantillaDocumento.TipoDocumento.TIEMPO_DETERMINADO,
         )
         contrato = ContratoTrabajador.objects.create(
             trabajador=trabajador,
@@ -560,8 +587,7 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
             ),
             instance=contrato,
         )
-        self.assertFalse(formulario.is_valid())
-        self.assertIn("plantilla", formulario.errors)
+        self.assertTrue(formulario.is_valid(), formulario.errors)
 
     def test_edicion_conserva_plantilla_compatible_y_estado_borrador(self):
         trabajador = self.crear_trabajador(sufijo="66")
@@ -597,9 +623,7 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
 
     def test_crear_con_plantilla_no_genera_documento_ni_modifica_historicos(self):
         trabajador = self.crear_trabajador(sufijo="67")
-        plantilla = self.crear_plantilla_nueva(
-            PlantillaDocumento.TipoDocumento.TIEMPO_INDETERMINADO,
-        )
+        plantilla = self.plantilla_prueba
         historico = self.crear_contrato_prueba(
             self.crear_trabajador(sufijo="68"), numero=2,
         )
@@ -613,7 +637,7 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
         ) as generar:
             respuesta = self.client.post(
                 reverse("recursos_humanos:contrato_borrador_create"),
-                self.datos_borrador(trabajador, plantilla=plantilla.pk),
+                self.datos_secuencia(trabajador, plantilla=plantilla.pk),
             )
         self.assertEqual(respuesta.status_code, 302)
         generar.assert_not_called()
@@ -627,7 +651,7 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
         trabajador.refresh_from_db()
         self.assertEqual(trabajador.estado_laboral, Trabajador.EstadoLaboral.ACTIVO)
 
-    def test_crear_borrador_indeterminado_no_toca_estado_laboral(self):
+    def test_crear_primera_prueba_no_toca_estado_laboral(self):
         trabajador = self.crear_trabajador(sufijo="19")
         usuario = get_user_model().objects.create_superuser(
             username="rh-borrador", password="prueba", email="borrador@example.com"
@@ -635,17 +659,62 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
         self.client.force_login(usuario)
         respuesta = self.client.post(
             reverse("recursos_humanos:contrato_borrador_create"),
-            self.datos_borrador(trabajador),
+            self.datos_secuencia(trabajador),
         )
         self.assertEqual(respuesta.status_code, 302)
         contrato = ContratoTrabajador.objects.get(trabajador=trabajador)
         self.assertEqual(contrato.estado, ContratoTrabajador.EstadoContrato.BORRADOR)
         self.assertIsNone(contrato.tipo_contrato)
-        self.assertIsNone(contrato.numero_prueba)
-        self.assertIsNone(contrato.plantilla)
-        self.assertIsNone(contrato.fecha_fin)
+        self.assertEqual(contrato.numero_prueba, 1)
+        self.assertEqual(contrato.plantilla, self.plantilla_prueba)
+        self.assertEqual(contrato.fecha_fin, date(2026, 1, 30))
         trabajador.refresh_from_db()
         self.assertEqual(trabajador.estado_laboral, Trabajador.EstadoLaboral.ACTIVO)
+
+    def test_edicion_carga_fechas_iso_y_conserva_cambio(self):
+        trabajador = self.crear_trabajador(sufijo="70")
+        contrato = ContratoTrabajador.objects.create(
+            trabajador=trabajador,
+            tipo_relacion=ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+            tipo_regimen_inicial=ContratoTrabajador.TipoRegimenInicial.NINGUNO,
+            fecha_inicio=date(2026, 10, 1),
+            fecha_fin=date(2026, 12, 31),
+            supuesto_temporalidad="prueba",
+            motivo_temporalidad="prueba",
+            observaciones="prueba",
+            estado=ContratoTrabajador.EstadoContrato.BORRADOR,
+        )
+        usuario = get_user_model().objects.create_superuser(
+            username="rh-edita-fechas", password="prueba",
+            email="edita-fechas@example.com",
+        )
+        self.client.force_login(usuario)
+        url = reverse(
+            "recursos_humanos:contrato_borrador_update", args=[contrato.pk]
+        )
+
+        respuesta = self.client.get(url)
+        self.assertContains(respuesta, 'name="fecha_inicio" value="2026-10-01"')
+        self.assertContains(respuesta, 'name="fecha_fin" value="2026-12-31"')
+
+        datos = self.datos_borrador(
+            trabajador,
+            tipo_relacion=ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+            fecha_inicio="2026-10-02",
+            fecha_fin="2026-12-30",
+            supuesto_temporalidad="prueba",
+            motivo_temporalidad="prueba",
+            observaciones="prueba",
+        )
+        respuesta = self.client.post(url, datos)
+        self.assertEqual(respuesta.status_code, 302)
+        contrato.refresh_from_db()
+        self.assertEqual(contrato.fecha_inicio, date(2026, 10, 2))
+        self.assertEqual(contrato.fecha_fin, date(2026, 12, 30))
+
+        respuesta = self.client.get(url)
+        self.assertContains(respuesta, 'name="fecha_inicio" value="2026-10-02"')
+        self.assertContains(respuesta, 'name="fecha_fin" value="2026-12-30"')
 
     def test_indeterminado_con_prueba_guarda_dias(self):
         trabajador = self.crear_trabajador(sufijo="20")
@@ -1043,7 +1112,7 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
             self.assertIn(variable, contexto)
         self.assertEqual(contexto["fecha_firma_dia"], 1)
 
-    def test_contexto_nuevo_incluye_modalidad_vigencia_sin_fecha_firma_inferida(self):
+    def test_contexto_nuevo_incluye_modalidad_vigencia_y_fecha_local_generacion(self):
         trabajador = self.crear_trabajador(sufijo="47")
         contrato = ContratoTrabajador(
             trabajador=trabajador,
@@ -1057,7 +1126,11 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
             supuesto_temporalidad="Necesidad operativa",
             salario_contractual_diario="400.00",
         )
-        contexto = construir_contexto_contrato_nuevo(contrato)
+        fecha_generacion = timezone.make_aware(datetime(2026, 11, 15, 9, 30))
+        contexto = construir_contexto_contrato_nuevo(
+            contrato,
+            fecha_generacion=fecha_generacion,
+        )
         esperadas = {
             "tipo_relacion_codigo", "tipo_relacion_texto",
             "tipo_regimen_inicial_codigo", "tipo_regimen_inicial_texto",
@@ -1065,11 +1138,20 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
             "fecha_fin", "vigencia_texto", "motivo_temporalidad",
             "supuesto_temporalidad", "fecha_inicio_dia", "fecha_inicio_mes",
             "fecha_inicio_anio", "fecha_fin_dia", "fecha_fin_mes",
-            "fecha_fin_anio",
+            "fecha_fin_anio", "fecha_firma_dia", "fecha_firma_mes",
+            "fecha_firma_anio", "salario_diario", "salario_diario_letras",
         }
         self.assertTrue(esperadas.issubset(contexto))
         self.assertTrue(contexto["incluye_periodo_prueba"])
-        self.assertNotIn("fecha_firma_dia", contexto)
+        self.assertEqual(contexto["fecha_firma_dia"], 15)
+        self.assertEqual(contexto["fecha_firma_mes"], "NOVIEMBRE")
+        self.assertEqual(contexto["fecha_firma_anio"], 2026)
+        self.assertNotEqual(contexto["fecha_firma_dia"], contrato.fecha_inicio.day)
+        self.assertEqual(contexto["salario_diario"], "400.00")
+        self.assertEqual(
+            contexto["salario_diario_letras"],
+            "CUATROCIENTOS PESOS 00/100 M.N.",
+        )
         self.assertIsNone(contrato.tipo_contrato)
 
     def test_contrato_nuevo_no_puede_entrar_al_generador_legacy(self):
@@ -1165,6 +1247,762 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
         self.assertFalse(formulario.is_valid())
         self.assertIn("dias_regimen_inicial", formulario.errors)
 
+
+class SecuenciaContractualInicialTests(ContratosRedisenioFase1Tests):
+    def crear_etapa(self, trabajador, numero, inicio, *, estado=None):
+        return ContratoTrabajador.objects.create(
+            trabajador=trabajador,
+            tipo_relacion=ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+            tipo_regimen_inicial=ContratoTrabajador.TipoRegimenInicial.PRUEBA,
+            dias_regimen_inicial=30,
+            numero_prueba=numero,
+            fecha_inicio=inicio,
+            fecha_fin=inicio + timedelta(days=29),
+            motivo_temporalidad="Secuencia contractual inicial",
+            estado=estado or ContratoTrabajador.EstadoContrato.GENERADO,
+        )
+
+    def test_resuelve_prueba_uno_dos_tres_y_anual_en_orden(self):
+        trabajador = self.crear_trabajador(sufijo="71")
+        self.assertEqual(obtener_siguiente_numero_prueba(trabajador), 1)
+
+        inicio = date(2026, 1, 1)
+        for numero in (1, 2, 3):
+            etapa = obtener_etapa_contractual_siguiente(trabajador)
+            self.assertEqual(etapa["codigo"], f"PRUEBA_{numero}")
+            contrato = self.crear_etapa(trabajador, numero, inicio)
+            self.assertEqual(contrato.numero_prueba, numero)
+            inicio = contrato.fecha_fin + timedelta(days=1)
+
+        etapa = obtener_etapa_contractual_siguiente(trabajador)
+        self.assertEqual(etapa["codigo"], "ANUAL")
+        anual = ContratoTrabajador.objects.create(
+            trabajador=trabajador,
+            tipo_relacion=ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+            tipo_regimen_inicial=ContratoTrabajador.TipoRegimenInicial.NINGUNO,
+            fecha_inicio=inicio,
+            fecha_fin=inicio + relativedelta(years=1) - timedelta(days=1),
+            motivo_temporalidad="Continuidad anual",
+            estado=ContratoTrabajador.EstadoContrato.GENERADO,
+        )
+        self.assertEqual(anual.tipo_contrato_flujo_display, "Contrato anual")
+        self.assertEqual(
+            obtener_etapa_contractual_siguiente(trabajador)["codigo"],
+            "RENOVACION_ANUAL",
+        )
+        renovacion = obtener_etapa_contractual_siguiente(trabajador)
+        self.assertEqual(renovacion["nombre"], "Renovación anual")
+        self.assertEqual(renovacion["fecha_inicio_sugerida"], anual.fecha_fin + timedelta(days=1))
+
+    def test_formulario_determina_prueba_y_fechas_sin_campos_tecnicos(self):
+        trabajador = self.crear_trabajador(sufijo="80")
+        plantilla = self.plantilla_prueba
+        formulario = ContratoBorradorForm(
+            data={
+                "trabajador": trabajador.pk,
+                "fecha_inicio": "2026-10-03",
+                "observaciones": "Primera prueba",
+            },
+            aplicar_secuencia_inicial=True,
+        )
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+        self.assertEqual(
+            formulario.cleaned_data["tipo_relacion"],
+            ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+        )
+        self.assertEqual(
+            formulario.cleaned_data["tipo_regimen_inicial"],
+            ContratoTrabajador.TipoRegimenInicial.PRUEBA,
+        )
+        self.assertEqual(formulario.cleaned_data["dias_regimen_inicial"], 30)
+        self.assertEqual(formulario.cleaned_data["fecha_fin"], date(2026, 11, 1))
+        self.assertEqual(formulario.cleaned_data["plantilla"], plantilla)
+
+    def test_campos_determinados_por_secuencia_no_son_controles_editables(self):
+        formulario = ContratoBorradorForm(aplicar_secuencia_inicial=True)
+        for nombre in (
+            "tipo_relacion",
+            "tipo_regimen_inicial",
+            "dias_regimen_inicial",
+            "fecha_fin",
+            "supuesto_temporalidad",
+            "motivo_temporalidad",
+        ):
+            self.assertIsInstance(formulario.fields[nombre].widget, forms.HiddenInput)
+            self.assertFalse(formulario.fields[nombre].required)
+
+    def test_renovacion_anual_se_calcula_y_no_reinicia_pruebas(self):
+        trabajador = self.crear_trabajador(sufijo="81")
+        inicio = date(2026, 1, 1)
+        for numero in (1, 2, 3):
+            contrato = self.crear_etapa(trabajador, numero, inicio)
+            inicio = contrato.fecha_fin + timedelta(days=1)
+        anual = ContratoTrabajador.objects.create(
+            trabajador=trabajador,
+            tipo_relacion=ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+            tipo_regimen_inicial=ContratoTrabajador.TipoRegimenInicial.NINGUNO,
+            fecha_inicio=inicio,
+            fecha_fin=inicio + relativedelta(years=1) - timedelta(days=1),
+            estado=ContratoTrabajador.EstadoContrato.GENERADO,
+        )
+        inicio_renovacion = anual.fecha_fin + timedelta(days=1)
+        formulario = ContratoBorradorForm(
+            data={
+                "trabajador": trabajador.pk,
+                "fecha_inicio": inicio_renovacion.isoformat(),
+                "observaciones": "Renovación anual",
+            },
+            aplicar_secuencia_inicial=True,
+        )
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+        self.assertEqual(formulario.etapa_secuencia["codigo"], "RENOVACION_ANUAL")
+        self.assertEqual(
+            formulario.cleaned_data["fecha_fin"],
+            inicio_renovacion + relativedelta(years=1) - timedelta(days=1),
+        )
+        self.assertEqual(
+            formulario.cleaned_data["tipo_regimen_inicial"],
+            ContratoTrabajador.TipoRegimenInicial.NINGUNO,
+        )
+        self.assertIsNone(formulario.cleaned_data["dias_regimen_inicial"])
+        self.assertEqual(formulario.cleaned_data["plantilla"], self.plantilla_anual)
+
+    def test_predecesor_borrador_no_habilita_etapa_siguiente(self):
+        trabajador = self.crear_trabajador(sufijo="72")
+        self.crear_etapa(
+            trabajador,
+            1,
+            date(2026, 1, 1),
+            estado=ContratoTrabajador.EstadoContrato.BORRADOR,
+        )
+        with self.assertRaises(ValidationError):
+            obtener_etapa_contractual_siguiente(trabajador)
+
+    def test_no_admite_prueba_fuera_de_orden_ni_cuarta_prueba(self):
+        trabajador = self.crear_trabajador(sufijo="73")
+        ContratoTrabajador.objects.create(
+            trabajador=trabajador,
+            tipo_relacion=ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+            tipo_regimen_inicial=ContratoTrabajador.TipoRegimenInicial.PRUEBA,
+            dias_regimen_inicial=30,
+            numero_prueba=2,
+            fecha_inicio=date(2026, 1, 31),
+            fecha_fin=date(2026, 3, 1),
+            estado=ContratoTrabajador.EstadoContrato.GENERADO,
+        )
+        with self.assertRaises(ValidationError):
+            obtener_siguiente_numero_prueba(trabajador)
+
+        ContratoTrabajador.objects.filter(trabajador=trabajador).delete()
+        inicio = date(2026, 1, 1)
+        for numero in (1, 2, 3):
+            contrato = self.crear_etapa(trabajador, numero, inicio)
+            inicio = contrato.fecha_fin + timedelta(days=1)
+        self.assertIsNone(obtener_siguiente_numero_prueba(trabajador))
+        with self.assertRaises(ValidationError):
+            validar_borrador_secuencia(
+                trabajador,
+                tipo_relacion=ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+                tipo_regimen_inicial=ContratoTrabajador.TipoRegimenInicial.PRUEBA,
+                dias_regimen_inicial=30,
+                fecha_inicio=inicio,
+                fecha_fin=inicio + timedelta(days=29),
+            )
+
+    def test_cancelado_no_cuenta_reingreso_continua_y_empresa_distinta_reinicia(self):
+        anterior = self.crear_trabajador(sufijo="74")
+        self.crear_etapa(
+            anterior,
+            1,
+            date(2026, 1, 1),
+            estado=ContratoTrabajador.EstadoContrato.CANCELADO,
+        )
+        self.assertEqual(obtener_siguiente_numero_prueba(anterior), 1)
+        ContratoTrabajador.objects.filter(trabajador=anterior).delete()
+        self.crear_etapa(anterior, 1, date(2026, 1, 1))
+        anterior.activo = False
+        anterior.estado_laboral = Trabajador.EstadoLaboral.BAJA
+        anterior.save(update_fields=["activo", "estado_laboral"])
+        reingreso = self.crear_trabajador(
+            sufijo="75", anterior=anterior, curp=anterior.curp, rfc=anterior.rfc,
+            fecha_ingreso=date(2026, 2, 1),
+        )
+        self.assertEqual(obtener_siguiente_numero_prueba(reingreso), 2)
+        reingreso.activo = False
+        reingreso.estado_laboral = Trabajador.EstadoLaboral.BAJA
+        reingreso.save(update_fields=["activo", "estado_laboral"])
+        otra_empresa = self.crear_trabajador(
+            sufijo="76", empresa=self.otra_empresa, anterior=reingreso,
+            curp=anterior.curp, rfc=anterior.rfc,
+        )
+        self.assertEqual(obtener_siguiente_numero_prueba(otra_empresa), 1)
+
+
+class GeneracionContratoBorradorTests(ContratosRedisenioFase1Tests):
+    def test_salario_a_letras_conserva_centavos(self):
+        self.assertEqual(
+            salario_a_letras("315.04"),
+            "TRESCIENTOS QUINCE PESOS 04/100 M.N.",
+        )
+        self.assertEqual(
+            salario_a_letras("315.67"),
+            "TRESCIENTOS QUINCE PESOS 67/100 M.N.",
+        )
+
+    def test_integracion_prueba_uno_dos_tres_y_anual_genera_cada_documento(self):
+        self.crear_salario_minimo()
+        trabajador = self.crear_trabajador(sufijo="79")
+        plantilla_prueba = self.crear_plantilla(
+            tipo_documento=PlantillaDocumento.TipoDocumento.CONTRATO_PRUEBA_30_DIAS
+        )
+        plantilla_anual = self.crear_plantilla(
+            tipo_documento=PlantillaDocumento.TipoDocumento.CONTRATO_1_ANIO
+        )
+        usuario = self.usuario_rh("secuencia-completa")
+        self.client.force_login(usuario)
+        inicio = date(2026, 1, 1)
+
+        for numero in (1, 2, 3):
+            respuesta = self.client.post(
+                reverse("recursos_humanos:contrato_borrador_create"),
+                {
+                    "trabajador": trabajador.pk,
+                    "plantilla": plantilla_prueba.pk,
+                    "tipo_relacion": ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+                    "fecha_inicio": inicio.isoformat(),
+                    "fecha_fin": (inicio + timedelta(days=29)).isoformat(),
+                    "tipo_regimen_inicial": ContratoTrabajador.TipoRegimenInicial.PRUEBA,
+                    "dias_regimen_inicial": "30",
+                    "supuesto_temporalidad": "Secuencia inicial",
+                    "motivo_temporalidad": "Secuencia contractual inicial",
+                    "observaciones": f"Prueba {numero}",
+                },
+            )
+            self.assertEqual(respuesta.status_code, 302)
+            contrato = ContratoTrabajador.objects.get(
+                trabajador=trabajador, numero_prueba=numero
+            )
+            self.generar(contrato, usuario)
+            contrato.refresh_from_db()
+            self.assertEqual(contrato.estado, ContratoTrabajador.EstadoContrato.GENERADO)
+            self.assertTrue(contrato.archivo_generado)
+            self.assertIsNotNone(contrato.fecha_generacion_documento)
+            self.assertEqual(
+                contrato.salario_contractual_diario,
+                trabajador.salario_real_diario,
+            )
+            self.assertIsNotNone(contrato.salario_minimo_referencia)
+            self.assertIsNone(contrato.configuracion_salarial)
+            inicio = contrato.fecha_fin + timedelta(days=1)
+
+        respuesta = self.client.post(
+            reverse("recursos_humanos:contrato_borrador_create"),
+            {
+                "trabajador": trabajador.pk,
+                "plantilla": plantilla_anual.pk,
+                "tipo_relacion": ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+                "fecha_inicio": inicio.isoformat(),
+                "fecha_fin": (
+                    inicio + relativedelta(years=1) - timedelta(days=1)
+                ).isoformat(),
+                "tipo_regimen_inicial": ContratoTrabajador.TipoRegimenInicial.NINGUNO,
+                "dias_regimen_inicial": "",
+                "supuesto_temporalidad": "Continuidad anual",
+                "motivo_temporalidad": "Continuidad anual",
+                "observaciones": "Contrato anual",
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        anual = ContratoTrabajador.objects.get(
+            trabajador=trabajador,
+            numero_prueba__isnull=True,
+            tipo_relacion=ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+        )
+        self.generar(anual, usuario)
+        anual.refresh_from_db()
+        trabajador.refresh_from_db()
+        self.assertEqual(anual.estado, ContratoTrabajador.EstadoContrato.GENERADO)
+        self.assertTrue(anual.archivo_generado)
+        self.assertEqual(anual.tipo_contrato_flujo_display, "Contrato anual")
+        self.assertEqual(trabajador.estado_laboral, Trabajador.EstadoLaboral.ACTIVO)
+
+    def datos_borrador(self, trabajador, **cambios):
+        datos = {
+            "trabajador": trabajador.pk,
+            "tipo_relacion": ContratoTrabajador.TipoRelacion.TIEMPO_INDETERMINADO,
+            "fecha_inicio": "2026-10-01",
+            "fecha_fin": "",
+            "tipo_regimen_inicial": ContratoTrabajador.TipoRegimenInicial.NINGUNO,
+            "dias_regimen_inicial": "",
+            "supuesto_temporalidad": "",
+            "motivo_temporalidad": "",
+            "observaciones": "Borrador nuevo",
+        }
+        datos.update(cambios)
+        return datos
+
+    def datos_secuencia(self, trabajador, **cambios):
+        inicio = trabajador.fecha_ingreso
+        datos = self.datos_borrador(
+            trabajador,
+            tipo_relacion=ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+            fecha_inicio=inicio.isoformat(),
+            fecha_fin=(inicio + timedelta(days=29)).isoformat(),
+            tipo_regimen_inicial=ContratoTrabajador.TipoRegimenInicial.PRUEBA,
+            dias_regimen_inicial="30",
+            supuesto_temporalidad="Secuencia inicial",
+            motivo_temporalidad="Secuencia contractual inicial",
+        )
+        datos.update(cambios)
+        return datos
+
+    def archivo_docx(
+        self,
+        nombre="contrato-nuevo.docx",
+        texto=(
+            "Trabajador: {{ trabajador_nombre_completo }} · Firma: "
+            "{{ fecha_firma_dia }} {{ fecha_firma_mes }} {{ fecha_firma_anio }} "
+            "· Salario: ${{ salario_diario }} "
+            "({{ salario_diario_letras }})"
+        ),
+    ):
+        documento = Document()
+        documento.add_paragraph(texto)
+        contenido = BytesIO()
+        documento.save(contenido)
+        return SimpleUploadedFile(
+            nombre,
+            contenido.getvalue(),
+            content_type=(
+                "application/vnd.openxmlformats-officedocument."
+                "wordprocessingml.document"
+            ),
+        )
+
+    def crear_plantilla(self, *, empresa=None, tipo_documento=None, activa=True):
+        return PlantillaDocumento.objects.create(
+            nombre="Plantilla contractual nueva",
+            empresa=empresa or self.empresa,
+            tipo_documento=(
+                tipo_documento
+                or PlantillaDocumento.TipoDocumento.TIEMPO_INDETERMINADO
+            ),
+            archivo=self.archivo_docx(),
+            activa=activa,
+        )
+
+    def crear_salario_minimo(self, **cambios):
+        datos = {
+            "anio": 2026,
+            "monto_diario": "315.04",
+            "vigencia_inicio": date(2026, 1, 1),
+            "vigencia_fin": date(2026, 12, 31),
+            "fuente_referencia": "Resolución salario mínimo 2026",
+            "activo": True,
+        }
+        datos.update(cambios)
+        return SalarioMinimoGeneral.objects.create(**datos)
+
+    def crear_borrador(self, *, trabajador=None, plantilla=None, **cambios):
+        datos = {
+            "trabajador": trabajador or self.crear_trabajador(sufijo="80"),
+            "plantilla": plantilla,
+            "estado": ContratoTrabajador.EstadoContrato.BORRADOR,
+            "tipo_relacion": ContratoTrabajador.TipoRelacion.TIEMPO_INDETERMINADO,
+            "tipo_regimen_inicial": ContratoTrabajador.TipoRegimenInicial.NINGUNO,
+            "fecha_inicio": date(2026, 10, 1),
+        }
+        datos.update(cambios)
+        return ContratoTrabajador.objects.create(**datos)
+
+    def usuario_rh(self, sufijo="principal"):
+        return get_user_model().objects.create_superuser(
+            username=f"rh-genera-{sufijo}",
+            password="prueba",
+            email=f"rh-genera-{sufijo}@example.com",
+        )
+
+    def generar(self, contrato, usuario=None):
+        self.client.force_login(usuario or self.usuario_rh())
+        return self.client.post(
+            reverse(
+                "recursos_humanos:contrato_borrador_generar",
+                args=[contrato.pk],
+            )
+        )
+
+    def regresar_a_borrador(self, contrato, usuario=None):
+        self.client.force_login(usuario or self.usuario_rh("edicion"))
+        return self.client.post(
+            reverse(
+                "recursos_humanos:contrato_regresar_borrador",
+                args=[contrato.pk],
+            )
+        )
+
+    def contrato_con_documento(self, *, estado, sufijo="90"):
+        contrato = self.crear_borrador(
+            trabajador=self.crear_trabajador(sufijo=sufijo),
+            plantilla=self.crear_plantilla(),
+            estado=estado,
+            salario_contractual_diario="315.04",
+            fecha_generacion_documento=timezone.now(),
+            observaciones="Información contractual conservada",
+        )
+        contrato.archivo_generado = self.archivo_docx(
+            nombre=f"contrato-anterior-{sufijo}.docx"
+        )
+        contrato.save(update_fields=["archivo_generado"])
+        return contrato
+
+    def test_borrador_valido_genera_documento_estado_fecha_y_salario(self):
+        salario_minimo = self.crear_salario_minimo()
+        trabajador = self.crear_trabajador(sufijo="81")
+        plantilla = self.crear_plantilla()
+        contrato = self.crear_borrador(
+            trabajador=trabajador,
+            plantilla=plantilla,
+        )
+        estado_laboral = trabajador.estado_laboral
+        momento_generacion = timezone.make_aware(datetime(2026, 11, 15, 9, 30))
+
+        with patch(
+            "apps.recursos_humanos.views.timezone.now",
+            return_value=momento_generacion,
+        ):
+            respuesta = self.generar(contrato)
+
+        self.assertEqual(respuesta.status_code, 302)
+        contrato.refresh_from_db()
+        trabajador.refresh_from_db()
+        self.assertEqual(
+            contrato.estado, ContratoTrabajador.EstadoContrato.GENERADO
+        )
+        self.assertTrue(contrato.archivo_generado)
+        self.assertEqual(contrato.fecha_generacion_documento, momento_generacion)
+        self.assertIsNone(contrato.configuracion_salarial)
+        self.assertEqual(contrato.salario_minimo_referencia, salario_minimo)
+        self.assertEqual(
+            contrato.salario_contractual_diario,
+            trabajador.salario_real_diario,
+        )
+        self.assertEqual(trabajador.estado_laboral, estado_laboral)
+        documento = Document(contrato.archivo_generado.path)
+        texto_generado = "\n".join(
+            parrafo.text for parrafo in documento.paragraphs
+        )
+        self.assertIn("15 NOVIEMBRE 2026", texto_generado)
+        self.assertNotIn("1 OCTUBRE 2026", texto_generado)
+        self.assertIn("$400.00", texto_generado)
+        self.assertIn(
+            "CUATROCIENTOS PESOS 00/100 M.N.", texto_generado
+        )
+        self.assertNotIn("Escribir en letra la cantidad", texto_generado)
+        self.assertNotIn("{{", texto_generado)
+        self.assertNotIn("}}", texto_generado)
+
+    def test_salario_igual_al_minimo_genera(self):
+        salario_minimo = self.crear_salario_minimo()
+        trabajador = self.crear_trabajador(sufijo="82")
+        trabajador.salario_real_diario = salario_minimo.monto_diario
+        trabajador.save(update_fields=["salario_real_diario"])
+        contrato = self.crear_borrador(
+            trabajador=trabajador,
+            plantilla=self.crear_plantilla(),
+        )
+
+        self.generar(contrato)
+
+        contrato.refresh_from_db()
+        self.assertEqual(contrato.estado, ContratoTrabajador.EstadoContrato.GENERADO)
+        self.assertEqual(contrato.salario_contractual_diario, Decimal("315.04"))
+        self.assertEqual(contrato.salario_minimo_referencia, salario_minimo)
+        self.assertIsNone(contrato.configuracion_salarial)
+
+    def test_salario_inferior_al_minimo_no_genera(self):
+        self.crear_salario_minimo()
+        trabajador = self.crear_trabajador(sufijo="83")
+        trabajador.salario_real_diario = Decimal("300.00")
+        trabajador.save(update_fields=["salario_real_diario"])
+        contrato = self.crear_borrador(
+            trabajador=trabajador,
+            plantilla=self.crear_plantilla(),
+        )
+
+        self.generar(contrato)
+
+        contrato.refresh_from_db()
+        self.assertEqual(contrato.estado, ContratoTrabajador.EstadoContrato.BORRADOR)
+        self.assertIsNone(contrato.salario_minimo_referencia)
+        self.assertIsNone(contrato.salario_contractual_diario)
+        self.assertFalse(contrato.archivo_generado)
+
+    def test_contrato_historico_conserva_configuracion_y_snapshot(self):
+        configuracion = ConfiguracionSalarioContractual.objects.create(
+            nombre="Monto contractual histórico",
+            monto_diario="315.04",
+            vigencia_inicio=date(2025, 1, 1),
+            vigencia_fin=date(2025, 12, 31),
+            activa=True,
+        )
+        contrato = ContratoTrabajador.objects.create(
+            trabajador=self.crear_trabajador(sufijo="84"),
+            tipo_contrato=ContratoTrabajador.TipoContrato.CONTRATO_1_ANIO,
+            estado=ContratoTrabajador.EstadoContrato.GENERADO,
+            configuracion_salarial=configuracion,
+            salario_contractual_diario="315.04",
+        )
+        self.crear_salario_minimo()
+
+        contrato.refresh_from_db()
+        self.assertEqual(contrato.configuracion_salarial, configuracion)
+        self.assertEqual(contrato.salario_contractual_diario, Decimal("315.04"))
+        self.assertIsNone(contrato.salario_minimo_referencia)
+
+    def test_contrato_que_cruza_anio_conserva_snapshot_y_referencia_inicial(self):
+        salario_2026 = self.crear_salario_minimo()
+        trabajador = self.crear_trabajador(sufijo="85")
+        contrato = self.crear_borrador(
+            trabajador=trabajador,
+            plantilla=self.crear_plantilla(
+                tipo_documento=PlantillaDocumento.TipoDocumento.TIEMPO_DETERMINADO,
+            ),
+            tipo_relacion=ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+            fecha_inicio=date(2026, 7, 1),
+            fecha_fin=date(2027, 6, 30),
+            motivo_temporalidad="Vigencia anual",
+        )
+
+        self.generar(contrato)
+        contrato.refresh_from_db()
+        snapshot = contrato.salario_contractual_diario
+        SalarioMinimoGeneral.objects.create(
+            anio=2027,
+            monto_diario="330.00",
+            vigencia_inicio=date(2027, 1, 1),
+            vigencia_fin=date(2027, 12, 31),
+            fuente_referencia="Resolución salario mínimo 2027",
+            activo=True,
+        )
+
+        contrato.refresh_from_db()
+        self.assertEqual(contrato.estado, ContratoTrabajador.EstadoContrato.GENERADO)
+        self.assertEqual(contrato.salario_minimo_referencia, salario_2026)
+        self.assertEqual(contrato.salario_contractual_diario, snapshot)
+        self.assertEqual(snapshot, trabajador.salario_real_diario)
+
+    @patch("apps.recursos_humanos.views.generar_contrato_docx_nuevo")
+    def test_doble_solicitud_no_genera_dos_documentos(self, generar):
+        self.crear_salario_minimo()
+        contrato = self.crear_borrador(plantilla=self.crear_plantilla())
+        generar.side_effect = lambda contrato, **kwargs: contrato
+        usuario = self.usuario_rh("doble")
+
+        self.generar(contrato, usuario)
+        self.generar(contrato, usuario)
+
+        contrato.refresh_from_db()
+        self.assertEqual(
+            contrato.estado, ContratoTrabajador.EstadoContrato.GENERADO
+        )
+        generar.assert_called_once()
+
+    def test_generado_regresa_a_borrador_sin_borrar_archivo_fisico(self):
+        contrato = self.contrato_con_documento(
+            estado=ContratoTrabajador.EstadoContrato.GENERADO,
+        )
+        contrato.refresh_from_db()
+        trabajador = contrato.trabajador
+        estado_laboral = trabajador.estado_laboral
+        archivo_anterior = contrato.archivo_generado.name
+        storage = contrato.archivo_generado.storage
+        datos_antes = {
+            "trabajador_id": contrato.trabajador_id,
+            "tipo_relacion": contrato.tipo_relacion,
+            "tipo_regimen_inicial": contrato.tipo_regimen_inicial,
+            "fecha_inicio": contrato.fecha_inicio,
+            "plantilla_id": contrato.plantilla_id,
+            "salario_contractual_diario": contrato.salario_contractual_diario,
+            "observaciones": contrato.observaciones,
+        }
+
+        respuesta = self.regresar_a_borrador(contrato)
+
+        self.assertEqual(respuesta.status_code, 302)
+        contrato.refresh_from_db()
+        trabajador.refresh_from_db()
+        self.assertEqual(contrato.estado, ContratoTrabajador.EstadoContrato.BORRADOR)
+        self.assertFalse(contrato.archivo_generado)
+        self.assertIsNone(contrato.fecha_generacion_documento)
+        self.assertTrue(storage.exists(archivo_anterior))
+        self.assertEqual(
+            {campo: getattr(contrato, campo) for campo in datos_antes},
+            datos_antes,
+        )
+        self.assertEqual(trabajador.estado_laboral, estado_laboral)
+
+    def test_descargado_regresa_a_borrador(self):
+        contrato = self.contrato_con_documento(
+            estado=ContratoTrabajador.EstadoContrato.DESCARGADO,
+            sufijo="91",
+        )
+
+        self.regresar_a_borrador(contrato)
+
+        contrato.refresh_from_db()
+        self.assertEqual(contrato.estado, ContratoTrabajador.EstadoContrato.BORRADOR)
+        self.assertFalse(contrato.archivo_generado)
+
+    def test_firmado_no_puede_regresar_a_borrador(self):
+        contrato = self.contrato_con_documento(
+            estado=ContratoTrabajador.EstadoContrato.FIRMADO,
+            sufijo="92",
+        )
+        archivo_anterior = contrato.archivo_generado.name
+
+        self.regresar_a_borrador(contrato)
+
+        contrato.refresh_from_db()
+        self.assertEqual(contrato.estado, ContratoTrabajador.EstadoContrato.FIRMADO)
+        self.assertEqual(contrato.archivo_generado.name, archivo_anterior)
+        self.assertIsNotNone(contrato.fecha_generacion_documento)
+
+    def test_regresar_a_borrador_y_regenerar_crea_documento_nuevo(self):
+        self.crear_salario_minimo()
+        contrato = self.contrato_con_documento(
+            estado=ContratoTrabajador.EstadoContrato.GENERADO,
+            sufijo="93",
+        )
+        archivo_anterior = contrato.archivo_generado.name
+        storage = contrato.archivo_generado.storage
+
+        self.regresar_a_borrador(contrato)
+        contrato.refresh_from_db()
+        self.generar(contrato, self.usuario_rh("regeneracion"))
+
+        contrato.refresh_from_db()
+        self.assertEqual(contrato.estado, ContratoTrabajador.EstadoContrato.GENERADO)
+        self.assertTrue(contrato.archivo_generado)
+        self.assertNotEqual(contrato.archivo_generado.name, archivo_anterior)
+        self.assertTrue(storage.exists(archivo_anterior))
+        self.assertTrue(storage.exists(contrato.archivo_generado.name))
+        self.assertIsNotNone(contrato.fecha_generacion_documento)
+
+    def test_usuario_sin_permiso_no_regresa_contrato_a_borrador(self):
+        contrato = self.contrato_con_documento(
+            estado=ContratoTrabajador.EstadoContrato.GENERADO,
+            sufijo="94",
+        )
+        usuario = get_user_model().objects.create_user(
+            username="sin-permiso-editar-contrato", password="prueba"
+        )
+
+        respuesta = self.regresar_a_borrador(contrato, usuario)
+
+        self.assertEqual(respuesta.status_code, 403)
+        contrato.refresh_from_db()
+        self.assertEqual(contrato.estado, ContratoTrabajador.EstadoContrato.GENERADO)
+        self.assertTrue(contrato.archivo_generado)
+
+    def test_borrador_sin_plantilla_permanece_borrador(self):
+        self.crear_salario_minimo()
+        contrato = self.crear_borrador(plantilla=None)
+
+        self.generar(contrato)
+
+        contrato.refresh_from_db()
+        self.assertEqual(
+            contrato.estado, ContratoTrabajador.EstadoContrato.BORRADOR
+        )
+        self.assertFalse(contrato.archivo_generado)
+
+    def test_rechaza_plantilla_de_otra_empresa_o_modalidad(self):
+        self.crear_salario_minimo()
+        casos = (
+            self.crear_plantilla(empresa=self.otra_empresa),
+            self.crear_plantilla(
+                tipo_documento=PlantillaDocumento.TipoDocumento.TIEMPO_DETERMINADO
+            ),
+        )
+        for indice, plantilla in enumerate(casos, start=1):
+            with self.subTest(plantilla=plantilla.pk):
+                contrato = self.crear_borrador(
+                    trabajador=self.crear_trabajador(sufijo=f"8{indice + 1}"),
+                    plantilla=plantilla,
+                )
+                self.generar(contrato, self.usuario_rh(f"incompatible-{indice}"))
+                contrato.refresh_from_db()
+                self.assertEqual(
+                    contrato.estado, ContratoTrabajador.EstadoContrato.BORRADOR
+                )
+                self.assertFalse(contrato.archivo_generado)
+
+    def test_sin_salario_minimo_general_no_genera(self):
+        contrato = self.crear_borrador(plantilla=self.crear_plantilla())
+
+        self.generar(contrato)
+
+        contrato.refresh_from_db()
+        self.assertEqual(
+            contrato.estado, ContratoTrabajador.EstadoContrato.BORRADOR
+        )
+        self.assertIsNone(contrato.salario_contractual_diario)
+        self.assertFalse(contrato.archivo_generado)
+
+    def test_usuario_sin_permiso_no_puede_generar(self):
+        contrato = self.crear_borrador(plantilla=self.crear_plantilla())
+        usuario = get_user_model().objects.create_user(
+            username="sin-permiso-generar", password="prueba"
+        )
+
+        respuesta = self.generar(contrato, usuario)
+
+        self.assertEqual(respuesta.status_code, 403)
+        contrato.refresh_from_db()
+        self.assertEqual(
+            contrato.estado, ContratoTrabajador.EstadoContrato.BORRADOR
+        )
+
+    @patch("apps.recursos_humanos.views.generar_contrato_docx_nuevo")
+    def test_error_renderizador_deja_borrador_sin_fecha(self, generar):
+        self.crear_salario_minimo()
+        contrato = self.crear_borrador(plantilla=self.crear_plantilla())
+        generar.side_effect = RuntimeError("Fallo controlado del renderizador")
+
+        self.generar(contrato)
+
+        contrato.refresh_from_db()
+        self.assertEqual(
+            contrato.estado, ContratoTrabajador.EstadoContrato.BORRADOR
+        )
+        self.assertIsNone(contrato.fecha_generacion_documento)
+        self.assertIsNone(contrato.salario_minimo_referencia)
+        self.assertIsNone(contrato.salario_contractual_diario)
+        self.assertFalse(contrato.archivo_generado)
+
+    def test_variable_jinja_desconocida_deja_contrato_en_borrador(self):
+        self.crear_salario_minimo()
+        plantilla = PlantillaDocumento.objects.create(
+            nombre="Plantilla con variable desconocida",
+            empresa=self.empresa,
+            tipo_documento=PlantillaDocumento.TipoDocumento.TIEMPO_INDETERMINADO,
+            archivo=self.archivo_docx(
+                "variable-desconocida.docx",
+                "Dato: {{ variable_que_no_existe }}",
+            ),
+            activa=True,
+        )
+        contrato = self.crear_borrador(plantilla=plantilla)
+
+        self.generar(contrato)
+
+        contrato.refresh_from_db()
+        self.assertEqual(
+            contrato.estado, ContratoTrabajador.EstadoContrato.BORRADOR
+        )
+        self.assertIsNone(contrato.fecha_generacion_documento)
+        self.assertFalse(contrato.archivo_generado)
+
     def test_mensajes_del_borrador_son_operativos_y_neutrales(self):
         trabajador = self.crear_trabajador(sufijo="53")
         formulario = ContratoBorradorForm(data=self.datos_borrador(
@@ -1191,7 +2029,7 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
         self.client.force_login(creador)
         respuesta = self.client.post(
             reverse("recursos_humanos:contrato_borrador_create"),
-            self.datos_borrador(trabajador, observaciones="Captura inicial"),
+            self.datos_secuencia(trabajador, observaciones="Captura inicial"),
         )
         self.assertEqual(respuesta.status_code, 302)
         contrato = ContratoTrabajador.objects.get(trabajador=trabajador)
@@ -1201,7 +2039,7 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
         self.client.force_login(editor)
         respuesta = self.client.post(
             reverse("recursos_humanos:contrato_borrador_update", args=[contrato.pk]),
-            self.datos_borrador(trabajador, observaciones="Captura actualizada"),
+            self.datos_secuencia(trabajador, observaciones="Captura actualizada"),
         )
         self.assertEqual(respuesta.status_code, 302)
         contrato.refresh_from_db()
@@ -1210,3 +2048,69 @@ class ContratoBorradorFormTests(ContratosRedisenioFase1Tests):
         self.assertEqual(contrato.observaciones, "Captura actualizada")
         trabajador.refresh_from_db()
         self.assertEqual(trabajador.estado_laboral, Trabajador.EstadoLaboral.ACTIVO)
+
+    def test_descarga_registra_usuario_en_trazabilidad(self):
+        contrato = self.contrato_con_documento(
+            estado=ContratoTrabajador.EstadoContrato.GENERADO,
+            sufijo="55",
+        )
+        usuario = self.usuario_rh("descarga-traza")
+        self.client.force_login(usuario)
+
+        respuesta = self.client.get(
+            reverse("recursos_humanos:contrato_download", args=[contrato.pk])
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        contrato.refresh_from_db()
+        self.assertEqual(
+            contrato.estado, ContratoTrabajador.EstadoContrato.DESCARGADO
+        )
+        self.assertEqual(contrato.actualizado_por, usuario)
+
+    def test_firma_registra_archivo_fecha_y_usuario(self):
+        contrato = self.contrato_con_documento(
+            estado=ContratoTrabajador.EstadoContrato.GENERADO,
+            sufijo="56",
+        )
+        usuario = self.usuario_rh("firma-traza")
+        self.client.force_login(usuario)
+
+        respuesta = self.client.post(
+            reverse(
+                "recursos_humanos:contrato_subir_firmado", args=[contrato.pk]
+            ),
+            {
+                "tipo_firma": ContratoTrabajador.TipoFirma.AUTOGRAFA_ESCANEADA,
+                "fecha_firma": "2026-10-04",
+                "archivo_firmado": SimpleUploadedFile(
+                    "contrato-firmado.pdf", b"documento-firmado"
+                ),
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        contrato.refresh_from_db()
+        self.assertEqual(contrato.estado, ContratoTrabajador.EstadoContrato.FIRMADO)
+        self.assertEqual(contrato.fecha_firma, date(2026, 10, 4))
+        self.assertTrue(contrato.archivo_firmado)
+        self.assertEqual(contrato.actualizado_por, usuario)
+
+    def test_contrato_cancelado_no_admite_registrar_firma(self):
+        contrato = self.contrato_con_documento(
+            estado=ContratoTrabajador.EstadoContrato.CANCELADO,
+            sufijo="57",
+        )
+        usuario = self.usuario_rh("firma-cancelado")
+        self.client.force_login(usuario)
+
+        respuesta = self.client.get(
+            reverse(
+                "recursos_humanos:contrato_subir_firmado", args=[contrato.pk]
+            )
+        )
+
+        self.assertEqual(respuesta.status_code, 404)
+        contrato.refresh_from_db()
+        self.assertEqual(contrato.estado, ContratoTrabajador.EstadoContrato.CANCELADO)
+        self.assertFalse(contrato.archivo_firmado)

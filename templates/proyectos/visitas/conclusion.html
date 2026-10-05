@@ -3,87 +3,103 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/proyectos/proyectos.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/resultado_visita.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
-<div class="proyectos-page">
-    <header class="proyectos-hero">
+<div class="sipres-page resultado-visita-page">
+    <header class="sipres-page-header resultado-visita-header">
         <div>
-            <span class="proyectos-eyebrow">Proyectos · Seguimiento operativo</span>
-            <h1>Definir resultado de la visita {{ vale.preparacion.numero_visita }}</h1>
-            <p>{{ vale.preparacion.requisicion.cliente.nombre_comercial }} · {{ vale.preparacion.requisicion.folio }}</p>
+            <h1 class="sipres-page-title">Resultado de la visita</h1>
+            <p class="sipres-page-subtitle">Registra lo ocurrido durante la visita y define su resultado.</p>
         </div>
-        <a href="{% url 'proyectos:resultados_almacen' %}?embed=1" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i> Volver a resultados
-        </a>
+        <div class="sipres-page-actions">
+            <a href="{% url 'proyectos:resultados_almacen' %}?embed=1" class="sipres-btn sipres-btn-secondary">
+                <i class="bi bi-arrow-left"></i> Volver a resultados
+            </a>
+        </div>
     </header>
 
-    <div class="alert alert-success">
-        <strong>Almacén ya concluyó la recepción de esta visita.</strong>
-        Define únicamente si el servicio necesita otra visita o si el trabajo quedó concluido.
-    </div>
+    <section class="sipres-card resultado-context-card" aria-label="Resumen del servicio y la visita">
+        <div class="resultado-context-item resultado-context-primary"><span>Cliente</span><strong>{{ vale.preparacion.requisicion.cliente.nombre_comercial }}</strong></div>
+        <div class="resultado-context-item"><span>Requisición</span><strong>{{ vale.preparacion.requisicion.folio }}</strong></div>
+        <div class="resultado-context-item"><span>Expediente</span><strong>{{ vale.preparacion.requisicion.expediente.folio|default:"—" }}</strong></div>
+        <div class="resultado-context-item resultado-context-primary"><span>Visita</span><strong>Visita {{ vale.preparacion.numero_visita }}</strong></div>
+        <div class="resultado-context-item">
+            <span>Fecha y horario</span>
+            <strong>{{ vale.preparacion.fecha_programada|date:"d/m/Y"|default:"Sin fecha" }}{% if vale.preparacion.hora_programada %} · {{ vale.preparacion.hora_programada|time:"H:i" }}{% endif %}</strong>
+        </div>
+        <div class="resultado-context-item resultado-context-technicians">
+            <span>Técnicos</span>
+            <strong>{% for instalador in vale.preparacion.instaladores_programados.all %}{{ instalador.nombre_completo }}{% if not forloop.last %} · {% endif %}{% empty %}Sin técnicos registrados{% endfor %}</strong>
+        </div>
+        <div class="resultado-context-item"><span>Estado de la visita</span><span class="sipres-badge sipres-badge--success">{{ vale.get_estado_display }}</span></div>
+    </section>
 
-    <div class="alert alert-info">
-        El reporte técnico y sus evidencias se gestionan en el sistema operativo externo. Si eliges otra visita,
-        después podrás indicar en SiPREs los materiales y herramientas adicionales.
-    </div>
-
-    <div class="mb-4">
-        <a class="btn btn-primary" href="{% url 'proyectos:conciliacion_visita' vale.preparacion.pk %}?embed=1">
-            <i class="bi bi-card-checklist"></i> Ver conciliación de materiales
-        </a>
-        <a class="btn btn-outline-primary" href="{% url 'proyectos:conciliacion_servicio' vale.preparacion.requisicion.pk %}?embed=1">
-            <i class="bi bi-layers"></i> Ver acumulado del servicio
-        </a>
-    </div>
-
-    {% if vale.conclusion_visita %}
-    <article class="proyectos-card">
-        <div class="proyectos-card-main">
-            <div class="proyectos-card-heading">
-                <span class="proyectos-status is-ready">Definición registrada</span>
-            </div>
-            <h2>{{ vale.conclusion_visita.get_resultado_display }}</h2>
-            {% if vale.conclusion_visita.pendientes %}
-            <p><strong>Pendiente para la siguiente visita:</strong><br>{{ vale.conclusion_visita.pendientes|linebreaksbr }}</p>
-            {% endif %}
-            {% if vale.conclusion_visita.resumen_trabajo and vale.conclusion_visita.resumen_trabajo != 'Definición operativa registrada por Proyectos.' %}
-            <p><strong>Observaciones:</strong><br>{{ vale.conclusion_visita.resumen_trabajo|linebreaksbr }}</p>
-            {% endif %}
-            <div class="proyectos-meta">
-                <span>Registró {{ vale.conclusion_visita.registrada_por.get_full_name|default:vale.conclusion_visita.registrada_por.username }}</span>
-                <span>{{ vale.conclusion_visita.fecha_conclusion|date:"d/m/Y H:i" }}</span>
+    <section class="resultado-support-grid" aria-label="Información previa al resultado">
+        <div class="sipres-alert sipres-alert--success resultado-ready-alert">
+            <i class="bi bi-check2-circle"></i>
+            <div>
+                <strong>Visita lista para definir resultado</strong>
+                <span>Almacén concluyó la recepción y todas las partidas de esta visita están resueltas.</span>
+                <span>El reporte técnico y sus evidencias se gestionan en el sistema operativo externo.</span>
             </div>
         </div>
+        <div class="resultado-reference-actions">
+            <a class="sipres-btn sipres-btn-secondary" href="{% url 'proyectos:conciliacion_visita' vale.preparacion.pk %}?embed=1"><i class="bi bi-card-checklist"></i> Ver conciliación de materiales</a>
+            <a class="sipres-btn sipres-btn-secondary" href="{% url 'proyectos:conciliacion_servicio' vale.preparacion.requisicion.pk %}?embed=1"><i class="bi bi-layers"></i> Ver acumulado del servicio</a>
+        </div>
+    </section>
+
+    {% if vale.conclusion_visita %}
+    <article class="sipres-card resultado-registered-card">
+        <div class="resultado-section-heading">
+            <span class="resultado-section-icon"><i class="bi bi-clipboard2-check"></i></span>
+            <div><span class="resultado-eyebrow">Resultado registrado</span><h2>{{ vale.conclusion_visita.get_resultado_display }}</h2></div>
+            <span class="sipres-badge sipres-badge--success">Definición registrada</span>
+        </div>
+        <div class="resultado-registered-content">
+            {% if vale.conclusion_visita.pendientes %}
+            <div class="resultado-detail-block resultado-detail-attention"><span>Para la siguiente visita</span><p>{{ vale.conclusion_visita.pendientes|linebreaksbr }}</p></div>
+            {% endif %}
+            {% if vale.conclusion_visita.resumen_trabajo and vale.conclusion_visita.resumen_trabajo != 'Definición operativa registrada por Proyectos.' %}
+            <div class="resultado-detail-block"><span>Observaciones internas</span><p>{{ vale.conclusion_visita.resumen_trabajo|linebreaksbr }}</p></div>
+            {% endif %}
+        </div>
+        <footer class="resultado-meta">
+            <span><i class="bi bi-person"></i> {{ vale.conclusion_visita.registrada_por.get_full_name|default:vale.conclusion_visita.registrada_por.username }}</span>
+            <span><i class="bi bi-clock"></i> {{ vale.conclusion_visita.fecha_conclusion|date:"d/m/Y H:i" }}</span>
+        </footer>
     </article>
     {% else %}
-    <form method="post" class="proyectos-card">
+    <form method="post" class="sipres-form resultado-form">
         {% csrf_token %}
-        <div class="proyectos-card-main">
-            <h2>Resultado operativo</h2>
-            <div class="mb-3">
-                <label class="form-label" for="resultado-visita">¿Qué sigue después de esta visita?</label>
-                <select name="resultado" id="resultado-visita" class="form-select" required>
-                    <option value="">Selecciona...</option>
+        <section class="sipres-card resultado-form-card">
+            <div class="resultado-section-heading">
+                <span class="resultado-section-icon"><i class="bi bi-signpost-split"></i></span>
+                <div><span class="resultado-eyebrow">Decisión operativa</span><h2>Resultado de la visita</h2><p>Define si el servicio terminó o requiere una visita adicional.</p></div>
+            </div>
+            <div class="resultado-field">
+                <label class="sipres-label" for="resultado-visita">¿Qué sigue después de esta visita?</label>
+                <select name="resultado" id="resultado-visita" class="sipres-select" required>
+                    <option value="">Selecciona un resultado</option>
                     {% for valor, etiqueta in resultados %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}
                 </select>
             </div>
-            <div class="mb-3" id="bloque-pendientes">
-                <label class="form-label" for="pendientes-visita">Qué hace falta para la siguiente visita</label>
-                <textarea name="pendientes" id="pendientes-visita" class="form-control" rows="3" placeholder="Describe brevemente la actividad, material, herramienta o condición pendiente."></textarea>
-                <small class="text-muted">Obligatorio solamente cuando se requiere otra visita.</small>
+            <div class="resultado-field resultado-pending-field" id="bloque-pendientes">
+                <label class="sipres-label" for="pendientes-visita">Pendiente para la siguiente visita</label>
+                <textarea name="pendientes" id="pendientes-visita" class="sipres-textarea" rows="4" placeholder="Actividad, material, herramienta o condición pendiente."></textarea>
+                <small class="sipres-help">Obligatorio solamente cuando se requiere otra visita.</small>
             </div>
-            <div class="mb-3">
-                <label class="form-label" for="observaciones-visita">Observaciones internas</label>
-                <textarea name="observaciones" id="observaciones-visita" class="form-control" rows="2" placeholder="Opcional"></textarea>
+            <div class="resultado-field">
+                <label class="sipres-label" for="observaciones-visita">Observaciones internas</label>
+                <textarea name="observaciones" id="observaciones-visita" class="sipres-textarea" rows="3" placeholder="Información interna relevante sobre la visita."></textarea>
             </div>
-        </div>
-        <div class="proyectos-card-actions">
-            <button class="btn btn-success" type="submit">
-                <i class="bi bi-check-circle"></i> Confirmar resultado de la visita
-            </button>
-            <small class="text-muted">Si seleccionas “Trabajo concluido”, el servicio se cerrará. Si requiere otra visita, se habilitará su preparación.</small>
-        </div>
+        </section>
+        <footer class="sipres-card resultado-form-footer">
+            <div class="resultado-next-step"><i class="bi bi-info-circle"></i><span>Si el trabajo concluyó, el servicio se cerrará. Si requiere otra visita, se habilitará su preparación.</span></div>
+            <button class="sipres-btn sipres-btn-success" type="submit"><i class="bi bi-check-circle"></i> Confirmar resultado de la visita</button>
+        </footer>
     </form>
     <script>
     document.addEventListener('DOMContentLoaded', () => {

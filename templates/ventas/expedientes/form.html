@@ -25,7 +25,13 @@
         </div>
 
         <div class="ui-header-actions">
-            {% if desde_site_survey and site_survey %}
+            {% if desde_cliente and cliente_origen %}
+                <a href="{% url 'ventas:cliente_detail' cliente_origen.pk %}?embed=1"
+                class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i>
+                    Volver al cliente
+                </a>
+            {% elif desde_site_survey and site_survey %}
                 <a href="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1"
                 class="btn btn-outline-secondary">
                     <i class="bi bi-arrow-left"></i>
@@ -48,6 +54,21 @@
             data-cliente-opciones-url="{% url 'ventas:cliente_opciones_ajax' %}">
             {% csrf_token %}
             {% if desde_asistente %}<input type="hidden" name="asistente" value="1">{% endif %}
+            {% if desde_cliente and cliente_origen %}
+                <input type="hidden" name="origen" value="cliente">
+                <input type="hidden" name="cliente_origen_id" value="{{ cliente_origen.pk }}">
+                <div class="alert alert-info d-flex gap-2 align-items-start" role="alert">
+                    <i class="bi bi-info-circle mt-1"></i>
+                    <div>
+                        <strong>Nuevo servicio para {{ cliente_origen.nombre_comercial }}</strong>
+                        <div class="small">Se precargaron su contacto y dirección principal de servicio. Revisa los datos antes de guardar.</div>
+                    </div>
+                </div>
+            {% endif %}
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+            {% endif %}
 
             <div class="row g-3">
                 <div class="col-12 col-lg-4">
@@ -154,15 +175,21 @@
                     Guardar expediente
                 </button>
 
-                <a href="{% url 'ventas:expedientes' %}?embed=1" class="btn btn-outline-secondary">
-                    Cancelar
-                </a>
+                {% if desde_cliente and cliente_origen %}
+                    <a href="{% url 'ventas:cliente_detail' cliente_origen.pk %}?embed=1" class="btn btn-outline-secondary">
+                        Cancelar
+                    </a>
+                {% else %}
+                    <a href="{% url 'ventas:expedientes' %}?embed=1" class="btn btn-outline-secondary">
+                        Cancelar
+                    </a>
+                {% endif %}
             </div>
         </form>
     </div>
 
 </div>
 
-<script src="{% static 'js/modules/ventas/expedientes/form.js' %}?v=1"></script>
+<script src="{% static 'js/modules/ventas/expedientes/form.js' %}?v=2"></script>
 
 {% endblock %}

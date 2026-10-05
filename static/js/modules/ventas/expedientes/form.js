@@ -8,7 +8,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const clienteSelect = document.getElementById("id_cliente");
     const contactoSelect = document.getElementById("id_contacto");
     const direccionSelect = document.getElementById("id_direccion_servicio");
+    const telefonoInput = document.getElementById("id_telefono_contacto");
     const correoInput = document.getElementById("id_correo_contacto");
+    let clienteActual = null;
 
     const url = form.dataset.clienteOpcionesUrl;
 
@@ -50,9 +52,7 @@ document.addEventListener("DOMContentLoaded", function () {
         limpiarSelect(contactoSelect, "---------");
         limpiarSelect(direccionSelect, "---------");
 
-        if (correoInput) {
-            correoInput.value = "";
-        }
+        clienteActual = null;
 
         if (!clienteId) {
             bloquearDependientes(true);
@@ -74,6 +74,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 bloquearDependientes(false);
                 return;
             }
+
+            clienteActual = data.cliente || null;
 
             data.contactos.forEach(function (contacto) {
                 agregarOption(
@@ -128,7 +130,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             }
 
-            actualizarCorreoContacto();
+            actualizarDatosContacto();
             bloquearDependientes(false);
 
         } catch (error) {
@@ -137,19 +139,22 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    function actualizarCorreoContacto() {
-        if (!correoInput) {
-            return;
-        }
-
+    function actualizarDatosContacto() {
         const selectedOption = contactoSelect.options[contactoSelect.selectedIndex];
+        const correoCliente = clienteActual ? (clienteActual.correo || "") : "";
+        const telefonoCliente = clienteActual ? (clienteActual.telefono || "") : "";
 
-        if (!selectedOption) {
-            correoInput.value = "";
-            return;
+        if (correoInput) {
+            correoInput.value = selectedOption
+                ? (selectedOption.dataset.correo || correoCliente)
+                : correoCliente;
         }
 
-        correoInput.value = selectedOption.dataset.correo || "";
+        if (telefonoInput) {
+            telefonoInput.value = selectedOption
+                ? (selectedOption.dataset.telefono || telefonoCliente)
+                : telefonoCliente;
+        }
     }
 
     clienteSelect.addEventListener("change", function () {
@@ -157,7 +162,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     contactoSelect.addEventListener("change", function () {
-        actualizarCorreoContacto();
+        actualizarDatosContacto();
     });
 
     const contactoInicial = contactoSelect.value;

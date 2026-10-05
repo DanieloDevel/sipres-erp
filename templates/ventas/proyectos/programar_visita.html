@@ -1,0 +1,272 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block content %}
+
+<div class="rh-page">
+
+    <div class="rh-header">
+
+        <div>
+            <span class="rh-section-label">
+                Proyectos
+            </span>
+
+            <h1>
+                {% if preparacion.fecha_programada %}
+                    Reprogramar visita {{ preparacion.numero_visita }}
+                {% else %}
+                    Programar visita {{ preparacion.numero_visita }}
+                {% endif %}
+            </h1>
+
+            <p>
+                Define cuándo se realizará el servicio y qué técnicos
+                estarán asignados a esta visita.
+            </p>
+        </div>
+
+        <div>
+            <a href="{% if requisicion.estado == 'GENERADA' %}{% url 'ventas:requisicion_material_detail' requisicion.pk %}?embed=1&origen=proyectos_aprobadas{% else %}{% url 'ventas:proyectos_resultado_almacen' requisicion.pk %}?embed=1{% endif %}"
+               class="btn btn-outline-secondary">
+
+                <i class="bi bi-arrow-left"></i>
+                Volver
+
+            </a>
+        </div>
+
+    </div>
+
+
+    <div class="card mb-4">
+
+        <div class="card-body">
+
+            <div class="row g-3">
+
+                <div class="col-md-3">
+                    <small class="text-muted d-block">
+                        Requisición
+                    </small>
+
+                    <strong>
+                        {{ requisicion.folio }}
+                    </strong>
+                </div>
+
+                <div class="col-md-3">
+                    <small class="text-muted d-block">
+                        Expediente
+                    </small>
+
+                    <strong>
+                        {{ requisicion.expediente.folio }}
+                    </strong>
+                </div>
+
+                <div class="col-md-3">
+                    <small class="text-muted d-block">
+                        Cliente
+                    </small>
+
+                    <strong>
+                        {{ requisicion.cliente.nombre_comercial }}
+                    </strong>
+                </div>
+
+                <div class="col-md-3">
+                    <small class="text-muted d-block">
+                        Visita
+                    </small>
+
+                    <strong>
+                        {{ preparacion.numero_visita }}
+                    </strong>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <form method="post"
+          class="card">
+
+        {% csrf_token %}
+
+        <div class="card-body">
+
+            <div class="row g-4">
+
+                <div class="col-md-6">
+
+                    <label for="fecha_programada"
+                           class="form-label">
+
+                        Fecha de ejecución *
+
+                    </label>
+
+                    <input type="date"
+                           id="fecha_programada"
+                           name="fecha_programada"
+                           class="form-control"
+                           required
+                           value="{% if preparacion.fecha_programada %}{{ preparacion.fecha_programada|date:'Y-m-d' }}{% endif %}">
+
+                </div>
+
+
+                <div class="col-md-6">
+
+                    <label for="hora_programada"
+                           class="form-label">
+
+                        Hora aproximada
+
+                    </label>
+
+                    <input type="time"
+                           id="hora_programada"
+                           name="hora_programada"
+                           class="form-control"
+                           value="{% if preparacion.hora_programada %}{{ preparacion.hora_programada|time:'H:i' }}{% endif %}">
+
+                    <div class="form-text">
+                        Puede dejarse vacía si todavía no existe un horario definido.
+                    </div>
+
+                </div>
+
+
+                <div class="col-12">
+
+                    <label class="form-label">
+                        Instaladores asignados *
+                    </label>
+
+                    <div class="row g-2">
+
+                        {% for tecnico in tecnicos %}
+
+                            <div class="col-md-6 col-xl-4">
+
+                                <label class="border rounded p-3 d-flex gap-3 align-items-center w-100 {% if tecnico.pk in instaladores_sugeridos_ids %}border-primary bg-primary-subtle{% endif %}">
+
+                                    <input type="checkbox"
+                                           class="form-check-input m-0"
+                                           name="instaladores"
+                                           value="{{ tecnico.pk }}"
+                                           {% if tecnico.pk in instaladores_seleccionados %}
+                                               checked
+                                           {% endif %}>
+
+                                    <span>
+                                        <strong class="d-block">
+                                            {{ tecnico.nombre_completo }}
+                                        </strong>
+
+                                        <small class="text-muted">
+                                            {{ tecnico.puesto.nombre|default:"Técnico" }}
+                                        </small>
+
+                                        {% if tecnico.pk in instaladores_sugeridos_ids %}
+                                            <span class="badge text-bg-primary ms-2">
+                                                Sugerido en Site Survey
+                                            </span>
+                                        {% endif %}
+                                    </span>
+
+                                </label>
+
+                            </div>
+
+                        {% empty %}
+
+                            <div class="col-12">
+
+                                <div class="alert alert-warning mb-0">
+                                    No existen técnicos instaladores activos disponibles.
+                                </div>
+
+                            </div>
+
+                        {% endfor %}
+
+                    </div>
+
+                </div>
+
+
+                <div class="col-12">
+
+                    <label for="observaciones_programacion"
+                           class="form-label">
+
+                        Observaciones operativas
+
+                    </label>
+
+                    <textarea id="observaciones_programacion"
+                              name="observaciones_programacion"
+                              class="form-control"
+                              rows="4"
+                              placeholder="Acceso al sitio, horario del cliente, indicaciones para los técnicos...">{{ preparacion.observaciones_programacion|default:"" }}</textarea>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="card-footer d-flex justify-content-end gap-2">
+
+            <a href="{% if requisicion.estado == 'GENERADA' %}{% url 'ventas:requisicion_material_detail' requisicion.pk %}?embed=1&origen=proyectos_aprobadas{% else %}{% url 'ventas:proyectos_resultado_almacen' requisicion.pk %}?embed=1{% endif %}"
+               class="btn btn-outline-secondary">
+
+                Cancelar
+
+            </a>
+
+            <button type="submit"
+                    class="btn btn-primary">
+
+                <i class="bi bi-calendar-check"></i>
+
+                {% if preparacion.fecha_programada %}
+                    Guardar reprogramación
+                {% else %}
+                    Programar visita
+                {% endif %}
+
+            </button>
+
+        </div>
+
+    </form>
+
+    {% if pendiente_envio_almacen and preparacion.fecha_programada and instaladores_seleccionados %}
+    <div class="card border-primary mt-4">
+        <div class="card-body d-flex justify-content-between align-items-center gap-3 flex-wrap">
+            <div>
+                <span class="badge text-bg-warning mb-2">Borrador de Proyectos</span>
+                <h2 class="h5 mb-1">Visita {{ preparacion.numero_visita }} lista para enviarse</h2>
+                <p class="text-muted mb-0">Almacén todavía no puede verla, reservar material ni generar su vale.</p>
+            </div>
+            <form method="post" action="{% url 'almacen:enviar_siguiente_visita_almacen' preparacion.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-success" type="submit" onclick="return confirm('¿Enviar esta visita programada a Almacén?');">
+                    <i class="bi bi-send"></i> Enviar visita {{ preparacion.numero_visita }} a Almacén
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+
+{% endblock %}

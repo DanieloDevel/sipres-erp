@@ -385,64 +385,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     }
 
-    function detalleCoincideConPayload(
-        detalleId,
-        detalleEnviado
-    ) {
-
-        const actual =
-            construirDetalle(detalleId);
-
-
-        const campos = [
-            "cantidad",
-            "clave_sat",
-            "costo_unitario",
-            "porcentaje_ganancia",
-            "nombre_concepto",
-            "descripcion",
-        ];
-
-
-        return campos.every(
-            function (campo) {
-
-                /*
-                 * Si ese campo no existe en ninguno de
-                 * los dos objetos, no participa en la
-                 * comparación.
-                 */
-                if (
-                    !(campo in actual)
-                    &&
-                    !(campo in detalleEnviado)
-                ) {
-                    return true;
-                }
-
-
-                const valorActual =
-                    actual[campo] == null
-                        ? ""
-                        : String(actual[campo]);
-
-
-                const valorEnviado =
-                    detalleEnviado[campo] == null
-                        ? ""
-                        : String(detalleEnviado[campo]);
-
-
-                return (
-                    valorActual === valorEnviado
-                );
-
-            }
-        );
-
-    }
-
-
     async function guardarCambios(
         opciones = {}
     ) {

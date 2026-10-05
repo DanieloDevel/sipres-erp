@@ -2,7 +2,7 @@
 {% load static humanize %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/resultados_almacen_index.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/resultados_almacen_index.css' %}?v=3">
 <link rel="stylesheet" href="{% static 'css/modules/proyectos/proyectos.css' %}?v=1">
 {% endblock %}
 
@@ -86,7 +86,15 @@
                     </div>
 
                     <div class="ventas-resultado-status">
-                            {% if requisicion.proyectos_reviso_resultado_almacen %}
+                            {% if requisicion.servicio_finalizado %}
+                                <span class="badge bg-success ventas-resultado-finalizado">
+                                    <i class="bi bi-check-circle-fill"></i>
+                                    Servicio finalizado
+                                </span>
+                                <div class="small text-success mt-2">
+                                    Proyectos concluyó el servicio
+                                </div>
+                            {% elif requisicion.proyectos_reviso_resultado_almacen %}
                                 <span class="badge bg-success">
                                     Decisión confirmada
                                 </span>
@@ -101,15 +109,15 @@
                                     Requiere decisión de Proyectos
                                 </span>
                             {% endif %}
-                            {% if requisicion.estado == 'COMPLETA' %}
+                            {% if not requisicion.servicio_finalizado and requisicion.estado == 'COMPLETA' %}
                                 <div class="small text-success mt-2">Material completo</div>
-                            {% elif requisicion.estado == 'CON_FALTANTES' %}
+                            {% elif not requisicion.servicio_finalizado and requisicion.estado == 'CON_FALTANTES' %}
                                 <div class="small text-danger mt-2">Con faltantes</div>
-                            {% elif requisicion.estado == 'CON_ALTERNATIVAS_PENDIENTES' %}
+                            {% elif not requisicion.servicio_finalizado and requisicion.estado == 'CON_ALTERNATIVAS_PENDIENTES' %}
                                 <div class="small text-info mt-2">Alternativas pendientes</div>
-                            {% elif requisicion.estado == 'LISTA_PARA_COMPRAS' %}
+                            {% elif not requisicion.servicio_finalizado and requisicion.estado == 'LISTA_PARA_COMPRAS' %}
                                 <div class="small text-danger mt-2">Requiere compra</div>
-                            {% else %}
+                            {% elif not requisicion.servicio_finalizado %}
                                 <div class="small text-muted mt-2">{{ requisicion.get_estado_display }}</div>
                             {% endif %}
                     </div>
@@ -152,6 +160,20 @@
 
             <div class="ventas-resultados-actions">
                 <span class="ventas-resultado-kicker">Siguiente paso</span>
+                {% if requisicion.visita_borrador_proyectos %}
+                <a href="{% url 'ventas:proyectos_programar_visita' requisicion.pk requisicion.visita_borrador_proyectos.pk %}?embed=1"
+                   class="btn btn-warning">
+                    <i class="bi bi-calendar-check"></i>
+                    Programar y enviar visita {{ requisicion.visita_borrador_proyectos.numero_visita }}
+                </a>
+                {% endif %}
+                {% if requisicion.ultima_preparacion %}
+                <a href="{% url 'ventas:proyectos_conciliacion_servicio' requisicion.pk %}?embed=1" class="btn btn-primary"><i class="bi bi-bar-chart"></i> Acumulado del servicio</a>
+                <a href="{% url 'ventas:proyectos_conciliacion_visita' requisicion.ultima_preparacion.pk %}?embed=1"
+                   class="btn btn-outline-primary">
+                    <i class="bi bi-card-checklist"></i> Ver conciliación de materiales
+                </a>
+                {% endif %}
                 {% if requisicion.puede_definir_resultado_visita %}
                 <a href="{% url 'almacen:conclusion_visita' requisicion.vale_operativo.pk %}?embed=1"
                    class="btn btn-success">

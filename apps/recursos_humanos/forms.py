@@ -3,6 +3,7 @@ from django import forms
 from django.forms import inlineformset_factory, formset_factory
 from django.utils import timezone
 from datetime import timedelta
+from dateutil.relativedelta import relativedelta
 from pathlib import Path
 
 from apps.direccion.models import Empresa
@@ -46,7 +47,7 @@ class VerificacionCreditoInfonavitForm(forms.Form):
     numero_credito = forms.CharField(max_length=80, label="Número de crédito")
     fecha_verificacion = forms.DateField(
         label="Fecha de verificación en portal",
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         initial=timezone.localdate,
     )
     observaciones = forms.CharField(
@@ -81,8 +82,8 @@ class AvisoInfonavitForm(forms.ModelForm):
             "observaciones",
         ]
         widgets = {
-            "fecha_aviso": forms.DateInput(attrs={"type": "date"}),
-            "fecha_inicio_aplicacion": forms.DateInput(attrs={"type": "date"}),
+            "fecha_aviso": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "fecha_inicio_aplicacion": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "archivo": forms.FileInput(attrs={"accept": ".pdf,.jpg,.jpeg,.png"}),
             "observaciones": forms.Textarea(attrs={"rows": 3}),
         }
@@ -367,10 +368,14 @@ class PlantillaContratoNuevaForm(forms.ModelForm):
             "tipo_documento",
             "archivo",
             "descripcion",
+            "variables_detectadas",
             "activa",
             "es_predeterminada",
         ]
-        widgets = {"descripcion": forms.Textarea(attrs={"rows": 3})}
+        widgets = {
+            "descripcion": forms.Textarea(attrs={"rows": 3}),
+            "variables_detectadas": forms.Textarea(attrs={"rows": 4}),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -500,14 +505,19 @@ class ContratoBorradorForm(forms.ModelForm):
             "observaciones",
         ]
         widgets = {
-            "fecha_inicio": forms.DateInput(attrs={"type": "date"}),
-            "fecha_fin": forms.DateInput(attrs={"type": "date"}),
+            "fecha_inicio": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
+            ),
+            "fecha_fin": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
+            ),
             "motivo_temporalidad": forms.Textarea(attrs={"rows": 3}),
             "supuesto_temporalidad": forms.Textarea(attrs={"rows": 2}),
             "observaciones": forms.Textarea(attrs={"rows": 3}),
         }
 
     def __init__(self, *args, **kwargs):
+        self.aplicar_secuencia_inicial = kwargs.pop("aplicar_secuencia_inicial", False)
         super().__init__(*args, **kwargs)
         trabajadores = Trabajador.objects.filter(
             activo=True,
@@ -530,7 +540,29 @@ class ContratoBorradorForm(forms.ModelForm):
             (ContratoTrabajador.TipoRegimenInicial.NINGUNO, "Ninguno"),
             (ContratoTrabajador.TipoRegimenInicial.PRUEBA, "Periodo de prueba"),
         ]
-        self.fields["tipo_regimen_inicial"].required = True
+        if self.aplicar_secuencia_inicial:
+            self.fields["tipo_relacion"].choices = [
+                (
+                    ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+                    "Tiempo determinado",
+                ),
+            ]
+            self.fields["tipo_relacion"].widget = forms.HiddenInput()
+            self.fields["tipo_regimen_inicial"].widget = forms.HiddenInput()
+            self.fields["dias_regimen_inicial"].widget = forms.HiddenInput()
+            self.fields["fecha_fin"].widget = forms.HiddenInput()
+            self.fields["supuesto_temporalidad"].widget = forms.HiddenInput()
+            self.fields["motivo_temporalidad"].widget = forms.HiddenInput()
+            for nombre in (
+                "tipo_relacion",
+                "tipo_regimen_inicial",
+                "dias_regimen_inicial",
+                "fecha_fin",
+                "supuesto_temporalidad",
+                "motivo_temporalidad",
+            ):
+                self.fields[nombre].required = False
+        self.fields["tipo_regimen_inicial"].required = not self.aplicar_secuencia_inicial
         self.fields["tipo_regimen_inicial"].initial = (
             self.instance.tipo_regimen_inicial
             or ContratoTrabajador.TipoRegimenInicial.NINGUNO
@@ -551,13 +583,49 @@ class ContratoBorradorForm(forms.ModelForm):
         trabajador_seleccionado = trabajadores.filter(pk=trabajador_id).first()
         if self.instance.pk:
             trabajador_seleccionado = self.instance.trabajador
+        self.etapa_secuencia_actual = None
+        if self.aplicar_secuencia_inicial and trabajador_seleccionado:
+            from .services.contratos_flujo_service import obtener_etapa_contractual_siguiente
+            try:
+                self.etapa_secuencia_actual = obtener_etapa_contractual_siguiente(
+                    trabajador_seleccionado,
+                    excluir_contrato_id=self.instance.pk,
+                )
+            except forms.ValidationError:
+                self.etapa_secuencia_actual = None
+        etapa_codigo = (
+            self.etapa_secuencia_actual.get("codigo")
+            if self.etapa_secuencia_actual
+            else None
+        )
         from .services.contratos_service import (
             plantillas_compatibles_contrato_nuevo,
         )
         self.fields["plantilla"].queryset = plantillas_compatibles_contrato_nuevo(
             trabajador=trabajador_seleccionado,
             tipo_relacion=tipo_relacion,
+            etapa_codigo=etapa_codigo,
         )
+        if self.aplicar_secuencia_inicial and self.etapa_secuencia_actual and not self.is_bound:
+            es_prueba = etapa_codigo.startswith("PRUEBA_")
+            inicio = self.etapa_secuencia_actual.get("fecha_inicio_sugerida")
+            self.initial.update({
+                "tipo_relacion": ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO,
+                "tipo_regimen_inicial": (
+                    ContratoTrabajador.TipoRegimenInicial.PRUEBA
+                    if es_prueba
+                    else ContratoTrabajador.TipoRegimenInicial.NINGUNO
+                ),
+                "dias_regimen_inicial": 30 if es_prueba else None,
+                "fecha_inicio": inicio,
+                "fecha_fin": (
+                    inicio + timedelta(days=29)
+                    if inicio and es_prueba
+                    else inicio + relativedelta(years=1) - timedelta(days=1)
+                    if inicio
+                    else None
+                ),
+            })
         self.fields["dias_regimen_inicial"].widget.attrs.update(
             {"min": "1", "max": "30"}
         )
@@ -579,6 +647,38 @@ class ContratoBorradorForm(forms.ModelForm):
         motivo = (cleaned_data.get("motivo_temporalidad") or "").strip()
         plantilla = cleaned_data.get("plantilla")
 
+        etapa_previa = None
+        if trabajador and self.aplicar_secuencia_inicial:
+            from .services.contratos_flujo_service import obtener_etapa_contractual_siguiente
+            try:
+                etapa_previa = obtener_etapa_contractual_siguiente(
+                    trabajador,
+                    excluir_contrato_id=self.instance.pk,
+                )
+            except forms.ValidationError as error:
+                self.add_error(None, error)
+            if etapa_previa:
+                es_prueba = etapa_previa["codigo"].startswith("PRUEBA_")
+                tipo_relacion = ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO
+                regimen = (
+                    ContratoTrabajador.TipoRegimenInicial.PRUEBA
+                    if es_prueba
+                    else ContratoTrabajador.TipoRegimenInicial.NINGUNO
+                )
+                dias_regimen = 30 if es_prueba else None
+                cleaned_data["tipo_relacion"] = tipo_relacion
+                cleaned_data["tipo_regimen_inicial"] = regimen
+                cleaned_data["dias_regimen_inicial"] = dias_regimen
+                cleaned_data["supuesto_temporalidad"] = None
+                cleaned_data["motivo_temporalidad"] = None
+                if fecha_inicio:
+                    fecha_fin = (
+                        fecha_inicio + timedelta(days=29)
+                        if es_prueba
+                        else fecha_inicio + relativedelta(years=1) - timedelta(days=1)
+                    )
+                    cleaned_data["fecha_fin"] = fecha_fin
+
         if trabajador and tipo_relacion and not self.errors.get("plantilla"):
             from .services.contratos_service import resolver_plantilla_borrador
             try:
@@ -586,6 +686,7 @@ class ContratoBorradorForm(forms.ModelForm):
                     trabajador=trabajador,
                     tipo_relacion=tipo_relacion,
                     plantilla=plantilla,
+                    etapa_codigo=etapa_previa.get("codigo") if etapa_previa else None,
                 )
             except forms.ValidationError as error:
                 self.add_error("plantilla", error)
@@ -602,7 +703,7 @@ class ContratoBorradorForm(forms.ModelForm):
                 self.add_error(
                     "fecha_fin", "La fecha final es obligatoria para esta modalidad."
                 )
-            if not motivo:
+            if not motivo and not self.aplicar_secuencia_inicial:
                 self.add_error(
                     "motivo_temporalidad",
                     "Explica el motivo que justifica la temporalidad.",
@@ -636,21 +737,23 @@ class ContratoBorradorForm(forms.ModelForm):
                     "La duración capturada no es válida.",
                 )
 
-            modalidad_admite_prueba = (
-                tipo_relacion == ContratoTrabajador.TipoRelacion.TIEMPO_INDETERMINADO
-            )
-            if tipo_relacion == ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO:
-                duracion_relacion = None
-                if fecha_inicio and fecha_fin and fecha_fin >= fecha_inicio:
-                    duracion_relacion = (fecha_fin - fecha_inicio).days + 1
-                modalidad_admite_prueba = bool(
-                    duracion_relacion and duracion_relacion > 180
+            if not self.aplicar_secuencia_inicial:
+                modalidad_admite_prueba = (
+                    tipo_relacion
+                    == ContratoTrabajador.TipoRelacion.TIEMPO_INDETERMINADO
                 )
-            if not modalidad_admite_prueba:
-                self.add_error(
-                    "tipo_regimen_inicial",
-                    "La modalidad seleccionada no admite esta configuración.",
-                )
+                if tipo_relacion == ContratoTrabajador.TipoRelacion.TIEMPO_DETERMINADO:
+                    duracion_relacion = None
+                    if fecha_inicio and fecha_fin and fecha_fin >= fecha_inicio:
+                        duracion_relacion = (fecha_fin - fecha_inicio).days + 1
+                    modalidad_admite_prueba = bool(
+                        duracion_relacion and duracion_relacion > 180
+                    )
+                if not modalidad_admite_prueba:
+                    self.add_error(
+                        "tipo_regimen_inicial",
+                        "La modalidad seleccionada no admite esta configuración.",
+                    )
 
             if (
                 dias_regimen
@@ -663,19 +766,44 @@ class ContratoBorradorForm(forms.ModelForm):
                     "dias_regimen_inicial",
                     "La duración del periodo inicial excede la vigencia del contrato.",
                 )
-            if trabajador:
+            if trabajador and not self.aplicar_secuencia_inicial:
                 from .services.contratos_flujo_service import (
-                    validar_periodo_prueba_disponible,
+                    trabajador_tiene_periodo_prueba_previo_misma_empresa,
                 )
-                try:
-                    validar_periodo_prueba_disponible(
-                        trabajador,
-                        excluir_contrato_id=self.instance.pk,
+                if trabajador_tiene_periodo_prueba_previo_misma_empresa(
+                    trabajador,
+                    excluir_contrato_id=self.instance.pk,
+                ):
+                    self.add_error(
+                        "tipo_regimen_inicial",
+                        "Ya existe un antecedente que impide registrar esta configuración.",
                     )
-                except forms.ValidationError as error:
-                    self.add_error("tipo_regimen_inicial", error)
         elif regimen == ContratoTrabajador.TipoRegimenInicial.NINGUNO:
             cleaned_data["dias_regimen_inicial"] = None
+
+        if (
+            trabajador
+            and tipo_relacion
+            and regimen
+            and fecha_inicio
+            and cleaned_data.get("fecha_fin")
+            and self.aplicar_secuencia_inicial
+            and not self.errors
+        ):
+            from .services.contratos_flujo_service import validar_borrador_secuencia
+
+            try:
+                self.etapa_secuencia = validar_borrador_secuencia(
+                    trabajador,
+                    tipo_relacion=tipo_relacion,
+                    tipo_regimen_inicial=regimen,
+                    dias_regimen_inicial=cleaned_data.get("dias_regimen_inicial"),
+                    fecha_inicio=fecha_inicio,
+                    fecha_fin=cleaned_data.get("fecha_fin"),
+                    excluir_contrato_id=self.instance.pk,
+                )
+            except forms.ValidationError as error:
+                self.add_error(None, error)
 
         if trabajador and fecha_inicio and not self.errors.get("fecha_fin"):
             from .services.contratos_flujo_service import (
@@ -748,19 +876,22 @@ class ContratoFirmadoForm(forms.ModelForm):
         return cleaned_data
 
 
+USUARIOS_TESTIGOS_ACTA = ("fabiola.preza", "anabell.coria")
+
+
 class ActaAdministrativaForm(forms.ModelForm):
     testigo_1_trabajador = forms.ModelChoiceField(
         queryset=Trabajador.objects.none(),
         required=False,
         label="Testigo 1",
-        empty_label="Selecciona un jefe de área",
+        empty_label="Selecciona un testigo autorizado",
     )
 
     testigo_2_trabajador = forms.ModelChoiceField(
         queryset=Trabajador.objects.none(),
         required=False,
         label="Testigo 2",
-        empty_label="Selecciona un trabajador",
+        empty_label="Selecciona un testigo autorizado",
     )
 
     class Meta:
@@ -812,15 +943,15 @@ class ActaAdministrativaForm(forms.ModelForm):
             .order_by("nombre", "apellido_paterno", "apellido_materno")
         )
 
-        trabajadores_jefes = trabajadores_activos.filter(
-            puesto__nombre__icontains="jefe"
+        testigos_autorizados = trabajadores_activos.filter(
+            usuario__username__in=USUARIOS_TESTIGOS_ACTA
         )
 
         self.fields["trabajador"].queryset = trabajadores_activos
         self.fields["trabajador"].empty_label = "Selecciona el trabajador notificado"
 
-        self.fields["testigo_1_trabajador"].queryset = trabajadores_jefes
-        self.fields["testigo_2_trabajador"].queryset = trabajadores_activos
+        self.fields["testigo_1_trabajador"].queryset = testigos_autorizados
+        self.fields["testigo_2_trabajador"].queryset = testigos_autorizados
 
         self.fields["testigo_1_trabajador"].widget.attrs.update(
             {"data-acta-testigo-1": "true"}
@@ -851,7 +982,7 @@ class ActaAdministrativaForm(forms.ModelForm):
                 )
 
             if self.instance.testigo_1:
-                testigo_1 = trabajadores_jefes.filter(
+                testigo_1 = testigos_autorizados.filter(
                     nombre__icontains=self.instance.testigo_1.split()[0]
                 ).first()
 
@@ -859,7 +990,7 @@ class ActaAdministrativaForm(forms.ModelForm):
                     self.fields["testigo_1_trabajador"].initial = testigo_1
 
             if self.instance.testigo_2:
-                testigo_2 = trabajadores_activos.filter(
+                testigo_2 = testigos_autorizados.filter(
                     nombre__icontains=self.instance.testigo_2.split()[0]
                 ).first()
 
@@ -1434,6 +1565,20 @@ class ResguardoTrabajadorForm(forms.ModelForm):
         trabajador = kwargs.pop("trabajador", None)
         super().__init__(*args, **kwargs)
 
+        disponibles = Trabajador.objects.filter(activo=True).exclude(
+            estado_laboral__in=[
+                Trabajador.EstadoLaboral.BAJA,
+                Trabajador.EstadoLaboral.FINIQUITADO,
+            ]
+        )
+        if self.instance.pk:
+            # Conservar el titular histórico, sin permitir reasignaciones.
+            disponibles = Trabajador.objects.filter(pk=self.instance.trabajador_id)
+            self.fields["trabajador"].disabled = True
+        self.fields["trabajador"].queryset = disponibles.order_by(
+            "apellido_paterno", "apellido_materno", "nombre"
+        )
+
         if trabajador:
             self.fields["trabajador"].initial = trabajador
             self.fields["trabajador"].disabled = True
@@ -1846,7 +1991,7 @@ class MovimientoArticuloColectivoForm(forms.Form):
     cantidad = forms.DecimalField(min_value=0.01, decimal_places=2)
     fecha_movimiento = forms.DateField(
         initial=timezone.localdate,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
     causa = forms.ChoiceField(
         choices=DetalleCierreResguardoTrabajador.Causa.choices,
@@ -1896,7 +2041,8 @@ class ReposicionIndividualColectivaForm(forms.Form):
         max_length=120, help_text="Etiqueta del artículo sustituto."
     )
     fecha_movimiento = forms.DateField(
-        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
+        initial=timezone.localdate,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
     observaciones = forms.CharField(
         required=False, widget=forms.Textarea(attrs={"rows": 3})
@@ -1932,7 +2078,8 @@ class ReposicionCompartidaForm(forms.Form):
     )
     cantidad = forms.DecimalField(min_value=0.01, decimal_places=2)
     fecha_movimiento = forms.DateField(
-        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
+        initial=timezone.localdate,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
     observaciones = forms.CharField(
         required=False, widget=forms.Textarea(attrs={"rows": 3})
@@ -1981,7 +2128,8 @@ class SalidaParticipanteColectivoForm(forms.Form):
         ]
     )
     fecha_movimiento = forms.DateField(
-        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
+        initial=timezone.localdate,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
     observaciones = forms.CharField(
         required=False, widget=forms.Textarea(attrs={"rows": 3})
@@ -2012,7 +2160,8 @@ class ReincorporacionParticipanteColectivoForm(forms.Form):
         queryset=ParticipanteResguardoColectivo.objects.none()
     )
     fecha_movimiento = forms.DateField(
-        initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
+        initial=timezone.localdate,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
     observaciones = forms.CharField(
         required=False, widget=forms.Textarea(attrs={"rows": 3})
@@ -2070,7 +2219,8 @@ class CierreResguardoForm(forms.Form):
             attrs={
                 "type": "date",
                 "class": "form-control",
-            }
+            },
+            format="%Y-%m-%d",
         ),
     )
 
@@ -2691,8 +2841,8 @@ class IncapacidadTrabajadorForm(forms.ModelForm):
         }
 
         widgets = {
-            "fecha_inicio": forms.DateInput(attrs={"type": "date"}),
-            "fecha_fin": forms.DateInput(attrs={"type": "date"}),
+            "fecha_inicio": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "fecha_fin": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "observaciones": forms.Textarea(attrs={"rows": 4}),
         }
 
@@ -2745,7 +2895,10 @@ class ConfirmacionReincorporacionIncapacidadForm(forms.Form):
     )
     fecha_reincorporacion = forms.DateField(
         label="Fecha verificada",
-        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+        widget=forms.DateInput(
+            attrs={"class": "form-control", "type": "date"},
+            format="%Y-%m-%d",
+        ),
     )
     observaciones = forms.CharField(
         label="Observaciones de RH",
@@ -2893,10 +3046,12 @@ class DiaNoLaborableForm(forms.ModelForm):
             ),
             "tipo": forms.Select(attrs={"class": "form-select"}),
             "fecha_inicio": forms.DateInput(
-                attrs={"class": "form-control", "type": "date"}
+                attrs={"class": "form-control", "type": "date"},
+                format="%Y-%m-%d",
             ),
             "fecha_fin": forms.DateInput(
-                attrs={"class": "form-control", "type": "date"}
+                attrs={"class": "form-control", "type": "date"},
+                format="%Y-%m-%d",
             ),
             "empresa": forms.Select(attrs={"class": "form-select"}),
             "referencia": forms.TextInput(
@@ -2972,7 +3127,8 @@ class BajaTrabajadorForm(forms.ModelForm):
                 attrs={
                     "class": "form-control",
                     "type": "date",
-                }
+                },
+                format="%Y-%m-%d",
             ),
             "motivo": forms.Textarea(
                 attrs={
@@ -3096,13 +3252,15 @@ class DocumentoExpedienteTipoForm(forms.ModelForm):
                 attrs={
                     "class": "form-control",
                     "type": "date",
-                }
+                },
+                format="%Y-%m-%d",
             ),
             "fecha_vencimiento": forms.DateInput(
                 attrs={
                     "class": "form-control",
                     "type": "date",
-                }
+                },
+                format="%Y-%m-%d",
             ),
             "observaciones": forms.Textarea(
                 attrs={

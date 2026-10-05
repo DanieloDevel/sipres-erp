@@ -40,6 +40,9 @@ class AdministracionPlantillasContractualesTests(TestCase):
             "nombre": f"Plantilla {tipo_documento}",
             "tipo_documento": tipo_documento,
             "descripcion": "Archivo proporcionado por Recursos Humanos.",
+            "variables_detectadas": (
+                "trabajador_nombre_completo\nfecha_inicio\nvigencia_texto"
+            ),
             "activa": True,
             "es_predeterminada": False,
         }
@@ -83,6 +86,40 @@ class AdministracionPlantillasContractualesTests(TestCase):
                 self.assertEqual(plantilla.empresa, self.empresa)
                 self.assertEqual(plantilla.tipo_documento, tipo)
                 self.assertTrue(plantilla.activa)
+
+    def test_vista_renderiza_todos_los_campos_contractuales(self):
+        self.client.force_login(self.usuario_admin)
+        respuesta = self.client.get(
+            reverse("recursos_humanos:plantilla_contrato_create")
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        for nombre in (
+            "empresa",
+            "nombre",
+            "tipo_documento",
+            "archivo",
+            "descripcion",
+            "variables_detectadas",
+            "activa",
+            "es_predeterminada",
+        ):
+            with self.subTest(campo=nombre):
+                self.assertContains(respuesta, f'name="{nombre}"')
+        self.assertContains(respuesta, '<textarea', count=2)
+
+    def test_variables_contractuales_se_guardan_desde_formulario(self):
+        formulario = PlantillaContratoNuevaForm(
+            data=self.datos_formulario(
+                PlantillaDocumento.TipoDocumento.TIEMPO_INDETERMINADO
+            ),
+            files={"archivo": self.archivo("indeterminado.docx")},
+        )
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+        plantilla = formulario.save()
+        self.assertEqual(
+            plantilla.variables_detectadas,
+            "trabajador_nombre_completo\nfecha_inicio\nvigencia_texto",
+        )
 
     def test_formulario_rechaza_tipo_legacy_y_archivo_no_docx(self):
         formulario = PlantillaContratoNuevaForm(

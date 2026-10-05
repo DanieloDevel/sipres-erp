@@ -16,8 +16,12 @@ class PermisoLaboralForm(forms.ModelForm):
         model = PermisoLaboral
         fields = ["trabajador", "fecha_inicio", "fecha_fin", "motivo", "observaciones", "evidencia"]
         widgets = {
-            "fecha_inicio": forms.DateInput(attrs={"type": "date"}),
-            "fecha_fin": forms.DateInput(attrs={"type": "date"}),
+            "fecha_inicio": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
+            ),
+            "fecha_fin": forms.DateInput(
+                attrs={"type": "date"}, format="%Y-%m-%d"
+            ),
             "motivo": forms.Textarea(attrs={"rows": 3}),
             "observaciones": forms.Textarea(attrs={"rows": 3}),
         }

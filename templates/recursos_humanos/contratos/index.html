@@ -77,6 +77,13 @@
                             {% if contrato.salario_contractual_diario is not None %}
                             <strong>${{ contrato.salario_contractual_diario }}</strong>
                             <small>Copia histórica</small>
+                            {% if contrato.salario_minimo_referencia_id %}
+                            <small>
+                                Mínimo de referencia:
+                                ${{ contrato.salario_minimo_referencia.monto_diario }}
+                                ({{ contrato.salario_minimo_referencia.anio }})
+                            </small>
+                            {% endif %}
                             {% else %}
                             <span class="ui-badge warning">Histórico sin dato verificable</span>
                             {% endif %}
@@ -90,7 +97,13 @@
                             </span>
                         </td>
 
-                        <td>{{ contrato.fecha_generacion|date:"d/m/Y H:i" }}</td>
+                        <td>
+                            {% if contrato.fecha_generacion_documento %}
+                            {{ contrato.fecha_generacion_documento|date:"d/m/Y H:i" }}
+                            {% elif contrato.estado != 'BORRADOR' %}
+                            {{ contrato.fecha_generacion|date:"d/m/Y H:i" }}
+                            {% else %}—{% endif %}
+                        </td>
 
                         <td class="ui-actions">
                             <div class="ui-actions-inner">
@@ -99,6 +112,29 @@
                                     title="Editar borrador contractual">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
+                                <form method="post"
+                                    action="{% url 'recursos_humanos:contrato_borrador_generar' contrato.id %}"
+                                    class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-link p-0"
+                                        title="Generar contrato">
+                                        <i class="bi bi-file-earmark-arrow-down"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                                {% if puede_editar_contrato and contrato.tipo_relacion and not contrato.tipo_contrato %}
+                                {% if contrato.estado == 'GENERADO' or contrato.estado == 'DESCARGADO' %}
+                                <form method="post"
+                                    action="{% url 'recursos_humanos:contrato_regresar_borrador' contrato.id %}"
+                                    class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-link p-0"
+                                        title="Editar contrato">
+                                        <i class="bi bi-pencil-square"></i>
+                                        <span class="visually-hidden">Editar contrato</span>
+                                    </button>
+                                </form>
+                                {% endif %}
                                 {% endif %}
                                 {% if contrato.archivo_generado %}
                                 <a href="{% url 'recursos_humanos:contrato_download' contrato.id %}"
@@ -114,7 +150,7 @@
                                 </a>
                                 {% endif %}
 
-                                {% if puede_editar_contrato and contrato.estado != 'BORRADOR' %}<a href="{% url 'recursos_humanos:contrato_subir_firmado' contrato.id %}?embed=1"
+                                {% if puede_editar_contrato and contrato.estado == 'GENERADO' or puede_editar_contrato and contrato.estado == 'DESCARGADO' or puede_editar_contrato and contrato.estado == 'FIRMADO' %}<a href="{% url 'recursos_humanos:contrato_subir_firmado' contrato.id %}?embed=1"
                                     title="Subir o reemplazar contrato firmado">
                                     <i class="bi bi-upload"></i>
                                 </a>{% endif %}

@@ -78,3 +78,35 @@
         grid-template-columns: 1fr;
     }
 }
+
+.sipres-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    color: var(--sipres-text);
+    background: var(--sipres-info-soft);
+    border: 1px solid #bfdbfe;
+    border-radius: var(--sipres-radius-card);
+    font-size: 0.84rem;
+    line-height: 1.45;
+}
+.sipres-alert > i {
+    color: var(--sipres-info);
+    font-size: 1rem;
+}
+.sipres-alert--success {
+    background: var(--sipres-success-soft);
+    border-color: #bbf7d0;
+}
+.sipres-alert--success > i { color: var(--sipres-success); }
+.sipres-alert--warning {
+    background: var(--sipres-warning-soft);
+    border-color: #fed7aa;
+}
+.sipres-alert--warning > i { color: var(--sipres-warning); }
+.sipres-alert--danger {
+    background: var(--sipres-danger-soft);
+    border-color: #fecaca;
+}
+.sipres-alert--danger > i { color: var(--sipres-danger); }

@@ -1,4 +1,4 @@
-<div class="modal fade"
+<div class="modal fade sipres-modal sipres-modal--warning"
      id="modalCorregirValidacion{{ validacion.pk }}"
      tabindex="-1"
      aria-labelledby="modalCorregirValidacionLabel{{ validacion.pk }}"
@@ -16,7 +16,11 @@
 
                 <div class="modal-header">
 
-                    <div>
+                    <div class="sipres-modal__heading">
+
+                        <span class="sipres-modal__icon"><i class="bi bi-pencil-square"></i></span>
+
+                        <div>
 
                         <h5 class="modal-title"
                             id="modalCorregirValidacionLabel{{ validacion.pk }}">
@@ -27,6 +31,8 @@
 
                         <div class="small text-muted mt-1">
                             {{ validacion.detalle_requisicion.descripcion|truncatechars:90 }}
+                        </div>
+
                         </div>
 
                     </div>
@@ -45,7 +51,7 @@
                 <div class="modal-body">
 
 
-                    <div class="alert alert-warning d-flex gap-2">
+                    <div class="sipres-alert sipres-alert--warning d-flex gap-2">
 
                         <i class="bi bi-exclamation-triangle-fill"></i>
 
@@ -68,7 +74,7 @@
 
 
                     <label for="motivoCorreccion{{ validacion.pk }}"
-                           class="form-label fw-semibold">
+                           class="sipres-label">
 
                         ¿Qué cambió físicamente?
 
@@ -77,14 +83,14 @@
 
                     <textarea name="motivo"
                               id="motivoCorreccion{{ validacion.pk }}"
-                              class="form-control"
+                              class="sipres-textarea"
                               rows="4"
                               required
                               minlength="5"
                               placeholder="Ejemplo: Se encontró otra bobina con aproximadamente 85 metros disponibles."></textarea>
 
 
-                    <div class="form-text mt-2">
+                    <div class="sipres-help mt-2">
 
                         La corrección afectará únicamente esta partida.
                         Las demás permanecen sin cambios.
@@ -99,7 +105,7 @@
                 <div class="modal-footer">
 
                     <button type="button"
-                            class="btn btn-outline-secondary"
+                            class="sipres-btn sipres-btn-secondary"
                             data-bs-dismiss="modal">
 
                         Cancelar
@@ -108,7 +114,7 @@
 
 
                     <button type="submit"
-                            class="btn btn-warning">
+                            class="sipres-btn sipres-btn-primary">
 
                         <i class="bi bi-pencil-square"></i>
                         Reabrir partida

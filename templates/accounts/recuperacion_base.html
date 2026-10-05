@@ -1,0 +1,34 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recuperar acceso | SiPREs</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/base/variables.css' %}">
+  <link rel="stylesheet" href="{% static 'css/modules/auth.css' %}">
+  <link rel="icon" type="image/png" href="{% static 'img/sipres_fav.png' %}">
+</head>
+<body>
+  <main class="auth-page">
+    <section class="auth-panel auth-brand-panel" aria-hidden="true">
+      <div class="auth-brand-content">
+        <div class="auth-brand-logo"><img src="{% static 'img/logo/sipres_blanco.png' %}" alt=""></div>
+        <div class="auth-brand-footer"><span>Acceso seguro</span><span>Cuenta del trabajador</span></div>
+      </div>
+    </section>
+    <section class="auth-panel auth-form-panel">
+      <div class="auth-card">
+        <div class="auth-card-icon"><i class="bi bi-shield-lock"></i></div>
+        <div class="auth-card-header">
+          <h1>Recuperar acceso</h1>
+          <p>Restablece la contraseña de tu cuenta de SiPREs.</p>
+        </div>
+        {% block contenido %}{% endblock %}
+        <div class="auth-card-footer"><a href="{% url 'accounts:login' %}">Volver al inicio de sesión</a></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

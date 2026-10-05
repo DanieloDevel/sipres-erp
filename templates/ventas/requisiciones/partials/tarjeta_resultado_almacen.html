@@ -144,6 +144,16 @@
                     </small>
                 </div>
 
+                <div>
+                    <span>Cubierto</span>
+
+                    <strong>
+                        {{ validacion.cantidad_cubierta|floatformat:2 }}
+                    </strong>
+
+                    <small>{{ detalle.unidad|default:"" }}</small>
+                </div>
+
 
                 <div>
                     <span>Faltante</span>
@@ -191,9 +201,9 @@
             {% endif %}
 
 
-            {% if validacion.primera_sugerencia %}
+            {% if validacion.sugerencias_toma.all %}
 
-                {% with sugerencia=validacion.primera_sugerencia %}
+                {% for sugerencia in validacion.sugerencias_toma.all %}
 
                     <div class="ventas-ubicacion-material">
 
@@ -202,7 +212,7 @@
                         <div>
 
                             <span>
-                                Ubicación en almacén
+                                Tomar {{ sugerencia.cantidad_sugerida_tomar|floatformat:2 }} de
                             </span>
 
                             <strong>
@@ -218,8 +228,15 @@
 
                     </div>
 
-                {% endwith %}
+                {% endfor %}
 
+            {% endif %}
+
+            {% if validacion.observaciones_almacen %}
+                <div class="ventas-material-explicacion">
+                    <i class="bi bi-chat-left-text"></i>
+                    <span><strong>Observación de Almacén:</strong> {{ validacion.observaciones_almacen }}</span>
+                </div>
             {% endif %}
 
 
@@ -265,6 +282,14 @@
 
             </div>
 
+            <div class="ventas-decision-guardada">
+                <i class="bi bi-info-circle-fill"></i>
+                <div>
+                    <span>Decisión técnica</span>
+                    <strong>Ninguna decisión necesaria</strong>
+                </div>
+            </div>
+
         {% endif %}
 
 
@@ -301,6 +326,7 @@
              FORMULARIO DE DECISIÓN
         =================================================== -->
 
+        {% if not validacion.es_disponible_automatico %}
         <form method="post"
               action="{% url 'ventas:requisicion_material_decidir_validacion_proyectos' requisicion.pk validacion.pk %}?embed=1"
               class="ventas-decision-form">
@@ -509,6 +535,30 @@
             {% endif %}
 
         </form>
+        {% endif %}
+
+        {% if not validacion.esta_pendiente_proyectos %}
+            <div class="ventas-producto-encontrado">
+                <i class="bi bi-box-arrow-right"></i>
+                <div>
+                    <span>Resultado para preparación</span>
+                    {% if validacion.cantidad_preparar_ui > 0 and validacion.producto_preparar_ui %}
+                        <strong>
+                            {{ validacion.cantidad_preparar_ui|floatformat:2 }}
+                            {{ detalle.unidad|default:"" }} ·
+                            {{ validacion.producto_preparar_ui.nombre }}
+                        </strong>
+                        {% if validacion.cantidad_compra_ui > 0 %}
+                            <small>
+                                {{ validacion.cantidad_compra_ui|floatformat:2 }} pendiente(s) de compra.
+                            </small>
+                        {% endif %}
+                    {% else %}
+                        <strong>Esta partida no se preparará.</strong>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
 
     </div>
 

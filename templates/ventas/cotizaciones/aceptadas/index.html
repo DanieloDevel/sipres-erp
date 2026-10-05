@@ -1,38 +1,36 @@
 {% extends 'base/base_embed.html' %}
 {% load static humanize l10n %}
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}?v=anticipos-1">
+<link rel="stylesheet"
+      href="{% static 'css/modules/ventas/cotizaciones/aceptadas.css' %}?v=2">
 {% endblock %}
 
 {% block content %}
-<div class="ui-page ventas-page">
-    <div class="ui-header ventas-envio-header-compacto">
-        <div class="ventas-envio-header-title">
-            <span class="ui-section-label">Ventas</span>
-
-            <h1>Cotizaciones aceptadas</h1>
-
-            <p>
-                Seguimiento de cotizaciones aceptadas por el cliente, anticipo requerido
-                y condición de pago antes de liberar operación.
+<div class="sipres-page ventas-page ventas-list-page">
+    <header class="sipres-page-header">
+        <div class="sipres-page-header__content">
+            <h1 class="sipres-page-title">Cotizaciones aceptadas</h1>
+            <p class="sipres-page-subtitle">
+                Da seguimiento a las cotizaciones aceptadas y a la condición de pago antes de liberar la operación.
             </p>
         </div>
+    </header>
 
-        <form method="get" class="ventas-envio-filtros-compactos">
+        <form method="get" class="sipres-card sipres-card--compact sipres-form ventas-list-filters">
             <input type="hidden" name="embed" value="1">
 
-            <div class="ventas-envio-filter-field ventas-envio-filter-search">
-                <label>Buscar</label>
+            <div class="sipres-field ventas-list-filter-search">
+                <label class="sipres-label">Buscar</label>
                 <input type="text"
                        name="q"
                        value="{{ q }}"
-                       class="form-control"
+                       class="form-control sipres-input"
                        placeholder="Folio, cliente, asunto o expediente">
             </div>
 
-            <div class="ventas-envio-filter-field">
-                <label>Estado anticipo</label>
-                <select name="estado_anticipo" class="form-select">
+            <div class="sipres-field ventas-list-filter-state">
+                <label class="sipres-label">Estado anticipo</label>
+                <select name="estado_anticipo" class="form-select sipres-select">
                     <option value="">Todos</option>
 
                     {% for value, label in estados_anticipo %}
@@ -43,23 +41,23 @@
                 </select>
             </div>
 
-            <div class="ventas-envio-filter-actions">
-                <button type="submit" class="btn btn-primary">
+            <div class="ventas-list-filter-actions">
+                <button type="submit" class="sipres-btn sipres-btn-primary">
                     <i class="bi bi-search"></i>
                     Filtrar
                 </button>
 
                 <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
-                   class="btn btn-outline-secondary">
+                   class="sipres-btn sipres-btn-secondary">
+                    <i class="bi bi-x-circle"></i>
                     Limpiar
                 </a>
             </div>
         </form>
-    </div>
 
-    <div class="ui-card">
-        <div class="table-responsive">
-            <table class="table ui-table ventas-envio-table align-middle">
+    <section class="sipres-card ventas-list-card">
+        <div class="sipres-table-wrap">
+            <table class="sipres-table ventas-aceptadas-table">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -67,10 +65,10 @@
                         <th>Cliente</th>
                         <th>Tipo cliente</th>
                         <th>Total</th>
-                        <th>Anticipo</th>
-                        <th>Recibido</th>
-                        <th title="Monto pendiente para completar el anticipo requerido">
-                            Restante por pagar
+                        <th>Anticipo requerido</th>
+                        <th>Total recibido</th>
+                        <th title="Saldo del total de la cotización menos todos los pagos registrados">
+                            Saldo total pendiente
                         </th>
                         <th>Estado</th>
                         <th>Expediente</th>
@@ -84,8 +82,8 @@
                         <td>{{ forloop.counter }}</td>
 
                         <td>
-                            <strong>{{ cotizacion.folio }}</strong>
-                            <div class="text-muted small">
+                            <strong class="ventas-list-folio">{{ cotizacion.folio }}</strong>
+                            <div class="ventas-list-secondary">
                                 {{ cotizacion.asunto|default:"Sin asunto" }}
                             </div>
                         </td>
@@ -93,13 +91,13 @@
                         <td>{{ cotizacion.cliente.nombre_comercial }}</td>
 
                         <td>
-                            <span class="badge bg-light text-dark">
+                            <span class="sipres-badge sipres-badge--muted">
                                 {{ cotizacion.cliente.get_tipo_cliente_display }}
                             </span>
                         </td>
 
                         <td>
-                            <strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong>
+                            <strong class="ventas-list-amount">${{ cotizacion.total|floatformat:2|intcomma }}</strong>
                         </td>
 
                         <td>
@@ -115,7 +113,7 @@
 
                         <td>
                             {% if cotizacion.control_anticipo_obj %}
-                                ${{ cotizacion.control_anticipo_obj.monto_recibido|floatformat:2|intcomma }}
+                                <strong class="ventas-list-amount">${{ cotizacion.control_anticipo_obj.monto_recibido|floatformat:2|intcomma }}</strong>
                             {% else %}
                                 <span class="text-muted">$0.00</span>
                             {% endif %}
@@ -123,19 +121,23 @@
 
                         <td>
                             {% if cotizacion.control_anticipo_obj %}
-                                ${{ cotizacion.control_anticipo_obj.saldo_pendiente|floatformat:2|intcomma }}
+                                <strong class="ventas-list-balance">${{ cotizacion.control_anticipo_obj.saldo_total_pendiente|floatformat:2|intcomma }}</strong>
+                                <div class="small text-muted">
+                                    Total menos pagos registrados
+                                </div>
                             {% else %}
-                                <span class="text-muted">Sin dato</span>
+                                <strong class="ventas-list-balance">${{ cotizacion.total|floatformat:2|intcomma }}</strong>
+                                <div class="small text-muted">Sin pagos registrados</div>
                             {% endif %}
                         </td>
 
                         <td>
                             {% if cotizacion.control_anticipo_obj %}
-                                <span class="badge bg-info text-dark">
+                                <span class="sipres-badge {% if cotizacion.control_anticipo_obj.estado == 'RECIBIDO' or cotizacion.control_anticipo_obj.estado == 'NO_REQUIERE' %}sipres-badge--success{% elif cotizacion.control_anticipo_obj.estado == 'PARCIAL' %}sipres-badge--warning{% else %}sipres-badge--pending{% endif %}">
                                     {{ cotizacion.control_anticipo_obj.get_estado_display }}
                                 </span>
                             {% else %}
-                                <span class="badge bg-secondary">Pendiente</span>
+                                <span class="sipres-badge sipres-badge--pending">Pendiente</span>
                             {% endif %}
                         </td>
 
@@ -151,16 +153,16 @@
                         </td>
 
                         <td>
-                            <div class="ventas-envio-actions">
+                            <div class="ventas-aceptadas-actions">
                                 <a href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=aceptadas"
-                                   class="btn btn-sm btn-outline-secondary"
+                                   class="sipres-btn sipres-btn-secondary sipres-btn-sm"
                                    title="Ver cotización">
                                     <i class="bi bi-eye"></i>
                                     Ver cotización
                                 </a>
 
                                 <button type="button"
-                                        class="btn btn-sm btn-primary"
+                                        class="sipres-btn sipres-btn-primary sipres-btn-sm"
                                         data-bs-toggle="modal"
                                         data-bs-target="#modalAnticipo{{ cotizacion.pk }}"
                                         title="Registrar anticipo o condición de pago">
@@ -173,31 +175,33 @@
                                         <form method="post"
                                             action="{% url 'ventas:cotizacion_enviar_proyectos' cotizacion.pk %}"
                                             class="d-inline"
-                                            onsubmit="return confirm('¿Entregar esta cotización aprobada a Proyectos para que prepare la requisición?');">
+                                            data-sipres-confirm="true"
+                                            data-confirm-title="Entregar a Proyectos"
+                                            data-confirm-message="¿Entregar esta cotización aprobada a Proyectos para que prepare la requisición?">
                                             {% csrf_token %}
 
                                             <button type="submit"
-                                                    class="btn btn-sm btn-outline-dark"
+                                                    class="sipres-btn sipres-btn-secondary sipres-btn-sm"
                                                     title="Entregar a Proyectos">
                                                 <i class="bi bi-kanban"></i>
                                                 Entregar a Proyectos
                                             </button>
                                         </form>
                                         {% elif cotizacion.fecha_envio_proyectos and not cotizacion.requisicion_material_obj %}
-                                        <span class="badge text-bg-info" title="Proyectos debe generar la requisición">En Proyectos</span>
+                                        <span class="sipres-badge sipres-badge--info" title="Proyectos debe generar la requisición">En Proyectos</span>
                                         {% else %}
                                         <a href="{% url 'ventas:requisicion_material_detail' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=aceptadas"
-                                        class="btn btn-sm btn-outline-success"
+                                        class="sipres-btn sipres-btn-success sipres-btn-sm"
                                         title="Ver requisición de material">
                                             <i class="bi bi-box-seam"></i>
                                             Ver requisición
                                         </a>
                                         {% if cotizacion.requisicion_material_obj %}
                                             {% if cotizacion.requisicion_material_obj.resultado_almacen_enviado %}
-                                                <span class="badge text-bg-info" title="Proyectos está resolviendo el resultado de Almacén">En revisión de Proyectos</span>
+                                                <span class="sipres-badge sipres-badge--info" title="Proyectos está resolviendo el resultado de Almacén">En revisión de Proyectos</span>
                                             {% else %}
                                                 <button type="button"
-                                                        class="btn btn-sm btn-outline-secondary"
+                                                        class="sipres-btn sipres-btn-secondary sipres-btn-sm"
                                                         disabled
                                                         title="Almacén todavía no envía el resultado">
                                                     <i class="bi bi-hourglass-split"></i>
@@ -213,15 +217,18 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="11" class="text-center text-muted py-4">
-                            No hay cotizaciones aceptadas pendientes de seguimiento.
+                        <td colspan="11">
+                            <div class="ventas-list-empty">
+                                <i class="bi bi-check2-circle"></i>
+                                <span>No hay cotizaciones aceptadas pendientes de seguimiento.</span>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 </div>
 
 {% for cotizacion in cotizaciones %}
@@ -394,7 +401,7 @@
                         <div class="d-flex justify-content-between align-items-center">
 
                             <span>
-                                Restante por pagar
+                                Restante del anticipo
                             </span>
 
                             <strong class="js-anticipo-restante">
@@ -404,7 +411,7 @@
                         </div>
 
                         <div class="small text-muted mt-1">
-                            Monto pendiente para completar el anticipo requerido.
+                            Monto pendiente para completar solamente el anticipo requerido.
                         </div>
 
                     </div>
@@ -599,4 +606,5 @@
 {% endfor %}
 
 <script src="{% static 'js/modules/ventas/cotizaciones/anticipo_modal.js' %}?v=1"></script>
+<script src="{% static 'js/modules/ventas/cotizaciones/listados_confirmacion.js' %}?v=2"></script>
 {% endblock %}

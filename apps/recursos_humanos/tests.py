@@ -18,6 +18,7 @@ from openpyxl import load_workbook
 
 from apps.direccion.models import Empresa
 from apps.recursos_humanos.forms import (
+    ActaAdministrativaForm,
     BajaTrabajadorForm,
     MemorandumForm,
     RenunciaVoluntariaFirmadaForm,
@@ -138,6 +139,63 @@ from apps.recursos_humanos.services.expedientes_service import (
 )
 
 from apps.sistema.models import NotificacionSistema
+
+
+class TestigosActaAdministrativaTests(TestCase):
+    def test_solo_muestra_testigos_autorizados_por_usuario(self):
+        empresa = Empresa.objects.create(
+            nombre_comercial="Empresa testigos", razon_social="Empresa Testigos SA"
+        )
+        area = Area.objects.create(nombre="Área testigos")
+        puesto = Puesto.objects.create(nombre="Jefe de área testigos")
+        ids_autorizados = []
+        for indice, username in enumerate(("fabiola.preza", "anabell.coria"), 1):
+            usuario = get_user_model().objects.create_user(username=username)
+            trabajador = Trabajador.objects.create(
+                nombre=username.split(".")[0].title(),
+                apellido_paterno=username.split(".")[1].title(),
+                sexo=Trabajador.Sexo.FEMENINO,
+                curp=f"TEST000101MDFXX{indice:03d}",
+                rfc=f"TEST000101{indice:03d}",
+                empresa=empresa,
+                area=area,
+                puesto=puesto,
+                usuario=usuario,
+                salario_real_diario="400.00",
+            )
+            ids_autorizados.append(trabajador.pk)
+        no_autorizado = Trabajador.objects.create(
+            nombre="Otra",
+            apellido_paterno="Jefatura",
+            sexo=Trabajador.Sexo.FEMENINO,
+            curp="OTRA000101MDFXXX01",
+            rfc="OTRA000101A01",
+            empresa=empresa,
+            area=area,
+            puesto=puesto,
+            salario_real_diario="400.00",
+        )
+
+        formulario = ActaAdministrativaForm()
+
+        self.assertCountEqual(
+            formulario.fields["testigo_1_trabajador"].queryset.values_list(
+                "pk", flat=True
+            ),
+            ids_autorizados,
+        )
+        self.assertCountEqual(
+            formulario.fields["testigo_2_trabajador"].queryset.values_list(
+                "pk", flat=True
+            ),
+            ids_autorizados,
+        )
+        self.assertNotIn(
+            no_autorizado.pk,
+            formulario.fields["testigo_1_trabajador"].queryset.values_list(
+                "pk", flat=True
+            ),
+        )
 
 
 class MotorVacacionesTests(SimpleTestCase):
@@ -1048,6 +1106,7 @@ class ExpedienteYListadoTrabajadorTests(TestCase):
         }
         respuesta = self.client.post(url, datos)
         self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(respuesta.url, "/recursos-humanos/resguardos/?embed=1")
         resguardo = self.trabajador.resguardos.get()
         self.assertEqual(resguardo.detalles.count(), 1)
         self.assertEqual(resguardo.detalles.get().tipo_articulo, "Limpieza")
@@ -1080,6 +1139,100 @@ class ExpedienteYListadoTrabajadorTests(TestCase):
     def setUp(self):
         self.client.force_login(self.superusuario)
 
+    def test_detalle_trabajador_habilita_resguardo_y_expediente_con_origen(self):
+        respuesta = self.client.get(reverse(
+            "recursos_humanos:trabajador_detail",
+            args=[self.trabajador.pk],
+        ))
+        parametros = (
+            f"?embed=1&amp;origen=trabajador_detail&amp;trabajador_id={self.trabajador.pk}"
+        )
+        self.assertContains(
+            respuesta,
+            reverse(
+                "recursos_humanos:resguardo_create_trabajador",
+                args=[self.trabajador.pk],
+            ) + parametros,
+            html=False,
+        )
+        self.assertContains(
+            respuesta,
+            reverse(
+                "recursos_humanos:expediente_detail",
+                args=[self.trabajador.pk],
+            ) + parametros,
+            html=False,
+        )
+
+    def test_resguardo_desde_trabajador_precarga_y_regresa_al_detalle(self):
+        ruta = reverse(
+            "recursos_humanos:resguardo_create_trabajador",
+            args=[self.trabajador.pk],
+        )
+        url = (
+            f"{ruta}?embed=1&origen=trabajador_detail&trabajador_id={self.trabajador.pk}"
+        )
+        pagina = self.client.get(url)
+        campo = pagina.context["form"].fields["trabajador"]
+        self.assertEqual(campo.initial, self.trabajador)
+        self.assertTrue(campo.disabled)
+        self.assertContains(
+            pagina,
+            f'{reverse("recursos_humanos:trabajador_detail", args=[self.trabajador.pk])}?embed=1',
+        )
+
+        respuesta = self.client.post(url, {
+            "responsable_entrega": "RH",
+            "fecha_entrega": timezone.localdate().isoformat(),
+            "detalles-TOTAL_FORMS": "1",
+            "detalles-INITIAL_FORMS": "0",
+            "detalles-MIN_NUM_FORMS": "1",
+            "detalles-MAX_NUM_FORMS": "1000",
+            "detalles-0-tipo_articulo": "Limpieza",
+            "detalles-0-tipo_control": "DESGASTE_USO",
+            "detalles-0-nombre_articulo": "Paño",
+            "detalles-0-cantidad": "1",
+        })
+        self.assertRedirects(
+            respuesta,
+            f'{reverse("recursos_humanos:trabajador_detail", args=[self.trabajador.pk])}?embed=1',
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(self.trabajador.resguardos.count(), 1)
+
+    def test_expediente_con_origen_regresa_al_detalle_y_normal_a_lista(self):
+        ruta = reverse(
+            "recursos_humanos:expediente_detail",
+            args=[self.trabajador.pk],
+        )
+        contextual = self.client.get(
+            ruta,
+            {
+                "embed": "1",
+                "origen": "trabajador_detail",
+                "trabajador_id": self.trabajador.pk,
+            },
+        )
+        self.assertContains(
+            contextual,
+            f'{reverse("recursos_humanos:trabajador_detail", args=[self.trabajador.pk])}?embed=1',
+        )
+        normal = self.client.get(ruta, {"embed": "1"})
+        self.assertContains(
+            normal,
+            f'{reverse("recursos_humanos:expedientes")}?embed=1',
+        )
+
+    def test_resguardo_sin_origen_conserva_regreso_al_expediente(self):
+        respuesta = self.client.get(reverse(
+            "recursos_humanos:resguardo_create_trabajador",
+            args=[self.trabajador.pk],
+        ))
+        self.assertContains(
+            respuesta,
+            f'{reverse("recursos_humanos:expediente_detail", args=[self.trabajador.pk])}?embed=1',
+        )
+
     def test_reemplazo_de_documento_deja_una_sola_version_activa(self):
         anterior = DocumentoTrabajador.objects.create(
             trabajador=self.trabajador,
@@ -1110,7 +1263,105 @@ class ExpedienteYListadoTrabajadorTests(TestCase):
         )
         self.assertEqual(respuesta.status_code, 200)
         libro = load_workbook(BytesIO(respuesta.content))
-        self.assertEqual(libro["Trabajadores"]["B2"].value, "ANA ARCHIVO")
+        self.assertEqual(libro["Trabajadores activos"]["B2"].value, "ANA ARCHIVO")
+        self.assertEqual(libro.sheetnames, ["Trabajadores activos", "Bajas"])
+        self.assertNotIn("FECHA DE BAJA", [c.value for c in libro.worksheets[0][1]])
+
+    def test_exportacion_separa_bajas_en_mismo_libro(self):
+        self.trabajador.activo = False
+        self.trabajador.estado_laboral = Trabajador.EstadoLaboral.BAJA
+        self.trabajador.save()
+        respuesta = self.client.get(reverse("recursos_humanos:trabajadores_exportar"))
+        libro = load_workbook(BytesIO(respuesta.content))
+        self.assertEqual(libro["Trabajadores activos"].max_row, 1)
+        self.assertEqual(libro["Bajas"]["B2"].value, "ANA ARCHIVO")
+
+    def test_descarga_selectiva_valida_y_solo_incluye_elegido(self):
+        with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            for tipo in (DocumentoTrabajador.TipoDocumento.CURP, DocumentoTrabajador.TipoDocumento.INE):
+                DocumentoTrabajador.objects.create(
+                    trabajador=self.trabajador, tipo_documento=tipo, nombre=tipo,
+                    archivo=SimpleUploadedFile(f"{tipo}.pdf", tipo.encode()),
+                )
+            url = reverse("recursos_humanos:expediente_documentos_zip", args=[self.trabajador.pk])
+            pagina = self.client.get(url, {"seleccionar": "1"})
+            self.assertEqual(pagina.status_code, 200)
+            opciones = pagina.context["opciones"]
+            self.assertEqual(len(opciones), 2)
+            detalle = self.client.get(reverse("recursos_humanos:expediente_detail", args=[self.trabajador.pk]))
+            self.assertContains(detalle, 'id="descargaDocumentosModal"')
+            self.assertEqual(len(detalle.context["opciones_descarga"]), 2)
+            error_modal = self.client.post(url, {}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+            self.assertEqual(error_modal.status_code, 400)
+            self.assertIn("error", error_modal.json())
+            for datos in ({}, {"documentos": ["ajeno"]}):
+                self.assertEqual(self.client.post(url, datos).status_code, 400)
+            respuesta = self.client.post(url, {"documentos": [opciones[0]["clave"]]})
+            with zipfile.ZipFile(BytesIO(b"".join(respuesta.streaming_content))) as archivo:
+                documentos = [n for n in archivo.namelist() if n.endswith(".pdf")]
+                self.assertEqual(len(documentos), 1)
+            respuesta = self.client.post(url, {"alcance": "todos"})
+            with zipfile.ZipFile(BytesIO(b"".join(respuesta.streaming_content))) as archivo:
+                self.assertEqual(len([n for n in archivo.namelist() if n.endswith(".pdf")]), 2)
+
+    def test_descarga_selectiva_incluye_varios_documentos_elegidos(self):
+        with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            for numero, tipo in enumerate((
+                DocumentoTrabajador.TipoDocumento.CURP,
+                DocumentoTrabajador.TipoDocumento.INE,
+                DocumentoTrabajador.TipoDocumento.RFC,
+            )):
+                DocumentoTrabajador.objects.create(
+                    trabajador=self.trabajador,
+                    tipo_documento=tipo,
+                    nombre=f"Documento {numero}",
+                    archivo=SimpleUploadedFile(f"documento-{numero}.pdf", b"archivo"),
+                )
+            url = reverse("recursos_humanos:expediente_documentos_zip", args=[self.trabajador.pk])
+            opciones = self.client.get(url, {"seleccionar": "1"}).context["opciones"]
+            respuesta = self.client.post(url, {
+                "documentos": [opciones[0]["clave"], opciones[2]["clave"]],
+            })
+            with zipfile.ZipFile(BytesIO(b"".join(respuesta.streaming_content))) as archivo:
+                self.assertEqual(len([n for n in archivo.namelist() if n.endswith(".pdf")]), 2)
+
+    def test_descarga_expediente_sin_documentos_no_genera_zip(self):
+        url = reverse("recursos_humanos:expediente_documentos_zip", args=[self.trabajador.pk])
+        respuesta = self.client.get(url)
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(respuesta.url, f"/recursos-humanos/expedientes/{self.trabajador.pk}/?embed=1")
+
+    def test_descarga_exige_permiso_editar_rrhh(self):
+        usuario = get_user_model().objects.create_user(
+            username="sin-permiso-descarga",
+            password="prueba",
+        )
+        PerfilUsuarioSistema.objects.create(usuario=usuario, activo=True)
+        self.client.force_login(usuario)
+        respuesta = self.client.get(reverse(
+            "recursos_humanos:expediente_documentos_zip",
+            args=[self.trabajador.pk],
+        ))
+        self.assertEqual(respuesta.status_code, 403)
+
+    def test_descarga_selectiva_funciona_en_expediente_historico(self):
+        with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            self.trabajador.activo = False
+            self.trabajador.estado_laboral = Trabajador.EstadoLaboral.BAJA
+            self.trabajador.save(update_fields=["activo", "estado_laboral"])
+            BajaTrabajador.objects.create(
+                trabajador=self.trabajador,
+                tipo_baja=BajaTrabajador.TipoBaja.TERMINO_CONTRATO,
+                fecha_baja=timezone.localdate(),
+                motivo="Cierre.",
+                documento_baja=SimpleUploadedFile("baja-selectiva.pdf", b"baja"),
+            )
+            url = reverse("recursos_humanos:expediente_documentos_zip", args=[self.trabajador.pk])
+            opcion = self.client.get(url, {"seleccionar": "1"}).context["opciones"][0]
+            respuesta = self.client.post(url, {"documentos": [opcion["clave"]]})
+            with zipfile.ZipFile(BytesIO(b"".join(respuesta.streaming_content))) as archivo:
+                nombres = archivo.namelist()
+            self.assertTrue(any(n.startswith("03_renuncias_y_bajas/") for n in nombres))
 
     def test_formulario_y_listados_renderizan(self):
         respuestas = [
@@ -2888,6 +3139,18 @@ class TrabajadorCreateCuentaIntegrationTests(TestCase):
         copia.usuario = None
         with self.assertRaises(IntegrityError), transaction.atomic():
             Trabajador.objects.bulk_create([copia])
+
+    def test_recuperacion_elige_cuenta_nueva_con_mismo_correo(self):
+        from apps.accounts.forms import RecuperacionTrabajadorForm
+        anterior = self.preparar_historico()
+        anterior.correo = "reingreso@example.com"
+        anterior.save()
+        datos = self.datos_trabajador()
+        datos.update(confirmar_reingreso="on", fecha_ingreso="2026-09-20", correo=anterior.correo)
+        self.client.post(reverse("recursos_humanos:trabajador_create"), datos)
+        nuevo = Trabajador.objects.exclude(pk=anterior.pk).get()
+        usuarios = list(RecuperacionTrabajadorForm().get_users(anterior.correo))
+        self.assertEqual([u.pk for u in usuarios], [nuevo.usuario_id])
 
     @classmethod
     def setUpTestData(cls):

@@ -1,5 +1,5 @@
 {% extends "base/base_embed.html" %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}{{ cliente.nombre_comercial }}{% endblock %}
 
@@ -10,6 +10,7 @@
 {% block content %}
 
 <div class="ui-page ventas-page">
+    {% tiene_permiso user "VENTAS" "crear" as puede_crear_ventas %}
 
     <div class="ui-header">
         <div>
@@ -24,6 +25,19 @@
         </div>
 
         <div class="ui-header-actions">
+            {% if puede_crear_ventas and cliente.activo %}
+                <a href="{% url 'ventas:expediente_create' %}?cliente={{ cliente.pk }}&origen=cliente&embed=1"
+                   class="btn btn-success"
+                   data-open-tab="true"
+                   data-tab-id="ventas-expediente-nuevo-cliente-{{ cliente.pk }}"
+                   data-tab-title="Nuevo servicio - {{ cliente.nombre_comercial }}"
+                   data-tab-icon="bi-folder-plus"
+                   data-tab-url="{% url 'ventas:expediente_create' %}?cliente={{ cliente.pk }}&origen=cliente&embed=1">
+                    <i class="bi bi-folder-plus"></i>
+                    Crear expediente
+                </a>
+            {% endif %}
+
             <a href="{% url 'ventas:cliente_update' cliente.pk %}?embed=1"
                class="btn btn-primary"
                data-open-tab="true"

@@ -107,6 +107,16 @@ urlpatterns = [
         views.contrato_borrador_update,
         name="contrato_borrador_update",
     ),
+    path(
+        "contratos/borradores/<int:pk>/generar/",
+        views.contrato_borrador_generar,
+        name="contrato_borrador_generar",
+    ),
+    path(
+        "contratos/<int:pk>/editar-contrato/",
+        views.contrato_regresar_borrador,
+        name="contrato_regresar_borrador",
+    ),
     path("contratos/generar/", views.contrato_create, name="contrato_create"),
     path(
         "contratos/<int:pk>/descargar/",

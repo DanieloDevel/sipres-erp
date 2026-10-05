@@ -47,9 +47,12 @@ from django.urls import reverse
 from django.core.exceptions import ValidationError
 
 from django.utils import timezone
-from django.utils.dateparse import parse_date
+
+from django.utils.dateparse import parse_date, parse_time
 
 from django.views.decorators.http import require_POST
+
+from django.core.paginator import Paginator
 
 # =========================================================
 # LIBRERÍAS EXTERNAS
@@ -67,7 +70,15 @@ from weasyprint import HTML
 # SIPRES - SISTEMA
 # =========================================================
 
-from apps.sistema.decorators import permiso_modulo_required
+from apps.sistema.decorators import (
+    permiso_modulo_required,
+    permiso_cualquier_modulo_required,
+)
+from apps.sistema.models import NotificacionSistema
+from apps.sistema.services.flujo_notificaciones_service import (
+    notificar_evento_flujo,
+    resolver_evento_flujo,
+)
 from apps.ventas.services.responsables import obtener_responsable_ventas_fijo
 
 # =========================================================
@@ -79,6 +90,17 @@ from apps.almacen.models import (
     PreparacionServicioAlmacen,
     ProductoAlmacen,
     ValidacionRequisicionAlmacen,
+)
+
+from apps.almacen.services import (
+    crear_borrador_visita_inicial,
+    ErrorSolicitudPreparacion,
+    solicitar_visita_inicial,
+    preparacion_enviada_almacen,
+    obtener_conciliacion_visita,
+    obtener_conciliacion_servicio,
+    vale_operativo_preparacion,
+    vales_preparacion_terminados,
 )
 
 # =========================================================
@@ -136,9 +158,6 @@ from apps.ventas.services.cotizacion_asunto_local import (
     generar_sugerencias_asunto_site_survey,
 )
 
-from apps.proyectos.services.requisiciones import (
-    generar_requisicion_material_desde_cotizacion,
-)
 from apps.ventas.services.cotizacion_validator import (
     obtener_nombre_detalle,
     validar_cotizacion,
@@ -146,6 +165,21 @@ from apps.ventas.services.cotizacion_validator import (
 
 from apps.ventas.services.sat_catalog_search import (
     buscar_claves_sat_local,
+)
+from apps.almacen.services import (
+    ErrorProgramacionVisita,
+    programar_visita_servicio,
+)
+from apps.recursos_humanos.services.instaladores_service import (
+    tecnicos_instaladores_activos,
+)
+
+from apps.ventas.services.seguimiento_servicios_service import (
+    ETAPAS,
+    obtener_trazabilidad_servicio,
+)
+from apps.proyectos.services.requisiciones import (
+    generar_requisicion_material_desde_cotizacion,
 )
 
 # =========================================================
@@ -448,7 +482,9 @@ def clientes_index(request):
 @login_required
 @permiso_modulo_required("VENTAS", "crear")
 def cliente_create(request):
-    desde_asistente = request.GET.get("asistente") == "1" or request.POST.get("asistente") == "1"
+    desde_asistente = (
+        request.GET.get("asistente") == "1" or request.POST.get("asistente") == "1"
+    )
     if request.method == "POST":
         form = ClienteForm(
             request.POST,
@@ -463,8 +499,10 @@ def cliente_create(request):
                         cliente=cliente,
                         nombre=form.cleaned_data["contacto_nombre"],
                         puesto=form.cleaned_data.get("contacto_puesto") or None,
-                        telefono=form.cleaned_data.get("contacto_telefono") or cliente.telefono,
-                        correo=form.cleaned_data.get("contacto_correo") or cliente.correo,
+                        telefono=form.cleaned_data.get("contacto_telefono")
+                        or cliente.telefono,
+                        correo=form.cleaned_data.get("contacto_correo")
+                        or cliente.correo,
                         principal=True,
                         activo=True,
                     )
@@ -475,7 +513,8 @@ def cliente_create(request):
                         direccion=form.cleaned_data["direccion_servicio"],
                         ciudad=form.cleaned_data.get("direccion_ciudad") or None,
                         estado=form.cleaned_data.get("direccion_estado") or None,
-                        codigo_postal=form.cleaned_data.get("direccion_codigo_postal") or None,
+                        codigo_postal=form.cleaned_data.get("direccion_codigo_postal")
+                        or None,
                         principal=True,
                         activo=True,
                     )
@@ -493,7 +532,7 @@ def cliente_create(request):
             requerir_datos_expediente=desde_asistente,
             initial={
                 "activo": True,
-            }
+            },
         )
 
     context = {
@@ -713,6 +752,462 @@ def direccion_update(request, pk):
     return render(request, "ventas/clientes/direccion_form.html", context)
 
 
+
+def _fila_seguimiento_site_survey(site_survey):
+    """
+    Construye una fila ligera para Site Surveys que todavía
+    no tienen expediente formal.
+    """
+
+    if not site_survey.fecha_revision:
+        etapa_codigo = "RECEPCION_SITE_SURVEY"
+        etapa_nombre = "Site Survey recibido"
+        siguiente = "Revisar Site Survey"
+
+    elif not site_survey.cliente_vinculado_id:
+        etapa_codigo = "VINCULACION_COMERCIAL"
+        etapa_nombre = "Vinculación comercial"
+        siguiente = "Registrar o vincular cliente"
+
+    else:
+        etapa_codigo = "VINCULACION_COMERCIAL"
+        etapa_nombre = "Vinculación comercial"
+        siguiente = "Crear expediente"
+
+    ultimo_movimiento_fecha = (
+        site_survey.fecha_revision
+        or site_survey.recibido_en
+    )
+
+    return {
+        "tipo_raiz": "SITE_SURVEY_PENDIENTE",
+        "objeto": site_survey,
+
+        "folio": site_survey.folio_externo,
+        "referencia_secundaria": "Pendiente de expediente",
+
+        "cliente": (
+            site_survey.cliente_vinculado.nombre_comercial
+            if site_survey.cliente_vinculado_id
+            else site_survey.cliente_nombre
+        ),
+
+        "asunto": site_survey.titulo_proyecto,
+
+        "estado_general": "EN_PROCESO",
+
+        "etapa_actual": {
+            "codigo": etapa_codigo,
+            "nombre": etapa_nombre,
+            "responsable": "VENTAS",
+        },
+
+        "responsable_actual": "VENTAS",
+        "responsable_label": "Ventas",
+
+        "siguiente_accion": {
+            "texto": siguiente,
+        },
+
+        "alertas": [],
+
+        "ultimo_movimiento": {
+            "codigo": (
+                "SITE_SURVEY_REVISADO"
+                if site_survey.fecha_revision
+                else "SITE_SURVEY_RECIBIDO"
+            ),
+            "nombre": (
+                "Site Survey revisado"
+                if site_survey.fecha_revision
+                else "Site Survey recibido"
+            ),
+            "fecha": ultimo_movimiento_fecha,
+        },
+
+        "url": (
+            reverse(
+                "ventas:site_survey_detail",
+                args=[site_survey.pk],
+            )
+            + "?embed=1"
+        ),
+    }
+
+
+def _fila_seguimiento_expediente(expediente, usuario):
+    """
+    Convierte la trazabilidad derivada del expediente
+    en una fila apta para la bandeja.
+    """
+
+    trazabilidad = obtener_trazabilidad_servicio(
+        expediente,
+        usuario=usuario,
+    )
+
+    cotizacion = trazabilidad.get("cotizacion_vigente")
+
+    responsables_labels = {
+        "VENTAS": "Ventas",
+        "DIRECCION": "Dirección",
+        "PROYECTOS": "Proyectos",
+        "ALMACEN": "Almacén",
+        "INSTALADORES": "En sitio",
+        "TERMINADO": "Terminado",
+    }
+
+    responsable_actual = trazabilidad["responsable_actual"]
+
+    return {
+        "tipo_raiz": "EXPEDIENTE",
+        "objeto": expediente,
+
+        "folio": expediente.folio,
+
+        "referencia_secundaria": (
+            cotizacion.folio
+            if cotizacion
+            else ""
+        ),
+
+        "cliente": (
+            expediente.cliente.nombre_comercial
+            if expediente.cliente_id
+            else "Sin cliente"
+        ),
+
+        "asunto": (
+            cotizacion.asunto
+            if cotizacion and cotizacion.asunto
+            else expediente.descripcion_solicitud
+        ),
+
+        "estado_general": trazabilidad["estado_general"],
+        "etapa_actual": trazabilidad["etapa_actual"],
+
+        "responsable_actual": responsable_actual,
+
+        "responsable_label": responsables_labels.get(
+            responsable_actual,
+            responsable_actual,
+        ),
+
+        "siguiente_accion": trazabilidad["siguiente_accion"],
+        "alertas": trazabilidad["alertas"],
+
+        "ultimo_movimiento": trazabilidad.get(
+            "ultimo_movimiento"
+        ),
+
+        "url": (
+            reverse(
+                "ventas:expediente_detail",
+                args=[expediente.pk],
+            )
+            + "?embed=1&origen=seguimiento"
+        ),
+    }
+
+
+def _clave_orden_seguimiento(fila):
+    """
+    Permite ordenar juntos eventos DateField y DateTimeField.
+    """
+
+    movimiento = fila.get("ultimo_movimiento") or {}
+    fecha = movimiento.get("fecha")
+
+    if not fecha:
+        return (0, 0, 0, 0, 0, 0)
+
+    return (
+        fecha.year,
+        fecha.month,
+        fecha.day,
+        getattr(fecha, "hour", 0),
+        getattr(fecha, "minute", 0),
+        getattr(fecha, "second", 0),
+    )
+
+
+@login_required
+@permiso_cualquier_modulo_required(
+    [
+        ("VENTAS", "ver"),
+        ("PROYECTOS", "ver"),
+        ("DIRECCION", "ver"),
+    ],
+    denegar_con_403=True,
+)
+def seguimiento_servicios_index(request):
+    q = request.GET.get("q", "").strip()
+    etapa = request.GET.get("etapa", "").strip()
+
+    responsable = (
+        request.GET
+        .get("responsable", "")
+        .strip()
+        .upper()
+    )
+
+    estado_general = (
+        request.GET
+        .get("estado_general", "")
+        .strip()
+        .upper()
+    )
+
+    # =========================================================
+    # EXPEDIENTES FORMALES
+    # =========================================================
+
+    expedientes = (
+        ExpedienteServicio.objects
+        .select_related(
+            "cliente",
+            "contacto",
+            "direccion_servicio",
+            "responsable_ventas",
+            "cotizador_responsable",
+            "creado_por",
+        )
+        .filter(
+            activo=True,
+        )
+        .order_by(
+            "-creado_en",
+            "-pk",
+        )
+    )
+
+    # =========================================================
+    # SITE SURVEYS TODAVÍA SIN EXPEDIENTE
+    # =========================================================
+
+    site_surveys_previos = (
+        SiteSurveyEntrada.objects
+        .select_related(
+            "cliente_vinculado",
+            "revisado_por",
+        )
+        .filter(
+            activo=True,
+            expediente__isnull=True,
+        )
+        .exclude(
+            estado=SiteSurveyEntrada.Estado.DESCARTADO,
+        )
+        .order_by(
+            "-recibido_en",
+            "-pk",
+        )
+    )
+
+    # =========================================================
+    # BÚSQUEDA
+    # =========================================================
+
+    if q:
+        expedientes = expedientes.filter(
+            Q(folio__icontains=q)
+            | Q(
+                cliente__nombre_comercial__icontains=q
+            )
+            | Q(
+                descripcion_solicitud__icontains=q
+            )
+            | Q(
+                site_survey_externo_id__icontains=q
+            )
+            | Q(
+                cotizaciones__folio__icontains=q
+            )
+            | Q(
+                cotizaciones__asunto__icontains=q
+            )
+            | Q(
+                site_surveys_entrada__folio_externo__icontains=q
+            )
+        ).distinct()
+
+        site_surveys_previos = site_surveys_previos.filter(
+            Q(folio_externo__icontains=q)
+            | Q(titulo_proyecto__icontains=q)
+            | Q(cliente_nombre__icontains=q)
+            | Q(cliente_contacto__icontains=q)
+            | Q(cliente_direccion__icontains=q)
+        )
+
+    # =========================================================
+    # CONSTRUIR FILAS
+    # =========================================================
+
+    filas = [
+        _fila_seguimiento_expediente(
+            expediente,
+            request.user,
+        )
+        for expediente in expedientes
+    ]
+
+    filas.extend(
+        _fila_seguimiento_site_survey(site_survey)
+        for site_survey in site_surveys_previos
+    )
+
+    # =========================================================
+    # KPI
+    # =========================================================
+
+    kpis = {
+        "en_proceso": sum(
+            1
+            for fila in filas
+            if fila["estado_general"] == "EN_PROCESO"
+        ),
+
+        "requiere_atencion": sum(
+            1
+            for fila in filas
+            if fila["estado_general"]
+            == "REQUIERE_ATENCION"
+        ),
+
+        "terminados": sum(
+            1
+            for fila in filas
+            if fila["estado_general"] == "TERMINADO"
+        ),
+
+        "total": len(filas),
+    }
+
+    # =========================================================
+    # VALIDAR FILTROS
+    # =========================================================
+
+    codigos_etapas = set(ETAPAS.keys())
+
+    responsables_validos = {
+        "VENTAS",
+        "DIRECCION",
+        "PROYECTOS",
+        "ALMACEN",
+        "INSTALADORES",
+        "TERMINADO",
+    }
+
+    estados_validos = {
+        "EN_PROCESO",
+        "REQUIERE_ATENCION",
+        "TERMINADO",
+    }
+
+    if etapa not in codigos_etapas:
+        etapa = ""
+
+    if responsable not in responsables_validos:
+        responsable = ""
+
+    if estado_general not in estados_validos:
+        estado_general = ""
+
+    # =========================================================
+    # APLICAR FILTROS
+    # =========================================================
+
+    if etapa:
+        filas = [
+            fila
+            for fila in filas
+            if fila["etapa_actual"]["codigo"] == etapa
+        ]
+
+    if responsable:
+        filas = [
+            fila
+            for fila in filas
+            if fila["responsable_actual"] == responsable
+        ]
+
+    if estado_general:
+        filas = [
+            fila
+            for fila in filas
+            if fila["estado_general"] == estado_general
+        ]
+
+    # =========================================================
+    # ORDEN
+    # =========================================================
+
+    filas.sort(
+        key=_clave_orden_seguimiento,
+        reverse=True,
+    )
+
+    # =========================================================
+    # PAGINACIÓN
+    # =========================================================
+
+    paginator = Paginator(
+        filas,
+        20,
+    )
+
+    page_obj = paginator.get_page(
+        request.GET.get("page")
+    )
+
+    # =========================================================
+    # CONTEXTO
+    # =========================================================
+
+    context = {
+        "page_obj": page_obj,
+        "total_resultados": paginator.count,
+
+        "q": q,
+        "etapa": etapa,
+        "responsable": responsable,
+        "estado_general": estado_general,
+
+        "kpis": kpis,
+
+        "etapas": [
+            (
+                codigo,
+                definicion.nombre,
+            )
+            for codigo, definicion in ETAPAS.items()
+        ],
+
+        "responsables": [
+            ("VENTAS", "Ventas"),
+            ("DIRECCION", "Dirección"),
+            ("PROYECTOS", "Proyectos"),
+            ("ALMACEN", "Almacén"),
+            ("INSTALADORES", "En sitio"),
+            ("TERMINADO", "Terminado"),
+        ],
+
+        "estados_generales": [
+            ("EN_PROCESO", "En proceso"),
+            (
+                "REQUIERE_ATENCION",
+                "Requiere atención",
+            ),
+            ("TERMINADO", "Terminado"),
+        ],
+    }
+
+    return render(
+        request,
+        "ventas/seguimiento/index.html",
+        context,
+    )
+
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
 def expedientes_index(request):
@@ -770,9 +1265,18 @@ def expediente_create(request):
             "Debe existir exactamente una jefatura activa de Ventas antes de crear expedientes.",
         )
         return redirect(f"{reverse('ventas:index')}?embed=1")
-    desde_asistente = request.GET.get("asistente") == "1" or request.POST.get("asistente") == "1"
+    desde_asistente = (
+        request.GET.get("asistente") == "1" or request.POST.get("asistente") == "1"
+    )
+    desde_cliente = (
+        request.GET.get("origen") == "cliente"
+        or request.POST.get("origen") == "cliente"
+    )
+    cliente_origen_id = (
+        request.GET.get("cliente") or request.POST.get("cliente_origen_id")
+    )
     cliente_inicial = Cliente.objects.filter(
-        pk=request.GET.get("cliente"), activo=True
+        pk=cliente_origen_id, activo=True
     ).first()
     if request.method == "POST":
         form = ExpedienteServicioForm(
@@ -799,10 +1303,34 @@ def expediente_create(request):
 
             return redirect("ventas:expediente_detail", pk=expediente.pk)
     else:
+        contacto_inicial = None
+        direccion_inicial = None
+
+        if cliente_inicial:
+            contacto_inicial = cliente_inicial.contactos.filter(
+                activo=True,
+            ).order_by("-principal", "nombre", "pk").first()
+            direccion_inicial = cliente_inicial.direcciones.filter(
+                activo=True,
+                tipo=DireccionCliente.TipoDireccion.SERVICIO,
+            ).order_by("-principal", "nombre_referencia", "pk").first()
+
         form = ExpedienteServicioForm(
             usuario_actual=request.user,
             initial={
                 "cliente": cliente_inicial,
+                "contacto": contacto_inicial,
+                "direccion_servicio": direccion_inicial,
+                "telefono_contacto": (
+                    getattr(contacto_inicial, "telefono", None)
+                    or getattr(cliente_inicial, "telefono", None)
+                    or ""
+                ),
+                "correo_contacto": (
+                    getattr(contacto_inicial, "correo", None)
+                    or getattr(cliente_inicial, "correo", None)
+                    or ""
+                ),
                 "requiere_site_survey": True,
                 "activo": True,
             },
@@ -813,6 +1341,8 @@ def expediente_create(request):
         "titulo": "Nuevo expediente de servicio",
         "modo": "crear",
         "desde_asistente": desde_asistente,
+        "desde_cliente": desde_cliente and cliente_inicial is not None,
+        "cliente_origen": cliente_inicial,
         "responsable_ventas_fijo": responsable_ventas,
     }
 
@@ -820,7 +1350,14 @@ def expediente_create(request):
 
 
 @login_required
-@permiso_modulo_required("VENTAS", "ver")
+@permiso_cualquier_modulo_required(
+    [
+        ("VENTAS", "ver"),
+        ("PROYECTOS", "ver"),
+        ("DIRECCION", "ver"),
+    ],
+    denegar_con_403=True,
+)
 def expediente_detail(request, pk):
     expediente = get_object_or_404(
         ExpedienteServicio.objects.select_related(
@@ -830,33 +1367,124 @@ def expediente_detail(request, pk):
             "responsable_ventas",
             "cotizador_responsable",
             "creado_por",
-        ).prefetch_related("cotizaciones"),
+        ).prefetch_related(
+            "cotizaciones",
+        ),
         pk=pk,
     )
 
-    cotizacion_origen_id = request.GET.get("cotizacion_id", "").strip()
-    site_survey_origen_id = request.GET.get("site_survey_id", "").strip()
+    # =========================================================
+    # SITE SURVEY RELACIONADO
+    # =========================================================
+
+    site_survey = (
+        expediente.site_surveys_entrada
+        .filter(activo=True)
+        .order_by(
+            "-recibido_en",
+            "-pk",
+        )
+        .first()
+    )
+
+    # =========================================================
+    # CONTEXTO DE NAVEGACIÓN
+    # =========================================================
+
+    cotizacion_origen_id = (
+        request.GET.get(
+            "cotizacion_id",
+            "",
+        )
+        .strip()
+    )
+
+    site_survey_origen_id = (
+        request.GET.get(
+            "site_survey_id",
+            "",
+        )
+        .strip()
+    )
+
     if not cotizacion_origen_id.isdigit():
         cotizacion_origen_id = ""
+
     if not site_survey_origen_id.isdigit():
         site_survey_origen_id = ""
-    cotizacion_origen_contexto = request.GET.get("cotizacion_origen", "").strip()
+
+    cotizacion_origen_contexto = (
+        request.GET.get(
+            "cotizacion_origen",
+            "",
+        )
+        .strip()
+    )
+
     if cotizacion_origen_contexto not in {
-        "envio", "versiones", "aceptadas", "proyectos_aprobadas", "site_survey",
+        "envio",
+        "versiones",
+        "aceptadas",
+        "proyectos_aprobadas",
+        "site_survey",
     }:
         cotizacion_origen_contexto = ""
 
+    origen = (
+        request.GET.get(
+            "origen",
+            "",
+        )
+        .strip()
+    )
+
+    # =========================================================
+    # TRAZABILIDAD DEL SERVICIO
+    # =========================================================
+
+    trazabilidad = obtener_trazabilidad_servicio(
+        expediente,
+        usuario=request.user,
+    )
+
+    # =========================================================
+    # CONTEXTO
+    # =========================================================
+
     context = {
         "expediente": expediente,
-        "cotizaciones": expediente.cotizaciones.all().order_by("-creado_en", "-id"),
-        "origen": request.GET.get("origen", "").strip(),
+
+        "cotizaciones": (
+            expediente.cotizaciones
+            .all()
+            .order_by(
+                "-creado_en",
+                "-id",
+            )
+        ),
+
+        "origen": origen,
+
         "cotizacion_origen_id": cotizacion_origen_id,
         "cotizacion_origen_contexto": cotizacion_origen_contexto,
         "site_survey_origen_id": site_survey_origen_id,
+
+        "site_survey": site_survey,
+
+        "expediente_cerrado": (
+            expediente.estado
+            == ExpedienteServicio.EstadoExpediente.CERRADO
+        ),
+
+        # Seguimiento / trazabilidad
+        "trazabilidad": trazabilidad,
     }
 
-    return render(request, "ventas/expedientes/detail.html", context)
-
+    return render(
+        request,
+        "ventas/expedientes/detail.html",
+        context,
+    )
 
 @login_required
 @permiso_modulo_required("VENTAS", "editar")
@@ -2318,12 +2946,22 @@ def cotizaciones_index(request):
 @transaction.atomic
 def cotizacion_create(request, expediente_pk):
     from .services.flujo_expediente import (
-        validar_expediente_para_cotizar, marcar_expediente_cotizado,
+        validar_expediente_para_cotizar,
+        marcar_expediente_cotizado,
     )
+
     expediente = get_object_or_404(
         ExpedienteServicio.objects.select_for_update().select_related("cliente"),
         pk=expediente_pk,
     )
+    if expediente.estado == ExpedienteServicio.EstadoExpediente.CERRADO:
+        messages.warning(
+            request,
+            "El servicio está finalizado. El expediente se conserva en modo consulta y no admite nuevas cotizaciones.",
+        )
+        return redirect(
+            f"{reverse('ventas:expediente_detail', args=[expediente.pk])}?embed=1"
+        )
     try:
         validar_expediente_para_cotizar(expediente)
     except ValidationError as error:
@@ -2522,8 +3160,8 @@ def cotizacion_detail(request, pk):
         obtener_servicios_sugeridos(cotizacion) if puede_editar else []
     )
     origen = request.GET.get("origen", "").strip()
-    
-        # =========================================================
+
+    # =========================================================
     # CONTROL DE ANTICIPO / CONDICIÓN DE PAGO
     # =========================================================
 
@@ -2531,7 +3169,6 @@ def cotizacion_detail(request, pk):
         control_anticipo_obj = cotizacion.control_anticipo
     except ControlAnticipoCotizacion.DoesNotExist:
         control_anticipo_obj = None
-
 
     # =========================================================
     # REQUISICIÓN DE MATERIAL / ALMACÉN
@@ -2940,12 +3577,10 @@ def cotizacion_detalle_duplicar(request, pk):
     # =====================================================
 
     posteriores = list(
-        cotizacion.detalles
-        .filter(
+        cotizacion.detalles.filter(
             activo=True,
             partida__gt=detalle_original.partida,
-        )
-        .order_by(
+        ).order_by(
             "-partida",
             "-id",
         )
@@ -2968,36 +3603,24 @@ def cotizacion_detalle_duplicar(request, pk):
 
     nuevo_detalle = CotizacionDetalle.objects.create(
         cotizacion=cotizacion,
-
         # Muy importante:
         # la copia deja de apuntar al producto maestro.
         producto_cotizable=None,
-
         partida=nueva_partida,
-
         nombre_concepto=(
-            detalle_original.nombre_concepto
-            or detalle_original.descripcion[:180]
+            detalle_original.nombre_concepto or detalle_original.descripcion[:180]
         ),
-
         descripcion_original_site_survey=None,
-
         tipo=detalle_original.tipo,
         cantidad=detalle_original.cantidad,
         descripcion=detalle_original.descripcion,
         unidad=detalle_original.unidad,
-
         clave_sat=detalle_original.clave_sat,
         unidad_sat=detalle_original.unidad_sat,
-
         costo_unitario=detalle_original.costo_unitario,
-        porcentaje_ganancia=(
-            detalle_original.porcentaje_ganancia
-        ),
-
+        porcentaje_ganancia=(detalle_original.porcentaje_ganancia),
         observaciones=detalle_original.observaciones,
         mostrar_imagen=detalle_original.mostrar_imagen,
-
         activo=True,
     )
 
@@ -3015,9 +3638,7 @@ def cotizacion_detalle_duplicar(request, pk):
         and detalle_original.producto_cotizable
         and detalle_original.producto_cotizable.imagen
     ):
-        imagen_origen = (
-            detalle_original.producto_cotizable.imagen
-        )
+        imagen_origen = detalle_original.producto_cotizable.imagen
 
     if imagen_origen:
         try:
@@ -3028,8 +3649,7 @@ def cotizacion_detalle_duplicar(request, pk):
             imagen_origen.close()
 
             nombre_imagen = (
-                f"concepto-{nuevo_detalle.pk}-"
-                f"{uuid.uuid4().hex[:12]}.png"
+                f"concepto-{nuevo_detalle.pk}-" f"{uuid.uuid4().hex[:12]}.png"
             )
 
             nuevo_detalle.imagen_manual.save(
@@ -3038,9 +3658,7 @@ def cotizacion_detalle_duplicar(request, pk):
                 save=False,
             )
 
-            CotizacionDetalle.objects.filter(
-                pk=nuevo_detalle.pk
-            ).update(
+            CotizacionDetalle.objects.filter(pk=nuevo_detalle.pk).update(
                 imagen_manual=nuevo_detalle.imagen_manual.name
             )
 
@@ -3147,9 +3765,7 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
         )
 
     try:
-        payload = json.loads(
-            request.body.decode("utf-8")
-        )
+        payload = json.loads(request.body.decode("utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError):
         return JsonResponse(
             {
@@ -3183,9 +3799,7 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
 
     for item in datos_detalles:
         try:
-            detalle_id = int(
-                item.get("id")
-            )
+            detalle_id = int(item.get("id"))
         except (TypeError, ValueError):
             return JsonResponse(
                 {
@@ -3195,18 +3809,12 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
                 status=400,
             )
 
-        ids.append(
-            detalle_id
-        )
+        ids.append(detalle_id)
 
     detalles = {
         detalle.pk: detalle
         for detalle in (
-            cotizacion.detalles
-            .select_related(
-                "producto_cotizable"
-            )
-            .filter(
+            cotizacion.detalles.select_related("producto_cotizable").filter(
                 pk__in=ids,
                 activo=True,
             )
@@ -3217,10 +3825,7 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
         return JsonResponse(
             {
                 "ok": False,
-                "error": (
-                    "Una o más partidas no pertenecen "
-                    "a esta cotización."
-                ),
+                "error": ("Una o más partidas no pertenecen " "a esta cotización."),
             },
             status=400,
         )
@@ -3231,13 +3836,9 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
     ahora = timezone.now()
 
     for item in datos_detalles:
-        detalle_id = int(
-            item["id"]
-        )
+        detalle_id = int(item["id"])
 
-        detalle = detalles[
-            detalle_id
-        ]
+        detalle = detalles[detalle_id]
 
         cantidad = limpiar_decimal_post(
             item.get("cantidad"),
@@ -3260,42 +3861,29 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
                     "detalle_id": detalle.pk,
                     "partida": detalle.partida,
                     "campo": "cantidad",
-                    "error": (
-                        "La cantidad debe ser mayor a cero."
-                    ),
+                    "error": ("La cantidad debe ser mayor a cero."),
                 }
             )
             continue
 
-        if (
-            costo_unitario is None
-            or costo_unitario < Decimal("0.00")
-        ):
+        if costo_unitario is None or costo_unitario < Decimal("0.00"):
             errores.append(
                 {
                     "detalle_id": detalle.pk,
                     "partida": detalle.partida,
                     "campo": "costo_unitario",
-                    "error": (
-                        "El costo unitario no puede ser negativo."
-                    ),
+                    "error": ("El costo unitario no puede ser negativo."),
                 }
             )
             continue
 
-        if (
-            porcentaje_ganancia is None
-            or porcentaje_ganancia < Decimal("0.00")
-        ):
+        if porcentaje_ganancia is None or porcentaje_ganancia < Decimal("0.00"):
             errores.append(
                 {
                     "detalle_id": detalle.pk,
                     "partida": detalle.partida,
                     "campo": "porcentaje_ganancia",
-                    "error": (
-                        "El porcentaje de ganancia "
-                        "no puede ser negativo."
-                    ),
+                    "error": ("El porcentaje de ganancia " "no puede ser negativo."),
                 }
             )
             continue
@@ -3313,10 +3901,7 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
 
         # Servicios y conceptos independientes
         # permiten modificar nombre y descripción.
-        if (
-            detalle.es_servicio
-            or not detalle.producto_cotizable_id
-        ):
+        if detalle.es_servicio or not detalle.producto_cotizable_id:
             nombre_concepto = str(
                 item.get(
                     "nombre_concepto",
@@ -3332,9 +3917,7 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
             ).strip()
 
             if nombre_concepto:
-                detalle.nombre_concepto = (
-                    nombre_concepto[:180]
-                )
+                detalle.nombre_concepto = nombre_concepto[:180]
 
             if descripcion:
                 detalle.descripcion = descripcion
@@ -3342,28 +3925,19 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
         # Mismo cálculo que CotizacionDetalle.save(),
         # pero sin recalcular toda la cotización
         # después de cada partida.
-        detalle.precio_unitario = (
-            detalle.calcular_precio_unitario()
-        )
+        detalle.precio_unitario = detalle.calcular_precio_unitario()
 
-        detalle.importe = (
-            detalle.cantidad
-            * detalle.precio_unitario
-        )
+        detalle.importe = detalle.cantidad * detalle.precio_unitario
 
         detalle.actualizado_en = ahora
 
-        detalles_actualizar.append(
-            detalle
-        )
+        detalles_actualizar.append(detalle)
 
     if errores:
         return JsonResponse(
             {
                 "ok": False,
-                "error": (
-                    "Hay partidas con datos inválidos."
-                ),
+                "error": ("Hay partidas con datos inválidos."),
                 "errores": errores,
             },
             status=400,
@@ -3394,12 +3968,9 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
         {
             "ok": True,
             "message": "Cambios guardados correctamente.",
-            "actualizados": len(
-                detalles_actualizar
-            ),
+            "actualizados": len(detalles_actualizar),
         }
     )
-
 
 
 @login_required
@@ -3542,11 +4113,32 @@ def cotizacion_enviar_revision(request, pk):
             request, "No puedes enviar a autorización una cotización sin partidas."
         )
         return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
-    
+
+    # Revalidar el estado real justo antes del envío. Esto evita que una
+    # validación anterior permita enviar una partida cuya imagen fue retirada
+    # o cuyos datos cambiaron después.
+    resultado_actual = validar_cotizacion(cotizacion)
+    cotizacion.resultado_validacion = resultado_actual
+    cotizacion.validada = resultado_actual["puede_validar"]
+    cotizacion.validada_en = timezone.now() if cotizacion.validada else None
+    cotizacion.validada_por = request.user if cotizacion.validada else None
+    cotizacion.save(
+        update_fields=[
+            "validada",
+            "validada_en",
+            "validada_por",
+            "resultado_validacion",
+            "actualizado_en",
+        ]
+    )
+
     if not cotizacion.validada:
         messages.error(
             request,
-            "No puedes enviar a autorización una cotización que no ha sido validada.",
+            (
+                "No puedes enviar a autorización una cotización con "
+                "elementos pendientes. Revisa nuevamente la validación."
+            ),
         )
         return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
 
@@ -3560,6 +4152,26 @@ def cotizacion_enviar_revision(request, pk):
 
     cotizacion.estado = Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION
     cotizacion.save()
+
+    resolver_evento_flujo(
+        evento="COTIZACION_CORRECCION_SOLICITADA",
+        referencia_id=cotizacion.pk,
+        modulo_destino=NotificacionSistema.ModuloDestino.VENTAS,
+    )
+
+    notificar_evento_flujo(
+        evento="COTIZACION_REVISION_DIRECCION",
+        referencia_id=cotizacion.pk,
+        titulo="Cotización pendiente de autorización",
+        mensaje=f"{cotizacion.folio} · {cotizacion.cliente.nombre_comercial}",
+        modulo_origen="VENTAS",
+        modulo_destino=NotificacionSistema.ModuloDestino.DIRECCION,
+        url_destino=f"/direccion/autorizaciones/cotizaciones/{cotizacion.pk}/?embed=1",
+        tab_id=f"direccion-cotizacion-{cotizacion.pk}",
+        tab_title="Dirección - Autorizar cotización",
+        tab_icon="bi-clipboard-check",
+        reactivar_si_resuelta=True,
+    )
 
     messages.success(
         request,
@@ -3666,7 +4278,7 @@ def cotizacion_autorizacion_aprobar(request, pk):
             "Solo se pueden aprobar cotizaciones que estén en revisión de Dirección.",
         )
         return redirect("ventas:cotizacion_autorizacion_detail", pk=cotizacion.pk)
-    
+
     if not cotizacion.validada:
         messages.error(
             request,
@@ -4349,6 +4961,12 @@ def cotizacion_envio_confirmar(request, pk):
             ]
         )
 
+        resolver_evento_flujo(
+            evento="COTIZACION_APROBADA",
+            referencia_id=cotizacion.pk,
+            modulo_destino=NotificacionSistema.ModuloDestino.VENTAS,
+        )
+
         messages.success(
             request,
             f"La cotización {cotizacion.folio} fue marcada como enviada correctamente.",
@@ -4393,8 +5011,7 @@ def cotizacion_cliente_acepta(request, pk):
         )
 
     return redirect(
-        f"/ventas/cotizaciones/{cotizacion.pk}/"
-        f"?embed=1&origen=envio&actualizar=1"
+        f"/ventas/cotizaciones/{cotizacion.pk}/" f"?embed=1&origen=envio&actualizar=1"
     )
 
 
@@ -4439,9 +5056,9 @@ def cotizacion_cliente_rechaza(request, pk):
         )
 
     return redirect(
-        f"/ventas/cotizaciones/{cotizacion.pk}/"
-        f"?embed=1&origen=envio&actualizar=1"
+        f"/ventas/cotizaciones/{cotizacion.pk}/" f"?embed=1&origen=envio&actualizar=1"
     )
+
 
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
@@ -4454,6 +5071,8 @@ def cotizaciones_aceptadas_index(request):
             "cliente",
             "expediente",
             "enviada_por",
+            "control_anticipo",
+            "requisicion_material",
         )
         .filter(
             estado=Cotizacion.EstadoCotizacion.ACEPTADA,
@@ -4520,10 +5139,8 @@ def cotizacion_registrar_anticipo(request, pk):
         referencia_pago = request.POST.get("referencia_pago", "").strip()
         observaciones = request.POST.get("observaciones", "").strip()
         fecha_pago_texto = request.POST.get("fecha_pago", "").strip()
-        
-        fecha_pago =(
-            parse_date (fecha_pago_texto) if fecha_pago_texto else None
-        )
+
+        fecha_pago = parse_date(fecha_pago_texto) if fecha_pago_texto else None
         no_requiere_anticipo = request.POST.get("no_requiere_anticipo") == "on"
 
         if porcentaje_requerido is None or porcentaje_requerido < Decimal("0.00"):
@@ -4599,12 +5216,16 @@ def cotizacion_registrar_anticipo(request, pk):
 def cotizacion_enviar_proyectos(request, pk):
     cotizacion = get_object_or_404(
         Cotizacion.objects.select_for_update(),
-        pk=pk, estado=Cotizacion.EstadoCotizacion.ACEPTADA, activo=True,
+        pk=pk,
+        estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+        activo=True,
     )
     if request.method != "POST":
         return redirect("ventas:cotizaciones_aceptadas")
     if hasattr(cotizacion, "requisicion_material"):
-        messages.info(request, "Esta cotización ya cuenta con una requisición operativa.")
+        messages.info(
+            request, "Esta cotización ya cuenta con una requisición operativa."
+        )
         return redirect("ventas:cotizaciones_aceptadas")
     try:
         control = cotizacion.control_anticipo
@@ -4615,15 +5236,38 @@ def cotizacion_enviar_proyectos(request, pk):
         ControlAnticipoCotizacion.EstadoAnticipo.NO_REQUIERE,
     }
     if not control or control.estado not in estados_habilitados:
-        messages.error(request, "Primero registra el anticipo o la condición de pago autorizada.")
+        messages.error(
+            request, "Primero registra el anticipo o la condición de pago autorizada."
+        )
         return redirect("ventas:cotizaciones_aceptadas")
     if not cotizacion.fecha_envio_proyectos:
         cotizacion.fecha_envio_proyectos = timezone.now()
         cotizacion.enviada_proyectos_por = request.user
-        cotizacion.save(update_fields=["fecha_envio_proyectos", "enviada_proyectos_por", "actualizado_en"])
+        cotizacion.save(
+            update_fields=[
+                "fecha_envio_proyectos",
+                "enviada_proyectos_por",
+                "actualizado_en",
+            ]
+        )
+        notificar_evento_flujo(
+            evento="COTIZACION_ENTREGADA_PROYECTOS",
+            referencia_id=cotizacion.pk,
+            titulo="Servicio aprobado listo para operación",
+            mensaje=f"Ventas entregó {cotizacion.folio} para generar su requisición.",
+            modulo_origen="VENTAS",
+            modulo_destino=NotificacionSistema.ModuloDestino.PROYECTOS,
+            url_destino="/proyectos/cotizaciones-aprobadas/?embed=1",
+            tab_id="proyectos-cotizaciones-aprobadas",
+            tab_title="Proyectos - Cotizaciones aprobadas",
+            tab_icon="bi-diagram-3",
+        )
         messages.success(request, "La cotización aprobada fue entregada a Proyectos.")
     else:
-        messages.info(request, "La cotización ya había sido entregada a Proyectos; no se duplicó el envío.")
+        messages.info(
+            request,
+            "La cotización ya había sido entregada a Proyectos; no se duplicó el envío.",
+        )
     return redirect("ventas:cotizaciones_aceptadas")
 
 
@@ -4793,6 +5437,8 @@ def cotizacion_versiones_index(request, consecutivo):
 
 
 
+
+
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
 def requisicion_material_detail(request, pk):
@@ -4816,11 +5462,23 @@ def requisicion_material_detail(request, pk):
         .order_by("partida", "id")
     )
     origen = request.GET.get("origen", "").strip()
+    preparacion_inicial = (
+        requisicion.preparaciones_almacen.prefetch_related(
+            "instaladores_programados"
+        )
+        .filter(numero_visita=1)
+        .first()
+    )
+    preparaciones = list(
+        requisicion.preparaciones_almacen.order_by("numero_visita", "pk")
+    )
 
     context = {
         "requisicion": requisicion,
         "detalles": detalles,
         "origen": origen,
+        "preparacion_inicial": preparacion_inicial,
+        "preparaciones": preparaciones,
     }
 
     return render(request, "ventas/requisiciones/material_detail.html", context)
@@ -4883,6 +5541,60 @@ def requisicion_material_pdf(request, pk):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def ventas_conciliacion_visita(request, pk):
+    preparacion = get_object_or_404(
+        PreparacionServicioAlmacen.objects.select_related(
+            "requisicion__cliente", "requisicion__cotizacion", "requisicion__expediente"
+        ),
+        pk=pk,
+    )
+    return render(
+        request,
+        "ventas/requisiciones/conciliacion_materiales.html",
+        {
+            "conciliacion": obtener_conciliacion_visita(preparacion),
+            "preparacion": preparacion,
+            "modo": "VENTAS",
+        },
+    )
+
+
+
+
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+def ventas_conciliacion_servicio(request, pk):
+    requisicion = get_object_or_404(
+        RequisicionMaterialVenta.objects.select_related(
+            "cliente", "cotizacion", "expediente"
+        ),
+        pk=pk,
+        activo=True,
+    )
+    return render(
+        request,
+        "ventas/requisiciones/conciliacion_servicio.html",
+        {
+            "acumulado": obtener_conciliacion_servicio(requisicion),
+            "requisicion": requisicion,
+            "modo": "VENTAS",
+        },
+    )
 
 
 
@@ -5533,10 +6245,22 @@ def site_survey_detail(request, pk):
 
     siguiente_accion = obtener_siguiente_accion_site_survey(site_survey)
 
+    origen = request.GET.get("origen", "").strip()
+    expediente_origen_id = request.GET.get("expediente_id", "").strip()
+    if (
+        origen != "expediente"
+        or not expediente_origen_id.isdigit()
+        or int(expediente_origen_id) != site_survey.expediente_id
+    ):
+        origen = ""
+        expediente_origen_id = ""
+
     context = {
         "site_survey": site_survey,
         "siguiente_accion": siguiente_accion,
         "tecnicos_instaladores": tecnicos_instaladores_activos(),
+        "origen": origen,
+        "expediente_origen_id": expediente_origen_id,
     }
 
     return render(request, "ventas/site_surveys/detail.html", context)
@@ -5564,9 +6288,11 @@ def site_survey_vincular_instalador(request, pk, asignacion_pk):
         asignacion.save(update_fields=["trabajador"])
         messages.success(
             request,
-            f'“{asignacion.nombre_snapshot}” quedó vinculado con {trabajador.nombre_completo}.',
+            f"“{asignacion.nombre_snapshot}” quedó vinculado con {trabajador.nombre_completo}.",
         )
-    return redirect(f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1")
+    return redirect(
+        f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+    )
 
 
 @login_required
@@ -5594,8 +6320,12 @@ def site_survey_marcar_revisado(request, pk):
         )
 
     if site_survey.fecha_revision:
-        messages.info(request, "El Site Survey ya fue revisado; su proceso no fue reiniciado.")
-        return redirect(f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1")
+        messages.info(
+            request, "El Site Survey ya fue revisado; su proceso no fue reiniciado."
+        )
+        return redirect(
+            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+        )
 
     site_survey.estado = SiteSurveyEntrada.Estado.DATOS_REVISADOS
     site_survey.revisado_por = request.user
@@ -5611,20 +6341,27 @@ def site_survey_marcar_revisado(request, pk):
 
     if site_survey.expediente_id:
         from .services.flujo_expediente import ESTADOS_LEVANTAMIENTO
-        expediente = ExpedienteServicio.objects.select_for_update().get(pk=site_survey.expediente_id)
+
+        expediente = ExpedienteServicio.objects.select_for_update().get(
+            pk=site_survey.expediente_id
+        )
         if expediente.estado not in ESTADOS_LEVANTAMIENTO:
-            return redirect(f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1")
+            return redirect(
+                f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
+            )
         expediente.requiere_site_survey = False
         expediente.site_survey_externo_id = site_survey.folio_externo
         expediente.site_survey_estado = "Validado"
         expediente.estado = ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR
-        expediente.save(update_fields=[
-            "requiere_site_survey",
-            "site_survey_externo_id",
-            "site_survey_estado",
-            "estado",
-            "actualizado_en",
-        ])
+        expediente.save(
+            update_fields=[
+                "requiere_site_survey",
+                "site_survey_externo_id",
+                "site_survey_estado",
+                "estado",
+                "actualizado_en",
+            ]
+        )
 
     messages.success(
         request,
@@ -6068,8 +6805,10 @@ def site_survey_crear_expediente(request, pk):
 @transaction.atomic
 def site_survey_crear_cotizacion(request, pk):
     from .services.flujo_expediente import (
-        validar_expediente_para_cotizar, marcar_expediente_cotizado,
+        validar_expediente_para_cotizar,
+        marcar_expediente_cotizado,
     )
+
     site_survey = get_object_or_404(
         SiteSurveyEntrada.objects.select_related(
             "cliente_vinculado",
@@ -6126,12 +6865,16 @@ def site_survey_crear_cotizacion(request, pk):
             f"{reverse('ventas:cotizacion_detail', args=[site_survey.cotizacion_id])}?embed=1&origen=site_survey"
         )
 
-    expediente = ExpedienteServicio.objects.select_for_update().get(pk=site_survey.expediente_id)
+    expediente = ExpedienteServicio.objects.select_for_update().get(
+        pk=site_survey.expediente_id
+    )
     try:
         validar_expediente_para_cotizar(expediente)
     except ValidationError as error:
         messages.warning(request, "; ".join(error.messages))
-        return redirect(f"{reverse('ventas:expediente_update', args=[expediente.pk])}?embed=1")
+        return redirect(
+            f"{reverse('ventas:expediente_update', args=[expediente.pk])}?embed=1"
+        )
     cliente = expediente.cliente
 
     sugerencias_asunto = generar_sugerencias_asunto_site_survey(site_survey)
@@ -6469,7 +7212,10 @@ def cliente_opciones_ajax(request):
 
     direcciones = []
 
-    for direccion in cliente.direcciones.filter(activo=True).order_by(
+    for direccion in cliente.direcciones.filter(
+        activo=True,
+        tipo=DireccionCliente.TipoDireccion.SERVICIO,
+    ).order_by(
         "-principal", "tipo"
     ):
         direcciones.append(

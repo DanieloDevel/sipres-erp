@@ -1721,9 +1721,22 @@ class ControlAnticipoCotizacion(models.Model):
 
     @property
     def saldo_pendiente(self):
+        """Monto pendiente para completar solamente el anticipo requerido."""
         saldo = (self.monto_requerido or Decimal("0.00")) - (
             self.monto_recibido or Decimal("0.00")
         )
+
+        if saldo < Decimal("0.00"):
+            return Decimal("0.00")
+
+        return saldo
+
+    @property
+    def saldo_total_pendiente(self):
+        """Saldo comercial pendiente respecto del total de la cotización."""
+        total = self.cotizacion.total or Decimal("0.00")
+        recibido = self.monto_recibido or Decimal("0.00")
+        saldo = total - recibido
 
         if saldo < Decimal("0.00"):
             return Decimal("0.00")

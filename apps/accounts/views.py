@@ -6,6 +6,43 @@ from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 
 from .forms import CambioPasswordInicialForm
+from .forms import RecuperacionTrabajadorForm, RestablecerPasswordForm
+from .tokens import token_recuperacion
+from django.contrib.auth.views import PasswordResetView, PasswordResetConfirmView
+from django.core.cache import cache
+from django.http import HttpResponseRedirect
+from django.utils.crypto import salted_hmac
+
+
+class RecuperarPasswordView(PasswordResetView):
+    template_name = "accounts/recuperar_password.html"
+    form_class = RecuperacionTrabajadorForm
+    email_template_name = "accounts/recuperacion_email.txt"
+    subject_template_name = "accounts/recuperacion_asunto.txt"
+    success_url = reverse_lazy("accounts:recuperacion_enviada")
+    token_generator = token_recuperacion
+
+    def form_valid(self, form):
+        correo = form.cleaned_data["email"].strip().casefold()
+        origen = self.request.META.get("REMOTE_ADDR", "")
+        clave_correo = "reset-correo:" + salted_hmac("reset", correo).hexdigest()
+        clave_ip = "reset-ip:" + salted_hmac("reset", origen).hexdigest()
+        cache.add(clave_ip, 0, timeout=900)
+        try:
+            intentos = cache.incr(clave_ip)
+        except ValueError:
+            intentos = 1
+            cache.set(clave_ip, intentos, timeout=900)
+        if intentos > 10 or not cache.add(clave_correo, True, timeout=60):
+            return HttpResponseRedirect(self.get_success_url())
+        return super().form_valid(form)
+
+
+class RestablecerPasswordView(PasswordResetConfirmView):
+    template_name = "accounts/restablecer_password.html"
+    form_class = RestablecerPasswordForm
+    success_url = reverse_lazy("accounts:recuperacion_completa")
+    token_generator = token_recuperacion
 
 
 class SiPREsLoginView(LoginView):

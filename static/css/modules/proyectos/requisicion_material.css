@@ -1,0 +1,180 @@
+.proyectos-requisicion-page { gap: 1rem; }
+.requisicion-header-actions { align-items: center; }
+.requisicion-summary,
+.requisicion-visits-card,
+.requisicion-details-card,
+.requisicion-materials-card { padding: 1rem 1.125rem; }
+
+.requisicion-summary-grid {
+    display: grid;
+    grid-template-columns: minmax(150px, .8fr) minmax(150px, .9fr) minmax(220px, 1.6fr) minmax(150px, .8fr);
+}
+
+.requisicion-summary-item {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: .35rem;
+    padding: .2rem 1rem;
+    border-left: 1px solid var(--sipres-border);
+}
+
+.requisicion-summary-item:first-child { padding-left: 0; border-left: 0; }
+.requisicion-summary-item:last-child { padding-right: 0; }
+
+.requisicion-summary-label,
+.requisicion-detail-item > span,
+.requisicion-visit-summary span {
+    color: var(--sipres-muted);
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+}
+
+.requisicion-summary-item strong {
+    overflow: hidden;
+    color: var(--sipres-text);
+    font-size: .95rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.requisicion-summary-primary strong { color: var(--sipres-primary-dark); font-size: 1.12rem; }
+.requisicion-summary-client strong { white-space: normal; }
+
+.requisicion-flow-card {
+    overflow: hidden;
+    padding: 0;
+    border-color: color-mix(in srgb, var(--sipres-warning) 36%, var(--sipres-border));
+}
+
+.requisicion-flow-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    padding: 1.125rem 1.25rem;
+    background: var(--sipres-warning-soft);
+}
+
+.requisicion-flow-copy { max-width: 760px; }
+.requisicion-flow-status { display: flex; align-items: center; gap: .6rem; margin-bottom: .5rem; }
+
+.requisicion-flow-copy h2,
+.requisicion-section-heading h2 {
+    margin: 0;
+    color: var(--sipres-text);
+    font-size: 1.05rem;
+    font-weight: 800;
+}
+
+.requisicion-flow-copy p,
+.requisicion-section-heading p {
+    margin: .3rem 0 0;
+    color: var(--sipres-muted);
+    font-size: .86rem;
+    line-height: 1.45;
+}
+
+.requisicion-flow-actions,
+.requisicion-visit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .55rem;
+}
+
+.requisicion-flow-actions form { margin: 0; }
+
+.requisicion-visit-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(110px, .7fr)) minmax(220px, 1.8fr);
+    gap: 1px;
+    border-top: 1px solid var(--sipres-border);
+    background: var(--sipres-border);
+}
+
+.requisicion-visit-summary > div {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    padding: .8rem 1.25rem;
+    background: var(--sipres-surface);
+}
+
+.requisicion-visit-summary strong { color: var(--sipres-text); font-size: .88rem; }
+
+.requisicion-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: .9rem;
+}
+
+.requisicion-details-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(145px, 1fr));
+    gap: .9rem 1.25rem;
+}
+
+.requisicion-detail-item { display: flex; min-width: 0; flex-direction: column; gap: .25rem; }
+.requisicion-detail-item strong { color: var(--sipres-text); font-size: .86rem; font-weight: 650; }
+.requisicion-detail-observations { grid-column: 1 / -1; padding-top: .75rem; border-top: 1px solid var(--sipres-border); }
+.requisicion-materials-card { overflow: hidden; }
+.requisicion-materials-table { min-width: 880px; }
+.requisicion-materials-table th:nth-child(1),
+.requisicion-materials-table td:nth-child(1) { width: 44px; text-align: center; }
+.requisicion-materials-table th:nth-child(5),
+.requisicion-materials-table td:nth-child(5) { text-align: right; }
+.requisicion-row-number,
+.requisicion-secondary-value,
+.requisicion-empty-value { color: var(--sipres-muted); }
+.requisicion-description { min-width: 260px; }
+.requisicion-description strong,
+.requisicion-description span { display: block; }
+.requisicion-description strong { color: var(--sipres-text); font-weight: 700; }
+.requisicion-description span { margin-top: .2rem; color: var(--sipres-muted); font-size: .78rem; }
+.requisicion-quantity { color: var(--sipres-primary-dark); font-weight: 800; font-variant-numeric: tabular-nums; }
+.requisicion-empty-state { padding: 2rem 1rem !important; color: var(--sipres-muted); text-align: center; }
+.requisicion-empty-state i { margin-right: .35rem; }
+
+@media (max-width: 991.98px) {
+    .requisicion-summary-grid,
+    .requisicion-details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .requisicion-summary-item:nth-child(3) { padding-left: 0; border-left: 0; }
+    .requisicion-summary-item:nth-child(n + 3) { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--sipres-border); }
+    .requisicion-flow-content,
+    .requisicion-section-heading { align-items: flex-start; flex-direction: column; }
+    .requisicion-flow-actions,
+    .requisicion-visit-actions { justify-content: flex-start; }
+    .requisicion-visit-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 575.98px) {
+    .requisicion-header-actions,
+    .requisicion-header-actions .sipres-btn,
+    .requisicion-flow-actions,
+    .requisicion-flow-actions .sipres-btn,
+    .requisicion-flow-actions form,
+    .requisicion-visit-actions,
+    .requisicion-visit-actions .sipres-btn,
+    .requisicion-section-heading > .sipres-btn { width: 100%; }
+    .requisicion-summary-grid,
+    .requisicion-details-grid,
+    .requisicion-visit-summary { grid-template-columns: 1fr; }
+    .requisicion-summary-item,
+    .requisicion-summary-item:first-child,
+    .requisicion-summary-item:nth-child(3) {
+        margin-top: 0;
+        padding: .7rem 0;
+        border-top: 1px solid var(--sipres-border);
+        border-left: 0;
+    }
+    .requisicion-summary-item:first-child { padding-top: 0; border-top: 0; }
+    .requisicion-flow-content { padding: 1rem; }
+    .requisicion-visit-summary > div { padding: .7rem 1rem; }
+}

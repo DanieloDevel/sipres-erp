@@ -1,5 +1,9 @@
 from django import forms
-from .models import Empresa, ConfiguracionSalarioContractual
+from .models import (
+    ConfiguracionSalarioContractual,
+    Empresa,
+    SalarioMinimoGeneral,
+)
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
@@ -139,4 +143,51 @@ class ConfiguracionSalarioContractualForm(forms.ModelForm):
                 'vigencia_fin',
                 'La vigencia no puede terminar antes de un contrato que ya utilizó este valor.',
             )
+        return cleaned_data
+
+
+class SalarioMinimoGeneralForm(forms.ModelForm):
+    class Meta:
+        model = SalarioMinimoGeneral
+        fields = [
+            'anio',
+            'monto_diario',
+            'vigencia_inicio',
+            'vigencia_fin',
+            'fuente_referencia',
+            'observaciones',
+            'activo',
+        ]
+        widgets = {
+            'vigencia_inicio': forms.DateInput(attrs={'type': 'date'}),
+            'vigencia_fin': forms.DateInput(attrs={'type': 'date'}),
+            'observaciones': forms.Textarea(attrs={'rows': 3}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs['class'] = 'form-check-input'
+            else:
+                field.widget.attrs['class'] = 'form-control'
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not self.instance.pk or not self.instance.contratos_validados.exists():
+            return cleaned_data
+
+        original = SalarioMinimoGeneral.objects.get(pk=self.instance.pk)
+        for field_name in (
+            'anio',
+            'monto_diario',
+            'vigencia_inicio',
+            'vigencia_fin',
+        ):
+            if cleaned_data.get(field_name) != getattr(original, field_name):
+                self.add_error(
+                    field_name,
+                    'Este valor ya fue utilizado para validar contratos y no puede '
+                    'modificarse. Registra una nueva vigencia.',
+                )
         return cleaned_data

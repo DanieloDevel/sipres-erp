@@ -1,0 +1,56 @@
+.sipres-modal .modal-content {
+    overflow: hidden;
+    background: var(--sipres-surface);
+    border: 0;
+    border-radius: var(--sipres-radius-modal);
+    box-shadow: 0 24px 70px rgba(15, 23, 42, 0.22);
+}
+.sipres-modal .modal-header,
+.sipres-modal .modal-footer {
+    padding: 14px 16px;
+    background: #f8fafc;
+    border-color: var(--sipres-border);
+}
+.sipres-modal .modal-body { padding: 20px 16px; }
+.sipres-modal__heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.sipres-modal__icon {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--sipres-info);
+    background: var(--sipres-info-soft);
+    border-radius: 12px;
+    font-size: 1.08rem;
+}
+.sipres-modal__title {
+    margin: 0;
+    color: var(--sipres-text);
+    font-size: 1.08rem;
+    font-weight: 800;
+}
+.sipres-modal__message {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: 0.9rem;
+    line-height: 1.5;
+    white-space: pre-line;
+}
+.sipres-modal--warning .sipres-modal__icon {
+    color: var(--sipres-warning);
+    background: var(--sipres-warning-soft);
+}
+.sipres-modal--danger .sipres-modal__icon {
+    color: var(--sipres-danger);
+    background: var(--sipres-danger-soft);
+}
+.sipres-modal--success .sipres-modal__icon {
+    color: var(--sipres-success);
+    background: var(--sipres-success-soft);
+}

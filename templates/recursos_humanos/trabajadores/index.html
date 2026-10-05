@@ -30,7 +30,7 @@
             <a href="{% url 'recursos_humanos:trabajadores_bajas' %}?embed=1" class="ui-btn-light"><i class="bi bi-person-x"></i> Ver bajas</a>
             {% endif %}
             {% if puede_editar_rh %}
-            <a href="{% url 'recursos_humanos:trabajadores_exportar' %}?{{ request.GET.urlencode }}{% if solo_bajas %}&solo_bajas=1{% endif %}" class="ui-btn-light"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</a>
+            <a href="{% url 'recursos_humanos:trabajadores_exportar' %}?{{ request.GET.urlencode }}" class="ui-btn-light" title="Incluye activos y bajas en hojas separadas. Conserva los filtros de búsqueda, sexo, empresa, área y puesto, no el filtro de estado laboral."><i class="bi bi-file-earmark-excel"></i> Excel: activos y bajas</a>
             {% endif %}
             {% if puede_crear_rh and not solo_bajas %}
             <a href="{% url 'recursos_humanos:trabajador_create' %}?embed=1" class="ui-btn-primary"><i class="bi bi-plus-circle"></i> Nuevo trabajador</a>

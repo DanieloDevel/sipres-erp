@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.core.files import File
 from django.utils import timezone
 from docxtpl import DocxTemplate
+from jinja2 import Environment, StrictUndefined
 
 from apps.recursos_humanos.models import ContratoTrabajador, PlantillaDocumento
 from .plantillas_service import empresa_del_trabajador, obtener_plantilla_para_empresa
@@ -152,7 +153,13 @@ def construir_contexto_contrato(contrato):
     return construir_contexto_contrato_legacy(contrato)
 
 
-def construir_contexto_contrato_nuevo(contrato):
+def construir_contexto_contrato_nuevo(contrato, *, fecha_generacion=None):
+    if fecha_generacion is None:
+        fecha_firma = timezone.localdate()
+    elif hasattr(fecha_generacion, 'hour'):
+        fecha_firma = timezone.localtime(fecha_generacion).date()
+    else:
+        fecha_firma = fecha_generacion
     contexto = construir_contexto_base_contrato(contrato)
     contexto.update({
         'tipo_relacion_codigo': contrato.tipo_relacion or '',
@@ -169,16 +176,18 @@ def construir_contexto_contrato_nuevo(contrato):
             == ContratoTrabajador.TipoRegimenInicial.PRUEBA
         ),
         'dias_periodo_prueba': contrato.dias_regimen_inicial or '',
+        'numero_prueba': contrato.numero_prueba or '',
         'fecha_inicio': contrato.fecha_inicio.strftime('%d/%m/%Y') if contrato.fecha_inicio else '',
         'fecha_fin': contrato.fecha_fin.strftime('%d/%m/%Y') if contrato.fecha_fin else '',
         'vigencia_texto': contrato.vigencia_texto,
         'motivo_temporalidad': contrato.motivo_temporalidad or '',
         'supuesto_temporalidad': contrato.supuesto_temporalidad or '',
+        'fecha_firma_dia': fecha_firma.day,
+        'fecha_firma_mes': obtener_mes_en_espanol(fecha_firma.month).upper(),
+        'fecha_firma_anio': fecha_firma.year,
     })
     contexto.update(_fecha_desglosada(contrato.fecha_inicio, 'fecha_inicio'))
     contexto.update(_fecha_desglosada(contrato.fecha_fin, 'fecha_fin'))
-    # La fecha de celebración/firma no se infiere de fecha_inicio ni de la
-    # fecha actual. Su fuente queda pendiente de definición funcional.
     return contexto
 
 
@@ -187,7 +196,10 @@ def obtener_plantilla_contrato_nuevo(contrato):
         raise ValidationError(
             'El contrato no tiene una modalidad contractual nueva definida.'
         )
-    tipo_documento = TIPO_DOCUMENTO_POR_TIPO_RELACION.get(contrato.tipo_relacion)
+    tipo_documento = _tipo_documento_para_borrador(
+        tipo_relacion=contrato.tipo_relacion,
+        etapa_codigo=_etapa_codigo_contrato(contrato),
+    )
     if not tipo_documento:
         raise ValidationError('La modalidad contractual no tiene una plantilla compatible.')
     return obtener_plantilla_para_empresa(
@@ -197,8 +209,30 @@ def obtener_plantilla_contrato_nuevo(contrato):
     )
 
 
-def plantillas_compatibles_contrato_nuevo(*, trabajador, tipo_relacion):
-    tipo_documento = TIPO_DOCUMENTO_POR_TIPO_RELACION.get(tipo_relacion)
+def _tipo_documento_para_borrador(*, tipo_relacion, etapa_codigo=None):
+    if (etapa_codigo or "").startswith("PRUEBA_"):
+        return PlantillaDocumento.TipoDocumento.CONTRATO_PRUEBA_30_DIAS
+    if etapa_codigo in {"ANUAL", "RENOVACION_ANUAL"}:
+        return PlantillaDocumento.TipoDocumento.CONTRATO_1_ANIO
+    return TIPO_DOCUMENTO_POR_TIPO_RELACION.get(tipo_relacion)
+
+
+def _etapa_codigo_contrato(contrato):
+    if contrato.numero_prueba in (1, 2, 3):
+        return f"PRUEBA_{contrato.numero_prueba}"
+    from .contratos_flujo_service import contrato_pertenece_secuencia_inicial
+    if contrato_pertenece_secuencia_inicial(contrato):
+        return "ANUAL"
+    return None
+
+
+def plantillas_compatibles_contrato_nuevo(
+    *, trabajador, tipo_relacion, etapa_codigo=None
+):
+    tipo_documento = _tipo_documento_para_borrador(
+        tipo_relacion=tipo_relacion,
+        etapa_codigo=etapa_codigo,
+    )
     if not trabajador or not trabajador.empresa_id or not tipo_documento:
         return PlantillaDocumento.objects.none()
     return PlantillaDocumento.objects.filter(
@@ -208,9 +242,14 @@ def plantillas_compatibles_contrato_nuevo(*, trabajador, tipo_relacion):
     ).order_by("nombre", "id")
 
 
-def resolver_plantilla_borrador(*, trabajador, tipo_relacion, plantilla=None):
+def resolver_plantilla_borrador(
+    *, trabajador, tipo_relacion, plantilla=None, etapa_codigo=None
+):
     """Valida una selección explícita o devuelve solo la predeterminada compatible."""
-    tipo_documento = TIPO_DOCUMENTO_POR_TIPO_RELACION.get(tipo_relacion)
+    tipo_documento = _tipo_documento_para_borrador(
+        tipo_relacion=tipo_relacion,
+        etapa_codigo=etapa_codigo,
+    )
     if not trabajador or not trabajador.empresa_id or not tipo_documento:
         if plantilla:
             raise ValidationError("La plantilla no corresponde a los datos del contrato.")
@@ -221,19 +260,31 @@ def resolver_plantilla_borrador(*, trabajador, tipo_relacion, plantilla=None):
             empresa=empresa_del_trabajador(trabajador),
             plantilla=plantilla,
         )
-    return plantillas_compatibles_contrato_nuevo(
+    compatibles = plantillas_compatibles_contrato_nuevo(
         trabajador=trabajador,
         tipo_relacion=tipo_relacion,
-    ).filter(es_predeterminada=True).first()
+        etapa_codigo=etapa_codigo,
+    )
+    predeterminada = compatibles.filter(es_predeterminada=True).first()
+    if predeterminada:
+        return predeterminada
+    if compatibles.count() == 1:
+        return compatibles.first()
+    return None
 
 
-def _renderizar_y_guardar_contrato(*, contrato, plantilla, contexto, nombre_tipo):
+def _renderizar_y_guardar_contrato(
+    *, contrato, plantilla, contexto, nombre_tipo, variables_estrictas=False
+):
     if not plantilla.archivo:
         raise ValueError('La plantilla seleccionada no tiene archivo.')
 
     trabajador = contrato.trabajador
     documento = DocxTemplate(plantilla.archivo.path)
-    documento.render(contexto)
+    entorno_jinja = (
+        Environment(undefined=StrictUndefined) if variables_estrictas else None
+    )
+    documento.render(contexto, jinja_env=entorno_jinja)
 
     output_dir = Path(settings.MEDIA_ROOT) / 'recursos_humanos' / 'contratos' / 'generados'
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -281,7 +332,9 @@ def generar_contrato_docx_legacy(contrato: ContratoTrabajador):
     )
 
 
-def generar_contrato_docx_nuevo(contrato: ContratoTrabajador):
+def generar_contrato_docx_nuevo(
+    contrato: ContratoTrabajador, *, fecha_generacion=None
+):
     if contrato.tipo_contrato:
         raise ValidationError(
             'Un contrato legacy no puede utilizar el generador contractual nuevo.'
@@ -297,8 +350,12 @@ def generar_contrato_docx_nuevo(contrato: ContratoTrabajador):
     resultado = _renderizar_y_guardar_contrato(
         contrato=contrato,
         plantilla=plantilla,
-        contexto=construir_contexto_contrato_nuevo(contrato),
+        contexto=construir_contexto_contrato_nuevo(
+            contrato,
+            fecha_generacion=fecha_generacion,
+        ),
         nombre_tipo=contrato.tipo_relacion,
+        variables_estrictas=True,
     )
     # Esta fase prepara el motor, pero no implementa BORRADOR → GENERADO.
     if resultado.estado != estado_original:

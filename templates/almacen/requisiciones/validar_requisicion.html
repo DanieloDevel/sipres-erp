@@ -8,50 +8,44 @@
       href="{% static 'css/modules/almacen/pages/validar_requisicion.css' %}?v=2">
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/pages/validar_requisicion_resumen.css' %}?v=1">
+<link rel="stylesheet"
+      href="{% static 'css/modules/almacen/pages/validar_requisicion_sipres.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
 
-<div class="almacen-page validar-simple-page">
+<div class="sipres-page almacen-page validar-simple-page">
 
 
     <!-- =========================================================
          ENCABEZADO
     ========================================================== -->
 
-    <div class="validar-simple-header">
+    <header class="sipres-page-header validar-simple-header">
 
         <div>
 
-            <span class="almacen-modulo-label">
-                Almacén
-            </span>
-
-            <h1>
-                Revisar materiales
-            </h1>
-
-            <p>
-                SiPREs comparó automáticamente lo solicitado
-                contra las existencias registradas.
-            </p>
+            <h1 class="sipres-page-title">Validar requisición</h1>
+            <p class="sipres-page-subtitle">Revisa los materiales solicitados antes de preparar el servicio.</p>
 
         </div>
 
 
-        <div class="validar-simple-header-actions">
+        <div class="sipres-page-actions validar-simple-header-actions">
 
 
             {% if not requisicion.resultado_almacen_enviado %}
 
                 <form method="post"
                       action="{% url 'almacen:recalcular_validacion_requisicion' requisicion.pk %}?embed=1"
-                      onsubmit="return confirm('¿Deseas volver a revisar las existencias actuales? Los ajustes manuales se conservarán.');">
+                      data-sipres-confirm="true"
+                      data-confirm-title="Actualizar existencias"
+                      data-confirm-message="Se revisarán nuevamente las existencias actuales y se conservarán los ajustes manuales. ¿Deseas continuar?">
 
                     {% csrf_token %}
 
                     <button type="submit"
-                            class="btn btn-outline-primary">
+                            class="sipres-btn sipres-btn-secondary">
 
                         <i class="bi bi-arrow-clockwise"></i>
                         Actualizar existencias
@@ -64,7 +58,7 @@
 
 
             <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
-               class="btn btn-outline-secondary">
+               class="sipres-btn sipres-btn-secondary">
 
                 <i class="bi bi-arrow-left"></i>
                 Volver
@@ -73,7 +67,7 @@
 
         </div>
 
-    </div>
+    </header>
 
 
 
@@ -81,12 +75,7 @@
          REFERENCIA
     ========================================================== -->
 
-    <div class="validar-simple-referencia">
-
-        <div>
-            <span>Cliente</span>
-            <strong>{{ requisicion.cliente.nombre_comercial }}</strong>
-        </div>
+    <section class="sipres-card validar-simple-referencia" aria-label="Resumen del servicio">
 
         <div>
             <span>Requisición</span>
@@ -94,11 +83,28 @@
         </div>
 
         <div>
+            <span>Cliente</span>
+            <strong>{{ requisicion.cliente.nombre_comercial }}</strong>
+        </div>
+
+        <div>
             <span>Cotización</span>
             <strong>{{ requisicion.cotizacion.folio }}</strong>
         </div>
 
-    </div>
+        <div>
+            <span>Expediente</span>
+            <strong>{% if requisicion.expediente %}{{ requisicion.expediente.folio }}{% else %}Sin expediente{% endif %}</strong>
+        </div>
+
+        <div>
+            <span>Estado</span>
+            <span class="sipres-badge {% if requisicion.resultado_almacen_enviado %}sipres-badge--success{% else %}sipres-badge--warning{% endif %}">
+                {{ requisicion.get_estado_display }}
+            </span>
+        </div>
+
+    </section>
 
 
 
@@ -160,7 +166,7 @@
 
     {% if total_atencion > 0 %}
 
-        <div class="validar-simple-aviso">
+        <div class="sipres-alert sipres-alert--warning validar-simple-aviso">
 
             <i class="bi bi-lightbulb"></i>
 
@@ -179,7 +185,7 @@
 
     {% else %}
 
-        <div class="validar-simple-aviso validar-simple-aviso-ok">
+        <div class="sipres-alert sipres-alert--success validar-simple-aviso validar-simple-aviso-ok">
 
             <i class="bi bi-check-circle-fill"></i>
 
@@ -277,14 +283,14 @@
 
                                 {% if validacion.estado == "DISPONIBLE_EXACTO" %}
 
-                                    <span class="validar-estado estado-ok">
+                                    <span class="sipres-badge sipres-badge--success validar-estado estado-ok">
                                         <i class="bi bi-check-circle-fill"></i>
                                         Completo
                                     </span>
 
                                 {% elif validacion.estado == "DISPONIBLE_PARCIAL" %}
 
-                                    <span class="validar-estado estado-parcial">
+                                    <span class="sipres-badge sipres-badge--warning validar-estado estado-parcial">
                                         <i class="bi bi-exclamation-circle-fill"></i>
                                         Disponible parcialmente
                                     </span>
@@ -292,7 +298,7 @@
 
                                 {% elif validacion.estado == "ALTERNATIVA_PROPUESTA" %}
 
-                                    <span class="validar-estado estado-alternativa">
+                                    <span class="sipres-badge sipres-badge--info validar-estado estado-alternativa">
                                         <i class="bi bi-arrow-left-right"></i>
                                         Hay una alternativa
                                     </span>
@@ -300,7 +306,7 @@
 
                                 {% elif validacion.estado == "NO_REGISTRADO" %}
 
-                                    <span class="validar-estado estado-error">
+                                    <span class="sipres-badge sipres-badge--danger validar-estado estado-error">
                                         <i class="bi bi-question-circle-fill"></i>
                                         No está registrado
                                     </span>
@@ -308,7 +314,7 @@
 
                                 {% elif validacion.estado == "NO_DISPONIBLE" %}
 
-                                    <span class="validar-estado estado-error">
+                                    <span class="sipres-badge sipres-badge--danger validar-estado estado-error">
                                         <i class="bi bi-x-circle-fill"></i>
                                         Sin existencia
                                     </span>
@@ -316,7 +322,7 @@
 
                                 {% elif validacion.estado == "ENVIAR_A_COMPRAS" %}
 
-                                    <span class="validar-estado estado-error">
+                                    <span class="sipres-badge sipres-badge--danger validar-estado estado-error">
                                         <i class="bi bi-cart"></i>
                                         Requiere compra
                                     </span>
@@ -324,7 +330,7 @@
 
                                 {% else %}
 
-                                    <span class="validar-estado estado-pendiente">
+                                    <span class="sipres-badge sipres-badge--muted validar-estado estado-pendiente">
                                         <i class="bi bi-clock"></i>
                                         {{ validacion.get_estado_display }}
                                     </span>
@@ -462,6 +468,7 @@
 
                                             </strong>
 
+                                            {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=sugerencia.existencia.ubicacion producto=validacion.detalle_requisicion.descripcion cantidad=sugerencia.cantidad_sugerida_tomar %}
 
                                         </div>
 
@@ -481,7 +488,7 @@
                             {% if not requisicion.resultado_almacen_enviado %}
 
                                 <a href="{% url 'almacen:validar_requisicion_detalle' requisicion.pk validacion.pk %}?embed=1{% if validacion.estado == 'DISPONIBLE_EXACTO' %}&amp;modo=diferencia_fisica{% endif %}"
-                                class="btn {% if validacion.estado == 'DISPONIBLE_EXACTO' %}btn-outline-warning{% else %}btn-primary{% endif %}">
+                                class="sipres-btn {% if validacion.estado == 'DISPONIBLE_EXACTO' %}sipres-btn-secondary{% else %}sipres-btn-primary{% endif %}">
 
                                     <i class="bi {% if validacion.estado == 'DISPONIBLE_EXACTO' %}bi-exclamation-diamond{% else %}bi-search{% endif %}"></i>
                                     {% if validacion.estado == 'DISPONIBLE_EXACTO' %}
@@ -503,7 +510,7 @@
 
 
                                     <button type="button"
-                                            class="btn btn-outline-warning"
+                                            class="sipres-btn sipres-btn-secondary"
                                             data-bs-toggle="modal"
                                             data-bs-target="#modalCorregirValidacion{{ validacion.pk }}">
 
@@ -578,7 +585,7 @@
 
                 <div class="mt-3 text-end">
                     <a href="{% url 'almacen:orden_preparacion_servicio' requisicion.pk %}?embed=1"
-                       class="btn btn-success btn-lg">
+                       class="sipres-btn sipres-btn-success">
                         <i class="bi bi-clipboard-check"></i>
                         Ver orden e iniciar preparación
                     </a>
@@ -641,13 +648,15 @@
 
             <form method="post"
                   action="{% url 'almacen:finalizar_validacion_requisicion' requisicion.pk %}?embed=1"
-                  onsubmit="return confirm('¿Confirmas que terminaste la revisión y deseas enviar el resultado a Proyectos?');">
+                  data-sipres-confirm="true"
+                  data-confirm-title="Enviar resultado a Proyectos"
+                  data-confirm-message="La revisión de existencias, faltantes y alternativas será enviada a Proyectos. ¿Deseas continuar?">
 
                 {% csrf_token %}
 
 
                 <button type="submit"
-                        class="btn btn-primary btn-lg">
+                        class="sipres-btn sipres-btn-primary">
 
                     <i class="bi bi-send-check-fill"></i>
                     Enviar resultado a Proyectos
@@ -665,5 +674,10 @@
 
 </div>
 
+{% include 'almacen/partials/modal_mapa_rack.html' %}
 
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/almacen/validar_requisicion.js' %}?v=1"></script>
 {% endblock %}

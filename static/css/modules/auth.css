@@ -101,6 +101,7 @@ body {
     text-align: center;
 }
 
+.auth-card-header h1,
 .auth-card-header h2 {
     margin: 0;
     font-size: 1.45rem;

@@ -57,6 +57,7 @@ from apps.sistema.services.notificaciones_service import crear_notificacion_sist
 from django.db.models import Q
 
 from apps.reglamento.models import ReglamentoInterno
+from apps.almacen.models import PreparacionServicioAlmacen
 
 
 def obtener_trabajador_usuario(usuario):
@@ -621,11 +622,12 @@ def evento_calendario(
     display=None,
     descripcion="",
     tipo="",
+    all_day=True,
 ):
     evento = {
         "title": titulo,
         "start": inicio.isoformat(),
-        "allDay": True,
+        "allDay": all_day,
         "backgroundColor": color,
         "borderColor": color,
         "textColor": texto,
@@ -814,6 +816,87 @@ def mi_espacio_calendario_eventos(request):
                 tipo="vacaciones",
                 descripcion=f'Vacaciones aprobadas del {solicitud.fecha_inicio.strftime("%d/%m/%Y")} al {solicitud.fecha_fin.strftime("%d/%m/%Y")}.',
             )
+        )
+
+    # =========================
+    # VISITAS DE SERVICIO PROGRAMADAS
+    # =========================
+    visitas_programadas = (
+        PreparacionServicioAlmacen.objects.filter(
+            instaladores_programados=trabajador,
+            fecha_programada__gte=fecha_inicio,
+            fecha_programada__lte=fecha_fin,
+        )
+        .exclude(estado=PreparacionServicioAlmacen.Estado.CANCELADA)
+        .select_related(
+            "requisicion",
+            "requisicion__cliente",
+            "requisicion__expediente",
+        )
+        .order_by("fecha_programada", "hora_programada", "numero_visita")
+    )
+
+    etiquetas_estado_visita = {
+        PreparacionServicioAlmacen.Estado.PENDIENTE: "Pendiente de preparación",
+        PreparacionServicioAlmacen.Estado.EN_PREPARACION: "Material en preparación",
+        PreparacionServicioAlmacen.Estado.ESPERANDO_MATERIAL: "Esperando material",
+        PreparacionServicioAlmacen.Estado.LISTA_ENTREGA: "Material listo",
+        PreparacionServicioAlmacen.Estado.ENTREGADA: "En sitio / entregada",
+    }
+
+    for visita in visitas_programadas:
+        requisicion = visita.requisicion
+        cliente = requisicion.cliente
+        expediente = requisicion.expediente
+        nombre_cliente = cliente.nombre_comercial or str(cliente)
+        titulo = f"{nombre_cliente} · Visita {visita.numero_visita}"
+        inicio_visita = visita.fecha_programada
+        es_dia_completo = visita.hora_programada is None
+
+        if visita.hora_programada:
+            titulo = f"{visita.hora_programada.strftime('%H:%M')} · {titulo}"
+            inicio_visita = datetime.combine(
+                visita.fecha_programada,
+                visita.hora_programada,
+            )
+            if timezone.is_aware(timezone.now()):
+                inicio_visita = timezone.make_aware(
+                    inicio_visita,
+                    timezone.get_current_timezone(),
+                )
+
+        folio = expediente.folio if expediente and expediente.folio else requisicion.folio
+        descripcion_servicio = (
+            expediente.descripcion_solicitud if expediente else ""
+        )
+        descripcion = " · ".join(
+            parte
+            for parte in [folio, descripcion_servicio]
+            if parte
+        )
+
+        eventos.append(
+            evento_calendario(
+                titulo=titulo,
+                inicio=inicio_visita,
+                color="#6f42c1",
+                tipo="VISITA_SERVICIO",
+                descripcion=descripcion,
+                all_day=es_dia_completo,
+            )
+        )
+        eventos[-1]["extendedProps"].update(
+            {
+                "visita_id": visita.pk,
+                "numero_visita": visita.numero_visita,
+                "folio": folio or "",
+                "estado": visita.estado,
+                "estado_display": etiquetas_estado_visita.get(
+                    visita.estado,
+                    visita.get_estado_display(),
+                ),
+                "observaciones": visita.observaciones_programacion or "",
+            }
         )
 
     # =========================

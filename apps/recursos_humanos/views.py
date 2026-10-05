@@ -14,13 +14,16 @@ from django.db import transaction, IntegrityError
 from django.db.models import Q, F, Prefetch, Count
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from apps.direccion.models import Empresa
+from apps.direccion.services.salarios_service import asignar_salario_contractual_nuevo
 from apps.sistema.decorators import (
     permiso_modulo_required,
     permiso_cualquier_modulo_required,
@@ -109,6 +112,7 @@ from .models import (
     CreditoInfonavit,
     DescuentoProgramadoInfonavit,
 )
+from .services.contratos_service import generar_contrato_docx_nuevo
 from .services.resguardos_cierre_service import (
     cantidad_pendiente_detalle,
     cantidad_resuelta_detalle,
@@ -559,7 +563,7 @@ def _bloquear_operacion_expediente_historico(request, trabajador):
     return redirect(f"/recursos-humanos/expedientes/{trabajador.id}/?embed=1")
 
 
-def _trabajadores_filtrados(request, *, solo_bajas=False):
+def _trabajadores_filtrados(request, *, solo_bajas=False, incluir_todos=False):
     trabajadores = Trabajador.objects.select_related(
         "empresa", "area", "puesto"
     ).order_by("apellido_paterno", "apellido_materno", "nombre")
@@ -571,7 +575,9 @@ def _trabajadores_filtrados(request, *, solo_bajas=False):
     puesto_id = request.GET.get("puesto", "").strip()
     estado_laboral = request.GET.get("estado_laboral", "").strip()
 
-    if solo_bajas:
+    if incluir_todos:
+        pass
+    elif solo_bajas:
         trabajadores = trabajadores.filter(
             Q(estado_laboral=Trabajador.EstadoLaboral.BAJA)
             | Q(estado_laboral=Trabajador.EstadoLaboral.FINIQUITADO)
@@ -646,11 +652,11 @@ def trabajadores_bajas(request):
 @login_required
 @permiso_modulo_required("RRHH", "editar")
 def trabajadores_exportar(request):
-    solo_bajas = request.GET.get("solo_bajas") == "1"
-    trabajadores = _trabajadores_filtrados(request, solo_bajas=solo_bajas)
+    trabajadores = _trabajadores_filtrados(request, incluir_todos=True)
     wb = Workbook()
     ws = wb.active
-    ws.title = "Trabajadores"
+    ws.title = "Trabajadores activos"
+    ws_bajas = wb.create_sheet("Bajas")
     encabezados = [
         "ID",
         "TRABAJADOR",
@@ -659,15 +665,19 @@ def trabajadores_exportar(request):
         "PUESTO",
         "SEXO",
         "FECHA DE INGRESO",
-        "FECHA DE BAJA",
         "ESTADO LABORAL",
         "ACTIVO",
         "TELÉFONO",
         "CORREO",
     ]
     ws.append(encabezados)
+    ws_bajas.append(encabezados + ["FECHA DE BAJA"])
     for trabajador in trabajadores:
-        ws.append(
+        es_baja = not trabajador.activo or trabajador.estado_laboral in (
+            Trabajador.EstadoLaboral.BAJA, Trabajador.EstadoLaboral.FINIQUITADO,
+        )
+        destino = ws_bajas if es_baja else ws
+        destino.append(
             [
                 trabajador.pk,
                 trabajador.nombre_completo,
@@ -676,32 +686,33 @@ def trabajadores_exportar(request):
                 trabajador.puesto.nombre,
                 trabajador.get_sexo_display(),
                 trabajador.fecha_ingreso,
-                trabajador.fecha_baja,
                 trabajador.get_estado_laboral_display(),
                 "SÍ" if trabajador.activo else "NO",
                 trabajador.telefono or "",
                 trabajador.correo or "",
-            ]
+            ] + ([trabajador.fecha_baja] if es_baja else [])
         )
     fill = PatternFill("solid", fgColor="17365D")
-    for cell in ws[1]:
-        cell.font = Font(color="FFFFFF", bold=True)
-        cell.fill = fill
-        cell.alignment = Alignment(horizontal="center", vertical="center")
-    ws.freeze_panes = "A2"
-    ws.auto_filter.ref = ws.dimensions
-    anchos = [10, 34, 24, 24, 24, 16, 18, 18, 20, 12, 18, 32]
-    for indice, ancho in enumerate(anchos, 1):
-        ws.column_dimensions[get_column_letter(indice)].width = ancho
-    for fila in ws.iter_rows(min_row=2):
-        for cell in fila:
-            cell.alignment = Alignment(vertical="top", wrap_text=True)
-    ws.sheet_properties.pageSetUpPr.fitToPage = True
-    ws.page_setup.fitToWidth = 1
-    ws.page_setup.fitToHeight = 0
+    for hoja in wb:
+        for cell in hoja[1]:
+            cell.font = Font(color="FFFFFF", bold=True)
+            cell.fill = fill
+            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        hoja.freeze_panes = "A2"
+        hoja.auto_filter.ref = hoja.dimensions
+        for indice, ancho in enumerate([10, 34, 24, 24, 24, 16, 18, 20, 12, 18, 32, 18], 1):
+            hoja.column_dimensions[get_column_letter(indice)].width = ancho
+        for fila in hoja.iter_rows(min_row=2):
+            for cell in fila:
+                cell.alignment = Alignment(vertical="top", wrap_text=True)
+                if isinstance(cell.value, date):
+                    cell.number_format = "dd/mm/yyyy"
+        hoja.sheet_properties.pageSetUpPr.fitToPage = True
+        hoja.page_setup.fitToWidth = 1
+        hoja.page_setup.fitToHeight = 0
     output = BytesIO()
     wb.save(output)
-    nombre = "trabajadores_bajas" if solo_bajas else "trabajadores"
+    nombre = "trabajadores"
     response = HttpResponse(
         output.getvalue(),
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1176,6 +1187,13 @@ def expedientes_documentos_faltantes_exportar(request):
     return response
 
 
+def _origen_trabajador_detail_valido(request, trabajador_id):
+    return (
+        request.GET.get("origen") == "trabajador_detail"
+        and request.GET.get("trabajador_id") == str(trabajador_id)
+    )
+
+
 @login_required
 @permiso_modulo_required("RRHH", "ver")
 def expediente_documentos_manage(request, trabajador_id):
@@ -1289,12 +1307,18 @@ def expediente_detail(request, trabajador_id):
             "estado_expediente": estado_expediente,
             "documentos_catalogo": documentos_catalogo,
             "documentos_requeridos": documentos_requeridos,
+            "opciones_descarga": _opciones_descarga_expediente(
+                _archivos_expediente_laboral(trabajador)
+            ) if usuario_tiene_permiso(request.user, "RRHH", "editar") else [],
             "resguardos": resguardos,
             "constancias": constancias,
             "incapacidades": incapacidades,
             "actas_administrativas": actas_administrativas,
             "es_expediente_historico": _trabajador_tiene_expediente_historico(
                 trabajador
+            ),
+            "volver_trabajador_detail": _origen_trabajador_detail_valido(
+                request, trabajador.id
             ),
         },
     )
@@ -1307,7 +1331,6 @@ def documento_trabajador_create(request, trabajador_id):
     bloqueo = _bloquear_operacion_expediente_historico(request, trabajador)
     if bloqueo:
         return bloqueo
-
     if request.method == "POST":
         form = DocumentoTrabajadorForm(request.POST, request.FILES)
 
@@ -1459,11 +1482,40 @@ def _archivos_expediente_laboral(trabajador):
     return archivos
 
 
+def _opciones_descarga_expediente(archivos):
+    from hashlib import sha256
+    return [
+        {"clave": sha256(
+            f"{indice}|{carpeta}|{etiqueta}|{archivo.name}".encode()
+        ).hexdigest(),
+         "etiqueta": etiqueta, "carpeta": carpeta, "archivo": archivo}
+        for indice, (carpeta, etiqueta, archivo) in enumerate(archivos)
+    ]
+
+
 @login_required
 @permiso_modulo_required("RRHH", "editar")
 def expediente_documentos_zip(request, trabajador_id):
     trabajador = get_object_or_404(Trabajador, pk=trabajador_id)
     archivos = _archivos_expediente_laboral(trabajador)
+    opciones = _opciones_descarga_expediente(archivos)
+    error = None
+    seleccionados = set(request.POST.getlist("documentos"))
+    if request.method == "POST" and request.POST.get("alcance") != "todos":
+        permitidos = {opcion["clave"] for opcion in opciones}
+        if not seleccionados or not seleccionados.issubset(permitidos):
+            error = "Selecciona al menos un documento disponible de este expediente."
+        else:
+            archivos = [(o["carpeta"], o["etiqueta"], o["archivo"])
+                        for o in opciones if o["clave"] in seleccionados]
+    if error and request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return JsonResponse({"error": error}, status=400)
+    if (request.GET.get("seleccionar") == "1" and request.method == "GET") or error:
+        for opcion in opciones:
+            opcion["seleccionado"] = opcion["clave"] in seleccionados
+        return render(request, "recursos_humanos/expedientes/descargar.html", {
+            "trabajador": trabajador, "opciones": opciones, "error": error,
+        }, status=400 if error else 200)
     if not archivos:
         messages.warning(request, "El expediente no tiene archivos para descargar.")
         return redirect(f"/recursos-humanos/expedientes/{trabajador.id}/?embed=1")
@@ -1612,7 +1664,10 @@ def plantilla_download(request, pk):
 @permiso_modulo_required("RRHH", "ver")
 def contratos_index(request):
     contratos = ContratoTrabajador.objects.select_related(
-        "trabajador", "plantilla", "configuracion_salarial"
+        "trabajador",
+        "plantilla",
+        "configuracion_salarial",
+        "salario_minimo_referencia",
     ).all()
 
     return render(
@@ -1625,19 +1680,43 @@ def contratos_index(request):
 
 
 def _trabajadores_info_contrato(form):
-    return {
-        str(trabajador.pk): {
+    from .services.contratos_flujo_service import obtener_etapa_contractual_siguiente
+
+    resultado = {}
+    for trabajador in form.fields["trabajador"].queryset:
+        try:
+            etapa = obtener_etapa_contractual_siguiente(
+                trabajador,
+                excluir_contrato_id=form.instance.pk,
+            )
+        except ValidationError as error:
+            etapa = {
+                "codigo": "BLOQUEADA",
+                "nombre": "Revisa el historial contractual",
+                "mensaje": " ".join(error.messages),
+            }
+        resultado[str(trabajador.pk)] = {
             "empresa": trabajador.empresa.nombre_comercial if trabajador.empresa else "Sin empresa",
             "empresa_id": trabajador.empresa_id,
             "puesto": trabajador.puesto.nombre if trabajador.puesto else "Sin puesto",
             "area": trabajador.area.nombre if trabajador.area else "Sin área",
+            "etapa_codigo": etapa["codigo"],
+            "etapa_nombre": etapa["nombre"],
+            "etapa_mensaje": etapa.get("mensaje", ""),
+            "numero_prueba": etapa.get("numero_prueba"),
+            "fecha_inicio_sugerida": (
+                etapa["fecha_inicio_sugerida"].isoformat()
+                if etapa.get("fecha_inicio_sugerida")
+                else ""
+            ),
         }
-        for trabajador in form.fields["trabajador"].queryset
-    }
+    return resultado
 
 
 def _plantillas_info_contrato():
     tipos = {
+        PlantillaDocumento.TipoDocumento.CONTRATO_PRUEBA_30_DIAS,
+        PlantillaDocumento.TipoDocumento.CONTRATO_1_ANIO,
         PlantillaDocumento.TipoDocumento.TIEMPO_INDETERMINADO,
         PlantillaDocumento.TipoDocumento.TIEMPO_DETERMINADO,
         PlantillaDocumento.TipoDocumento.OBRA_DETERMINADA,
@@ -1660,13 +1739,21 @@ def _plantillas_info_contrato():
 
 @login_required
 @permiso_modulo_required("RRHH", "crear")
+@transaction.atomic
 def contrato_borrador_create(request):
-    form = ContratoBorradorForm(request.POST or None)
+    if request.method == "POST":
+        trabajador_id = request.POST.get("trabajador", "")
+        if trabajador_id.isdigit():
+            Trabajador.objects.select_for_update().filter(pk=trabajador_id).first()
+    form = ContratoBorradorForm(
+        request.POST or None,
+        aplicar_secuencia_inicial=True,
+    )
     if request.method == "POST" and form.is_valid():
         contrato = form.save(commit=False)
         contrato.estado = ContratoTrabajador.EstadoContrato.BORRADOR
         contrato.tipo_contrato = None
-        contrato.numero_prueba = None
+        contrato.numero_prueba = form.etapa_secuencia.get("numero_prueba")
         contrato.creado_por = request.user
         contrato.actualizado_por = request.user
         contrato.save()
@@ -1690,12 +1777,19 @@ def contrato_borrador_update(request, pk):
         pk=pk,
         estado=ContratoTrabajador.EstadoContrato.BORRADOR,
     )
-    form = ContratoBorradorForm(request.POST or None, instance=contrato)
+    from .services.contratos_flujo_service import contrato_pertenece_secuencia_inicial
+
+    form = ContratoBorradorForm(
+        request.POST or None,
+        instance=contrato,
+        aplicar_secuencia_inicial=contrato_pertenece_secuencia_inicial(contrato),
+    )
     if request.method == "POST" and form.is_valid():
         contrato = form.save(commit=False)
         contrato.estado = ContratoTrabajador.EstadoContrato.BORRADOR
         contrato.tipo_contrato = None
-        contrato.numero_prueba = None
+        if form.aplicar_secuencia_inicial:
+            contrato.numero_prueba = form.etapa_secuencia.get("numero_prueba")
         contrato.actualizado_por = request.user
         contrato.save()
         messages.success(request, "Borrador contractual actualizado correctamente.")
@@ -1709,6 +1803,188 @@ def contrato_borrador_update(request, pk):
         "plantillas_info": _plantillas_info_contrato(),
         "es_edicion": True,
     })
+
+
+def _datos_validacion_borrador(contrato):
+    return {
+        "trabajador": contrato.trabajador_id,
+        "tipo_relacion": contrato.tipo_relacion or "",
+        "plantilla": contrato.plantilla_id or "",
+        "fecha_inicio": (
+            contrato.fecha_inicio.isoformat() if contrato.fecha_inicio else ""
+        ),
+        "fecha_fin": contrato.fecha_fin.isoformat() if contrato.fecha_fin else "",
+        "tipo_regimen_inicial": contrato.tipo_regimen_inicial or "",
+        "dias_regimen_inicial": contrato.dias_regimen_inicial or "",
+        "supuesto_temporalidad": contrato.supuesto_temporalidad or "",
+        "motivo_temporalidad": contrato.motivo_temporalidad or "",
+        "observaciones": contrato.observaciones or "",
+    }
+
+
+def _validar_borrador_para_generacion(contrato):
+    if contrato.estado != ContratoTrabajador.EstadoContrato.BORRADOR:
+        raise ValidationError("El contrato ya no se encuentra en estado borrador.")
+    if contrato.tipo_contrato:
+        raise ValidationError("El registro no pertenece al flujo contractual nuevo.")
+    if contrato.archivo_generado:
+        raise ValidationError("El borrador ya tiene un documento generado.")
+    if not contrato.trabajador_id or not contrato.trabajador.empresa_id:
+        raise ValidationError("El trabajador no tiene una empresa vigente asociada.")
+    if (
+        not contrato.trabajador.activo
+        or contrato.trabajador.estado_laboral
+        in (
+            Trabajador.EstadoLaboral.BAJA,
+            Trabajador.EstadoLaboral.FINIQUITADO,
+        )
+    ):
+        raise ValidationError("El trabajador no está disponible para esta operación.")
+    if not contrato.plantilla_id:
+        raise ValidationError("Selecciona una plantilla contractual antes de generar.")
+
+    from .services.contratos_flujo_service import contrato_pertenece_secuencia_inicial
+
+    aplicar_secuencia = contrato_pertenece_secuencia_inicial(contrato)
+    formulario = ContratoBorradorForm(
+        data=_datos_validacion_borrador(contrato),
+        instance=contrato,
+        aplicar_secuencia_inicial=aplicar_secuencia,
+    )
+    if not formulario.is_valid():
+        errores = []
+        for mensajes in formulario.errors.values():
+            errores.extend(str(mensaje) for mensaje in mensajes)
+        raise ValidationError(errores or ["Revisa los datos del borrador contractual."])
+    if aplicar_secuencia:
+        etapa = formulario.etapa_secuencia
+        if contrato.numero_prueba != etapa.get("numero_prueba"):
+            raise ValidationError("El contrato no corresponde con la etapa contractual actual.")
+
+
+@transaction.atomic
+def _generar_documento_desde_borrador(*, contrato_id, usuario):
+    contrato = get_object_or_404(
+        ContratoTrabajador.objects.select_for_update().select_related(
+            "trabajador__empresa", "trabajador__puesto", "plantilla"
+        ),
+        pk=contrato_id,
+    )
+    _validar_borrador_para_generacion(contrato)
+    asignar_salario_contractual_nuevo(contrato)
+
+    archivo_anterior = contrato.archivo_generado.name
+    try:
+        momento_generacion = timezone.now()
+        generar_contrato_docx_nuevo(
+            contrato,
+            fecha_generacion=momento_generacion,
+        )
+        contrato.estado = ContratoTrabajador.EstadoContrato.GENERADO
+        contrato.fecha_generacion_documento = momento_generacion
+        contrato.actualizado_por = usuario
+        contrato.save(
+            update_fields=[
+                "archivo_generado",
+                "configuracion_salarial",
+                "salario_minimo_referencia",
+                "salario_contractual_diario",
+                "estado",
+                "fecha_generacion_documento",
+                "actualizado_por",
+                "actualizado_en",
+            ]
+        )
+    except Exception:
+        archivo_nuevo = contrato.archivo_generado.name
+        if archivo_nuevo and archivo_nuevo != archivo_anterior:
+            contrato.archivo_generado.storage.delete(archivo_nuevo)
+        raise
+    return contrato
+
+
+@login_required
+@permiso_modulo_required("RRHH", "crear")
+@require_POST
+def contrato_borrador_generar(request, pk):
+    try:
+        contrato = _generar_documento_desde_borrador(
+            contrato_id=pk,
+            usuario=request.user,
+        )
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    except Http404:
+        raise
+    except Exception:
+        messages.error(
+            request,
+            "No fue posible generar el contrato. Revisa la plantilla y vuelve a intentarlo.",
+        )
+    else:
+        messages.success(
+            request,
+            f"Contrato de {contrato.trabajador.nombre_completo} generado correctamente.",
+        )
+    return redirect("/recursos-humanos/contratos/?embed=1")
+
+
+@transaction.atomic
+def _regresar_contrato_nuevo_a_borrador(*, contrato_id, usuario):
+    contrato = get_object_or_404(
+        ContratoTrabajador.objects.select_for_update().select_related(
+            "trabajador", "plantilla"
+        ),
+        pk=contrato_id,
+    )
+    if contrato.tipo_contrato or not contrato.tipo_relacion:
+        raise ValidationError("El registro no pertenece al flujo contractual nuevo.")
+    if contrato.estado not in (
+        ContratoTrabajador.EstadoContrato.GENERADO,
+        ContratoTrabajador.EstadoContrato.DESCARGADO,
+    ):
+        raise ValidationError("El contrato ya no está disponible para edición.")
+    if contrato.archivo_firmado:
+        raise ValidationError("El contrato firmado no puede regresar a borrador.")
+
+    # FileField no elimina el archivo físico al retirar la referencia. El DOCX
+    # anterior queda conservado en almacenamiento, pero deja de ser el documento
+    # vigente del contrato hasta que se genere una nueva versión.
+    contrato.archivo_generado = None
+    contrato.fecha_generacion_documento = None
+    contrato.estado = ContratoTrabajador.EstadoContrato.BORRADOR
+    contrato.actualizado_por = usuario
+    contrato.save(
+        update_fields=[
+            "archivo_generado",
+            "fecha_generacion_documento",
+            "estado",
+            "actualizado_por",
+            "actualizado_en",
+        ]
+    )
+    return contrato
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+@require_POST
+def contrato_regresar_borrador(request, pk):
+    try:
+        contrato = _regresar_contrato_nuevo_a_borrador(
+            contrato_id=pk,
+            usuario=request.user,
+        )
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    except Http404:
+        raise
+    else:
+        messages.success(
+            request,
+            f"El contrato de {contrato.trabajador.nombre_completo} está listo para editarse.",
+        )
+    return redirect("/recursos-humanos/contratos/?embed=1")
 
 
 @login_required
@@ -1731,7 +2007,10 @@ def contrato_download(request, pk):
 
     if contrato.estado == ContratoTrabajador.EstadoContrato.GENERADO:
         contrato.estado = ContratoTrabajador.EstadoContrato.DESCARGADO
-        contrato.save(update_fields=["estado", "actualizado_en"])
+        contrato.actualizado_por = request.user
+        contrato.save(
+            update_fields=["estado", "actualizado_por", "actualizado_en"]
+        )
 
     return FileResponse(
         contrato.archivo_generado.open("rb"),
@@ -2656,6 +2935,9 @@ def resguardo_create_trabajador(request, trabajador_id):
     bloqueo = _bloquear_operacion_expediente_historico(request, trabajador)
     if bloqueo:
         return bloqueo
+    volver_trabajador_detail = _origen_trabajador_detail_valido(
+        request, trabajador.id
+    )
 
     if request.method == "POST":
         form = ResguardoTrabajadorForm(
@@ -2675,6 +2957,10 @@ def resguardo_create_trabajador(request, trabajador_id):
             formset.instance = resguardo
             formset.save()
 
+            if volver_trabajador_detail:
+                return redirect(
+                    f"{reverse('recursos_humanos:trabajador_detail', args=[trabajador.id])}?embed=1"
+                )
             return redirect(f"/recursos-humanos/expedientes/{trabajador.id}/?embed=1")
 
     else:
@@ -2690,6 +2976,7 @@ def resguardo_create_trabajador(request, trabajador_id):
             "trabajador": trabajador,
             "titulo": "Nuevo resguardo",
             "modo": "crear",
+            "volver_trabajador_detail": volver_trabajador_detail,
         },
     )
 
@@ -2718,7 +3005,7 @@ def resguardo_update(request, pk):
         )
         formset = DetalleResguardoFormSet(request.POST, instance=resguardo)
 
-        if form.is_valid() and formset.is_valid():
+        if all([form.is_valid(), formset.is_valid()]):
             resguardo_actualizado = form.save(commit=False)
             resguardo_actualizado.trabajador = resguardo.trabajador
             resguardo_actualizado.save()
@@ -4720,8 +5007,13 @@ def contrato_subir_firmado(request, pk):
     contrato = get_object_or_404(
         ContratoTrabajador.objects.select_related("trabajador", "plantilla"), pk=pk
     )
-    if contrato.estado == ContratoTrabajador.EstadoContrato.BORRADOR:
-        raise Http404("Un borrador todavía no tiene documento firmado.")
+    estados_firmables = {
+        ContratoTrabajador.EstadoContrato.GENERADO,
+        ContratoTrabajador.EstadoContrato.DESCARGADO,
+        ContratoTrabajador.EstadoContrato.FIRMADO,
+    }
+    if contrato.estado not in estados_firmables:
+        raise Http404("El contrato no está disponible para registrar su firma.")
 
     if request.method == "POST":
         form = ContratoFirmadoForm(request.POST, request.FILES, instance=contrato)
@@ -4729,7 +5021,10 @@ def contrato_subir_firmado(request, pk):
         if form.is_valid():
             contrato = form.save(commit=False)
             contrato.estado = ContratoTrabajador.EstadoContrato.FIRMADO
+            contrato.actualizado_por = request.user
             contrato.save()
+
+            messages.success(request, "Contrato firmado registrado correctamente.")
 
             return redirect("/recursos-humanos/contratos/?embed=1")
     else:

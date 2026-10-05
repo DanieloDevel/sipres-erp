@@ -93,6 +93,18 @@
                     <span>Dashboard Ejecutivo</span>
                 </a>
 
+                <a href="{% url 'ventas:seguimiento_servicios' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="seguimiento-servicios"
+                data-tab-title="Seguimiento de servicios"
+                data-tab-icon="bi-signpost-split"
+                data-tab-url="{% url 'ventas:seguimiento_servicios' %}?embed=1">
+
+                    <i class="bi bi-signpost-split"></i>
+                    <span>Seguimiento de servicios</span>
+                </a>
+
                 <a href="{% url 'direccion:asistencias_diarias' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -138,10 +150,10 @@
                 <a href="{% url 'direccion:salarios_contractuales' %}?embed=1"
                 class="sidebar-sublink" data-open-tab="true"
                 data-tab-id="direccion-salarios-contractuales"
-                data-tab-title="Dirección - Configuración salarial"
+                data-tab-title="Dirección - Salario mínimo general"
                 data-tab-icon="bi-cash-coin"
                 data-tab-url="{% url 'direccion:salarios_contractuales' %}?embed=1">
-                    <i class="bi bi-cash-coin"></i><span>Configuración salarial</span>
+                    <i class="bi bi-cash-coin"></i><span>Salario mínimo general</span>
                 </a>
                 <a href="{% url 'recursos_humanos:memorandums' %}?embed=1"
                 class="sidebar-sublink"
@@ -197,6 +209,17 @@
                 data-tab-url="{% url 'ventas:index' %}?embed=1">
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard Ventas</span>
+                </a>
+                <a href="{% url 'ventas:seguimiento_servicios' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="seguimiento-servicios"
+                data-tab-title="Seguimiento de servicios"
+                data-tab-icon="bi-signpost-split"
+                data-tab-url="{% url 'ventas:seguimiento_servicios' %}?embed=1">
+
+                    <i class="bi bi-signpost-split"></i>
+                    <span>Seguimiento de servicios</span>
                 </a>
                 <a href="{% url 'ventas:site_surveys_index' %}?embed=1"
                 class="sidebar-sublink"
@@ -302,6 +325,17 @@
                    data-tab-url="{% url 'proyectos:index' %}?embed=1">
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard Proyectos</span>
+                </a>
+                <a href="{% url 'ventas:seguimiento_servicios' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="seguimiento-servicios"
+                data-tab-title="Seguimiento de servicios"
+                data-tab-icon="bi-signpost-split"
+                data-tab-url="{% url 'ventas:seguimiento_servicios' %}?embed=1">
+
+                    <i class="bi bi-signpost-split"></i>
+                    <span>Seguimiento de servicios</span>
                 </a>
                 <a href="{% url 'proyectos:cotizaciones_aprobadas' %}?embed=1"
                    class="sidebar-sublink"
@@ -433,15 +467,15 @@
         <!-- Finanzas -->
         {% if request.user|puede_ver_modulo:"FINANZAS" %}
         <div class="sidebar-group">
-            <button class="sidebar-link sidebar-toggle" type="button" title="Finanzas">
+            <button class="sidebar-link sidebar-toggle" type="button" title="Área Contable">
                 <i class="bi bi-wallet2"></i>
-                <span>Finanzas</span>
+                <span>Área Contable</span>
             </button>
 
             <div class="sidebar-submenu">
                 <a href="#" class="sidebar-sublink">
                     <i class="bi bi-speedometer2"></i>
-                    <span>Dashboard Finanzas</span>
+                    <span>Dashboard Contable</span>
                 </a>
             </div>
         </div>
@@ -548,6 +582,13 @@
                 data-tab-url="{% url 'recursos_humanos:constancias' %}?embed=1">
                     <i class="bi bi-file-earmark-person"></i>
                     <span>Constancias Laborales</span>
+                </a>
+
+                <a href="{% url 'recursos_humanos:permisos_laborales' %}?embed=1"
+                class="sidebar-sublink" data-open-tab="true" data-tab-id="rh-permisos"
+                data-tab-title="RH - Permisos sin goce" data-tab-icon="bi-calendar-minus"
+                data-tab-url="{% url 'recursos_humanos:permisos_laborales' %}?embed=1">
+                    <i class="bi bi-calendar-minus"></i><span>Permisos sin goce</span>
                 </a>
 
                 <a href="{% url 'recursos_humanos:vacaciones' %}?embed=1"

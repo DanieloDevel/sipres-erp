@@ -2,38 +2,38 @@
 {% load static %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+
+<link rel="stylesheet"
+      href="{% static 'css/modules/ventas/cotizaciones/envio.css' %}?v=2">
+
 {% endblock %}
 
 {% block content %}
-<div class="ui-page ventas-page">
-    <div class="ui-header ventas-envio-header-compacto">
-    <div class="ventas-envio-header-title">
-        <span class="ui-section-label">Ventas</span>
+<div class="sipres-page ventas-page ventas-list-page">
+    <header class="sipres-page-header">
+        <div class="sipres-page-header__content">
+            <h1 class="sipres-page-title">Enviar cotizaciones</h1>
+            <p class="sipres-page-subtitle">
+                Gestiona las cotizaciones aprobadas que están listas para enviarse al cliente.
+            </p>
+        </div>
+    </header>
 
-        <h1>Enviar cotizaciones</h1>
-
-        <p>
-            Cotizaciones aprobadas por Dirección listas para preparar envío por WhatsApp,
-            correo empresarial o impresión.
-        </p>
-    </div>
-
-    <form method="get" class="ventas-envio-filtros-compactos">
+    <form method="get" class="sipres-card sipres-card--compact sipres-form ventas-list-filters">
         <input type="hidden" name="embed" value="1">
 
-        <div class="ventas-envio-filter-field ventas-envio-filter-search">
-            <label>Buscar</label>
+        <div class="sipres-field ventas-list-filter-search">
+            <label class="sipres-label">Buscar</label>
             <input type="text"
                    name="q"
                    value="{{ q }}"
-                   class="form-control"
+                   class="form-control sipres-input"
                    placeholder="Folio, cliente, asunto o aprobador">
         </div>
 
-        <div class="ventas-envio-filter-field">
-            <label>Estado de envío</label>
-            <select name="estado_envio" class="form-select">
+        <div class="sipres-field ventas-list-filter-state">
+            <label class="sipres-label">Estado de envío</label>
+            <select name="estado_envio" class="form-select sipres-select">
                 <option value="">Todos</option>
 
                 {% for value, label in estados_envio %}
@@ -44,23 +44,23 @@
             </select>
         </div>
 
-        <div class="ventas-envio-filter-actions">
-            <button type="submit" class="btn btn-primary">
+        <div class="ventas-list-filter-actions">
+            <button type="submit" class="sipres-btn sipres-btn-primary">
                 <i class="bi bi-search"></i>
                 Filtrar
             </button>
 
             <a href="{% url 'ventas:cotizaciones_envio' %}?embed=1"
-               class="btn btn-outline-secondary">
+               class="sipres-btn sipres-btn-secondary">
+                <i class="bi bi-x-circle"></i>
                 Limpiar
             </a>
         </div>
     </form>
-</div>
 
-    <div class="ui-card">
-        <div class="table-responsive">
-            <table class="table ui-table ventas-envio-table align-middle">
+    <section class="sipres-card ventas-list-card">
+        <div class="sipres-table-wrap">
+            <table class="sipres-table ventas-envio-table">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -81,8 +81,8 @@
                         <td>{{ forloop.counter }}</td>
 
                         <td>
-                            <strong>{{ cotizacion.folio }}</strong>
-                            <div class="text-muted small">
+                            <strong class="ventas-list-folio">{{ cotizacion.folio }}</strong>
+                            <div class="ventas-list-secondary">
                                 {{ cotizacion.asunto|default:"Sin asunto" }}
                             </div>
                         </td>
@@ -93,7 +93,7 @@
 
                         <td>
                             {% if cotizacion.contacto_envio %}
-                                <strong>{{ cotizacion.contacto_envio.nombre }}</strong>
+                                <strong class="ventas-list-contact">{{ cotizacion.contacto_envio.nombre }}</strong>
 
                                 <div class="small text-muted">
                                     <i class="bi bi-whatsapp"></i>
@@ -120,7 +120,7 @@
                         </td>
 
                         <td>
-                            <span class="badge bg-success">
+                            <span class="sipres-badge sipres-badge--approved">
                                 {{ cotizacion.get_estado_display }}
                             </span>
                         </td>
@@ -134,7 +134,7 @@
                         </td>
 
                         <td>
-                            <span class="badge bg-info text-dark">
+                            <span class="sipres-badge sipres-badge--pending">
                                 {{ cotizacion.get_estado_envio_display }}
                             </span>
 
@@ -149,15 +149,17 @@
                             <div class="ventas-envio-actions">
                                 <a href="{% url 'ventas:cotizacion_envio_whatsapp' cotizacion.pk %}"
                                 target="_blank"
-                                class="btn btn-sm btn-outline-success js-cotizacion-envio-whatsapp"
+                                class="sipres-btn sipres-btn-success sipres-btn-sm js-cotizacion-envio-whatsapp"
                                 title="Preparar envío por WhatsApp">
                                     <i class="bi bi-whatsapp"></i>
+                                    WhatsApp
                                 </a>
 
                                 <a href="{% url 'ventas:cotizacion_envio_correo' cotizacion.pk %}"
-                                   class="btn btn-sm btn-outline-primary"
+                                   class="sipres-btn sipres-btn-primary sipres-btn-sm"
                                    title="Preparar correo empresarial">
                                     <i class="bi bi-envelope"></i>
+                                    Correo
                                 </a>
                             </div>
                         </td>
@@ -166,13 +168,13 @@
                             <div class="ventas-envio-actions">
                                 <a href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}?modo=inline"
                                 target="_blank"
-                                class="btn btn-sm btn-outline-secondary"
+                                class="sipres-btn sipres-btn-secondary sipres-btn-sm"
                                 title="Abrir PDF de cotización">
                                     <i class="bi bi-eye"></i>
                                     Ver PDF
                                 </a>
                                 <a href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}"
-                                class="btn btn-sm btn-outline-danger"
+                                class="sipres-btn sipres-btn-danger sipres-btn-sm"
                                 title="Descargar PDF de cotización">
                                     <i class="bi bi-file-earmark-pdf"></i>
                                     Descargar
@@ -182,12 +184,14 @@
                                 <form method="post"
                                     action="{% url 'ventas:cotizacion_envio_confirmar' cotizacion.pk %}"
                                     class="d-inline"
-                                    onsubmit="return confirm('¿Confirmas que esta cotización ya fue enviada por WhatsApp?');">
+                                    data-sipres-confirm="true"
+                                    data-confirm-title="Confirmar envío por WhatsApp"
+                                    data-confirm-message="¿Confirmas que esta cotización ya fue enviada por WhatsApp?">
                                     {% csrf_token %}
                                     <input type="hidden" name="medio_envio" value="WHATSAPP">
 
                                     <button type="submit"
-                                            class="btn btn-sm btn-success"
+                                            class="sipres-btn sipres-btn-success sipres-btn-sm"
                                             title="Confirmar envío por WhatsApp">
                                         <i class="bi bi-check2-circle"></i>
                                         Confirmar envío
@@ -197,12 +201,14 @@
                                 <form method="post"
                                     action="{% url 'ventas:cotizacion_envio_confirmar' cotizacion.pk %}"
                                     class="d-inline"
-                                    onsubmit="return confirm('¿Confirmas que esta cotización ya fue enviada por correo?');">
+                                    data-sipres-confirm="true"
+                                    data-confirm-title="Confirmar envío por correo"
+                                    data-confirm-message="¿Confirmas que esta cotización ya fue enviada por correo?">
                                     {% csrf_token %}
                                     <input type="hidden" name="medio_envio" value="CORREO">
 
                                     <button type="submit"
-                                            class="btn btn-sm btn-success"
+                                            class="sipres-btn sipres-btn-success sipres-btn-sm"
                                             title="Confirmar envío por correo">
                                         <i class="bi bi-check2-circle"></i>
                                     </button>
@@ -212,18 +218,20 @@
                                 <form method="post"
                                     action="{% url 'ventas:cotizacion_cliente_acepta' cotizacion.pk %}"
                                     class="d-inline"
-                                    onsubmit="return confirm('¿Confirmas que el cliente aceptó esta cotización?');">
+                                    data-sipres-confirm="true"
+                                    data-confirm-title="Confirmar aceptación"
+                                    data-confirm-message="¿Confirmas que el cliente aceptó esta cotización?">
                                     {% csrf_token %}
 
                                     <button type="submit"
-                                            class="btn btn-sm btn-success"
+                                            class="sipres-btn sipres-btn-success sipres-btn-sm"
                                             title="Cliente aceptó la cotización">
                                         <i class="bi bi-hand-thumbs-up"></i>
                                     </button>
                                 </form>
 
                                 <button type="button"
-                                        class="btn btn-sm btn-outline-danger"
+                                        class="sipres-btn sipres-btn-danger sipres-btn-icon sipres-btn-sm"
                                         data-bs-toggle="modal"
                                         data-bs-target="#modalRechazoCliente{{ cotizacion.pk }}"
                                         title="Cliente rechazó la cotización">
@@ -235,9 +243,10 @@
                                       action="{% url 'ventas:cotizacion_envio_marcar_impresa' cotizacion.pk %}">
                                     {% csrf_token %}
                                     <button type="submit"
-                                            class="btn btn-sm btn-outline-dark"
+                                            class="sipres-btn sipres-btn-secondary sipres-btn-sm"
                                             title="Marcar como impresa">
                                         <i class="bi bi-printer"></i>
+                                        Imprimir
                                     </button>
                                 </form>
                             </div>
@@ -246,15 +255,18 @@
 
                     {% empty %}
                     <tr>
-                        <td colspan="9" class="text-center text-muted py-4">
-                            No hay cotizaciones aprobadas pendientes para envío.
+                        <td colspan="9">
+                            <div class="ventas-list-empty">
+                                <i class="bi bi-send"></i>
+                                <span>No hay cotizaciones aprobadas pendientes para envío.</span>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 </div>
 
 
@@ -299,4 +311,5 @@
 {% endfor %}
 
 <script src="{% static 'js/modules/ventas/cotizaciones/envio_regreso_whatsapp.js' %}?v=1"></script>
+<script src="{% static 'js/modules/ventas/cotizaciones/listados_confirmacion.js' %}?v=2"></script>
 {% endblock %}

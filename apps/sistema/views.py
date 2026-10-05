@@ -485,6 +485,10 @@ def notificaciones_sistema(request):
     for notificacion in notificaciones_queryset[:8]:
         notificaciones.append({
             'id': notificacion.id,
+            'clave_visualizacion': (
+                f'{notificacion.id}:'
+                f'{timezone.localtime(notificacion.actualizado_en).isoformat()}'
+            ),
             'titulo': notificacion.titulo,
             'mensaje': notificacion.mensaje,
             'tipo': notificacion.tipo,

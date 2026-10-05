@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.shortcuts import redirect
-from django.urls import reverse
+from django.urls import reverse, resolve, Resolver404
 
 
 class ForzarCambioPasswordMiddleware:
@@ -34,6 +34,14 @@ class ForzarCambioPasswordMiddleware:
                     url_cambio,
                     url_logout,
                 }
+                try:
+                    ruta = resolve(request.path_info)
+                    es_recuperacion = ruta.namespace == "accounts" and ruta.url_name in {
+                        "recuperar_password", "recuperacion_enviada",
+                        "restablecer_password", "recuperacion_completa",
+                    }
+                except Resolver404:
+                    es_recuperacion = False
 
                 es_estatico = (
                     settings.STATIC_URL
@@ -53,6 +61,7 @@ class ForzarCambioPasswordMiddleware:
                     request.path not in rutas_permitidas
                     and not es_estatico
                     and not es_media
+                    and not es_recuperacion
                 ):
                     return redirect(
                         url_cambio

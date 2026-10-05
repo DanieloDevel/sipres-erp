@@ -282,6 +282,13 @@
                        aria-label="Volver a cotizaciones aprobadas de Proyectos">
                         <i class="bi bi-arrow-left"></i>
                     </a>
+                {% elif origen == "expediente" %}
+                    <a href="{% url 'ventas:expediente_detail' cotizacion.expediente.pk %}?embed=1"
+                       class="btn btn-outline-secondary cotizador-tool-icon"
+                       title="Volver al expediente"
+                       aria-label="Volver al expediente">
+                        <i class="bi bi-arrow-left"></i>
+                    </a>
                 {% else %}
                     <a href="{% url 'ventas:cotizaciones' %}?embed=1"
                        class="btn btn-outline-secondary cotizador-tool-icon"
@@ -1735,13 +1742,13 @@ document.addEventListener("DOMContentLoaded", function () {
         </script>
     {% endif %}
     <script>window.SIPRES_COTIZADOR_CSRF = "{{ csrf_token }}";</script>
-    <script src="{% static 'js/modules/ventas/cotizaciones/guardar_cambios.js' %}?v=2"></script>
-    <script src="{% static 'js/modules/ventas/cotizaciones/enviar_direccion.js' %}?v=1"></script>
+    <script src="{% static 'js/modules/ventas/cotizaciones/guardar_cambios.js' %}?v=3"></script>
+    <script src="{% static 'js/modules/ventas/cotizaciones/enviar_direccion.js' %}?v=2"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/catalogo_colapsable.js' %}?v=1"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/costos_vinculos.js' %}?v=2"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/producto_imagen.js' %}?v=1"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/sat_buscador.js' %}?v=local-sat-1"></script>
-    <script src="{% static 'js/modules/ventas/cotizacion_validacion.js' %}?v=5"></script>
+    <script src="{% static 'js/modules/ventas/cotizacion_validacion.js' %}?v=6"></script>
     <script src="{% static 'js/modules/ventas/cotizacion_configuracion.js' %}?v=2"></script>
     <script src="{% static 'js/modules/ventas/cotizador.js' %}?v=reordenar-guardado-2"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/acciones_partida.js' %}?v=1"></script>

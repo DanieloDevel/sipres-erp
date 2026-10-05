@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="{% static 'css/base/embed.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/global_messages.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/loader.css' %}">
+    <link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
 
     {% block extra_css %}{% endblock %}
 
@@ -39,7 +40,10 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{% static 'js/base/embed-navigation.js' %}"></script>
     <script src="{% static 'js/base/global_messages.js' %}"></script>
+    {% include 'components/sipres_modal.html' %}
+    <script src="{% static 'js/base/sipres-modal.js' %}"></script>
     {% block extra_js %}{% endblock %}
 
     <div id="sipresGlobalLoader" class="sipres-loader-overlay d-none">

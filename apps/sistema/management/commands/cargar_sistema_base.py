@@ -41,16 +41,20 @@ class Command(BaseCommand):
             ('RRHH', 'AUXILIAR_AREA'),
             
             ('TECNICOS', 'OPERATIVO_AREA'),
+            ('TECNICOS', 'JEFE_AREA'),
+            ('TECNICOS', 'AUXILIAR_AREA'),
             ('CHOFERES', 'OPERATIVO_AREA'),
+            ('CHOFERES', 'JEFE_AREA'),
+            ('CHOFERES', 'AUXILIAR_AREA'),
         ]
 
         for area, jerarquia in roles_base:
             area_label = RolSistema.AreaSistema(area).label
             jerarquia_label = RolSistema.Jerarquia(jerarquia).label
 
-            if area == 'TECNICOS':
+            if area == 'TECNICOS' and jerarquia == 'OPERATIVO_AREA':
                 nombre = 'Técnico'
-            elif area == 'CHOFERES':
+            elif area == 'CHOFERES' and jerarquia == 'OPERATIVO_AREA':
                 nombre = 'Chofer'
             else:
                 nombre = f'{area_label} - {jerarquia_label}'

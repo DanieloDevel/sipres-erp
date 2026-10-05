@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.core.management import call_command
 from django.template import Context, Template
+from django.utils import timezone
 
 from apps.sistema.models import (
     ModuloSistema,
@@ -16,6 +17,24 @@ from apps.sistema.services.permisos_service import (
 )
 from datetime import date
 
+
+class RolesChoferesTecnicosTests(TestCase):
+    def test_carga_base_incluye_todas_las_jerarquias_sin_duplicar(self):
+        from io import StringIO
+
+        for _ in range(2):
+            call_command("cargar_sistema_base", stdout=StringIO())
+        for area, modulo in (("CHOFERES", "PARQUE_VEHICULAR"),
+                             ("TECNICOS", "CENTRO_REPORTES")):
+            for jerarquia in RolSistema.Jerarquia.values:
+                rol = RolSistema.objects.get(area=area, jerarquia=jerarquia)
+                self.assertTrue(rol.activo)
+                permiso = PermisoRolModulo.objects.get(rol=rol, modulo__clave=modulo)
+                self.assertTrue(permiso.puede_ver)
+                self.assertFalse(permiso.puede_autorizar)
+                if jerarquia != "OPERATIVO_AREA":
+                    self.assertIn(RolSistema.Jerarquia(jerarquia).label, rol.nombre)
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
@@ -24,7 +43,12 @@ from apps.sistema.forms import (
     UsuarioSistemaCreateForm,
     UsuarioSistemaUpdateForm,
 )
-from apps.sistema.models import PerfilUsuarioSistema, RolSistema
+from apps.sistema.models import NotificacionSistema, PerfilUsuarioSistema, RolSistema
+from apps.sistema.services.flujo_notificaciones_service import (
+    clave_evento_flujo,
+    notificar_evento_flujo,
+    resolver_evento_flujo,
+)
 
 
 
@@ -386,3 +410,105 @@ class UsuarioSistemaTrabajadorSyncTests(TestCase):
         self.assertIsNone(
             perfil.trabajador_id
         )
+
+
+class FlujoNotificacionesServiceTests(TestCase):
+    def test_reintento_no_duplica_ni_reactiva_notificacion_resuelta(self):
+        datos = {
+            "evento": "REQUISICION_ENVIADA_ALMACEN",
+            "referencia_id": 91,
+            "titulo": "Nueva requisición",
+            "mensaje": "RMV-PRUEBA",
+            "modulo_origen": "PROYECTOS",
+            "modulo_destino": NotificacionSistema.ModuloDestino.ALMACEN,
+        }
+
+        notificacion, creada = notificar_evento_flujo(**datos)
+        self.assertTrue(creada)
+
+        notificacion.leida = True
+        notificacion.save(update_fields=["leida"])
+        resolver_evento_flujo(
+            evento=datos["evento"],
+            referencia_id=datos["referencia_id"],
+            modulo_destino=datos["modulo_destino"],
+        )
+
+        repetida, creada_repetida = notificar_evento_flujo(
+            **{**datos, "mensaje": "RMV-PRUEBA actualizada"}
+        )
+        repetida.refresh_from_db()
+
+        self.assertFalse(creada_repetida)
+        self.assertEqual(repetida.pk, notificacion.pk)
+        self.assertTrue(repetida.leida)
+        self.assertFalse(repetida.activo)
+        self.assertEqual(repetida.mensaje, "RMV-PRUEBA actualizada")
+        self.assertEqual(
+            NotificacionSistema.objects.filter(
+                referencia_modelo=clave_evento_flujo(datos["evento"]),
+                referencia_id=datos["referencia_id"],
+            ).count(),
+            1,
+        )
+
+    def test_resolver_evento_no_desactiva_otro_destino(self):
+        for destino in (
+            NotificacionSistema.ModuloDestino.ALMACEN,
+            NotificacionSistema.ModuloDestino.PROYECTOS,
+        ):
+            notificar_evento_flujo(
+                evento="EVENTO_COMPARTIDO",
+                referencia_id=7,
+                titulo="Evento",
+                mensaje="Pendiente",
+                modulo_origen="PRUEBA",
+                modulo_destino=destino,
+            )
+
+        resolver_evento_flujo(
+            evento="EVENTO_COMPARTIDO",
+            referencia_id=7,
+            modulo_destino=NotificacionSistema.ModuloDestino.ALMACEN,
+        )
+
+        self.assertFalse(
+            NotificacionSistema.objects.get(
+                modulo_destino=NotificacionSistema.ModuloDestino.ALMACEN
+            ).activo
+        )
+        self.assertTrue(
+            NotificacionSistema.objects.get(
+                modulo_destino=NotificacionSistema.ModuloDestino.PROYECTOS
+            ).activo
+        )
+
+    def test_flujo_ciclico_puede_reactivar_tarea_resuelta(self):
+        datos = {
+            "evento": "COTIZACION_REVISION_DIRECCION",
+            "referencia_id": 35,
+            "titulo": "Cotización pendiente",
+            "mensaje": "GDS/XAL-PRUEBA",
+            "modulo_origen": "VENTAS",
+            "modulo_destino": NotificacionSistema.ModuloDestino.DIRECCION,
+        }
+        notificacion, _ = notificar_evento_flujo(**datos)
+        notificacion.leida = True
+        notificacion.fecha_leida = timezone.now()
+        notificacion.save(update_fields=["leida", "fecha_leida"])
+        resolver_evento_flujo(
+            evento=datos["evento"],
+            referencia_id=datos["referencia_id"],
+            modulo_destino=datos["modulo_destino"],
+        )
+
+        reactivada, fue_reactivada = notificar_evento_flujo(
+            **datos,
+            reactivar_si_resuelta=True,
+        )
+        reactivada.refresh_from_db()
+
+        self.assertTrue(fue_reactivada)
+        self.assertTrue(reactivada.activo)
+        self.assertFalse(reactivada.leida)
+        self.assertIsNone(reactivada.fecha_leida)

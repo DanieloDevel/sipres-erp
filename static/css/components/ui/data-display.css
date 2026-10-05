@@ -87,3 +87,79 @@
 .ui-actions a:hover {
     background: var(--color-brand-soft);
 }
+
+.sipres-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+}
+.sipres-table {
+    width: 100%;
+    margin: 0;
+    border-collapse: collapse;
+    color: var(--sipres-text);
+    background: var(--sipres-surface);
+    font-size: 0.84rem;
+}
+.sipres-table th {
+    padding: 0.68rem 0.72rem;
+    color: #fff;
+    background: var(--sipres-primary-dark);
+    border-bottom: 1px solid var(--sipres-primary-dark);
+    font-size: 0.74rem;
+    font-weight: 750;
+    letter-spacing: 0.025em;
+    text-align: left;
+    white-space: nowrap;
+}
+.sipres-table td {
+    padding: 0.68rem 0.72rem;
+    border-bottom: 1px solid var(--sipres-border);
+    vertical-align: middle;
+}
+.sipres-table tbody tr:last-child td { border-bottom: 0; }
+.sipres-table tbody tr:hover { background: #f8fbff; }
+.sipres-badge {
+    min-height: 24px;
+    padding: 0.22rem 0.58rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--sipres-primary-dark);
+    background: var(--sipres-primary-soft);
+    border-radius: var(--sipres-radius-badge);
+    font-size: 0.74rem;
+    font-weight: 750;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+.sipres-badge--success,
+.sipres-badge--available,
+.sipres-badge--approved,
+.sipres-badge--delivered,
+.sipres-badge--reconciled {
+    color: #166534;
+    background: #dcfce7;
+}
+.sipres-badge--warning,
+.sipres-badge--pending,
+.sipres-badge--preparing,
+.sipres-badge--attention {
+    color: #92400e;
+    background: #fef3c7;
+}
+.sipres-badge--danger,
+.sipres-badge--missing,
+.sipres-badge--cancelled {
+    color: #991b1b;
+    background: #fee2e2;
+}
+.sipres-badge--info {
+    color: #1e40af;
+    background: #dbeafe;
+}
+.sipres-badge--muted {
+    color: #475569;
+    background: #f1f5f9;
+}

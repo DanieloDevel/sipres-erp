@@ -11,6 +11,8 @@ from django.views.decorators.http import require_POST
 from .models import ExpedienteServicio, SiteSurveyEntrada, SiteSurveyInstaladorAsignado
 from apps.recursos_humanos.services.instaladores_service import resolver_tecnico_instalador
 from apps.ventas.services.responsables import resolver_cotizador_por_nombre
+from apps.sistema.models import NotificacionSistema
+from apps.sistema.services.flujo_notificaciones_service import notificar_evento_flujo
 
 
 def obtener_valor(data, *paths, default=""):
@@ -362,6 +364,23 @@ def recibir_site_survey_api(request):
             },
             status=500,
         )
+
+    notificar_evento_flujo(
+        evento="SITE_SURVEY_RECIBIDO",
+        referencia_id=site_survey.pk,
+        titulo="Nuevo Site Survey recibido",
+        mensaje=(
+            f"{site_survey.folio_externo} · {site_survey.cliente_nombre} · "
+            f"{site_survey.titulo_proyecto}"
+        ),
+        modulo_origen="SITE SURVEY",
+        modulo_destino=NotificacionSistema.ModuloDestino.VENTAS,
+        tipo=NotificacionSistema.TipoNotificacion.ALERTA,
+        url_destino=f"/ventas/site-surveys/{site_survey.pk}/?embed=1",
+        tab_id=f"site-survey-{site_survey.pk}",
+        tab_title="Ventas - Site Survey",
+        tab_icon="bi-clipboard-data",
+    )
 
     return JsonResponse(
         {

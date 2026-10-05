@@ -1,0 +1,38 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Descargar documentos | Recursos Humanos{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+{% endblock %}
+{% block content %}
+<section class="ui-page">
+  <h1>Descargar documentos</h1>
+  <p>{{ trabajador.nombre_completo }} — Marca los archivos que necesitas. Se descargarán juntos en un ZIP.</p>
+  <a class="ui-btn-light" href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1">Volver al expediente</a>
+  {% if error %}<div class="alert alert-danger mt-3" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="{% url 'recursos_humanos:expediente_documentos_zip' trabajador.id %}?seleccionar=1&amp;embed=1" class="mt-3" data-expediente-descarga>
+    {% csrf_token %}
+    {% if opciones %}
+    <label class="d-flex align-items-center gap-3 border rounded p-3 mb-3 fw-semibold">
+      <input type="checkbox" data-seleccionar-todos>
+      <span>Seleccionar todos</span>
+    </label>
+    {% endif %}
+    {% for opcion in opciones %}
+    <label class="d-flex align-items-center gap-3 border rounded p-3 mb-2">
+      <input type="checkbox" name="documentos" value="{{ opcion.clave }}" {% if opcion.seleccionado %}checked{% endif %}>
+      <span>{{ opcion.etiqueta }}<small class="d-block text-muted">{{ opcion.carpeta }} · {{ opcion.archivo.name }}</small></span>
+    </label>
+    {% empty %}<p>No hay documentos disponibles para descargar.</p>{% endfor %}
+    {% if opciones %}
+    <div class="d-flex gap-2 flex-wrap mt-3">
+      <button type="submit" name="alcance" value="seleccionados" class="ui-btn-primary">Descargar seleccionados</button>
+      <button type="submit" name="alcance" value="todos" class="ui-btn-light">Descargar todo</button>
+    </div>
+    {% endif %}
+  </form>
+</section>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/modules/recursos_humanos/expediente_descarga.js' %}"></script>
+{% endblock %}

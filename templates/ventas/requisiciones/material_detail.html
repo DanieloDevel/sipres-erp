@@ -100,6 +100,73 @@
         </div>
     </div>
 
+    {% if requisicion.estado == "GENERADA" %}
+    <div class="ui-card border-warning">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div>
+                <span class="badge text-bg-warning mb-2">Pendiente de envío</span>
+                <h2 class="h5 mb-2">Esta requisición todavía no fue enviada a Almacén</h2>
+                <p class="text-muted mb-0">
+                    Primero programa la fecha y los técnicos de la visita. Almacén no puede
+                    verla, validarla ni apartar material mientras permanezca en este estado.
+                </p>
+            </div>
+
+            {% if preparacion_inicial %}
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-primary"
+                   href="{% url 'ventas:proyectos_programar_visita' requisicion.pk preparacion_inicial.pk %}?embed=1">
+                    <i class="bi bi-calendar-check"></i>
+                    {% if preparacion_inicial.fecha_programada %}Reprogramar visita{% else %}Programar visita{% endif %}
+                </a>
+
+                {% if preparacion_inicial.fecha_programada and preparacion_inicial.instaladores_programados.exists %}
+                <form method="post"
+                      action="{% url 'ventas:proyectos_enviar_requisicion_almacen' requisicion.pk %}">
+                    {% csrf_token %}
+                    <button class="btn btn-primary" type="submit"
+                            onclick="return confirm('¿Enviar esta requisición programada a Almacén?');">
+                        <i class="bi bi-send"></i> Enviar requisición a Almacén
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+
+        {% if preparacion_inicial and preparacion_inicial.fecha_programada %}
+        <hr>
+        <div class="row g-3">
+            <div class="col-md-3"><strong>Visita</strong><br>{{ preparacion_inicial.numero_visita }}</div>
+            <div class="col-md-3"><strong>Fecha</strong><br>{{ preparacion_inicial.fecha_programada|date:"d/m/Y" }}</div>
+            <div class="col-md-3"><strong>Hora</strong><br>{{ preparacion_inicial.hora_programada|time:"H:i"|default:"Por definir" }}</div>
+            <div class="col-md-3">
+                <strong>Técnicos</strong><br>
+                {% for tecnico in preparacion_inicial.instaladores_programados.all %}
+                    {{ tecnico.nombre_completo }}{% if not forloop.last %}, {% endif %}
+                {% empty %}
+                    Sin técnicos asignados
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if preparaciones %}
+    <div class="ui-card">
+        <h2 class="h5">Conciliaciones por visita</h2>
+        <a class="btn btn-primary mb-3" href="{% url 'ventas:ventas_conciliacion_servicio' requisicion.pk %}?embed=1"><i class="bi bi-bar-chart"></i> Ver acumulado del servicio</a>
+        <div class="d-flex flex-wrap gap-2">
+        {% for visita in preparaciones %}
+            <a class="btn btn-outline-primary" href="{% url 'ventas:ventas_conciliacion_visita' visita.pk %}?embed=1">
+                <i class="bi bi-card-checklist"></i> Visita {{ visita.numero_visita }}
+            </a>
+        {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
     <div class="ui-card">
         <div class="row g-3">
             <div class="col-md-6">

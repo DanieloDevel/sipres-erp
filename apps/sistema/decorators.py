@@ -28,7 +28,7 @@ def permiso_modulo_required(clave_modulo, accion='ver'):
 
 
 
-def permiso_cualquier_modulo_required(modulos_permisos):
+def permiso_cualquier_modulo_required(modulos_permisos, *, denegar_con_403=False):
     """
     Permite entrar si el usuario tiene permiso en cualquiera de los módulos indicados.
 
@@ -51,6 +51,13 @@ def permiso_cualquier_modulo_required(modulos_permisos):
 
                 if perfil and perfil.tiene_permiso(modulo, permiso):
                     return view_func(request, *args, **kwargs)
+
+            if denegar_con_403:
+                return render(
+                    request,
+                    'sistema/acceso_denegado.html',
+                    status=403,
+                )
 
             messages.error(request, 'No tienes permiso para acceder a este módulo.')
             return redirect('/mi-espacio/')

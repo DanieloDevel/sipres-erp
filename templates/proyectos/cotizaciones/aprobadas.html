@@ -1,56 +1,59 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/proyectos/proyectos.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/cotizaciones_aprobadas.css' %}?v=1">
 {% endblock %}
 {% block content %}
-<div class="ui-page proyectos-page">
-  <header class="proyectos-hero">
-    <div><span class="proyectos-eyebrow">Proyectos · Entrada operativa</span>
-      <h1>Cotizaciones aprobadas</h1>
-      <p>Ventas ya cerró la parte comercial. Revisa el alcance y convierte cada servicio aprobado en una requisición para Almacén.</p>
+<div class="sipres-page proyectos-cotizaciones-page">
+  <header class="sipres-page-header">
+    <div class="sipres-page-header__content">
+      <h1 class="sipres-page-title">Cotizaciones aprobadas</h1>
+      <p class="sipres-page-subtitle">Revisa el alcance aprobado y convierte cada servicio en una requisición para Almacén.</p>
     </div>
-    <div class="proyectos-step"><strong>Tu siguiente paso</strong><span>Revisar alcance → generar requisición</span></div>
   </header>
 
-  <section class="proyectos-list" aria-label="Cotizaciones aprobadas para ejecución">
+  <section class="proyectos-cotizaciones-list" aria-label="Cotizaciones aprobadas para ejecución">
     {% for cotizacion in cotizaciones %}
-    <article class="proyectos-card">
-      <div class="proyectos-card-main">
-        <div class="proyectos-card-heading">
-          <span class="proyectos-folio">{{ cotizacion.folio }}</span>
+    <article class="sipres-card proyectos-cotizacion-card">
+      <div class="proyectos-cotizacion-main">
+        <div class="proyectos-cotizacion-heading">
+          <strong class="proyectos-cotizacion-folio">{{ cotizacion.folio }}</strong>
           {% if cotizacion.requisicion_material_obj %}
             {% if cotizacion.requisicion_material_obj.estado == "GENERADA" %}
-              <span class="proyectos-status is-pending">Programación pendiente · no enviada</span>
+              <span class="sipres-badge sipres-badge--pending">Programación pendiente · no enviada</span>
             {% else %}
-              <span class="proyectos-status is-ready">Requisición enviada</span>
+              <span class="sipres-badge sipres-badge--success">Requisición enviada</span>
             {% endif %}
-          {% else %}<span class="proyectos-status is-pending">Requiere requisición</span>{% endif %}
+          {% else %}<span class="sipres-badge sipres-badge--attention">Requiere requisición</span>{% endif %}
         </div>
         <h2>{{ cotizacion.cliente }}</h2>
-        <p>{{ cotizacion.expediente.descripcion_solicitud|default:cotizacion.asunto|truncatechars:150 }}</p>
-        <div class="proyectos-meta">
+        <p class="proyectos-cotizacion-description">{{ cotizacion.expediente.descripcion_solicitud|default:cotizacion.asunto|truncatechars:150 }}</p>
+        <div class="proyectos-cotizacion-meta">
           <span><i class="bi bi-calendar-check"></i> {{ cotizacion.fecha_envio_proyectos|date:"d/m/Y H:i" }}</span>
           <span><i class="bi bi-person-check"></i> {{ cotizacion.enviada_proyectos_por.get_full_name|default:cotizacion.enviada_proyectos_por.username }}</span>
         </div>
       </div>
-      <div class="proyectos-card-actions">
-        <a class="btn btn-outline-secondary" href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-eye"></i> Revisar cotización</a>
+      <div class="proyectos-cotizacion-actions">
+        <a class="sipres-btn sipres-btn-secondary" href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-eye"></i> Ver cotización</a>
         {% if cotizacion.requisicion_material_obj %}
-          <a class="btn btn-outline-primary" href="{% url 'proyectos:requisicion_detail' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-file-earmark-text"></i> {% if cotizacion.requisicion_material_obj.estado == "GENERADA" %}Programar y enviar{% else %}Ver requisición{% endif %}</a>
+          <a class="sipres-btn sipres-btn-primary" href="{% url 'proyectos:requisicion_detail' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-file-earmark-text"></i> {% if cotizacion.requisicion_material_obj.estado == "GENERADA" %}Programar y enviar{% else %}Ver requisición{% endif %}</a>
           {% if cotizacion.requisicion_material_obj.resultado_almacen_enviado %}
-          <a class="btn btn-primary" href="{% url 'proyectos:resultado_almacen' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-clipboard-check"></i> Revisar resultado de Almacén</a>
+          <a class="sipres-btn sipres-btn-primary" href="{% url 'proyectos:resultado_almacen' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-clipboard-check"></i> Revisar resultado de Almacén</a>
           {% endif %}
         {% else %}
-          <form method="post" action="{% url 'proyectos:generar_requisicion' cotizacion.pk %}">{% csrf_token %}
-            <button class="btn btn-primary" type="submit" onclick="return confirm('¿Generar la requisición para programar su visita?')"><i class="bi bi-file-earmark-plus"></i> Generar requisición</button>
+          <form method="post" action="{% url 'proyectos:generar_requisicion' cotizacion.pk %}"
+                data-sipres-confirm="true"
+                data-confirm-title="Generar requisición"
+                data-confirm-message="¿Generar la requisición para programar su visita?">{% csrf_token %}
+            <button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-file-earmark-plus"></i> Generar requisición</button>
           </form>
         {% endif %}
       </div>
     </article>
     {% empty %}
-    <div class="proyectos-empty"><i class="bi bi-inbox"></i><h2>Sin servicios por recibir</h2><p>Cuando Ventas entregue una cotización aprobada, aparecerá aquí.</p></div>
+    <div class="sipres-card proyectos-cotizaciones-empty"><i class="bi bi-inbox"></i><h2>Sin servicios por recibir</h2><p>Cuando Ventas entregue una cotización aprobada, aparecerá aquí.</p></div>
     {% endfor %}
   </section>
 </div>
+<script src="{% static 'js/modules/proyectos-cotizaciones-aprobadas.js' %}?v=1"></script>
 {% endblock %}

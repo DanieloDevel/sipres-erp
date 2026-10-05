@@ -14,6 +14,87 @@
     border: none;
 }
 
+.sipres-btn {
+    min-height: 38px;
+    padding: 0.48rem 0.86rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    border: 1px solid transparent;
+    border-radius: var(--sipres-radius-button);
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 750;
+    line-height: 1.1;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease,
+        color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.sipres-btn:hover { transform: translateY(-1px); }
+.sipres-btn:focus-visible {
+    outline: 3px solid rgba(15, 97, 255, 0.2);
+    outline-offset: 2px;
+}
+.sipres-btn:disabled,
+.sipres-btn[aria-disabled="true"] {
+    opacity: 0.55;
+    pointer-events: none;
+    transform: none;
+}
+
+.sipres-btn-primary {
+    color: #fff;
+    background: var(--sipres-primary);
+    border-color: var(--sipres-primary);
+    box-shadow: 0 5px 12px rgba(15, 97, 255, 0.18);
+}
+.sipres-btn-primary:hover {
+    color: #fff;
+    background: var(--sipres-primary-dark);
+    border-color: var(--sipres-primary-dark);
+}
+.sipres-btn-secondary {
+    color: var(--sipres-primary-dark);
+    background: var(--sipres-surface);
+    border-color: #b8c8e6;
+}
+.sipres-btn-secondary:hover {
+    color: var(--sipres-primary-dark);
+    background: var(--sipres-primary-soft);
+    border-color: #8fb0e8;
+}
+.sipres-btn-tertiary {
+    color: var(--sipres-primary);
+    background: transparent;
+}
+.sipres-btn-tertiary:hover {
+    color: var(--sipres-primary-dark);
+    background: var(--sipres-primary-soft);
+}
+.sipres-btn-success {
+    color: #fff;
+    background: var(--sipres-success);
+    border-color: var(--sipres-success);
+}
+.sipres-btn-danger {
+    color: #fff;
+    background: var(--sipres-danger);
+    border-color: var(--sipres-danger);
+}
+.sipres-btn-icon {
+    width: 38px;
+    min-width: 38px;
+    padding: 0;
+}
+.sipres-btn-sm {
+    min-height: 32px;
+    padding: 0.34rem 0.65rem;
+    font-size: 0.78rem;
+}
+
 .ui-btn-primary {
     background: var(--primary);
     color: var(--color-white);

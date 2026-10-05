@@ -1,0 +1,332 @@
+/* =========================================================
+   VENTAS - ENVÍO DE COTIZACIONES
+   ========================================================= */
+
+
+/* ---------------------------------------------------------
+   CABECERA
+   --------------------------------------------------------- */
+
+.ventas-envio-header-compacto {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 14px;
+}
+
+.ventas-envio-header-title {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ventas-envio-header-title h1 {
+    margin-bottom: 2px;
+}
+
+.ventas-envio-header-title p {
+    margin: 0;
+    color: #64748b;
+}
+
+
+/* ---------------------------------------------------------
+   FILTROS
+   --------------------------------------------------------- */
+
+.ventas-envio-filtros-compactos {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex: 0 1 850px;
+}
+
+.ventas-envio-filter-field {
+    min-width: 190px;
+}
+
+.ventas-envio-filter-search {
+    flex: 1 1 380px;
+}
+
+.ventas-envio-filter-field label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.ventas-envio-filter-actions {
+    display: flex;
+    gap: 7px;
+    flex-shrink: 0;
+}
+
+
+/* =========================================================
+   TABLA
+   ========================================================= */
+
+.ventas-envio-table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.ventas-envio-table th,
+.ventas-envio-table td {
+    vertical-align: middle;
+}
+
+/*
+   Redistribuimos el ancho.
+
+   La prioridad es darle bastante espacio a ACCIONES.
+*/
+
+.ventas-envio-table th:nth-child(1),
+.ventas-envio-table td:nth-child(1) {
+    width: 3%;
+}
+
+.ventas-envio-table th:nth-child(2),
+.ventas-envio-table td:nth-child(2) {
+    width: 18%;
+}
+
+.ventas-envio-table th:nth-child(3),
+.ventas-envio-table td:nth-child(3) {
+    width: 12%;
+}
+
+.ventas-envio-table th:nth-child(4),
+.ventas-envio-table td:nth-child(4) {
+    width: 13%;
+}
+
+.ventas-envio-table th:nth-child(5),
+.ventas-envio-table td:nth-child(5) {
+    width: 8%;
+}
+
+.ventas-envio-table th:nth-child(6),
+.ventas-envio-table td:nth-child(6) {
+    width: 11%;
+}
+
+.ventas-envio-table th:nth-child(7),
+.ventas-envio-table td:nth-child(7) {
+    width: 10%;
+}
+
+.ventas-envio-table th:nth-child(8),
+.ventas-envio-table td:nth-child(8) {
+    width: 7%;
+}
+
+.ventas-envio-table th:nth-child(9),
+.ventas-envio-table td:nth-child(9) {
+    width: 18%;
+    min-width: 320px;
+}
+
+
+/* ---------------------------------------------------------
+   INFORMACIÓN
+   --------------------------------------------------------- */
+
+.ventas-envio-table td {
+    overflow-wrap: anywhere;
+}
+
+.ventas-envio-table td:nth-child(2) strong {
+    white-space: nowrap;
+}
+
+.ventas-envio-table .badge {
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   BOTONES
+   ========================================================= */
+
+.ventas-envio-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ventas-envio-actions form {
+    margin: 0;
+}
+
+.ventas-envio-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+
+    min-height: 34px;
+
+    white-space: nowrap;
+}
+
+
+/* Enviar por WhatsApp / correo */
+.ventas-envio-table td:nth-child(8) .ventas-envio-actions {
+    flex-wrap: nowrap;
+}
+
+.ventas-envio-table td:nth-child(8) .btn {
+    width: 36px;
+    min-width: 36px;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+
+/* ---------------------------------------------------------
+   COLUMNA DE ACCIONES
+   --------------------------------------------------------- */
+
+.ventas-envio-table td:nth-child(9) .ventas-envio-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+
+/*
+   Ver PDF y Descargar conservan texto.
+*/
+
+.ventas-envio-table td:nth-child(9) .btn {
+    min-width: 38px;
+}
+
+/* Fase visual 2: composición específica sobre componentes SiPREs. */
+.ventas-list-page { padding: 14px 16px; }
+.ventas-list-filters {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) minmax(190px, 260px) auto;
+    align-items: end;
+    gap: 10px;
+}
+.ventas-list-filter-actions { display: flex; gap: 8px; }
+.ventas-list-card { padding: 0; overflow: hidden; }
+.ventas-envio-table { min-width: 1320px; table-layout: auto; }
+.ventas-envio-table th:nth-child(1) { width: 46px; }
+.ventas-envio-table th:nth-child(2) { width: 185px; }
+.ventas-envio-table th:nth-child(3) { width: 150px; }
+.ventas-envio-table th:nth-child(4) { width: 210px; }
+.ventas-envio-table th:nth-child(5) { width: 125px; }
+.ventas-envio-table th:nth-child(6) { width: 155px; }
+.ventas-envio-table th:nth-child(7) { width: 145px; }
+.ventas-envio-table th:nth-child(8) { width: 220px; }
+.ventas-envio-table th:nth-child(9) { min-width: 330px; }
+.ventas-envio-table td { overflow-wrap: anywhere; }
+.ventas-list-folio {
+    display: block;
+    color: var(--sipres-primary-dark);
+    font-size: 0.92rem;
+    font-weight: 850;
+    white-space: nowrap;
+}
+.ventas-list-secondary {
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: 0.76rem;
+    line-height: 1.35;
+}
+.ventas-list-contact { display: block; margin-bottom: 4px; }
+.ventas-envio-actions .sipres-btn { flex: 0 0 auto; white-space: nowrap; }
+.ventas-list-empty {
+    min-height: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--sipres-muted);
+}
+.ventas-list-empty i { color: var(--sipres-primary); font-size: 1.25rem; }
+
+@media (max-width: 900px) {
+    .ventas-list-page { padding: 12px; }
+    .ventas-list-filters { grid-template-columns: 1fr 1fr; }
+    .ventas-list-filter-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) {
+    .ventas-list-filters { grid-template-columns: 1fr; }
+    .ventas-list-filter-actions { grid-column: auto; }
+    .ventas-list-filter-actions .sipres-btn { flex: 1; }
+}
+
+
+/*
+   Evita que Bootstrap o estilos globales
+   hagan crecer los formularios.
+*/
+
+.ventas-envio-table td:nth-child(9) form {
+    width: auto;
+}
+
+
+/* =========================================================
+   FILAS
+   ========================================================= */
+
+.ventas-envio-table tbody td {
+    padding-top: 13px;
+    padding-bottom: 13px;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 1200px) {
+
+    .ventas-envio-table {
+        min-width: 1450px;
+        table-layout: auto;
+    }
+
+    .ventas-envio-header-compacto {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .ventas-envio-filtros-compactos {
+        flex: 1 1 auto;
+        width: 100%;
+    }
+}
+
+
+@media (max-width: 768px) {
+
+    .ventas-envio-filtros-compactos {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .ventas-envio-filter-field,
+    .ventas-envio-filter-search {
+        width: 100%;
+    }
+
+    .ventas-envio-filter-actions {
+        justify-content: flex-end;
+    }
+}
+
+.ventas-envio-table td:nth-child(9) .btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}

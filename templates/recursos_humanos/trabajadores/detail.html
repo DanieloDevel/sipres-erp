@@ -97,7 +97,7 @@
         </a>
         {% endif %}
 
-        <a href="#" class="ui-action-card disabled">
+        <a href="{% url 'recursos_humanos:resguardo_create_trabajador' trabajador.id %}?embed=1&amp;origen=trabajador_detail&amp;trabajador_id={{ trabajador.id }}" class="ui-action-card">
             <i class="bi bi-clipboard-check"></i>
             <div>
                 <strong>Resguardo</strong>
@@ -105,10 +105,10 @@
             </div>
         </a>
 
-        <a href="#" class="ui-action-card disabled">
+        <a href="{% url 'recursos_humanos:expediente_detail' trabajador.id %}?embed=1&amp;origen=trabajador_detail&amp;trabajador_id={{ trabajador.id }}" class="ui-action-card">
             <i class="bi bi-folder2-open"></i>
             <div>
-                <strong>Expediente</strong>
+                <strong>Ver expediente</strong>
                 <span>Ver documentos</span>
             </div>
         </a>

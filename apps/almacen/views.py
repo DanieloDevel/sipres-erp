@@ -1450,6 +1450,7 @@ def preparacion_servicio(request, pk):
 
         detalle.ubicacion_visual = None
         detalle.almacen_visual = None
+        detalle.ubicacion_mapa_visual = None
 
         detalle.reservas_activas_visual = [
             reserva
@@ -1516,6 +1517,7 @@ def preparacion_servicio(request, pk):
             if producto.ubicacion_predeterminada:
 
                 detalle.ubicacion_visual = producto.ubicacion_predeterminada.nombre
+                detalle.ubicacion_mapa_visual = producto.ubicacion_predeterminada
 
                 if producto.ubicacion_predeterminada.almacen:
                     detalle.almacen_visual = (
@@ -1537,6 +1539,7 @@ def preparacion_servicio(request, pk):
                 if existencia_con_stock:
 
                     detalle.ubicacion_visual = existencia_con_stock.ubicacion.nombre
+                    detalle.ubicacion_mapa_visual = existencia_con_stock.ubicacion
 
                     if existencia_con_stock.ubicacion.almacen:
                         detalle.almacen_visual = (
@@ -4483,12 +4486,6 @@ def baja_imprimir(request, pk):
         messages.error(request, "Primero genera el formato para asignarle un folio.")
         return redirect(f"{reverse('almacen:baja_detalle', args=[pk])}?embed=1")
     return render(request, "almacen/bajas/imprimir.html", {"baja": baja})
-
-
-
-
-
-
 
 
 

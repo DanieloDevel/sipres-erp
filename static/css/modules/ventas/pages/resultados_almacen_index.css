@@ -146,6 +146,12 @@
     white-space: nowrap;
 }
 
+.ventas-resultado-finalizado {
+    gap: 6px;
+    padding-inline: 10px !important;
+    box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.12);
+}
+
 .ventas-resultado-main h2 {
     margin: 14px 0 3px;
     color: var(--color-text);

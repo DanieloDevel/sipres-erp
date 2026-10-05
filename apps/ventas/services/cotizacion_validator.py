@@ -86,6 +86,17 @@ def obtener_nombre_detalle(detalle):
     return (detalle.descripcion or "").strip()
 
 
+def detalle_tiene_imagen_producto(detalle):
+    """Comprueba la fuente de imagen sin depender de si se imprimirá o no."""
+    if detalle.tipo in TIPOS_SERVICIO:
+        return True
+
+    if detalle.producto_cotizable_id:
+        return bool(detalle.producto_cotizable.imagen)
+
+    return bool(detalle.imagen_manual)
+
+
 def crear_incidencia(
     codigo,
     mensaje,
@@ -311,6 +322,18 @@ def validar_cotizacion(cotizacion):
                     codigo="DESCRIPCION_VACIA",
                     mensaje=(
                         f"La partida {detalle.partida} no tiene descripción."
+                    ),
+                    detalle=detalle,
+                )
+            )
+
+        if not es_servicio and not detalle_tiene_imagen_producto(detalle):
+            errores.append(
+                crear_incidencia(
+                    codigo="IMAGEN_PRODUCTO_FALTANTE",
+                    mensaje=(
+                        f"Falta la foto o imagen del producto en la partida "
+                        f"{detalle.partida}: {nombre or 'concepto sin nombre'}."
                     ),
                     detalle=detalle,
                 )

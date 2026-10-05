@@ -1,4 +1,30 @@
 :root {
+    /* API visual pública de SiPREs */
+    --sipres-primary: #0f61ff;
+    --sipres-primary-dark: #001d6c;
+    --sipres-primary-alt: #201dfd;
+    --sipres-primary-soft: #d0e1ff;
+    --sipres-attention: #f5b700;
+    --sipres-bg: #f8fafc;
+    --sipres-surface: #ffffff;
+    --sipres-text: #0f172a;
+    --sipres-muted: #64748b;
+    --sipres-border: #e5e7eb;
+    --sipres-success: #15803d;
+    --sipres-success-soft: #ecfdf5;
+    --sipres-warning: #92400e;
+    --sipres-warning-soft: #fff7ed;
+    --sipres-danger: #dc2626;
+    --sipres-danger-soft: #fef2f2;
+    --sipres-info: #2563eb;
+    --sipres-info-soft: #eff6ff;
+    --sipres-radius-card: 14px;
+    --sipres-radius-field: 8px;
+    --sipres-radius-button: 9px;
+    --sipres-radius-badge: 999px;
+    --sipres-radius-modal: 16px;
+    --sipres-shadow-card: 0 8px 24px rgba(15, 23, 42, 0.055);
+
     /* Identidad GDS / SiPREs */
     --color-black: #000000;
     --color-brand-dark: #001d6c;
@@ -19,18 +45,18 @@
     --color-gray-bone: #f1f4f8;
 
     /* Uso funcional */
-    --bg-app: #f1f4f8;
+    --bg-app: var(--sipres-bg);
     --bg-sidebar: #121518;
     --bg-topbar: #ffffff;
-    --bg-card: #ffffff;
+    --bg-card: var(--sipres-surface);
 
-    --text-primary: #121518;
-    --text-secondary: #696f77;
+    --text-primary: var(--sipres-text);
+    --text-secondary: var(--sipres-muted);
 
-    --border-color: #dde0e6;
+    --border-color: var(--sipres-border);
 
-    --primary: #0f61ff;
-    --primary-hover: #001d6c;
+    --primary: var(--sipres-primary);
+    --primary-hover: var(--sipres-primary-dark);
 
     --sidebar-width: 86px;
     --topbar-height: 58px;
