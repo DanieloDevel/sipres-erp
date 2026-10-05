@@ -1,7 +1,9 @@
 {% if ubicacion and ubicacion.tiene_mapa_rack %}
 <button type="button" class="btn-mapa-rack js-abrir-mapa-rack"
-        data-rack="{{ ubicacion.clave_rack_mapa }}"
-        data-ubicacion="{{ ubicacion.nombre }}"
+        data-mapa="{{ ubicacion.clave_mapa_almacen }}"
+        data-zona="{{ ubicacion.clave_zona_mapa }}"
+        data-almacen="{{ ubicacion.nombre_mapa_almacen }}"
+        data-ubicacion="{{ ubicacion.etiqueta_completa }}"
         data-producto="{{ producto|default:'' }}"
         data-cantidad="{{ cantidad|default:'' }}">
     <i class="bi bi-map"></i> Ver mapa

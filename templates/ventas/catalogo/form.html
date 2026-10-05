@@ -146,9 +146,9 @@
                                         <p>
                                             Stock disponible:
                                             {{ form.instance.producto_almacen_relacionado.stock_disponible }}
-                                            {% if form.instance.producto_almacen_relacionado.ubicacion_predeterminada %}
+                                            {% if form.instance.producto_almacen_relacionado.ubicacion_predeterminada.es_operativa %}
                                                 · Ubicación:
-                                                {{ form.instance.producto_almacen_relacionado.ubicacion_predeterminada.nombre }}
+                                                {{ form.instance.producto_almacen_relacionado.ubicacion_predeterminada.etiqueta_completa }}
                                             {% endif %}
                                         </p>
                                     </div>

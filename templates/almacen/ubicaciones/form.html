@@ -21,6 +21,7 @@
         </div>
 
         <div class="almacen-ubicacion-form-actions">
+            {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=ubicacion %}
             <a href="{% url 'almacen:ubicaciones' %}?embed=1"
                class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i>
@@ -109,4 +110,5 @@
     </form>
 
 </div>
+{% include 'almacen/partials/modal_mapa_rack.html' %}
 {% endblock %}

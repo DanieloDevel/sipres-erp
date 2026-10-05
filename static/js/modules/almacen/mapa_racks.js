@@ -7,6 +7,7 @@
     const ubicacion = document.getElementById("mapaRackUbicacion");
     const cantidad = document.getElementById("mapaRackCantidad");
     const cantidadGrupo = document.getElementById("mapaRackCantidadGrupo");
+    const almacen = document.getElementById("mapaRackAlmacen");
     let disparadorActual = null;
 
     const cerrar = () => {
@@ -20,11 +21,16 @@
         const boton = evento.target.closest(".js-abrir-mapa-rack");
         if (boton) {
             disparadorActual = boton;
-            const rack = (boton.dataset.rack || "").toUpperCase();
-            modal.querySelectorAll(".mapa-zona").forEach((zona) => zona.classList.toggle("is-active", zona.dataset.zonaRack === rack));
+            const mapa = (boton.dataset.mapa || "").toUpperCase();
+            const zonaClave = (boton.dataset.zona || "").toUpperCase();
+            modal.querySelectorAll("[data-mapa-lienzo]").forEach((lienzo) => {
+                lienzo.hidden = lienzo.dataset.mapaLienzo !== mapa;
+            });
+            modal.querySelectorAll(".mapa-zona").forEach((zona) => zona.classList.toggle("is-active", zona.dataset.zona === zonaClave));
             producto.textContent = boton.dataset.producto || "Material seleccionado";
-            destino.textContent = `Rack ${rack}`;
-            ubicacion.textContent = boton.dataset.ubicacion || `Rack ${rack}`;
+            almacen.textContent = boton.dataset.almacen || "GDS · Almacén";
+            destino.textContent = boton.dataset.ubicacion || "Ubicación registrada";
+            ubicacion.textContent = boton.dataset.ubicacion || "—";
             cantidad.textContent = boton.dataset.cantidad || "—";
             cantidadGrupo.hidden = !boton.dataset.cantidad;
             modal.classList.add("is-open");

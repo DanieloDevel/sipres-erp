@@ -23,6 +23,7 @@ from .forms import (
 )
 
 from .models import (
+    AlmacenFisico,
     UbicacionAlmacen,
     ProductoAlmacen,
     ExistenciaAlmacen,
@@ -329,6 +330,9 @@ def crear_sugerencias_toma(validacion, producto, cantidad_requerida, tipo_sugere
             producto=producto,
             activo=True,
             cantidad_disponible__gt=0,
+            ubicacion__activo=True,
+            ubicacion__almacen__activo=True,
+            ubicacion__almacen__empresa__in=AlmacenFisico.Empresa.values,
         )
         .order_by(
             "ubicacion__almacen__empresa",
@@ -1487,7 +1491,7 @@ def preparacion_servicio(request, pk):
             existencias = [
                 existencia
                 for existencia in producto.existencias.all()
-                if existencia.activo
+                if existencia.es_operativa
             ]
 
             # ========================================================
@@ -1514,9 +1518,12 @@ def preparacion_servicio(request, pk):
             # Si no existe, toma la primera con stock disponible.
             # ========================================================
 
-            if producto.ubicacion_predeterminada:
+            if (
+                producto.ubicacion_predeterminada
+                and producto.ubicacion_predeterminada.es_operativa
+            ):
 
-                detalle.ubicacion_visual = producto.ubicacion_predeterminada.nombre
+                detalle.ubicacion_visual = producto.ubicacion_predeterminada.etiqueta_completa
                 detalle.ubicacion_mapa_visual = producto.ubicacion_predeterminada
 
                 if producto.ubicacion_predeterminada.almacen:
@@ -1538,7 +1545,7 @@ def preparacion_servicio(request, pk):
 
                 if existencia_con_stock:
 
-                    detalle.ubicacion_visual = existencia_con_stock.ubicacion.nombre
+                    detalle.ubicacion_visual = existencia_con_stock.ubicacion.etiqueta_completa
                     detalle.ubicacion_mapa_visual = existencia_con_stock.ubicacion
 
                     if existencia_con_stock.ubicacion.almacen:
@@ -1646,7 +1653,9 @@ def preparacion_servicio(request, pk):
     for producto in productos_agregables:
 
         existencias = [
-            existencia for existencia in producto.existencias.all() if existencia.activo
+            existencia
+            for existencia in producto.existencias.all()
+            if existencia.es_operativa
         ]
 
         producto.disponible_visual = sum(
@@ -1656,9 +1665,12 @@ def preparacion_servicio(request, pk):
 
         producto.ubicacion_visual = None
 
-        if producto.ubicacion_predeterminada:
+        if (
+            producto.ubicacion_predeterminada
+            and producto.ubicacion_predeterminada.es_operativa
+        ):
 
-            producto.ubicacion_visual = producto.ubicacion_predeterminada.nombre
+            producto.ubicacion_visual = producto.ubicacion_predeterminada.etiqueta_completa
 
         else:
 
@@ -1673,7 +1685,7 @@ def preparacion_servicio(request, pk):
             )
 
             if existencia_con_stock:
-                producto.ubicacion_visual = existencia_con_stock.ubicacion.nombre
+                producto.ubicacion_visual = existencia_con_stock.ubicacion.etiqueta_completa
 
     context = {
         "preparacion": preparacion,
@@ -1968,7 +1980,7 @@ def material_urgente_servicio(request, pk):
         producto.disponible_visual = sum(
             (existencia.cantidad_disponible or Decimal("0.00"))
             for existencia in producto.existencias.all()
-            if existencia.activo
+            if existencia.es_operativa
         )
     return render(
         request,
@@ -3053,13 +3065,23 @@ def producto_update(request, pk):
 def ubicaciones_index(request):
     q = request.GET.get("q", "").strip()
 
-    ubicaciones = UbicacionAlmacen.objects.filter(activo=True).order_by("nombre")
+    ubicaciones = (
+        UbicacionAlmacen.objects.select_related("almacen")
+        .filter(
+            activo=True,
+            almacen__activo=True,
+            almacen__empresa__in=AlmacenFisico.Empresa.values,
+        )
+        .order_by("almacen__empresa", "almacen__nombre", "nombre")
+    )
 
     if q:
         ubicaciones = ubicaciones.filter(
             Q(nombre__icontains=q)
             | Q(descripcion__icontains=q)
             | Q(tipo_ubicacion__icontains=q)
+            | Q(almacen__empresa__icontains=q)
+            | Q(almacen__nombre__icontains=q)
         )
 
     context = {
@@ -3134,6 +3156,11 @@ def existencias_index(request):
             "ubicacion",
         )
         .filter(activo=True)
+        .filter(
+            ubicacion__activo=True,
+            ubicacion__almacen__activo=True,
+            ubicacion__almacen__empresa__in=AlmacenFisico.Empresa.values,
+        )
         .order_by("producto__nombre", "ubicacion__nombre")
     )
 
@@ -3144,6 +3171,8 @@ def existencias_index(request):
             | Q(producto__marca__icontains=q)
             | Q(producto__modelo__icontains=q)
             | Q(ubicacion__nombre__icontains=q)
+            | Q(ubicacion__almacen__empresa__icontains=q)
+            | Q(ubicacion__almacen__nombre__icontains=q)
         )
 
     context = {

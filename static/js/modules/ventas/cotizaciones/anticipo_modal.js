@@ -56,6 +56,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 formulario.dataset.total
             );
 
+        const pagadoAcumulado =
+            numero(
+                formulario.dataset.pagado
+            );
+
 
         const porcentaje =
             formulario.querySelector(
@@ -80,6 +85,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 ".js-anticipo-restante"
             );
 
+        const totalPagadoTexto = formulario.querySelector(".js-total-pagado");
+        const saldoTotalTexto = formulario.querySelector(".js-saldo-total");
+
 
         const estado =
             formulario.querySelector(
@@ -97,6 +105,10 @@ document.addEventListener("DOMContentLoaded", function () {
             formulario.querySelector(
                 ".js-pago-total"
             );
+
+        const botonRestanteCompleto = formulario.querySelector(
+            ".js-restante-completo"
+        );
 
 
         const noRequiere =
@@ -148,10 +160,12 @@ document.addEventListener("DOMContentLoaded", function () {
                 calcularMontoRequerido();
 
 
-            const recibido =
+            const nuevoPago =
                 numero(
                     montoRecibido.value
                 );
+
+            const recibido = pagadoAcumulado + nuevoPago;
 
 
             const restante =
@@ -159,6 +173,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     requerido - recibido,
                     0
                 );
+
+            const saldoTotal = Math.max(total - recibido, 0);
 
 
             montoRequeridoTexto.textContent =
@@ -171,6 +187,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 formatoMoneda.format(
                     restante
                 );
+
+            totalPagadoTexto.textContent = formatoMoneda.format(recibido);
+            saldoTotalTexto.textContent = formatoMoneda.format(saldoTotal);
 
 
             /* ==========================================
@@ -186,6 +205,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 botonAnticipoCompleto.disabled = true;
                 botonPagoTotal.disabled = true;
+                botonRestanteCompleto.disabled = true;
 
 
                 estado.className =
@@ -213,16 +233,17 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
 
-            botonAnticipoCompleto.disabled = false;
-            botonPagoTotal.disabled = false;
+            botonAnticipoCompleto.disabled =
+                pagadoAcumulado >= requerido || requerido <= 0;
+            botonPagoTotal.disabled = pagadoAcumulado > 0 || total <= 0;
+            botonRestanteCompleto.disabled = pagadoAcumulado >= total || total <= 0;
 
 
             /* ==========================================
                MOSTRAR DATOS DE PAGO
             =========================================== */
 
-            const hayPago =
-                recibido > 0;
+            const hayPago = nuevoPago > 0;
 
 
             datosPago.classList.toggle(
@@ -364,7 +385,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
                 montoRecibido.value =
-                    requerido.toFixed(2);
+                    Math.max(
+                        Math.min(requerido - pagadoAcumulado, total - pagadoAcumulado),
+                        0
+                    ).toFixed(2);
 
 
                 actualizar();
@@ -389,6 +413,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 formaPago.focus();
 
+            }
+        );
+
+        botonRestanteCompleto.addEventListener(
+            "click",
+            function () {
+                montoRecibido.value = Math.max(total - pagadoAcumulado, 0).toFixed(2);
+                actualizar();
+                formaPago.focus();
             }
         );
 

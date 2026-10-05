@@ -16,6 +16,7 @@ from .models import (
     SugerenciaServicioIgnorada,
     ConfiguracionEnvioCotizaciones,
     ControlAnticipoCotizacion,
+    PagoCotizacion,
     RequisicionMaterialVenta,
     RequisicionMaterialVentaDetalle,
     SiteSurveyEntrada,
@@ -795,6 +796,26 @@ class ControlAnticipoCotizacionAdmin(admin.ModelAdmin):
         "creado_en",
         "actualizado_en",
     )
+
+
+@admin.register(PagoCotizacion)
+class PagoCotizacionAdmin(admin.ModelAdmin):
+    list_display = (
+        "cotizacion",
+        "monto",
+        "fecha_pago",
+        "forma_pago",
+        "referencia_pago",
+        "registrado_por",
+        "creado_en",
+    )
+    list_filter = ("fecha_pago", "forma_pago")
+    search_fields = (
+        "cotizacion__folio",
+        "cotizacion__cliente__nombre_comercial",
+        "referencia_pago",
+    )
+    readonly_fields = ("creado_en",)
 
 
 class RequisicionMaterialVentaDetalleInline(admin.TabularInline):

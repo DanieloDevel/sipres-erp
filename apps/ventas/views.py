@@ -80,6 +80,11 @@ from apps.sistema.services.flujo_notificaciones_service import (
     resolver_evento_flujo,
 )
 from apps.ventas.services.responsables import obtener_responsable_ventas_fijo
+from apps.ventas.services.pagos import (
+    ErrorPagoCotizacion,
+    obtener_o_crear_control_anticipo as obtener_o_crear_control_anticipo_bloqueado,
+    registrar_pago_cotizacion,
+)
 
 # =========================================================
 # SIPRES - ALMACÉN
@@ -380,33 +385,7 @@ def guardar_clave_sat_detalle_ajax(request, pk):
 
 
 def obtener_o_crear_control_anticipo(cotizacion, usuario=None):
-    control, creado = ControlAnticipoCotizacion.objects.get_or_create(
-        cotizacion=cotizacion
-    )
-
-    if creado:
-        es_cliente_nuevo = (
-            cotizacion.cliente
-            and cotizacion.cliente.tipo_cliente == Cliente.TipoCliente.NUEVO
-        )
-
-        if es_cliente_nuevo:
-            control.porcentaje_requerido = Decimal("70.00")
-            control.monto_requerido = control.calcular_monto_requerido()
-            control.estado = ControlAnticipoCotizacion.EstadoAnticipo.SOLICITADO
-            control.fecha_solicitud = timezone.localdate()
-            control.solicitado_por = usuario
-        else:
-            control.porcentaje_requerido = Decimal("0.00")
-            control.monto_requerido = Decimal("0.00")
-            control.estado = (
-                ControlAnticipoCotizacion.EstadoAnticipo.PENDIENTE_CONFIGURAR
-            )
-            control.solicitado_por = usuario
-
-        control.save()
-
-    return control
+    return obtener_o_crear_control_anticipo_bloqueado(cotizacion.pk, usuario)
 
 
 def redondear_moneda_pdf(valor):
@@ -1580,11 +1559,14 @@ def buscar_productos_almacen_ajax(request):
     for producto in productos:
         ubicacion = "Sin ubicación"
 
-        if producto.ubicacion_predeterminada:
-            ubicacion = producto.ubicacion_predeterminada.nombre
+        if (
+            producto.ubicacion_predeterminada
+            and producto.ubicacion_predeterminada.es_operativa
+        ):
+            ubicacion = producto.ubicacion_predeterminada.etiqueta_completa
 
             if producto.ubicacion_predeterminada.codigo:
-                ubicacion = f"{producto.ubicacion_predeterminada.codigo} - {ubicacion}"
+                ubicacion = f"{producto.ubicacion_predeterminada.codigo} · {ubicacion}"
 
         categoria = producto.categoria.nombre if producto.categoria else "Sin categoría"
         unidad = producto.unidad.nombre if producto.unidad else ""
@@ -5074,6 +5056,7 @@ def cotizaciones_aceptadas_index(request):
             "control_anticipo",
             "requisicion_material",
         )
+        .prefetch_related("pagos__registrado_por")
         .filter(
             estado=Cotizacion.EstadoCotizacion.ACEPTADA,
             activo=True,
@@ -5097,6 +5080,13 @@ def cotizaciones_aceptadas_index(request):
     for cotizacion in cotizaciones:
         try:
             cotizacion.control_anticipo_obj = cotizacion.control_anticipo
+            total_movimientos = sum(
+                (pago.monto for pago in cotizacion.pagos.all()), Decimal("0.00")
+            )
+            cotizacion.control_anticipo_obj.monto_historico = max(
+                cotizacion.control_anticipo_obj.monto_recibido - total_movimientos,
+                Decimal("0.00"),
+            )
         except ControlAnticipoCotizacion.DoesNotExist:
             cotizacion.control_anticipo_obj = None
         try:
@@ -5131,8 +5121,8 @@ def cotizacion_registrar_anticipo(request, pk):
             request.POST.get("porcentaje_requerido"), control.porcentaje_requerido
         )
 
-        monto_recibido = limpiar_decimal_post(
-            request.POST.get("monto_recibido"), control.monto_recibido
+        monto_pago = limpiar_decimal_post(
+            request.POST.get("monto_pago"), Decimal("0.00")
         )
 
         forma_pago = request.POST.get("forma_pago", "").strip()
@@ -5147,45 +5137,34 @@ def cotizacion_registrar_anticipo(request, pk):
             messages.error(request, "El porcentaje requerido no es válido.")
             return redirect("ventas:cotizaciones_aceptadas")
 
-        if monto_recibido is None or monto_recibido < Decimal("0.00"):
-            messages.error(request, "El monto recibido no es válido.")
-            return redirect("ventas:cotizaciones_aceptadas")
-
-        control.porcentaje_requerido = porcentaje_requerido
-        control.monto_requerido = control.calcular_monto_requerido()
-        control.monto_recibido = monto_recibido
-        control.forma_pago = forma_pago or None
-        control.referencia_pago = referencia_pago or None
-        control.observaciones = observaciones or control.observaciones
-        control.registrado_por = request.user
-
         if no_requiere_anticipo:
+            if control.monto_recibido > Decimal("0.00"):
+                messages.error(
+                    request,
+                    "Una cotización con pagos registrados no puede marcarse como sin anticipo.",
+                )
+                return redirect("ventas:cotizaciones_aceptadas")
             control.estado = ControlAnticipoCotizacion.EstadoAnticipo.NO_REQUIERE
+            control.porcentaje_requerido = Decimal("0.00")
             control.monto_requerido = Decimal("0.00")
-            control.monto_recibido = Decimal("0.00")
             control.fecha_pago = timezone.localdate()
-
-        elif (
-            control.monto_requerido > Decimal("0.00")
-            and control.monto_recibido >= control.monto_requerido
-        ):
-            control.estado = ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO
-            control.fecha_pago = fecha_pago or timezone.localdate()
-
-        elif control.monto_recibido > Decimal("0.00"):
-            control.estado = ControlAnticipoCotizacion.EstadoAnticipo.PARCIAL
-            control.fecha_pago = fecha_pago or timezone.localdate()
-
-        elif control.porcentaje_requerido > Decimal("0.00"):
-            control.estado = ControlAnticipoCotizacion.EstadoAnticipo.SOLICITADO
-            control.fecha_solicitud = control.fecha_solicitud or timezone.localdate()
-
+            control.registrado_por = request.user
+            control.save()
         else:
-            control.estado = (
-                ControlAnticipoCotizacion.EstadoAnticipo.PENDIENTE_CONFIGURAR
-            )
-
-        control.save()
+            try:
+                _, control = registrar_pago_cotizacion(
+                    cotizacion.pk,
+                    request.user,
+                    monto_pago,
+                    fecha_pago,
+                    forma_pago,
+                    referencia_pago,
+                    observaciones,
+                    porcentaje_requerido,
+                )
+            except ErrorPagoCotizacion as error:
+                messages.error(request, str(error))
+                return redirect("ventas:cotizaciones_aceptadas")
 
         if cotizacion.expediente:
             if control.estado in [

@@ -13,7 +13,7 @@ from apps.almacen.models import (
     ProductoAlmacen,
     ValeSalidaAlmacen,
 )
-from apps.ventas.models import ExpedienteServicio
+from apps.ventas.models import ControlAnticipoCotizacion, ExpedienteServicio
 
 from .devoluciones import cantidad_disponible_devolucion_detalle
 from .incidencias import cuarentenas_bloqueantes_servicio
@@ -24,6 +24,10 @@ from apps.recursos_humanos.services.instaladores_service import (
 
 
 class ErrorConclusionVisita(ValueError):
+    pass
+
+
+class ErrorPagoPendienteServicio(ErrorConclusionVisita):
     pass
 
 class ErrorProgramacionVisita(ValueError):
@@ -283,7 +287,9 @@ def registrar_conclusion_visita(vale_id, usuario, resultado, resumen, pendientes
 @transaction.atomic
 def cerrar_servicio_desde_visita(vale_id, usuario):
     vale = ValeSalidaAlmacen.objects.select_for_update().select_related(
-        "preparacion__requisicion__expediente", "conclusion_visita"
+        "preparacion__requisicion__expediente",
+        "preparacion__requisicion__cotizacion",
+        "conclusion_visita",
     ).get(pk=vale_id)
     conclusion = getattr(vale, "conclusion_visita", None)
     if not conclusion or conclusion.resultado != ConclusionVisitaAlmacen.Resultado.TRABAJO_CONCLUIDO:
@@ -313,6 +319,23 @@ def cerrar_servicio_desde_visita(vale_id, usuario):
         estado=IncidenciaDevolucionAlmacen.Estado.ABIERTA,
     ).exists():
         raise ErrorConclusionVisita("Existen incidencias abiertas asociadas al servicio.")
+
+    cotizacion = vale.preparacion.requisicion.cotizacion
+    control_pago = ControlAnticipoCotizacion.objects.filter(
+        cotizacion=cotizacion
+    ).first()
+    saldo_pendiente = (
+        control_pago.saldo_total_pendiente
+        if control_pago
+        else (cotizacion.total or Decimal("0.00"))
+    )
+    if saldo_pendiente > Decimal("0.00"):
+        raise ErrorPagoPendienteServicio(
+            "No es posible cerrar el servicio porque la cotización tiene saldo "
+            "pendiente. Falta conciliar la liquidación correspondiente a Ventas; "
+            "verifica que Ventas haya confirmado el pago total."
+        )
+
     expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
     expediente.save(update_fields=["estado", "actualizado_en"])
     return expediente

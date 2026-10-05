@@ -447,6 +447,8 @@
 
                                 {% for sugerencia in validacion.sugerencias_toma.all %}
 
+                                    {% if sugerencia.existencia.es_operativa %}
+
                                     <div class="validar-ubicacion">
 
                                         <i class="bi bi-geo-alt-fill"></i>
@@ -457,14 +459,7 @@
 
                                             <strong>
 
-                                                {% if sugerencia.existencia.ubicacion.almacen %}
-
-                                                    {{ sugerencia.existencia.ubicacion.almacen.nombre }}
-                                                    ·
-
-                                                {% endif %}
-
-                                                {{ sugerencia.existencia.ubicacion.nombre }}
+                                                {{ sugerencia.existencia.ubicacion.etiqueta_completa }}
 
                                             </strong>
 
@@ -473,6 +468,8 @@
                                         </div>
 
                                     </div>
+
+                                    {% endif %}
 
                                 {% endfor %}
 

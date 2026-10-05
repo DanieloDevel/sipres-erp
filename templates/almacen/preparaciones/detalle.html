@@ -725,7 +725,7 @@
                                                         {% endif %}
 
                                                         <strong>
-                                                            {{ reserva.existencia.ubicacion.nombre }}
+                                                            {{ reserva.existencia.ubicacion.etiqueta_completa }}
                                                             · {{ reserva.cantidad|floatformat:2 }}
                                                         </strong>
 
@@ -758,7 +758,7 @@
                                                 </strong>
 
                                                 <small>
-                                                    Ubicación sugerida
+                                                    Ubicación asignada
                                                 </small>
 
                                                 {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=detalle.ubicacion_mapa_visual producto=detalle.producto.nombre cantidad=detalle.cantidad_pendiente_actual %}

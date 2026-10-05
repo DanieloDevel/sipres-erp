@@ -118,15 +118,8 @@
                         </td>
 
                         <td>
-                            {% if existencia.ubicacion.almacen %}
-                                <strong>{{ existencia.ubicacion.almacen.empresa }}</strong>
-                                <div class="small text-muted">
-                                    {{ existencia.ubicacion.almacen.nombre }}
-                                </div>
-                            {% endif %}
-
                             <div class="almacen-existencia-ubicacion">
-                                {{ existencia.ubicacion.nombre }}
+                                {{ existencia.ubicacion.etiqueta_completa }}
                             </div>
 
                             {% if existencia.ubicacion.rack or existencia.ubicacion.espacio or existencia.ubicacion.nivel %}
@@ -180,6 +173,7 @@
 
                         <td>
                             <div class="almacen-actions">
+                                {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=existencia.ubicacion producto=existencia.producto.nombre cantidad=existencia.cantidad_disponible %}
                                 <a href="{% url 'almacen:existencia_update' existencia.pk %}?embed=1"
                                    class="btn btn-sm btn-outline-primary"
                                    title="Editar existencia">
@@ -202,4 +196,5 @@
     </div>
 
 </div>
+{% include 'almacen/partials/modal_mapa_rack.html' %}
 {% endblock %}

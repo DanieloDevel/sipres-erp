@@ -1761,6 +1761,35 @@ class ControlAnticipoCotizacion(models.Model):
         return monto.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
+class PagoCotizacion(models.Model):
+    cotizacion = models.ForeignKey(
+        "Cotizacion",
+        on_delete=models.PROTECT,
+        related_name="pagos",
+    )
+    monto = models.DecimalField(max_digits=12, decimal_places=2)
+    fecha_pago = models.DateField()
+    forma_pago = models.CharField(max_length=80)
+    referencia_pago = models.CharField(max_length=120, blank=True, null=True)
+    observaciones = models.TextField(blank=True, null=True)
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="pagos_cotizacion_registrados",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Pago de cotización"
+        verbose_name_plural = "Pagos de cotizaciones"
+        ordering = ["-fecha_pago", "-creado_en", "-pk"]
+
+    def __str__(self):
+        return f"Pago {self.cotizacion.folio} - ${self.monto}"
+
+
 class RequisicionMaterialVenta(models.Model):
     class EstadoRequisicion(models.TextChoices):
         GENERADA = 'GENERADA', 'Generada'

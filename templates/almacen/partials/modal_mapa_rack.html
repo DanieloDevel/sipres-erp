@@ -3,7 +3,7 @@
 <div class="mapa-rack-modal" id="mapaRackModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="mapaRackTitulo">
     <div class="mapa-rack-dialog">
         <header class="mapa-rack-header">
-            <div><span>Almacén Principal GDS</span><h2 id="mapaRackTitulo">Ubicación del producto</h2></div>
+            <div><span id="mapaRackAlmacen">GDS · Almacén</span><h2 id="mapaRackTitulo">Ubicación del producto</h2></div>
             <button type="button" class="mapa-rack-cerrar js-cerrar-mapa-rack" aria-label="Cerrar mapa"><i class="bi bi-x-lg"></i></button>
         </header>
         <div class="mapa-rack-resumen">
@@ -12,26 +12,49 @@
             <div><small>Ubicación exacta</small><strong id="mapaRackUbicacion">—</strong></div>
             <div id="mapaRackCantidadGrupo"><small>Cantidad a tomar</small><strong id="mapaRackCantidad">—</strong></div>
         </div>
-        <div class="mapa-rack-lienzo">
+        <div class="mapa-rack-lienzo" data-mapa-lienzo="PRINCIPAL">
             <img src="{% static 'img/almacen/almacen_principal.png' %}" alt="Plano del Almacén Principal GDS">
-            <span class="mapa-zona" data-zona-rack="A" style="--x:23.60%;--y:10.75%;--w:10.73%;--h:13.75%;">A</span>
-            <span class="mapa-zona" data-zona-rack="B" style="--x:34.80%;--y:10.75%;--w:10.73%;--h:13.75%;">B</span>
-            <span class="mapa-zona" data-zona-rack="C" style="--x:46.00%;--y:10.75%;--w:11.33%;--h:13.75%;">C</span>
-            <span class="mapa-zona" data-zona-rack="D" style="--x:57.80%;--y:10.75%;--w:7.27%;--h:27.13%;">D</span>
-            <span class="mapa-zona" data-zona-rack="E" style="--x:49.67%;--y:47.50%;--w:15.00%;--h:26.00%;">E</span>
-            <span class="mapa-zona" data-zona-rack="F" style="--x:33.93%;--y:47.50%;--w:15.13%;--h:26.00%;">F</span>
-            <span class="mapa-zona" data-zona-rack="G" style="--x:18.33%;--y:47.50%;--w:15.07%;--h:26.00%;">G</span>
-            <span class="mapa-zona" data-zona-rack="H" style="--x:9.73%;--y:88.88%;--w:11.53%;--h:10.38%;">H</span>
-            <span class="mapa-zona" data-zona-rack="I" style="--x:21.67%;--y:88.88%;--w:11.47%;--h:10.38%;">I</span>
-            <span class="mapa-zona" data-zona-rack="J" style="--x:33.60%;--y:88.88%;--w:11.47%;--h:10.38%;">J</span>
-            <span class="mapa-zona" data-zona-rack="K" style="--x:45.53%;--y:88.88%;--w:11.40%;--h:10.38%;">K</span>
-            <span class="mapa-zona" data-zona-rack="L" style="--x:57.40%;--y:88.88%;--w:11.40%;--h:10.38%;">L</span>
-            <span class="mapa-zona" data-zona-rack="M" style="--x:69.20%;--y:88.88%;--w:11.40%;--h:10.38%;">M</span>
-            <span class="mapa-zona" data-zona-rack="N" style="--x:81.00%;--y:88.88%;--w:11.47%;--h:10.38%;">N</span>
-            <span class="mapa-zona" data-zona-rack="O" style="--x:92.87%;--y:39.25%;--w:6.60%;--h:42.75%;">O</span>
-            <span class="mapa-zona" data-zona-rack="P" style="--x:82.27%;--y:39.13%;--w:6.00%;--h:11.75%;">P</span>
-            <span class="mapa-zona" data-zona-rack="Q" style="--x:75.13%;--y:39.13%;--w:6.13%;--h:11.75%;">Q</span>
-            <span class="mapa-zona" data-zona-rack="R" style="--x:65.27%;--y:47.50%;--w:5.33%;--h:26.00%;">R</span>
+            <span class="mapa-zona" data-zona="RACK-A" style="--x:23.60%;--y:10.75%;--w:10.73%;--h:13.75%;">A</span>
+            <span class="mapa-zona" data-zona="RACK-B" style="--x:34.80%;--y:10.75%;--w:10.73%;--h:13.75%;">B</span>
+            <span class="mapa-zona" data-zona="RACK-C" style="--x:46.00%;--y:10.75%;--w:11.33%;--h:13.75%;">C</span>
+            <span class="mapa-zona" data-zona="RACK-D" style="--x:57.80%;--y:10.75%;--w:7.27%;--h:27.13%;">D</span>
+            <span class="mapa-zona" data-zona="RACK-E" style="--x:49.67%;--y:47.50%;--w:15.00%;--h:26.00%;">E</span>
+            <span class="mapa-zona" data-zona="RACK-F" style="--x:33.93%;--y:47.50%;--w:15.13%;--h:26.00%;">F</span>
+            <span class="mapa-zona" data-zona="RACK-G" style="--x:18.33%;--y:47.50%;--w:15.07%;--h:26.00%;">G</span>
+            <span class="mapa-zona" data-zona="RACK-H" style="--x:9.73%;--y:88.88%;--w:11.53%;--h:10.38%;">H</span>
+            <span class="mapa-zona" data-zona="RACK-I" style="--x:21.67%;--y:88.88%;--w:11.47%;--h:10.38%;">I</span>
+            <span class="mapa-zona" data-zona="RACK-J" style="--x:33.60%;--y:88.88%;--w:11.47%;--h:10.38%;">J</span>
+            <span class="mapa-zona" data-zona="RACK-K" style="--x:45.53%;--y:88.88%;--w:11.40%;--h:10.38%;">K</span>
+            <span class="mapa-zona" data-zona="RACK-L" style="--x:57.40%;--y:88.88%;--w:11.40%;--h:10.38%;">L</span>
+            <span class="mapa-zona" data-zona="RACK-M" style="--x:69.20%;--y:88.88%;--w:11.40%;--h:10.38%;">M</span>
+            <span class="mapa-zona" data-zona="RACK-N" style="--x:81.00%;--y:88.88%;--w:11.47%;--h:10.38%;">N</span>
+            <span class="mapa-zona" data-zona="RACK-O" style="--x:92.87%;--y:39.25%;--w:6.60%;--h:42.75%;">O</span>
+            <span class="mapa-zona" data-zona="RACK-P" style="--x:82.27%;--y:39.13%;--w:6.00%;--h:11.75%;">P</span>
+            <span class="mapa-zona" data-zona="RACK-Q" style="--x:75.13%;--y:39.13%;--w:6.13%;--h:11.75%;">Q</span>
+            <span class="mapa-zona" data-zona="RACK-R" style="--x:65.27%;--y:47.50%;--w:5.33%;--h:26.00%;">R</span>
+            <span class="mapa-zona" data-zona="ESCRITORIO-CAMARAS" style="--x:11.87%;--y:10.75%;--w:11.33%;--h:13.75%;">Escritorio Cámaras</span>
+            <span class="mapa-zona" data-zona="CAJONERA" style="--x:.40%;--y:75.25%;--w:8.93%;--h:13.25%;">Cajonera</span>
+            <span class="mapa-zona" data-zona="LIBRERO" style="--x:.40%;--y:88.88%;--w:8.93%;--h:10.38%;">Librero</span>
+            <span class="mapa-zona" data-zona="AREA-LIBRE" style="--x:92.87%;--y:83.50%;--w:6.60%;--h:15.50%;">Área Libre</span>
+        </div>
+        <div class="mapa-rack-lienzo" data-mapa-lienzo="TRASERO" hidden>
+            <img src="{% static 'img/almacen/almacen_trasero.png' %}" alt="Plano del Almacén Trasero GDS">
+            <span class="mapa-zona" data-zona="BOBINERO-C" style="--x:2.40%;--y:16.50%;--w:9.00%;--h:16.50%;">Bobinero C</span>
+            <span class="mapa-zona" data-zona="BOBINERO-B" style="--x:2.40%;--y:34.40%;--w:9.00%;--h:16.40%;">Bobinero B</span>
+            <span class="mapa-zona" data-zona="BOBINERO-A" style="--x:2.40%;--y:52.30%;--w:9.00%;--h:16.50%;">Bobinero A</span>
+            <span class="mapa-zona" data-zona="AREA-LIBRE" style="--x:11.60%;--y:16.40%;--w:5.10%;--h:8.60%;">Área Libre</span>
+            <span class="mapa-zona" data-zona="RACK-D" style="--x:17.10%;--y:16.40%;--w:13.60%;--h:8.60%;">D</span>
+            <span class="mapa-zona" data-zona="RACK-E" style="--x:31.10%;--y:16.40%;--w:13.70%;--h:8.60%;">E</span>
+            <span class="mapa-zona" data-zona="FIERROS-PEDASERIA" style="--x:45.20%;--y:15.80%;--w:5.40%;--h:10.60%;">Fierros</span>
+            <span class="mapa-zona" data-zona="RACK-F" style="--x:44.70%;--y:26.50%;--w:6.10%;--h:12.80%;">F</span>
+            <span class="mapa-zona" data-zona="RACK-H" style="--x:21.80%;--y:40.60%;--w:11.20%;--h:8.70%;">H</span>
+            <span class="mapa-zona" data-zona="RACK-G" style="--x:33.40%;--y:40.60%;--w:11.30%;--h:8.70%;">G</span>
+            <span class="mapa-zona" data-zona="TUBOS-PEDASERIA" style="--x:45.20%;--y:39.80%;--w:5.40%;--h:10.30%;">Tubos</span>
+            <span class="mapa-zona" data-zona="CAJON-TUBOS" style="--x:11.60%;--y:52.30%;--w:4.00%;--h:16.50%;">Cajón tubos</span>
+            <span class="mapa-zona" data-zona="RACK-A" style="--x:30.10%;--y:83.80%;--w:12.00%;--h:12.80%;">A</span>
+            <span class="mapa-zona" data-zona="RACK-B" style="--x:42.30%;--y:83.80%;--w:5.20%;--h:12.80%;">B</span>
+            <span class="mapa-zona" data-zona="RACK-C" style="--x:47.80%;--y:79.30%;--w:16.00%;--h:17.40%;">C</span>
+            <span class="mapa-zona" data-zona="PERCHERO-ESCALERAS" style="--x:79.50%;--y:17.00%;--w:17.50%;--h:9.30%;">Perchero</span>
         </div>
         <p class="mapa-rack-ayuda">El mapa señala el rack. Consulta la ubicación exacta indicada arriba para encontrar el espacio, frente, lateral o nivel.</p>
     </div>

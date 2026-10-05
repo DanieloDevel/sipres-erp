@@ -205,6 +205,8 @@
 
                 {% for sugerencia in validacion.sugerencias_toma.all %}
 
+                    {% if sugerencia.existencia.es_operativa %}
+
                     <div class="ventas-ubicacion-material">
 
                         <i class="bi bi-geo-alt-fill"></i>
@@ -216,17 +218,14 @@
                             </span>
 
                             <strong>
-                                {% if sugerencia.existencia.ubicacion.almacen %}
-                                    {{ sugerencia.existencia.ubicacion.almacen.nombre }}
-                                    ·
-                                {% endif %}
-
-                                {{ sugerencia.existencia.ubicacion.nombre }}
+                                {{ sugerencia.existencia.ubicacion.etiqueta_completa }}
                             </strong>
 
                         </div>
 
                     </div>
+
+                    {% endif %}
 
                 {% endfor %}
 

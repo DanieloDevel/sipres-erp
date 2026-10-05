@@ -20,6 +20,7 @@ from apps.almacen.models import (
 from apps.almacen.services import (
     ErrorProgramacionVisita,
     ErrorConclusionVisita,
+    ErrorPagoPendienteServicio,
     ErrorSolicitudPreparacion,
     crear_borrador_visita_inicial,
     crear_preparacion_siguiente_visita,
@@ -1326,6 +1327,7 @@ def conclusion_visita(request, vale_id):
         ),
         pk=vale_id,
     )
+    alerta_pago_pendiente = request.GET.get("pago_pendiente") == "1"
     if request.method == "POST":
         try:
             with transaction.atomic():
@@ -1372,12 +1374,19 @@ def conclusion_visita(request, vale_id):
                         "La visita terminó y ya puedes preparar la siguiente visita.",
                     )
             return redirect(f"{reverse('proyectos:resultados_almacen')}?embed=1")
+        except ErrorPagoPendienteServicio as error:
+            alerta_pago_pendiente = True
+            messages.error(request, str(error))
         except ErrorConclusionVisita as error:
             messages.error(request, str(error))
     return render(
         request,
         "proyectos/visitas/conclusion.html",
-        {"vale": vale, "resultados": ConclusionVisitaAlmacen.Resultado.choices},
+        {
+            "vale": vale,
+            "resultados": ConclusionVisitaAlmacen.Resultado.choices,
+            "alerta_pago_pendiente": alerta_pago_pendiente,
+        },
     )
 
 
@@ -1487,6 +1496,12 @@ def cerrar_servicio(request, vale_id):
     try:
         expediente = cerrar_servicio_desde_visita(vale_id, request.user)
         messages.success(request, f"El servicio {expediente.folio} fue cerrado correctamente.")
+    except ErrorPagoPendienteServicio as error:
+        messages.error(request, str(error))
+        return redirect(
+            f"{reverse('proyectos:conclusion_visita', args=[vale_id])}"
+            "?embed=1&pago_pendiente=1"
+        )
     except ErrorConclusionVisita as error:
         messages.error(request, str(error))
     return redirect(f"{reverse('proyectos:conclusion_visita', args=[vale_id])}?embed=1")

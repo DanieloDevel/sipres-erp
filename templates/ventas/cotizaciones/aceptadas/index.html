@@ -244,7 +244,8 @@
             <form method="post"
                   action="{% url 'ventas:cotizacion_registrar_anticipo' cotizacion.pk %}"
                   class="js-anticipo-form"
-                  data-total="{{ cotizacion.total|unlocalize }}">
+                  data-total="{{ cotizacion.total|unlocalize }}"
+                  data-pagado="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_recibido|unlocalize }}{% else %}0.00{% endif %}">
 
                 {% csrf_token %}
 
@@ -290,6 +291,16 @@
                         <div>
                             <strong>Total cotización:</strong>
                             ${{ cotizacion.total|floatformat:2|intcomma }}
+                        </div>
+
+                        <div>
+                            <strong>Total pagado acumulado:</strong>
+                            <span class="js-total-pagado">${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_recibido|floatformat:2|intcomma }}{% else %}0.00{% endif %}</span>
+                        </div>
+
+                        <div>
+                            <strong>Saldo pendiente:</strong>
+                            <span class="js-saldo-total">${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.saldo_total_pendiente|floatformat:2|intcomma }}{% else %}{{ cotizacion.total|floatformat:2|intcomma }}{% endif %}</span>
                         </div>
 
                     </div>
@@ -350,7 +361,7 @@
                     <div class="mb-3">
 
                         <label class="form-label">
-                            Monto recibido
+                            Importe del nuevo pago
                         </label>
 
                         <div class="input-group">
@@ -358,11 +369,12 @@
                             <span class="input-group-text">$</span>
 
                             <input type="number"
-                                name="monto_recibido"
+                                name="monto_pago"
                                 class="form-control js-anticipo-monto-recibido"
-                                min="0"
+                                min="0.01"
                                 step="0.01"
-                                value="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_recibido|unlocalize }}{% else %}0.00{% endif %}">
+                                max="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.saldo_total_pendiente|unlocalize }}{% else %}{{ cotizacion.total|unlocalize }}{% endif %}"
+                                value="">
 
                         </div>
 
@@ -384,6 +396,14 @@
 
                                 <i class="bi bi-cash-stack"></i>
                                 Pago completo
+
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-outline-primary btn-sm js-restante-completo">
+
+                                <i class="bi bi-calculator"></i>
+                                Restante completo
 
                             </button>
 
@@ -414,6 +434,31 @@
                             Monto pendiente para completar solamente el anticipo requerido.
                         </div>
 
+                    </div>
+
+                    <div class="mb-3">
+                        <h6 class="mb-2"><i class="bi bi-clock-history"></i> Historial de pagos</h6>
+                        {% if cotizacion.control_anticipo_obj and cotizacion.control_anticipo_obj.monto_historico > 0 %}
+                        <div class="small border rounded p-2 mb-2">
+                            <strong>Acumulado histórico anterior:</strong>
+                            ${{ cotizacion.control_anticipo_obj.monto_historico|floatformat:2|intcomma }}
+                        </div>
+                        {% endif %}
+                        {% for pago in cotizacion.pagos.all %}
+                        <div class="small border rounded p-2 mb-2">
+                            <strong>${{ pago.monto|floatformat:2|intcomma }}</strong>
+                            · {{ pago.fecha_pago|date:"d/m/Y" }}
+                            · {{ pago.forma_pago }}
+                            {% if pago.referencia_pago %}· {{ pago.referencia_pago }}{% endif %}
+                            <div class="text-muted">
+                                Registró: {{ pago.registrado_por.get_full_name|default:pago.registrado_por.username|default:"Usuario no disponible" }}
+                            </div>
+                        </div>
+                        {% empty %}
+                            {% if not cotizacion.control_anticipo_obj or cotizacion.control_anticipo_obj.monto_historico <= 0 %}
+                            <div class="small text-muted">Sin movimientos individuales registrados.</div>
+                            {% endif %}
+                        {% endfor %}
                     </div>
 
 

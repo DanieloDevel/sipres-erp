@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.almacen.models import (
+    AlmacenFisico,
     ExistenciaAlmacen,
     PreparacionServicioAlmacen,
     PreparacionServicioDetalle,
@@ -171,7 +172,13 @@ def reservar_material_detalle(detalle_id, usuario=None):
 
     existencias = list(
         ExistenciaAlmacen.objects.select_for_update()
-        .filter(producto_id=detalle.producto_id, activo=True)
+        .filter(
+            producto_id=detalle.producto_id,
+            activo=True,
+            ubicacion__activo=True,
+            ubicacion__almacen__activo=True,
+            ubicacion__almacen__empresa__in=AlmacenFisico.Empresa.values,
+        )
         .order_by("pk")
     )
 

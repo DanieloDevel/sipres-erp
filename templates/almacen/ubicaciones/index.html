@@ -155,6 +155,7 @@
 
                         <td>
                             <div class="almacen-actions">
+                                {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=ubicacion %}
                                 <a href="{% url 'almacen:ubicacion_update' ubicacion.pk %}?embed=1"
                                    class="btn btn-sm btn-outline-primary"
                                    title="Editar ubicación">
@@ -177,4 +178,5 @@
     </div>
 
 </div>
+{% include 'almacen/partials/modal_mapa_rack.html' %}
 {% endblock %}

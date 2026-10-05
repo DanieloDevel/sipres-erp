@@ -568,38 +568,15 @@
 
                         {% for sugerencia in validacion.sugerencias_toma.all %}
 
+                            {% if sugerencia.existencia.es_operativa %}
+
                             <div class="validar-detalle-ubicacion-item">
 
 
                                 <div>
 
-                                    {% if sugerencia.existencia.ubicacion.almacen %}
-
-                                        <span>
-                                            {{ sugerencia.existencia.ubicacion.almacen.empresa }}
-                                        </span>
-
-                                        <strong>
-                                            {{ sugerencia.existencia.ubicacion.almacen.nombre }}
-                                        </strong>
-
-                                    {% endif %}
-
-
                                     <p>
-                                        {{ sugerencia.existencia.ubicacion.nombre }}
-
-                                        {% if sugerencia.existencia.ubicacion.rack %}
-                                            · Rack {{ sugerencia.existencia.ubicacion.rack }}
-                                        {% endif %}
-
-                                        {% if sugerencia.existencia.ubicacion.espacio %}
-                                            · Espacio {{ sugerencia.existencia.ubicacion.espacio }}
-                                        {% endif %}
-
-                                        {% if sugerencia.existencia.ubicacion.nivel %}
-                                            · Nivel {{ sugerencia.existencia.ubicacion.nivel }}
-                                        {% endif %}
+                                        {{ sugerencia.existencia.ubicacion.etiqueta_completa }}
                                     </p>
 
                                     {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=sugerencia.existencia.ubicacion producto=validacion.detalle_requisicion.descripcion cantidad=sugerencia.cantidad_sugerida_tomar %}
@@ -621,6 +598,8 @@
 
 
                             </div>
+
+                            {% endif %}
 
                         {% endfor %}
 

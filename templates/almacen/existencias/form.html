@@ -21,6 +21,9 @@
         </div>
 
         <div class="almacen-existencia-form-actions">
+            {% if existencia %}
+                {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=existencia.ubicacion producto=existencia.producto.nombre cantidad=existencia.cantidad_disponible %}
+            {% endif %}
             <a href="{% url 'almacen:existencias' %}?embed=1"
                class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i>
@@ -104,4 +107,5 @@
     </form>
 
 </div>
+{% include 'almacen/partials/modal_mapa_rack.html' %}
 {% endblock %}

@@ -1,4 +1,5 @@
 from decimal import Decimal
+from io import StringIO
 from unittest.mock import patch
 import uuid
 
@@ -8,9 +9,11 @@ from django.utils import timezone
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.template.loader import render_to_string
 from django.urls import reverse
 
 from apps.almacen.forms import ExistenciaAlmacenForm
@@ -46,6 +49,7 @@ from apps.almacen.services import (
     ErrorResolucionAlmacen,
     ErrorBajaAlmacen,
     ErrorConclusionVisita,
+    ErrorPagoPendienteServicio,
     aplicar_baja,
     cargar_formato_baja,
     cerrar_preparacion_para_entrega,
@@ -90,6 +94,7 @@ from apps.sistema.models import (
 from apps.sistema.services.flujo_notificaciones_service import clave_evento_flujo
 from apps.ventas.models import (
     Cliente,
+    ControlAnticipoCotizacion,
     Cotizacion,
     ExpedienteServicio,
     RequisicionMaterialVenta,
@@ -97,6 +102,7 @@ from apps.ventas.models import (
     SiteSurveyEntrada,
     SiteSurveyInstaladorAsignado,
 )
+from apps.ventas.services.pagos import registrar_pago_cotizacion
 from apps.almacen.views import generar_preparacion_servicio
 
 
@@ -1003,8 +1009,10 @@ class ReservaMaterialServiceTests(TestCase):
         )
 
         self.assertContains(respuesta, "Ver mapa")
-        self.assertContains(respuesta, 'data-rack="A"')
+        self.assertContains(respuesta, 'data-mapa="PRINCIPAL"')
+        self.assertContains(respuesta, 'data-zona="RACK-A"')
         self.assertContains(respuesta, "img/almacen/almacen_principal.png")
+        self.assertContains(respuesta, "img/almacen/almacen_trasero.png")
 
     def test_borrador_de_proyectos_no_permite_reservar_ni_generar_vale(self):
         requisicion = self.preparacion.requisicion
@@ -2335,6 +2343,88 @@ class ReservaMaterialServiceTests(TestCase):
         vale.refresh_from_db()
         self.assertEqual(vale.estado, ValeSalidaAlmacen.Estado.VISITA_TERMINADA)
 
+    def _servicio_listo_para_cierre(self):
+        vale = self._generar_vale_listo()
+        self._confirmar_y_consumir_vale(self.preparacion, vale)
+        registrar_conclusion_visita(
+            vale.pk,
+            self.usuario,
+            ConclusionVisitaAlmacen.Resultado.TRABAJO_CONCLUIDO,
+            "Servicio realizado.",
+            "",
+            None,
+        )
+        cotizacion = self.preparacion.requisicion.cotizacion
+        cotizacion.total = Decimal("1000.00")
+        cotizacion.save(update_fields=["total", "actualizado_en"])
+        return vale, cotizacion
+
+    def test_cierre_permite_pago_total_desde_el_inicio(self):
+        vale, cotizacion = self._servicio_listo_para_cierre()
+        ControlAnticipoCotizacion.objects.create(
+            cotizacion=cotizacion,
+            estado=ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO,
+            monto_requerido=Decimal("1000.00"),
+            monto_recibido=Decimal("1000.00"),
+        )
+
+        expediente = cerrar_servicio_desde_visita(vale.pk, self.usuario)
+
+        self.assertEqual(expediente.estado, ExpedienteServicio.EstadoExpediente.CERRADO)
+
+    def test_cierre_bloquea_anticipo_y_muestra_modal(self):
+        vale, cotizacion = self._servicio_listo_para_cierre()
+        ControlAnticipoCotizacion.objects.create(
+            cotizacion=cotizacion,
+            estado=ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO,
+            monto_requerido=Decimal("700.00"),
+            monto_recibido=Decimal("700.00"),
+        )
+
+        with self.assertRaisesRegex(ErrorPagoPendienteServicio, "saldo pendiente"):
+            cerrar_servicio_desde_visita(vale.pk, self.usuario)
+
+        cotizacion.expediente.refresh_from_db()
+        self.assertNotEqual(
+            cotizacion.expediente.estado,
+            ExpedienteServicio.EstadoExpediente.CERRADO,
+        )
+        self.client.force_login(self.usuario)
+        respuesta = self.client.post(
+            reverse("proyectos:cerrar_servicio", args=[vale.pk]),
+            follow=True,
+        )
+        self.assertContains(respuesta, "Liquidación pendiente")
+        self.assertContains(
+            respuesta,
+            "Falta conciliar la liquidación correspondiente a Ventas",
+        )
+
+    def test_cierre_permite_liquidacion_posterior(self):
+        vale, cotizacion = self._servicio_listo_para_cierre()
+        control = ControlAnticipoCotizacion.objects.create(
+            cotizacion=cotizacion,
+            estado=ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO,
+            monto_requerido=Decimal("700.00"),
+            monto_recibido=Decimal("700.00"),
+        )
+        with self.assertRaises(ErrorPagoPendienteServicio):
+            cerrar_servicio_desde_visita(vale.pk, self.usuario)
+
+        registrar_pago_cotizacion(
+            cotizacion.pk,
+            self.usuario,
+            Decimal("300.00"),
+            timezone.localdate(),
+            "Transferencia",
+            "LIQUIDACION-PRUEBA",
+            "Liquidación posterior al anticipo.",
+            Decimal("70.00"),
+        )
+        expediente = cerrar_servicio_desde_visita(vale.pk, self.usuario)
+
+        self.assertEqual(expediente.estado, ExpedienteServicio.EstadoExpediente.CERRADO)
+
     def test_integracion_operativa_visita_unica_hasta_cierre_tecnico(self):
         vale = self._generar_vale_listo()
         self._confirmar_y_consumir_vale(self.preparacion, vale)
@@ -2623,3 +2713,164 @@ class ReservaMaterialServiceTests(TestCase):
         self.assertEqual(self.producto.stock_total, stock_antes)
 
 # Create your tests here.
+
+
+class UbicacionesFisicasGDSTests(TestCase):
+    def setUp(self):
+        self.principal, _ = AlmacenFisico.objects.get_or_create(
+            empresa=AlmacenFisico.Empresa.GDS,
+            nombre="Almacén Principal",
+            defaults={"activo": True},
+        )
+        self.trasero, _ = AlmacenFisico.objects.get_or_create(
+            empresa=AlmacenFisico.Empresa.GDS,
+            nombre="Almacén Trasero",
+            defaults={"activo": True},
+        )
+
+    def _cargar(self):
+        call_command("cargar_ubicaciones_gds", stdout=StringIO(), stderr=StringIO())
+
+    def test_carga_cantidades_fisicas_exactas_e_idempotentes(self):
+        self._cargar()
+        self._cargar()
+
+        principal = {"A": 5, "B": 5, "C": 8, "R": 22}
+        trasero = {"A": 9, "B": 8, "C": 5, "H": 9}
+        for letra, cantidad in principal.items():
+            self.assertEqual(
+                self.principal.ubicaciones.filter(
+                    activo=True, rack=f"Rack {letra}"
+                ).count(),
+                cantidad,
+            )
+        for letra, cantidad in trasero.items():
+            self.assertEqual(
+                self.trasero.ubicaciones.filter(
+                    activo=True, rack=f"Rack {letra}"
+                ).count(),
+                cantidad,
+            )
+        self.assertEqual(
+            self.trasero.ubicaciones.filter(activo=True, rack="Bobinero A").count(),
+            4,
+        )
+        self.assertEqual(
+            self.trasero.ubicaciones.filter(activo=True, rack="Bobinero C").count(),
+            3,
+        )
+
+    def test_rack_a_principal_y_trasero_son_ubicaciones_distintas(self):
+        self._cargar()
+        principal = self.principal.ubicaciones.get(rack="Rack A", espacio=1, activo=True)
+        trasero = self.trasero.ubicaciones.get(rack="Rack A", espacio=1, activo=True)
+
+        self.assertNotEqual(principal.pk, trasero.pk)
+        self.assertIn("Almacén Principal", principal.etiqueta_completa)
+        self.assertIn("Almacén Trasero", trasero.etiqueta_completa)
+        self.assertEqual(principal.clave_mapa_almacen, "PRINCIPAL")
+        self.assertEqual(trasero.clave_mapa_almacen, "TRASERO")
+        self.assertEqual(principal.clave_zona_mapa, "RACK-A")
+        self.assertEqual(trasero.clave_zona_mapa, "RACK-A")
+
+    def test_ubicaciones_at_conservan_id_y_pasan_al_trasero(self):
+        ubicacion = UbicacionAlmacen.objects.create(
+            almacen=self.principal,
+            nombre="AT - Rack B - Espacio 1",
+            codigo="AT - Rack B - Espacio 1",
+            tipo_ubicacion=UbicacionAlmacen.TipoUbicacion.RACK,
+            rack="Rack B",
+            espacio=1,
+        )
+        ubicacion_id = ubicacion.pk
+
+        self._cargar()
+
+        ubicacion.refresh_from_db()
+        self.assertEqual(ubicacion.pk, ubicacion_id)
+        self.assertEqual(ubicacion.almacen, self.trasero)
+        self.assertEqual(ubicacion.nombre, "Rack B · Espacio 1")
+
+    def test_mapa_incluye_planos_independientes(self):
+        self._cargar()
+        html = render_to_string("almacen/partials/modal_mapa_rack.html")
+
+        self.assertIn("almacen_principal.png", html)
+        self.assertIn("almacen_trasero.png", html)
+        self.assertIn('data-mapa-lienzo="PRINCIPAL"', html)
+        self.assertIn('data-mapa-lienzo="TRASERO"', html)
+
+    def test_listados_muestran_mapa_correcto_y_excluyen_demo(self):
+        self._cargar()
+        principal = self.principal.ubicaciones.get(
+            rack="Rack A", espacio=1, activo=True
+        )
+        trasero = self.trasero.ubicaciones.get(
+            rack="Rack A", espacio=1, activo=True
+        )
+        demo = AlmacenFisico.objects.create(
+            empresa="DEMO", nombre="Almacén demo Site Survey"
+        )
+        ubicacion_demo = UbicacionAlmacen.objects.create(
+            almacen=demo, nombre="Rack demo A1", rack="Rack A"
+        )
+
+        html_ubicaciones = render_to_string(
+            "almacen/ubicaciones/index.html",
+            {"ubicaciones": [principal, trasero, ubicacion_demo], "q": ""},
+        )
+
+        self.assertEqual(html_ubicaciones.count("Ver mapa"), 2)
+        self.assertIn('data-mapa="PRINCIPAL"', html_ubicaciones)
+        self.assertIn('data-mapa="TRASERO"', html_ubicaciones)
+        self.assertNotIn('data-ubicacion="DEMO', html_ubicaciones)
+
+        categoria = CategoriaAlmacen.objects.create(nombre="Categoría mapa")
+        unidad = UnidadMedidaAlmacen.objects.create(nombre="Pieza mapa", clave="PZM")
+        producto = ProductoAlmacen.objects.create(
+            codigo="MAPA-TRASERO",
+            nombre="Producto mapa trasero",
+            categoria=categoria,
+            unidad=unidad,
+        )
+        existencia = ExistenciaAlmacen.objects.create(
+            producto=producto,
+            ubicacion=trasero,
+            cantidad_total=Decimal("3.00"),
+        )
+        html_existencias = render_to_string(
+            "almacen/existencias/index.html",
+            {"existencias": [existencia], "q": ""},
+        )
+
+        self.assertIn("Ver mapa", html_existencias)
+        self.assertIn('data-mapa="TRASERO"', html_existencias)
+        self.assertNotIn('data-mapa="PRINCIPAL"', html_existencias)
+
+    def test_almacen_demo_no_aporta_stock_ni_ubicaciones_operativas(self):
+        demo = AlmacenFisico.objects.create(
+            empresa="DEMO",
+            nombre="Almacén demo Site Survey",
+        )
+        ubicacion = UbicacionAlmacen.objects.create(
+            almacen=demo,
+            nombre="Rack demo A1",
+        )
+        categoria = CategoriaAlmacen.objects.create(nombre="Categoría demo")
+        unidad = UnidadMedidaAlmacen.objects.create(nombre="Pieza demo", clave="PZD")
+        producto = ProductoAlmacen.objects.create(
+            codigo="DEMO-UBICACION",
+            nombre="Producto demo",
+            categoria=categoria,
+            unidad=unidad,
+            ubicacion_predeterminada=ubicacion,
+        )
+        ExistenciaAlmacen.objects.create(
+            producto=producto,
+            ubicacion=ubicacion,
+            cantidad_total=Decimal("10.00"),
+        )
+
+        self.assertFalse(ubicacion.es_operativa)
+        self.assertEqual(producto.stock_disponible, Decimal("0.00"))
+        self.assertNotIn(ubicacion, ExistenciaAlmacenForm().fields["ubicacion"].queryset)

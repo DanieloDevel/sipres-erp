@@ -68,6 +68,13 @@ class AlmacenFisico(models.Model):
     def __str__(self):
         return f"{self.empresa} - {self.nombre}"
 
+    @property
+    def es_operativo(self):
+        return self.activo and self.empresa in {
+            self.Empresa.GDS,
+            self.Empresa.OSFRA,
+        }
+
 
 class UbicacionAlmacen(models.Model):
     class TipoUbicacion(models.TextChoices):
@@ -137,18 +144,85 @@ class UbicacionAlmacen(models.Model):
         return self.nombre
 
     @property
-    def clave_rack_mapa(self):
-        """Letra del rack representado en el plano del Almacén Principal GDS."""
+    def etiqueta_completa(self):
+        if not self.almacen:
+            return self.nombre
+        return f"{self.almacen.empresa} · {self.almacen.nombre} · {self.nombre}"
+
+    @property
+    def es_operativa(self):
+        return bool(self.activo and self.almacen and self.almacen.es_operativo)
+
+    @property
+    def clave_mapa_almacen(self):
         if not self.almacen or self.almacen.empresa != AlmacenFisico.Empresa.GDS:
             return ""
-        if self.almacen.nombre.strip().casefold() != "almacén principal".casefold():
+        nombre = self.almacen.nombre.strip().casefold()
+        if nombre == "almacén principal".casefold():
+            return "PRINCIPAL"
+        if nombre == "almacén trasero".casefold():
+            return "TRASERO"
+        return ""
+
+    @property
+    def nombre_mapa_almacen(self):
+        nombres = {
+            "PRINCIPAL": "GDS · Almacén Principal",
+            "TRASERO": "GDS · Almacén Trasero",
+        }
+        return nombres.get(self.clave_mapa_almacen, "")
+
+    @property
+    def clave_zona_mapa(self):
+        mapa = self.clave_mapa_almacen
+        if not mapa:
             return ""
-        coincidencia = re.fullmatch(r"\s*Rack\s+([A-R])\s*", self.rack or "", re.IGNORECASE)
-        return coincidencia.group(1).upper() if coincidencia else ""
+
+        rack = (self.rack or "").strip()
+        coincidencia_rack = re.fullmatch(r"Rack\s+([A-R])", rack, re.IGNORECASE)
+        if coincidencia_rack:
+            letra = coincidencia_rack.group(1).upper()
+            if mapa == "PRINCIPAL" or letra <= "H":
+                return f"RACK-{letra}"
+            return ""
+
+        coincidencia_bobinero = re.fullmatch(
+            r"Bobinero\s+([A-C])", rack, re.IGNORECASE
+        )
+        if mapa == "TRASERO" and coincidencia_bobinero:
+            return f"BOBINERO-{coincidencia_bobinero.group(1).upper()}"
+
+        nombre_base = re.sub(
+            r"\s*[·-]\s*Espacio\s+\d+\s*$", "", self.nombre, flags=re.IGNORECASE
+        ).strip()
+        zonas = {
+            "PRINCIPAL": {
+                "escritorio cámaras": "ESCRITORIO-CAMARAS",
+                "cajonera": "CAJONERA",
+                "librero": "LIBRERO",
+                "área libre": "AREA-LIBRE",
+            },
+            "TRASERO": {
+                "área libre": "AREA-LIBRE",
+                "fierros pedaseria": "FIERROS-PEDASERIA",
+                "tubos pedaseria": "TUBOS-PEDASERIA",
+                "cajón tubos": "CAJON-TUBOS",
+                "perchero de escaleras": "PERCHERO-ESCALERAS",
+            },
+        }
+        return zonas.get(mapa, {}).get(nombre_base.casefold(), "")
+
+    @property
+    def clave_rack_mapa(self):
+        """Letra del rack representado en el plano del Almacén Principal GDS."""
+        if self.clave_mapa_almacen != "PRINCIPAL":
+            return ""
+        coincidencia = re.fullmatch(r"RACK-([A-R])", self.clave_zona_mapa)
+        return coincidencia.group(1) if coincidencia else ""
 
     @property
     def tiene_mapa_rack(self):
-        return bool(self.clave_rack_mapa)
+        return bool(self.clave_mapa_almacen and self.clave_zona_mapa)
 
 
 class ProductoAlmacen(models.Model):
@@ -267,7 +341,12 @@ class ProductoAlmacen(models.Model):
 
     @property
     def stock_total(self):
-        total = self.existencias.filter(activo=True).aggregate(
+        total = self.existencias.filter(
+            activo=True,
+            ubicacion__activo=True,
+            ubicacion__almacen__activo=True,
+            ubicacion__almacen__empresa__in=AlmacenFisico.Empresa.values,
+        ).aggregate(
             total=Sum("cantidad_total")
         )["total"]
 
@@ -275,7 +354,12 @@ class ProductoAlmacen(models.Model):
 
     @property
     def stock_reservado(self):
-        total = self.existencias.filter(activo=True).aggregate(
+        total = self.existencias.filter(
+            activo=True,
+            ubicacion__activo=True,
+            ubicacion__almacen__activo=True,
+            ubicacion__almacen__empresa__in=AlmacenFisico.Empresa.values,
+        ).aggregate(
             total=Sum("cantidad_reservada")
         )["total"]
 
@@ -283,7 +367,12 @@ class ProductoAlmacen(models.Model):
 
     @property
     def stock_disponible(self):
-        total = self.existencias.filter(activo=True).aggregate(
+        total = self.existencias.filter(
+            activo=True,
+            ubicacion__activo=True,
+            ubicacion__almacen__activo=True,
+            ubicacion__almacen__empresa__in=AlmacenFisico.Empresa.values,
+        ).aggregate(
             total=Sum("cantidad_disponible")
         )["total"]
 
@@ -350,6 +439,10 @@ class ExistenciaAlmacen(models.Model):
 
     def __str__(self):
         return f"{self.producto} - {self.ubicacion}"
+
+    @property
+    def es_operativa(self):
+        return bool(self.activo and self.ubicacion.es_operativa)
 
     def clean(self):
         super().clean()

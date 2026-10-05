@@ -41,7 +41,7 @@ from .devoluciones import (
 )
 from .incidencias import ErrorResolucionAlmacen, resolver_cuarentena, resolver_incidencia
 from .bajas import ErrorBajaAlmacen, solicitar_baja, generar_formato_baja, cargar_formato_baja, aplicar_baja
-from .visitas import ErrorConclusionVisita, crear_preparacion_siguiente_visita, registrar_conclusion_visita, cerrar_servicio_desde_visita, ErrorProgramacionVisita, programar_visita_servicio
+from .visitas import ErrorConclusionVisita, ErrorPagoPendienteServicio, crear_preparacion_siguiente_visita, registrar_conclusion_visita, cerrar_servicio_desde_visita, ErrorProgramacionVisita, programar_visita_servicio
 from .correcciones_devolucion import ErrorCorreccionDevolucion, solicitar_correccion_devolucion, resolver_correccion_devolucion
 from .historial import construir_historial_almacen
 from .compras_externas import (
@@ -96,6 +96,7 @@ __all__ = [
     "cargar_formato_baja",
     "aplicar_baja",
     "ErrorConclusionVisita",
+    "ErrorPagoPendienteServicio",
     "crear_preparacion_siguiente_visita",
     "registrar_conclusion_visita",
     "cerrar_servicio_desde_visita",

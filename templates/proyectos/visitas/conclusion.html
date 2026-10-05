@@ -117,4 +117,17 @@
     </script>
     {% endif %}
 </div>
+{% if alerta_pago_pendiente %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    window.SiPREsModal?.abrir({
+        titulo: 'Liquidación pendiente',
+        mensaje: 'Falta conciliar la liquidación correspondiente a Ventas. Verifica que Ventas haya confirmado el pago total antes de cerrar el servicio.',
+        variante: 'warning',
+        textoCancelar: 'Cerrar',
+        textoConfirmar: 'Entendido'
+    });
+});
+</script>
+{% endif %}
 {% endblock %}

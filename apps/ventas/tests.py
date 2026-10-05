@@ -15,6 +15,7 @@ from apps.ventas.models import (
     Cotizacion,
     CotizacionDetalle,
     ControlAnticipoCotizacion,
+    PagoCotizacion,
     ExpedienteServicio,
     DireccionCliente,
     RequisicionMaterialVenta,
@@ -49,6 +50,7 @@ from apps.ventas.services.flujo_expediente import (
     marcar_expediente_cotizado,
 )
 from apps.ventas.services.cotizacion_validator import validar_cotizacion
+from apps.ventas.services.pagos import ErrorPagoCotizacion, registrar_pago_cotizacion
 
 
 @override_settings(SITE_SURVEY_API_KEY="clave-prueba")
@@ -1491,3 +1493,134 @@ class CotizacionesAceptadasSaldoTotalTests(TestCase):
         )
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "Sin pagos registrados")
+
+
+class PagosMultiplesCotizacionTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_superuser(
+            username="pagos-multiples",
+            password="prueba",
+            email="pagos-multiples@example.test",
+        )
+        self.client.force_login(self.usuario)
+        cliente = Cliente.objects.create(nombre_comercial="Cliente pagos múltiples")
+        expediente = ExpedienteServicio.objects.create(
+            cliente=cliente,
+            descripcion_solicitud="Servicio con pagos múltiples",
+            requiere_site_survey=False,
+        )
+        self.cotizacion = Cotizacion.objects.create(
+            expediente=expediente,
+            cliente=cliente,
+            asunto="Cotización pagos múltiples",
+            estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+            total=Decimal("1000.00"),
+        )
+
+    def _pagar(self, monto, **kwargs):
+        return registrar_pago_cotizacion(
+            self.cotizacion.pk,
+            self.usuario,
+            Decimal(monto),
+            timezone.localdate(),
+            kwargs.get("forma_pago", "Transferencia"),
+            kwargs.get("referencia", "REF-PAGO"),
+            kwargs.get("observaciones", "Pago de prueba"),
+            kwargs.get("porcentaje", Decimal("70.00")),
+        )
+
+    def test_pago_historico_mas_nuevo_abono_no_duplica_historico(self):
+        control = ControlAnticipoCotizacion.objects.create(
+            cotizacion=self.cotizacion,
+            monto_requerido=Decimal("700.00"),
+            monto_recibido=Decimal("300.00"),
+            estado=ControlAnticipoCotizacion.EstadoAnticipo.PARCIAL,
+        )
+
+        pago, control = self._pagar("200.00")
+
+        self.assertEqual(pago.monto, Decimal("200.00"))
+        self.assertEqual(control.monto_recibido, Decimal("500.00"))
+        self.assertEqual(PagoCotizacion.objects.count(), 1)
+
+    def test_anticipo_y_segundo_pago_se_acumulan(self):
+        self._pagar("700.00")
+        _, control = self._pagar("100.00")
+
+        self.assertEqual(control.monto_recibido, Decimal("800.00"))
+        self.assertEqual(control.estado, ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO)
+        self.assertEqual(PagoCotizacion.objects.count(), 2)
+
+    def test_varios_pagos_parciales_conservan_movimientos(self):
+        for monto in ("100.00", "150.00", "250.00"):
+            self._pagar(monto)
+
+        control = ControlAnticipoCotizacion.objects.get(cotizacion=self.cotizacion)
+        self.assertEqual(control.monto_recibido, Decimal("500.00"))
+        self.assertEqual(
+            list(PagoCotizacion.objects.values_list("monto", flat=True)),
+            [Decimal("250.00"), Decimal("150.00"), Decimal("100.00")],
+        )
+
+    def test_restante_completo_liquida_exactamente(self):
+        self._pagar("325.00")
+        _, control = self._pagar("675.00")
+
+        self.assertEqual(control.monto_recibido, Decimal("1000.00"))
+        self.assertEqual(control.saldo_total_pendiente, Decimal("0.00"))
+
+    def test_no_permite_exceder_saldo(self):
+        self._pagar("900.00")
+        with self.assertRaisesRegex(ErrorPagoCotizacion, "saldo pendiente"):
+            self._pagar("101.00")
+        self.assertEqual(PagoCotizacion.objects.count(), 1)
+
+    def test_no_permite_pago_cero_o_negativo(self):
+        for monto in ("0.00", "-1.00"):
+            with self.subTest(monto=monto):
+                with self.assertRaisesRegex(ErrorPagoCotizacion, "mayor a cero"):
+                    self._pagar(monto)
+        self.assertFalse(PagoCotizacion.objects.exists())
+
+    def test_no_permite_pago_despues_de_liquidar(self):
+        self._pagar("1000.00")
+        with self.assertRaisesRegex(ErrorPagoCotizacion, "totalmente liquidada"):
+            self._pagar("1.00")
+        self.assertEqual(PagoCotizacion.objects.count(), 1)
+
+    def test_pago_completo_desde_inicio(self):
+        pago, control = self._pagar("1000.00")
+        self.assertEqual(pago.monto, self.cotizacion.total)
+        self.assertEqual(control.saldo_total_pendiente, Decimal("0.00"))
+
+    def test_segundo_registro_usa_acumulado_actual_bajo_bloqueo(self):
+        self._pagar("600.00")
+        self._pagar("400.00")
+        with self.assertRaises(ErrorPagoCotizacion):
+            self._pagar("1.00")
+        control = ControlAnticipoCotizacion.objects.get(cotizacion=self.cotizacion)
+        self.assertEqual(control.monto_recibido, Decimal("1000.00"))
+        self.assertEqual(PagoCotizacion.objects.count(), 2)
+
+    def test_endpoint_agrega_abonos_y_muestra_historial(self):
+        url = reverse("ventas:cotizacion_registrar_anticipo", args=[self.cotizacion.pk])
+        for monto, referencia in (("300.00", "ABONO-1"), ("200.00", "ABONO-2")):
+            respuesta = self.client.post(
+                url,
+                {
+                    "porcentaje_requerido": "70.00",
+                    "monto_pago": monto,
+                    "forma_pago": "Transferencia",
+                    "referencia_pago": referencia,
+                    "fecha_pago": timezone.localdate().isoformat(),
+                },
+            )
+            self.assertEqual(respuesta.status_code, 302)
+
+        control = ControlAnticipoCotizacion.objects.get(cotizacion=self.cotizacion)
+        self.assertEqual(control.monto_recibido, Decimal("500.00"))
+        self.assertEqual(PagoCotizacion.objects.count(), 2)
+        listado = self.client.get(reverse("ventas:cotizaciones_aceptadas"))
+        self.assertContains(listado, "ABONO-1")
+        self.assertContains(listado, "ABONO-2")
+        self.assertContains(listado, "Restante completo")

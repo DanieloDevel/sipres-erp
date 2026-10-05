@@ -1,6 +1,7 @@
 from django import forms
 
 from .models import (
+    AlmacenFisico,
     CategoriaAlmacen,
     UnidadMedidaAlmacen,
     UbicacionAlmacen,
@@ -122,6 +123,10 @@ class UbicacionAlmacenForm(forms.ModelForm):
 
         self.fields['almacen'].required = True
         self.fields['almacen'].empty_label = 'Selecciona almacén físico'
+        self.fields['almacen'].queryset = AlmacenFisico.objects.filter(
+            activo=True,
+            empresa__in=AlmacenFisico.Empresa.values,
+        ).order_by('empresa', 'nombre')
 
 
 class ProductoAlmacenForm(forms.ModelForm):
@@ -228,6 +233,15 @@ class ProductoAlmacenForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['ubicacion_predeterminada'].queryset = (
+            UbicacionAlmacen.objects.select_related('almacen')
+            .filter(
+                activo=True,
+                almacen__activo=True,
+                almacen__empresa__in=AlmacenFisico.Empresa.values,
+            )
+            .order_by('almacen__empresa', 'almacen__nombre', 'nombre')
+        )
         self.fields['tipo_control'].required = True
         self.fields['tipo_control'].choices = [
             ('', 'Selecciona el tipo de control'),
@@ -274,3 +288,15 @@ class ExistenciaAlmacenForm(forms.ModelForm):
                 'class': 'form-check-input'
             }),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['ubicacion'].queryset = (
+            UbicacionAlmacen.objects.select_related('almacen')
+            .filter(
+                activo=True,
+                almacen__activo=True,
+                almacen__empresa__in=AlmacenFisico.Empresa.values,
+            )
+            .order_by('almacen__empresa', 'almacen__nombre', 'nombre')
+        )
