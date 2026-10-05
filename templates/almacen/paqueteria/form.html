@@ -1,0 +1,20 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/paqueteria.css' %}">{% endblock %}
+{% block content %}
+<main class="sipres-page paqueteria-page paqueteria-form-page">
+  <header class="sipres-page-header"><div><h1 class="sipres-page-title">Registrar paquete recibido</h1><p class="sipres-page-subtitle">Documenta la recepción física sin modificar el inventario.</p></div><a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:paqueteria' %}?embed=1">Volver</a></header>
+  <form method="post" enctype="multipart/form-data" class="sipres-form">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="sipres-alert sipres-alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    <section class="sipres-card"><h2>Identificación y resguardo</h2><div class="paqueteria-grid">
+      {% for field in form %}{% if field.name != 'evidencia_caja' and field.name != 'evidencia_etiqueta' and field.name != 'evidencia_contenido' %}<div class="paqueteria-field"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
+    </div><p class="paqueteria-help">La ubicación es opcional hasta que exista un espacio de resguardo confirmado.</p></section>
+    <section class="sipres-card"><h2>Evidencias de recepción</h2><div class="paqueteria-grid paqueteria-grid--3">
+      <div class="paqueteria-field"><label>Caja *</label>{{ form.evidencia_caja }}{{ form.evidencia_caja.errors }}</div>
+      <div class="paqueteria-field"><label>Etiqueta *</label>{{ form.evidencia_etiqueta }}{{ form.evidencia_etiqueta.errors }}</div>
+      <div class="paqueteria-field"><label>Contenido *</label>{{ form.evidencia_contenido }}{{ form.evidencia_contenido.errors }}</div>
+    </div></section>
+    <div class="paqueteria-actions"><a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:paqueteria' %}?embed=1">Cancelar</a><button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-check2-circle"></i> Registrar recepción</button></div>
+  </form>
+</main>
+{% endblock %}

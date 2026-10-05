@@ -1,5 +1,6 @@
 from decimal import Decimal
 import re
+import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -2219,3 +2220,184 @@ class CompraExternaServicio(models.Model):
 
     def __str__(self):
         return f"{self.preparacion} - {self.descripcion}"
+
+
+def evidencia_paquete_upload_to(instance, filename):
+    return f"almacen/paqueteria/{instance.paquete_id}/{instance.tipo.lower()}/{filename}"
+
+
+class PaqueteAlmacen(models.Model):
+    """Recepción física independiente de las existencias del inventario."""
+
+    class Clasificacion(models.TextChoices):
+        TRABAJADOR = "TRABAJADOR", "Compra para trabajador"
+        REABASTECIMIENTO = "REABASTECIMIENTO", "Reabastecimiento"
+        POR_IDENTIFICAR = "POR_IDENTIFICAR", "Por identificar"
+
+    class Estado(models.TextChoices):
+        PENDIENTE_RECEPCION = "PENDIENTE_RECEPCION", "Pendiente de recepción"
+        RECIBIDO = "RECIBIDO", "Recibido"
+        EN_RESGUARDO = "EN_RESGUARDO", "En resguardo"
+        ENTREGADO = "ENTREGADO", "Entregado"
+        PENDIENTE_INVENTARIO = "PENDIENTE_INVENTARIO", "Pendiente de inventario"
+        INGRESADO_INVENTARIO = "INGRESADO_INVENTARIO", "Ingresado a inventario"
+        CANCELADO = "CANCELADO", "Cancelado"
+
+    folio = models.CharField(max_length=30, unique=True, blank=True)
+    clasificacion = models.CharField(
+        max_length=30, choices=Clasificacion.choices,
+        default=Clasificacion.POR_IDENTIFICAR,
+    )
+    estado = models.CharField(
+        max_length=30, choices=Estado.choices, default=Estado.RECIBIDO,
+    )
+    almacen_receptor = models.ForeignKey(
+        AlmacenFisico, on_delete=models.PROTECT, related_name="paquetes_recibidos",
+    )
+    ubicacion_resguardo = models.ForeignKey(
+        UbicacionAlmacen, on_delete=models.PROTECT, related_name="paquetes_resguardados",
+        blank=True, null=True,
+    )
+    trabajador_destinatario = models.ForeignKey(
+        "recursos_humanos.Trabajador", on_delete=models.PROTECT,
+        related_name="paquetes_almacen", blank=True, null=True,
+    )
+    descripcion_contenido = models.TextField(blank=True)
+    observaciones = models.TextField(blank=True)
+    recibido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="paquetes_almacen_recibidos",
+    )
+    fecha_recepcion = models.DateTimeField(default=timezone.now)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-fecha_recepcion", "-pk"]
+        verbose_name = "Paquete recibido en almacén"
+        verbose_name_plural = "Paquetes recibidos en almacén"
+
+    def clean(self):
+        super().clean()
+        errores = {}
+        if self.ubicacion_resguardo_id:
+            if not self.ubicacion_resguardo.activo:
+                errores["ubicacion_resguardo"] = "La ubicación de resguardo no está activa."
+            elif self.ubicacion_resguardo.almacen_id != self.almacen_receptor_id:
+                errores["ubicacion_resguardo"] = "La ubicación no pertenece al almacén receptor."
+        if self.clasificacion == self.Clasificacion.TRABAJADOR and not self.trabajador_destinatario_id:
+            errores["trabajador_destinatario"] = "Selecciona al trabajador destinatario."
+        if self.clasificacion != self.Clasificacion.TRABAJADOR and self.trabajador_destinatario_id:
+            errores["trabajador_destinatario"] = "El destinatario solo aplica a compras para trabajador."
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        if not self.folio:
+            self.folio = f"PAQ-{self.fecha_recepcion:%Y}-{uuid.uuid4().hex[:10].upper()}"
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.folio or f"Paquete {self.pk or 'nuevo'}"
+
+
+class EvidenciaPaqueteAlmacen(models.Model):
+    class Tipo(models.TextChoices):
+        CAJA = "CAJA", "Caja"
+        ETIQUETA = "ETIQUETA", "Etiqueta"
+        CONTENIDO = "CONTENIDO", "Contenido"
+
+    paquete = models.ForeignKey(
+        PaqueteAlmacen, on_delete=models.PROTECT, related_name="evidencias",
+    )
+    tipo = models.CharField(max_length=20, choices=Tipo.choices)
+    archivo = models.FileField(upload_to=evidencia_paquete_upload_to)
+    observaciones = models.TextField(blank=True)
+    cargada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="evidencias_paquetes_cargadas",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["creado_en", "pk"]
+
+
+class ContenidoReabastecimientoPaquete(models.Model):
+    paquete = models.ForeignKey(
+        PaqueteAlmacen, on_delete=models.PROTECT, related_name="contenidos_reabastecimiento",
+    )
+    producto = models.ForeignKey(
+        ProductoAlmacen, on_delete=models.PROTECT, related_name="recepciones_paquetes",
+    )
+    cantidad = models.DecimalField(max_digits=12, decimal_places=2)
+    ubicacion_destino = models.ForeignKey(
+        UbicacionAlmacen, on_delete=models.PROTECT,
+        related_name="contenidos_paquetes_destinados",
+    )
+    ingresado = models.BooleanField(default=False)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad__gt=0), name="almacen_paq_contenido_cantidad_gt_0",
+            ),
+        ]
+
+
+class EntradaInventarioPaquete(models.Model):
+    contenido = models.OneToOneField(
+        ContenidoReabastecimientoPaquete, on_delete=models.PROTECT,
+        related_name="entrada_inventario",
+    )
+    existencia = models.ForeignKey(
+        ExistenciaAlmacen, on_delete=models.PROTECT, related_name="entradas_por_paquete",
+    )
+    cantidad = models.DecimalField(max_digits=12, decimal_places=2)
+    registrada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="entradas_inventario_paquetes",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["creado_en", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad__gt=0), name="almacen_paq_entrada_cantidad_gt_0",
+            ),
+        ]
+
+
+class EntregaPaqueteAlmacen(models.Model):
+    paquete = models.OneToOneField(
+        PaqueteAlmacen, on_delete=models.PROTECT, related_name="entrega",
+    )
+    recibido_por_nombre = models.CharField(max_length=255)
+    observaciones = models.TextField(blank=True)
+    entregado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="paquetes_almacen_entregados",
+    )
+    fecha_entrega = models.DateTimeField(default=timezone.now)
+
+
+class HistorialPaqueteAlmacen(models.Model):
+    paquete = models.ForeignKey(
+        PaqueteAlmacen, on_delete=models.PROTECT, related_name="historial",
+    )
+    accion = models.CharField(max_length=80)
+    estado_anterior = models.CharField(max_length=30, blank=True)
+    estado_nuevo = models.CharField(max_length=30)
+    detalle = models.TextField(blank=True)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="historial_paquetes_almacen",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["creado_en", "pk"]

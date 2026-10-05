@@ -68,6 +68,18 @@
 
         <div class="almacen-operacion-grid">
 
+            <a href="{% url 'almacen:paqueteria' %}?embed=1"
+               class="almacen-operacion-card"
+               data-open-tab="true"
+               data-tab-id="almacen-paqueteria"
+               data-tab-title="Paquetería"
+               data-tab-icon="bi-box-seam"
+               data-tab-url="{% url 'almacen:paqueteria' %}?embed=1">
+                <div class="almacen-operacion-icono"><i class="bi bi-box-seam"></i></div>
+                <div class="almacen-operacion-contenido"><h3>Paquetería</h3><p>Recibe, resguarda y entrega paquetes sin afectar el inventario.</p></div>
+                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
+            </a>
+
 
             <!-- REQUISICIONES -->
 

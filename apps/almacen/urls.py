@@ -2,11 +2,20 @@ from django.urls import path
 
 from apps.proyectos import views as proyectos_views
 from . import views
+from . import views_paqueteria
 
 app_name = "almacen"
 
 urlpatterns = [
     path("", views.almacen_index, name="index"),
+    path("paqueteria/", views_paqueteria.paqueteria_index, name="paqueteria"),
+    path("paqueteria/registrar/", views_paqueteria.paqueteria_registrar, name="paqueteria_registrar"),
+    path("paqueteria/<int:pk>/", views_paqueteria.paqueteria_detalle, name="paqueteria_detalle"),
+    path("paqueteria/<int:pk>/identificar/", views_paqueteria.paqueteria_identificar, name="paqueteria_identificar"),
+    path("paqueteria/<int:pk>/evidencias/", views_paqueteria.paqueteria_evidencia, name="paqueteria_evidencia"),
+    path("paqueteria/<int:pk>/contenido/", views_paqueteria.paqueteria_contenido, name="paqueteria_contenido"),
+    path("paqueteria/<int:pk>/ingresar-inventario/", views_paqueteria.paqueteria_ingresar_inventario, name="paqueteria_ingresar_inventario"),
+    path("paqueteria/<int:pk>/entregar/", views_paqueteria.paqueteria_entregar, name="paqueteria_entregar"),
     path(
         "requisiciones/",
         views.requisiciones_pendientes,

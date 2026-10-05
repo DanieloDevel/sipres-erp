@@ -1,0 +1,184 @@
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+
+from apps.sistema.decorators import permiso_modulo_required
+
+from .forms_paqueteria import (
+    ContenidoReabastecimientoForm,
+    EntregaPaqueteForm,
+    EvidenciaPaqueteForm,
+    PaqueteIdentificacionForm,
+    PaqueteRecepcionForm,
+)
+from .models import PaqueteAlmacen
+from .services.paqueteria import (
+    ErrorPaqueteria,
+    actualizar_identificacion,
+    agregar_contenido_reabastecimiento,
+    agregar_evidencia,
+    entregar_paquete,
+    ingresar_reabastecimiento,
+    registrar_paquete,
+)
+
+
+def _detalle_url(paquete):
+    return f"{reverse('almacen:paqueteria_detalle', args=[paquete.pk])}?embed=1"
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "ver")
+def paqueteria_index(request):
+    paquetes = PaqueteAlmacen.objects.select_related(
+        "almacen_receptor", "ubicacion_resguardo", "trabajador_destinatario",
+    )
+    q = request.GET.get("q", "").strip()
+    estado = request.GET.get("estado", "").strip()
+    clasificacion = request.GET.get("clasificacion", "").strip()
+    if q:
+        paquetes = paquetes.filter(
+            Q(folio__icontains=q)
+            | Q(descripcion_contenido__icontains=q)
+            | Q(trabajador_destinatario__nombre__icontains=q)
+            | Q(trabajador_destinatario__apellido_paterno__icontains=q)
+        )
+    if estado:
+        paquetes = paquetes.filter(estado=estado)
+    if clasificacion:
+        paquetes = paquetes.filter(clasificacion=clasificacion)
+    pagina = Paginator(paquetes, 25).get_page(request.GET.get("page"))
+    return render(request, "almacen/paqueteria/index.html", {
+        "pagina": pagina, "q": q, "estado": estado, "clasificacion": clasificacion,
+        "estados": PaqueteAlmacen.Estado.choices,
+        "clasificaciones": PaqueteAlmacen.Clasificacion.choices,
+    })
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "crear")
+def paqueteria_registrar(request):
+    form = PaqueteRecepcionForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            paquete = registrar_paquete(form=form, usuario=request.user)
+        except ErrorPaqueteria as exc:
+            form.add_error(None, str(exc))
+        else:
+            messages.success(request, "Paquete recibido y evidencias registradas.")
+            return redirect(_detalle_url(paquete))
+    return render(request, "almacen/paqueteria/form.html", {"form": form})
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "ver")
+def paqueteria_detalle(request, pk):
+    paquete = get_object_or_404(
+        PaqueteAlmacen.objects.select_related(
+            "almacen_receptor", "ubicacion_resguardo__almacen",
+            "trabajador_destinatario__usuario", "recibido_por",
+        ).prefetch_related(
+            "evidencias__cargada_por", "historial__usuario",
+            "contenidos_reabastecimiento__producto",
+            "contenidos_reabastecimiento__ubicacion_destino__almacen",
+        ), pk=pk,
+    )
+    return render(request, "almacen/paqueteria/detalle.html", {
+        "paquete": paquete,
+        "identificacion_form": PaqueteIdentificacionForm(instance=paquete),
+        "evidencia_form": EvidenciaPaqueteForm(),
+        "contenido_form": ContenidoReabastecimientoForm(paquete=paquete),
+        "entrega_form": EntregaPaqueteForm(initial={
+            "recibido_por_nombre": paquete.trabajador_destinatario.nombre_completo
+            if paquete.trabajador_destinatario_id else "",
+        }),
+    })
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "editar")
+@require_POST
+def paqueteria_identificar(request, pk):
+    paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
+    form = PaqueteIdentificacionForm(request.POST, instance=paquete)
+    if form.is_valid():
+        try:
+            actualizar_identificacion(paquete_id=pk, form=form, usuario=request.user)
+            messages.success(request, "Identificación y resguardo actualizados.")
+        except ErrorPaqueteria as exc:
+            messages.error(request, str(exc))
+    else:
+        messages.error(request, "Revisa los datos de identificación y resguardo.")
+    return redirect(_detalle_url(paquete))
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "editar")
+@require_POST
+def paqueteria_evidencia(request, pk):
+    paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
+    form = EvidenciaPaqueteForm(request.POST, request.FILES)
+    if form.is_valid():
+        try:
+            agregar_evidencia(
+                paquete_id=pk, tipo=form.cleaned_data["tipo"],
+                archivo=form.cleaned_data["archivo"],
+                observaciones=form.cleaned_data["observaciones"], usuario=request.user,
+            )
+            messages.success(request, "Evidencia agregada.")
+        except ErrorPaqueteria as exc:
+            messages.error(request, str(exc))
+    else:
+        messages.error(request, "La evidencia no es válida.")
+    return redirect(_detalle_url(paquete))
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "editar")
+@require_POST
+def paqueteria_contenido(request, pk):
+    paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
+    form = ContenidoReabastecimientoForm(request.POST, paquete=paquete)
+    if form.is_valid():
+        try:
+            agregar_contenido_reabastecimiento(paquete_id=pk, form=form, usuario=request.user)
+            messages.success(request, "Contenido de reabastecimiento identificado.")
+        except ErrorPaqueteria as exc:
+            messages.error(request, str(exc))
+    else:
+        messages.error(request, "Revisa el producto, la cantidad y la ubicación destino.")
+    return redirect(_detalle_url(paquete))
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "autorizar")
+@require_POST
+def paqueteria_ingresar_inventario(request, pk):
+    paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
+    try:
+        ingresar_reabastecimiento(paquete_id=pk, usuario=request.user)
+        messages.success(request, "Reabastecimiento ingresado al inventario.")
+    except ErrorPaqueteria as exc:
+        messages.error(request, str(exc))
+    return redirect(_detalle_url(paquete))
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "editar")
+@require_POST
+def paqueteria_entregar(request, pk):
+    paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
+    form = EntregaPaqueteForm(request.POST)
+    if form.is_valid():
+        try:
+            entregar_paquete(paquete_id=pk, usuario=request.user, **form.cleaned_data)
+            messages.success(request, "Entrega del paquete registrada.")
+        except ErrorPaqueteria as exc:
+            messages.error(request, str(exc))
+    else:
+        messages.error(request, "Indica quién recibe el paquete.")
+    return redirect(_detalle_url(paquete))
