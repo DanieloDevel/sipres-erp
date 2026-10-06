@@ -422,6 +422,28 @@
                     <span>Existencias</span>
                 </a>
 
+                <a href="{% url 'almacen:paqueteria' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-paqueteria"
+                data-tab-title="Almacén - Paquetería"
+                data-tab-icon="bi-box-seam"
+                data-tab-url="{% url 'almacen:paqueteria' %}?embed=1">
+                    <i class="bi bi-box-seam"></i>
+                    <span>Paquetería</span>
+                </a>
+
+                <a href="{% url 'almacen:entregas_internas' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-abastecimiento-interno"
+                data-tab-title="Almacén - Abastecimiento interno"
+                data-tab-icon="bi-person-check"
+                data-tab-url="{% url 'almacen:entregas_internas' %}?embed=1">
+                    <i class="bi bi-person-check"></i>
+                    <span>Abastecimiento interno</span>
+                </a>
+
                 <a href="{% url 'almacen:historial_movimientos' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"

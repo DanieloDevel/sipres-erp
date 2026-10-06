@@ -1,0 +1,38 @@
+from django.contrib.auth import get_user_model
+from django.template.loader import render_to_string
+from django.test import RequestFactory, TestCase
+from django.urls import reverse
+
+
+class SidebarAlmacenTests(TestCase):
+    def _render_sidebar(self, usuario):
+        request = RequestFactory().get('/')
+        request.user = usuario
+        return render_to_string('layouts/sidebar.html', request=request)
+
+    def test_opciones_de_almacen_reutilizan_rutas_y_worktabs(self):
+        usuario = get_user_model().objects.create_superuser(
+            username='sidebar-almacen',
+            email='sidebar@example.com',
+            password='test',
+        )
+
+        contenido = self._render_sidebar(usuario)
+
+        self.assertIn(f'{reverse("almacen:paqueteria")}?embed=1', contenido)
+        self.assertIn('data-tab-id="almacen-paqueteria"', contenido)
+        self.assertIn('data-tab-title="Almacén - Paquetería"', contenido)
+        self.assertIn(f'{reverse("almacen:entregas_internas")}?embed=1', contenido)
+        self.assertIn('data-tab-id="almacen-abastecimiento-interno"', contenido)
+        self.assertIn('data-tab-title="Almacén - Abastecimiento interno"', contenido)
+
+    def test_usuario_sin_permiso_no_visualiza_opciones_de_almacen(self):
+        usuario = get_user_model().objects.create_user(
+            username='sidebar-sin-almacen',
+            password='test',
+        )
+
+        contenido = self._render_sidebar(usuario)
+
+        self.assertNotIn('data-tab-id="almacen-paqueteria"', contenido)
+        self.assertNotIn('data-tab-id="almacen-abastecimiento-interno"', contenido)

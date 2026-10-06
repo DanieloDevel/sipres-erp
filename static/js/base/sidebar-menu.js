@@ -1,7 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
     const sidebar = document.querySelector(".app-sidebar");
     const groups = document.querySelectorAll(".sidebar-group");
-    const sidebarLinks = document.querySelectorAll(".sidebar-link");
     const moduleToggles = document.querySelectorAll(".sidebar-module-toggle");
     const mobileSidebarToggle = document.getElementById("mobileSidebarToggle");
 
@@ -53,13 +52,37 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function clearSidebarActive() {
-        sidebarLinks.forEach((link) => {
+        document.querySelectorAll(".sidebar-link, .sidebar-sublink").forEach((link) => {
             link.classList.remove("active");
         });
 
         document.querySelectorAll(".sidebar-toggle").forEach((toggle) => {
             toggle.classList.remove("active");
         });
+    }
+
+    function activarOpcionSidebarPorTabId(tabId) {
+        if (!tabId) return false;
+
+        const opcion = Array.from(
+            document.querySelectorAll(".sidebar-sublink[data-tab-id]")
+        ).find((link) => link.dataset.tabId === tabId);
+
+        if (!opcion) return false;
+
+        clearSidebarActive();
+        opcion.classList.add("active");
+
+        const group = opcion.closest(".sidebar-group");
+        group?.querySelector(":scope > .sidebar-toggle")?.classList.add("active");
+
+        const module = opcion.closest("[data-sidebar-module]");
+        const moduleToggle = module?.querySelector(":scope > .sidebar-module-toggle");
+        if (moduleToggle) {
+            setModuleOpen(moduleToggle, true);
+        }
+
+        return true;
     }
 
     function setModuleOpen(toggle, isOpen) {
@@ -175,6 +198,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!pestanaActiva) return;
 
+        if (activarOpcionSidebarPorTabId(pestanaActiva.dataset.tabId)) {
+            return;
+        }
+
         const tituloPestana = pestanaActiva.textContent || "";
         const modulo = detectarModuloDesdeTitulo(tituloPestana);
 
@@ -242,6 +269,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 clearSidebarActive();
                 toggle.classList.add("active");
+                sublink.classList.add("active");
                 closeAllMenus();
 
                 if (isMobileSidebarMode()) {
