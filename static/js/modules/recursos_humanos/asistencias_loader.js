@@ -99,7 +99,7 @@ document.addEventListener("DOMContentLoaded", () => {
             window.URL.revokeObjectURL(downloadUrl);
         } catch (error) {
             console.error(error);
-            alert("No se pudo descargar el archivo Excel. Intenta nuevamente.");
+            window.SiPREsModal.informar({ titulo: "Error de descarga", mensaje: "No se pudo descargar el archivo Excel. Intenta nuevamente.", variante: "danger" });
         } finally {
             hideLoader();
         }
@@ -136,7 +136,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const url = link.getAttribute("href");
 
             if (!url || url === "#") {
-                alert("No se encontró la ruta de descarga.");
+                window.SiPREsModal.informar({ titulo: "Ruta no disponible", mensaje: "No se encontró la ruta de descarga.", variante: "warning" });
                 return;
             }
 

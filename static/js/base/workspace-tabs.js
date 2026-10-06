@@ -4,6 +4,44 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!tabsContainer || !bodyContainer) return;
 
+    const SUFIJO_TITULO = " | SiPREs";
+
+    function limpiarTitulo(value) {
+        const titulo = String(value || "").replace(/\s+/g, " ").trim();
+        if (!titulo || titulo.toLowerCase() === "sipres") return "";
+        return titulo.endsWith(SUFIJO_TITULO)
+            ? titulo.slice(0, -SUFIJO_TITULO.length).trim()
+            : titulo;
+    }
+
+    function tituloDocumento(titulo) {
+        return `${limpiarTitulo(titulo) || "Mi Espacio"}${SUFIJO_TITULO}`;
+    }
+
+    const tituloInicialDocumento = limpiarTitulo(document.title);
+
+    function actualizarTituloDocumento(tab) {
+        const titulo = limpiarTitulo(
+            tab?.dataset.title
+            || tab?.querySelector("span:not(.workspace-tab-close)")?.textContent
+        );
+        document.title = tituloDocumento(titulo);
+    }
+
+    function actualizarTituloTab(tabId, title) {
+        const titulo = limpiarTitulo(title);
+        if (!titulo) return;
+
+        const tab = document.querySelector(`.workspace-tab[data-tab-id="${tabId}"]`);
+        if (!tab) return;
+
+        tab.dataset.title = titulo;
+        const titleNode = tab.querySelector("span:not(.workspace-tab-close)");
+        if (titleNode) titleNode.textContent = titulo;
+        if (tab.classList.contains("active")) actualizarTituloDocumento(tab);
+        saveOpenTabs();
+    }
+
     function normalizeTabId(value) {
         return value
             .toLowerCase()
@@ -22,6 +60,9 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         sessionStorage.setItem("sipres_active_tab", tabId);
+        actualizarTituloDocumento(
+            document.querySelector(`.workspace-tab[data-tab-id="${tabId}"]`)
+        );
     }
 
     function saveOpenTabs() {
@@ -193,6 +234,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     window.addEventListener("message", function (event) {
         if (event.origin !== window.location.origin) return;
+
+        if (event.data?.type === "sipres:embedded-title") {
+            const iframe = Array.from(document.querySelectorAll(".workspace-panel iframe"))
+                .find((item) => item.contentWindow === event.source);
+            if (iframe?.dataset.tabId) {
+                actualizarTituloTab(iframe.dataset.tabId, event.data.title);
+            }
+            return;
+        }
+
         if (event.data?.type !== "sipres:open-workspace-tab") return;
 
         const tab = event.data.tab || {};
@@ -206,6 +257,15 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     document.querySelectorAll(".workspace-tab").forEach((tab) => {
+        if (tab.dataset.tabId === "mi-espacio" && tituloInicialDocumento) {
+            tab.dataset.title = tituloInicialDocumento;
+            const titleNode = tab.querySelector("span:not(.workspace-tab-close)");
+            if (titleNode) titleNode.textContent = tituloInicialDocumento;
+        } else if (!tab.dataset.title) {
+            tab.dataset.title = limpiarTitulo(
+                tab.querySelector("span:not(.workspace-tab-close)")?.textContent
+            ) || "Mi Espacio";
+        }
         bindTabEvents(tab);
     });
 
@@ -232,5 +292,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (activeTab) {
         activateTab(activeTab);
+    } else {
+        activateTab("mi-espacio");
     }
 });

@@ -125,7 +125,9 @@
                       action="{% url 'ventas:proyectos_enviar_requisicion_almacen' requisicion.pk %}">
                     {% csrf_token %}
                     <button class="btn btn-primary" type="submit"
-                            onclick="return confirm('¿Enviar esta requisición programada a Almacén?');">
+                            data-sipres-confirm-action="true"
+                            data-confirm-title="Enviar requisición"
+                            data-confirm-message="¿Enviar esta requisición programada a Almacén?">
                         <i class="bi bi-send"></i> Enviar requisición a Almacén
                     </button>
                 </form>

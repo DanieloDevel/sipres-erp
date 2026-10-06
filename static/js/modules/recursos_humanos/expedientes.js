@@ -81,7 +81,7 @@ function configurarDescargaReporteDocumentos() {
         temporizadorSeguridad = setTimeout(function () {
             if (descargaSolicitada) {
                 descargaSolicitada = false;
-                alert("Reporte generado. Si la descarga no inició, revisa la carpeta de descargas o intenta nuevamente.");
+                window.SiPREsModal.informar({ titulo: "Reporte generado", mensaje: "Si la descarga no inició, revisa la carpeta de descargas o intenta nuevamente.", variante: "info" });
                 cerrarLoaderGlobal();
                 reactivarBotonesFormulario(formReporte);
             }
@@ -101,7 +101,7 @@ function configurarDescargaReporteDocumentos() {
         }
 
         setTimeout(function () {
-            alert("Reporte generado correctamente. La descarga iniciará en un momento.");
+            window.SiPREsModal.informar({ titulo: "Reporte generado", mensaje: "La descarga iniciará en un momento.", variante: "success" });
             cerrarLoaderGlobal();
             reactivarBotonesFormulario(formReporte);
         }, 700);

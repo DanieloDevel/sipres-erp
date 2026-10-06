@@ -136,10 +136,11 @@ document.addEventListener("DOMContentLoaded", function () {
             } catch (error) {
                 console.error(error);
 
-                alert(
-                    error.message
-                    || "No se pudo duplicar la partida."
-                );
+                window.SiPREsModal.informar({
+                    titulo: "No se pudo duplicar",
+                    mensaje: error.message || "No se pudo duplicar la partida.",
+                    variante: "danger",
+                });
 
                 boton.disabled = false;
                 boton.innerHTML = htmlOriginal;

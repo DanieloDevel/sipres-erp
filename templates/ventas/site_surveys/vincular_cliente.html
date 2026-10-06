@@ -134,7 +134,8 @@
                     </a>
 
                     <form method="post"
-                          onsubmit="return confirm('¿Vincular este cliente al Site Survey?');">
+                          data-sipres-confirm="true" data-confirm-title="Vincular cliente"
+                          data-confirm-message="¿Vincular este cliente al Site Survey?">
                         {% csrf_token %}
                         <input type="hidden" name="cliente_id" value="{{ cliente.pk }}">
 

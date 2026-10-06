@@ -334,7 +334,9 @@
 
                 <form method="post"
                     action="{% url 'ventas:requisicion_material_confirmar_decisiones_proyectos' requisicion.pk %}?embed=1"
-                    onsubmit="return confirm('¿Confirmas las decisiones técnicas y deseas enviar a Almacén la instrucción para generar la orden de apartado?');">
+                    data-sipres-confirm="true"
+                    data-confirm-title="Confirmar decisiones técnicas"
+                    data-confirm-message="¿Confirmas las decisiones técnicas y deseas enviar a Almacén la instrucción para generar la orden de apartado?">
 
                     {% csrf_token %}
 

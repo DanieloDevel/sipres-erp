@@ -281,7 +281,8 @@
             <div class="col-12 col-lg-6">
                 <form method="post"
                       action="{% url 'direccion:autorizaciones_cotizacion_aprobar' cotizacion.pk %}"
-                      onsubmit="return confirm('¿Aprobar esta cotización?');">
+                      data-sipres-confirm="true" data-confirm-title="Aprobar cotización"
+                      data-confirm-message="¿Aprobar esta cotización?" data-confirm-variant="success">
                     {% csrf_token %}
 
                     <label class="form-label">Observaciones opcionales</label>
@@ -302,7 +303,8 @@
             <div class="col-12 col-lg-6">
                 <form method="post"
                       action="{% url 'direccion:autorizaciones_cotizacion_correccion' cotizacion.pk %}"
-                      onsubmit="return confirm('¿Solicitar corrección de esta cotización?');">
+                      data-sipres-confirm="true" data-confirm-title="Solicitar corrección"
+                      data-confirm-message="¿Solicitar corrección de esta cotización?">
                     {% csrf_token %}
 
                     <label class="form-label">Motivo de corrección</label>

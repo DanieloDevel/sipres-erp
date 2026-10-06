@@ -85,7 +85,12 @@
 
                                 <form method="post"
                                     action="{% url 'recursos_humanos:asistencias_reprocesar_importacion' importacion.id %}?embed=1"
-                                    onsubmit="if (!confirm('¿Seguro que deseas reprocesar esta importación?')) return false; window.SiPREsLoader?.show('Reprocesando asistencias...', 'Se están recalculando faltas, incapacidades, días no laborables y horarios.'); this.querySelector('button[type=submit]').disabled = true; return true;"
+                                    data-sipres-confirm="true"
+                                    data-confirm-title="Reprocesar importación"
+                                    data-confirm-message="¿Seguro que deseas reprocesar esta importación?"
+                                    data-confirm-variant="warning"
+                                    data-sipres-loader-title="Reprocesando asistencias..."
+                                    data-sipres-loader-message="Se están recalculando faltas, incapacidades, días no laborables y horarios."
                                     style="display:inline;">
                                     {% csrf_token %}
 

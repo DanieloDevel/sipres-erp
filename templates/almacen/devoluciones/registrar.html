@@ -1215,9 +1215,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 event.preventDefault();
 
-                alert(
-                    "Captura al menos una cantidad para continuar."
-                );
+                window.SiPREsModal.informar({
+                    titulo: "Falta una cantidad",
+                    mensaje: "Captura al menos una cantidad para continuar.",
+                    variante: "warning"
+                });
 
                 return;
 
@@ -1231,9 +1233,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 event.preventDefault();
 
-                alert(
-                    "Debes tomar o subir la fotografía general del material que regresó."
-                );
+                window.SiPREsModal.informar({
+                    titulo: "Falta la evidencia",
+                    mensaje: "Debes tomar o subir la fotografía general del material que regresó.",
+                    variante: "warning"
+                });
 
                 fotoGeneral?.focus();
 
@@ -1242,13 +1246,20 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
 
-            if (!confirm(
-                "¿Confirmar esta revisión? El material en buen estado volverá al inventario; daño, incompleto o pérdida generarán incidencia."
-            )) {
-
-                event.preventDefault();
-
+            event.preventDefault();
+            if (form.dataset.sipresConfirmado === "true") {
+                form.submit();
+                return;
             }
+            window.SiPREsModal.confirmar({
+                titulo: "Confirmar revisión",
+                mensaje: "¿Confirmar esta revisión? El material en buen estado volverá al inventario; daño, incompleto o pérdida generarán incidencia.",
+                variante: "warning",
+                onConfirmar: function () {
+                    form.dataset.sipresConfirmado = "true";
+                    form.requestSubmit(event.submitter || undefined);
+                }
+            });
 
         }
     );

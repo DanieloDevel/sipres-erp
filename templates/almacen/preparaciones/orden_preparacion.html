@@ -603,7 +603,9 @@
 
         <form method="post"
               action="{% url 'almacen:iniciar_preparacion_servicio' requisicion.pk %}?embed=1"
-              onsubmit="return confirm('¿Deseas crear la preparación y comenzar el apartado de materiales?');">
+              data-sipres-confirm="true"
+              data-confirm-title="Crear preparación"
+              data-confirm-message="¿Deseas crear la preparación y comenzar el apartado de materiales?">
 
             {% csrf_token %}
 

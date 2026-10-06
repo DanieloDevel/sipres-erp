@@ -259,7 +259,8 @@
             </div>
             <form method="post" action="{% url 'almacen:enviar_siguiente_visita_almacen' preparacion.pk %}">
                 {% csrf_token %}
-                <button class="btn btn-success" type="submit" onclick="return confirm('¿Enviar esta visita programada a Almacén?');">
+                <button class="btn btn-success" type="submit" data-sipres-confirm-action="true"
+                        data-confirm-title="Enviar visita" data-confirm-message="¿Enviar esta visita programada a Almacén?">
                     <i class="bi bi-send"></i> Enviar visita {{ preparacion.numero_visita }} a Almacén
                 </button>
             </form>

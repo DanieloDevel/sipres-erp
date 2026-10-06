@@ -837,10 +837,11 @@
                         return;
                     }
 
-                    const confirmar = window.confirm(
-                        "¿Confirmas que estas partidas son " +
-                        "correctas y deseas conservarlas ambas?"
-                    );
+                    const confirmar = await window.SiPREsModal.confirmar({
+                        titulo: "Conservar partidas",
+                        mensaje: "¿Confirmas que estas partidas son correctas y deseas conservarlas ambas?",
+                        variante: "warning",
+                    });
 
                     if (!confirmar) {
                         return;
@@ -883,10 +884,12 @@
                             .trim()
                             .replace(/\s+/g, " ");
 
-                    const confirmar = window.confirm(
-                        `¿Confirmas ${textoBoton.toLowerCase()}? ` +
-                        "Esta acción eliminará la partida de la cotización."
-                    );
+                    const confirmar = await window.SiPREsModal.confirmar({
+                        titulo: "Eliminar partida",
+                        mensaje: `¿Confirmas ${textoBoton.toLowerCase()}? Esta acción eliminará la partida de la cotización.`,
+                        variante: "danger",
+                        textoConfirmar: "Eliminar",
+                    });
 
                     if (!confirmar) {
                         return;

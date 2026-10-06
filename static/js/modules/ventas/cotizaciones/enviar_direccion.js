@@ -43,14 +43,14 @@ document.addEventListener("DOMContentLoaded", function () {
                 "¿Deseas enviar esta cotización a Dirección?";
 
 
-            const confirmado =
-                window.confirm(mensaje);
+            const confirmado = await window.SiPREsModal.confirmar({
+                titulo: "Enviar a Dirección",
+                mensaje: mensaje,
+                variante: "warning",
+                textoConfirmar: "Enviar",
+            });
 
-
-            if (!confirmado) {
-                return;
-            }
-
+            if (!confirmado) return;
 
             enviando = true;
 
@@ -155,11 +155,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 console.error(error);
 
 
-                alert(
-                    error.message
-                    ||
-                    "No se pudo enviar la cotización a Dirección."
-                );
+                window.SiPREsModal.informar({
+                    titulo: "No se pudo enviar",
+                    mensaje: error.message || "No se pudo enviar la cotización a Dirección.",
+                    variante: "danger",
+                });
 
 
                 enviando = false;

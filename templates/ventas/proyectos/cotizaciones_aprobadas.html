@@ -43,7 +43,8 @@
           {% endif %}
         {% else %}
           <form method="post" action="{% url 'ventas:cotizacion_generar_requisicion_material' cotizacion.pk %}">{% csrf_token %}
-            <button class="btn btn-primary" type="submit" onclick="return confirm('¿Generar la requisición para programar su visita?')"><i class="bi bi-file-earmark-plus"></i> Generar requisición</button>
+            <button class="btn btn-primary" type="submit" data-sipres-confirm-action="true"
+                    data-confirm-title="Generar requisición" data-confirm-message="¿Generar la requisición para programar su visita?"><i class="bi bi-file-earmark-plus"></i> Generar requisición</button>
           </form>
         {% endif %}
       </div>

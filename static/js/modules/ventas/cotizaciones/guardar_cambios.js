@@ -564,10 +564,11 @@ document.addEventListener("DOMContentLoaded", function () {
             actualizarBoton();
 
 
-            alert(
-                error.message
-                || "No se pudieron guardar los cambios."
-            );
+            window.SiPREsModal.informar({
+                titulo: "No se pudo guardar",
+                mensaje: error.message || "No se pudieron guardar los cambios.",
+                variante: "danger",
+            });
 
 
             return false;

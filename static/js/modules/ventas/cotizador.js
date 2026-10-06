@@ -700,10 +700,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 );
 
 
-                alert(
-                    error.message
-                    || "No se pudo guardar el nuevo orden de partidas."
-                );
+                window.SiPREsModal.informar({
+                    titulo: "No se pudo guardar",
+                    mensaje: error.message || "No se pudo guardar el nuevo orden de partidas.",
+                    variante: "danger",
+                });
 
 
                 /*

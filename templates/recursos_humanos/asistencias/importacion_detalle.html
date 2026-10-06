@@ -25,7 +25,10 @@
 
             <form method="post"
                 action="{% url 'recursos_humanos:asistencias_generar_faltas_importacion' importacion.id %}?embed=1"
-                onsubmit="return confirm('¿Seguro que deseas generar faltas para el periodo de esta importación? Se eliminarán y recalcularán las faltas, vacaciones e incapacidades generadas previamente.');">
+                data-sipres-confirm="true"
+                data-confirm-title="Recalcular incidencias"
+                data-confirm-message="¿Seguro que deseas generar faltas para el periodo de esta importación? Se eliminarán y recalcularán las faltas, vacaciones e incapacidades generadas previamente."
+                data-confirm-variant="danger">
                 {% csrf_token %}
 
                 <button type="submit" class="ui-btn-primary">

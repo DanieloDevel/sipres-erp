@@ -700,10 +700,12 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
 
-            const confirmed = window.confirm(
-                `¿Eliminar la imagen de "${productName}"?\n\n`
-                + "También dejará de mostrarse en futuras cotizaciones."
-            );
+            const confirmed = await window.SiPREsModal.confirmar({
+                titulo: "Eliminar imagen",
+                mensaje: `¿Eliminar la imagen de "${productName}"?\n\nTambién dejará de mostrarse en futuras cotizaciones.`,
+                variante: "danger",
+                textoConfirmar: "Eliminar",
+            });
 
             if (!confirmed) {
                 return;
@@ -741,10 +743,11 @@ document.addEventListener("DOMContentLoaded", function () {
             } catch (error) {
                 console.error(error);
 
-                alert(
-                    error.message
-                    || "No se pudo eliminar la imagen."
-                );
+                window.SiPREsModal.informar({
+                    titulo: "No se pudo eliminar",
+                    mensaje: error.message || "No se pudo eliminar la imagen.",
+                    variante: "danger",
+                });
 
                 button.disabled = false;
             }

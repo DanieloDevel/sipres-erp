@@ -25,11 +25,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     toggleForms.forEach((form) => {
         form.addEventListener("submit", (event) => {
+            if (form.dataset.sipresConfirmado === "true") return;
             const message = form.dataset.confirmMessage || "¿Deseas continuar?";
-
-            if (!window.confirm(message)) {
-                event.preventDefault();
-            }
+            event.preventDefault();
+            window.SiPREsModal.confirmar({
+                titulo: "Confirmar cambio",
+                mensaje: message,
+                variante: "warning",
+                onConfirmar: function () {
+                    form.dataset.sipresConfirmado = "true";
+                    form.requestSubmit(event.submitter || undefined);
+                },
+            });
         });
     });
 });

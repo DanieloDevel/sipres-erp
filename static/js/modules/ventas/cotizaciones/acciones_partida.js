@@ -141,10 +141,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 );
 
 
-                alert(
-                    error.message
-                    || "No se pudo guardar el concepto en el catálogo."
-                );
+                window.SiPREsModal.informar({
+                    titulo: "No se pudo guardar",
+                    mensaje: error.message || "No se pudo guardar el concepto en el catálogo.",
+                    variante: "danger",
+                });
 
 
                 enviandoCatalogo = false;

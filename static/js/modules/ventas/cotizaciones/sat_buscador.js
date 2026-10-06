@@ -242,7 +242,7 @@
             inputDestino.focus();
         } catch (error) {
             console.error(error);
-            alert(error.message || "No se pudo guardar la clave SAT.");
+            window.SiPREsModal.informar({ titulo: "No se pudo guardar", mensaje: error.message || "No se pudo guardar la clave SAT.", variante: "danger" });
         }
     }
 
@@ -304,7 +304,7 @@
         const clave = String(inputDestino.value || "").replace(/\D/g, "");
 
         if (!/^\d{8}$/.test(clave)) {
-            alert("La clave SAT debe contener exactamente 8 dígitos.");
+            window.SiPREsModal.informar({ titulo: "Clave SAT inválida", mensaje: "La clave SAT debe contener exactamente 8 dígitos.", variante: "warning" });
             inputDestino.focus();
             return;
         }
@@ -318,7 +318,7 @@
         });
 
         if (!botonRelacionado) {
-            alert("No se encontró la configuración para guardar esta clave SAT.");
+            window.SiPREsModal.informar({ titulo: "Configuración no disponible", mensaje: "No se encontró la configuración para guardar esta clave SAT.", variante: "danger" });
             return;
         }
 
@@ -353,7 +353,7 @@
         } catch (error) {
             console.error(error);
             inputDestino.classList.add("is-invalid");
-            alert(error.message || "No se pudo guardar la clave SAT.");
+            window.SiPREsModal.informar({ titulo: "No se pudo guardar", mensaje: error.message || "No se pudo guardar la clave SAT.", variante: "danger" });
         } finally {
             inputDestino.disabled = false;
             inputDestino.focus();

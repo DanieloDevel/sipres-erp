@@ -72,7 +72,8 @@
                 {% if cotizacion.estado == "RECHAZADA" %}
                     <form method="post"
                           action="{% url 'ventas:cotizacion_copiar_nueva_version' cotizacion.pk %}"
-                          onsubmit="return confirm('¿Deseas crear una nueva versión editable a partir de esta cotización rechazada?');">
+                          data-sipres-confirm="true" data-confirm-title="Crear nueva versión"
+                          data-confirm-message="¿Deseas crear una nueva versión editable a partir de esta cotización rechazada?">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-primary cotizador-tool-primary">
                             <i class="bi bi-files"></i>
@@ -376,7 +377,8 @@
                                     <button type="submit"
                                             class="btn btn-sm btn-outline-secondary"
                                             title="Ignorar esta sugerencia"
-                                            onclick="return confirm('¿Deseas ignorar esta sugerencia para esta cotización?');">
+                                            data-sipres-confirm-action="true" data-confirm-title="Ignorar sugerencia"
+                                            data-confirm-message="¿Deseas ignorar esta sugerencia para esta cotización?">
                                         <i class="bi bi-x-lg"></i>
                                         Ignorar
                                     </button>
@@ -639,7 +641,9 @@
                                                                 {% csrf_token %}
                                                                 <button type="submit"
                                                                         class="dropdown-item text-danger"
-                                                                        onclick="return confirm('¿Deseas eliminar esta partida de la cotización?');">
+                                                                        data-sipres-confirm-action="true" data-confirm-title="Eliminar partida"
+                                                                        data-confirm-message="¿Deseas eliminar esta partida de la cotización?"
+                                                                        data-confirm-variant="danger">
                                                                     <i class="bi bi-trash"></i>
                                                                     <span>Eliminar partida</span>
                                                                 </button>
