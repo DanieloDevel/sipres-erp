@@ -4,6 +4,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/existencias_form.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/mapa_racks_selector.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
@@ -45,16 +46,79 @@
             <h5>Datos de existencia</h5>
 
             <div class="row g-3">
-                <div class="col-md-6">
+                <div class="col-md-12">
                     <label class="form-label">Producto</label>
                     {{ form.producto }}
+                    <div class="almacen-producto-buscador"
+                         data-producto-buscador="true"
+                         data-search-url="{% url 'almacen:buscar_productos_ajax' %}">
+                        <div class="almacen-buscador-input">
+                            <i class="bi bi-search"></i>
+                            <input type="search" id="productoAlmacenSearch" class="form-control"
+                                   placeholder="Buscar por código, SKU, nombre, marca o modelo"
+                                   autocomplete="off">
+                        </div>
+                        <div id="productoAlmacenResults" class="almacen-producto-resultados" hidden></div>
+                        <div id="productoAlmacenSelected" class="almacen-producto-seleccionado">
+                            {% if producto_seleccionado %}
+                            <div class="almacen-producto-seleccionado-card is-selected">
+                                <div>
+                                    <small>Producto seleccionado</small>
+                                    <strong>{{ producto_seleccionado.codigo }} · {{ producto_seleccionado.nombre }}</strong>
+                                    <span>{{ producto_seleccionado.marca|default:"Sin marca" }}{% if producto_seleccionado.modelo %} · {{ producto_seleccionado.modelo }}{% endif %}</span>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-danger" id="productoAlmacenClear" aria-label="Cambiar producto"><i class="bi bi-x-lg"></i></button>
+                            </div>
+                            {% else %}
+                            <div class="almacen-producto-seleccionado-card">
+                                <div><small>Producto seleccionado</small><strong>Selecciona un producto del catálogo.</strong></div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
                     {{ form.producto.errors }}
                 </div>
 
                 <div class="col-md-6">
-                    <label class="form-label">Ubicación</label>
+                    <label class="form-label">Almacén físico</label>
+                    {{ form.almacen }}
+                    {{ form.almacen.errors }}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Ubicación seleccionada</label>
                     {{ form.ubicacion }}
+                    <div id="ubicacionSeleccionada" class="almacen-ubicacion-seleccionada">
+                        {% if existencia %}
+                            <i class="bi bi-geo-alt-fill"></i>
+                            <span>{{ existencia.ubicacion.etiqueta_completa }}</span>
+                        {% else %}
+                            <i class="bi bi-geo-alt"></i>
+                            <span>Selecciona el almacén y después una ubicación.</span>
+                        {% endif %}
+                    </div>
                     {{ form.ubicacion.errors }}
+                </div>
+
+                <div class="col-md-12 almacen-selector-ubicacion"
+                     data-selector-ubicacion="true"
+                     data-url-template="{% url 'almacen:ubicaciones_almacen_ajax' 0 %}"
+                     data-ubicacion-inicial="{% if existencia %}{{ existencia.ubicacion_id }}{% endif %}">
+                    <div class="almacen-selector-ubicacion-acciones">
+                        <button type="button" id="abrirSelectorMapa"
+                                class="btn btn-outline-primary js-abrir-mapa-rack js-seleccionar-mapa-rack"
+                                data-producto="Ubicación de existencia"
+                                data-ubicacion="Selecciona un rack y un espacio">
+                            <i class="bi bi-map"></i> Seleccionar en mapa
+                        </button>
+                        <span class="form-text">El mapa utiliza las ubicaciones físicas registradas para el almacén.</span>
+                    </div>
+                    <div class="almacen-fallback-ubicacion">
+                        <label for="ubicacionFallback" class="form-label">Ubicaciones sin representación en mapa</label>
+                        <select id="ubicacionFallback" class="form-select" disabled>
+                            <option value="">Selecciona primero un almacén</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="col-md-4">
@@ -107,5 +171,6 @@
     </form>
 
 </div>
-{% include 'almacen/partials/modal_mapa_rack.html' %}
+{% include 'almacen/partials/modal_mapa_rack.html' with modo_seleccion=True %}
+<script src="{% static 'js/modules/almacen/existencias_form.js' %}?v=1"></script>
 {% endblock %}

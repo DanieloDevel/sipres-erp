@@ -75,3 +75,23 @@
         justify-content: flex-start;
     }
 }
+
+.almacen-producto-buscador { position: relative; }
+.almacen-buscador-input { position: relative; }
+.almacen-buscador-input > i { color: #64748b; left: .8rem; position: absolute; top: .7rem; z-index: 1; }
+.almacen-buscador-input input { padding-left: 2.35rem; }
+.almacen-producto-resultados { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 16px 34px rgba(15, 23, 42, .14); left: 0; max-height: 320px; overflow-y: auto; position: absolute; right: 0; top: 42px; z-index: 30; }
+.almacen-producto-resultado { align-items: center; background: #fff; border: 0; border-bottom: 1px solid #e2e8f0; color: #0f172a; cursor: pointer; display: flex; gap: 1rem; justify-content: space-between; padding: .7rem .85rem; text-align: left; width: 100%; }
+.almacen-producto-resultado:hover { background: #eff6ff; }
+.almacen-producto-resultado strong,.almacen-producto-resultado span { display: block; }
+.almacen-producto-resultado span { color: #64748b; font-size: .78rem; }
+.almacen-producto-seleccionado-card { align-items: center; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; display: flex; justify-content: space-between; margin-top: .6rem; padding: .7rem .8rem; }
+.almacen-producto-seleccionado-card.is-selected { background: #eff6ff; border-style: solid; border-color: #93c5fd; }
+.almacen-producto-seleccionado-card small,.almacen-producto-seleccionado-card strong,.almacen-producto-seleccionado-card span { display: block; }
+.almacen-producto-seleccionado-card small { color: #64748b; font-size: .68rem; font-weight: 800; text-transform: uppercase; }
+.almacen-producto-seleccionado-card span { color: #64748b; font-size: .8rem; }
+.almacen-ubicacion-seleccionada { align-items: center; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 9px; display: flex; gap: .55rem; min-height: 40px; padding: .55rem .7rem; }
+.almacen-ubicacion-seleccionada.is-selected { background: #ecfdf5; border-color: #86efac; color: #166534; }
+.almacen-selector-ubicacion { border-top: 1px solid #e2e8f0; margin-top: .35rem; padding-top: 1rem; }
+.almacen-selector-ubicacion-acciones { align-items: center; display: flex; flex-wrap: wrap; gap: .75rem; }
+.almacen-fallback-ubicacion { margin-top: 1rem; max-width: 720px; }

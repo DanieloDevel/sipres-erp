@@ -3,7 +3,10 @@ from django.shortcuts import render
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.sistema.decorators import permiso_modulo_required
+from apps.sistema.decorators import (
+    permiso_cualquier_modulo_required,
+    permiso_modulo_required,
+)
 from apps.sistema.models import NotificacionSistema
 from apps.sistema.services.permisos_service import usuario_tiene_permiso
 from apps.sistema.services.flujo_notificaciones_service import (
@@ -64,6 +67,7 @@ from django.db import transaction
 from django.views.decorators.http import require_POST
 from django.core.paginator import Paginator
 from django.core.exceptions import PermissionDenied
+from django.http import JsonResponse
 
 from .services import (
     ErrorCierrePreparacion,
@@ -103,6 +107,7 @@ from .services import (
     ErrorCorreccionDevolucion, solicitar_correccion_devolucion, resolver_correccion_devolucion,
     construir_historial_almacen,
 )
+from .services.imagenes_productos import asignar_imagenes_referencia_ventas
 
 from .models import (
     DevolucionAlmacenDetalle,
@@ -2978,6 +2983,7 @@ def productos_index(request):
             "categoria",
             "unidad",
             "ubicacion_predeterminada",
+            "ubicacion_predeterminada__almacen",
         )
         .filter(activo=True)
         .order_by("nombre")
@@ -2994,6 +3000,8 @@ def productos_index(request):
             | Q(categoria__nombre__icontains=q)
         )
 
+    productos = asignar_imagenes_referencia_ventas(productos)
+
     context = {
         "productos": productos,
         "q": q,
@@ -3006,7 +3014,11 @@ def productos_index(request):
 @permiso_modulo_required("ALMACEN", "crear")
 def producto_create(request):
     if request.method == "POST":
-        form = ProductoAlmacenForm(request.POST, request.FILES)
+        form = ProductoAlmacenForm(
+            request.POST,
+            request.FILES,
+            mostrar_ubicacion_predeterminada=False,
+        )
 
         if form.is_valid():
             producto = form.save(commit=False)
@@ -3017,7 +3029,7 @@ def producto_create(request):
             messages.success(request, "Producto de almacén registrado correctamente.")
             return redirect("almacen:productos")
     else:
-        form = ProductoAlmacenForm()
+        form = ProductoAlmacenForm(mostrar_ubicacion_predeterminada=False)
 
     context = {
         "form": form,
@@ -3026,6 +3038,88 @@ def producto_create(request):
     }
 
     return render(request, "almacen/productos/form.html", context)
+
+
+@login_required
+@permiso_cualquier_modulo_required(
+    [("ALMACEN", "ver"), ("ALMACEN", "crear"), ("ALMACEN", "editar")],
+    denegar_con_403=True,
+)
+def buscar_productos_ajax(request):
+    q = request.GET.get("q", "").strip()
+    if len(q) < 2:
+        return JsonResponse({"results": []})
+
+    productos = ProductoAlmacen.objects.select_related(
+        "categoria", "unidad", "ubicacion_predeterminada"
+    ).filter(activo=True)
+    for termino in q.split():
+        productos = productos.filter(
+            Q(codigo__icontains=termino)
+            | Q(sku__icontains=termino)
+            | Q(codigo_barras__icontains=termino)
+            | Q(nombre__icontains=termino)
+            | Q(descripcion__icontains=termino)
+            | Q(marca__icontains=termino)
+            | Q(modelo__icontains=termino)
+            | Q(numero_parte__icontains=termino)
+            | Q(categoria__nombre__icontains=termino)
+        )
+
+    resultados = []
+    for producto in productos.order_by("nombre")[:15]:
+        resultados.append(
+            {
+                "id": producto.pk,
+                "codigo": producto.codigo or "",
+                "nombre": producto.nombre,
+                "marca": producto.marca or "",
+                "modelo": producto.modelo or "",
+                "categoria": producto.categoria.nombre if producto.categoria else "",
+                "unidad": producto.unidad.nombre if producto.unidad else "",
+                "stock": str(producto.stock_disponible),
+            }
+        )
+    return JsonResponse({"results": resultados})
+
+
+@login_required
+@permiso_cualquier_modulo_required(
+    [("ALMACEN", "ver"), ("ALMACEN", "crear"), ("ALMACEN", "editar")],
+    denegar_con_403=True,
+)
+def ubicaciones_almacen_ajax(request, almacen_id):
+    almacen = get_object_or_404(
+        AlmacenFisico,
+        pk=almacen_id,
+        activo=True,
+        empresa__in=AlmacenFisico.Empresa.values,
+    )
+    ubicaciones = almacen.ubicaciones.filter(activo=True).order_by(
+        "rack", "espacio", "nivel", "nombre"
+    )
+    return JsonResponse(
+        {
+            "almacen": {
+                "id": almacen.pk,
+                "etiqueta": str(almacen),
+            },
+            "ubicaciones": [
+                {
+                    "id": ubicacion.pk,
+                    "nombre": ubicacion.nombre,
+                    "etiqueta": ubicacion.etiqueta_completa,
+                    "mapa": ubicacion.clave_mapa_almacen,
+                    "zona": ubicacion.clave_zona_mapa,
+                    "rack": ubicacion.rack or "",
+                    "espacio": ubicacion.espacio,
+                    "nivel": ubicacion.nivel,
+                    "tiene_mapa": ubicacion.tiene_mapa_rack,
+                }
+                for ubicacion in ubicaciones
+            ],
+        }
+    )
 
 
 @login_required
@@ -3049,6 +3143,8 @@ def producto_update(request, pk):
             return redirect("almacen:productos")
     else:
         form = ProductoAlmacenForm(instance=producto)
+
+    asignar_imagenes_referencia_ventas([producto])
 
     context = {
         "form": form,
@@ -3175,6 +3271,11 @@ def existencias_index(request):
             | Q(ubicacion__almacen__nombre__icontains=q)
         )
 
+    existencias = list(existencias)
+    asignar_imagenes_referencia_ventas(
+        {existencia.producto_id: existencia.producto for existencia in existencias}.values()
+    )
+
     context = {
         "existencias": existencias,
         "q": q,
@@ -3201,6 +3302,11 @@ def existencia_create(request):
         "form": form,
         "titulo": "Nueva existencia",
         "accion": "Crear existencia",
+        "producto_seleccionado": (
+            ProductoAlmacen.objects.filter(pk=request.POST.get("producto")).first()
+            if request.method == "POST"
+            else None
+        ),
     }
 
     return render(request, "almacen/existencias/form.html", context)
@@ -3229,6 +3335,7 @@ def existencia_update(request, pk):
     context = {
         "form": form,
         "existencia": existencia,
+        "producto_seleccionado": existencia.producto,
         "titulo": "Editar existencia",
         "accion": "Actualizar existencia",
     }

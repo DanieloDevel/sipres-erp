@@ -232,16 +232,22 @@ class ProductoAlmacenForm(forms.ModelForm):
         }
 
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['ubicacion_predeterminada'].queryset = (
-            UbicacionAlmacen.objects.select_related('almacen')
-            .filter(
-                activo=True,
-                almacen__activo=True,
-                almacen__empresa__in=AlmacenFisico.Empresa.values,
-            )
-            .order_by('almacen__empresa', 'almacen__nombre', 'nombre')
+        mostrar_ubicacion_predeterminada = kwargs.pop(
+            'mostrar_ubicacion_predeterminada', True
         )
+        super().__init__(*args, **kwargs)
+        if not mostrar_ubicacion_predeterminada:
+            self.fields.pop('ubicacion_predeterminada', None)
+        else:
+            self.fields['ubicacion_predeterminada'].queryset = (
+                UbicacionAlmacen.objects.select_related('almacen')
+                .filter(
+                    activo=True,
+                    almacen__activo=True,
+                    almacen__empresa__in=AlmacenFisico.Empresa.values,
+                )
+                .order_by('almacen__empresa', 'almacen__nombre', 'nombre')
+            )
         self.fields['tipo_control'].required = True
         self.fields['tipo_control'].choices = [
             ('', 'Selecciona el tipo de control'),
@@ -257,6 +263,12 @@ class ProductoAlmacenForm(forms.ModelForm):
 
 
 class ExistenciaAlmacenForm(forms.ModelForm):
+    almacen = forms.ModelChoiceField(
+        queryset=AlmacenFisico.objects.none(),
+        empty_label='Selecciona almacén físico',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
     class Meta:
         model = ExistenciaAlmacen
         fields = [
@@ -268,12 +280,8 @@ class ExistenciaAlmacenForm(forms.ModelForm):
         ]
 
         widgets = {
-            'producto': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'ubicacion': forms.Select(attrs={
-                'class': 'form-select'
-            }),
+            'producto': forms.HiddenInput(),
+            'ubicacion': forms.HiddenInput(),
             'cantidad_total': forms.NumberInput(attrs={
                 'class': 'form-control',
                 'min': '0',
@@ -291,12 +299,58 @@ class ExistenciaAlmacenForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['ubicacion'].queryset = (
-            UbicacionAlmacen.objects.select_related('almacen')
-            .filter(
-                activo=True,
-                almacen__activo=True,
-                almacen__empresa__in=AlmacenFisico.Empresa.values,
-            )
-            .order_by('almacen__empresa', 'almacen__nombre', 'nombre')
+        almacenes = AlmacenFisico.objects.filter(
+            activo=True,
+            empresa__in=AlmacenFisico.Empresa.values,
+        ).order_by('empresa', 'nombre')
+        self.fields['almacen'].queryset = almacenes
+
+        producto_id = self.data.get('producto') if self.is_bound else None
+        if not producto_id and self.instance and self.instance.pk:
+            producto_id = self.instance.producto_id
+        self.fields['producto'].queryset = ProductoAlmacen.objects.filter(
+            activo=True,
+            pk=producto_id,
         )
+
+        almacen_id = self.data.get('almacen') if self.is_bound else None
+        ubicacion_id = self.data.get('ubicacion') if self.is_bound else None
+        if self.instance and self.instance.pk:
+            almacen_id = almacen_id or self.instance.ubicacion.almacen_id
+            ubicacion_id = ubicacion_id or self.instance.ubicacion_id
+            self.initial.setdefault('almacen', self.instance.ubicacion.almacen_id)
+
+        ubicaciones = UbicacionAlmacen.objects.select_related('almacen').filter(
+            activo=True,
+            almacen__activo=True,
+            almacen__empresa__in=AlmacenFisico.Empresa.values,
+        )
+        if almacen_id:
+            ubicaciones = ubicaciones.filter(almacen_id=almacen_id)
+        elif ubicacion_id:
+            ubicaciones = ubicaciones.filter(pk=ubicacion_id)
+        else:
+            ubicaciones = ubicaciones.none()
+        self.fields['ubicacion'].queryset = ubicaciones.order_by(
+            'almacen__empresa', 'almacen__nombre', 'rack', 'espacio', 'nombre'
+        )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        almacen = cleaned_data.get('almacen')
+        ubicacion = cleaned_data.get('ubicacion')
+
+        if almacen and (
+            not almacen.activo or almacen.empresa not in AlmacenFisico.Empresa.values
+        ):
+            self.add_error('almacen', 'Selecciona un almacén operativo permitido.')
+
+        if ubicacion:
+            if not ubicacion.es_operativa:
+                self.add_error('ubicacion', 'La ubicación seleccionada no está activa.')
+            elif almacen and ubicacion.almacen_id != almacen.pk:
+                self.add_error(
+                    'ubicacion',
+                    'La ubicación seleccionada no pertenece al almacén indicado.',
+                )
+        return cleaned_data

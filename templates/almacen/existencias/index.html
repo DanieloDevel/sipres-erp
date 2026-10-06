@@ -92,6 +92,11 @@
                                     <img src="{{ existencia.producto.imagen.url }}"
                                          alt="{{ existencia.producto.nombre }}"
                                          class="almacen-existencia-img">
+                                {% elif existencia.producto.imagen_referencia_ventas %}
+                                    <img src="{{ existencia.producto.imagen_referencia_ventas.url }}"
+                                         alt="Referencia de {{ existencia.producto.nombre }}"
+                                         class="almacen-existencia-img"
+                                         title="Imagen de referencia de Ventas">
                                 {% else %}
                                     <div class="almacen-existencia-img-placeholder">
                                         <i class="bi bi-image"></i>

@@ -91,6 +91,11 @@
                                 <img src="{{ producto.imagen.url }}"
                                      alt="{{ producto.nombre }}"
                                      class="almacen-producto-img">
+                            {% elif producto.imagen_referencia_ventas %}
+                                <img src="{{ producto.imagen_referencia_ventas.url }}"
+                                     alt="Referencia de {{ producto.nombre }}"
+                                     class="almacen-producto-img"
+                                     title="Imagen de referencia de Ventas">
                             {% else %}
                                 <div class="almacen-producto-img-placeholder">
                                     <i class="bi bi-image"></i>
@@ -133,6 +138,7 @@
                         <td>
                             {% if producto.ubicacion_predeterminada %}
                                 {{ producto.ubicacion_predeterminada.nombre }}
+                                {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=producto.ubicacion_predeterminada producto=producto.nombre cantidad=producto.stock_disponible %}
                             {% else %}
                                 <span class="text-muted">Sin ubicación</span>
                             {% endif %}
@@ -196,4 +202,5 @@
     </div>
 
 </div>
+{% include 'almacen/partials/modal_mapa_rack.html' %}
 {% endblock %}

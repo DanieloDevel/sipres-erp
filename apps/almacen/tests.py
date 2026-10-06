@@ -16,7 +16,7 @@ from django.test import TestCase
 from django.template.loader import render_to_string
 from django.urls import reverse
 
-from apps.almacen.forms import ExistenciaAlmacenForm
+from apps.almacen.forms import ExistenciaAlmacenForm, ProductoAlmacenForm
 from apps.almacen.models import (
     AlmacenFisico,
     BajaAlmacen,
@@ -82,6 +82,9 @@ from apps.almacen.services import (
     ErrorSolicitudPreparacion,
     ErrorCompraExterna,
 )
+from apps.almacen.services.imagenes_productos import (
+    asignar_imagenes_referencia_ventas,
+)
 
 from apps.recursos_humanos.models import Area, Puesto, Trabajador
 from apps.sistema.models import (
@@ -97,6 +100,7 @@ from apps.ventas.models import (
     ControlAnticipoCotizacion,
     Cotizacion,
     ExpedienteServicio,
+    ProductoCotizable,
     RequisicionMaterialVenta,
     RequisicionMaterialVentaDetalle,
     SiteSurveyEntrada,
@@ -2715,6 +2719,285 @@ class ReservaMaterialServiceTests(TestCase):
 # Create your tests here.
 
 
+class ImagenReferenciaVentasTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.usuario = get_user_model().objects.create_superuser(
+            username="imagenes-almacen",
+            email="imagenes@example.test",
+            password="prueba",
+        )
+        cls.categoria = CategoriaAlmacen.objects.create(nombre="Categoría imágenes")
+        cls.unidad = UnidadMedidaAlmacen.objects.create(
+            nombre="Pieza imágenes", clave="PZIMG"
+        )
+
+    def crear_producto(self, codigo, imagen=""):
+        return ProductoAlmacen.objects.create(
+            codigo=codigo,
+            nombre=f"Producto {codigo}",
+            categoria=self.categoria,
+            unidad=self.unidad,
+            imagen=imagen,
+        )
+
+    def vincular_ventas(self, producto, codigo, imagen):
+        return ProductoCotizable.objects.create(
+            codigo_interno=codigo,
+            nombre=f"Catálogo {codigo}",
+            descripcion_cotizacion="Referencia visual de prueba",
+            producto_almacen_relacionado=producto,
+            imagen=imagen,
+        )
+
+    def test_imagen_almacen_tiene_prioridad_sobre_ventas(self):
+        producto = self.crear_producto(
+            "IMG-PROPIA", "almacen/productos/propia.jpg"
+        )
+        self.vincular_ventas(
+            producto, "VENTA-PROPIA", "ventas/catalogo/productos/referencia.jpg"
+        )
+        asignar_imagenes_referencia_ventas([producto])
+        html = render_to_string(
+            "almacen/productos/index.html", {"productos": [producto], "q": ""}
+        )
+        self.assertIn("almacen/productos/propia.jpg", html)
+        self.assertNotIn("ventas/catalogo/productos/referencia.jpg", html)
+
+    def test_sin_imagen_propia_usa_referencia_ventas(self):
+        producto = self.crear_producto("IMG-VENTAS")
+        self.vincular_ventas(
+            producto, "VENTA-REF", "ventas/catalogo/productos/referencia-unica.jpg"
+        )
+        asignar_imagenes_referencia_ventas([producto])
+        html = render_to_string(
+            "almacen/productos/index.html", {"productos": [producto], "q": ""}
+        )
+        self.assertIn("ventas/catalogo/productos/referencia-unica.jpg", html)
+        self.assertIn("Imagen de referencia de Ventas", html)
+
+    def test_sin_imagen_muestra_placeholder(self):
+        producto = self.crear_producto("IMG-NINGUNA")
+        asignar_imagenes_referencia_ventas([producto])
+        html = render_to_string(
+            "almacen/productos/index.html", {"productos": [producto], "q": ""}
+        )
+        self.assertIn("almacen-producto-img-placeholder", html)
+
+    def test_formulario_edicion_identifica_referencia_ventas(self):
+        producto = self.crear_producto("IMG-FORM")
+        self.vincular_ventas(
+            producto, "VENTA-FORM", "ventas/catalogo/productos/formulario.jpg"
+        )
+        self.client.force_login(self.usuario)
+        respuesta = self.client.get(
+            reverse("almacen:producto_update", args=[producto.pk])
+        )
+        self.assertContains(respuesta, "Imagen de referencia de Ventas")
+        self.assertContains(respuesta, "formulario.jpg")
+
+    def test_varias_imagenes_distintas_no_eligen_una_arbitrariamente(self):
+        producto = self.crear_producto("IMG-AMBIGUA")
+        self.vincular_ventas(
+            producto, "VENTA-A", "ventas/catalogo/productos/a.jpg"
+        )
+        self.vincular_ventas(
+            producto, "VENTA-B", "ventas/catalogo/productos/b.jpg"
+        )
+        asignar_imagenes_referencia_ventas([producto])
+        self.assertIsNone(producto.imagen_referencia_ventas)
+        html = render_to_string(
+            "almacen/productos/index.html", {"productos": [producto], "q": ""}
+        )
+        self.assertIn("almacen-producto-img-placeholder", html)
+        self.assertNotIn("ventas/catalogo/productos/a.jpg", html)
+        self.assertNotIn("ventas/catalogo/productos/b.jpg", html)
+
+    def test_existencias_aplican_la_misma_prioridad_visual(self):
+        almacen = AlmacenFisico.objects.create(
+            empresa=AlmacenFisico.Empresa.GDS, nombre="Almacén imágenes"
+        )
+        ubicacion = UbicacionAlmacen.objects.create(
+            almacen=almacen, nombre="Ubicación imágenes"
+        )
+        producto = self.crear_producto("IMG-EXISTENCIA")
+        self.vincular_ventas(
+            producto, "VENTA-EX", "ventas/catalogo/productos/existencia.jpg"
+        )
+        existencia = ExistenciaAlmacen.objects.create(
+            producto=producto, ubicacion=ubicacion, cantidad_total=Decimal("1.00")
+        )
+        asignar_imagenes_referencia_ventas([producto])
+        html = render_to_string(
+            "almacen/existencias/index.html",
+            {"existencias": [existencia], "q": ""},
+        )
+        self.assertIn("ventas/catalogo/productos/existencia.jpg", html)
+
+
+class SeleccionUbicacionExistenciaTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.usuario = get_user_model().objects.create_superuser(
+            username="selector-almacen",
+            email="selector@example.test",
+            password="prueba",
+        )
+        cls.principal = AlmacenFisico.objects.create(
+            empresa=AlmacenFisico.Empresa.GDS,
+            nombre="Almacén Principal",
+        )
+        cls.trasero = AlmacenFisico.objects.create(
+            empresa=AlmacenFisico.Empresa.GDS,
+            nombre="Almacén Trasero",
+        )
+        cls.principal_a1 = UbicacionAlmacen.objects.create(
+            almacen=cls.principal,
+            nombre="Rack A · Espacio 1",
+            rack="Rack A",
+            espacio=1,
+        )
+        cls.principal_r3 = UbicacionAlmacen.objects.create(
+            almacen=cls.principal,
+            nombre="Rack R · Espacio 3",
+            rack="Rack R",
+            espacio=3,
+        )
+        cls.trasero_a1 = UbicacionAlmacen.objects.create(
+            almacen=cls.trasero,
+            nombre="Rack A · Espacio 1",
+            rack="Rack A",
+            espacio=1,
+        )
+        cls.sin_mapa = UbicacionAlmacen.objects.create(
+            almacen=cls.principal,
+            nombre="Zona histórica",
+        )
+        cls.categoria = CategoriaAlmacen.objects.create(nombre="Consumibles selector")
+        cls.unidad = UnidadMedidaAlmacen.objects.create(
+            nombre="Pieza selector", clave="PZSEL"
+        )
+        cls.producto = ProductoAlmacen.objects.create(
+            codigo="SEL-001",
+            sku="SKU-BUSCABLE",
+            nombre="Producto seleccionable",
+            marca="Marca prueba",
+            categoria=cls.categoria,
+            unidad=cls.unidad,
+            ubicacion_predeterminada=cls.principal_a1,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.usuario)
+
+    def datos_existencia(self, ubicacion=None, almacen=None, producto=None):
+        return {
+            "producto": (producto or self.producto).pk,
+            "almacen": (almacen or self.principal).pk,
+            "ubicacion": (ubicacion or self.principal_a1).pk,
+            "cantidad_total": "5.00",
+            "observaciones": "Alta mediante selector",
+            "activo": "on",
+        }
+
+    def test_alta_producto_oculta_ubicacion_y_edicion_la_conserva(self):
+        respuesta = self.client.get(reverse("almacen:producto_create"))
+        self.assertNotContains(respuesta, 'name="ubicacion_predeterminada"')
+
+        respuesta = self.client.get(
+            reverse("almacen:producto_update", args=[self.producto.pk])
+        )
+        self.assertContains(respuesta, 'name="ubicacion_predeterminada"')
+        self.assertEqual(
+            ProductoAlmacen.objects.get(pk=self.producto.pk).ubicacion_predeterminada,
+            self.principal_a1,
+        )
+
+    def test_formulario_producto_crea_sin_ubicacion_predeterminada(self):
+        form = ProductoAlmacenForm(
+            {
+                "codigo": "SEL-002",
+                "nombre": "Producto sin ubicación",
+                "categoria": self.categoria.pk,
+                "unidad": self.unidad.pk,
+                "tipo_control": ProductoAlmacen.TipoControl.CONSUMIBLE,
+                "stock_minimo": "0",
+                "dias_alerta_caducidad": "30",
+                "meses_alerta_obsolescencia": "12",
+                "estado_uso": ProductoAlmacen.EstadoUso.NUEVO,
+                "activo": "on",
+            },
+            mostrar_ubicacion_predeterminada=False,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertIsNone(form.save().ubicacion_predeterminada)
+
+    def test_busqueda_ajax_encuentra_por_sku(self):
+        respuesta = self.client.get(
+            reverse("almacen:buscar_productos_ajax"), {"q": "SKU-BUSCABLE"}
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json()["results"][0]["id"], self.producto.pk)
+
+    def test_endpoint_separa_principal_y_trasero(self):
+        principal = self.client.get(
+            reverse("almacen:ubicaciones_almacen_ajax", args=[self.principal.pk])
+        ).json()["ubicaciones"]
+        trasero = self.client.get(
+            reverse("almacen:ubicaciones_almacen_ajax", args=[self.trasero.pk])
+        ).json()["ubicaciones"]
+        self.assertIn(self.principal_a1.pk, {item["id"] for item in principal})
+        self.assertNotIn(self.trasero_a1.pk, {item["id"] for item in principal})
+        self.assertIn(self.trasero_a1.pk, {item["id"] for item in trasero})
+
+    def test_rechaza_ubicacion_de_otro_almacen(self):
+        form = ExistenciaAlmacenForm(
+            self.datos_existencia(ubicacion=self.trasero_a1, almacen=self.principal)
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("ubicacion", form.errors)
+
+    def test_registra_existencia_en_principal_y_fallback_sin_mapa(self):
+        for ubicacion in (self.principal_a1, self.sin_mapa):
+            form = ExistenciaAlmacenForm(self.datos_existencia(ubicacion=ubicacion))
+            self.assertTrue(form.is_valid(), form.errors)
+            existencia = form.save()
+            self.assertEqual(existencia.ubicacion, ubicacion)
+            existencia.delete()
+
+    def test_evitar_duplicado_producto_ubicacion(self):
+        ExistenciaAlmacen.objects.create(
+            producto=self.producto,
+            ubicacion=self.principal_a1,
+            cantidad_total=Decimal("1.00"),
+        )
+        form = ExistenciaAlmacenForm(self.datos_existencia())
+        self.assertFalse(form.is_valid())
+        self.assertIn("__all__", form.errors)
+
+    def test_edicion_precarga_y_permite_cambiar_ubicacion(self):
+        existencia = ExistenciaAlmacen.objects.create(
+            producto=self.producto,
+            ubicacion=self.principal_a1,
+            cantidad_total=Decimal("1.00"),
+        )
+        form = ExistenciaAlmacenForm(instance=existencia)
+        self.assertEqual(form.initial["almacen"], self.principal.pk)
+        form = ExistenciaAlmacenForm(
+            self.datos_existencia(ubicacion=self.principal_r3),
+            instance=existencia,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().ubicacion, self.principal_r3)
+
+    def test_formulario_incluye_modo_mapa_y_zigzag_rack_r(self):
+        respuesta = self.client.get(reverse("almacen:existencia_create"))
+        self.assertContains(respuesta, 'data-modo-seleccion="true"')
+        self.assertContains(respuesta, "mapa_racks_selector.css")
+        self.assertContains(respuesta, "existencias_form.js")
+        self.assertContains(respuesta, "ubicacionFallback")
+
+
 class UbicacionesFisicasGDSTests(TestCase):
     def setUp(self):
         self.principal, _ = AlmacenFisico.objects.get_or_create(
@@ -2846,6 +3129,37 @@ class UbicacionesFisicasGDSTests(TestCase):
         self.assertIn("Ver mapa", html_existencias)
         self.assertIn('data-mapa="TRASERO"', html_existencias)
         self.assertNotIn('data-mapa="PRINCIPAL"', html_existencias)
+
+        producto.ubicacion_predeterminada = trasero
+        producto.save(update_fields=["ubicacion_predeterminada", "actualizado_en"])
+        producto_principal = ProductoAlmacen.objects.create(
+            codigo="MAPA-PRINCIPAL",
+            nombre="Producto mapa principal",
+            categoria=categoria,
+            unidad=unidad,
+            ubicacion_predeterminada=principal,
+        )
+        producto_demo = ProductoAlmacen.objects.create(
+            codigo="MAPA-DEMO",
+            nombre="Producto sin mapa operativo",
+            categoria=categoria,
+            unidad=unidad,
+            ubicacion_predeterminada=ubicacion_demo,
+        )
+        html_inventario = render_to_string(
+            "almacen/productos/index.html",
+            {
+                "productos": [producto_principal, producto, producto_demo],
+                "q": "",
+            },
+        )
+
+        self.assertEqual(html_inventario.count("Ver mapa"), 2)
+        self.assertIn('data-mapa="PRINCIPAL"', html_inventario)
+        self.assertIn('data-mapa="TRASERO"', html_inventario)
+        self.assertNotIn('data-ubicacion="DEMO', html_inventario)
+        self.assertIn("almacen_principal.png", html_inventario)
+        self.assertIn("almacen_trasero.png", html_inventario)
 
     def test_almacen_demo_no_aporta_stock_ni_ubicaciones_operativas(self):
         demo = AlmacenFisico.objects.create(
