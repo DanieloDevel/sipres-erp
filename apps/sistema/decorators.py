@@ -1,7 +1,7 @@
 from functools import wraps
 
 from django.core.exceptions import PermissionDenied
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import render
 from django.contrib import messages
 from django.shortcuts import redirect
@@ -45,6 +45,22 @@ def permiso_modulo_required(clave_modulo, accion='ver'):
                         operacion=request.resolver_match.url_name if request.resolver_match else '',
                         objetivo_id=kwargs.get('pk'),
                         motivo='permiso_insuficiente',
+                    )
+                acepta_json = (
+                    request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+                    or 'application/json' in request.headers.get('Accept', '')
+                )
+                if acepta_json:
+                    return JsonResponse(
+                        {
+                            'ok': False,
+                            'codigo': 'PERMISO_DENEGADO',
+                            'error': (
+                                f'No tienes permiso {clave_modulo}/{accion} '
+                                'para realizar esta operación.'
+                            ),
+                        },
+                        status=403,
                     )
                 return render(
                     request,

@@ -5,6 +5,7 @@ from django.urls import reverse
 from apps.ventas.models import (
     Cliente,
     Cotizacion,
+    CotizacionDetalle,
     ExpedienteServicio,
     ProductoCotizable,
     RevisionPropuestaSiteSurvey,
@@ -87,6 +88,176 @@ class PropuestasSiteSurveyCotizacionTests(TestCase):
             RevisionPropuestaSiteSurvey.objects.get(clave=propuesta["clave"]).estado,
             RevisionPropuestaSiteSurvey.Estado.INCORPORADA,
         )
+
+    def test_eliminar_partida_libera_propuesta_y_permite_reincorporarla(self):
+        propuesta = self._propuestas()[0]
+        self._post_individual(propuesta)
+        revision = RevisionPropuestaSiteSurvey.objects.get(
+            cotizacion=self.cotizacion,
+            clave=propuesta["clave"],
+        )
+        detalle_anterior_id = revision.detalle_id
+
+        respuesta = self.client.post(
+            reverse("ventas:cotizacion_detalle_delete", args=[detalle_anterior_id])
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        revision.refresh_from_db()
+        self.assertEqual(revision.estado, RevisionPropuestaSiteSurvey.Estado.PENDIENTE)
+        self.assertIsNone(revision.detalle_id)
+        self.assertTrue(self._propuestas()[0]["pendiente"])
+
+        self._post_individual(self._propuestas()[0])
+        revision.refresh_from_db()
+        self.assertEqual(revision.estado, RevisionPropuestaSiteSurvey.Estado.INCORPORADA)
+        self.assertNotEqual(revision.detalle_id, detalle_anterior_id)
+        self.assertEqual(self.cotizacion.detalles.filter(activo=True).count(), 1)
+
+    def test_ciclo_incorporar_eliminar_es_repetible_sin_duplicados_activos(self):
+        propuesta = self._propuestas()[0]
+        for _ in range(3):
+            self._post_individual(self._propuestas()[0])
+            revision = RevisionPropuestaSiteSurvey.objects.get(
+                cotizacion=self.cotizacion,
+                clave=propuesta["clave"],
+            )
+            self.assertEqual(self.cotizacion.detalles.filter(activo=True).count(), 1)
+            self.client.post(
+                reverse("ventas:cotizacion_detalle_delete", args=[revision.detalle_id])
+            )
+            revision.refresh_from_db()
+            self.assertEqual(revision.estado, RevisionPropuestaSiteSurvey.Estado.PENDIENTE)
+            self.assertEqual(self.cotizacion.detalles.filter(activo=True).count(), 0)
+
+    def test_incorporacion_masiva_reincorpora_partida_eliminada(self):
+        primera = self._propuestas()[0]
+        self._post_individual(primera)
+        revision = RevisionPropuestaSiteSurvey.objects.get(
+            cotizacion=self.cotizacion,
+            clave=primera["clave"],
+        )
+        self.client.post(
+            reverse("ventas:cotizacion_detalle_delete", args=[revision.detalle_id])
+        )
+        self.client.post(
+            reverse(
+                "ventas:site_survey_agregar_sugerencias_masivas",
+                args=[self.site_survey.pk],
+            ),
+            {
+                "accion": "seleccionadas",
+                "claves": [primera["clave"]],
+                "cotizacion_id": self.cotizacion.pk,
+            },
+        )
+        revision.refresh_from_db()
+        self.assertEqual(revision.estado, RevisionPropuestaSiteSurvey.Estado.INCORPORADA)
+        self.assertEqual(self.cotizacion.detalles.filter(activo=True).count(), 1)
+
+    def test_eliminar_varias_partidas_libera_solo_sus_propuestas(self):
+        primera, segunda = self._propuestas()
+        self._post_individual(primera)
+        self._post_individual(segunda)
+        revisiones = list(
+            RevisionPropuestaSiteSurvey.objects.filter(cotizacion=self.cotizacion)
+        )
+        for revision in revisiones:
+            self.client.post(
+                reverse("ventas:cotizacion_detalle_delete", args=[revision.detalle_id])
+            )
+        self.assertEqual(
+            RevisionPropuestaSiteSurvey.objects.filter(
+                cotizacion=self.cotizacion,
+                estado=RevisionPropuestaSiteSurvey.Estado.PENDIENTE,
+            ).count(),
+            2,
+        )
+        self.assertEqual(self.cotizacion.detalles.filter(activo=True).count(), 0)
+
+    def test_eliminar_incorporada_no_recupera_propuesta_descartada(self):
+        primera, segunda = self._propuestas()
+        self._post_individual(primera)
+        self.client.post(
+            reverse(
+                "ventas:site_survey_completar_revision_propuestas",
+                args=[self.site_survey.pk],
+            ),
+            {"cotizacion_id": self.cotizacion.pk},
+        )
+        incorporada = RevisionPropuestaSiteSurvey.objects.get(
+            cotizacion=self.cotizacion,
+            clave=primera["clave"],
+        )
+        descartada = RevisionPropuestaSiteSurvey.objects.get(
+            cotizacion=self.cotizacion,
+            clave=segunda["clave"],
+        )
+        self.client.post(
+            reverse("ventas:cotizacion_detalle_delete", args=[incorporada.detalle_id])
+        )
+        descartada.refresh_from_db()
+        self.assertEqual(descartada.estado, RevisionPropuestaSiteSurvey.Estado.DESCARTADA)
+
+    def test_revision_incorporada_con_detalle_inactivo_se_presenta_pendiente(self):
+        propuesta = self._propuestas()[0]
+        self._post_individual(propuesta)
+        revision = RevisionPropuestaSiteSurvey.objects.get(
+            cotizacion=self.cotizacion,
+            clave=propuesta["clave"],
+        )
+        revision.detalle.__class__.objects.filter(pk=revision.detalle_id).update(activo=False)
+        presentada = self._propuestas()[0]
+        self.assertTrue(presentada["pendiente"])
+        self.assertFalse(presentada["agregada"])
+
+    def test_misma_descripcion_con_cantidades_distintas_no_se_confunde(self):
+        CotizacionDetalle.objects.create(
+            cotizacion=self.cotizacion,
+            partida=1,
+            tipo=CotizacionDetalle.TipoConcepto.MATERIAL,
+            cantidad=1,
+            unidad="PZA",
+            descripcion="Conector de red",
+            descripcion_original_site_survey="Conector de red",
+        )
+        sugerencias = [
+            {
+                "texto_original": "Conector de red",
+                "texto": "Conector de red",
+                "cantidad": 1,
+                "unidad": "PZA",
+                "tipo_detectado": "MATERIAL",
+            },
+            {
+                "texto_original": "Conector de red",
+                "texto": "Conector de red",
+                "cantidad": 2,
+                "unidad": "PZA",
+                "tipo_detectado": "MATERIAL",
+            },
+        ]
+        presentadas = presentar_propuestas(
+            site_survey=self.site_survey,
+            cotizacion=self.cotizacion,
+            sugerencias=sugerencias,
+        )
+        self.assertTrue(presentadas[0]["agregada"])
+        self.assertTrue(presentadas[1]["pendiente"])
+
+    def test_cotizacion_bloqueada_no_permite_eliminar_partida_incorporada(self):
+        propuesta = self._propuestas()[0]
+        self._post_individual(propuesta)
+        revision = RevisionPropuestaSiteSurvey.objects.get(
+            cotizacion=self.cotizacion,
+            clave=propuesta["clave"],
+        )
+        detalle_id = revision.detalle_id
+        self.cotizacion.estado = Cotizacion.EstadoCotizacion.EN_REVISION_VENTAS
+        self.cotizacion.save(update_fields=["estado"])
+        self.client.post(reverse("ventas:cotizacion_detalle_delete", args=[detalle_id]))
+        revision.refresh_from_db()
+        self.assertEqual(revision.estado, RevisionPropuestaSiteSurvey.Estado.INCORPORADA)
+        self.assertTrue(self.cotizacion.detalles.filter(pk=detalle_id).exists())
 
     def test_agregar_seleccionadas_y_todas_solo_incorpora_pendientes(self):
         primera, segunda = self._propuestas()
@@ -203,6 +374,40 @@ class PropuestasSiteSurveyCotizacionTests(TestCase):
                 cotizacion=version_dos, clave=propuesta["clave"]
             ).exists()
         )
+
+    def test_eliminar_en_una_version_no_libera_la_propuesta_de_otra(self):
+        version_dos = Cotizacion.objects.create(
+            cliente=self.cliente,
+            expediente=self.expediente,
+            creada_por=self.usuario,
+            consecutivo=self.cotizacion.consecutivo,
+            version=2,
+            estado=Cotizacion.EstadoCotizacion.BORRADOR,
+        )
+        propuesta_original = self._propuestas()[0]
+        propuesta_version = self._propuestas(version_dos)[0]
+        self._post_individual(propuesta_original)
+        self._post_individual(propuesta_version, version_dos)
+        revision_original = RevisionPropuestaSiteSurvey.objects.get(
+            cotizacion=self.cotizacion,
+            clave=propuesta_original["clave"],
+        )
+        revision_version = RevisionPropuestaSiteSurvey.objects.get(
+            cotizacion=version_dos,
+            clave=propuesta_version["clave"],
+        )
+
+        self.client.post(
+            reverse(
+                "ventas:cotizacion_detalle_delete",
+                args=[revision_original.detalle_id],
+            )
+        )
+        revision_original.refresh_from_db()
+        revision_version.refresh_from_db()
+        self.assertEqual(revision_original.estado, RevisionPropuestaSiteSurvey.Estado.PENDIENTE)
+        self.assertEqual(revision_version.estado, RevisionPropuestaSiteSurvey.Estado.INCORPORADA)
+        self.assertTrue(version_dos.detalles.filter(pk=revision_version.detalle_id).exists())
 
     def test_usuario_sin_permiso_no_puede_modificar_propuestas(self):
         self.client.force_login(self.sin_permiso)

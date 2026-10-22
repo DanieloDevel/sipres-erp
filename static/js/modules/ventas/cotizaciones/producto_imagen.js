@@ -69,6 +69,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     function getCookie(name) {
+        if (window.SIPRES_COTIZADOR_CSRF) {
+            return window.SIPRES_COTIZADOR_CSRF;
+        }
         let cookieValue = null;
 
         if (document.cookie && document.cookie !== "") {
@@ -88,6 +91,41 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         return cookieValue;
+    }
+
+    async function readJsonResponse(response) {
+        if (response.redirected || response.status === 401) {
+            throw new Error(
+                "Tu sesión expiró. Inicia sesión nuevamente y vuelve a intentarlo."
+            );
+        }
+
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.includes("application/json")) {
+            if (response.status === 403) {
+                throw new Error(
+                    "La solicitud fue rechazada por la protección CSRF. " +
+                    "Recarga la página antes de volver a intentarlo."
+                );
+            }
+            throw new Error(
+                `El servidor devolvió una respuesta inesperada (HTTP ${response.status}).`
+            );
+        }
+
+        let data;
+        try {
+            data = await response.json();
+        } catch (jsonError) {
+            throw new Error("El servidor devolvió un JSON inválido.");
+        }
+
+        if (!response.ok || !data.ok) {
+            throw new Error(
+                data.error || `No se pudo completar la operación (HTTP ${response.status}).`
+            );
+        }
+        return data;
     }
 
 
@@ -297,10 +335,20 @@ document.addEventListener("DOMContentLoaded", function () {
         const currentImage = (
             button.dataset.currentImage || ""
         );
+        const imageScope = button.dataset.imageScope || "partida";
 
         nombreProducto.textContent = productName;
 
         resetEditor();
+
+        if (imageScope === "catalogo") {
+            setStatus(
+                "Esta imagen pertenece al producto del catálogo y se mostrará " +
+                "en las demás cotizaciones que utilicen el mismo producto."
+            );
+        } else {
+            setStatus("Esta imagen se guardará únicamente en esta partida.");
+        }
 
         const parentModal = button.closest(".modal");
 
@@ -629,14 +677,7 @@ document.addEventListener("DOMContentLoaded", function () {
                             }
                         );
 
-                        const data = await response.json();
-
-                        if (!response.ok || !data.ok) {
-                            throw new Error(
-                                data.error
-                                || "No se pudo guardar la imagen."
-                            );
-                        }
+                        await readJsonResponse(response);
 
                         setStatus(
                             "Imagen guardada correctamente.",
@@ -729,14 +770,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     }
                 );
 
-                const data = await response.json();
-
-                if (!response.ok || !data.ok) {
-                    throw new Error(
-                        data.error
-                        || "No se pudo eliminar la imagen."
-                    );
-                }
+                await readJsonResponse(response);
 
                 window.location.reload();
 

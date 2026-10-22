@@ -29,6 +29,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     function getCookie(name) {
+        if (window.SIPRES_COTIZADOR_CSRF) {
+            return window.SIPRES_COTIZADOR_CSRF;
+        }
         let cookieValue = null;
 
         if (

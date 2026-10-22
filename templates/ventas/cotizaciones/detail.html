@@ -546,6 +546,7 @@
                                                             class="cotizador-product-image-empty-btn js-product-image-editor-open"
                                                             title="Agregar imagen al producto"
                                                             data-product-name="{{ detalle.producto_cotizable.nombre|escape }}"
+                                                            data-image-scope="catalogo"
                                                             data-save-url="{% url 'ventas:cotizacion_producto_imagen_guardar_ajax' detalle.pk %}"
                                                             data-delete-url="{% url 'ventas:cotizacion_producto_imagen_eliminar_ajax' detalle.pk %}"
                                                             data-current-image="">
@@ -577,6 +578,7 @@
                                                             class="cotizador-product-image-empty-btn js-product-image-editor-open"
                                                             title="Agregar imagen al concepto"
                                                             data-product-name="{{ detalle.nombre_concepto|default:detalle.descripcion|striptags|escape }}"
+                                                            data-image-scope="partida"
                                                             data-save-url="{% url 'ventas:cotizacion_producto_imagen_guardar_ajax' detalle.pk %}"
                                                             data-delete-url="{% url 'ventas:cotizacion_producto_imagen_eliminar_ajax' detalle.pk %}"
                                                             data-current-image="">
@@ -1476,6 +1478,7 @@
                                     <button type="button"
                                             class="btn btn-outline-primary js-product-image-editor-open"
                                             data-product-name="{{ detalle.producto_cotizable.nombre|escape }}"
+                                            data-image-scope="catalogo"
                                             data-save-url="{% url 'ventas:cotizacion_producto_imagen_guardar_ajax' detalle.pk %}"
                                             data-delete-url="{% url 'ventas:cotizacion_producto_imagen_eliminar_ajax' detalle.pk %}"
                                             data-current-image="{{ detalle.producto_cotizable.imagen_url_protegida }}">
@@ -1527,6 +1530,7 @@
                                     <button type="button"
                                             class="btn btn-outline-primary js-product-image-editor-open"
                                             data-product-name="{{ detalle.nombre_concepto|default:detalle.descripcion|striptags|escape }}"
+                                            data-image-scope="partida"
                                             data-save-url="{% url 'ventas:cotizacion_producto_imagen_guardar_ajax' detalle.pk %}"
                                             data-delete-url="{% url 'ventas:cotizacion_producto_imagen_eliminar_ajax' detalle.pk %}"
                                             data-current-image="{{ detalle.imagen_manual_url_protegida }}">
@@ -1957,17 +1961,17 @@ document.addEventListener("DOMContentLoaded", function () {
     {% endif %}
     {% include "ventas/cotizaciones/partials/adicionales_importar.html" %}
     <script>window.SIPRES_COTIZADOR_CSRF = "{{ csrf_token }}";</script>
-    <script src="{% static 'js/modules/ventas/cotizaciones/guardar_cambios.js' %}?v=3"></script>
+    <script src="{% static 'js/modules/ventas/cotizaciones/guardar_cambios.js' %}?v=csrf-1"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/enviar_direccion.js' %}?v=2"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/catalogo_colapsable.js' %}?v=1"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/costos_vinculos.js' %}?v=2"></script>
-    <script src="{% static 'js/modules/ventas/cotizaciones/producto_imagen.js' %}?v=1"></script>
-    <script src="{% static 'js/modules/ventas/cotizaciones/sat_buscador.js' %}?v=local-sat-1"></script>
-    <script src="{% static 'js/modules/ventas/cotizacion_validacion.js' %}?v=6"></script>
+    <script src="{% static 'js/modules/ventas/cotizaciones/producto_imagen.js' %}?v=csrf-1"></script>
+    <script src="{% static 'js/modules/ventas/cotizaciones/sat_buscador.js' %}?v=csrf-1"></script>
+    <script src="{% static 'js/modules/ventas/cotizacion_validacion.js' %}?v=csrf-1"></script>
     <script src="{% static 'js/modules/ventas/cotizacion_configuracion.js' %}?v=2"></script>
     <script src="{% static 'js/modules/ventas/cotizador.js' %}?v=reordenar-guardado-3"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/acciones_partida.js' %}?v=1"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/revisar_existencia.js' %}?v=1"></script>
-    <script src="{% static 'js/modules/ventas/cotizaciones/duplicar_partida.js' %}?v=2"></script>
+    <script src="{% static 'js/modules/ventas/cotizaciones/duplicar_partida.js' %}?v=csrf-1"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/asistente_flujo.js' %}?v=1"></script>
 {% endblock %}

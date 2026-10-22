@@ -58,8 +58,46 @@
 
         let validando = false;
 
+        async function leerRespuestaJSON(respuesta) {
+            if (respuesta.redirected || respuesta.status === 401) {
+                throw new Error(
+                    "Tu sesión expiró. Inicia sesión nuevamente y vuelve a intentarlo."
+                );
+            }
+
+            const tipo = respuesta.headers.get("content-type") || "";
+            if (!tipo.includes("application/json")) {
+                if (respuesta.status === 403) {
+                    throw new Error(
+                        "La solicitud fue rechazada por la protección CSRF. " +
+                        "Recarga la página antes de volver a intentarlo."
+                    );
+                }
+                throw new Error(
+                    `El servidor devolvió una respuesta inesperada (HTTP ${respuesta.status}).`
+                );
+            }
+
+            let datos;
+            try {
+                datos = await respuesta.json();
+            } catch (errorJSON) {
+                throw new Error("El servidor devolvió un JSON inválido.");
+            }
+
+            if (!respuesta.ok || !datos.ok) {
+                throw new Error(
+                    datos.error || `No se pudo completar la operación (HTTP ${respuesta.status}).`
+                );
+            }
+            return datos;
+        }
+
 
         function obtenerCookie(nombre) {
+            if (window.SIPRES_COTIZADOR_CSRF) {
+                return window.SIPRES_COTIZADOR_CSRF;
+            }
             const cookies = document.cookie
                 ? document.cookie.split(";")
                 : [];
@@ -612,22 +650,7 @@
                     }
                 );
 
-                let datos = {};
-
-                try {
-                    datos = await respuesta.json();
-                } catch (errorJSON) {
-                    throw new Error(
-                        "El servidor devolvió una respuesta no válida."
-                    );
-                }
-
-                if (!respuesta.ok || !datos.ok) {
-                    throw new Error(
-                        datos.error ||
-                        "No se pudo resolver el duplicado."
-                    );
-                }
+                const datos = await leerRespuestaJSON(respuesta);
 
                 if (recargarPagina) {
                     window.location.reload();
@@ -725,34 +748,7 @@
                 );
 
 
-                let datos = {};
-
-
-                try {
-
-                    datos =
-                        await respuesta.json();
-
-                } catch (errorJSON) {
-
-                    throw new Error(
-                        "El servidor devolvió una respuesta no válida."
-                    );
-
-                }
-
-
-                if (
-                    !respuesta.ok
-                    || !datos.ok
-                ) {
-
-                    throw new Error(
-                        datos.error
-                        || "No se pudo completar la validación."
-                    );
-
-                }
+                const datos = await leerRespuestaJSON(respuesta);
 
 
                 renderizarResultado(

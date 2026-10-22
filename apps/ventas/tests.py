@@ -1735,7 +1735,7 @@ class CotizacionDescripcionManualDireccionTests(TestCase):
         respuesta = self.client.get(
             reverse("ventas:cotizacion_detail", args=[self.cotizacion.pk])
         )
-        self.assertContains(respuesta, "guardar_cambios.js?v=3")
+        self.assertContains(respuesta, "guardar_cambios.js?v=csrf-1")
         self.assertContains(respuesta, "enviar_direccion.js?v=2")
 
 

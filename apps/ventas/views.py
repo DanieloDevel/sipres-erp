@@ -203,6 +203,7 @@ from apps.ventas.services.cotizacion_asunto_local import (
     generar_sugerencias_asunto_site_survey,
 )
 from apps.ventas.services.propuestas_site_survey import (
+    liberar_revisiones_de_detalle,
     presentar_propuestas,
     recuperar_propuesta,
     registrar_revision,
@@ -2378,6 +2379,7 @@ def obtener_destino_imagen_desde_detalle(request, pk):
             JsonResponse(
                 {
                     "ok": False,
+                    "codigo": "COTIZACION_BLOQUEADA",
                     "error": ("La cotización ya no se puede editar."),
                 },
                 status=403,
@@ -2391,6 +2393,7 @@ def obtener_destino_imagen_desde_detalle(request, pk):
             JsonResponse(
                 {
                     "ok": False,
+                    "codigo": "IMAGEN_NO_PERMITIDA",
                     "error": ("Los servicios y la mano de obra " "no utilizan imagen."),
                 },
                 status=400,
@@ -2429,6 +2432,7 @@ def cotizacion_producto_imagen_guardar_ajax(request, pk):
         return JsonResponse(
             {
                 "ok": False,
+                "codigo": "ARCHIVO_AUSENTE",
                 "error": "No se recibió ninguna imagen.",
             },
             status=400,
@@ -2438,6 +2442,7 @@ def cotizacion_producto_imagen_guardar_ajax(request, pk):
         return JsonResponse(
             {
                 "ok": False,
+                "codigo": "ARCHIVO_DEMASIADO_GRANDE",
                 "error": ("La imagen no puede superar los 12 MB."),
             },
             status=400,
@@ -2458,6 +2463,7 @@ def cotizacion_producto_imagen_guardar_ajax(request, pk):
         return JsonResponse(
             {
                 "ok": False,
+                "codigo": "IMAGEN_INVALIDA",
                 "error": ("El archivo recibido no es " "una imagen válida."),
             },
             status=400,
@@ -2485,76 +2491,89 @@ def cotizacion_producto_imagen_guardar_ajax(request, pk):
     # PRODUCTO DEL CATÁLOGO
     # =====================================================
 
-    if destino == "producto":
-        producto = detalle.producto_cotizable
+    try:
+        if destino == "producto":
+            producto = detalle.producto_cotizable
 
-        nombre_archivo = f"producto-{producto.pk}-" f"{uuid.uuid4().hex[:12]}.png"
+            nombre_archivo = f"producto-{producto.pk}-" f"{uuid.uuid4().hex[:12]}.png"
 
-        imagen_anterior = producto.imagen.name if producto.imagen else None
+            imagen_anterior = producto.imagen.name if producto.imagen else None
 
-        storage = producto.imagen.storage
+            storage = producto.imagen.storage
 
-        producto.imagen.save(
-            nombre_archivo,
-            ContentFile(buffer.getvalue()),
-            save=False,
-        )
+            producto.imagen.save(
+                nombre_archivo,
+                ContentFile(buffer.getvalue()),
+                save=False,
+            )
 
-        producto.mostrar_imagen_cotizacion = True
+            producto.mostrar_imagen_cotizacion = True
 
-        producto.save(
-            update_fields=[
-                "imagen",
-                "mostrar_imagen_cotizacion",
-                "actualizado_en",
-            ]
-        )
+            producto.save(
+                update_fields=[
+                    "imagen",
+                    "mostrar_imagen_cotizacion",
+                    "actualizado_en",
+                ]
+            )
 
-        CotizacionDetalle.objects.filter(pk=detalle.pk).update(mostrar_imagen=True)
+            CotizacionDetalle.objects.filter(pk=detalle.pk).update(mostrar_imagen=True)
 
-        if imagen_anterior and imagen_anterior != producto.imagen.name:
-            try:
-                storage.delete(imagen_anterior)
-            except Exception:
-                pass
+            if imagen_anterior and imagen_anterior != producto.imagen.name:
+                try:
+                    storage.delete(imagen_anterior)
+                except Exception:
+                    pass
 
-        imagen_url = producto.imagen_url_protegida
+            imagen_url = producto.imagen_url_protegida
 
     # =====================================================
     # CONCEPTO MANUAL
     # =====================================================
 
-    else:
-        nombre_archivo = f"concepto-{detalle.pk}-" f"{uuid.uuid4().hex[:12]}.png"
+        else:
+            nombre_archivo = f"concepto-{detalle.pk}-" f"{uuid.uuid4().hex[:12]}.png"
 
-        imagen_anterior = detalle.imagen_manual.name if detalle.imagen_manual else None
+            imagen_anterior = detalle.imagen_manual.name if detalle.imagen_manual else None
 
-        storage = detalle.imagen_manual.storage
+            storage = detalle.imagen_manual.storage
 
-        detalle.imagen_manual.save(
-            nombre_archivo,
-            ContentFile(buffer.getvalue()),
-            save=False,
-        )
+            detalle.imagen_manual.save(
+                nombre_archivo,
+                ContentFile(buffer.getvalue()),
+                save=False,
+            )
 
-        nueva_imagen = detalle.imagen_manual.name
+            nueva_imagen = detalle.imagen_manual.name
 
         # IMPORTANTE:
         # usamos update() para que cambiar una fotografía
         # no invalide la validación de la cotización.
-        CotizacionDetalle.objects.filter(pk=detalle.pk).update(
-            imagen_manual=nueva_imagen,
-            mostrar_imagen=True,
+            CotizacionDetalle.objects.filter(pk=detalle.pk).update(
+                imagen_manual=nueva_imagen,
+                mostrar_imagen=True,
+            )
+
+            if imagen_anterior and imagen_anterior != nueva_imagen:
+                try:
+                    storage.delete(imagen_anterior)
+                except Exception:
+                    pass
+
+            detalle.imagen_manual.name = nueva_imagen
+            imagen_url = detalle.imagen_manual_url_protegida
+    except (OSError, PermissionError):
+        return JsonResponse(
+            {
+                "ok": False,
+                "codigo": "ALMACENAMIENTO_NO_DISPONIBLE",
+                "error": (
+                    "No fue posible guardar la imagen en el almacenamiento privado. "
+                    "Solicita revisar el volumen multimedia del laboratorio."
+                ),
+            },
+            status=503,
         )
-
-        if imagen_anterior and imagen_anterior != nueva_imagen:
-            try:
-                storage.delete(imagen_anterior)
-            except Exception:
-                pass
-
-        detalle.imagen_manual.name = nueva_imagen
-        imagen_url = detalle.imagen_manual_url_protegida
 
     return JsonResponse(
         {
@@ -2657,6 +2676,7 @@ def cotizacion_configuracion_ajax(request, pk):
         return JsonResponse(
             {
                 "ok": False,
+                "codigo": "COTIZACION_BLOQUEADA",
                 "error": (
                     "La cotización ya no se puede modificar "
                     "porque está bloqueada para edición."
@@ -3071,9 +3091,10 @@ def cotizacion_duplicado_aceptar_ajax(request, pk):
 @login_required
 @permiso_modulo_required("VENTAS", "editar")
 @require_POST
+@transaction.atomic
 def cotizacion_duplicado_eliminar_ajax(request, pk):
     cotizacion = get_object_or_404(
-        Cotizacion.objects.select_related(
+        Cotizacion.objects.select_for_update().select_related(
             "cliente",
             "expediente",
         ).prefetch_related(
@@ -3168,7 +3189,7 @@ def cotizacion_duplicado_eliminar_ajax(request, pk):
         )
 
     detalle = get_object_or_404(
-        CotizacionDetalle,
+        CotizacionDetalle.objects.select_for_update(),
         pk=detalle_id,
         cotizacion=cotizacion,
         activo=True,
@@ -3194,9 +3215,9 @@ def cotizacion_duplicado_eliminar_ajax(request, pk):
         ]
     )
 
-    # El delete() del modelo ya renumera las partidas
-    # y recalcula los totales.
-    detalle.delete()
+    # El delete() del modelo ya renumera las partidas y recalcula los
+    # totales. También liberamos cualquier propuesta de Site Survey ligada.
+    _eliminar_detalle_y_liberar_propuestas(detalle=detalle, usuario=request.user)
 
     # Refrescamos la cotización porque la instancia anterior
     # tenía detalles prefetched.
@@ -3652,7 +3673,10 @@ def cotizacion_detail(request, pk):
         }
     )
 
-    puede_editar = cotizacion_puede_editar(cotizacion)
+    puede_editar = (
+        cotizacion_puede_editar(cotizacion)
+        and usuario_tiene_permiso(request.user, "VENTAS", "editar")
+    )
     puede_enviar_cotizacion = usuario_tiene_permiso(
         request.user,
         "VENTAS",
@@ -3702,7 +3726,7 @@ def cotizacion_detail(request, pk):
         "tipo": tipo,
         "tipos_producto": ProductoCotizable.TipoConcepto.choices,
         "manual_form": manual_form,
-        "puede_editar_cotizacion": cotizacion_puede_editar(cotizacion),
+        "puede_editar_cotizacion": puede_editar,
         "puede_editar": puede_editar,
         "puede_enviar_cotizacion": puede_enviar_cotizacion,
         "envio_autorizado_pendiente": envio_autorizado_pendiente,
@@ -4222,14 +4246,53 @@ def cotizacion_agregar_manual(request, pk):
     )
 
 
+def _eliminar_detalle_y_liberar_propuestas(*, detalle, usuario):
+    """Elimina una partida y mantiene consistente su propuesta de origen."""
+    detalle_id = detalle.pk
+    partida = detalle.partida
+    cotizacion = detalle.cotizacion
+    revisiones = liberar_revisiones_de_detalle(detalle=detalle, usuario=usuario)
+    detalle.delete()
+    for revision in revisiones:
+        registrar_evento_ventas(
+            accion="SITE_SURVEY_PROPUESTA_LIBERADA",
+            descripcion=(
+                "La propuesta de Site Survey volvió a quedar pendiente "
+                "al eliminar su partida de cotización."
+            ),
+            actor=usuario,
+            cotizacion=cotizacion,
+            entidad_tipo="ventas.RevisionPropuestaSiteSurvey",
+            entidad_id=revision.pk,
+            entidad_etiqueta=(
+                f"{revision.site_survey.folio_externo} · partida {partida}"
+            ),
+            antes={"estado": {"codigo": RevisionPropuestaSiteSurvey.Estado.INCORPORADA}},
+            despues={"estado": {"codigo": RevisionPropuestaSiteSurvey.Estado.PENDIENTE}},
+            referencias={
+                "site_survey_id": revision.site_survey_id,
+                "detalle_id": detalle_id,
+            },
+            metadatos={"causa": "PARTIDA_ELIMINADA"},
+            clave_deduplicacion=(
+                f"ventas:site-survey-propuesta:{revision.pk}:"
+                f"partida:{detalle_id}:liberada"
+            ),
+        )
+    return revisiones
+
+
 @login_required
 @permiso_modulo_required("VENTAS", "editar")
+@require_POST
+@transaction.atomic
 def cotizacion_detalle_delete(request, pk):
     detalle = get_object_or_404(
-        CotizacionDetalle.objects.select_related("cotizacion"), pk=pk
+        CotizacionDetalle.objects.select_for_update().select_related("cotizacion"),
+        pk=pk,
     )
 
-    cotizacion = detalle.cotizacion
+    cotizacion = Cotizacion.objects.select_for_update().get(pk=detalle.cotizacion_id)
     if not cotizacion_puede_editar(cotizacion):
         messages.error(
             request,
@@ -4237,9 +4300,8 @@ def cotizacion_detalle_delete(request, pk):
         )
         return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
 
-    if request.method == "POST":
-        detalle.delete()
-        messages.success(request, "Partida eliminada correctamente.")
+    _eliminar_detalle_y_liberar_propuestas(detalle=detalle, usuario=request.user)
+    messages.success(request, "Partida eliminada correctamente.")
 
     return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
 
@@ -8583,7 +8645,10 @@ def _incorporar_propuesta_site_survey(*, site_survey, cotizacion, sugerencia, pr
         despues={"atributos": {"cantidad": str(detalle.cantidad), "unidad": detalle.unidad, "tipo": detalle.tipo}},
         referencias={"site_survey_id": site_survey.pk, "detalle_id": detalle.pk},
         metadatos={"cantidad": str(detalle.cantidad), "unidad": detalle.unidad},
-        clave_deduplicacion=f"ventas:site-survey-propuesta:{revision.pk}:importada",
+        clave_deduplicacion=(
+            f"ventas:site-survey-propuesta:{revision.pk}:"
+            f"partida:{detalle.pk}:importada"
+        ),
     )
     return detalle, True
 

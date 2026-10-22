@@ -1,6 +1,7 @@
 import hashlib
 import re
 import unicodedata
+from collections import Counter
 from decimal import Decimal, InvalidOperation
 
 from django.utils import timezone
@@ -38,36 +39,96 @@ def snapshot_propuesta(sugerencia):
     }
 
 
+def _firma_concepto(*, texto, cantidad, unidad):
+    """Firma compatible para enlazar partidas heredadas sin revisión."""
+    try:
+        cantidad_normalizada = format(Decimal(str(cantidad)).normalize(), "f")
+    except (InvalidOperation, TypeError, ValueError):
+        cantidad_normalizada = _normalizar(cantidad)
+    return (
+        _normalizar(texto),
+        cantidad_normalizada,
+        _normalizar(unidad),
+    )
+
+
 def presentar_propuestas(*, site_survey, cotizacion, sugerencias):
+    sugerencias = list(sugerencias)
     revisiones = {
         revision.clave: revision
         for revision in RevisionPropuestaSiteSurvey.objects.filter(
             site_survey=site_survey, cotizacion=cotizacion
         ).select_related("detalle", "revisada_por", "recuperada_por")
     }
-    detalles_incorporados = {
-        detalle.descripcion_original_site_survey: detalle
-        for detalle in cotizacion.detalles.filter(
+    detalles_activos = list(
+        cotizacion.detalles.filter(
             activo=True, descripcion_original_site_survey__isnull=False
-        )
-        .exclude(descripcion_original_site_survey="")
+        ).exclude(descripcion_original_site_survey="")
+    )
+    detalles_incorporados = {
+        _firma_concepto(
+            texto=detalle.descripcion_original_site_survey,
+            cantidad=detalle.cantidad,
+            unidad=detalle.unidad,
+        ): detalle
+        for detalle in detalles_activos
     }
-    textos_incorporados = set(detalles_incorporados)
+    detalles_por_texto = {
+        _normalizar(detalle.descripcion_original_site_survey): detalle
+        for detalle in detalles_activos
+    }
+    cantidad_detalles_por_texto = Counter(
+        _normalizar(detalle.descripcion_original_site_survey)
+        for detalle in detalles_activos
+    )
+    cantidad_propuestas_por_texto = Counter(
+        _normalizar(propuesta.get("texto_original")) for propuesta in sugerencias
+    )
     resultado = []
     claves_presentes = set()
     for propuesta in sugerencias:
         propuesta = dict(propuesta)
         clave = clave_propuesta(propuesta)
+        firma_propuesta = _firma_concepto(
+            texto=propuesta.get("texto_original"),
+            cantidad=propuesta.get("cantidad"),
+            unidad=propuesta.get("unidad"),
+        )
+        texto_normalizado = _normalizar(propuesta.get("texto_original"))
+        detalle_heredado = detalles_incorporados.get(firma_propuesta)
+        if (
+            not detalle_heredado
+            and cantidad_propuestas_por_texto[texto_normalizado] == 1
+            and cantidad_detalles_por_texto[texto_normalizado] == 1
+        ):
+            # Compatibilidad con partidas creadas antes de existir
+            # RevisionPropuestaSiteSurvey. Si el texto no es unívoco no se
+            # infiere la relación, porque podría ocultar otra cantidad.
+            detalle_heredado = detalles_por_texto.get(texto_normalizado)
         claves_presentes.add(clave)
         revision = revisiones.get(clave)
         if revision:
             estado = revision.estado
-        elif propuesta.get("texto_original") in textos_incorporados:
+            # INCORPORADA describe el estado vigente, no solamente que alguna
+            # vez se creó una partida. Una referencia nula o inactiva puede
+            # quedar por eliminaciones anteriores o por datos históricos.
+            if (
+                estado == RevisionPropuestaSiteSurvey.Estado.INCORPORADA
+                and (
+                    not revision.detalle_id
+                    or not revision.detalle.activo
+                    or revision.detalle.cotizacion_id != cotizacion.pk
+                )
+            ):
+                estado = RevisionPropuestaSiteSurvey.Estado.PENDIENTE
+        elif detalle_heredado:
             estado = RevisionPropuestaSiteSurvey.Estado.INCORPORADA
         else:
             estado = RevisionPropuestaSiteSurvey.Estado.PENDIENTE
-        detalle_incorporado = revision.detalle if revision else detalles_incorporados.get(
-            propuesta.get("texto_original")
+        detalle_incorporado = (
+            revision.detalle
+            if revision and estado == RevisionPropuestaSiteSurvey.Estado.INCORPORADA
+            else detalle_heredado
         )
         requiere_correccion_incorporada = False
         if detalle_incorporado and estado == RevisionPropuestaSiteSurvey.Estado.INCORPORADA:
@@ -146,3 +207,38 @@ def recuperar_propuesta(*, revision, usuario):
         update_fields=["estado", "recuperada_por", "recuperada_en", "actualizado_en"]
     )
     return revision
+
+
+def liberar_revisiones_de_detalle(*, detalle, usuario=None):
+    """Devuelve a pendientes las propuestas incorporadas por esta partida.
+
+    La revisión se conserva como historial y solamente se desvincula de la
+    partida que va a eliminarse. El bloqueo evita que una incorporación
+    simultánea deje dos partidas activas para la misma propuesta.
+    """
+    revisiones = list(
+        RevisionPropuestaSiteSurvey.objects.select_for_update().filter(
+            cotizacion_id=detalle.cotizacion_id,
+            detalle_id=detalle.pk,
+            estado=RevisionPropuestaSiteSurvey.Estado.INCORPORADA,
+        )
+    )
+    if not revisiones:
+        return []
+
+    ahora = timezone.now()
+    for revision in revisiones:
+        revision.estado = RevisionPropuestaSiteSurvey.Estado.PENDIENTE
+        revision.detalle = None
+        revision.recuperada_por = usuario
+        revision.recuperada_en = ahora
+        revision.save(
+            update_fields=[
+                "estado",
+                "detalle",
+                "recuperada_por",
+                "recuperada_en",
+                "actualizado_en",
+            ]
+        )
+    return revisiones

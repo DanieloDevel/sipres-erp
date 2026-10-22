@@ -19,6 +19,9 @@
     let categoriaPartidaActual = "";
 
     function getCookie(name) {
+        if (window.SIPRES_COTIZADOR_CSRF) {
+            return window.SIPRES_COTIZADOR_CSRF;
+        }
         const value = `; ${document.cookie}`;
         const parts = value.split(`; ${name}=`);
 
