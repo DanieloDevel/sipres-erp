@@ -94,6 +94,16 @@
     display: block;
 }
 
+/* Mi Espacio se renderiza directamente en el panel inicial (sin iframe).
+   Este panel es el único propietario del scroll vertical de esa vista. */
+.workspace-panel--scrollable {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    -webkit-overflow-scrolling: touch;
+}
+
 .workspace-panel iframe {
     width: 100%;
     height: 100%;
@@ -248,5 +258,10 @@
 
     .workspace-panel iframe {
         overflow: auto !important;
+    }
+
+    .workspace-panel.workspace-panel--scrollable {
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
     }
 }

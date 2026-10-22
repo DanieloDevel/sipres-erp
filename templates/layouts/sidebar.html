@@ -42,9 +42,9 @@
         <!-- Reglamento -->
         {% if request.user|puede_ver_modulo:"REGLAMENTO" %}
         <div class="sidebar-group">
-            <button class="sidebar-link sidebar-toggle" type="button" title="Reglamento">
+            <button class="sidebar-link sidebar-toggle" type="button" title="Reglamentación">
                 <i class="bi bi-journal-bookmark"></i>
-                <span>Reglamento</span>
+                <span>Reglamentación</span>
             </button>
 
             <div class="sidebar-submenu">
@@ -104,6 +104,24 @@
                     <i class="bi bi-signpost-split"></i>
                     <span>Seguimiento de servicios</span>
                 </a>
+
+                <a href="{% url 'direccion:programacion_servicios' %}?embed=1"
+                class="sidebar-sublink" data-open-tab="true"
+                data-tab-id="direccion-programacion-servicios"
+                data-tab-title="Dirección - Programación de servicios"
+                data-tab-icon="bi-calendar-check"
+                data-tab-url="{% url 'direccion:programacion_servicios' %}?embed=1">
+                    <i class="bi bi-calendar-check"></i><span>Programación de servicios</span>
+                </a>
+
+                {% if puede_autorizar_direccion %}<a href="{% url 'direccion:anticipos_operacion' %}?embed=1"
+                class="sidebar-sublink" data-open-tab="true"
+                data-tab-id="direccion-anticipos-operacion"
+                data-tab-title="Dirección - Anticipos insuficientes"
+                data-tab-icon="bi-shield-exclamation"
+                data-tab-url="{% url 'direccion:anticipos_operacion' %}?embed=1">
+                    <i class="bi bi-shield-exclamation"></i><span>Inicio excepcional</span>
+                </a>{% endif %}
 
                 <a href="{% url 'direccion:asistencias_diarias' %}?embed=1"
                 class="sidebar-sublink"
@@ -346,6 +364,15 @@
                    data-tab-url="{% url 'proyectos:cotizaciones_aprobadas' %}?embed=1">
                     <i class="bi bi-clipboard-check"></i><span>Cotizaciones aprobadas</span>
                 </a>
+                <a href="{% url 'proyectos:servicios_programados' %}?embed=1"
+                   class="sidebar-sublink"
+                   data-open-tab="true"
+                   data-tab-id="proyectos-servicios-programados"
+                   data-tab-title="Proyectos - Servicios programados"
+                   data-tab-icon="bi-calendar-check"
+                   data-tab-url="{% url 'proyectos:servicios_programados' %}?embed=1">
+                    <i class="bi bi-calendar-check"></i><span>Servicios programados</span>
+                </a>
                 <a href="{% url 'proyectos:resultados_almacen' %}?embed=1"
                    class="sidebar-sublink"
                    data-open-tab="true"
@@ -400,6 +427,26 @@
                 data-tab-url="{% url 'almacen:productos' %}?embed=1">
                     <i class="bi bi-box"></i>
                     <span>Productos</span>
+                </a>
+                <a href="{% url 'almacen:categorias' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-categorias"
+                data-tab-title="Categorías de almacén"
+                data-tab-icon="bi-tags"
+                data-tab-url="{% url 'almacen:categorias' %}?embed=1">
+                    <i class="bi bi-tags"></i>
+                    <span>Categorías</span>
+                </a>
+                <a href="{% url 'almacen:unidades' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-unidades"
+                data-tab-title="Unidades de medida"
+                data-tab-icon="bi-rulers"
+                data-tab-url="{% url 'almacen:unidades' %}?embed=1">
+                    <i class="bi bi-rulers"></i>
+                    <span>Unidades de medida</span>
                 </a>
                 <a href="{% url 'almacen:ubicaciones' %}?embed=1"
                 class="sidebar-sublink"
@@ -461,7 +508,8 @@
         <!-- Centro de Reportes -->
         {% if request.user|puede_ver_modulo:"CENTRO_REPORTES" %}
         <div class="sidebar-group">
-            <a href=""
+            {% if centro_reportes_external_url %}
+            <a href="{{ centro_reportes_external_url }}"
             class="sidebar-link"
             title="Centro de Reportes"
             target="_blank"
@@ -469,6 +517,12 @@
                 <i class="bi bi-clipboard-data"></i>
                 <span>Centro de Reportes</span>
             </a>
+            {% else %}
+            <span class="sidebar-link disabled" aria-disabled="true" title="Centro de Reportes no configurado">
+                <i class="bi bi-clipboard-data"></i>
+                <span>Centro de Reportes <small>No configurado</small></span>
+            </span>
+            {% endif %}
         </div>
         {% endif %}
 
@@ -815,7 +869,7 @@
 
 
         <!-- Sistema -->
-        {% if request.user|puede_ver_modulo:"SISTEMA" %}
+        {% if request.user|puede_ver_modulo:"SISTEMA" or request.user|puede_ver_logs_operativos %}
         <div class="sidebar-group">
             <button class="sidebar-link sidebar-toggle" type="button" title="Sistema">
                 <i class="bi bi-gear-fill"></i>
@@ -824,6 +878,7 @@
 
             <div class="sidebar-submenu">
 
+                {% if request.user|puede_ver_modulo:"SISTEMA" %}
                 <a href="{% url 'sistema:dashboard' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -834,7 +889,9 @@
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard</span>
                 </a>
+                {% endif %}
 
+                {% if request.user|puede_ver_modulo:"SISTEMA" %}
                 <a href="{% url 'sistema:usuarios' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -845,7 +902,9 @@
                     <i class="bi bi-person-gear"></i>
                     <span>Usuarios</span>
                 </a>
+                {% endif %}
 
+                {% if request.user|puede_ver_modulo:"SISTEMA" %}
                 <a href="{% url 'sistema:roles' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -856,6 +915,20 @@
                     <i class="bi bi-shield-lock"></i>
                     <span>Roles</span>
                 </a>
+                {% endif %}
+
+                {% if request.user|puede_ver_logs_operativos %}
+                <a href="{% url 'sistema:logs_operativos' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="sistema-logs-operativos"
+                data-tab-title="Sistema - Logs operativos"
+                data-tab-icon="bi-journal-text"
+                data-tab-url="{% url 'sistema:logs_operativos' %}?embed=1">
+                    <i class="bi bi-journal-text"></i>
+                    <span>Logs operativos</span>
+                </a>
+                {% endif %}
 
             </div>
         </div>

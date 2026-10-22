@@ -190,24 +190,49 @@ document.addEventListener("DOMContentLoaded", () => {
         return null;
     }
 
-    function sincronizarSidebarConPestanaActiva() {
-        const pestanaActiva =
-            document.querySelector(".workspace-tab.active") ||
-            document.querySelector(".workspace-tabs .active") ||
-            document.querySelector("[data-tab-id].active");
+    function moduloPorRuta(ruta) {
+        if (!ruta) return null;
+        try {
+            const url = new URL(ruta, window.location.origin);
+            if (url.origin !== window.location.origin) return null;
+            if (url.pathname.startsWith("/proyectos/")) return "Proyectos";
+            if (url.pathname.startsWith("/almacen/")) return "Almacén";
+            if (url.pathname.startsWith("/direccion/")) return "Dirección";
+            if (url.pathname.startsWith("/ventas/")) return "Ventas";
+            return null;
+        } catch (_) {
+            return null;
+        }
+    }
 
+    function sincronizarSidebarConPestanaActiva() {
+        const pestanaActiva = document.querySelector(".workspace-tab.active");
         if (!pestanaActiva) return;
 
-        if (activarOpcionSidebarPorTabId(pestanaActiva.dataset.tabId)) {
-            return;
+        const tabId = pestanaActiva.dataset.tabId;
+        const iframe = Array.from(document.querySelectorAll(".workspace-panel.active iframe"))
+            .find((element) => element.dataset.tabId === tabId);
+        let rutaActual = "";
+        try {
+            // Navegación dentro del iframe no actualiza data-url de su pestaña.
+            rutaActual = iframe?.contentWindow?.location?.pathname || "";
+        } catch (_) {
+            // No inspeccionar iframes de otros orígenes.
         }
-
-        const tituloPestana = pestanaActiva.textContent || "";
-        const modulo = detectarModuloDesdeTitulo(tituloPestana);
-
-        if (modulo) {
-            activarModuloSidebarPorNombre(modulo);
+        const rutaInicial = new URL(pestanaActiva.dataset.url || "/", window.location.origin).pathname;
+        if (rutaActual && rutaActual !== rutaInicial) {
+            const moduloActual = moduloPorRuta(rutaActual);
+            if (moduloActual) {
+                activarModuloSidebarPorNombre(moduloActual);
+                return;
+            }
         }
+        if (activarOpcionSidebarPorTabId(tabId)) return;
+
+        const modulo = moduloPorRuta(rutaActual || rutaInicial)
+            || detectarModuloDesdeTitulo(pestanaActiva.dataset.title || pestanaActiva.textContent);
+        if (modulo) activarModuloSidebarPorNombre(modulo);
+        else clearSidebarActive();
     }
 
     function positionSubmenu(toggle, submenu) {
@@ -364,6 +389,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
             iframe.addEventListener("load", () => {
                 closeAllMenus();
+                if (iframe.closest(".workspace-panel.active")) {
+                    sincronizarSidebarConPestanaActiva();
+                }
             });
         });
     }
