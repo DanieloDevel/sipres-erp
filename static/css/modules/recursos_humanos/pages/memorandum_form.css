@@ -29,6 +29,49 @@
 .memorandum-editor__campo small { display: block; margin-top: .45rem; color: #475569; }
 .memorandum-editor__firma { margin-top: 3rem !important; text-align: center; }
 
+.memorandum-recipient-search { position: relative; }
+.memorandum-recipient-search > i {
+    position: absolute;
+    top: 50%;
+    left: .85rem;
+    transform: translateY(-50%);
+    color: #64748b;
+}
+.memorandum-recipient-search input { padding-left: 2.5rem; }
+.memorandum-recipient-results {
+    max-height: 240px;
+    overflow-y: auto;
+    margin-top: .35rem;
+    border: 1px solid var(--ui-border, #dfe3e8);
+    border-radius: 8px;
+    background: #fff;
+}
+.memorandum-recipient-result {
+    display: flex;
+    width: 100%;
+    padding: .65rem .8rem;
+    border: 0;
+    border-bottom: 1px solid var(--ui-border, #dfe3e8);
+    background: transparent;
+    text-align: left;
+    flex-direction: column;
+}
+.memorandum-recipient-result:hover,
+.memorandum-recipient-result:focus { background: #eff6ff; }
+.memorandum-recipient-result small { color: #64748b; }
+.memorandum-recipient-selected { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .65rem; }
+.memorandum-recipient-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .35rem .55rem;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #1e3a8a;
+    font-weight: 600;
+}
+.memorandum-recipient-chip button { border: 0; background: transparent; color: inherit; padding: 0; }
+
 @media (max-width: 767px) {
     .memorandum-editor { padding: 1.25rem; font-size: .92rem; }
     .memorandum-editor p { margin-bottom: 1.35rem; }

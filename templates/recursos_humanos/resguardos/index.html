@@ -59,10 +59,10 @@
                 <tbody>
                     {% for resguardo in resguardos %}
                     <tr
-                        data-search="{{ resguardo.trabajador.nombre_completo }} {{ resguardo.estado }} {% for detalle in resguardo.detalles.all %} {{ detalle.nombre_articulo }} {{ detalle.marca }} {{ detalle.modelo }} {{ detalle.numero_serie }} {% endfor %}">
+                        data-search="{{ resguardo.persona_resguardada.nombre_completo }} {{ resguardo.estado }} {% for detalle in resguardo.detalles.all %} {{ detalle.nombre_articulo }} {{ detalle.marca }} {{ detalle.modelo }} {{ detalle.numero_serie }} {% endfor %}">
                         <td>
-                            <strong>{{ resguardo.trabajador.nombre_completo }}</strong>
-                            <small>{{ resguardo.trabajador.puesto.nombre }}</small>
+                            <strong>{{ resguardo.persona_resguardada.nombre_completo }}</strong>
+                            <small>{{ resguardo.persona_resguardada.puesto.nombre }}</small>
                         </td>
 
                         <td>

@@ -60,10 +60,11 @@ class Command(BaseCommand):
                 nombre = f'{area_label} - {jerarquia_label}'
 
             rol, creado = RolSistema.objects.get_or_create(
-                area=area,
-                jerarquia=jerarquia,
+                clave=RolSistema.clave_institucional(area, jerarquia),
                 defaults={
                     'nombre': nombre,
+                    'area': area,
+                    'jerarquia': jerarquia,
                     'activo': True,
                 }
             )
@@ -77,13 +78,6 @@ class Command(BaseCommand):
             )
 
         modulos_base = [
-            {
-                'clave': 'DASHBOARD',
-                'nombre': 'Dashboard',
-                'icono': 'bi bi-grid-1x2-fill',
-                'url_name': 'dashboard:index',
-                'orden': 1,
-            },
             {
                 'clave': 'MI_ESPACIO',
                 'nombre': 'Mi espacio',
@@ -187,6 +181,10 @@ class Command(BaseCommand):
                 self.style.SUCCESS(f'Módulo verificado: {modulo.nombre}')
             )
 
+        # Decisión institucional definitiva: el dashboard global no forma
+        # parte de SiPREs. El borrado cascada afecta solo permisos del catálogo.
+        ModuloSistema.objects.filter(clave='DASHBOARD').delete()
+
         self.crear_permisos_base()
 
         self.stdout.write(
@@ -194,7 +192,11 @@ class Command(BaseCommand):
         )
 
     def crear_permisos_base(self):
-        roles = RolSistema.objects.filter(activo=True)
+        # Este inicializador administra solo los roles institucionales. Los
+        # especializados conservan su matriz explícita independiente.
+        roles = RolSistema.objects.filter(
+            activo=True, clave__startswith='INSTITUCIONAL_',
+        )
         modulos = ModuloSistema.objects.filter(activo=True)
 
         modulo_por_area = {
@@ -208,131 +210,42 @@ class Command(BaseCommand):
             RolSistema.AreaSistema.RRHH: 'RRHH',
         }
 
+        campos = (
+            'puede_ver', 'puede_crear', 'puede_editar', 'puede_eliminar',
+            'puede_autorizar', 'puede_enviar', 'puede_registrar_entrada_manual',
+            'puede_ver_logs_operativos', 'puede_preparar_material',
+            'puede_entregar_material', 'puede_conciliar_devolucion',
+            'puede_ajustar_inventario', 'puede_trasladar_inventario',
+            'puede_resolver_incidencias', 'puede_administrar_catalogos',
+        )
         for rol in roles:
             for modulo in modulos:
-                permiso, creado = PermisoRolModulo.objects.get_or_create(
-                    rol=rol,
-                    modulo=modulo
-                )
-
-                # Dashboard y Mi espacio visibles para todos.
-                if modulo.clave in ['DASHBOARD', 'MI_ESPACIO']:
+                permiso, _ = PermisoRolModulo.objects.get_or_create(rol=rol, modulo=modulo)
+                for campo in campos:
+                    setattr(permiso, campo, False)
+                if modulo.clave == 'MI_ESPACIO':
                     permiso.puede_ver = True
-
-                # Jerarquía común dentro del módulo propio. No toca accesos
-                # cruzados ni excepciones individuales configuradas a usuarios.
-                if modulo.clave == modulo_por_area.get(rol.area):
-                    permiso.puede_ver = True
-                    permiso.puede_crear = True
-                    permiso.puede_editar = rol.jerarquia in (
-                        RolSistema.Jerarquia.OPERATIVO_AREA,
-                        RolSistema.Jerarquia.JEFE_AREA,
-                    )
-                    permiso.puede_autorizar = (
-                        rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
-                    )
-                    permiso.puede_enviar = (
-                        rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
-                    )
-
-                # Dirección para área Dirección.
-                if rol.area == RolSistema.AreaSistema.DIRECCION:
-                    if modulo.clave in ['DIRECCION']:
-                        permiso.puede_ver = True
-                    if modulo.clave == 'DIRECCION':
-                        permiso.puede_crear = True
-                        permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
-                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
-                        permiso.puede_enviar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
-
-                # Contaduría solo con Finanzas por defecto.
-                # Si una contadora necesita acceso a RRHH, se asigna por permiso individual de usuario.
-                if rol.area == RolSistema.AreaSistema.CONTADURIA:
-                    if modulo.clave == 'FINANZAS':
-                        permiso.puede_ver = True
-                        permiso.puede_crear = True
-                        permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
-                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
-
-                # Almacén.
-                if rol.area == RolSistema.AreaSistema.ALMACENISTA:
-                    if modulo.clave in ['ALMACEN']:
-                        permiso.puede_ver = True
-                        permiso.puede_crear = True
-                        permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
-                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
-
-                # Ventas.
-                if rol.area == RolSistema.AreaSistema.VENTAS:
-                    if modulo.clave in ['VENTAS']:
-                        permiso.puede_ver = True
-                        permiso.puede_crear = True
-                        permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
-                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
-                        permiso.puede_enviar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
-
-                # Proyectos.
-                if rol.area == RolSistema.AreaSistema.PROYECTOS:
-                    if modulo.clave in ['PROYECTOS']:
-                        permiso.puede_ver = True
-                        permiso.puede_crear = True
-                        permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
-                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
-
-                # Mesa de ayuda.
-                if rol.area == RolSistema.AreaSistema.MESA_AYUDA:
-                    if modulo.clave in ['MESA_AYUDA']:
-                        permiso.puede_ver = True
-                        permiso.puede_crear = True
-                        permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
-                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
-
-                # Licitaciones.
-                if rol.area == RolSistema.AreaSistema.LICITACIONES:
-                    if modulo.clave in ['LICITACIONES']:
-                        permiso.puede_ver = True
-                        permiso.puede_crear = True
-                        permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
-                        permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
-
-                # Recursos Humanos.
-                if rol.area == RolSistema.AreaSistema.RRHH and modulo.clave == 'RRHH':
+                propio = modulo.clave == modulo_por_area.get(rol.area)
+                if propio:
                     permiso.puede_ver = True
                     permiso.puede_crear = True
                     permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
                     permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
                     permiso.puede_enviar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
-
-                # Sistema solo para Dirección - Jefe de área por defecto.
-                if (
-                    rol.area == RolSistema.AreaSistema.DIRECCION and
-                    rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA and
-                    modulo.clave == 'SISTEMA'
-                ):
+                if rol.area == RolSistema.AreaSistema.TECNICOS and modulo.clave == 'CENTRO_REPORTES':
                     permiso.puede_ver = True
-                    permiso.puede_crear = True
-                    permiso.puede_editar = True
-                    permiso.puede_eliminar = True
-                    permiso.puede_autorizar = True
-                    permiso.puede_enviar = True
-                    
-                    
-                    # Accesos externos.
-                    # Centro de Reportes y Parque Vehicular quedan apagados por defecto.
-                    # Se asignan de forma individual a técnicos y choferes desde Sistema → Usuarios → Permisos.
-                    if modulo.clave in ['CENTRO_REPORTES', 'PARQUE_VEHICULAR']:
-                        pass
-                    
-                # Técnicos.
-                if rol.area == RolSistema.AreaSistema.TECNICOS:
-                    if modulo.clave == 'CENTRO_REPORTES':
-                        permiso.puede_ver = True
-
-                # Choferes.
-                if rol.area == RolSistema.AreaSistema.CHOFERES:
-                    if modulo.clave == 'PARQUE_VEHICULAR':
-                        permiso.puede_ver = True
-
-
-
-                permiso.save()
+                if rol.area == RolSistema.AreaSistema.CHOFERES and modulo.clave == 'PARQUE_VEHICULAR':
+                    permiso.puede_ver = True
+                if rol.area == RolSistema.AreaSistema.ALMACENISTA and modulo.clave == 'ALMACEN':
+                    permiso.puede_crear = False
+                    permiso.puede_editar = False
+                    es_jefe = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
+                    es_operativo = rol.jerarquia == RolSistema.Jerarquia.OPERATIVO_AREA
+                    permiso.puede_preparar_material = es_jefe or es_operativo
+                    permiso.puede_entregar_material = es_jefe or es_operativo
+                    permiso.puede_conciliar_devolucion = es_jefe or es_operativo
+                    permiso.puede_ajustar_inventario = es_jefe
+                    permiso.puede_trasladar_inventario = es_jefe
+                    permiso.puede_resolver_incidencias = es_jefe
+                    permiso.puede_administrar_catalogos = es_jefe
+                permiso.save(update_fields=campos)

@@ -13,7 +13,7 @@ from apps.recursos_humanos.models import (
 
 from .forms import SolicitudVacacionesEmpleadoForm
 
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, time, timedelta
 
 from django.http import JsonResponse
 from django.core.exceptions import ValidationError
@@ -33,9 +33,11 @@ from docx import Document
 from apps.recursos_humanos.models import PlantillaDocumento, RenunciaVoluntaria
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import FileResponse, Http404
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST, require_safe
+from apps.core.respuestas_archivos import respuesta_archivo_privado
 from apps.recursos_humanos.forms import RenunciaVoluntariaEmpleadoForm
 from apps.recursos_humanos.models import (
     IntencionRenuncia,
@@ -55,9 +57,57 @@ from apps.sistema.models import NotificacionSistema
 from apps.sistema.services.notificaciones_service import crear_notificacion_sistema
 
 from django.db.models import Q
+from django.db import transaction
+from apps.sistema.services.auditoria_rrhh import registrar_evento_rrhh
+from apps.recursos_humanos.services.vacaciones_service import cancelar_solicitud_vacaciones
+from apps.recursos_humanos.services.personas_operativas_service import resolver_desde_usuario
 
 from apps.reglamento.models import ReglamentoInterno
 from apps.almacen.models import PreparacionServicioAlmacen
+from apps.sistema.services.permisos_service import usuario_tiene_permiso
+from .models import EventoCalendarioPersonal
+
+
+def _eventos_personales(usuario, fecha_inicio, fecha_fin):
+    zona = timezone.get_current_timezone()
+    inicio_rango = timezone.make_aware(datetime.combine(fecha_inicio, time.min), zona)
+    fin_exclusivo = timezone.make_aware(datetime.combine(fecha_fin + timedelta(days=1), time.min), zona)
+    eventos = []
+    for item in EventoCalendarioPersonal.objects.filter(
+        usuario=usuario, inicio__lt=fin_exclusivo
+    ).filter(Q(fin__isnull=True, inicio__gte=inicio_rango) | Q(fin__gte=inicio_rango)):
+        eventos.append({
+            "id": f"personal-{item.pk}", "title": item.titulo,
+            "start": item.inicio.isoformat(),
+            "end": item.fin.isoformat() if item.fin else None,
+            "allDay": item.todo_el_dia, "backgroundColor": "#0d6efd",
+            "borderColor": "#0b5ed7", "textColor": "#ffffff",
+            "extendedProps": {"tipo": "PERSONAL", "descripcion": item.descripcion, "evento_id": item.pk},
+        })
+    return eventos
+
+
+def _puede_consultar_servicios(usuario):
+    return any(usuario_tiene_permiso(usuario, modulo, "ver") for modulo in ("DIRECCION", "PROYECTOS", "ALMACEN"))
+
+
+def _eventos_servicio_consulta(usuario, fecha_inicio, fecha_fin):
+    if not _puede_consultar_servicios(usuario):
+        return []
+    eventos = []
+    visitas = PreparacionServicioAlmacen.objects.filter(
+        fecha_programada__range=(fecha_inicio, fecha_fin)
+    ).exclude(estado=PreparacionServicioAlmacen.Estado.CANCELADA).select_related("requisicion", "requisicion__expediente")
+    for visita in visitas:
+        inicio = datetime.combine(visita.fecha_programada, visita.hora_programada or time.min)
+        inicio = timezone.make_aware(inicio, timezone.get_current_timezone())
+        eventos.append({
+            "title": f"Visita {visita.numero_visita} · {visita.requisicion.folio}",
+            "start": inicio.isoformat(), "allDay": visita.hora_programada is None,
+            "backgroundColor": "#6f42c1", "borderColor": "#6f42c1",
+            "extendedProps": {"tipo": "VISITA_SERVICIO", "visita_id": visita.pk, "rol_participacion": "CONSULTA_OPERATIVA"},
+        })
+    return eventos
 
 
 def obtener_trabajador_usuario(usuario):
@@ -170,7 +220,25 @@ def renuncia_create(request):
             renuncia.save()
 
             try:
-                generar_renuncia_voluntaria_docx(renuncia)
+                with transaction.atomic():
+                    generar_renuncia_voluntaria_docx(renuncia)
+                    registrar_evento_rrhh(
+                        accion="DOCUMENTO_LABORAL_GENERADO",
+                        descripcion="Se generó un documento laboral.",
+                        entidad_tipo="RenunciaVoluntaria",
+                        entidad_id=renuncia.pk,
+                        entidad_etiqueta=f"Renuncia {renuncia.pk}",
+                        actor=request.user,
+                        despues={"estado": renuncia.estado},
+                        referencias={
+                            "documento_id": renuncia.pk,
+                            "trabajador_id": trabajador.pk,
+                        },
+                        metadatos={
+                            "tipo_documento": "RENUNCIA_VOLUNTARIA",
+                            "estado_documento": renuncia.estado,
+                        },
+                    )
 
                 messages.success(
                     request, "Tu renuncia voluntaria fue generada correctamente."
@@ -230,6 +298,7 @@ def renuncia_detail(request, pk):
 
 
 @login_required
+@require_safe
 def renuncia_download(request, pk):
     trabajador = obtener_trabajador_usuario(request.user)
 
@@ -243,10 +312,9 @@ def renuncia_download(request, pk):
     if not renuncia.documento_generado:
         raise Http404("La renuncia no tiene documento generado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         renuncia.documento_generado.open("rb"),
-        as_attachment=True,
-        filename=renuncia.documento_generado.name.split("/")[-1],
+        nombre=renuncia.documento_generado.name,
     )
 
 
@@ -433,6 +501,7 @@ def mi_espacio_index(request):
 
 
 @login_required
+@require_safe
 def mi_espacio_organigrama_archivo(request):
     trabajador = obtener_trabajador_usuario(request.user)
 
@@ -447,11 +516,11 @@ def mi_espacio_organigrama_archivo(request):
     if not empresa.organigrama_pdf:
         raise Http404("Tu empresa todavía no tiene un organigrama disponible.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         empresa.organigrama_pdf.open("rb"),
+        nombre=f"organigrama_{empresa.nombre_comercial}.pdf",
         content_type="application/pdf",
-        as_attachment=False,
-        filename=f"organigrama_{empresa.nombre_comercial}.pdf",
+        inline=True,
     )
 
 
@@ -487,11 +556,23 @@ def mis_solicitudes_vacaciones_create(request):
         form = SolicitudVacacionesEmpleadoForm(request.POST)
 
         if form.is_valid():
-            solicitud = form.save(commit=False)
-            solicitud.trabajador = trabajador
-            solicitud.fecha_solicitud = timezone.localdate()
-            solicitud.estado = SolicitudVacaciones.EstadoSolicitud.SOLICITADA
-            solicitud.save()
+            with transaction.atomic():
+                solicitud = form.save(commit=False)
+                solicitud.trabajador = trabajador
+                solicitud.fecha_solicitud = timezone.localdate()
+                solicitud.estado = SolicitudVacaciones.EstadoSolicitud.SOLICITADA
+                solicitud.save()
+                registrar_evento_rrhh(
+                    accion="VACACIONES_SOLICITADAS",
+                    descripcion="Un trabajador registró una solicitud de vacaciones.",
+                    entidad_tipo="SolicitudVacaciones", entidad_id=solicitud.pk,
+                    entidad_etiqueta=f"Vacaciones {solicitud.pk}", actor=request.user,
+                    despues={"estado": solicitud.estado},
+                    referencias={"solicitud_id": solicitud.pk,
+                                 "trabajador_id": trabajador.pk},
+                    metadatos={"canal": "MI_ESPACIO"}, modulo="MI_ESPACIO",
+                    clave_deduplicacion=f"rrhh:vacaciones:{solicitud.pk}:solicitada",
+                )
 
             return redirect("/mi-espacio/solicitudes/")
     else:
@@ -509,6 +590,7 @@ def mis_solicitudes_vacaciones_create(request):
 
 
 @login_required
+@require_POST
 def mis_solicitudes_vacaciones_cancelar(request, pk):
     trabajador = getattr(request.user, "trabajador_profile", None)
 
@@ -518,11 +600,22 @@ def mis_solicitudes_vacaciones_cancelar(request, pk):
     solicitud = get_object_or_404(SolicitudVacaciones, pk=pk, trabajador=trabajador)
 
     if solicitud.estado == SolicitudVacaciones.EstadoSolicitud.SOLICITADA:
-        solicitud.estado = SolicitudVacaciones.EstadoSolicitud.CANCELADA
-        solicitud.observaciones_rh = (
-            "Cancelada por el trabajador antes de autorización."
+        try:
+            cancelar_solicitud_vacaciones(
+                solicitud,
+                observacion="Cancelada por el trabajador antes de autorización.",
+                usuario=request.user,
+                canal="MI_ESPACIO",
+            )
+        except ValidationError as error:
+            messages.error(request, "; ".join(error.messages))
+        else:
+            messages.success(request, "La solicitud de vacaciones fue cancelada.")
+    else:
+        messages.error(
+            request,
+            "La solicitud ya no se encuentra pendiente y no puede cancelarse.",
         )
-        solicitud.save(update_fields=["estado", "observaciones_rh", "actualizado_en"])
 
     return redirect("/mi-espacio/solicitudes/")
 
@@ -722,9 +815,54 @@ def mi_espacio_calendario_eventos(request):
     fecha_fin = fecha_fin - timedelta(days=1)
 
     trabajador = obtener_trabajador_usuario(request.user)
-    eventos = []
+    persona_operativa = resolver_desde_usuario(request.user, requerida=False)
+    eventos = _eventos_personales(request.user, fecha_inicio, fecha_fin)
 
     if not trabajador:
+        if persona_operativa:
+            visitas_asignadas = (
+                PreparacionServicioAlmacen.objects.filter(
+                    Q(instaladores_operativos=persona_operativa)
+                    | Q(participantes_operativos=persona_operativa),
+                    fecha_programada__range=(fecha_inicio, fecha_fin),
+                )
+                .exclude(estado=PreparacionServicioAlmacen.Estado.CANCELADA)
+                .select_related("requisicion", "requisicion__expediente")
+                .distinct()
+            )
+            for visita in visitas_asignadas:
+                inicio = datetime.combine(
+                    visita.fecha_programada, visita.hora_programada or time.min
+                )
+                inicio = timezone.make_aware(inicio, timezone.get_current_timezone())
+                es_responsable = visita.instaladores_operativos.filter(
+                    pk=persona_operativa.pk
+                ).exists()
+                eventos.append({
+                    "title": f"Visita {visita.numero_visita} · {visita.requisicion.folio}",
+                    "start": inicio.isoformat(),
+                    "allDay": visita.hora_programada is None,
+                    "backgroundColor": "#6f42c1",
+                    "borderColor": "#6f42c1",
+                    "extendedProps": {
+                        "tipo": "VISITA_SERVICIO",
+                        "visita_id": visita.pk,
+                        "rol_participacion": (
+                            "RESPONSABLE_TECNICO" if es_responsable
+                            else "PARTICIPANTE_ADICIONAL"
+                        ),
+                    },
+                })
+        if _puede_consultar_servicios(request.user):
+            ids_asignados = {
+                item["extendedProps"].get("visita_id") for item in eventos
+                if item.get("extendedProps", {}).get("tipo") == "VISITA_SERVICIO"
+            }
+            eventos.extend(
+                item for item in _eventos_servicio_consulta(
+                    request.user, fecha_inicio, fecha_fin
+                ) if item["extendedProps"].get("visita_id") not in ids_asignados
+            )
         return JsonResponse(eventos, safe=False)
 
     # =========================
@@ -821,9 +959,18 @@ def mi_espacio_calendario_eventos(request):
     # =========================
     # VISITAS DE SERVICIO PROGRAMADAS
     # =========================
+    filtro_participacion = (
+        Q(instaladores_programados=trabajador)
+        | Q(participantes_adicionales=trabajador)
+    )
+    if persona_operativa:
+        filtro_participacion |= (
+            Q(instaladores_operativos=persona_operativa)
+            | Q(participantes_operativos=persona_operativa)
+        )
     visitas_programadas = (
         PreparacionServicioAlmacen.objects.filter(
-            instaladores_programados=trabajador,
+            filtro_participacion,
             fecha_programada__gte=fecha_inicio,
             fecha_programada__lte=fecha_fin,
         )
@@ -833,6 +980,11 @@ def mi_espacio_calendario_eventos(request):
             "requisicion__cliente",
             "requisicion__expediente",
         )
+        .prefetch_related(
+            "instaladores_programados", "participantes_adicionales",
+            "instaladores_operativos", "participantes_operativos",
+        )
+        .distinct()
         .order_by("fecha_programada", "hora_programada", "numero_visita")
     )
 
@@ -896,6 +1048,13 @@ def mi_espacio_calendario_eventos(request):
                     visita.get_estado_display(),
                 ),
                 "observaciones": visita.observaciones_programacion or "",
+                "rol_participacion": (
+                    "RESPONSABLE_TECNICO"
+                    if persona_operativa
+                    and visita.instaladores_operativos.filter(pk=persona_operativa.pk).exists()
+                    or any(item.pk == trabajador.pk for item in visita.instaladores_programados.all())
+                    else "PARTICIPANTE_ADICIONAL"
+                ),
             }
         )
 
@@ -939,6 +1098,36 @@ def mi_espacio_calendario_eventos(request):
 
 
 @login_required
+@require_POST
+def mi_espacio_calendario_evento_crear(request):
+    try:
+        inicio = datetime.fromisoformat(request.POST.get("inicio", ""))
+        fin_valor = request.POST.get("fin", "").strip()
+        fin = datetime.fromisoformat(fin_valor) if fin_valor else None
+        if timezone.is_naive(inicio):
+            inicio = timezone.make_aware(inicio, timezone.get_current_timezone())
+        if fin and timezone.is_naive(fin):
+            fin = timezone.make_aware(fin, timezone.get_current_timezone())
+        evento = EventoCalendarioPersonal(
+            usuario=request.user, titulo=request.POST.get("titulo", "").strip(),
+            descripcion=request.POST.get("descripcion", "").strip(),
+            inicio=inicio, fin=fin, todo_el_dia=request.POST.get("todo_el_dia") == "1",
+        )
+        evento.save()
+    except (ValueError, ValidationError) as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+    return JsonResponse({"ok": True, "id": evento.pk}, status=201)
+
+
+@login_required
+@require_POST
+def mi_espacio_calendario_evento_eliminar(request, pk):
+    evento = get_object_or_404(EventoCalendarioPersonal, pk=pk, usuario=request.user)
+    evento.delete()
+    return JsonResponse({"ok": True})
+
+
+@login_required
 def mi_espacio_reglamento_interno(request):
     reglamento = (
         ReglamentoInterno.objects.filter(
@@ -958,6 +1147,7 @@ def mi_espacio_reglamento_interno(request):
 
 
 @login_required
+@require_safe
 def mi_espacio_reglamento_interno_archivo(request):
     reglamento = (
         ReglamentoInterno.objects.filter(
@@ -979,14 +1169,14 @@ def mi_espacio_reglamento_interno_archivo(request):
         raise Http404("No se encontró el archivo del reglamento.")
 
     if reglamento.es_pdf:
-        response = FileResponse(archivo, content_type="application/pdf")
-        response["Content-Disposition"] = (
-            f'inline; filename="{reglamento.archivo.name.split("/")[-1]}"'
+        return respuesta_archivo_privado(
+            archivo,
+            nombre=reglamento.archivo.name,
+            content_type="application/pdf",
+            inline=True,
         )
-        return response
 
-    response = FileResponse(
-        archivo, as_attachment=True, filename=reglamento.archivo.name.split("/")[-1]
+    return respuesta_archivo_privado(
+        archivo,
+        nombre=reglamento.archivo.name,
     )
-
-    return response

@@ -1,0 +1,23 @@
+.dia-no-laborable-resultados {
+    border: 1px solid var(--sipres-border, #dbe2ea);
+    border-radius: .5rem;
+    background: #fff;
+    margin-top: .35rem;
+    max-height: 16rem;
+    overflow-y: auto;
+}
+.dia-no-laborable-resultados button {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: .65rem .8rem;
+    border: 0;
+    border-bottom: 1px solid #edf1f5;
+    background: transparent;
+    text-align: left;
+}
+.dia-no-laborable-resultados button:hover { background: var(--sipres-primary-soft, #d0e1ff); }
+.dia-no-laborable-resultados small { color: var(--sipres-muted, #64748b); }
+.dia-no-laborable-seleccionados { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .65rem; }
+.dia-no-laborable-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .6rem; border-radius: 999px; background: var(--sipres-primary-soft, #d0e1ff); }
+.dia-no-laborable-chip button { border: 0; background: transparent; padding: 0; line-height: 1; }

@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from apps.sistema.services.auditoria_rrhh import registrar_evento_rrhh
 from django.db.models import Q
 from django.utils import timezone
 
@@ -120,15 +121,9 @@ def es_dia_no_laborable(trabajador, fecha):
     se excluye.
     """
 
-    empresa = trabajador.empresa
+    from .calendario_laboral_service import es_no_laborable_para_trabajador
 
-    return DiaNoLaborable.objects.filter(
-        activo=True,
-        fecha_inicio__lte=fecha,
-        fecha_fin__gte=fecha,
-    ).filter(
-        Q(empresa__isnull=True) | Q(empresa=empresa)
-    ).exists()
+    return es_no_laborable_para_trabajador(trabajador, fecha)
 
 
 def obtener_fechas_vacaciones_validas(trabajador, fecha_inicio, fecha_fin):
@@ -384,6 +379,16 @@ def aprobar_solicitud_vacaciones(solicitud, usuario_autoriza, observacion=None):
         fecha_fin=solicitud.fecha_fin,
         trabajador=solicitud.trabajador,
     )
+    registrar_evento_rrhh(
+        accion="VACACIONES_AUTORIZADAS", descripcion="Se autorizó una solicitud de vacaciones.",
+        entidad_tipo="SolicitudVacaciones", entidad_id=solicitud.pk,
+        entidad_etiqueta=f"Vacaciones {solicitud.pk}", actor=usuario_autoriza,
+        antes={"estado": SolicitudVacaciones.EstadoSolicitud.SOLICITADA},
+        despues={"estado": solicitud.estado},
+        referencias={"solicitud_id": solicitud.pk, "trabajador_id": solicitud.trabajador_id},
+        metadatos={"canal": "RRHH", "motivo_registrado": bool(observacion)},
+        clave_deduplicacion=f"rrhh:vacaciones:{solicitud.pk}:aprobada",
+    )
 
     return {
         'solicitud': solicitud,
@@ -402,12 +407,22 @@ def rechazar_solicitud_vacaciones(solicitud, usuario_rechaza, observacion=None):
     solicitud.fecha_autorizacion = timezone.now().date()
     solicitud.observacion_direccion = observacion
     solicitud.save()
+    registrar_evento_rrhh(
+        accion="VACACIONES_RECHAZADAS", descripcion="Se rechazó una solicitud de vacaciones.",
+        entidad_tipo="SolicitudVacaciones", entidad_id=solicitud.pk,
+        entidad_etiqueta=f"Vacaciones {solicitud.pk}", actor=usuario_rechaza,
+        antes={"estado": SolicitudVacaciones.EstadoSolicitud.SOLICITADA},
+        despues={"estado": solicitud.estado},
+        referencias={"solicitud_id": solicitud.pk, "trabajador_id": solicitud.trabajador_id},
+        metadatos={"canal": "RRHH", "motivo_registrado": bool(observacion)},
+        clave_deduplicacion=f"rrhh:vacaciones:{solicitud.pk}:rechazada",
+    )
 
     return solicitud
 
 
 @transaction.atomic
-def cancelar_solicitud_vacaciones(solicitud, observacion=None):
+def cancelar_solicitud_vacaciones(solicitud, observacion=None, usuario=None, canal="RRHH"):
     """
     Cancela solicitud y quita bandera VACACIONES de asistencias existentes.
 
@@ -427,6 +442,7 @@ def cancelar_solicitud_vacaciones(solicitud, observacion=None):
         fecha_fin=solicitud.fecha_fin
     )
 
+    estado_anterior = solicitud.estado
     solicitud.estado = SolicitudVacaciones.EstadoSolicitud.CANCELADA
     solicitud.observaciones_rh = observacion
     solicitud.save()
@@ -438,6 +454,15 @@ def cancelar_solicitud_vacaciones(solicitud, observacion=None):
     ).update(
         estado='ERROR',
         observaciones='Vacaciones canceladas. Asistencia pendiente de recalcular.'
+    )
+    registrar_evento_rrhh(
+        accion="VACACIONES_CANCELADAS", descripcion="Se canceló una solicitud de vacaciones.",
+        entidad_tipo="SolicitudVacaciones", entidad_id=solicitud.pk,
+        entidad_etiqueta=f"Vacaciones {solicitud.pk}", actor=usuario,
+        antes={"estado": estado_anterior}, despues={"estado": solicitud.estado},
+        referencias={"solicitud_id": solicitud.pk, "trabajador_id": solicitud.trabajador_id},
+        metadatos={"canal": canal, "motivo_registrado": bool(observacion)},
+        clave_deduplicacion=f"rrhh:vacaciones:{solicitud.pk}:cancelada",
     )
 
     return {

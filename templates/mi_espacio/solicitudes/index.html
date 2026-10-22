@@ -78,9 +78,18 @@
                         <td class="ui-actions">
                             <div class="ui-actions-inner">
                                 {% if solicitud.estado == 'SOLICITADA' %}
-                                <a href="{% url 'mi_espacio:vacaciones_cancelar' solicitud.id %}" title="Cancelar solicitud">
-                                    <i class="bi bi-x-circle"></i>
-                                </a>
+                                <form method="post"
+                                      action="{% url 'mi_espacio:vacaciones_cancelar' solicitud.id %}"
+                                      class="d-inline"
+                                      data-sipres-confirm="true"
+                                      data-confirm-title="Cancelar solicitud"
+                                      data-confirm-message="¿Deseas cancelar esta solicitud de vacaciones?"
+                                      data-confirm-variant="danger">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-link p-0" title="Cancelar solicitud">
+                                        <i class="bi bi-x-circle"></i>
+                                    </button>
+                                </form>
                                 {% endif %}
                             </div>
                         </td>

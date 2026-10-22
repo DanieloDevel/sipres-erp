@@ -24,35 +24,61 @@
         </div>
 
         <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'recursos_humanos:personal_externo' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="ui-btn-light"><i class="bi bi-person-badge"></i> Personal externo</a>
+            <button type="button" class="ui-btn-light" data-bs-toggle="modal" data-bs-target="#modalFiltrosTrabajadores">
+                <i class="bi bi-funnel"></i> Filtros
+                {% if cantidad_filtros_activos %}<span class="trabajadores-filter-count" aria-label="{{ cantidad_filtros_activos }} filtros activos">{{ cantidad_filtros_activos }}</span>{% endif %}
+            </button>
             {% if solo_bajas %}
-            <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="ui-btn-light"><i class="bi bi-people"></i> Ver activos</a>
+            <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="ui-btn-light"><i class="bi bi-people"></i> Ver activos</a>
             {% else %}
-            <a href="{% url 'recursos_humanos:trabajadores_bajas' %}?embed=1" class="ui-btn-light"><i class="bi bi-person-x"></i> Ver bajas</a>
+            <a href="{% url 'recursos_humanos:trabajadores_bajas' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="ui-btn-light"><i class="bi bi-person-x"></i> Ver bajas</a>
             {% endif %}
             {% if puede_editar_rh %}
             <a href="{% url 'recursos_humanos:trabajadores_exportar' %}?{{ request.GET.urlencode }}" class="ui-btn-light" title="Incluye activos y bajas en hojas separadas. Conserva los filtros de búsqueda, sexo, empresa, área y puesto, no el filtro de estado laboral."><i class="bi bi-file-earmark-excel"></i> Excel: activos y bajas</a>
             {% endif %}
             {% if puede_crear_rh and not solo_bajas %}
-            <a href="{% url 'recursos_humanos:trabajador_create' %}?embed=1" class="ui-btn-primary"><i class="bi bi-plus-circle"></i> Nuevo trabajador</a>
+            <a href="{% url 'recursos_humanos:trabajador_create' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="ui-btn-primary"><i class="bi bi-plus-circle"></i> Nuevo trabajador</a>
             {% endif %}
         </div>
     </div>
 
+    <div class="modal fade trabajadores-filter-modal" id="modalFiltrosTrabajadores" tabindex="-1" aria-labelledby="modalFiltrosTrabajadoresTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h3 class="modal-title fs-5" id="modalFiltrosTrabajadoresTitulo"><i class="bi bi-funnel"></i> Filtrar trabajadores</h3>
+                        <p class="mb-0 small ui-muted">Combina uno o más criterios para reducir el listado.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <form method="get">
+                    <div class="modal-body">
+                        <input type="hidden" name="embed" value="1">
+                        {% if request.GET.wt %}<input type="hidden" name="wt" value="{{ request.GET.wt }}">{% endif %}
+                        <div class="row g-3">
+                            <div class="col-12"><label class="form-label" for="filtroTrabajadorQ">Buscar</label><input id="filtroTrabajadorQ" class="form-control" name="q" value="{{ filtros.q }}" placeholder="Nombre, CURP, RFC o NSS"></div>
+                            <div class="col-md-6"><label class="form-label" for="filtroTrabajadorEmpresa">Empresa</label><select id="filtroTrabajadorEmpresa" class="form-select" name="empresa"><option value="">Todas</option>{% for item in empresas %}<option value="{{ item.id }}" {% if filtros.empresa == item.id|stringformat:'s' %}selected{% endif %}>{{ item.nombre_comercial }}</option>{% endfor %}</select></div>
+                            <div class="col-md-6"><label class="form-label" for="filtroTrabajadorArea">Área</label><select id="filtroTrabajadorArea" class="form-select" name="area"><option value="">Todas</option>{% for item in areas %}<option value="{{ item.id }}" {% if filtros.area == item.id|stringformat:'s' %}selected{% endif %}>{{ item.nombre }}</option>{% endfor %}</select></div>
+                            <div class="col-md-6"><label class="form-label" for="filtroTrabajadorPuesto">Puesto</label><select id="filtroTrabajadorPuesto" class="form-select" name="puesto"><option value="">Todos</option>{% for item in puestos %}<option value="{{ item.id }}" {% if filtros.puesto == item.id|stringformat:'s' %}selected{% endif %}>{{ item.nombre }}</option>{% endfor %}</select></div>
+                            <div class="col-md-6"><label class="form-label" for="filtroTrabajadorSexo">Sexo</label><select id="filtroTrabajadorSexo" class="form-select" name="sexo"><option value="">Todos</option>{% for clave,nombre in sexos %}<option value="{{ clave }}" {% if filtros.sexo == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div>
+                            {% if not solo_bajas %}<div class="col-md-6"><label class="form-label" for="filtroTrabajadorEstado">Estado laboral</label><select id="filtroTrabajadorEstado" class="form-select" name="estado_laboral"><option value="">Activos</option>{% for clave,nombre in estados_laborales %}<option value="{{ clave }}" {% if filtros.estado_laboral == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div>{% endif %}
+                            {% if not solo_bajas %}<div class="col-md-6"><label class="form-label" for="filtroTrabajadorExpediente">Estado del expediente</label><select id="filtroTrabajadorExpediente" class="form-select" name="estado_expediente"><option value="">Todos</option>{% for clave,nombre in estados_expediente %}<option value="{{ clave }}" {% if filtros.estado_expediente == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div>{% endif %}
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <a class="ui-btn-light" href="{% if solo_bajas %}{% url 'recursos_humanos:trabajadores_bajas' %}{% else %}{% url 'recursos_humanos:trabajadores' %}{% endif %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}">Limpiar filtros</a>
+                        <button class="ui-btn-primary" type="submit"><i class="bi bi-funnel"></i> Aplicar filtros</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <div class="ui-card">
-
-        <form method="get" class="ui-toolbar row g-2 align-items-end">
-            <input type="hidden" name="embed" value="1">
-            <div class="col-lg-3"><label class="form-label small">Buscar</label><input class="form-control" name="q" value="{{ filtros.q }}" placeholder="Nombre, CURP, RFC o NSS"></div>
-            <div class="col-lg-2"><label class="form-label small">Empresa</label><select class="form-select" name="empresa"><option value="">Todas</option>{% for item in empresas %}<option value="{{ item.id }}" {% if filtros.empresa == item.id|stringformat:'s' %}selected{% endif %}>{{ item.nombre_comercial }}</option>{% endfor %}</select></div>
-            <div class="col-lg-2"><label class="form-label small">Área</label><select class="form-select" name="area"><option value="">Todas</option>{% for item in areas %}<option value="{{ item.id }}" {% if filtros.area == item.id|stringformat:'s' %}selected{% endif %}>{{ item.nombre }}</option>{% endfor %}</select></div>
-            <div class="col-lg-2"><label class="form-label small">Puesto</label><select class="form-select" name="puesto"><option value="">Todos</option>{% for item in puestos %}<option value="{{ item.id }}" {% if filtros.puesto == item.id|stringformat:'s' %}selected{% endif %}>{{ item.nombre }}</option>{% endfor %}</select></div>
-            <div class="col-lg-1"><label class="form-label small">Sexo</label><select class="form-select" name="sexo"><option value="">Todos</option>{% for clave,nombre in sexos %}<option value="{{ clave }}" {% if filtros.sexo == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div>
-            {% if not solo_bajas %}<div class="col-lg-2"><label class="form-label small">Estado</label><select class="form-select" name="estado_laboral"><option value="">Activos</option>{% for clave,nombre in estados_laborales %}<option value="{{ clave }}" {% if filtros.estado_laboral == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div>{% endif %}
-            <div class="col-12 d-flex gap-2"><button class="ui-btn-primary" type="submit"><i class="bi bi-funnel"></i> Filtrar</button><a class="ui-btn-light" href="{% if solo_bajas %}{% url 'recursos_humanos:trabajadores_bajas' %}{% else %}{% url 'recursos_humanos:trabajadores' %}{% endif %}?embed=1">Limpiar</a></div>
-        </form>
-
         <div class="ui-table-wrap">
-            <table class="ui-table">
+            <table class="ui-table trabajadores-table" id="trabajadoresTable">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
@@ -60,7 +86,9 @@
                         <th>RFC</th>
                         <th>Área</th>
                         <th>Puesto</th>
+                        <th><a class="trabajadores-sort-link" href="?{{ url_orden_antiguedad }}" title="Alternar orden por antigüedad">Antigüedad <i class="bi {% if orden_antiguedad == 'antiguedad_asc' %}bi-arrow-up{% else %}bi-arrow-down{% endif %}"></i></a></th>
                         <th>Estado</th>
+                        <th>Expediente</th>
                         <th>Cartilla</th>
                         <th></th>
                     </tr>
@@ -75,19 +103,23 @@
                             <small>{{ trabajador.telefono|default:"Sin teléfono" }}</small>
                         </td>
 
-                        <td>{{ trabajador.curp }}</td>
+                        <td>{{ trabajador.curp|default:"Pendiente" }}</td>
 
-                        <td>{{ trabajador.rfc }}</td>
+                        <td>{{ trabajador.rfc|default:"Pendiente" }}</td>
 
                         <td>{{ trabajador.area.nombre }}</td>
 
                         <td>{{ trabajador.puesto.nombre }}</td>
+
+                        <td class="trabajador-antiguedad">{{ trabajador.antiguedad_texto }}</td>
 
                         <td>
                             <span class="ui-badge">
                                 {{ trabajador.get_estado_laboral_display }}
                             </span>
                         </td>
+
+                        <td><span class="ui-badge {% if trabajador.estado_expediente == 'PENDIENTE' %}warning{% else %}success{% endif %}">{{ trabajador.get_estado_expediente_display }}</span></td>
 
                         <td>
                             <span class="ui-badge muted">
@@ -97,11 +129,11 @@
 
                         <td class="ui-actions">
                             <div class="ui-actions-inner">
-                                <a href="{% url 'recursos_humanos:trabajador_detail' trabajador.id %}?embed=1" title="Ver">
+                                <a href="{% url 'recursos_humanos:trabajador_detail' trabajador.id %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" title="Ver">
                                     <i class="bi bi-eye"></i>
                                 </a>
 
-                                {% if puede_editar_rh %}<a href="{% url 'recursos_humanos:trabajador_update' trabajador.id %}?embed=1"
+                                {% if puede_editar_rh %}<a href="{% url 'recursos_humanos:trabajador_update' trabajador.id %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}"
                                     title="Editar">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>{% endif %}
@@ -110,7 +142,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="8">
+                        <td colspan="10">
                             <div class="ui-empty">
                                 <i class="bi bi-person-x"></i>
                                 <h4>Sin trabajadores registrados</h4>

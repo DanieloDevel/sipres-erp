@@ -6,6 +6,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/pages/dias_no_laborables.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -53,6 +54,33 @@
                 {% for error in form.nombre.errors %}
                     <div class="text-danger small mt-1">{{ error }}</div>
                 {% endfor %}
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">{{ form.alcance.label }}</label>
+                {{ form.alcance }}
+                <small class="text-muted d-block mt-1">
+                    Los registros históricos y el alcance de empresa completa conservan su comportamiento global.
+                </small>
+                {% for error in form.alcance.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+            </div>
+
+            <div class="col-md-12" id="diaNoLaborableTrabajadores"
+                 data-search-url="{% url 'recursos_humanos:memorandum_buscar_trabajadores' %}">
+                <label class="form-label fw-semibold">{{ form.trabajadores.label }}</label>
+                <input type="search" id="diaNoLaborableBuscarTrabajador" class="form-control"
+                       placeholder="Buscar por nombre, CURP, RFC, área o puesto" autocomplete="off">
+                <div id="diaNoLaborableResultados" class="dia-no-laborable-resultados" hidden></div>
+                <div id="diaNoLaborableSeleccionados" class="dia-no-laborable-seleccionados">
+                    {% for trabajador in trabajadores_seleccionados %}
+                        <span class="dia-no-laborable-chip" data-worker-id="{{ trabajador.pk }}">
+                            <span>{{ trabajador.nombre_completo }}</span>
+                            <button type="button" aria-label="Quitar trabajador"><i class="bi bi-x"></i></button>
+                        </span>
+                        <input type="hidden" name="trabajadores" value="{{ trabajador.pk }}">
+                    {% endfor %}
+                </div>
+                {% for error in form.trabajadores.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
             </div>
 
             <div class="col-md-6">
@@ -139,4 +167,8 @@
 
 </section>
 
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/recursos_humanos/dias_no_laborables.js' %}"></script>
 {% endblock %}

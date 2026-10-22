@@ -18,6 +18,9 @@ urlpatterns = [
     path('usuarios/<int:pk>/password/', views.usuario_password_update, name='usuario_password_update'),
     path('usuarios/<int:pk>/toggle-activo/', views.usuario_toggle_activo, name='usuario_toggle_activo'),
     path('usuarios/<int:pk>/permisos/', views.usuario_permisos_update, name='usuario_permisos_update'),
+
+    path('logs-operativos/', views.logs_operativos_index, name='logs_operativos'),
+    path('logs-operativos/<int:pk>/', views.logs_operativos_detail, name='logs_operativos_detail'),
     
     path('notificaciones/', views.notificaciones_sistema, name='notificaciones_sistema'),
     path('notificaciones/<int:pk>/vista/', views.notificacion_marcar_vista, name='notificacion_marcar_vista'),

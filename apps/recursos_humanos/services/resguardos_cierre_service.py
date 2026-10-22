@@ -3,6 +3,7 @@ from pathlib import Path
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from apps.sistema.services.auditoria_rrhh import registrar_evento_rrhh
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -565,7 +566,19 @@ def registrar_cierre_resguardo(
             ]
         )
 
-
+    registrar_evento_rrhh(
+        accion="RESGUARDO_CERRADO" if cerrado else "RESGUARDO_MOVIMIENTO_REGISTRADO",
+        descripcion=("Se cerró un resguardo individual."
+                     if cerrado else "Se registró un movimiento de resguardo individual."),
+        entidad_tipo="ResguardoTrabajador", entidad_id=resguardo.pk,
+        entidad_etiqueta=f"Resguardo {resguardo.pk}", actor=recibido_por,
+        antes={"estado": ResguardoTrabajador.EstadoResguardo.ACTIVO},
+        despues={"estado": resguardo.estado},
+        referencias={"resguardo_id": resguardo.pk, "movimiento_id": cierre.pk,
+                     "trabajador_id": resguardo.trabajador_id},
+        metadatos={"cantidad": cantidad_total, "parcial": not cerrado},
+        clave_deduplicacion=f"rrhh:resguardo:{resguardo.pk}:cierre:{cierre.pk}",
+    )
     return {
         "cierre": cierre,
         "resguardo": resguardo,

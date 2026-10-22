@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from docx import Document
@@ -26,8 +26,10 @@ from apps.recursos_humanos.forms import (
 )
 
 from apps.sistema.models import (
+    ModuloSistema,
     NotificacionSistema,
     PerfilUsuarioSistema,
+    PermisoRolModulo,
     RolSistema,
 )
 from apps.recursos_humanos.services.alertas_documentos_service import (
@@ -1284,8 +1286,9 @@ class ExpedienteYListadoTrabajadorTests(TestCase):
                     archivo=SimpleUploadedFile(f"{tipo}.pdf", tipo.encode()),
                 )
             url = reverse("recursos_humanos:expediente_documentos_zip", args=[self.trabajador.pk])
-            pagina = self.client.get(url, {"seleccionar": "1"})
+            pagina = self.client.get(url)
             self.assertEqual(pagina.status_code, 200)
+            self.assertEqual(pagina["Content-Type"].split(";")[0], "text/html")
             opciones = pagina.context["opciones"]
             self.assertEqual(len(opciones), 2)
             detalle = self.client.get(reverse("recursos_humanos:expediente_detail", args=[self.trabajador.pk]))
@@ -1297,6 +1300,9 @@ class ExpedienteYListadoTrabajadorTests(TestCase):
             for datos in ({}, {"documentos": ["ajeno"]}):
                 self.assertEqual(self.client.post(url, datos).status_code, 400)
             respuesta = self.client.post(url, {"documentos": [opciones[0]["clave"]]})
+            self.assertEqual(respuesta["Cache-Control"], "private, no-store")
+            self.assertEqual(respuesta["X-Content-Type-Options"], "nosniff")
+            self.assertEqual(respuesta["Content-Type"], "application/zip")
             with zipfile.ZipFile(BytesIO(b"".join(respuesta.streaming_content))) as archivo:
                 documentos = [n for n in archivo.namelist() if n.endswith(".pdf")]
                 self.assertEqual(len(documentos), 1)
@@ -1328,8 +1334,11 @@ class ExpedienteYListadoTrabajadorTests(TestCase):
     def test_descarga_expediente_sin_documentos_no_genera_zip(self):
         url = reverse("recursos_humanos:expediente_documentos_zip", args=[self.trabajador.pk])
         respuesta = self.client.get(url)
-        self.assertEqual(respuesta.status_code, 302)
-        self.assertEqual(respuesta.url, f"/recursos-humanos/expedientes/{self.trabajador.pk}/?embed=1")
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTemplateUsed(
+            respuesta, "recursos_humanos/expedientes/descargar.html"
+        )
+        self.assertEqual(respuesta.context["opciones"], [])
 
     def test_descarga_exige_permiso_editar_rrhh(self):
         usuario = get_user_model().objects.create_user(
@@ -1342,6 +1351,20 @@ class ExpedienteYListadoTrabajadorTests(TestCase):
             "recursos_humanos:expediente_documentos_zip",
             args=[self.trabajador.pk],
         ))
+        self.assertEqual(respuesta.status_code, 403)
+
+    def test_exportacion_zip_exige_csrf(self):
+        cliente_csrf = Client(enforce_csrf_checks=True)
+        cliente_csrf.force_login(self.superusuario)
+
+        respuesta = cliente_csrf.post(
+            reverse(
+                "recursos_humanos:expediente_documentos_zip",
+                args=[self.trabajador.pk],
+            ),
+            {"alcance": "todos"},
+        )
+
         self.assertEqual(respuesta.status_code, 403)
 
     def test_descarga_selectiva_funciona_en_expediente_historico(self):
@@ -1386,11 +1409,12 @@ class ExpedienteYListadoTrabajadorTests(TestCase):
                     nombre="CURP vigente",
                     archivo=SimpleUploadedFile("curp.pdf", b"contenido curp"),
                 )
-                respuesta = self.client.get(
+                respuesta = self.client.post(
                     reverse(
                         "recursos_humanos:expediente_documentos_zip",
                         args=[self.trabajador.pk],
-                    )
+                    ),
+                    {"alcance": "todos"},
                 )
                 contenido = b"".join(respuesta.streaming_content)
                 with zipfile.ZipFile(BytesIO(contenido)) as archivo_zip:
@@ -1408,11 +1432,12 @@ class ExpedienteYListadoTrabajadorTests(TestCase):
                     motivo="Cierre de prueba.",
                     documento_baja=SimpleUploadedFile("baja.pdf", b"%PDF-1.4 baja"),
                 )
-                respuesta = self.client.get(
+                respuesta = self.client.post(
                     reverse(
                         "recursos_humanos:expediente_documentos_zip",
                         args=[self.trabajador.pk],
-                    )
+                    ),
+                    {"alcance": "todos"},
                 )
                 contenido = b"".join(respuesta.streaming_content)
                 with zipfile.ZipFile(BytesIO(contenido)) as archivo_zip:
@@ -1873,6 +1898,178 @@ class HojasFirmasMemorandumTests(TestCase):
         memorandum = form.save()
         self.assertEqual(memorandum.empresa, self.destinatario.empresa)
         self.assertIsNone(memorandum.area)
+
+    def test_memorandum_colectivo_guarda_destinatarios_seleccionados(self):
+        form = MemorandumForm(
+            data={
+                "empresa": self.empresa.pk,
+                "tipo_destinatario": Memorandum.DestinatarioTipo.TRABAJADORES,
+                "destinatarios": [self.destinatario.pk, self.fuera_area.pk],
+                "fecha_emision": "2026-09-15",
+                "asunto": "Aviso colectivo",
+                "contenido": "deben presentarse en Dirección",
+            }
+        )
+
+        self.assertTrue(form.is_valid(), form.errors)
+        memorandum = form.save()
+        self.assertCountEqual(
+            memorandum.destinatarios.all(),
+            [self.destinatario, self.fuera_area],
+        )
+        self.assertIsNone(memorandum.trabajador_id)
+        self.assertIn("ANA FIRMA", memorandum.destinatario_texto)
+        self.assertIn("LUIS OTRAAREA", memorandum.destinatario_texto)
+
+    def test_memorandum_colectivo_rechaza_lista_vacia(self):
+        form = MemorandumForm(
+            data={
+                "empresa": self.empresa.pk,
+                "tipo_destinatario": Memorandum.DestinatarioTipo.TRABAJADORES,
+                "fecha_emision": "2026-09-15",
+                "asunto": "Aviso sin destinatarios",
+                "contenido": "Contenido.",
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("destinatarios", form.errors)
+
+    def test_memorandum_colectivo_no_duplica_destinatarios(self):
+        form = MemorandumForm(
+            data={
+                "empresa": self.empresa.pk,
+                "tipo_destinatario": Memorandum.DestinatarioTipo.TRABAJADORES,
+                "destinatarios": [self.destinatario.pk, self.destinatario.pk],
+                "fecha_emision": "2026-09-15",
+                "asunto": "Aviso sin duplicados",
+                "contenido": "Contenido.",
+            }
+        )
+
+        self.assertTrue(form.is_valid(), form.errors)
+        memorandum = form.save()
+        self.assertEqual(memorandum.destinatarios.count(), 1)
+
+    def test_documento_colectivo_incluye_solo_destinatarios_explicitos(self):
+        memorandum = Memorandum.objects.create(
+            empresa=self.empresa,
+            tipo_destinatario=Memorandum.DestinatarioTipo.TRABAJADORES,
+            fecha_emision=date(2026, 9, 15),
+            asunto="Aviso seleccionado",
+            contenido="Contenido colectivo.",
+        )
+        memorandum.destinatarios.add(self.destinatario)
+
+        generar_memorandum_docx(memorandum)
+        documento = Document(memorandum.documento_generado.path)
+        texto = "\n".join(
+            celda.text for tabla in documento.tables
+            for fila in tabla.rows for celda in fila.cells
+        )
+        self.assertIn("ANA FIRMA", texto)
+        self.assertNotIn("LUIS OTRAAREA", texto)
+
+    def test_creacion_web_colectiva_y_consulta_desde_trabajador(self):
+        usuario = get_user_model().objects.create_superuser(
+            username="admin-memorandum-colectivo",
+            password="prueba",
+        )
+        self.client.force_login(usuario)
+        respuesta = self.client.post(
+            reverse("recursos_humanos:memorandum_create"),
+            {
+                "empresa": self.empresa.pk,
+                "tipo_destinatario": Memorandum.DestinatarioTipo.TRABAJADORES,
+                "destinatarios": [self.destinatario.pk, self.fuera_area.pk],
+                "fecha_emision": "2026-09-15",
+                "asunto": "Aviso desde interfaz",
+                "contenido": "Contenido colectivo.",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        memorandum = Memorandum.objects.get(asunto="Aviso desde interfaz")
+        self.assertCountEqual(
+            memorandum.destinatarios.all(),
+            [self.destinatario, self.fuera_area],
+        )
+        detalle = self.client.get(
+            reverse("recursos_humanos:trabajador_detail", args=[self.destinatario.pk])
+        )
+        self.assertContains(detalle, "Aviso desde interfaz")
+
+    def test_buscador_incremental_filtra_y_respeta_permisos(self):
+        usuario = get_user_model().objects.create_superuser(
+            username="admin-buscador-memorandum",
+            password="prueba",
+        )
+        url = reverse("recursos_humanos:memorandum_buscar_trabajadores")
+        respuesta_anonima = self.client.get(url, {"q": "ANA"})
+        self.assertEqual(respuesta_anonima.status_code, 302)
+
+        self.client.force_login(usuario)
+        respuesta = self.client.get(
+            url,
+            {"q": "ANA", "empresa": self.empresa.pk},
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in respuesta.json()["resultados"]],
+            [self.destinatario.pk],
+        )
+
+    def test_rrhh_y_direccion_conservan_acceso_compartido(self):
+        for clave, area, indice in (
+            ("RRHH", RolSistema.AreaSistema.RRHH, 1),
+            ("DIRECCION", RolSistema.AreaSistema.DIRECCION, 2),
+        ):
+            with self.subTest(modulo=clave):
+                modulo = ModuloSistema.objects.create(
+                    clave=clave,
+                    nombre=clave,
+                    orden=indice,
+                )
+                rol = RolSistema.objects.create(
+                    nombre=f"{clave} memorándums",
+                    area=area,
+                    jerarquia=RolSistema.Jerarquia.OPERATIVO_AREA,
+                )
+                usuario = get_user_model().objects.create_user(
+                    username=f"{clave.lower()}-memorandums",
+                    password="prueba",
+                )
+                PerfilUsuarioSistema.objects.create(usuario=usuario, rol=rol)
+                PermisoRolModulo.objects.create(
+                    rol=rol,
+                    modulo=modulo,
+                    puede_ver=True,
+                    puede_crear=True,
+                )
+                self.client.force_login(usuario)
+
+                respuesta = self.client.get(
+                    reverse("recursos_humanos:memorandum_create")
+                )
+
+                self.assertEqual(respuesta.status_code, 200)
+
+    def test_memorandum_individual_historico_permanece_sin_conversion(self):
+        memorandum = Memorandum.objects.create(
+            empresa=self.empresa,
+            trabajador=self.destinatario,
+            tipo_destinatario=Memorandum.DestinatarioTipo.TRABAJADOR,
+            fecha_emision=date(2026, 9, 15),
+            asunto="Aviso histórico individual",
+            contenido="Contenido.",
+        )
+
+        self.assertEqual(memorandum.trabajador, self.destinatario)
+        self.assertFalse(memorandum.destinatarios.exists())
+        self.assertEqual(
+            list(obtener_destinatarios_memorandum(memorandum)),
+            [self.destinatario],
+        )
 
     def test_cuerpo_no_repite_destinatario(self):
         memorandum = Memorandum.objects.create(

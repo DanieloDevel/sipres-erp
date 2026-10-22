@@ -424,6 +424,76 @@ class PermisosVisualesContratoFase1Tests(TestCase):
             reverse("recursos_humanos:contrato_subir_firmado", args=[self.contrato.pk]),
         )
 
+    def test_usuario_normal_con_permiso_descarga_sin_cambiar_contrato(self):
+        self.contrato.archivo_generado = SimpleUploadedFile(
+            "contrato-consulta.docx", b"documento de prueba"
+        )
+        self.contrato.save(update_fields=["archivo_generado"])
+        self.contrato.refresh_from_db()
+        datos_antes = {
+            "estado": self.contrato.estado,
+            "actualizado_por_id": self.contrato.actualizado_por_id,
+            "actualizado_en": self.contrato.actualizado_en,
+        }
+        url = reverse("recursos_humanos:contrato_download", args=[self.contrato.pk])
+
+        primera = self.client.get(url)
+        segunda = self.client.get(url)
+
+        self.assertEqual(primera.status_code, 200)
+        self.assertEqual(segunda.status_code, 200)
+        self.contrato.refresh_from_db()
+        self.assertEqual(
+            {
+                "estado": self.contrato.estado,
+                "actualizado_por_id": self.contrato.actualizado_por_id,
+                "actualizado_en": self.contrato.actualizado_en,
+            },
+            datos_antes,
+        )
+
+    def test_descarga_rechaza_post_incluso_con_permiso(self):
+        self.contrato.archivo_generado = SimpleUploadedFile(
+            "contrato-solo-get.docx", b"documento de prueba"
+        )
+        self.contrato.save(update_fields=["archivo_generado"])
+
+        respuesta = self.client.post(
+            reverse("recursos_humanos:contrato_download", args=[self.contrato.pk])
+        )
+
+        self.assertEqual(respuesta.status_code, 405)
+
+    def test_usuario_sin_permiso_no_descarga_contrato(self):
+        self.contrato.archivo_generado = SimpleUploadedFile(
+            "contrato-restringido.docx", b"documento de prueba"
+        )
+        self.contrato.save(update_fields=["archivo_generado"])
+        usuario_sin_permiso = get_user_model().objects.create_user(
+            username="sin-permiso-contrato", password="prueba"
+        )
+        self.client.force_login(usuario_sin_permiso)
+
+        respuesta = self.client.get(
+            reverse("recursos_humanos:contrato_download", args=[self.contrato.pk])
+        )
+
+        self.assertEqual(respuesta.status_code, 403)
+
+    def test_usuario_anonimo_no_descarga_contrato(self):
+        self.contrato.archivo_generado = SimpleUploadedFile(
+            "contrato-anonimo.docx", b"documento de prueba"
+        )
+        self.contrato.save(update_fields=["archivo_generado"])
+        self.client.logout()
+
+        respuesta = self.client.get(
+            reverse("recursos_humanos:contrato_download", args=[self.contrato.pk])
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn("login", respuesta.url)
+
     def test_backend_conserva_permisos_de_creacion_y_edicion(self):
         self.assertEqual(
             self.client.get(reverse("recursos_humanos:contrato_create")).status_code,
@@ -432,6 +502,13 @@ class PermisosVisualesContratoFase1Tests(TestCase):
         self.assertEqual(
             self.client.get(
                 reverse("recursos_humanos:contrato_subir_firmado", args=[self.contrato.pk])
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("recursos_humanos:contrato_subir_firmado", args=[self.contrato.pk]),
+                {},
             ).status_code,
             403,
         )
@@ -2049,24 +2126,29 @@ class GeneracionContratoBorradorTests(ContratosRedisenioFase1Tests):
         trabajador.refresh_from_db()
         self.assertEqual(trabajador.estado_laboral, Trabajador.EstadoLaboral.ACTIVO)
 
-    def test_descarga_registra_usuario_en_trazabilidad(self):
+    def test_descarga_no_modifica_estado_ni_trazabilidad_contractual(self):
         contrato = self.contrato_con_documento(
             estado=ContratoTrabajador.EstadoContrato.GENERADO,
             sufijo="55",
         )
         usuario = self.usuario_rh("descarga-traza")
         self.client.force_login(usuario)
+        estado_anterior = contrato.estado
+        actualizado_por_anterior = contrato.actualizado_por_id
+        actualizado_en_anterior = contrato.actualizado_en
 
-        respuesta = self.client.get(
-            reverse("recursos_humanos:contrato_download", args=[contrato.pk])
-        )
+        url = reverse("recursos_humanos:contrato_download", args=[contrato.pk])
+        primera_respuesta = self.client.get(url)
+        segunda_respuesta = self.client.get(url)
 
-        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(primera_respuesta.status_code, 200)
+        self.assertEqual(segunda_respuesta.status_code, 200)
         contrato.refresh_from_db()
-        self.assertEqual(
-            contrato.estado, ContratoTrabajador.EstadoContrato.DESCARGADO
-        )
-        self.assertEqual(contrato.actualizado_por, usuario)
+        self.assertEqual(contrato.estado, estado_anterior)
+        self.assertEqual(contrato.actualizado_por_id, actualizado_por_anterior)
+        self.assertEqual(contrato.actualizado_en, actualizado_en_anterior)
+        self.assertEqual(primera_respuesta["Cache-Control"], "private, no-store")
+        self.assertEqual(primera_respuesta["X-Content-Type-Options"], "nosniff")
 
     def test_firma_registra_archivo_fecha_y_usuario(self):
         contrato = self.contrato_con_documento(

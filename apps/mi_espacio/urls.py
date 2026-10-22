@@ -12,6 +12,8 @@ urlpatterns = [
         views.mi_espacio_calendario_eventos,
         name="calendario_eventos",
     ),
+    path("calendario/personal/crear/", views.mi_espacio_calendario_evento_crear, name="calendario_evento_crear"),
+    path("calendario/personal/<int:pk>/eliminar/", views.mi_espacio_calendario_evento_eliminar, name="calendario_evento_eliminar"),
     path("solicitudes/", views.mis_solicitudes_index, name="solicitudes"),
     path(
         "solicitudes/vacaciones/nueva/",

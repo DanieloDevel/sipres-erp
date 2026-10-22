@@ -144,6 +144,28 @@
                 events:
                     calendarEl.dataset.eventsUrl || [],
 
+                dateClick: function (info) {
+                    const input = document.getElementById('eventoPersonalInicio');
+                    if (input) input.value = info.dateStr.slice(0, 10) + 'T09:00';
+                    const modalEl = document.getElementById('modalEventoPersonal');
+                    if (modalEl && window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                },
+
+                eventClick: function (info) {
+                    if (info.event.extendedProps.tipo !== 'PERSONAL') return;
+                    if (!window.confirm('¿Eliminar este evento personal?')) return;
+                    const template = calendarEl.dataset.deleteUrlTemplate || '';
+                    const id = info.event.extendedProps.evento_id;
+                    const token = document.querySelector('#formEventoPersonal [name=csrfmiddlewaretoken]');
+                    fetch(template.replace('/0/', '/' + id + '/'), {
+                        method: 'POST',
+                        headers: {'X-CSRFToken': token ? token.value : '', 'X-Requested-With': 'XMLHttpRequest'}
+                    }).then((response) => {
+                        if (!response.ok) throw new Error('No fue posible eliminar el evento.');
+                        info.event.remove();
+                    }).catch((error) => window.alert(error.message));
+                },
+
 
                 eventDidMount: function (info) {
 
@@ -205,6 +227,26 @@
 
 
             iniciarCalendario();
+
+            const form = document.getElementById('formEventoPersonal');
+            if (form) form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                const calendarEl = document.getElementById('miEspacioCalendar');
+                const errorEl = document.getElementById('eventoPersonalError');
+                fetch(calendarEl.dataset.createUrl, {
+                    method: 'POST', body: new FormData(form),
+                    headers: {'X-Requested-With': 'XMLHttpRequest'}
+                }).then(async (response) => {
+                    const payload = await response.json();
+                    if (!response.ok) throw new Error(payload.error || 'No fue posible guardar el evento.');
+                    if (errorEl) errorEl.classList.add('d-none');
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEventoPersonal')).hide();
+                    form.reset();
+                    calendar.refetchEvents();
+                }).catch((error) => {
+                    if (errorEl) { errorEl.textContent = error.message; errorEl.classList.remove('d-none'); }
+                });
+            });
 
         }
     );

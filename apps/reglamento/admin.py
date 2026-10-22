@@ -1,4 +1,5 @@
 from django.contrib import admin
+from apps.sistema.admin_mixins import AdminAuditableMixin
 
 from .models import ChecklistInduccion, ChecklistInduccionDetalle
 
@@ -19,7 +20,7 @@ class ChecklistInduccionDetalleInline(admin.TabularInline):
 
 
 @admin.register(ChecklistInduccion)
-class ChecklistInduccionAdmin(admin.ModelAdmin):
+class ChecklistInduccionAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         'id',
         'nombre_mostrado',
@@ -120,7 +121,7 @@ class ChecklistInduccionAdmin(admin.ModelAdmin):
 
 
 @admin.register(ChecklistInduccionDetalle)
-class ChecklistInduccionDetalleAdmin(admin.ModelAdmin):
+class ChecklistInduccionDetalleAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         'checklist',
         'orden',

@@ -228,12 +228,13 @@
                             <th>Eliminar</th>
                             <th>Autorizar</th>
                             <th>Enviar</th>
+                            <th>Entrada manual</th>
                         </tr>
                     </thead>
 
                     <tbody>
                         {% for permiso in permisos_individuales %}
-                            {% if permiso.puede_ver or permiso.puede_crear or permiso.puede_editar or permiso.puede_eliminar or permiso.puede_autorizar or permiso.puede_enviar %}
+                            {% if permiso.puede_ver or permiso.puede_crear or permiso.puede_editar or permiso.puede_eliminar or permiso.puede_autorizar or permiso.puede_enviar or permiso.puede_registrar_entrada_manual %}
                             <tr>
                                 <td>
                                     <strong>
@@ -249,11 +250,12 @@
                                 <td>{% if permiso.puede_eliminar %}<span class="ui-badge danger">Sí</span>{% else %}<span class="ui-badge muted">No</span>{% endif %}</td>
                                 <td>{% if permiso.puede_autorizar %}<span class="ui-badge success">Sí</span>{% else %}<span class="ui-badge muted">No</span>{% endif %}</td>
                                 <td>{% if permiso.puede_enviar %}<span class="ui-badge success">Sí</span>{% else %}<span class="ui-badge muted">No</span>{% endif %}</td>
+                                <td>{% if permiso.puede_registrar_entrada_manual %}<span class="ui-badge success">Sí</span>{% else %}<span class="ui-badge muted">No</span>{% endif %}</td>
                             </tr>
                             {% endif %}
                         {% empty %}
                         <tr>
-                            <td colspan="7">
+                            <td colspan="8">
                                 <div class="ui-empty">
                                     <i class="bi bi-key"></i>
                                     <h4>Sin permisos adicionales</h4>
@@ -332,6 +334,10 @@
 
                                 {% if acceso.puede_enviar %}
                                     <span class="ui-badge success">Enviar</span>
+                                {% endif %}
+
+                                {% if acceso.puede_registrar_entrada_manual %}
+                                    <span class="ui-badge warning">Entrada manual de inventario</span>
                                 {% endif %}
                             </td>
                         </tr>

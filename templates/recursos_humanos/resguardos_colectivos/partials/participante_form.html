@@ -1,8 +1,14 @@
 <div class="ui-detail-card ui-resguardo-item participante-card">
   {% for hidden in item_form.hidden_fields %}{{ hidden }}{% endfor %}
   <div class="row g-3">
+    <div class="col-12">
+      <label class="form-label fw-semibold" for="{{ item_form.persona_operativa.id_for_label }}">Persona registrada</label>
+      {{ item_form.persona_operativa }}
+      <small class="text-muted d-block">Incluye trabajadores y personal externo con identidad operativa.</small>
+      {% for error in item_form.persona_operativa.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
     <div class="col-md-6" data-campo-interno>
-      <label class="form-label fw-semibold" for="{{ item_form.trabajador.id_for_label }}">Trabajador</label>
+      <label class="form-label fw-semibold" for="{{ item_form.trabajador.id_for_label }}">Trabajador histórico (compatibilidad)</label>
       {{ item_form.trabajador }}{% for error in item_form.trabajador.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
     </div>
     <div class="col-md-6" data-campo-externo>

@@ -43,7 +43,7 @@ class ChecklistInduccionCreateForm(forms.Form):
         required=False,
         widget=forms.TextInput(attrs={
             'class': 'form-control',
-            'placeholder': 'Ej. Técnico instalador, auxiliar administrativo',
+            'placeholder': 'Ej. Auxiliar, Operativo, Jefe',
             'autocomplete': 'off',
         })
     )

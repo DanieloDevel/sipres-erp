@@ -51,6 +51,52 @@ document.addEventListener("DOMContentLoaded", function () {
     const campoEmpresa = document.getElementById("memorandumCampoEmpresa");
     const campoArea = document.getElementById("memorandumCampoArea");
     const campoTrabajador = document.getElementById("memorandumCampoTrabajador");
+    const campoColectivo = document.getElementById("memorandumCampoColectivo");
+    const buscarDestinatario = document.getElementById("memorandumBuscarDestinatario");
+    const resultadosDestinatarios = document.getElementById("memorandumResultadosDestinatarios");
+    const destinatariosSeleccionados = document.getElementById("memorandumDestinatariosSeleccionados");
+    let temporizadorBusqueda = null;
+
+    const nombresDestinatarios = function () {
+        return Array.from(
+            destinatariosSeleccionados?.querySelectorAll("[data-recipient-name]") || []
+        ).map((elemento) => elemento.dataset.recipientName);
+    };
+
+    const quitarDestinatario = function (id) {
+        document.querySelectorAll(`input[name="destinatarios"][value="${id}"]`).forEach(
+            (input) => input.remove()
+        );
+        destinatariosSeleccionados?.querySelector(`[data-recipient-id="${id}"]`)?.remove();
+        actualizarVista();
+    };
+
+    const enlazarChip = function (chip) {
+        chip.querySelector("button")?.addEventListener("click", function () {
+            quitarDestinatario(chip.dataset.recipientId);
+        });
+    };
+
+    const agregarDestinatario = function (trabajador) {
+        if (document.querySelector(`input[name="destinatarios"][value="${trabajador.id}"]`)) {
+            return;
+        }
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = "destinatarios";
+        input.value = trabajador.id;
+        campoColectivo.appendChild(input);
+
+        const chip = document.createElement("span");
+        chip.className = "memorandum-recipient-chip";
+        chip.dataset.recipientId = trabajador.id;
+        chip.dataset.recipientName = trabajador.nombre;
+        chip.innerHTML = `<span></span><button type="button" aria-label="Quitar"><i class="bi bi-x"></i></button>`;
+        chip.querySelector("span").textContent = trabajador.nombre;
+        enlazarChip(chip);
+        destinatariosSeleccionados.appendChild(chip);
+        actualizarVista();
+    };
 
     const actualizarReincorporacion = function () {
     const fechaBase = fechaFin.value || fechaInicio.value;
@@ -77,6 +123,12 @@ document.addEventListener("DOMContentLoaded", function () {
         if (selectorTipo.value === "EMPRESA") destinatario = `A TODO EL PERSONAL DE ${razonSocial}`;
         if (selectorTipo.value === "AREA") destinatario = `AL ÁREA DE ${textoOpcion(selectorArea).toUpperCase() || "[ÁREA]"}`;
         if (selectorTipo.value === "TRABAJADOR") destinatario = textoOpcion(selectorTrabajador).toUpperCase() || "[TRABAJADOR]";
+        if (selectorTipo.value === "TRABAJADORES") {
+            const nombres = nombresDestinatarios();
+            destinatario = nombres.length
+                ? `A: ${nombres.join(", ").toUpperCase()}`
+                : "[TRABAJADORES SELECCIONADOS]";
+        }
 
         document.getElementById("previewLugar").textContent = empresa && empresa.lugar_firma ? empresa.lugar_firma : "Xalapa, Ver.";
         document.getElementById("previewFechaEmision").textContent = fechaLarga(fechaEmision.value);
@@ -97,6 +149,7 @@ document.addEventListener("DOMContentLoaded", function () {
         campoEmpresa.hidden = tipo === "TRABAJADOR";
         campoArea.hidden = tipo !== "AREA";
         campoTrabajador.hidden = tipo !== "TRABAJADOR";
+        campoColectivo.hidden = tipo !== "TRABAJADORES";
     };
 
     selectorTipo.addEventListener("change", function () {
@@ -112,18 +165,45 @@ document.addEventListener("DOMContentLoaded", function () {
         actualizarVista();
     });
 
-    selectorDia.addEventListener("change", function () {
-        const dia = dias.find((item) => String(item.id) === this.value);
-        if (!dia) {
+    destinatariosSeleccionados?.querySelectorAll(".memorandum-recipient-chip").forEach(enlazarChip);
+
+    buscarDestinatario?.addEventListener("input", function () {
+        window.clearTimeout(temporizadorBusqueda);
+        const termino = this.value.trim();
+        if (termino.length < 2) {
+            resultadosDestinatarios.hidden = true;
+            resultadosDestinatarios.innerHTML = "";
             return;
         }
-        fechaInicio.value = dia.fecha_inicio;
-        fechaFin.value = dia.fecha_fin;
-        reincorporacion.value = siguienteDiaHabil(dia.fecha_fin);
-        if (!asunto.value.trim()) {
-            asunto.value = dia.nombre;
-        }
-        actualizarVista();
+        temporizadorBusqueda = window.setTimeout(function () {
+            const parametros = new URLSearchParams({q: termino});
+            if (selectorEmpresa.value) parametros.set("empresa", selectorEmpresa.value);
+            fetch(`${campoColectivo.dataset.searchUrl}?${parametros.toString()}`, {
+                headers: {"X-Requested-With": "XMLHttpRequest"}
+            })
+                .then((respuesta) => respuesta.json())
+                .then((datos) => {
+                    resultadosDestinatarios.innerHTML = "";
+                    datos.resultados.forEach((trabajador) => {
+                        const boton = document.createElement("button");
+                        boton.type = "button";
+                        boton.className = "memorandum-recipient-result";
+                        boton.innerHTML = `<strong></strong><small></small>`;
+                        boton.querySelector("strong").textContent = trabajador.nombre;
+                        boton.querySelector("small").textContent = `${trabajador.area} · ${trabajador.puesto}`;
+                        boton.addEventListener("click", function () {
+                            agregarDestinatario(trabajador);
+                            resultadosDestinatarios.hidden = true;
+                            buscarDestinatario.value = "";
+                        });
+                        resultadosDestinatarios.appendChild(boton);
+                    });
+                    if (!datos.resultados.length) {
+                        resultadosDestinatarios.textContent = "Sin coincidencias.";
+                    }
+                    resultadosDestinatarios.hidden = false;
+                });
+        }, 250);
     });
     fechaInicio.addEventListener("change", actualizarReincorporacion);
     fechaFin.addEventListener("change", actualizarReincorporacion);

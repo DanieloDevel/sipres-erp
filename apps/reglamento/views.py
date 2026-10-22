@@ -6,19 +6,22 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.text import slugify
+from django.views.decorators.http import require_safe
 
+from apps.core.respuestas_archivos import respuesta_archivo_privado
 from apps.sistema.decorators import permiso_modulo_required
+from apps.sistema.services.permisos_service import usuario_tiene_permiso
+from apps.sistema.services.auditoria_rrhh import registrar_evento_rrhh
 
 from .forms import ChecklistInduccionCreateForm, ChecklistInduccionFirmadoForm
 from .models import ChecklistInduccion
 from .services.checklist_induccion_docx_service import generar_checklist_induccion_docx
 from .services.checklist_induccion_service import crear_checklist_induccion
 
-from django.http import FileResponse, Http404
+from django.http import Http404
 
 
 from .forms import ReglamentoInternoForm
@@ -26,7 +29,7 @@ from .models import ReglamentoInterno
 
 
 @transaction.atomic
-def guardar_documento_generado_checklist(checklist):
+def guardar_documento_generado_checklist(checklist, usuario):
     nombre_archivo, contenido_docx = generar_checklist_induccion_docx(checklist)
 
     checklist.documento_generado.save(
@@ -43,6 +46,18 @@ def guardar_documento_generado_checklist(checklist):
         'fecha_generacion_documento',
         'actualizado_en',
     ])
+    registrar_evento_rrhh(
+        accion="CHECKLIST_INDUCCION_DOCUMENTO_GENERADO",
+        descripcion="Se generó el documento de un checklist de inducción.",
+        entidad_tipo="ChecklistInduccion", entidad_id=checklist.pk,
+        entidad_etiqueta=f"Checklist {checklist.pk}", actor=usuario,
+        despues={"estado": checklist.estado},
+        referencias={"checklist_id": checklist.pk,
+                     "trabajador_id": checklist.trabajador_id},
+        metadatos={"tipo_documento": "CHECKLIST_INDUCCION",
+                   "estado_documento": checklist.estado}, modulo="REGLAMENTO",
+        clave_deduplicacion=f"reglamento:checklist:{checklist.pk}:documento",
+    )
 
     return checklist.documento_generado
 
@@ -125,6 +140,7 @@ def checklist_induccion_create(request):
     return render(request, 'reglamento/checklist_induccion/index.html', {
         'form': form,
         'checklists': checklists,
+        'puede_crear_checklist': True,
     })
 
 @login_required
@@ -152,6 +168,11 @@ def checklist_induccion_detail(request, pk):
         'checklist': checklist,
         'detalles': detalles,
         'firmado_form': firmado_form,
+        'puede_editar_checklist': usuario_tiene_permiso(
+            request.user,
+            'REGLAMENTO',
+            'editar',
+        ),
     })
 
 
@@ -164,8 +185,8 @@ def checklist_induccion_actualizar(request, pk):
         activo=True
     )
 
-    if checklist.esta_firmado:
-        messages.error(request, 'No se puede modificar un checklist de inducción firmado físicamente.')
+    if checklist.estado != ChecklistInduccion.EstadoChecklist.EN_PROCESO:
+        messages.error(request, 'Solo se pueden modificar los puntos de un checklist en proceso.')
         return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
 
     if request.method != 'POST':
@@ -173,9 +194,25 @@ def checklist_induccion_actualizar(request, pk):
 
     detalles_marcados = set(request.POST.getlist('detalles'))
 
-    for detalle in checklist.detalles.all():
-        detalle.marcado = str(detalle.id) in detalles_marcados
-        detalle.save(update_fields=['marcado', 'marcado_en'])
+    modificados = []
+    with transaction.atomic():
+        for detalle in checklist.detalles.all():
+            nuevo = str(detalle.id) in detalles_marcados
+            if detalle.marcado != nuevo:
+                detalle.marcado = nuevo
+                detalle.save(update_fields=['marcado', 'marcado_en'])
+                modificados.append(detalle.pk)
+        if modificados:
+            registrar_evento_rrhh(
+                accion="CHECKLIST_INDUCCION_ACTUALIZADO",
+                descripcion="Se actualizó el avance de un checklist de inducción.",
+                entidad_tipo="ChecklistInduccion", entidad_id=checklist.pk,
+                entidad_etiqueta=f"Checklist {checklist.pk}", actor=request.user,
+                referencias={"checklist_id": checklist.pk,
+                             "trabajador_id": checklist.trabajador_id},
+                metadatos={"campos_modificados": ["detalles_marcados"]},
+                modulo="REGLAMENTO",
+            )
 
     if checklist.esta_completo:
         messages.success(
@@ -212,18 +249,18 @@ def checklist_induccion_generar_documento(request, pk):
     if request.method != 'POST':
         return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
 
-    if checklist.esta_firmado:
-        messages.error(request, 'No se puede regenerar un checklist que ya fue firmado físicamente.')
+    if checklist.estado != ChecklistInduccion.EstadoChecklist.EN_PROCESO:
+        messages.error(request, 'Solo se puede generar el documento de un checklist en proceso.')
         return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
 
-    if not checklist.esta_completo:
+    if not checklist.puede_generar_documento:
         messages.error(
             request,
             'No puedes generar el documento hasta marcar todos los puntos del checklist.'
         )
         return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
 
-    guardar_documento_generado_checklist(checklist)
+    guardar_documento_generado_checklist(checklist, request.user)
 
     messages.success(
         request,
@@ -235,6 +272,7 @@ def checklist_induccion_generar_documento(request, pk):
 
 @login_required
 @permiso_modulo_required('REGLAMENTO', 'ver')
+@require_safe
 def checklist_induccion_descargar_documento(request, pk):
     checklist = get_object_or_404(
         ChecklistInduccion,
@@ -246,20 +284,14 @@ def checklist_induccion_descargar_documento(request, pk):
         messages.error(request, 'Este checklist todavía no tiene documento generado.')
         return redirect(f'/reglamento/checklist-induccion/{checklist.id}/?embed=1')
 
-    checklist.documento_generado.open('rb')
-    contenido = checklist.documento_generado.read()
-    checklist.documento_generado.close()
-
     nombre_archivo = Path(checklist.documento_generado.name).name
-
-    response = HttpResponse(
-        contenido,
-        content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    return respuesta_archivo_privado(
+        checklist.documento_generado.open('rb'),
+        nombre=nombre_archivo,
+        content_type=(
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ),
     )
-
-    response['Content-Disposition'] = f'attachment; filename="{nombre_archivo}"'
-
-    return response
 
 
 @login_required
@@ -308,20 +340,28 @@ def checklist_induccion_subir_firmado(request, pk):
     nombre_archivo = f'{nombre_base or "checklist-induccion-firmado"}-{uuid.uuid4().hex}{extension}'
     archivo_contenido = archivo.read()
 
-    checklist.documento_firmado.save(
-        nombre_archivo,
-        ContentFile(archivo_contenido),
-        save=False
-    )
-
-    checklist.estado = ChecklistInduccion.EstadoChecklist.FIRMADO_FISICO
-    checklist.fecha_subida_firmado = timezone.now()
-    checklist.save(update_fields=[
-        'documento_firmado',
-        'estado',
-        'fecha_subida_firmado',
-        'actualizado_en',
-    ])
+    with transaction.atomic():
+        estado_anterior = checklist.estado
+        checklist.documento_firmado.save(
+            nombre_archivo, ContentFile(archivo_contenido), save=False
+        )
+        checklist.estado = ChecklistInduccion.EstadoChecklist.FIRMADO_FISICO
+        checklist.fecha_subida_firmado = timezone.now()
+        checklist.save(update_fields=[
+            'documento_firmado', 'estado', 'fecha_subida_firmado', 'actualizado_en',
+        ])
+        registrar_evento_rrhh(
+            accion="CHECKLIST_INDUCCION_FIRMADO",
+            descripcion="Se registró el documento firmado de un checklist de inducción.",
+            entidad_tipo="ChecklistInduccion", entidad_id=checklist.pk,
+            entidad_etiqueta=f"Checklist {checklist.pk}", actor=request.user,
+            antes={"estado": estado_anterior}, despues={"estado": checklist.estado},
+            referencias={"checklist_id": checklist.pk,
+                         "trabajador_id": checklist.trabajador_id},
+            metadatos={"tipo_documento": "CHECKLIST_INDUCCION",
+                       "estado_documento": checklist.estado}, modulo="REGLAMENTO",
+            clave_deduplicacion=f"reglamento:checklist:{checklist.pk}:firmado",
+        )
 
     messages.success(
         request,
@@ -357,9 +397,22 @@ def reglamento_interno_create(request):
         form = ReglamentoInternoForm(request.POST, request.FILES)
 
         if form.is_valid():
-            reglamento = form.save(commit=False)
-            reglamento.publicado_por = request.user
-            reglamento.save()
+            with transaction.atomic():
+                reglamento = form.save(commit=False)
+                reglamento.publicado_por = request.user
+                reglamento.save()
+                registrar_evento_rrhh(
+                    accion="REGLAMENTO_PUBLICADO",
+                    descripcion="Se publicó un reglamento interno.",
+                    entidad_tipo="ReglamentoInterno", entidad_id=reglamento.pk,
+                    entidad_etiqueta=f"Reglamento {reglamento.pk}", actor=request.user,
+                    despues={"estado": reglamento.estado},
+                    referencias={"reglamento_id": reglamento.pk},
+                    metadatos={"tipo_documento": "REGLAMENTO_INTERNO",
+                               "estado_documento": reglamento.estado},
+                    modulo="REGLAMENTO",
+                    clave_deduplicacion=f"reglamento:interno:{reglamento.pk}:publicado",
+                )
 
             messages.success(
                 request,
@@ -395,6 +448,7 @@ def reglamento_interno_detail(request, pk):
 
 @login_required
 @permiso_modulo_required('REGLAMENTO', 'ver')
+@require_safe
 def reglamento_interno_archivo(request, pk):
     reglamento = get_object_or_404(
         ReglamentoInterno,
@@ -411,26 +465,22 @@ def reglamento_interno_archivo(request, pk):
         raise Http404('No se encontró el archivo del reglamento.')
 
     if reglamento.es_pdf:
-        response = FileResponse(
+        return respuesta_archivo_privado(
             archivo,
-            content_type='application/pdf'
+            nombre=reglamento.archivo.name,
+            content_type='application/pdf',
+            inline=True,
         )
-        response['Content-Disposition'] = (
-            f'inline; filename="{reglamento.archivo.name.split("/")[-1]}"'
-        )
-        return response
 
-    response = FileResponse(
+    return respuesta_archivo_privado(
         archivo,
-        as_attachment=True,
-        filename=reglamento.archivo.name.split('/')[-1]
+        nombre=reglamento.archivo.name,
     )
-
-    return response
 
 
 @login_required
 @permiso_modulo_required('REGLAMENTO', 'ver')
+@require_safe
 def reglamento_interno_vigente_archivo(request):
     reglamento = ReglamentoInterno.objects.filter(
         activo=True,
@@ -452,19 +502,14 @@ def reglamento_interno_vigente_archivo(request):
         raise Http404('No se encontró el archivo del reglamento.')
 
     if reglamento.es_pdf:
-        response = FileResponse(
+        return respuesta_archivo_privado(
             archivo,
-            content_type='application/pdf'
+            nombre=reglamento.archivo.name,
+            content_type='application/pdf',
+            inline=True,
         )
-        response['Content-Disposition'] = (
-            f'inline; filename="{reglamento.archivo.name.split("/")[-1]}"'
-        )
-        return response
 
-    response = FileResponse(
+    return respuesta_archivo_privado(
         archivo,
-        as_attachment=True,
-        filename=reglamento.archivo.name.split('/')[-1]
+        nombre=reglamento.archivo.name,
     )
-
-    return response

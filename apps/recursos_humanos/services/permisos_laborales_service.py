@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.db import transaction
 from apps.sistema.services.permisos_service import usuario_tiene_permiso
+from apps.sistema.services.auditoria_rrhh import registrar_evento_rrhh
 from apps.recursos_humanos.models import (
     PermisoLaboral, MovimientoPermisoLaboral, Trabajador, AsistenciaDiaria,
     SolicitudVacaciones, IncapacidadTrabajador,
@@ -43,7 +44,18 @@ def registrar_permiso(permiso, usuario):
         validar_documento_laboral(permiso.evidencia)
     permiso.full_clean()
     permiso.save()
-    MovimientoPermisoLaboral.objects.create(permiso=permiso, usuario=usuario, estado=permiso.estado)
+    movimiento = MovimientoPermisoLaboral.objects.create(permiso=permiso, usuario=usuario, estado=permiso.estado)
+    registrar_evento_rrhh(
+        accion="PERMISO_LABORAL_REGISTRADO",
+        descripcion="Se registró un permiso laboral.",
+        entidad_tipo="PermisoLaboral", entidad_id=permiso.pk,
+        entidad_etiqueta=f"Permiso {permiso.pk}", actor=usuario,
+        despues={"estado": permiso.estado},
+        referencias={"permiso_id": permiso.pk, "trabajador_id": permiso.trabajador_id,
+                     "movimiento_id": movimiento.pk},
+        metadatos={"canal": "RRHH"},
+        clave_deduplicacion=f"rrhh:permiso:{permiso.pk}:registrado",
+    )
     return permiso
 
 
@@ -52,6 +64,7 @@ def cambiar_estado_permiso(pk, usuario, estado, observaciones=""):
     if not usuario_tiene_permiso(usuario, "RRHH", "autorizar"):
         raise PermissionDenied
     permiso = PermisoLaboral.objects.select_for_update().get(pk=pk)
+    estado_anterior = permiso.estado
     permiso.trabajador = Trabajador.objects.select_for_update().get(pk=permiso.trabajador_id)
     if estado == "AUTORIZADO":
         if permiso.estado != "PENDIENTE":
@@ -64,11 +77,22 @@ def cambiar_estado_permiso(pk, usuario, estado, observaciones=""):
         raise ValidationError("Transición no permitida.")
     permiso.estado = estado
     permiso.save(update_fields=["estado", "actualizado_en"])
-    MovimientoPermisoLaboral.objects.create(permiso=permiso, usuario=usuario, estado=estado, observaciones=observaciones)
+    movimiento = MovimientoPermisoLaboral.objects.create(permiso=permiso, usuario=usuario, estado=estado, observaciones=observaciones)
     for asistencia in AsistenciaDiaria.objects.select_for_update().filter(
         trabajador=permiso.trabajador, fecha__range=(permiso.fecha_inicio, permiso.fecha_fin)
     ):
         asistencia.save(update_fields=["estado", "actualizado_en"])
+    registrar_evento_rrhh(
+        accion="PERMISO_LABORAL_ESTADO_CAMBIADO",
+        descripcion="Se actualizó el estado de un permiso laboral.",
+        entidad_tipo="PermisoLaboral", entidad_id=permiso.pk,
+        entidad_etiqueta=f"Permiso {permiso.pk}", actor=usuario,
+        antes={"estado": estado_anterior}, despues={"estado": permiso.estado},
+        referencias={"permiso_id": permiso.pk, "trabajador_id": permiso.trabajador_id,
+                     "movimiento_id": movimiento.pk},
+        metadatos={"canal": "RRHH", "motivo_registrado": bool(observaciones)},
+        clave_deduplicacion=f"rrhh:permiso:{permiso.pk}:estado:{movimiento.pk}",
+    )
     return permiso
 
 
@@ -83,7 +107,7 @@ def aplicar_permiso_asistencia(asistencia):
     # No ocultar días trabajados, descansos, festivos ni incidencias biométricas.
     if asistencia.estado not in ("FALTA", "SIN_HORARIO") or asistencia.cantidad_checadas:
         return
-    from .asistencia_automaticos_service import es_no_laborable_para_trabajador
+    from .calendario_laboral_service import es_no_laborable_para_trabajador
     if es_no_laborable_para_trabajador(asistencia.trabajador, asistencia.fecha):
         return
     permiso = PermisoLaboral.objects.filter(trabajador_id=asistencia.trabajador_id,

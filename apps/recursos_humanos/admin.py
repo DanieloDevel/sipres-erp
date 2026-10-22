@@ -1,4 +1,5 @@
 from django.contrib import admin
+from apps.sistema.admin_mixins import AdminAuditableMixin, AdminSoloLecturaOperativaMixin
 
 from .models import (
     Area,
@@ -25,14 +26,14 @@ from .models import (
     CreditoInfonavit,
 )
 @admin.register(Area)
-class AreaAdmin(admin.ModelAdmin):
+class AreaAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = ('nombre', 'activa', 'creado_en')
     search_fields = ('nombre',)
     list_filter = ('activa',)
 
 
 @admin.register(Puesto)
-class PuestoAdmin(admin.ModelAdmin):
+class PuestoAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         'id',
         'nombre',
@@ -59,6 +60,7 @@ class TrabajadorAdmin(admin.ModelAdmin):
         'area',
         'puesto',
         'estado_laboral',
+        'estado_expediente',
         'activo',
     )
 
@@ -74,6 +76,7 @@ class TrabajadorAdmin(admin.ModelAdmin):
     list_filter = (
         'sexo',
         'estado_laboral',
+        'estado_expediente',
         'area',
         'puesto',
         'activo',
@@ -84,6 +87,8 @@ class TrabajadorAdmin(admin.ModelAdmin):
     readonly_fields = (
         'creado_en',
         'actualizado_en',
+        'estado_expediente',
+        'informacion_pendiente',
     )
 
     fieldsets = (
@@ -122,6 +127,7 @@ class TrabajadorAdmin(admin.ModelAdmin):
                 'area',
                 'puesto',
                 'fecha_ingreso',
+                'fecha_alta_imss',
                 'lugar_trabajo',
                 'jornada_horas',
                 'salario_real_diario',
@@ -138,6 +144,8 @@ class TrabajadorAdmin(admin.ModelAdmin):
         ('Control', {
             'fields': (
                 'activo',
+                'estado_expediente',
+                'informacion_pendiente',
                 'observaciones',
                 'creado_en',
                 'actualizado_en',
@@ -145,7 +153,7 @@ class TrabajadorAdmin(admin.ModelAdmin):
         }),
     )
 @admin.register(PlantillaDocumento)
-class PlantillaDocumentoAdmin(admin.ModelAdmin):
+class PlantillaDocumentoAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         'nombre',
         'empresa',
@@ -532,20 +540,21 @@ class DiaNoLaborableAdmin(admin.ModelAdmin):
         'referencia',
         'activo',
     )
-    list_filter = ('tipo', 'activo', 'empresa')
+    list_filter = ('tipo', 'alcance', 'activo', 'empresa')
+    filter_horizontal = ('trabajadores',)
     search_fields = ('nombre', 'referencia', 'observaciones')
     ordering = ('-fecha_inicio', 'nombre')
 
 
 @admin.register(CreditoInfonavit)
-class CreditoInfonavitAdmin(admin.ModelAdmin):
+class CreditoInfonavitAdmin(AdminSoloLecturaOperativaMixin, admin.ModelAdmin):
     list_display = ('trabajador', 'numero_credito', 'estado', 'verificado_portal', 'fecha_declaracion')
     list_filter = ('estado', 'verificado_portal')
     search_fields = ('numero_credito', 'trabajador__nombre', 'trabajador__apellido_paterno')
 
 
 @admin.register(AvisoInfonavit)
-class AvisoInfonavitAdmin(admin.ModelAdmin):
+class AvisoInfonavitAdmin(AdminSoloLecturaOperativaMixin, admin.ModelAdmin):
     list_display = ('credito', 'tipo', 'fecha_aviso', 'fecha_inicio_aplicacion', 'estado', 'descuento_quincenal')
     list_filter = ('tipo', 'estado', 'periodicidad')
     search_fields = ('credito__numero_credito', 'credito__trabajador__nombre')

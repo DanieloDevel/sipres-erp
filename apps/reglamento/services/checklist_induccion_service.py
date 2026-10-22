@@ -1,4 +1,5 @@
 from django.db import transaction
+from apps.sistema.services.auditoria_rrhh import registrar_evento_rrhh
 
 from apps.reglamento.models import ChecklistInduccion, ChecklistInduccionDetalle
 
@@ -163,5 +164,17 @@ def crear_checklist_induccion(
     )
 
     crear_detalles_checklist_induccion(checklist)
+
+    registrar_evento_rrhh(
+        accion="CHECKLIST_INDUCCION_CREADO",
+        descripcion="Se creó un checklist de inducción.",
+        entidad_tipo="ChecklistInduccion", entidad_id=checklist.pk,
+        entidad_etiqueta=f"Checklist {checklist.pk}", actor=usuario,
+        despues={"estado": checklist.estado},
+        referencias={"checklist_id": checklist.pk,
+                     "trabajador_id": checklist.trabajador_id},
+        metadatos={"canal": "REGLAMENTO"}, modulo="REGLAMENTO",
+        clave_deduplicacion=f"reglamento:checklist:{checklist.pk}:creado",
+    )
 
     return checklist

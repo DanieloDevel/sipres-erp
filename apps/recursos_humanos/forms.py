@@ -1,6 +1,8 @@
 # apps/recursos_humanos/forms.py
 from django import forms
+from django.contrib.auth import get_user_model
 from django.forms import inlineformset_factory, formset_factory
+from django.db.models import Q
 from django.utils import timezone
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
@@ -23,6 +25,7 @@ from .models import (
     ImportacionAsistencia,
     IncapacidadTrabajador,
     PlantillaDocumento,
+    Puesto,
     ResguardoTrabajador,
     SolicitudVacaciones,
     Trabajador,
@@ -40,6 +43,8 @@ from .models import (
     MovimientoParticipanteResguardoColectivo,
     AvisoInfonavit,
     CreditoInfonavit,
+    PersonalExterno,
+    PersonaOperativa,
 )
 
 
@@ -133,6 +138,7 @@ class TrabajadorForm(forms.ModelForm):
             "curp",
             "rfc",
             "nss",
+            "fecha_alta_imss",
             "telefono",
             "correo",
             "domicilio",
@@ -145,6 +151,7 @@ class TrabajadorForm(forms.ModelForm):
             "area",
             "puesto",
             "tiene_licencia_conducir",
+            "puede_realizar_instalaciones",
             "empresa",
             "horario_laboral",
             "id_biometrico",
@@ -166,6 +173,7 @@ class TrabajadorForm(forms.ModelForm):
                 attrs={"type": "date"}, format="%Y-%m-%d"
             ),
             "fecha_ingreso": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "fecha_alta_imss": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "domicilio": forms.Textarea(attrs={"rows": 2}),
             "conyuge_hijos": forms.Textarea(attrs={"rows": 2}),
             "observaciones": forms.Textarea(attrs={"rows": 2}),
@@ -185,6 +193,12 @@ class TrabajadorForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if not self.instance.pk:
             self.fields["estado_laboral"].required = False
+        expediente_pendiente = (
+            self.instance.pk
+            and self.instance.estado_expediente == Trabajador.EstadoExpediente.PENDIENTE
+        )
+        for campo in ("curp", "rfc", "salario_real_diario"):
+            self.fields[campo].required = not expediente_pendiente
 
         for field_name, field in self.fields.items():
             if isinstance(field.widget, forms.CheckboxInput):
@@ -258,6 +272,16 @@ class TrabajadorForm(forms.ModelForm):
                 self.fields["fecha_ingreso"].initial = (
                     self.instance.fecha_ingreso.strftime("%Y-%m-%d")
                 )
+            if self.instance.fecha_alta_imss:
+                self.fields["fecha_alta_imss"].initial = (
+                    self.instance.fecha_alta_imss.strftime("%Y-%m-%d")
+                )
+
+    def clean_nss(self):
+        nss = (self.cleaned_data.get("nss") or "").strip()
+        if nss and (not nss.isdigit() or len(nss) != 11):
+            raise forms.ValidationError("El NSS confirmado debe contener exactamente 11 dígitos.")
+        return nss or None
 
     def clean(self):
         cleaned_data = super().clean()
@@ -314,6 +338,121 @@ class TrabajadorForm(forms.ModelForm):
         if Path(foto.name).suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
             raise forms.ValidationError("Usa una imagen JPG, PNG o WEBP.")
         return foto
+
+
+class PersonalExternoForm(forms.ModelForm):
+    class Meta:
+        model = PersonalExterno
+        fields = (
+            "nombre", "apellido_paterno", "apellido_materno", "correo", "telefono",
+            "curp", "rfc", "modalidad", "empresa", "area", "usuario",
+            "puesto",
+            "institucion_educativa", "carrera", "supervisor_interno",
+            "fecha_inicio", "fecha_termino", "estado", "observaciones",
+        )
+        widgets = {
+            "fecha_inicio": forms.DateInput(attrs={"type": "date"}),
+            "fecha_termino": forms.DateInput(attrs={"type": "date"}),
+            "observaciones": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        User = get_user_model()
+        actual_id = self.instance.usuario_id if self.instance and self.instance.pk else None
+        disponibles = User.objects.filter(
+            trabajador_profile__isnull=True,
+            personal_externo__isnull=True,
+            is_active=True,
+        )
+        if actual_id:
+            disponibles = User.objects.filter(
+                Q(pk=actual_id)
+                | Q(
+                    trabajador_profile__isnull=True,
+                    personal_externo__isnull=True,
+                    is_active=True,
+                )
+            )
+        self.fields["usuario"].queryset = disponibles.distinct().order_by("username")
+        self.fields["usuario"].help_text = (
+            "Opcional. La cuenta conserva sus roles y permisos independientes."
+        )
+        candidatos = User.objects.filter(
+            is_active=True, perfil_sistema__activo=True,
+        ).select_related(
+            "perfil_sistema", "perfil_sistema__rol", "perfil_sistema__empresa",
+            "perfil_sistema__trabajador", "perfil_sistema__trabajador__empresa",
+        ).distinct().order_by("first_name", "last_name", "username")
+        ids_autorizados = [
+            usuario.pk for usuario in candidatos
+            if usuario.perfil_sistema.tiene_permiso("DIRECCION", "ver")
+            or usuario.perfil_sistema.tiene_permiso("RRHH", "editar")
+        ]
+        self.fields["supervisor_interno"].queryset = User.objects.filter(
+            pk__in=ids_autorizados
+        ).order_by("first_name", "last_name", "username")
+        self.fields["supervisor_interno"].label_from_instance = lambda usuario: (
+            usuario.get_full_name().strip() or usuario.get_username()
+        )
+        self.fields["puesto"].queryset = Puesto.objects.filter(activo=True).order_by("nombre")
+        self.fields["puesto"].required = True
+        self.fields["modalidad"].widget.attrs.update({
+            "placeholder": "Ej. Residencia profesional", "maxlength": "120",
+        })
+        for campo in self.fields.values():
+            if isinstance(campo.widget, forms.CheckboxInput):
+                campo.widget.attrs["class"] = "form-check-input"
+            elif isinstance(campo.widget, forms.Select):
+                campo.widget.attrs["class"] = "form-select"
+            else:
+                campo.widget.attrs["class"] = "form-control"
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("supervisor_interno"):
+            self.instance.supervisor_trabajador_legacy = None
+        nuevo_estado = datos.get("estado")
+        if (
+            self.instance.pk
+            and self.instance.estado == PersonalExterno.Estado.ACTIVO
+            and nuevo_estado in {
+                PersonalExterno.Estado.SUSPENDIDO,
+                PersonalExterno.Estado.FINALIZADO,
+            }
+        ):
+            persona = getattr(self.instance, "identidad_operativa", None)
+            if persona:
+                estados_pendientes = {
+                    ResguardoTrabajador.EstadoResguardo.BORRADOR,
+                    ResguardoTrabajador.EstadoResguardo.GENERADO,
+                    ResguardoTrabajador.EstadoResguardo.ACTIVO,
+                    ResguardoTrabajador.EstadoResguardo.DANADO,
+                    ResguardoTrabajador.EstadoResguardo.EXTRAVIADO,
+                }
+                individual_pendiente = ResguardoTrabajador.objects.filter(
+                    persona_operativa=persona,
+                    activo=True,
+                    estado__in=estados_pendientes,
+                ).exists()
+                colectivo_pendiente = ParticipanteResguardoColectivo.objects.filter(
+                    persona_operativa=persona,
+                    estado__in={
+                        ParticipanteResguardoColectivo.EstadoParticipante.PENDIENTE,
+                        ParticipanteResguardoColectivo.EstadoParticipante.ACTIVO,
+                    },
+                ).exclude(
+                    resguardo__estado__in={
+                        ResguardoColectivo.EstadoResguardo.CANCELADO,
+                        ResguardoColectivo.EstadoResguardo.CERRADO,
+                    }
+                ).exists()
+                if individual_pendiente or colectivo_pendiente:
+                    self.add_error(
+                        "estado",
+                        "No se puede finalizar o suspender la estancia mientras existan resguardos pendientes.",
+                    )
+        return datos
 
 
 class PlantillaDocumentoForm(forms.ModelForm):
@@ -1107,6 +1246,13 @@ def calcular_siguiente_dia_habil(fecha_base):
 
 
 class MemorandumForm(forms.ModelForm):
+    destinatarios = forms.ModelMultipleChoiceField(
+        queryset=Trabajador.objects.none(),
+        required=False,
+        widget=forms.MultipleHiddenInput,
+        label="Trabajadores destinatarios",
+    )
+
     class Meta:
         model = Memorandum
         fields = [
@@ -1114,6 +1260,7 @@ class MemorandumForm(forms.ModelForm):
             "tipo_destinatario",
             "area",
             "trabajador",
+            "destinatarios",
             "fecha_emision",
             "asunto",
             "contenido",
@@ -1181,6 +1328,19 @@ class MemorandumForm(forms.ModelForm):
         )
 
         self.fields["trabajador"].empty_label = "Selecciona un trabajador"
+        destinatarios_queryset = Trabajador.objects.filter(activo=True)
+        if self.instance and self.instance.pk:
+            destinatarios_queryset = (
+                destinatarios_queryset
+                | self.instance.destinatarios.all()
+            )
+        self.fields["destinatarios"].queryset = (
+            destinatarios_queryset.distinct().select_related(
+                "empresa", "area", "puesto"
+            ).order_by("nombre", "apellido_paterno", "apellido_materno")
+        )
+        if self.instance and self.instance.pk:
+            self.fields["destinatarios"].initial = self.instance.destinatarios.all()
         self.fields["area"].required = False
         self.fields["trabajador"].required = False
         self.fields["fecha_relacionada"].required = False
@@ -1228,6 +1388,7 @@ class MemorandumForm(forms.ModelForm):
         empresa = cleaned_data.get("empresa")
         area = cleaned_data.get("area")
         trabajador = cleaned_data.get("trabajador")
+        destinatarios = cleaned_data.get("destinatarios")
         fecha_relacionada = cleaned_data.get("fecha_relacionada")
         fecha_fin_periodo = cleaned_data.get("fecha_fin_periodo")
         fecha_reincorporacion = cleaned_data.get("fecha_reincorporacion")
@@ -1236,11 +1397,17 @@ class MemorandumForm(forms.ModelForm):
             empresa = trabajador.empresa
             cleaned_data["empresa"] = empresa
             cleaned_data["area"] = None
+            cleaned_data["destinatarios"] = Trabajador.objects.none()
+        elif tipo_destinatario == Memorandum.DestinatarioTipo.TRABAJADORES:
+            cleaned_data["trabajador"] = None
+            cleaned_data["area"] = None
         elif tipo_destinatario == Memorandum.DestinatarioTipo.AREA:
             cleaned_data["trabajador"] = None
+            cleaned_data["destinatarios"] = Trabajador.objects.none()
         else:
             cleaned_data["area"] = None
             cleaned_data["trabajador"] = None
+            cleaned_data["destinatarios"] = Trabajador.objects.none()
 
         if tipo_destinatario == Memorandum.DestinatarioTipo.TODO_PERSONAL:
             if not empresa:
@@ -1263,6 +1430,23 @@ class MemorandumForm(forms.ModelForm):
             if not trabajador:
                 self.add_error(
                     "trabajador", "Debes seleccionar el trabajador destinatario."
+                )
+
+        if tipo_destinatario == Memorandum.DestinatarioTipo.TRABAJADORES:
+            if not empresa:
+                self.add_error("empresa", "Debes seleccionar una empresa.")
+            if not destinatarios:
+                self.add_error(
+                    "destinatarios",
+                    "Selecciona al menos un trabajador destinatario.",
+                )
+            elif empresa and any(
+                trabajador_destino.empresa_id != empresa.pk
+                for trabajador_destino in destinatarios
+            ):
+                self.add_error(
+                    "destinatarios",
+                    "Todos los destinatarios deben pertenecer a la empresa seleccionada.",
                 )
 
         if fecha_relacionada and fecha_fin_periodo:
@@ -1529,6 +1713,7 @@ class ResguardoTrabajadorForm(forms.ModelForm):
     class Meta:
         model = ResguardoTrabajador
         fields = [
+            "persona_operativa",
             "trabajador",
             "responsable_entrega",
             "fecha_entrega",
@@ -1571,10 +1756,16 @@ class ResguardoTrabajadorForm(forms.ModelForm):
                 Trabajador.EstadoLaboral.FINIQUITADO,
             ]
         )
+        self.fields["persona_operativa"].queryset = PersonaOperativa.objects.select_related(
+            "trabajador", "personal_externo"
+        ).order_by("pk")
+        self.fields["persona_operativa"].label = "Persona responsable del resguardo"
+        self.fields["trabajador"].required = False
         if self.instance.pk:
             # Conservar el titular histórico, sin permitir reasignaciones.
             disponibles = Trabajador.objects.filter(pk=self.instance.trabajador_id)
             self.fields["trabajador"].disabled = True
+            self.fields["persona_operativa"].disabled = True
         self.fields["trabajador"].queryset = disponibles.order_by(
             "apellido_paterno", "apellido_materno", "nombre"
         )
@@ -1582,6 +1773,10 @@ class ResguardoTrabajadorForm(forms.ModelForm):
         if trabajador:
             self.fields["trabajador"].initial = trabajador
             self.fields["trabajador"].disabled = True
+            persona = getattr(trabajador, "identidad_operativa", None)
+            if persona:
+                self.fields["persona_operativa"].initial = persona
+                self.fields["persona_operativa"].disabled = True
 
         if self.instance and self.instance.pk and self.instance.fecha_entrega:
             self.fields["fecha_entrega"].initial = self.instance.fecha_entrega.strftime(
@@ -1595,6 +1790,33 @@ class ResguardoTrabajadorForm(forms.ModelForm):
                 field.widget.attrs.update({"class": "form-check-input"})
             else:
                 field.widget.attrs.update({"class": "form-control"})
+
+    def clean(self):
+        datos = super().clean()
+        persona = datos.get("persona_operativa")
+        trabajador = datos.get("trabajador")
+        if not persona and not trabajador:
+            raise forms.ValidationError("Selecciona la persona responsable del resguardo.")
+        if persona and trabajador and persona.trabajador_id not in {None, trabajador.pk}:
+            raise forms.ValidationError(
+                "La identidad operativa no corresponde al trabajador seleccionado."
+            )
+        if persona and persona.trabajador_id and not trabajador:
+            datos["trabajador"] = persona.trabajador
+        return datos
+
+    def save(self, commit=True):
+        instancia = super().save(commit=False)
+        if instancia.persona_operativa_id and not instancia.trabajador_id:
+            instancia.trabajador = instancia.persona_operativa.trabajador
+        elif instancia.trabajador_id and not instancia.persona_operativa_id:
+            instancia.persona_operativa = getattr(
+                instancia.trabajador, "identidad_operativa", None
+            )
+        if commit:
+            instancia.save()
+            self.save_m2m()
+        return instancia
 
 
 class DetalleResguardoTrabajadorForm(forms.ModelForm):
@@ -1727,6 +1949,7 @@ class ParticipanteResguardoColectivoForm(forms.ModelForm):
     class Meta:
         model = ParticipanteResguardoColectivo
         fields = [
+            "persona_operativa",
             "trabajador",
             "nombre_externo",
             "empresa_externa",
@@ -1738,6 +1961,12 @@ class ParticipanteResguardoColectivoForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["persona_operativa"].queryset = PersonaOperativa.objects.select_related(
+            "trabajador__empresa", "trabajador__area", "trabajador__puesto",
+            "personal_externo__empresa", "personal_externo__area", "personal_externo__puesto",
+        ).order_by("pk")
+        self.fields["persona_operativa"].required = False
+        self.fields["persona_operativa"].label = "Persona registrada"
         self.fields["trabajador"].queryset = Trabajador.objects.filter(
             activo=True,
         ).select_related("empresa", "area", "puesto")
@@ -1775,16 +2004,20 @@ class BaseParticipanteResguardoColectivoFormSet(forms.BaseInlineFormSet):
             if not form.cleaned_data or form.cleaned_data.get("DELETE"):
                 continue
 
+            persona = form.cleaned_data.get("persona_operativa")
             trabajador = form.cleaned_data.get("trabajador")
             nombre_externo = (form.cleaned_data.get("nombre_externo") or "").strip()
 
-            if bool(trabajador) == bool(nombre_externo):
+            origenes = sum(bool(valor) for valor in (persona, trabajador, nombre_externo))
+            if origenes != 1:
                 raise forms.ValidationError(
-                    "Cada participante debe ser un trabajador o una persona externa, no ambos."
+                    "Cada participante debe usar una sola identidad registrada o un nombre externo."
                 )
 
             clave = (
-                ("trabajador", trabajador.pk)
+                ("persona", persona.pk)
+                if persona
+                else ("trabajador", trabajador.pk)
                 if trabajador
                 else ("externo", nombre_externo.casefold())
             )
@@ -1793,21 +2026,30 @@ class BaseParticipanteResguardoColectivoFormSet(forms.BaseInlineFormSet):
             vistos.add(clave)
 
             if self.instance.tipo_grupo == ResguardoColectivo.TipoGrupo.AREA:
-                if not trabajador or trabajador.area_id != self.instance.area_id:
+                participante_area_id = (
+                    persona.area.pk if persona and persona.area else
+                    trabajador.area_id if trabajador else None
+                )
+                if participante_area_id != self.instance.area_id:
                     raise forms.ValidationError(
-                        "En un resguardo por área, todos deben ser trabajadores de esa área."
+                        "En un resguardo por área, todas las personas deben pertenecer a esa área."
                     )
             elif (
                 self.instance.tipo_grupo
                 == ResguardoColectivo.TipoGrupo.PERSONAL_EXTERNO
             ):
-                if trabajador or not nombre_externo:
+                if persona:
+                    if not persona.es_personal_externo:
+                        raise forms.ValidationError(
+                            "Este grupo admite únicamente personal externo registrado."
+                        )
+                elif trabajador or not nombre_externo:
                     raise forms.ValidationError(
-                        "En personal externo captura el nombre; no selecciones un trabajador interno."
+                        "Selecciona personal externo registrado o captura su nombre."
                     )
-            elif not trabajador:
+            elif not (persona or trabajador):
                 raise forms.ValidationError(
-                    "En un grupo personalizado selecciona trabajadores registrados."
+                    "En un grupo personalizado selecciona una persona registrada."
                 )
 
 
@@ -3024,6 +3266,13 @@ class ImportacionAsistenciaForm(forms.ModelForm):
 
 
 class DiaNoLaborableForm(forms.ModelForm):
+    trabajadores = forms.ModelMultipleChoiceField(
+        queryset=Trabajador.objects.none(),
+        required=False,
+        widget=forms.MultipleHiddenInput(),
+        label="Trabajadores afectados",
+    )
+
     class Meta:
         model = DiaNoLaborable
         fields = [
@@ -3032,6 +3281,8 @@ class DiaNoLaborableForm(forms.ModelForm):
             "fecha_inicio",
             "fecha_fin",
             "empresa",
+            "alcance",
+            "trabajadores",
             "referencia",
             "observaciones",
             "activo",
@@ -3054,6 +3305,7 @@ class DiaNoLaborableForm(forms.ModelForm):
                 format="%Y-%m-%d",
             ),
             "empresa": forms.Select(attrs={"class": "form-select"}),
+            "alcance": forms.Select(attrs={"class": "form-select"}),
             "referencia": forms.TextInput(
                 attrs={
                     "class": "form-control",
@@ -3076,6 +3328,7 @@ class DiaNoLaborableForm(forms.ModelForm):
             "fecha_inicio": "Fecha inicio",
             "fecha_fin": "Fecha fin",
             "empresa": "Empresa",
+            "alcance": "Alcance",
             "referencia": "Referencia / memorándum",
             "observaciones": "Observaciones",
             "activo": "Activo",
@@ -3086,17 +3339,46 @@ class DiaNoLaborableForm(forms.ModelForm):
 
         self.fields["empresa"].required = False
         self.fields["empresa"].empty_label = "Todas las empresas"
+        # Compatibilidad con formularios/solicitudes anteriores al campo de alcance.
+        self.fields["alcance"].required = False
+        seleccionados = self.instance.trabajadores.all() if self.instance.pk else Trabajador.objects.none()
+        if self.is_bound and hasattr(self.data, "getlist"):
+            ids_post = self.data.getlist("trabajadores")
+        elif self.is_bound:
+            valor = self.data.get("trabajadores", [])
+            ids_post = valor if isinstance(valor, (list, tuple)) else [valor]
+        else:
+            ids_post = []
+        self.fields["trabajadores"].queryset = Trabajador.objects.filter(
+            Q(activo=True) | Q(pk__in=seleccionados.values("pk")) | Q(pk__in=ids_post)
+        ).distinct()
 
     def clean(self):
         cleaned_data = super().clean()
 
         fecha_inicio = cleaned_data.get("fecha_inicio")
         fecha_fin = cleaned_data.get("fecha_fin")
+        alcance = cleaned_data.get("alcance") or DiaNoLaborable.Alcance.GLOBAL
+        cleaned_data["alcance"] = alcance
+        trabajadores = cleaned_data.get("trabajadores")
+        empresa = cleaned_data.get("empresa")
 
         if fecha_inicio and fecha_fin and fecha_fin < fecha_inicio:
             raise forms.ValidationError(
                 "La fecha fin no puede ser menor que la fecha inicio."
             )
+
+        if alcance == DiaNoLaborable.Alcance.TRABAJADORES:
+            if not trabajadores:
+                self.add_error(
+                    "trabajadores",
+                    "Selecciona al menos un trabajador para este alcance.",
+                )
+            elif empresa and trabajadores.exclude(empresa=empresa).exists():
+                self.add_error(
+                    "trabajadores",
+                    "Todos los trabajadores deben pertenecer a la empresa seleccionada.",
+                )
 
         return cleaned_data
 

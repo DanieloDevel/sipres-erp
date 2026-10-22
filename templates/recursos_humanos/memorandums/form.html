@@ -88,6 +88,40 @@
                     {% endfor %}
                 </div>
 
+                <div class="col-12" id="memorandumCampoColectivo"
+                     data-search-url="{% url 'recursos_humanos:memorandum_buscar_trabajadores' %}">
+                    <label class="form-label fw-semibold">Trabajadores destinatarios</label>
+                    {{ form.destinatarios }}
+                    <div class="memorandum-recipient-search">
+                        <i class="bi bi-search"></i>
+                        <input type="search" id="memorandumBuscarDestinatario"
+                               class="form-control"
+                               autocomplete="off"
+                               placeholder="Buscar por nombre, CURP, RFC, área o puesto">
+                    </div>
+                    <div id="memorandumResultadosDestinatarios"
+                         class="memorandum-recipient-results" hidden></div>
+                    <div id="memorandumDestinatariosSeleccionados"
+                         class="memorandum-recipient-selected">
+                        {% for trabajador in destinatarios_seleccionados %}
+                        <span class="memorandum-recipient-chip"
+                              data-recipient-id="{{ trabajador.pk }}"
+                              data-recipient-name="{{ trabajador.nombre_completo }}">
+                            <span>{{ trabajador.nombre_completo }}</span>
+                            <button type="button" aria-label="Quitar {{ trabajador.nombre_completo }}">
+                                <i class="bi bi-x"></i>
+                            </button>
+                        </span>
+                        {% endfor %}
+                    </div>
+                    <small class="text-muted d-block mt-1">
+                        Busca y selecciona únicamente a las personas que recibirán este memorándum.
+                    </small>
+                    {% for error in form.destinatarios.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
                 <div class="col-md-12">
                     <div class="alert alert-info mb-0">
                         <strong>

@@ -12,11 +12,11 @@ from django.core.exceptions import FieldError, ValidationError
 from django.forms.utils import ErrorList
 from django.db import transaction, IntegrityError
 from django.db.models import Q, F, Prefetch, Count
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -24,13 +24,77 @@ from openpyxl.utils import get_column_letter
 
 from apps.direccion.models import Empresa
 from apps.direccion.services.salarios_service import asignar_salario_contractual_nuevo
+from apps.core.respuestas_archivos import respuesta_archivo_privado
 from apps.sistema.decorators import (
     permiso_modulo_required,
     permiso_cualquier_modulo_required,
 )
-from apps.sistema.models import NotificacionSistema
+from apps.sistema.models import EventoOperativo, NotificacionSistema
 from apps.sistema.services.notificaciones_service import crear_notificacion_sistema
 from apps.sistema.services.permisos_service import usuario_tiene_permiso
+from apps.sistema.services.auditoria_rrhh import registrar_evento_rrhh
+from .services.calendario_laboral_service import obtener_dia_no_laborable_trabajador
+
+
+def _auditar_documento_laboral(*, objeto, usuario, operacion, tipo_documento,
+                               trabajador_id=None, estado_anterior=None,
+                               campos_modificados=None):
+    accion = {
+        "CREADO": "DOCUMENTO_LABORAL_CREADO",
+        "EDITADO": "DOCUMENTO_LABORAL_EDITADO",
+        "GENERADO": "DOCUMENTO_LABORAL_GENERADO",
+        "FIRMADO": "DOCUMENTO_LABORAL_FIRMADO",
+        "CANCELADO": "DOCUMENTO_LABORAL_CANCELADO",
+    }[operacion]
+    estado = getattr(objeto, "estado", "")
+    registrar_evento_rrhh(
+        accion=accion,
+        descripcion=f"Se registró la operación {operacion.lower()} de un documento laboral.",
+        entidad_tipo=objeto.__class__.__name__, entidad_id=objeto.pk,
+        entidad_etiqueta=f"{tipo_documento} {objeto.pk}", actor=usuario,
+        antes={"estado": estado_anterior} if estado_anterior is not None else {},
+        despues={"estado": estado},
+        referencias={"documento_id": objeto.pk, "trabajador_id": trabajador_id},
+        metadatos={"tipo_documento": tipo_documento,
+                   "estado_documento": estado,
+                   "version": getattr(objeto, "version", None),
+                   "campos_modificados": list(campos_modificados or [])},
+        clave_deduplicacion=(
+            f"rrhh:documento:{objeto.__class__.__name__}:{objeto.pk}:{operacion.lower()}"
+            if operacion in {"CREADO", "FIRMADO", "CANCELADO"} else None
+        ),
+    )
+
+
+def _auditar_rechazo_rrhh(*, usuario, operacion, entidad_tipo, entidad_id,
+                          referencias=None, codigo_error="VALIDACION_NEGOCIO"):
+    """Registra rechazos operativos sin copiar mensajes ni datos capturados."""
+    registrar_evento_rrhh(
+        accion="OPERACION_RRHH_RECHAZADA",
+        resultado=EventoOperativo.Resultado.RECHAZADO,
+        descripcion="Una operación de RRHH fue rechazada por sus reglas vigentes.",
+        entidad_tipo=entidad_tipo, entidad_id=entidad_id,
+        entidad_etiqueta=f"{entidad_tipo} {entidad_id}", actor=usuario,
+        referencias=referencias or {},
+        metadatos={"operacion": operacion, "codigo_error": codigo_error},
+    )
+
+
+def _auditar_error_rrhh_seguro(*, usuario, operacion, entidad_tipo, entidad_id,
+                               referencias=None):
+    """Auditoría best-effort posterior al rollback; nunca reemplaza el error original."""
+    try:
+        registrar_evento_rrhh(
+            accion="ERROR_RRHH_OPERATIVO",
+            resultado=EventoOperativo.Resultado.ERROR,
+            descripcion="Una operación de RRHH terminó con un error interno.",
+            entidad_tipo=entidad_tipo, entidad_id=entidad_id,
+            entidad_etiqueta=f"{entidad_tipo} {entidad_id}", actor=usuario,
+            referencias=referencias or {},
+            metadatos={"operacion": operacion, "codigo_error": "ERROR_INTERNO"},
+        )
+    except Exception:
+        return None
 
 from .forms import (
     ConstanciaLaboralFirmadaForm,
@@ -77,6 +141,7 @@ from .forms import (
     ConfirmacionReincorporacionIncapacidadForm,
     AvisoInfonavitForm,
     VerificacionCreditoInfonavitForm,
+    PersonalExternoForm,
 )
 from .models import (
     Area,
@@ -111,6 +176,7 @@ from .models import (
     AvisoInfonavit,
     CreditoInfonavit,
     DescuentoProgramadoInfonavit,
+    PersonalExterno,
 )
 from .services.contratos_service import generar_contrato_docx_nuevo
 from .services.resguardos_cierre_service import (
@@ -271,6 +337,21 @@ def renuncias_notificaciones(request):
     )
 
 
+def _destinatarios_seleccionados_memorandum(request, memorandum=None):
+    if request.method == "POST":
+        ids = request.POST.getlist("destinatarios")
+    elif memorandum and memorandum.pk:
+        ids = memorandum.destinatarios.values_list("pk", flat=True)
+    else:
+        ids = []
+
+    return list(
+        Trabajador.objects.filter(pk__in=ids)
+        .select_related("empresa", "area", "puesto")
+        .order_by("nombre", "apellido_paterno", "apellido_materno")
+    )
+
+
 @login_required
 @permiso_cualquier_modulo_required(
     [
@@ -278,13 +359,71 @@ def renuncias_notificaciones(request):
         ("DIRECCION", "ver"),
     ]
 )
+def memorandum_buscar_trabajadores(request):
+    termino = request.GET.get("q", "").strip()
+    empresa_id = request.GET.get("empresa", "").strip()
+    if len(termino) < 2:
+        return JsonResponse({"resultados": []})
+
+    trabajadores = (
+        Trabajador.objects.filter(activo=True)
+        .exclude(
+            estado_laboral__in=[
+                Trabajador.EstadoLaboral.BAJA,
+                Trabajador.EstadoLaboral.FINIQUITADO,
+            ]
+        )
+        .select_related("empresa", "area", "puesto")
+    )
+    if empresa_id.isdigit():
+        trabajadores = trabajadores.filter(empresa_id=empresa_id)
+    trabajadores = trabajadores.filter(
+        Q(nombre__icontains=termino)
+        | Q(apellido_paterno__icontains=termino)
+        | Q(apellido_materno__icontains=termino)
+        | Q(curp__icontains=termino)
+        | Q(rfc__icontains=termino)
+        | Q(area__nombre__icontains=termino)
+        | Q(puesto__nombre__icontains=termino)
+    ).order_by("nombre", "apellido_paterno", "apellido_materno")[:20]
+
+    return JsonResponse(
+        {
+            "resultados": [
+                {
+                    "id": trabajador.pk,
+                    "nombre": trabajador.nombre_completo,
+                    "empresa_id": trabajador.empresa_id,
+                    "area": (
+                        trabajador.area.nombre if trabajador.area_id else "Sin área"
+                    ),
+                    "puesto": (
+                        trabajador.puesto.nombre
+                        if trabajador.puesto_id
+                        else "Sin puesto"
+                    ),
+                }
+                for trabajador in trabajadores
+            ]
+        }
+    )
+
+
+@login_required
+@permiso_cualquier_modulo_required(
+    [
+        ("RRHH", "ver"),
+        ("DIRECCION", "ver"),
+    ]
+)
+@require_safe
 def renuncia_download_generada(request, pk):
     renuncia = get_object_or_404(RenunciaVoluntaria, pk=pk, activo=True)
 
     if not renuncia.documento_generado:
         raise Http404("La renuncia no tiene documento generado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         renuncia.documento_generado.open("rb"),
         as_attachment=True,
         filename=renuncia.documento_generado.name.split("/")[-1],
@@ -298,13 +437,14 @@ def renuncia_download_generada(request, pk):
         ("DIRECCION", "ver"),
     ]
 )
+@require_safe
 def renuncia_download_firmada(request, pk):
     renuncia = get_object_or_404(RenunciaVoluntaria, pk=pk, activo=True)
 
     if not renuncia.documento_firmado:
         raise Http404("La renuncia no tiene documento firmado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         renuncia.documento_firmado.open("rb"),
         as_attachment=True,
         filename=renuncia.documento_firmado.name.split("/")[-1],
@@ -349,9 +489,16 @@ def renuncia_subir_firmada(request, pk):
         if form.is_valid():
             try:
                 with transaction.atomic():
+                    estado_anterior = renuncia.estado
                     renuncia = form.save(commit=False)
                     renuncia.estado = RenunciaVoluntaria.EstadoRenuncia.FIRMADA
                     renuncia.save()
+                    _auditar_documento_laboral(
+                        objeto=renuncia, usuario=request.user, operacion="FIRMADO",
+                        tipo_documento="RENUNCIA_VOLUNTARIA",
+                        trabajador_id=renuncia.trabajador_id,
+                        estado_anterior=estado_anterior,
+                    )
                     baja, creada = recibir_renuncia_firmada(
                         renuncia=renuncia,
                         usuario_recibe=request.user,
@@ -566,7 +713,7 @@ def _bloquear_operacion_expediente_historico(request, trabajador):
 def _trabajadores_filtrados(request, *, solo_bajas=False, incluir_todos=False):
     trabajadores = Trabajador.objects.select_related(
         "empresa", "area", "puesto"
-    ).order_by("apellido_paterno", "apellido_materno", "nombre")
+    )
 
     busqueda = request.GET.get("q", "").strip()
     sexo = request.GET.get("sexo", "").strip()
@@ -574,6 +721,7 @@ def _trabajadores_filtrados(request, *, solo_bajas=False, incluir_todos=False):
     area_id = request.GET.get("area", "").strip()
     puesto_id = request.GET.get("puesto", "").strip()
     estado_laboral = request.GET.get("estado_laboral", "").strip()
+    estado_expediente = request.GET.get("estado_expediente", "").strip()
 
     if incluir_todos:
         pass
@@ -610,19 +758,43 @@ def _trabajadores_filtrados(request, *, solo_bajas=False, incluir_todos=False):
         trabajadores = trabajadores.filter(area_id=area_id)
     if puesto_id:
         trabajadores = trabajadores.filter(puesto_id=puesto_id)
-    return trabajadores
+    if estado_expediente in Trabajador.EstadoExpediente.values:
+        trabajadores = trabajadores.filter(estado_expediente=estado_expediente)
+    orden = request.GET.get("orden", "antiguedad_desc").strip()
+    fecha_orden = (
+        F("fecha_ingreso").desc(nulls_last=True)
+        if orden == "antiguedad_asc"
+        else F("fecha_ingreso").asc(nulls_last=True)
+    )
+    return trabajadores.order_by(
+        fecha_orden, "apellido_paterno", "apellido_materno", "nombre", "pk"
+    )
 
 
 def _contexto_catalogos_trabajadores(request, trabajadores, *, solo_bajas=False):
+    filtros_contables = ("q", "empresa", "area", "puesto", "sexo")
+    if not solo_bajas:
+        filtros_contables += ("estado_laboral", "estado_expediente")
+    orden_actual = request.GET.get("orden", "antiguedad_desc")
+    parametros_orden = request.GET.copy()
+    parametros_orden["orden"] = (
+        "antiguedad_desc" if orden_actual == "antiguedad_asc" else "antiguedad_asc"
+    )
     return {
         "trabajadores": trabajadores,
         "empresas": Empresa.objects.filter(activa=True).order_by("nombre_comercial"),
         "areas": Area.objects.filter(activa=True).order_by("nombre"),
         "puestos": Puesto.objects.filter(activo=True).order_by("nombre"),
         "estados_laborales": Trabajador.EstadoLaboral.choices,
+        "estados_expediente": Trabajador.EstadoExpediente.choices,
         "sexos": Trabajador.Sexo.choices,
         "solo_bajas": solo_bajas,
         "filtros": request.GET,
+        "cantidad_filtros_activos": sum(
+            bool(request.GET.get(nombre, "").strip()) for nombre in filtros_contables
+        ),
+        "orden_antiguedad": orden_actual,
+        "url_orden_antiguedad": parametros_orden.urlencode(),
     }
 
 
@@ -674,7 +846,8 @@ def trabajadores_exportar(request):
     ws_bajas.append(encabezados + ["FECHA DE BAJA"])
     for trabajador in trabajadores:
         es_baja = not trabajador.activo or trabajador.estado_laboral in (
-            Trabajador.EstadoLaboral.BAJA, Trabajador.EstadoLaboral.FINIQUITADO,
+            Trabajador.EstadoLaboral.BAJA,
+            Trabajador.EstadoLaboral.FINIQUITADO,
         )
         destino = ws_bajas if es_baja else ws
         destino.append(
@@ -690,17 +863,22 @@ def trabajadores_exportar(request):
                 "SÍ" if trabajador.activo else "NO",
                 trabajador.telefono or "",
                 trabajador.correo or "",
-            ] + ([trabajador.fecha_baja] if es_baja else [])
+            ]
+            + ([trabajador.fecha_baja] if es_baja else [])
         )
     fill = PatternFill("solid", fgColor="17365D")
     for hoja in wb:
         for cell in hoja[1]:
             cell.font = Font(color="FFFFFF", bold=True)
             cell.fill = fill
-            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+            cell.alignment = Alignment(
+                horizontal="center", vertical="center", wrap_text=True
+            )
         hoja.freeze_panes = "A2"
         hoja.auto_filter.ref = hoja.dimensions
-        for indice, ancho in enumerate([10, 34, 24, 24, 24, 16, 18, 20, 12, 18, 32, 18], 1):
+        for indice, ancho in enumerate(
+            [10, 34, 24, 24, 24, 16, 18, 20, 12, 18, 32, 18], 1
+        ):
             hoja.column_dimensions[get_column_letter(indice)].width = ancho
         for fila in hoja.iter_rows(min_row=2):
             for cell in fila:
@@ -741,15 +919,38 @@ def trabajador_create(request):
 
                     cuenta = crear_cuenta_trabajador(trabajador)
 
-                    credito, creado = sincronizar_declaracion_trabajador(trabajador)
+                    credito, creado = sincronizar_declaracion_trabajador(
+                        trabajador, actor=request.user
+                    )
+                    registrar_evento_rrhh(
+                        accion="TRABAJADOR_CREADO",
+                        descripcion="Se registró un trabajador.",
+                        entidad_tipo="Trabajador", entidad_id=trabajador.pk,
+                        entidad_etiqueta=f"Trabajador {trabajador.pk}", actor=request.user,
+                        despues={"estado": {"estado_laboral": trabajador.estado_laboral,
+                                             "activo": trabajador.activo},
+                                  "atributos": {"empresa_id": trabajador.empresa_id,
+                                                "area_id": trabajador.area_id,
+                                                "puesto_id": trabajador.puesto_id}},
+                        referencias={"trabajador_id": trabajador.pk,
+                                     "empresa_id": trabajador.empresa_id,
+                                     "area_id": trabajador.area_id,
+                                     "puesto_id": trabajador.puesto_id,
+                                     "usuario_id": trabajador.usuario_id},
+                        clave_deduplicacion=f"rrhh:trabajador:creado:{trabajador.pk}",
+                    )
 
             except IntegrityError:
-                form.add_error(None, "No se guardó el alta: existe un conflicto de identidad o de cuenta. Revisa si otro usuario acaba de registrar al trabajador.")
+                form.add_error(
+                    None,
+                    "No se guardó el alta: existe un conflicto de identidad o de cuenta. Revisa si otro usuario acaba de registrar al trabajador.",
+                )
             except ValidationError as error:
                 for mensaje in error.messages:
                     form.add_error(None, mensaje)
 
             else:
+                messages.success(request, "Trabajador registrado correctamente")
                 return render(
                     request,
                     "recursos_humanos/trabajadores/credenciales.html",
@@ -780,6 +981,12 @@ def trabajador_create(request):
 @permiso_modulo_required("RRHH", "editar")
 def trabajador_update(request, pk):
     trabajador = get_object_or_404(Trabajador, pk=pk)
+    estado_anterior = {
+        "estado_laboral": trabajador.estado_laboral, "activo": trabajador.activo,
+        "empresa_id": trabajador.empresa_id, "area_id": trabajador.area_id,
+        "puesto_id": trabajador.puesto_id,
+        "estado_expediente": trabajador.estado_expediente,
+    }
 
     if request.method == "POST":
         form = TrabajadorForm(request.POST, request.FILES, instance=trabajador)
@@ -791,20 +998,52 @@ def trabajador_update(request, pk):
 
                     actualizar_rol_cuenta_trabajador(trabajador)
 
-                    credito, creado = sincronizar_declaracion_trabajador(trabajador)
+                    credito, creado = sincronizar_declaracion_trabajador(
+                        trabajador, actor=request.user
+                    )
+                    estado_posterior = {
+                        "estado_laboral": trabajador.estado_laboral,
+                        "activo": trabajador.activo, "empresa_id": trabajador.empresa_id,
+                        "area_id": trabajador.area_id, "puesto_id": trabajador.puesto_id,
+                        "estado_expediente": trabajador.estado_expediente,
+                    }
+                    cambios = sorted(
+                        set(form.changed_data)
+                        | {
+                            campo for campo in estado_posterior
+                            if estado_anterior[campo] != estado_posterior[campo]
+                        }
+                    )
+                    if cambios:
+                        registrar_evento_rrhh(
+                            accion="TRABAJADOR_EDITADO",
+                            descripcion="Se actualizaron datos laborales de un trabajador.",
+                            entidad_tipo="Trabajador", entidad_id=trabajador.pk,
+                            entidad_etiqueta=f"Trabajador {trabajador.pk}", actor=request.user,
+                            antes={"atributos": estado_anterior},
+                            despues={"atributos": estado_posterior},
+                            referencias={"trabajador_id": trabajador.pk,
+                                         "empresa_id": trabajador.empresa_id,
+                                         "area_id": trabajador.area_id,
+                                         "puesto_id": trabajador.puesto_id},
+                            metadatos={"campos_modificados": cambios},
+                        )
             except ValidationError as error:
                 for mensaje in error.messages:
                     form.add_error(None, mensaje)
             else:
+                messages.success(request, "Trabajador actualizado correctamente")
                 if creado:
                     messages.info(
                         request,
                         "Se abrió el expediente Infonavit. Falta verificarlo en el portal.",
                     )
-                    return redirect(
-                        f"/recursos-humanos/infonavit/{credito.id}/?embed=1"
-                    )
-                return redirect("/recursos-humanos/trabajadores/?embed=1")
+                    destino = f"/recursos-humanos/infonavit/{credito.id}/?embed=1"
+                else:
+                    destino = "/recursos-humanos/trabajadores/?embed=1"
+                if request.GET.get("wt"):
+                    destino += f"&wt={request.GET['wt']}"
+                return redirect(destino)
     else:
         form = TrabajadorForm(instance=trabajador)
 
@@ -834,14 +1073,149 @@ def trabajador_detail(request, pk):
         ),
         pk=pk,
     )
+    memorandums_recibidos = (
+        Memorandum.objects.filter(
+            Q(trabajador=trabajador) | Q(destinatarios=trabajador),
+            activo=True,
+        )
+        .select_related("empresa")
+        .distinct()
+        .order_by("-fecha_emision", "-pk")
+    )
 
     return render(
         request,
         "recursos_humanos/trabajadores/detail.html",
         {
             "trabajador": trabajador,
+            "memorandums_recibidos": memorandums_recibidos,
         },
     )
+
+
+def _snapshot_personal_externo(persona):
+    return {
+        "estado": persona.estado,
+        "modalidad": persona.modalidad,
+        "empresa_id": persona.empresa_id,
+        "area_id": persona.area_id,
+        "puesto_id": persona.puesto_id,
+        "usuario_id": persona.usuario_id,
+        "supervisor_id": persona.supervisor_interno_id,
+        "supervisor_trabajador_legacy_id": persona.supervisor_trabajador_legacy_id,
+        "fecha_inicio": persona.fecha_inicio.isoformat() if persona.fecha_inicio else None,
+        "fecha_termino": persona.fecha_termino.isoformat() if persona.fecha_termino else None,
+    }
+
+
+@login_required
+@permiso_modulo_required("RRHH", "ver")
+def personal_externo_index(request):
+    personas = PersonalExterno.objects.select_related(
+        "empresa", "area", "usuario", "supervisor_interno", "supervisor_trabajador_legacy"
+    )
+    busqueda = request.GET.get("q", "").strip()
+    estado = request.GET.get("estado", "").strip()
+    modalidad = request.GET.get("modalidad", "").strip()
+    if busqueda:
+        personas = personas.filter(
+            Q(nombre__icontains=busqueda)
+            | Q(apellido_paterno__icontains=busqueda)
+            | Q(apellido_materno__icontains=busqueda)
+            | Q(correo__icontains=busqueda)
+        )
+    if estado in PersonalExterno.Estado.values:
+        personas = personas.filter(estado=estado)
+    if modalidad:
+        personas = personas.filter(modalidad=modalidad)
+    modalidades = (
+        PersonalExterno.objects.exclude(modalidad="")
+        .order_by("modalidad").values_list("modalidad", flat=True).distinct()
+    )
+    return render(request, "recursos_humanos/personal_externo/index.html", {
+        "personas": personas,
+        "estados": PersonalExterno.Estado.choices,
+        "modalidades": [(valor, valor) for valor in modalidades],
+        "filtros": request.GET,
+    })
+
+
+@login_required
+@permiso_modulo_required("RRHH", "crear")
+def personal_externo_create(request):
+    form = PersonalExternoForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            persona = form.save(commit=False)
+            persona.creado_por = request.user
+            persona.actualizado_por = request.user
+            persona.save()
+            registrar_evento_rrhh(
+                accion="PERSONAL_EXTERNO_CREADO",
+                descripcion="Se registró una persona externa.",
+                entidad_tipo="PersonalExterno", entidad_id=persona.pk,
+                entidad_etiqueta=f"Personal externo {persona.pk}", actor=request.user,
+                despues={"atributos": _snapshot_personal_externo(persona)},
+                referencias={"personal_externo_id": persona.pk,
+                             "empresa_id": persona.empresa_id,
+                             "area_id": persona.area_id,
+                             "usuario_id": persona.usuario_id},
+            )
+        messages.success(request, "Personal externo registrado correctamente")
+        return redirect(f"/recursos-humanos/personal-externo/{persona.pk}/?embed=1")
+    return render(request, "recursos_humanos/personal_externo/form.html", {
+        "form": form, "titulo": "Registrar personal externo", "modo": "crear",
+    })
+
+
+@login_required
+@permiso_modulo_required("RRHH", "ver")
+def personal_externo_detail(request, pk):
+    persona = get_object_or_404(PersonalExterno.objects.select_related(
+        "empresa", "area", "usuario", "supervisor_interno", "supervisor_trabajador_legacy",
+    ), pk=pk)
+    return render(request, "recursos_humanos/personal_externo/detail.html", {
+        "persona": persona,
+    })
+
+
+@login_required
+@permiso_modulo_required("RRHH", "editar")
+def personal_externo_update(request, pk):
+    persona = get_object_or_404(PersonalExterno, pk=pk)
+    anterior = _snapshot_personal_externo(persona)
+    form = PersonalExternoForm(request.POST or None, instance=persona)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            persona = form.save(commit=False)
+            persona.actualizado_por = request.user
+            persona.save()
+            posterior = _snapshot_personal_externo(persona)
+            if form.changed_data:
+                accion = (
+                    "PERSONAL_EXTERNO_FINALIZADO"
+                    if anterior["estado"] != PersonalExterno.Estado.FINALIZADO
+                    and posterior["estado"] == PersonalExterno.Estado.FINALIZADO
+                    else "PERSONAL_EXTERNO_EDITADO"
+                )
+                registrar_evento_rrhh(
+                    accion=accion,
+                    descripcion="Se actualizó el expediente de una persona externa.",
+                    entidad_tipo="PersonalExterno", entidad_id=persona.pk,
+                    entidad_etiqueta=f"Personal externo {persona.pk}", actor=request.user,
+                    antes={"atributos": anterior}, despues={"atributos": posterior},
+                    referencias={"personal_externo_id": persona.pk,
+                                 "empresa_id": persona.empresa_id,
+                                 "area_id": persona.area_id,
+                                 "usuario_id": persona.usuario_id},
+                    metadatos={"campos_modificados": sorted(form.changed_data)},
+                )
+        messages.success(request, "Personal externo actualizado correctamente")
+        return redirect(f"/recursos-humanos/personal-externo/{persona.pk}/?embed=1")
+    return render(request, "recursos_humanos/personal_externo/form.html", {
+        "form": form, "persona": persona,
+        "titulo": "Editar personal externo", "modo": "editar",
+    })
 
 
 @login_required
@@ -1188,10 +1562,9 @@ def expedientes_documentos_faltantes_exportar(request):
 
 
 def _origen_trabajador_detail_valido(request, trabajador_id):
-    return (
-        request.GET.get("origen") == "trabajador_detail"
-        and request.GET.get("trabajador_id") == str(trabajador_id)
-    )
+    return request.GET.get("origen") == "trabajador_detail" and request.GET.get(
+        "trabajador_id"
+    ) == str(trabajador_id)
 
 
 @login_required
@@ -1307,9 +1680,11 @@ def expediente_detail(request, trabajador_id):
             "estado_expediente": estado_expediente,
             "documentos_catalogo": documentos_catalogo,
             "documentos_requeridos": documentos_requeridos,
-            "opciones_descarga": _opciones_descarga_expediente(
-                _archivos_expediente_laboral(trabajador)
-            ) if usuario_tiene_permiso(request.user, "RRHH", "editar") else [],
+            "opciones_descarga": (
+                _opciones_descarga_expediente(_archivos_expediente_laboral(trabajador))
+                if usuario_tiene_permiso(request.user, "RRHH", "editar")
+                else []
+            ),
             "resguardos": resguardos,
             "constancias": constancias,
             "incapacidades": incapacidades,
@@ -1355,13 +1730,14 @@ def documento_trabajador_create(request, trabajador_id):
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def documento_trabajador_download(request, pk):
     documento = get_object_or_404(DocumentoTrabajador, pk=pk)
 
     if not documento.archivo:
         raise Http404("El documento no tiene archivo asociado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         documento.archivo.open("rb"),
         as_attachment=True,
         filename=documento.archivo.name.split("/")[-1],
@@ -1484,17 +1860,23 @@ def _archivos_expediente_laboral(trabajador):
 
 def _opciones_descarga_expediente(archivos):
     from hashlib import sha256
+
     return [
-        {"clave": sha256(
-            f"{indice}|{carpeta}|{etiqueta}|{archivo.name}".encode()
-        ).hexdigest(),
-         "etiqueta": etiqueta, "carpeta": carpeta, "archivo": archivo}
+        {
+            "clave": sha256(
+                f"{indice}|{carpeta}|{etiqueta}|{archivo.name}".encode()
+            ).hexdigest(),
+            "etiqueta": etiqueta,
+            "carpeta": carpeta,
+            "archivo": archivo,
+        }
         for indice, (carpeta, etiqueta, archivo) in enumerate(archivos)
     ]
 
 
 @login_required
 @permiso_modulo_required("RRHH", "editar")
+@require_http_methods(["GET", "POST"])
 def expediente_documentos_zip(request, trabajador_id):
     trabajador = get_object_or_404(Trabajador, pk=trabajador_id)
     archivos = _archivos_expediente_laboral(trabajador)
@@ -1506,16 +1888,36 @@ def expediente_documentos_zip(request, trabajador_id):
         if not seleccionados or not seleccionados.issubset(permitidos):
             error = "Selecciona al menos un documento disponible de este expediente."
         else:
-            archivos = [(o["carpeta"], o["etiqueta"], o["archivo"])
-                        for o in opciones if o["clave"] in seleccionados]
+            archivos = [
+                (o["carpeta"], o["etiqueta"], o["archivo"])
+                for o in opciones
+                if o["clave"] in seleccionados
+            ]
+    if request.method == "GET":
+        return render(
+            request,
+            "recursos_humanos/expedientes/descargar.html",
+            {
+                "trabajador": trabajador,
+                "opciones": opciones,
+                "error": None,
+            },
+        )
     if error and request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return JsonResponse({"error": error}, status=400)
-    if (request.GET.get("seleccionar") == "1" and request.method == "GET") or error:
+    if error:
         for opcion in opciones:
             opcion["seleccionado"] = opcion["clave"] in seleccionados
-        return render(request, "recursos_humanos/expedientes/descargar.html", {
-            "trabajador": trabajador, "opciones": opciones, "error": error,
-        }, status=400 if error else 200)
+        return render(
+            request,
+            "recursos_humanos/expedientes/descargar.html",
+            {
+                "trabajador": trabajador,
+                "opciones": opciones,
+                "error": error,
+            },
+            status=400 if error else 200,
+        )
     if not archivos:
         messages.warning(request, "El expediente no tiene archivos para descargar.")
         return redirect(f"/recursos-humanos/expedientes/{trabajador.id}/?embed=1")
@@ -1543,10 +1945,9 @@ def expediente_documentos_zip(request, trabajador_id):
         archivo_zip.writestr("INDICE_DOCUMENTOS.txt", "\n".join(indice).encode("utf-8"))
     output.seek(0)
     nombre_trabajador = _nombre_seguro_archivo(trabajador.nombre_completo)
-    return FileResponse(
+    return respuesta_archivo_privado(
         output,
-        as_attachment=True,
-        filename=f"expediente_{nombre_trabajador}.zip",
+        nombre=f"expediente_{nombre_trabajador}.zip",
         content_type="application/zip",
     )
 
@@ -1647,13 +2048,14 @@ def plantilla_update(request, pk):
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def plantilla_download(request, pk):
     plantilla = get_object_or_404(PlantillaDocumento, pk=pk)
 
     if not plantilla.archivo:
         raise Http404("La plantilla no tiene archivo asociado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         plantilla.archivo.open("rb"),
         as_attachment=True,
         filename=plantilla.archivo.name.split("/")[-1],
@@ -1696,7 +2098,11 @@ def _trabajadores_info_contrato(form):
                 "mensaje": " ".join(error.messages),
             }
         resultado[str(trabajador.pk)] = {
-            "empresa": trabajador.empresa.nombre_comercial if trabajador.empresa else "Sin empresa",
+            "empresa": (
+                trabajador.empresa.nombre_comercial
+                if trabajador.empresa
+                else "Sin empresa"
+            ),
             "empresa_id": trabajador.empresa_id,
             "puesto": trabajador.puesto.nombre if trabajador.puesto else "Sin puesto",
             "area": trabajador.area.nombre if trabajador.area else "Sin área",
@@ -1757,20 +2163,30 @@ def contrato_borrador_create(request):
         contrato.creado_por = request.user
         contrato.actualizado_por = request.user
         contrato.save()
+        _auditar_documento_laboral(
+            objeto=contrato, usuario=request.user, operacion="CREADO",
+            tipo_documento="CONTRATO", trabajador_id=contrato.trabajador_id,
+            campos_modificados=form.changed_data,
+        )
         messages.success(request, "Borrador contractual guardado correctamente.")
         return redirect("/recursos-humanos/contratos/?embed=1")
 
-    return render(request, "recursos_humanos/contratos/borrador_form.html", {
-        "form": form,
-        "titulo": "Nuevo borrador contractual",
-        "trabajadores_info": _trabajadores_info_contrato(form),
-        "plantillas_info": _plantillas_info_contrato(),
-        "es_edicion": False,
-    })
+    return render(
+        request,
+        "recursos_humanos/contratos/borrador_form.html",
+        {
+            "form": form,
+            "titulo": "Nuevo borrador contractual",
+            "trabajadores_info": _trabajadores_info_contrato(form),
+            "plantillas_info": _plantillas_info_contrato(),
+            "es_edicion": False,
+        },
+    )
 
 
 @login_required
 @permiso_modulo_required("RRHH", "editar")
+@transaction.atomic
 def contrato_borrador_update(request, pk):
     contrato = get_object_or_404(
         ContratoTrabajador.objects.select_related("trabajador"),
@@ -1785,6 +2201,7 @@ def contrato_borrador_update(request, pk):
         aplicar_secuencia_inicial=contrato_pertenece_secuencia_inicial(contrato),
     )
     if request.method == "POST" and form.is_valid():
+        hubo_cambios = form.has_changed()
         contrato = form.save(commit=False)
         contrato.estado = ContratoTrabajador.EstadoContrato.BORRADOR
         contrato.tipo_contrato = None
@@ -1792,17 +2209,28 @@ def contrato_borrador_update(request, pk):
             contrato.numero_prueba = form.etapa_secuencia.get("numero_prueba")
         contrato.actualizado_por = request.user
         contrato.save()
+        if hubo_cambios:
+            _auditar_documento_laboral(
+                objeto=contrato, usuario=request.user, operacion="EDITADO",
+                tipo_documento="CONTRATO", trabajador_id=contrato.trabajador_id,
+                estado_anterior=ContratoTrabajador.EstadoContrato.BORRADOR,
+                campos_modificados=form.changed_data,
+            )
         messages.success(request, "Borrador contractual actualizado correctamente.")
         return redirect("/recursos-humanos/contratos/?embed=1")
 
-    return render(request, "recursos_humanos/contratos/borrador_form.html", {
-        "form": form,
-        "contrato": contrato,
-        "titulo": "Editar borrador contractual",
-        "trabajadores_info": _trabajadores_info_contrato(form),
-        "plantillas_info": _plantillas_info_contrato(),
-        "es_edicion": True,
-    })
+    return render(
+        request,
+        "recursos_humanos/contratos/borrador_form.html",
+        {
+            "form": form,
+            "contrato": contrato,
+            "titulo": "Editar borrador contractual",
+            "trabajadores_info": _trabajadores_info_contrato(form),
+            "plantillas_info": _plantillas_info_contrato(),
+            "es_edicion": True,
+        },
+    )
 
 
 def _datos_validacion_borrador(contrato):
@@ -1831,13 +2259,9 @@ def _validar_borrador_para_generacion(contrato):
         raise ValidationError("El borrador ya tiene un documento generado.")
     if not contrato.trabajador_id or not contrato.trabajador.empresa_id:
         raise ValidationError("El trabajador no tiene una empresa vigente asociada.")
-    if (
-        not contrato.trabajador.activo
-        or contrato.trabajador.estado_laboral
-        in (
-            Trabajador.EstadoLaboral.BAJA,
-            Trabajador.EstadoLaboral.FINIQUITADO,
-        )
+    if not contrato.trabajador.activo or contrato.trabajador.estado_laboral in (
+        Trabajador.EstadoLaboral.BAJA,
+        Trabajador.EstadoLaboral.FINIQUITADO,
     ):
         raise ValidationError("El trabajador no está disponible para esta operación.")
     if not contrato.plantilla_id:
@@ -1859,7 +2283,9 @@ def _validar_borrador_para_generacion(contrato):
     if aplicar_secuencia:
         etapa = formulario.etapa_secuencia
         if contrato.numero_prueba != etapa.get("numero_prueba"):
-            raise ValidationError("El contrato no corresponde con la etapa contractual actual.")
+            raise ValidationError(
+                "El contrato no corresponde con la etapa contractual actual."
+            )
 
 
 @transaction.atomic
@@ -1895,6 +2321,11 @@ def _generar_documento_desde_borrador(*, contrato_id, usuario):
                 "actualizado_en",
             ]
         )
+        _auditar_documento_laboral(
+            objeto=contrato, usuario=usuario, operacion="GENERADO",
+            tipo_documento="CONTRATO", trabajador_id=contrato.trabajador_id,
+            estado_anterior=ContratoTrabajador.EstadoContrato.BORRADOR,
+        )
     except Exception:
         archivo_nuevo = contrato.archivo_generado.name
         if archivo_nuevo and archivo_nuevo != archivo_anterior:
@@ -1913,10 +2344,20 @@ def contrato_borrador_generar(request, pk):
             usuario=request.user,
         )
     except ValidationError as error:
+        _auditar_rechazo_rrhh(
+            usuario=request.user, operacion="GENERAR_CONTRATO",
+            entidad_tipo="ContratoTrabajador", entidad_id=pk,
+            referencias={"documento_id": pk},
+        )
         messages.error(request, " ".join(error.messages))
     except Http404:
         raise
     except Exception:
+        _auditar_error_rrhh_seguro(
+            usuario=request.user, operacion="GENERAR_CONTRATO",
+            entidad_tipo="ContratoTrabajador", entidad_id=pk,
+            referencias={"documento_id": pk},
+        )
         messages.error(
             request,
             "No fue posible generar el contrato. Revisa la plantilla y vuelve a intentarlo.",
@@ -1999,35 +2440,29 @@ def contrato_create(request):
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def contrato_download(request, pk):
     contrato = get_object_or_404(ContratoTrabajador, pk=pk)
 
     if not contrato.archivo_generado:
         raise Http404("El contrato no tiene archivo generado.")
 
-    if contrato.estado == ContratoTrabajador.EstadoContrato.GENERADO:
-        contrato.estado = ContratoTrabajador.EstadoContrato.DESCARGADO
-        contrato.actualizado_por = request.user
-        contrato.save(
-            update_fields=["estado", "actualizado_por", "actualizado_en"]
-        )
-
-    return FileResponse(
+    return respuesta_archivo_privado(
         contrato.archivo_generado.open("rb"),
-        as_attachment=True,
-        filename=contrato.archivo_generado.name.split("/")[-1],
+        nombre=contrato.archivo_generado.name,
     )
 
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def contrato_firmado_download(request, pk):
     contrato = get_object_or_404(ContratoTrabajador, pk=pk)
 
     if not contrato.archivo_firmado:
         raise Http404("El contrato no tiene archivo firmado asociado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         contrato.archivo_firmado.open("rb"),
         as_attachment=True,
         filename=contrato.archivo_firmado.name.split("/")[-1],
@@ -2042,6 +2477,10 @@ def resguardos_index(request):
             "trabajador",
             "trabajador__area",
             "trabajador__puesto",
+            "persona_operativa__trabajador__area",
+            "persona_operativa__trabajador__puesto",
+            "persona_operativa__personal_externo__area",
+            "persona_operativa__personal_externo__puesto",
             "plantilla",
         )
         .prefetch_related("detalles")
@@ -2575,6 +3014,7 @@ def resguardo_colectivo_generar_documento(request, pk):
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def resguardo_colectivo_download(request, pk, campo):
     resguardo = get_object_or_404(ResguardoColectivo, pk=pk)
     archivos = {
@@ -2584,7 +3024,7 @@ def resguardo_colectivo_download(request, pk, campo):
     archivo = archivos.get(campo)
     if not archivo:
         raise Http404("El archivo solicitado no está disponible.")
-    return FileResponse(
+    return respuesta_archivo_privado(
         archivo.open("rb"),
         as_attachment=True,
         filename=archivo.name.split("/")[-1],
@@ -2612,26 +3052,35 @@ def resguardo_colectivo_subir_firmado(request, pk):
             request.POST, request.FILES, instance=resguardo
         )
         # El trabajador pudo darse de baja después de generar el documento.
-        trabajadores = Trabajador.objects.select_for_update().filter(
-            pk__in=resguardo.participantes.exclude(
-                estado__in=[
-                    ParticipanteResguardoColectivo.EstadoParticipante.CANCELADO,
-                    ParticipanteResguardoColectivo.EstadoParticipante.SALIO,
-                ]
-            ).values_list("trabajador_id", flat=True)
-        ).order_by("pk")
+        trabajadores = (
+            Trabajador.objects.select_for_update()
+            .filter(
+                pk__in=resguardo.participantes.exclude(
+                    estado__in=[
+                        ParticipanteResguardoColectivo.EstadoParticipante.CANCELADO,
+                        ParticipanteResguardoColectivo.EstadoParticipante.SALIO,
+                    ]
+                ).values_list("trabajador_id", flat=True)
+            )
+            .order_by("pk")
+        )
         no_disponibles = [
-            trabajador.nombre_completo for trabajador in trabajadores
-            if not trabajador.activo or trabajador.estado_laboral in (
-                Trabajador.EstadoLaboral.BAJA, Trabajador.EstadoLaboral.FINIQUITADO,
+            trabajador.nombre_completo
+            for trabajador in trabajadores
+            if not trabajador.activo
+            or trabajador.estado_laboral
+            in (
+                Trabajador.EstadoLaboral.BAJA,
+                Trabajador.EstadoLaboral.FINIQUITADO,
             )
         ]
         if no_disponibles:
-            form.add_error(None,
+            form.add_error(
+                None,
                 "No se puede activar el resguardo: estos trabajadores ya no están activos: "
                 + ", ".join(no_disponibles)
                 + ". Genera un nuevo resguardo con participantes activos para firma. "
-                "No se activó ninguna asignación."
+                "No se activó ninguna asignación.",
             )
         if form.is_valid():
             resguardo = form.save(commit=False)
@@ -2935,9 +3384,7 @@ def resguardo_create_trabajador(request, trabajador_id):
     bloqueo = _bloquear_operacion_expediente_historico(request, trabajador)
     if bloqueo:
         return bloqueo
-    volver_trabajador_detail = _origen_trabajador_detail_valido(
-        request, trabajador.id
-    )
+    volver_trabajador_detail = _origen_trabajador_detail_valido(request, trabajador.id)
 
     if request.method == "POST":
         form = ResguardoTrabajadorForm(
@@ -2986,7 +3433,10 @@ def resguardo_create_trabajador(request, trabajador_id):
 @transaction.atomic
 def resguardo_update(request, pk):
     resguardo = get_object_or_404(
-        ResguardoTrabajador.objects.select_related("trabajador"), pk=pk
+        ResguardoTrabajador.objects.select_related(
+            "trabajador", "persona_operativa__trabajador",
+            "persona_operativa__personal_externo",
+        ), pk=pk
     )
 
     if resguardo.estado != ResguardoTrabajador.EstadoResguardo.BORRADOR:
@@ -3042,6 +3492,10 @@ def resguardo_detail(request, pk):
             "trabajador",
             "trabajador__area",
             "trabajador__puesto",
+            "persona_operativa__trabajador__area",
+            "persona_operativa__trabajador__puesto",
+            "persona_operativa__personal_externo__area",
+            "persona_operativa__personal_externo__puesto",
             "plantilla",
         ).prefetch_related(
             "detalles",
@@ -3141,6 +3595,7 @@ def resguardo_clasificar_articulos(request, pk):
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def resguardo_download_file(request, pk, campo):
     resguardo = get_object_or_404(ResguardoTrabajador, pk=pk)
 
@@ -3157,18 +3612,19 @@ def resguardo_download_file(request, pk, campo):
     if not archivo:
         raise Http404("Archivo no disponible.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         archivo.open("rb"), as_attachment=True, filename=archivo.name.split("/")[-1]
     )
 
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def resguardo_cierre_download_file(request, pk):
     cierre = get_object_or_404(CierreResguardoTrabajador, pk=pk)
     if not cierre.evidencia:
         raise Http404("El cierre no tiene evidencia general.")
-    return FileResponse(
+    return respuesta_archivo_privado(
         cierre.evidencia.open("rb"),
         as_attachment=True,
         filename=cierre.evidencia.name.split("/")[-1],
@@ -3177,11 +3633,12 @@ def resguardo_cierre_download_file(request, pk):
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def resguardo_movimiento_download_file(request, pk):
     movimiento = get_object_or_404(DetalleCierreResguardoTrabajador, pk=pk)
     if not movimiento.evidencia:
         raise Http404("El movimiento no tiene evidencia individual.")
-    return FileResponse(
+    return respuesta_archivo_privado(
         movimiento.evidencia.open("rb"),
         as_attachment=True,
         filename=movimiento.evidencia.name.split("/")[-1],
@@ -3193,7 +3650,11 @@ def resguardo_movimiento_download_file(request, pk):
 def resguardo_subir_firmado(request, pk):
     resguardo = get_object_or_404(
         ResguardoTrabajador.objects.select_related(
-            "trabajador", "trabajador__area", "trabajador__puesto"
+            "trabajador", "trabajador__area", "trabajador__puesto",
+            "persona_operativa__trabajador__area",
+            "persona_operativa__trabajador__puesto",
+            "persona_operativa__personal_externo__area",
+            "persona_operativa__personal_externo__puesto",
         ).prefetch_related("detalles"),
         pk=pk,
     )
@@ -3243,6 +3704,10 @@ def resguardo_registrar_cierre(request, pk):
             "trabajador",
             "trabajador__area",
             "trabajador__puesto",
+            "persona_operativa__trabajador__area",
+            "persona_operativa__trabajador__puesto",
+            "persona_operativa__personal_externo__area",
+            "persona_operativa__personal_externo__puesto",
         ).prefetch_related(
             "detalles",
             "cierres",
@@ -3384,13 +3849,14 @@ def resguardo_registrar_cierre(request, pk):
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def resguardo_download_firmado(request, pk):
     resguardo = get_object_or_404(ResguardoTrabajador, pk=pk)
 
     if not resguardo.documento_firmado:
         raise Http404("El resguardo no tiene documento firmado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         resguardo.documento_firmado.open("rb"),
         as_attachment=True,
         filename=resguardo.documento_firmado.name.split("/")[-1],
@@ -3466,8 +3932,20 @@ def vacaciones_create(request):
                 solicitud.estado = SolicitudVacaciones.EstadoSolicitud.SOLICITADA
                 solicitud.fecha_solicitud = timezone.now().date()
 
-                preparar_solicitud_vacaciones(solicitud)
-                solicitud.save()
+                with transaction.atomic():
+                    preparar_solicitud_vacaciones(solicitud)
+                    solicitud.save()
+                    registrar_evento_rrhh(
+                        accion="VACACIONES_SOLICITADAS",
+                        descripcion="RRHH registró una solicitud de vacaciones.",
+                        entidad_tipo="SolicitudVacaciones", entidad_id=solicitud.pk,
+                        entidad_etiqueta=f"Vacaciones {solicitud.pk}", actor=request.user,
+                        despues={"estado": solicitud.estado},
+                        referencias={"solicitud_id": solicitud.pk,
+                                     "trabajador_id": solicitud.trabajador_id},
+                        metadatos={"canal": "RRHH"},
+                        clave_deduplicacion=f"rrhh:vacaciones:{solicitud.pk}:solicitada",
+                    )
 
                 messages.success(
                     request, "Solicitud de vacaciones registrada correctamente."
@@ -3652,7 +4130,8 @@ def vacaciones_cancelar(request, pk):
 
         try:
             resultado = cancelar_solicitud_vacaciones(
-                solicitud=solicitud, observacion=observacion
+                solicitud=solicitud, observacion=observacion,
+                usuario=request.user, canal="RRHH",
             )
 
             messages.success(
@@ -3683,10 +4162,22 @@ def vacaciones_generar_documento(request, pk):
 
     if request.method == "POST":
         try:
-            generar_documento_vacaciones_docx(solicitud)
+            with transaction.atomic():
+                generar_documento_vacaciones_docx(solicitud)
+                _auditar_documento_laboral(
+                    objeto=solicitud, usuario=request.user, operacion="GENERADO",
+                    tipo_documento="VACACIONES",
+                    trabajador_id=solicitud.trabajador_id,
+                )
             messages.success(request, "Documento de vacaciones generado correctamente.")
 
         except Exception as error:
+            _auditar_error_rrhh_seguro(
+                usuario=request.user, operacion="GENERAR_DOCUMENTO_VACACIONES",
+                entidad_tipo="SolicitudVacaciones", entidad_id=solicitud.pk,
+                referencias={"documento_id": solicitud.pk,
+                             "trabajador_id": solicitud.trabajador_id},
+            )
             messages.error(request, f"No se pudo generar el documento: {error}")
 
     return redirect(f"/recursos-humanos/vacaciones/{solicitud.id}/?embed=1")
@@ -3800,6 +4291,12 @@ def infonavit_verificar(request, pk):
                 )
             except ValidationError as error:
                 form.add_error(None, error)
+                _auditar_rechazo_rrhh(
+                    usuario=request.user, operacion="VERIFICAR_CREDITO_INFONAVIT",
+                    entidad_tipo="CreditoInfonavit", entidad_id=credito.pk,
+                    referencias={"credito_infonavit_id": credito.pk,
+                                 "trabajador_id": credito.trabajador_id},
+                )
             else:
                 messages.success(
                     request, "Crédito verificado en el portal correctamente."
@@ -3829,6 +4326,12 @@ def infonavit_aviso_create(request, pk):
                 )
             except ValidationError as error:
                 form.add_error(None, error)
+                _auditar_rechazo_rrhh(
+                    usuario=request.user, operacion="REGISTRAR_AVISO_INFONAVIT",
+                    entidad_tipo="CreditoInfonavit", entidad_id=credito.pk,
+                    referencias={"credito_infonavit_id": credito.pk,
+                                 "trabajador_id": credito.trabajador_id},
+                )
             else:
                 messages.success(request, "Aviso Infonavit registrado correctamente.")
                 return redirect(f"/recursos-humanos/infonavit/{credito.id}/?embed=1")
@@ -3848,11 +4351,12 @@ def infonavit_aviso_create(request, pk):
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def infonavit_aviso_download(request, pk):
     aviso = get_object_or_404(AvisoInfonavit, pk=pk)
     if not aviso.archivo:
         raise Http404("El aviso no tiene documento asociado.")
-    return FileResponse(
+    return respuesta_archivo_privado(
         aviso.archivo.open("rb"),
         as_attachment=True,
         filename=Path(aviso.archivo.name).name,
@@ -3882,6 +4386,12 @@ def infonavit_descuento_confirmar(request, pk):
         )
 
     except ValidationError as error:
+        _auditar_rechazo_rrhh(
+            usuario=request.user, operacion="CONFIRMAR_DESCUENTO_INFONAVIT",
+            entidad_tipo="DescuentoProgramadoInfonavit", entidad_id=descuento.pk,
+            referencias={"descuento_infonavit_id": descuento.pk,
+                         "aviso_infonavit_id": descuento.aviso_id},
+        )
         messages.error(
             request,
             " ".join(error.messages),
@@ -3924,6 +4434,12 @@ def infonavit_descuento_omitir(request, pk):
         )
 
     except ValidationError as error:
+        _auditar_rechazo_rrhh(
+            usuario=request.user, operacion="OMITIR_DESCUENTO_INFONAVIT",
+            entidad_tipo="DescuentoProgramadoInfonavit", entidad_id=descuento.pk,
+            referencias={"descuento_infonavit_id": descuento.pk,
+                         "aviso_infonavit_id": descuento.aviso_id},
+        )
         messages.error(
             request,
             " ".join(error.messages),
@@ -3948,15 +4464,19 @@ def infonavit_descuento_omitir(request, pk):
     ]
 )
 def memorandums_index(request):
-    memorandums = Memorandum.objects.select_related(
-        "empresa",
-        "area",
-        "trabajador",
-        "trabajador__puesto",
-        "plantilla",
-        "registrado_por",
-        "dia_no_laborable",
-    ).all()
+    memorandums = (
+        Memorandum.objects.select_related(
+            "empresa",
+            "area",
+            "trabajador",
+            "trabajador__puesto",
+            "plantilla",
+            "registrado_por",
+            "dia_no_laborable",
+        )
+        .prefetch_related("destinatarios")
+        .all()
+    )
 
     return render(
         request,
@@ -3974,6 +4494,7 @@ def memorandums_index(request):
         ("DIRECCION", "crear"),
     ]
 )
+@transaction.atomic
 def memorandum_create(request):
     if request.method == "POST":
         form = MemorandumForm(request.POST)
@@ -3983,6 +4504,13 @@ def memorandum_create(request):
             memorandum.registrado_por = request.user
             memorandum.estado = Memorandum.EstadoMemorandum.BORRADOR
             memorandum.save()
+            form.save_m2m()
+            _auditar_documento_laboral(
+                objeto=memorandum, usuario=request.user, operacion="CREADO",
+                tipo_documento="MEMORANDUM",
+                trabajador_id=memorandum.trabajador_id,
+                campos_modificados=form.changed_data,
+            )
 
             messages.success(request, "Memorándum registrado correctamente.")
             return redirect(f"/recursos-humanos/memorandums/{memorandum.id}/?embed=1")
@@ -3996,6 +4524,9 @@ def memorandum_create(request):
             "form": form,
             "titulo": "Nuevo memorándum",
             "modo": "crear",
+            "destinatarios_seleccionados": _destinatarios_seleccionados_memorandum(
+                request
+            ),
             "dias_no_laborables_data": list(
                 DiaNoLaborable.objects.filter(activo=True).values(
                     "id", "empresa_id", "fecha_inicio", "fecha_fin", "nombre"
@@ -4020,13 +4551,14 @@ def memorandum_create(request):
         ("DIRECCION", "editar"),
     ]
 )
+@transaction.atomic
 def memorandum_update(request, pk):
     memorandum = get_object_or_404(
         Memorandum.objects.select_related(
             "empresa",
             "area",
             "trabajador",
-        ),
+        ).prefetch_related("destinatarios"),
         pk=pk,
     )
 
@@ -4038,6 +4570,8 @@ def memorandum_update(request, pk):
         form = MemorandumForm(request.POST, instance=memorandum)
 
         if form.is_valid():
+            hubo_cambios = form.has_changed()
+            estado_anterior = memorandum.estado
             memorandum = form.save(commit=False)
 
             if memorandum.documento_generado:
@@ -4045,6 +4579,15 @@ def memorandum_update(request, pk):
                 memorandum.documento_generado = None
 
             memorandum.save()
+            form.save_m2m()
+            if hubo_cambios:
+                _auditar_documento_laboral(
+                    objeto=memorandum, usuario=request.user, operacion="EDITADO",
+                    tipo_documento="MEMORANDUM",
+                    trabajador_id=memorandum.trabajador_id,
+                    estado_anterior=estado_anterior,
+                    campos_modificados=form.changed_data,
+                )
 
             messages.success(request, "Memorándum actualizado correctamente.")
             return redirect(f"/recursos-humanos/memorandums/{memorandum.id}/?embed=1")
@@ -4059,6 +4602,9 @@ def memorandum_update(request, pk):
             "memorandum": memorandum,
             "titulo": "Editar memorándum",
             "modo": "editar",
+            "destinatarios_seleccionados": _destinatarios_seleccionados_memorandum(
+                request, memorandum
+            ),
             "dias_no_laborables_data": list(
                 DiaNoLaborable.objects.filter(activo=True).values(
                     "id", "empresa_id", "fecha_inicio", "fecha_fin", "nombre"
@@ -4093,7 +4639,7 @@ def memorandum_detail(request, pk):
             "plantilla",
             "registrado_por",
             "dia_no_laborable",
-        ),
+        ).prefetch_related("destinatarios"),
         pk=pk,
     )
 
@@ -4126,10 +4672,21 @@ def memorandum_generar_documento(request, pk):
 
     if request.method == "POST":
         try:
-            generar_memorandum_docx(memorandum)
+            with transaction.atomic():
+                generar_memorandum_docx(memorandum)
+                _auditar_documento_laboral(
+                    objeto=memorandum, usuario=request.user, operacion="GENERADO",
+                    tipo_documento="MEMORANDUM", trabajador_id=memorandum.trabajador_id,
+                )
             messages.success(request, "Memorándum generado correctamente.")
 
         except Exception as error:
+            _auditar_error_rrhh_seguro(
+                usuario=request.user, operacion="GENERAR_MEMORANDUM",
+                entidad_tipo="Memorandum", entidad_id=memorandum.pk,
+                referencias={"documento_id": memorandum.pk,
+                             "trabajador_id": memorandum.trabajador_id},
+            )
             messages.error(request, f"No se pudo generar el memorándum: {error}")
 
     return redirect(f"/recursos-humanos/memorandums/{memorandum.id}/?embed=1")
@@ -4142,13 +4699,14 @@ def memorandum_generar_documento(request, pk):
         ("DIRECCION", "ver"),
     ]
 )
+@require_safe
 def memorandum_download_generado(request, pk):
     memorandum = get_object_or_404(Memorandum, pk=pk)
 
     if not memorandum.documento_generado:
         raise Http404("El memorándum no tiene documento generado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         memorandum.documento_generado.open("rb"),
         as_attachment=True,
         filename=memorandum.documento_generado.name.split("/")[-1],
@@ -4162,13 +4720,14 @@ def memorandum_download_generado(request, pk):
         ("DIRECCION", "ver"),
     ]
 )
+@require_safe
 def memorandum_download_firmado(request, pk):
     memorandum = get_object_or_404(Memorandum, pk=pk)
 
     if not memorandum.documento_firmado:
         raise Http404("El memorándum no tiene documento firmado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         memorandum.documento_firmado.open("rb"),
         as_attachment=True,
         filename=memorandum.documento_firmado.name.split("/")[-1],
@@ -4196,9 +4755,17 @@ def memorandum_subir_firmado(request, pk):
         form = MemorandumFirmadoForm(request.POST, request.FILES, instance=memorandum)
 
         if form.is_valid():
-            memorandum = form.save(commit=False)
-            memorandum.estado = Memorandum.EstadoMemorandum.FIRMADO
-            memorandum.save()
+            with transaction.atomic():
+                estado_anterior = memorandum.estado
+                memorandum = form.save(commit=False)
+                memorandum.estado = Memorandum.EstadoMemorandum.FIRMADO
+                memorandum.save()
+                _auditar_documento_laboral(
+                    objeto=memorandum, usuario=request.user, operacion="FIRMADO",
+                    tipo_documento="MEMORANDUM",
+                    trabajador_id=memorandum.trabajador_id,
+                    estado_anterior=estado_anterior,
+                )
 
             messages.success(request, "Memorándum firmado guardado correctamente.")
             return redirect(f"/recursos-humanos/memorandums/{memorandum.id}/?embed=1")
@@ -4227,8 +4794,16 @@ def memorandum_cancelar(request, pk):
     memorandum = get_object_or_404(Memorandum, pk=pk)
 
     if request.method == "POST":
-        memorandum.estado = Memorandum.EstadoMemorandum.CANCELADO
-        memorandum.save(update_fields=["estado", "actualizado_en"])
+        with transaction.atomic():
+            estado_anterior = memorandum.estado
+            memorandum.estado = Memorandum.EstadoMemorandum.CANCELADO
+            memorandum.save(update_fields=["estado", "actualizado_en"])
+            _auditar_documento_laboral(
+                objeto=memorandum, usuario=request.user, operacion="CANCELADO",
+                tipo_documento="MEMORANDUM",
+                trabajador_id=memorandum.trabajador_id,
+                estado_anterior=estado_anterior,
+            )
 
         messages.success(request, "Memorándum cancelado correctamente.")
 
@@ -4267,6 +4842,7 @@ def cartas_recomendacion_index(request):
         ("DIRECCION", "crear"),
     ]
 )
+@transaction.atomic
 def carta_recomendacion_create(request):
     if request.method == "POST":
         form = CartaRecomendacionForm(request.POST)
@@ -4276,6 +4852,12 @@ def carta_recomendacion_create(request):
             carta.registrado_por = request.user
             carta.estado = CartaRecomendacion.EstadoCarta.BORRADOR
             carta.save()
+            _auditar_documento_laboral(
+                objeto=carta, usuario=request.user, operacion="CREADO",
+                tipo_documento="CARTA_RECOMENDACION",
+                trabajador_id=carta.trabajador_id,
+                campos_modificados=form.changed_data,
+            )
 
             messages.success(
                 request, "Carta de recomendación registrada correctamente."
@@ -4304,6 +4886,7 @@ def carta_recomendacion_create(request):
         ("DIRECCION", "editar"),
     ]
 )
+@transaction.atomic
 def carta_recomendacion_update(request, pk):
     carta = get_object_or_404(
         CartaRecomendacion.objects.select_related(
@@ -4321,6 +4904,8 @@ def carta_recomendacion_update(request, pk):
         form = CartaRecomendacionForm(request.POST, instance=carta)
 
         if form.is_valid():
+            hubo_cambios = form.has_changed()
+            estado_anterior = carta.estado
             carta = form.save(commit=False)
 
             if carta.documento_generado:
@@ -4328,6 +4913,14 @@ def carta_recomendacion_update(request, pk):
                 carta.documento_generado = None
 
             carta.save()
+            if hubo_cambios:
+                _auditar_documento_laboral(
+                    objeto=carta, usuario=request.user, operacion="EDITADO",
+                    tipo_documento="CARTA_RECOMENDACION",
+                    trabajador_id=carta.trabajador_id,
+                    estado_anterior=estado_anterior,
+                    campos_modificados=form.changed_data,
+                )
 
             messages.success(
                 request, "Carta de recomendación actualizada correctamente."
@@ -4397,10 +4990,21 @@ def carta_recomendacion_generar_documento(request, pk):
 
     if request.method == "POST":
         try:
-            generar_carta_recomendacion_docx(carta)
+            with transaction.atomic():
+                generar_carta_recomendacion_docx(carta)
+                _auditar_documento_laboral(
+                    objeto=carta, usuario=request.user, operacion="GENERADO",
+                    tipo_documento="CARTA_RECOMENDACION", trabajador_id=carta.trabajador_id,
+                )
             messages.success(request, "Carta de recomendación generada correctamente.")
 
         except Exception as error:
+            _auditar_error_rrhh_seguro(
+                usuario=request.user, operacion="GENERAR_CARTA_RECOMENDACION",
+                entidad_tipo="CartaRecomendacion", entidad_id=carta.pk,
+                referencias={"documento_id": carta.pk,
+                             "trabajador_id": carta.trabajador_id},
+            )
             messages.error(
                 request, f"No se pudo generar la carta de recomendación: {error}"
             )
@@ -4415,13 +5019,14 @@ def carta_recomendacion_generar_documento(request, pk):
         ("DIRECCION", "ver"),
     ]
 )
+@require_safe
 def carta_recomendacion_download_generada(request, pk):
     carta = get_object_or_404(CartaRecomendacion, pk=pk)
 
     if not carta.documento_generado:
         raise Http404("La carta de recomendación no tiene documento generado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         carta.documento_generado.open("rb"),
         as_attachment=True,
         filename=carta.documento_generado.name.split("/")[-1],
@@ -4435,13 +5040,14 @@ def carta_recomendacion_download_generada(request, pk):
         ("DIRECCION", "ver"),
     ]
 )
+@require_safe
 def carta_recomendacion_download_firmada(request, pk):
     carta = get_object_or_404(CartaRecomendacion, pk=pk)
 
     if not carta.documento_firmado:
         raise Http404("La carta de recomendación no tiene documento firmado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         carta.documento_firmado.open("rb"),
         as_attachment=True,
         filename=carta.documento_firmado.name.split("/")[-1],
@@ -4470,9 +5076,17 @@ def carta_recomendacion_subir_firmada(request, pk):
         )
 
         if form.is_valid():
-            carta = form.save(commit=False)
-            carta.estado = CartaRecomendacion.EstadoCarta.FIRMADA
-            carta.save()
+            with transaction.atomic():
+                estado_anterior = carta.estado
+                carta = form.save(commit=False)
+                carta.estado = CartaRecomendacion.EstadoCarta.FIRMADA
+                carta.save()
+                _auditar_documento_laboral(
+                    objeto=carta, usuario=request.user, operacion="FIRMADO",
+                    tipo_documento="CARTA_RECOMENDACION",
+                    trabajador_id=carta.trabajador_id,
+                    estado_anterior=estado_anterior,
+                )
 
             messages.success(request, "Carta firmada guardada correctamente.")
             return redirect(
@@ -4503,8 +5117,16 @@ def carta_recomendacion_cancelar(request, pk):
     carta = get_object_or_404(CartaRecomendacion, pk=pk)
 
     if request.method == "POST":
-        carta.estado = CartaRecomendacion.EstadoCarta.CANCELADA
-        carta.save(update_fields=["estado", "actualizado_en"])
+        with transaction.atomic():
+            estado_anterior = carta.estado
+            carta.estado = CartaRecomendacion.EstadoCarta.CANCELADA
+            carta.save(update_fields=["estado", "actualizado_en"])
+            _auditar_documento_laboral(
+                objeto=carta, usuario=request.user, operacion="CANCELADO",
+                tipo_documento="CARTA_RECOMENDACION",
+                trabajador_id=carta.trabajador_id,
+                estado_anterior=estado_anterior,
+            )
 
         messages.success(request, "Carta de recomendación cancelada correctamente.")
 
@@ -4743,13 +5365,14 @@ def renuncia_preparar_baja(request, pk):
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def baja_documento_download(request, pk):
     baja = get_object_or_404(BajaTrabajador, pk=pk)
 
     if not baja.documento_baja:
         raise Http404("La baja no tiene documento adjunto.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         baja.documento_baja.open("rb"),
         as_attachment=True,
         filename=baja.documento_baja.name.split("/")[-1],
@@ -4779,6 +5402,7 @@ def actas_index(request):
 
 @login_required
 @permiso_modulo_required("RRHH", "crear")
+@transaction.atomic
 def acta_create(request):
     if request.method == "POST":
         form = ActaAdministrativaForm(request.POST)
@@ -4788,6 +5412,12 @@ def acta_create(request):
             acta.registrado_por = request.user
             acta.estado = ActaAdministrativa.EstadoActa.BORRADOR
             acta.save()
+            _auditar_documento_laboral(
+                objeto=acta, usuario=request.user, operacion="CREADO",
+                tipo_documento="ACTA_ADMINISTRATIVA",
+                trabajador_id=acta.trabajador_id,
+                campos_modificados=form.changed_data,
+            )
 
             messages.success(request, "Acta administrativa registrada correctamente.")
             return redirect(f"/recursos-humanos/actas/{acta.id}/?embed=1")
@@ -4807,6 +5437,7 @@ def acta_create(request):
 
 @login_required
 @permiso_modulo_required("RRHH", "editar")
+@transaction.atomic
 def acta_update(request, pk):
     acta = get_object_or_404(
         ActaAdministrativa.objects.select_related("trabajador"), pk=pk
@@ -4820,6 +5451,8 @@ def acta_update(request, pk):
         form = ActaAdministrativaForm(request.POST, instance=acta)
 
         if form.is_valid():
+            hubo_cambios = form.has_changed()
+            estado_anterior = acta.estado
             acta = form.save(commit=False)
 
             if acta.documento_generado:
@@ -4827,6 +5460,14 @@ def acta_update(request, pk):
                 acta.documento_generado = None
 
             acta.save()
+            if hubo_cambios:
+                _auditar_documento_laboral(
+                    objeto=acta, usuario=request.user, operacion="EDITADO",
+                    tipo_documento="ACTA_ADMINISTRATIVA",
+                    trabajador_id=acta.trabajador_id,
+                    estado_anterior=estado_anterior,
+                    campos_modificados=form.changed_data,
+                )
 
             messages.success(request, "Acta administrativa actualizada correctamente.")
             return redirect(f"/recursos-humanos/actas/{acta.id}/?embed=1")
@@ -4885,10 +5526,21 @@ def acta_generar_documento(request, pk):
 
     if request.method == "POST":
         try:
-            generar_acta_administrativa_docx(acta)
+            with transaction.atomic():
+                generar_acta_administrativa_docx(acta)
+                _auditar_documento_laboral(
+                    objeto=acta, usuario=request.user, operacion="GENERADO",
+                    tipo_documento="ACTA_ADMINISTRATIVA", trabajador_id=acta.trabajador_id,
+                )
             messages.success(request, "Acta administrativa generada correctamente.")
 
         except Exception as error:
+            _auditar_error_rrhh_seguro(
+                usuario=request.user, operacion="GENERAR_ACTA_ADMINISTRATIVA",
+                entidad_tipo="ActaAdministrativa", entidad_id=acta.pk,
+                referencias={"documento_id": acta.pk,
+                             "trabajador_id": acta.trabajador_id},
+            )
             messages.error(
                 request, f"No se pudo generar el acta administrativa: {error}"
             )
@@ -4898,13 +5550,14 @@ def acta_generar_documento(request, pk):
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def acta_download_generada(request, pk):
     acta = get_object_or_404(ActaAdministrativa, pk=pk)
 
     if not acta.documento_generado:
         raise Http404("El acta administrativa no tiene documento generado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         acta.documento_generado.open("rb"),
         as_attachment=True,
         filename=acta.documento_generado.name.split("/")[-1],
@@ -4913,13 +5566,14 @@ def acta_download_generada(request, pk):
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def acta_download_firmada(request, pk):
     acta = get_object_or_404(ActaAdministrativa, pk=pk)
 
     if not acta.documento_firmado:
         raise Http404("El acta administrativa no tiene documento firmado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         acta.documento_firmado.open("rb"),
         as_attachment=True,
         filename=acta.documento_firmado.name.split("/")[-1],
@@ -4943,9 +5597,17 @@ def acta_subir_firmada(request, pk):
         form = ActaAdministrativaFirmadaForm(request.POST, request.FILES, instance=acta)
 
         if form.is_valid():
-            acta = form.save(commit=False)
-            acta.estado = ActaAdministrativa.EstadoActa.FIRMADA
-            acta.save()
+            with transaction.atomic():
+                estado_anterior = acta.estado
+                acta = form.save(commit=False)
+                acta.estado = ActaAdministrativa.EstadoActa.FIRMADA
+                acta.save()
+                _auditar_documento_laboral(
+                    objeto=acta, usuario=request.user, operacion="FIRMADO",
+                    tipo_documento="ACTA_ADMINISTRATIVA",
+                    trabajador_id=acta.trabajador_id,
+                    estado_anterior=estado_anterior,
+                )
 
             messages.success(
                 request, "Acta administrativa firmada guardada correctamente."
@@ -4971,8 +5633,16 @@ def acta_cancelar(request, pk):
     acta = get_object_or_404(ActaAdministrativa, pk=pk)
 
     if request.method == "POST":
-        acta.estado = ActaAdministrativa.EstadoActa.CANCELADA
-        acta.save(update_fields=["estado", "actualizado_en"])
+        with transaction.atomic():
+            estado_anterior = acta.estado
+            acta.estado = ActaAdministrativa.EstadoActa.CANCELADA
+            acta.save(update_fields=["estado", "actualizado_en"])
+            _auditar_documento_laboral(
+                objeto=acta, usuario=request.user, operacion="CANCELADO",
+                tipo_documento="ACTA_ADMINISTRATIVA",
+                trabajador_id=acta.trabajador_id,
+                estado_anterior=estado_anterior,
+            )
 
         messages.success(request, "Acta administrativa cancelada correctamente.")
 
@@ -5019,10 +5689,17 @@ def contrato_subir_firmado(request, pk):
         form = ContratoFirmadoForm(request.POST, request.FILES, instance=contrato)
 
         if form.is_valid():
-            contrato = form.save(commit=False)
-            contrato.estado = ContratoTrabajador.EstadoContrato.FIRMADO
-            contrato.actualizado_por = request.user
-            contrato.save()
+            with transaction.atomic():
+                estado_anterior = contrato.estado
+                contrato = form.save(commit=False)
+                contrato.estado = ContratoTrabajador.EstadoContrato.FIRMADO
+                contrato.actualizado_por = request.user
+                contrato.save()
+                _auditar_documento_laboral(
+                    objeto=contrato, usuario=request.user, operacion="FIRMADO",
+                    tipo_documento="CONTRATO", trabajador_id=contrato.trabajador_id,
+                    estado_anterior=estado_anterior,
+                )
 
             messages.success(request, "Contrato firmado registrado correctamente.")
 
@@ -5058,20 +5735,26 @@ def resguardo_generar_documento(request, pk):
         )
         return redirect(f"/recursos-humanos/resguardos/{resguardo.id}/?embed=1")
 
-    generar_resguardo_docx(resguardo)
+    with transaction.atomic():
+        generar_resguardo_docx(resguardo)
+        _auditar_documento_laboral(
+            objeto=resguardo, usuario=request.user, operacion="GENERADO",
+            tipo_documento="RESGUARDO_INDIVIDUAL", trabajador_id=resguardo.trabajador_id,
+        )
 
     return redirect(f"/recursos-humanos/resguardos/{resguardo.id}/?embed=1")
 
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def resguardo_download_generado(request, pk):
     resguardo = get_object_or_404(ResguardoTrabajador, pk=pk)
 
     if not resguardo.documento_generado:
         raise Http404("El resguardo no tiene documento generado.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         resguardo.documento_generado.open("rb"),
         as_attachment=True,
         filename=resguardo.documento_generado.name.split("/")[-1],
@@ -5091,7 +5774,13 @@ def constancia_generar_documento(request, pk):
         pk=pk,
     )
 
-    generar_constancia_docx(constancia)
+    with transaction.atomic():
+        generar_constancia_docx(constancia)
+        _auditar_documento_laboral(
+            objeto=constancia, usuario=request.user, operacion="GENERADO",
+            tipo_documento="CONSTANCIA_LABORAL",
+            trabajador_id=constancia.trabajador_id,
+        )
 
     return redirect(f"/recursos-humanos/constancias/{constancia.id}/?embed=1")
 
@@ -5114,15 +5803,23 @@ def constancia_subir_firmada(request, pk):
         )
 
         if form.is_valid():
-            constancia = form.save(commit=False)
+            with transaction.atomic():
+                estado_anterior = constancia.estado
+                constancia = form.save(commit=False)
 
-            if constancia.estado in [
-                ConstanciaLaboral.EstadoConstancia.BORRADOR,
-                ConstanciaLaboral.EstadoConstancia.GENERADA,
-            ]:
-                constancia.estado = ConstanciaLaboral.EstadoConstancia.ENTREGADA
+                if constancia.estado in [
+                    ConstanciaLaboral.EstadoConstancia.BORRADOR,
+                    ConstanciaLaboral.EstadoConstancia.GENERADA,
+                ]:
+                    constancia.estado = ConstanciaLaboral.EstadoConstancia.ENTREGADA
 
-            constancia.save()
+                constancia.save()
+                _auditar_documento_laboral(
+                    objeto=constancia, usuario=request.user, operacion="FIRMADO",
+                    tipo_documento="CONSTANCIA_LABORAL",
+                    trabajador_id=constancia.trabajador_id,
+                    estado_anterior=estado_anterior,
+                )
 
             return redirect(f"/recursos-humanos/constancias/{constancia.id}/?embed=1")
     else:
@@ -5160,12 +5857,19 @@ def constancias_index(request):
 
 @login_required
 @permiso_modulo_required("RRHH", "crear")
+@transaction.atomic
 def constancia_create(request):
     if request.method == "POST":
         form = ConstanciaLaboralForm(request.POST)
 
         if form.is_valid():
-            form.save()
+            constancia = form.save()
+            _auditar_documento_laboral(
+                objeto=constancia, usuario=request.user, operacion="CREADO",
+                tipo_documento="CONSTANCIA_LABORAL",
+                trabajador_id=constancia.trabajador_id,
+                campos_modificados=form.changed_data,
+            )
             return redirect("/recursos-humanos/constancias/?embed=1")
     else:
         form = ConstanciaLaboralForm()
@@ -5183,6 +5887,7 @@ def constancia_create(request):
 
 @login_required
 @permiso_modulo_required("RRHH", "crear")
+@transaction.atomic
 def constancia_create_trabajador(request, trabajador_id):
     trabajador = get_object_or_404(
         Trabajador.objects.select_related("area", "puesto"), pk=trabajador_id
@@ -5195,6 +5900,12 @@ def constancia_create_trabajador(request, trabajador_id):
             constancia = form.save(commit=False)
             constancia.trabajador = trabajador
             constancia.save()
+            _auditar_documento_laboral(
+                objeto=constancia, usuario=request.user, operacion="CREADO",
+                tipo_documento="CONSTANCIA_LABORAL",
+                trabajador_id=trabajador.pk,
+                campos_modificados=form.changed_data,
+            )
 
             return redirect(f"/recursos-humanos/expedientes/{trabajador.id}/?embed=1")
     else:
@@ -5214,6 +5925,7 @@ def constancia_create_trabajador(request, trabajador_id):
 
 @login_required
 @permiso_modulo_required("RRHH", "editar")
+@transaction.atomic
 def constancia_update(request, pk):
     constancia = get_object_or_404(
         ConstanciaLaboral.objects.select_related("trabajador"), pk=pk
@@ -5225,9 +5937,19 @@ def constancia_update(request, pk):
         )
 
         if form.is_valid():
+            hubo_cambios = form.has_changed()
+            estado_anterior = constancia.estado
             constancia_actualizada = form.save(commit=False)
             constancia_actualizada.trabajador = constancia.trabajador
             constancia_actualizada.save()
+            if hubo_cambios:
+                _auditar_documento_laboral(
+                    objeto=constancia_actualizada, usuario=request.user,
+                    operacion="EDITADO", tipo_documento="CONSTANCIA_LABORAL",
+                    trabajador_id=constancia.trabajador_id,
+                    estado_anterior=estado_anterior,
+                    campos_modificados=form.changed_data,
+                )
 
             return redirect("/recursos-humanos/constancias/?embed=1")
     else:
@@ -5272,6 +5994,7 @@ def constancia_detail(request, pk):
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def constancia_download_file(request, pk, campo):
     constancia = get_object_or_404(ConstanciaLaboral, pk=pk)
 
@@ -5285,7 +6008,7 @@ def constancia_download_file(request, pk, campo):
     if not archivo:
         raise Http404("Archivo no disponible.")
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         archivo.open("rb"), as_attachment=True, filename=archivo.name.split("/")[-1]
     )
 
@@ -5664,11 +6387,22 @@ def incapacidad_create(request):
         form = IncapacidadTrabajadorForm(request.POST, request.FILES)
 
         if form.is_valid():
-            incapacidad = form.save(commit=False)
-            incapacidad.registrado_por = request.user
-            incapacidad.save()
-
-            aplicar_incapacidad_a_asistencias(incapacidad)
+            with transaction.atomic():
+                incapacidad = form.save(commit=False)
+                incapacidad.registrado_por = request.user
+                incapacidad.save()
+                aplicar_incapacidad_a_asistencias(incapacidad)
+                registrar_evento_rrhh(
+                    accion="INCAPACIDAD_REGISTRADA",
+                    descripcion="Se registró una incapacidad laboral.",
+                    entidad_tipo="IncapacidadTrabajador", entidad_id=incapacidad.pk,
+                    entidad_etiqueta=f"Incapacidad {incapacidad.pk}", actor=request.user,
+                    despues={"estado": incapacidad.estado},
+                    referencias={"incapacidad_id": incapacidad.pk,
+                                 "trabajador_id": incapacidad.trabajador_id},
+                    metadatos={"canal": "RRHH"},
+                    clave_deduplicacion=f"rrhh:incapacidad:{incapacidad.pk}:registrada",
+                )
 
             return redirect(
                 f"/recursos-humanos/incapacidades/{incapacidad.id}/?embed=1"
@@ -5766,28 +6500,38 @@ def incapacidad_update(request, pk):
             fecha_inicio_anterior = incapacidad.fecha_inicio
             fecha_fin_anterior = incapacidad.fecha_fin
 
-            incapacidad = form.save()
+            with transaction.atomic():
+                incapacidad = form.save()
 
-            if (
-                incapacidad.trabajador_id != trabajador_anterior.id
-                or incapacidad.fecha_inicio != fecha_inicio_anterior
-                or incapacidad.fecha_fin != fecha_fin_anterior
-            ):
-                IncapacidadTrabajador.objects.filter(pk=incapacidad.pk).update(
-                    estado_reincorporacion=(
-                        IncapacidadTrabajador.EstadoReincorporacion.PENDIENTE
-                    ),
-                    fecha_reincorporacion=None,
-                    observaciones_reincorporacion=None,
-                    reincorporacion_confirmada_por=None,
-                    fecha_confirmacion_reincorporacion=None,
+                cambios = []
+                if incapacidad.trabajador_id != trabajador_anterior.id:
+                    cambios.append("trabajador_id")
+                if incapacidad.fecha_inicio != fecha_inicio_anterior:
+                    cambios.append("fecha_inicio")
+                if incapacidad.fecha_fin != fecha_fin_anterior:
+                    cambios.append("fecha_fin")
+                if cambios:
+                    IncapacidadTrabajador.objects.filter(pk=incapacidad.pk).update(
+                        estado_reincorporacion=IncapacidadTrabajador.EstadoReincorporacion.PENDIENTE,
+                        fecha_reincorporacion=None, observaciones_reincorporacion=None,
+                        reincorporacion_confirmada_por=None,
+                        fecha_confirmacion_reincorporacion=None,
+                    )
+
+                recalcular_rango_asistencia_trabajador(
+                    trabajador_anterior, fecha_inicio_anterior, fecha_fin_anterior
                 )
-
-            recalcular_rango_asistencia_trabajador(
-                trabajador_anterior, fecha_inicio_anterior, fecha_fin_anterior
-            )
-
-            aplicar_incapacidad_a_asistencias(incapacidad)
+                aplicar_incapacidad_a_asistencias(incapacidad)
+                if cambios:
+                    registrar_evento_rrhh(
+                        accion="INCAPACIDAD_EDITADA",
+                        descripcion="Se actualizaron datos operativos de una incapacidad.",
+                        entidad_tipo="IncapacidadTrabajador", entidad_id=incapacidad.pk,
+                        entidad_etiqueta=f"Incapacidad {incapacidad.pk}", actor=request.user,
+                        referencias={"incapacidad_id": incapacidad.pk,
+                                     "trabajador_id": incapacidad.trabajador_id},
+                        metadatos={"campos_modificados": cambios},
+                    )
 
             return redirect(
                 f"/recursos-humanos/incapacidades/{incapacidad.id}/?embed=1"
@@ -5817,15 +6561,22 @@ def incapacidad_cancelar(request, pk):
         fecha_inicio = incapacidad.fecha_inicio
         fecha_fin = incapacidad.fecha_fin
 
-        incapacidad.estado = IncapacidadTrabajador.Estado.CANCELADA
-        incapacidad.estado_reincorporacion = (
-            IncapacidadTrabajador.EstadoReincorporacion.NO_APLICA
-        )
-        incapacidad.save(
-            update_fields=["estado", "estado_reincorporacion", "actualizado_en"]
-        )
-
-        recalcular_rango_asistencia_trabajador(trabajador, fecha_inicio, fecha_fin)
+        with transaction.atomic():
+            estado_anterior = incapacidad.estado
+            incapacidad.estado = IncapacidadTrabajador.Estado.CANCELADA
+            incapacidad.estado_reincorporacion = IncapacidadTrabajador.EstadoReincorporacion.NO_APLICA
+            incapacidad.save(update_fields=["estado", "estado_reincorporacion", "actualizado_en"])
+            recalcular_rango_asistencia_trabajador(trabajador, fecha_inicio, fecha_fin)
+            registrar_evento_rrhh(
+                accion="INCAPACIDAD_CANCELADA",
+                descripcion="Se canceló una incapacidad laboral.",
+                entidad_tipo="IncapacidadTrabajador", entidad_id=incapacidad.pk,
+                entidad_etiqueta=f"Incapacidad {incapacidad.pk}", actor=request.user,
+                antes={"estado": estado_anterior}, despues={"estado": incapacidad.estado},
+                referencias={"incapacidad_id": incapacidad.pk,
+                             "trabajador_id": incapacidad.trabajador_id},
+                clave_deduplicacion=f"rrhh:incapacidad:{incapacidad.pk}:cancelada",
+            )
 
     return redirect(f"/recursos-humanos/incapacidades/{incapacidad.id}/?embed=1")
 
@@ -7141,6 +7892,17 @@ def asistencias_importar_excel(request):
                     ).strip()
 
                     importacion.save(update_fields=["observaciones"])
+                    registrar_evento_rrhh(
+                        accion="ASISTENCIA_IMPORTADA",
+                        descripcion="Se procesó una importación de asistencia.",
+                        entidad_tipo="ImportacionAsistencia", entidad_id=importacion.pk,
+                        entidad_etiqueta=f"Importación {importacion.pk}", actor=request.user,
+                        despues={"estado": importacion.estado},
+                        referencias={"importacion_id": importacion.pk},
+                        metadatos={"total_registros": importacion.total_registros,
+                                   "resultado_operacion": importacion.estado},
+                        clave_deduplicacion=f"rrhh:asistencia:importacion:{importacion.pk}",
+                    )
 
                 messages.success(
                     request,
@@ -7357,8 +8119,11 @@ def asistencias_diarias(request):
     total_sin_horario = asistencias.filter(estado="SIN_HORARIO").count()
     total_errores = asistencias.exclude(
         estado__in=[
-            "COMPLETA", "REGISTRO_INCOMPLETO", "SIN_HORARIO",
-            "NO_LABORABLE", "PERMISO_SIN_GOCE",
+            "COMPLETA",
+            "REGISTRO_INCOMPLETO",
+            "SIN_HORARIO",
+            "NO_LABORABLE",
+            "PERMISO_SIN_GOCE",
         ]
     ).count()
 
@@ -7571,23 +8336,6 @@ def asistencias_generar_faltas_importacion(request, pk):
     )
 
 
-def obtener_dia_no_laborable_trabajador(trabajador, fecha):
-    if not trabajador or not fecha:
-        return None
-
-    dias = (
-        DiaNoLaborable.objects.filter(
-            activo=True,
-            fecha_inicio__lte=fecha,
-            fecha_fin__gte=fecha,
-        )
-        .filter(Q(empresa__isnull=True) | Q(empresa=trabajador.empresa))
-        .order_by("empresa", "fecha_inicio")
-    )
-
-    return dias.first()
-
-
 @login_required
 @permiso_modulo_required("RRHH", "ver")
 def dias_no_laborables(request):
@@ -7693,6 +8441,14 @@ def dia_no_laborable_create(request):
             "referencia": memorandum.folio,
             "activo": True,
         }
+        if memorandum.tipo_destinatario == Memorandum.DestinatarioTipo.TRABAJADOR:
+            initial["alcance"] = DiaNoLaborable.Alcance.TRABAJADORES
+            initial["trabajadores"] = [memorandum.trabajador_id]
+        elif memorandum.tipo_destinatario == Memorandum.DestinatarioTipo.TRABAJADORES:
+            initial["alcance"] = DiaNoLaborable.Alcance.TRABAJADORES
+            initial["trabajadores"] = list(
+                memorandum.destinatarios.values_list("pk", flat=True)
+            )
 
     if request.method == "POST":
         form = DiaNoLaborableForm(
@@ -7719,6 +8475,7 @@ def dia_no_laborable_create(request):
                 dia.referencia = memorandum.folio
 
             dia.save()
+            form.save_m2m()
 
             if memorandum:
                 memorandum.dia_no_laborable = dia
@@ -7748,6 +8505,9 @@ def dia_no_laborable_create(request):
             ),
             "modo": "crear",
             "memorandum": memorandum,
+            "trabajadores_seleccionados": _trabajadores_seleccionados_dia(
+                request, initial=initial
+            ),
         },
     )
 
@@ -7755,7 +8515,12 @@ def dia_no_laborable_create(request):
 @login_required
 @permiso_modulo_required("RRHH", "ver")
 def dia_no_laborable_detail(request, pk):
-    dia = get_object_or_404(DiaNoLaborable.objects.select_related("empresa"), pk=pk)
+    dia = get_object_or_404(
+        DiaNoLaborable.objects.select_related("empresa").prefetch_related(
+            "trabajadores__empresa", "trabajadores__area", "trabajadores__puesto"
+        ),
+        pk=pk,
+    )
 
     asistencias_afectadas = AsistenciaDiaria.objects.select_related(
         "trabajador",
@@ -7770,6 +8535,10 @@ def dia_no_laborable_detail(request, pk):
     if dia.empresa_id:
         asistencias_afectadas = asistencias_afectadas.filter(
             trabajador__empresa_id=dia.empresa_id
+        )
+    if dia.alcance == DiaNoLaborable.Alcance.TRABAJADORES:
+        asistencias_afectadas = asistencias_afectadas.filter(
+            trabajador__in=dia.trabajadores.all()
         )
 
     total_afectadas = asistencias_afectadas.count()
@@ -7808,7 +8577,24 @@ def dia_no_laborable_update(request, pk):
             "titulo": "Editar día no laborable",
             "modo": "editar",
             "dia": dia,
+            "trabajadores_seleccionados": _trabajadores_seleccionados_dia(
+                request, dia=dia
+            ),
         },
+    )
+
+
+def _trabajadores_seleccionados_dia(request, dia=None, initial=None):
+    if request.method == "POST":
+        ids = request.POST.getlist("trabajadores")
+    elif dia and dia.pk:
+        ids = dia.trabajadores.values_list("pk", flat=True)
+    else:
+        ids = (initial or {}).get("trabajadores", [])
+    return list(
+        Trabajador.objects.filter(pk__in=ids)
+        .select_related("empresa", "area", "puesto")
+        .order_by("nombre", "apellido_paterno", "apellido_materno")
     )
 
 

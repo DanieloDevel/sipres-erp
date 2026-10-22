@@ -3,6 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.recursos_humanos.models import IncapacidadTrabajador
+from apps.sistema.services.auditoria_rrhh import registrar_evento_rrhh
 
 
 def incapacidades_pendientes_reincorporacion(fecha=None):
@@ -62,4 +63,17 @@ def confirmar_reincorporacion_incapacidad(
         'fecha_confirmacion_reincorporacion',
         'actualizado_en',
     ])
+    registrar_evento_rrhh(
+        accion="INCAPACIDAD_REINCORPORACION_CONFIRMADA",
+        descripcion="Se confirmó el resultado de reincorporación de una incapacidad.",
+        entidad_tipo="IncapacidadTrabajador", entidad_id=incapacidad.pk,
+        entidad_etiqueta=f"Incapacidad {incapacidad.pk}", actor=usuario,
+        antes={"estado": IncapacidadTrabajador.EstadoReincorporacion.PENDIENTE},
+        despues={"estado": incapacidad.estado_reincorporacion},
+        referencias={"incapacidad_id": incapacidad.pk,
+                     "trabajador_id": incapacidad.trabajador_id},
+        metadatos={"resultado_operacion": resultado,
+                   "motivo_registrado": bool(observaciones)},
+        clave_deduplicacion=f"rrhh:incapacidad:{incapacidad.pk}:reincorporacion",
+    )
     return incapacidad

@@ -85,6 +85,22 @@
 
         <div class="row g-3">
             <div class="col-md-6">
+                <strong>Alcance</strong>
+                <p class="mb-0">{{ dia.get_alcance_display }}</p>
+            </div>
+
+            {% if dia.alcance == 'TRABAJADORES' %}
+            <div class="col-md-12">
+                <strong>Trabajadores afectados</strong>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    {% for trabajador in dia.trabajadores.all %}
+                        <span class="ui-badge muted">{{ trabajador.nombre_completo }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="col-md-6">
                 <strong>Referencia / memorándum</strong>
                 <p class="mb-0">
                     {% if dia.referencia %}

@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from apps.sistema.services.auditoria_rrhh import registrar_evento_rrhh
 from django.utils import timezone
 
 from apps.recursos_humanos.models import (
@@ -115,8 +116,38 @@ def confirmar_baja_trabajador(baja, usuario_confirma):
     ])
 
     if trabajador.usuario:
+        from apps.sistema.services.auditoria_administrativa import snapshot_usuario
+        estado_anterior = snapshot_usuario(trabajador.usuario)
         trabajador.usuario.is_active = False
         trabajador.usuario.save(update_fields=['is_active'])
+        from apps.sistema.models import EventoOperativo
+        from apps.sistema.services.auditoria_operativa import registrar_evento_operativo
+        estado_posterior = snapshot_usuario(trabajador.usuario)
+        registrar_evento_operativo(
+            modulo='SISTEMA', accion='USUARIO_DESACTIVADO',
+            resultado=EventoOperativo.Resultado.EXITOSO,
+            descripcion=f'Se desactivó la cuenta {trabajador.usuario.username} por baja laboral.',
+            entidad_tipo='auth.User', entidad_id=trabajador.usuario_id,
+            entidad_etiqueta=trabajador.usuario.username, actor=usuario_confirma,
+            antes={'estado': estado_anterior}, despues={'estado': estado_posterior},
+            referencias={
+                'usuario_id': trabajador.usuario_id,
+                'rol_id': estado_posterior['rol_id'],
+            }, metadatos={'campos_modificados': ['is_active']}, origen='WEB',
+        )
+
+    registrar_evento_rrhh(
+        accion="BAJA_LABORAL_CONFIRMADA",
+        descripcion="Se confirmó la baja laboral de un trabajador.",
+        entidad_tipo="BajaTrabajador", entidad_id=baja.pk,
+        entidad_etiqueta=f"Baja laboral {baja.pk}", actor=usuario_confirma,
+        antes={"estado": BajaTrabajador.EstadoBaja.REGISTRADA},
+        despues={"estado": baja.estado},
+        referencias={"trabajador_id": trabajador.pk, "documento_id": baja.pk,
+                     "usuario_id": trabajador.usuario_id},
+        metadatos={"tipo_documento": "BAJA_LABORAL"},
+        clave_deduplicacion=f"rrhh:baja:{baja.pk}:confirmada",
+    )
 
     return baja
 
@@ -200,6 +231,19 @@ def recibir_renuncia_firmada(renuncia, usuario_recibe):
             actualizado_en=timezone.now(),
         )
 
+    registrar_evento_rrhh(
+        accion="RENUNCIA_RECIBIDA",
+        descripcion="RRHH recibió una renuncia voluntaria firmada.",
+        entidad_tipo="RenunciaVoluntaria", entidad_id=renuncia.pk,
+        entidad_etiqueta=f"Renuncia {renuncia.pk}", actor=usuario_recibe,
+        despues={"estado": renuncia.estado},
+        referencias={"trabajador_id": renuncia.trabajador_id,
+                     "documento_id": renuncia.pk},
+        metadatos={"tipo_documento": "RENUNCIA_VOLUNTARIA",
+                   "estado_documento": renuncia.estado},
+        clave_deduplicacion=f"rrhh:renuncia:{renuncia.pk}:recibida",
+    )
+
     return baja, creada
 
 
@@ -261,5 +305,17 @@ def cancelar_baja_trabajador(baja, usuario_cancela, alcance, motivo):
                 'fecha_atencion',
                 'actualizado_en',
             ])
+
+    registrar_evento_rrhh(
+        accion="BAJA_LABORAL_CANCELADA",
+        descripcion="Se canceló un proceso de baja laboral.",
+        entidad_tipo="BajaTrabajador", entidad_id=baja.pk,
+        entidad_etiqueta=f"Baja laboral {baja.pk}", actor=usuario_cancela,
+        antes={"estado": BajaTrabajador.EstadoBaja.REGISTRADA},
+        despues={"estado": baja.estado},
+        referencias={"trabajador_id": baja.trabajador_id, "documento_id": baja.pk},
+        metadatos={"motivo_registrado": True, "resultado_operacion": alcance},
+        clave_deduplicacion=f"rrhh:baja:{baja.pk}:cancelada",
+    )
 
     return baja

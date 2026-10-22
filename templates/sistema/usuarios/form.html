@@ -40,6 +40,17 @@
         {% endif %}
 
         <div class="ui-form-section">
+            <div class="ui-section-title"><i class="bi bi-person-badge"></i><div><h3>Tipo de persona y adscripción</h3><p>La identidad administrativa es independiente del rol y sus permisos.</p></div></div>
+            <div class="row g-3">
+                <div class="col-md-4"><label class="form-label fw-semibold">{{ form.tipo_persona.label }}</label>{{ form.tipo_persona }}{{ form.tipo_persona.errors }}</div>
+                <div class="col-md-4"><label class="form-label fw-semibold">{{ form.empresa.label }}</label>{{ form.empresa }}{{ form.empresa.errors }}</div>
+                <div class="col-md-4"><label class="form-label fw-semibold">{{ form.area.label }}</label>{{ form.area }}{{ form.area.errors }}</div>
+                <div class="col-12" data-persona-section="TRABAJADOR"><label class="form-label fw-semibold">{{ form.trabajador.label }}</label>{{ form.trabajador }}{{ form.trabajador.errors }}</div>
+                <div class="col-12" data-persona-section="PERSONAL_EXTERNO"><label class="form-label fw-semibold">{{ form.personal_externo.label }}</label>{{ form.personal_externo }}{{ form.personal_externo.errors }}</div>
+            </div>
+        </div>
+
+        <div class="ui-form-section">
             <div class="ui-section-title">
                 <i class="bi bi-person-vcard"></i>
                 <div>
@@ -57,6 +68,7 @@
                         <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
                 </div>
+                {% if form.debe_cambiar_password %}<div class="col-md-4"><div class="ui-check-box mt-4">{{ form.debe_cambiar_password }}<label class="form-check-label fw-semibold" for="{{ form.debe_cambiar_password.id_for_label }}">{{ form.debe_cambiar_password.label }}</label></div></div>{% endif %}
 
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.first_name.label }}</label>
@@ -151,7 +163,7 @@
             </div>
         </div>
 
-        <div class="ui-form-section">
+        <div class="ui-form-section d-none">
             <div class="ui-section-title">
                 <i class="bi bi-person-lines-fill"></i>
                 <div>
@@ -242,3 +254,5 @@
 </section>
 
 {% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/modules/sistema/usuarios.js' %}"></script>{% endblock %}

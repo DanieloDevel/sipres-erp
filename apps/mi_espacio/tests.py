@@ -5,6 +5,8 @@ from django.urls import reverse
 
 from apps.recursos_humanos.models import (
     Area,
+    PersonalExterno,
+    PersonaOperativa,
     Puesto,
     SolicitudVacaciones,
     Trabajador,
@@ -12,7 +14,7 @@ from apps.recursos_humanos.models import (
 import tempfile
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 
 from apps.direccion.models import Empresa
 from apps.almacen.models import PreparacionServicioAlmacen
@@ -92,6 +94,97 @@ class CalendarioVacacionesTests(TestCase):
                 evento.get('extendedProps', {}).get('tipo') == 'vacaciones'
                 for evento in respuesta.json()
             )
+        )
+
+
+class CancelacionVacacionesMiEspacioTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.usuario = get_user_model().objects.create_user(
+            username="vacaciones-propias", password="prueba"
+        )
+        cls.usuario_ajeno = get_user_model().objects.create_user(
+            username="vacaciones-ajenas", password="prueba"
+        )
+        area = Area.objects.create(nombre="Área cancelación vacaciones")
+        puesto = Puesto.objects.create(nombre="Puesto cancelación vacaciones")
+        cls.trabajador = Trabajador.objects.create(
+            nombre="PERSONA", apellido_paterno="PROPIETARIA",
+            sexo=Trabajador.Sexo.FEMENINO, curp="CURPVACACION00001X",
+            rfc="RFCVACACION01", area=area, puesto=puesto,
+            salario_real_diario="500.00", usuario=cls.usuario,
+        )
+        cls.trabajador_ajeno = Trabajador.objects.create(
+            nombre="PERSONA", apellido_paterno="AJENA",
+            sexo=Trabajador.Sexo.FEMENINO, curp="CURPVACACION00002X",
+            rfc="RFCVACACION02", area=area, puesto=puesto,
+            salario_real_diario="500.00", usuario=cls.usuario_ajeno,
+        )
+
+    def crear_solicitud(self):
+        return SolicitudVacaciones.objects.create(
+            trabajador=self.trabajador,
+            fecha_solicitud=date(2026, 10, 16),
+            fecha_inicio=date(2026, 12, 1),
+            fecha_fin=date(2026, 12, 2),
+            estado=SolicitudVacaciones.EstadoSolicitud.SOLICITADA,
+        )
+
+    def test_get_no_cancela_solicitud(self):
+        solicitud = self.crear_solicitud()
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.get(
+            reverse("mi_espacio:vacaciones_cancelar", args=[solicitud.pk])
+        )
+
+        self.assertEqual(respuesta.status_code, 405)
+        solicitud.refresh_from_db()
+        self.assertEqual(
+            solicitud.estado, SolicitudVacaciones.EstadoSolicitud.SOLICITADA
+        )
+
+    def test_propietario_cancela_mediante_post(self):
+        solicitud = self.crear_solicitud()
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.post(
+            reverse("mi_espacio:vacaciones_cancelar", args=[solicitud.pk])
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        solicitud.refresh_from_db()
+        self.assertEqual(
+            solicitud.estado, SolicitudVacaciones.EstadoSolicitud.CANCELADA
+        )
+
+    def test_otro_trabajador_no_puede_cancelar(self):
+        solicitud = self.crear_solicitud()
+        self.client.force_login(self.usuario_ajeno)
+
+        respuesta = self.client.post(
+            reverse("mi_espacio:vacaciones_cancelar", args=[solicitud.pk])
+        )
+
+        self.assertEqual(respuesta.status_code, 404)
+        solicitud.refresh_from_db()
+        self.assertEqual(
+            solicitud.estado, SolicitudVacaciones.EstadoSolicitud.SOLICITADA
+        )
+
+    def test_cancelacion_exige_csrf(self):
+        solicitud = self.crear_solicitud()
+        cliente_csrf = Client(enforce_csrf_checks=True)
+        cliente_csrf.force_login(self.usuario)
+
+        respuesta = cliente_csrf.post(
+            reverse("mi_espacio:vacaciones_cancelar", args=[solicitud.pk])
+        )
+
+        self.assertEqual(respuesta.status_code, 403)
+        solicitud.refresh_from_db()
+        self.assertEqual(
+            solicitud.estado, SolicitudVacaciones.EstadoSolicitud.SOLICITADA
         )
 
 # Create your tests here.
@@ -290,6 +383,41 @@ class CalendarioVisitasServicioTests(TestCase):
         self.assertIn("Corporativo Nova Oriente", eventos[0]["title"])
         self.assertIn("Visita 1", eventos[0]["title"])
         self.assertEqual(self.eventos(self.usuario_no_asignado), [])
+
+    def test_participante_adicional_tambien_ve_la_visita_con_su_rol(self):
+        self.visita.participantes_adicionales.add(self.trabajador_no_asignado)
+        eventos = self.eventos(self.usuario_no_asignado)
+        self.assertEqual(len(eventos), 1)
+        self.assertEqual(
+            eventos[0]["extendedProps"]["rol_participacion"],
+            "PARTICIPANTE_ADICIONAL",
+        )
+
+    def test_personal_externo_asignado_ve_la_visita_sin_expediente_laboral(self):
+        usuario = get_user_model().objects.create_user(
+            username="externo-calendario", password="prueba"
+        )
+        empresa = Empresa.objects.create(
+            nombre_comercial="Empresa calendario externo",
+            razon_social="Empresa calendario externo",
+        )
+        externo = PersonalExterno.objects.create(
+            nombre="PERSONA", apellido_paterno="EXTERNA",
+            empresa=empresa, area=self.trabajador_asignado.area,
+            puesto=self.trabajador_asignado.puesto,
+            modalidad="Residencia profesional", fecha_inicio=date(2026, 1, 1),
+            usuario=usuario,
+        )
+        persona = PersonaOperativa.objects.create(
+            personal_externo=externo, usuario=usuario
+        )
+        self.visita.instaladores_operativos.add(persona)
+        eventos = self.eventos(usuario)
+        self.assertEqual(len(eventos), 1)
+        self.assertEqual(
+            eventos[0]["extendedProps"]["rol_participacion"],
+            "RESPONSABLE_TECNICO",
+        )
 
     def test_visita_fuera_de_rango_no_aparece(self):
         self.assertEqual(

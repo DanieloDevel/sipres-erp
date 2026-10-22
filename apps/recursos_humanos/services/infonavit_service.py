@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from apps.sistema.models import NotificacionSistema
+from apps.sistema.services.auditoria_rrhh import registrar_evento_rrhh
 
 from ..models import (
     AvisoInfonavit,
@@ -299,6 +300,7 @@ def confirmar_descuento_programado(
             f"{descuento.fecha_programada:%d/%m/%Y}."
         )
 
+    estado_anterior = descuento.estado
     descuento.estado = (
         DescuentoProgramadoInfonavit.Estado.CONFIRMADO
     )
@@ -316,6 +318,22 @@ def confirmar_descuento_programado(
         ]
     )
     desactivar_notificaciones_descuentos([descuento.pk])
+
+    registrar_evento_rrhh(
+        accion="DESCUENTO_INFONAVIT_CONFIRMADO",
+        descripcion="Se confirmó una parcialidad programada de Infonavit.",
+        entidad_tipo="DescuentoProgramadoInfonavit",
+        entidad_id=descuento.pk,
+        entidad_etiqueta=f"Parcialidad Infonavit {descuento.pk}",
+        actor=usuario,
+        antes={"estado": {"codigo": estado_anterior}},
+        despues={"estado": {"codigo": descuento.estado}},
+        referencias={
+            "descuento_infonavit_id": descuento.pk,
+            "aviso_infonavit_id": descuento.aviso_id,
+        },
+        clave_deduplicacion=f"rrhh:infonavit:descuento:{descuento.pk}:confirmado",
+    )
 
     return descuento
 
@@ -355,6 +373,7 @@ def omitir_descuento_programado(
             "Debes indicar por qué se omitió el descuento."
         )
 
+    estado_anterior = descuento.estado
     descuento.estado = (
         DescuentoProgramadoInfonavit.Estado.OMITIDO
     )
@@ -373,10 +392,27 @@ def omitir_descuento_programado(
     )
     desactivar_notificaciones_descuentos([descuento.pk])
 
+    registrar_evento_rrhh(
+        accion="DESCUENTO_INFONAVIT_OMITIDO",
+        descripcion="Se omitió una parcialidad programada de Infonavit.",
+        entidad_tipo="DescuentoProgramadoInfonavit",
+        entidad_id=descuento.pk,
+        entidad_etiqueta=f"Parcialidad Infonavit {descuento.pk}",
+        actor=usuario,
+        antes={"estado": {"codigo": estado_anterior}},
+        despues={"estado": {"codigo": descuento.estado}},
+        referencias={
+            "descuento_infonavit_id": descuento.pk,
+            "aviso_infonavit_id": descuento.aviso_id,
+        },
+        metadatos={"motivo_registrado": True},
+        clave_deduplicacion=f"rrhh:infonavit:descuento:{descuento.pk}:omitido",
+    )
+
     return descuento
 
 @transaction.atomic
-def sincronizar_declaracion_trabajador(trabajador):
+def sincronizar_declaracion_trabajador(trabajador, *, actor=None):
     """Crea el expediente inicial sin cerrar ni borrar historiales existentes."""
     trabajador = Trabajador.objects.select_for_update().get(pk=trabajador.pk)
     if not trabajador.tiene_credito_infonavit:
@@ -398,6 +434,16 @@ def sincronizar_declaracion_trabajador(trabajador):
         numero_credito=trabajador.numero_credito_infonavit,
         fecha_declaracion=timezone.localdate(),
     )
+    registrar_evento_rrhh(
+        accion="CREDITO_INFONAVIT_DECLARADO",
+        descripcion="Se abrió un expediente operativo de Infonavit.",
+        entidad_tipo="CreditoInfonavit", entidad_id=credito.pk,
+        entidad_etiqueta=f"Crédito Infonavit {credito.pk}", actor=actor,
+        despues={"estado": {"codigo": credito.estado}},
+        referencias={"credito_infonavit_id": credito.pk,
+                     "trabajador_id": trabajador.pk},
+        clave_deduplicacion=f"rrhh:infonavit:credito:{credito.pk}:declarado",
+    )
     return credito, True
 
 
@@ -407,6 +453,7 @@ def verificar_credito_infonavit(*, credito, numero_credito, fecha_verificacion, 
     if credito.estado in [CreditoInfonavit.Estado.SUSPENDIDO, CreditoInfonavit.Estado.FINALIZADO]:
         raise ValidationError('No se puede verificar un expediente suspendido o finalizado.')
 
+    estado_anterior = credito.estado
     credito.numero_credito = numero_credito
     credito.verificado_portal = True
     credito.fecha_verificacion = fecha_verificacion
@@ -422,6 +469,17 @@ def verificar_credito_infonavit(*, credito, numero_credito, fecha_verificacion, 
     trabajador.save(update_fields=[
         'tiene_credito_infonavit', 'numero_credito_infonavit', 'actualizado_en'
     ])
+    registrar_evento_rrhh(
+        accion="CREDITO_INFONAVIT_VERIFICADO",
+        descripcion="Se verificó un expediente de Infonavit en el portal.",
+        entidad_tipo="CreditoInfonavit", entidad_id=credito.pk,
+        entidad_etiqueta=f"Crédito Infonavit {credito.pk}", actor=usuario,
+        antes={"estado": {"codigo": estado_anterior}},
+        despues={"estado": {"codigo": credito.estado}},
+        referencias={"credito_infonavit_id": credito.pk,
+                     "trabajador_id": credito.trabajador_id},
+        clave_deduplicacion=f"rrhh:infonavit:credito:{credito.pk}:verificado",
+    )
     return credito
 
 
@@ -445,6 +503,7 @@ def registrar_aviso_infonavit(*, credito, usuario, datos):
         .get(pk=credito.pk)
     )
 
+    estado_credito_anterior = credito.estado
     if credito.estado == CreditoInfonavit.Estado.FINALIZADO:
         raise ValidationError(
             "No se pueden registrar avisos en un crédito finalizado."
@@ -563,6 +622,31 @@ def registrar_aviso_infonavit(*, credito, usuario, datos):
             "estado",
             "actualizado_en",
         ]
+    )
+
+    registrar_evento_rrhh(
+        accion="AVISO_INFONAVIT_REGISTRADO",
+        descripcion="Se registró y aplicó un aviso operativo de Infonavit.",
+        entidad_tipo="AvisoInfonavit", entidad_id=aviso.pk,
+        entidad_etiqueta=f"Aviso Infonavit {aviso.pk}", actor=usuario,
+        antes={"estado": {"codigo": estado_credito_anterior}},
+        despues={"estado": {"codigo": credito.estado}},
+        referencias={
+            "credito_infonavit_id": credito.pk,
+            "aviso_infonavit_id": aviso.pk,
+            "trabajador_id": credito.trabajador_id,
+            "avisos_sustituidos_ids": [item.pk for item in avisos_anteriores],
+        },
+        metadatos={
+            "tipo_aviso": aviso.tipo,
+            "descuentos_cancelados": sum(
+                item.descuentos_programados.filter(
+                    estado=DescuentoProgramadoInfonavit.Estado.CANCELADO
+                ).count() for item in avisos_anteriores
+            ),
+            "descuentos_generados": aviso.descuentos_programados.count(),
+        },
+        clave_deduplicacion=f"rrhh:infonavit:aviso:{aviso.pk}:registrado",
     )
 
     return aviso

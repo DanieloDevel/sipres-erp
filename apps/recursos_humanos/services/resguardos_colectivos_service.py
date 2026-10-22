@@ -3,6 +3,7 @@ from pathlib import Path
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from apps.sistema.services.auditoria_rrhh import registrar_evento_rrhh
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -613,6 +614,15 @@ def registrar_movimiento_articulo_colectivo(
         )
     )
 
+    registrar_evento_rrhh(
+        accion="RESGUARDO_MOVIMIENTO_REGISTRADO",
+        descripcion="Se registró un movimiento de artículo en un resguardo colectivo.",
+        entidad_tipo="ResguardoColectivo", entidad_id=resguardo.pk,
+        entidad_etiqueta=f"Resguardo colectivo {resguardo.pk}", actor=registrado_por,
+        referencias={"resguardo_id": resguardo.pk, "movimiento_id": movimiento.pk},
+        metadatos={"cantidad": cantidad, "resultado_operacion": tipo_movimiento},
+        clave_deduplicacion=f"rrhh:resguardo-colectivo:movimiento:{movimiento.pk}",
+    )
     return {
         "movimiento": movimiento,
         "detalle": detalle,

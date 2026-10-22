@@ -1,15 +1,29 @@
 #apps sistema views.py
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, get_object_or_404, redirect
+from datetime import datetime, time, timedelta
 
-from apps.sistema.decorators import permiso_modulo_required
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Q
+from django.http import JsonResponse
+from django.shortcuts import render, get_object_or_404, redirect
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+from django.views.decorators.http import require_POST
+import uuid
+
+from apps.sistema.decorators import (
+    acceso_logs_operativos_required,
+    auditar_errores_administrativos,
+    permiso_modulo_required,
+)
 from apps.sistema.models import (
     RolSistema,
     ModuloSistema,
+    EventoOperativo,
     PermisoRolModulo,
     PerfilUsuarioSistema,
     PermisoUsuarioModulo,
-    ModuloSistema,
 )
 from django.contrib.auth import get_user_model
 
@@ -20,16 +34,23 @@ from apps.sistema.forms import (
 )
 User = get_user_model()
 from apps.sistema.services.permisos_service import obtener_accesos_efectivos_usuario
+from apps.sistema.services.permisos_service import usuario_puede_ver_logs_operativos
+from apps.sistema.services.auditoria_operativa import registrar_evento_operativo
+from apps.sistema.services.auditoria_administrativa import (
+    clasificar_cambio_permisos,
+    modulos_con_cambio,
+    snapshot_permisos,
+    snapshot_usuario,
+)
 
-from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
-from django.utils import timezone
-from django.db.models import Q
+FACULTADES_ALMACEN = (
+    'puede_preparar_material', 'puede_entregar_material',
+    'puede_conciliar_devolucion', 'puede_ajustar_inventario',
+    'puede_trasladar_inventario', 'puede_resolver_incidencias',
+    'puede_administrar_catalogos',
+)
 
 from .models import NotificacionSistema
-
-from django.shortcuts import get_object_or_404
-from django.views.decorators.http import require_POST
 
 @login_required
 @permiso_modulo_required('SISTEMA', 'ver')
@@ -41,7 +62,7 @@ def sistema_dashboard(request):
     total_perfiles = PerfilUsuarioSistema.objects.count()
     perfiles_activos = PerfilUsuarioSistema.objects.filter(activo=True).count()
 
-    roles_recientes = RolSistema.objects.filter(activo=True).order_by('area', 'jerarquia')[:8]
+    roles_recientes = RolSistema.objects.filter(activo=True).order_by('area', 'jerarquia', 'nombre')[:8]
     modulos = ModuloSistema.objects.filter(activo=True).order_by('orden', 'nombre')
 
     return render(request, 'sistema/dashboard.html', {
@@ -64,7 +85,7 @@ def roles_index(request):
         'permisos_modulo__modulo'
     ).filter(
         activo=True
-    ).order_by('area', 'jerarquia')
+    ).order_by('area', 'jerarquia', 'nombre')
 
     return render(request, 'sistema/roles/index.html', {
         'roles': roles,
@@ -96,6 +117,7 @@ def rol_detail(request, pk):
 
 @login_required
 @permiso_modulo_required('SISTEMA', 'autorizar')
+@auditar_errores_administrativos('MODIFICAR_PERMISOS_ROL')
 def rol_permisos_update(request, pk):
     rol = get_object_or_404(RolSistema, pk=pk)
 
@@ -106,17 +128,70 @@ def rol_permisos_update(request, pk):
     ).order_by('modulo__orden', 'modulo__nombre')
 
     if request.method == 'POST':
-        for permiso in permisos:
-            prefix = f'permiso_{permiso.id}'
+        with transaction.atomic():
+            rol = RolSistema.objects.select_for_update().get(pk=pk)
+            permisos = list(PermisoRolModulo.objects.select_for_update().select_related(
+                'modulo'
+            ).filter(rol=rol).order_by('modulo__orden', 'modulo__nombre'))
+            antes = snapshot_permisos(permisos)
+            solicita_cambio_logs = False
 
-            permiso.puede_ver = request.POST.get(f'{prefix}_ver') == 'on'
-            permiso.puede_crear = request.POST.get(f'{prefix}_crear') == 'on'
-            permiso.puede_editar = request.POST.get(f'{prefix}_editar') == 'on'
-            permiso.puede_eliminar = request.POST.get(f'{prefix}_eliminar') == 'on'
-            permiso.puede_autorizar = request.POST.get(f'{prefix}_autorizar') == 'on'
-            permiso.puede_enviar = request.POST.get(f'{prefix}_enviar') == 'on'
+            for permiso in permisos:
+                prefix = f'permiso_{permiso.id}'
+                nuevo_logs = (
+                    permiso.modulo.clave == 'SISTEMA'
+                    and request.POST.get(f'{prefix}_ver_logs_operativos') == 'on'
+                )
+                solicita_cambio_logs |= permiso.puede_ver_logs_operativos != nuevo_logs
+            if solicita_cambio_logs and not usuario_puede_ver_logs_operativos(request.user):
+                from django.core.exceptions import PermissionDenied
+                raise PermissionDenied(
+                    'No puede conceder o revocar acceso a logs operativos.'
+                )
 
-            permiso.save()
+            for permiso in permisos:
+                prefix = f'permiso_{permiso.id}'
+
+                permiso.puede_ver = request.POST.get(f'{prefix}_ver') == 'on'
+                permiso.puede_crear = request.POST.get(f'{prefix}_crear') == 'on'
+                permiso.puede_editar = request.POST.get(f'{prefix}_editar') == 'on'
+                permiso.puede_eliminar = request.POST.get(f'{prefix}_eliminar') == 'on'
+                permiso.puede_autorizar = request.POST.get(f'{prefix}_autorizar') == 'on'
+                permiso.puede_enviar = request.POST.get(f'{prefix}_enviar') == 'on'
+                permiso.puede_registrar_entrada_manual = (
+                    permiso.modulo.clave == 'ALMACEN'
+                    and request.POST.get(f'{prefix}_registrar_entrada_manual') == 'on'
+                )
+                permiso.puede_ver_logs_operativos = (
+                    permiso.modulo.clave == 'SISTEMA'
+                    and request.POST.get(f'{prefix}_ver_logs_operativos') == 'on'
+                )
+                for campo in FACULTADES_ALMACEN:
+                    setattr(
+                        permiso, campo,
+                        permiso.modulo.clave == 'ALMACEN'
+                        and request.POST.get(f'{prefix}_{campo[7:]}') == 'on',
+                    )
+
+                permiso.puede_ver = permiso.puede_ver or any(
+                    getattr(permiso, campo) for campo in FACULTADES_ALMACEN
+                )
+
+                permiso.save()
+
+            despues = snapshot_permisos(permisos)
+            cambios = modulos_con_cambio(antes, despues)
+            if cambios:
+                registrar_evento_operativo(
+                    modulo='SISTEMA', accion='PERMISOS_ROL_MODIFICADOS',
+                    resultado=EventoOperativo.Resultado.EXITOSO,
+                    descripcion=f'Se modificaron permisos del rol {rol.nombre}.',
+                    entidad_tipo='sistema.RolSistema', entidad_id=rol.pk,
+                    entidad_etiqueta=rol.nombre, actor=request.user,
+                    antes={'permisos': antes}, despues={'permisos': despues},
+                    referencias={'rol_id': rol.pk},
+                    metadatos={'modulos_modificados': cambios}, origen='WEB',
+                )
 
         return redirect(f'/sistema/roles/{rol.id}/?embed=1')
 
@@ -141,12 +216,27 @@ def usuarios_index(request):
 
 @login_required
 @permiso_modulo_required('SISTEMA', 'crear')
+@auditar_errores_administrativos('CREAR_USUARIO')
 def usuario_create(request):
     if request.method == 'POST':
         form = UsuarioSistemaCreateForm(request.POST)
 
         if form.is_valid():
-            usuario = form.save()
+            with transaction.atomic():
+                usuario = form.save()
+                estado = snapshot_usuario(usuario)
+                registrar_evento_operativo(
+                    modulo='SISTEMA', accion='USUARIO_CREADO',
+                    resultado=EventoOperativo.Resultado.EXITOSO,
+                    descripcion=f'Se creó la cuenta {usuario.username}.',
+                    entidad_tipo='auth.User', entidad_id=usuario.pk,
+                    entidad_etiqueta=usuario.username, actor=request.user,
+                    despues={'estado': estado},
+                    referencias={
+                        'usuario_id': usuario.pk,
+                        'rol_id': estado['rol_id'],
+                    }, origen='WEB',
+                )
             return redirect(f'/sistema/usuarios/{usuario.id}/?embed=1')
     else:
         form = UsuarioSistemaCreateForm()
@@ -192,15 +282,78 @@ def usuario_detail(request, pk):
 
 @login_required
 @permiso_modulo_required('SISTEMA', 'editar')
+@auditar_errores_administrativos('EDITAR_USUARIO')
 def usuario_update(request, pk):
-    usuario = get_object_or_404(User, pk=pk)
+    usuario = get_object_or_404(User.objects.select_related(
+        'perfil_sistema', 'perfil_sistema__rol', 'perfil_sistema__trabajador'
+    ), pk=pk)
 
     if request.method == 'POST':
-        form = UsuarioSistemaUpdateForm(request.POST, instance=usuario)
+        with transaction.atomic():
+            usuario = User.objects.select_for_update().select_related(
+                'perfil_sistema', 'perfil_sistema__rol', 'perfil_sistema__trabajador'
+            ).get(pk=pk)
+            antes = snapshot_usuario(usuario)
+            form = UsuarioSistemaUpdateForm(request.POST, instance=usuario)
 
-        if form.is_valid():
-            usuario = form.save()
-            return redirect(f'/sistema/usuarios/{usuario.id}/?embed=1')
+            if form.is_valid() and form.has_changed():
+                campos = sorted(set(form.changed_data) - {
+                    'rol', 'is_active', 'perfil_activo', 'tipo_persona',
+                    'empresa', 'area', 'trabajador', 'personal_externo',
+                    'debe_cambiar_password',
+                })
+                usuario = form.save()
+                usuario = User.objects.select_related(
+                    'perfil_sistema', 'perfil_sistema__rol', 'perfil_sistema__trabajador'
+                ).get(pk=usuario.pk)
+                despues = snapshot_usuario(usuario)
+                base = dict(
+                    modulo='SISTEMA', resultado=EventoOperativo.Resultado.EXITOSO,
+                    entidad_tipo='auth.User', entidad_id=usuario.pk,
+                    entidad_etiqueta=usuario.username, actor=request.user,
+                    referencias={
+                        'usuario_id': usuario.pk,
+                        'rol_id': despues['rol_id'],
+                    }, origen='WEB',
+                )
+                if antes['rol_id'] != despues['rol_id']:
+                    accion = 'ROL_CAMBIADO' if antes['rol_id'] else 'ROL_ASIGNADO'
+                    registrar_evento_operativo(
+                        **base, accion=accion,
+                        descripcion=f'Se cambió el rol de {usuario.username}.',
+                        antes={'estado': antes}, despues={'estado': despues},
+                        metadatos={'campos_modificados': ['rol']},
+                    )
+                if antes['activo'] != despues['activo']:
+                    accion = 'USUARIO_ACTIVADO' if despues['activo'] else 'USUARIO_DESACTIVADO'
+                    registrar_evento_operativo(
+                        **base, accion=accion,
+                        descripcion=f'Se {"activó" if despues["activo"] else "desactivó"} la cuenta {usuario.username}.',
+                        antes={'estado': antes}, despues={'estado': despues},
+                        metadatos={'campos_modificados': ['is_active']},
+                    )
+                cambios_perfil = (
+                    ('perfil_activo', 'perfil_activo'),
+                    ('trabajador_id', 'trabajador'),
+                    ('personal_externo_id', 'personal_externo'),
+                    ('empresa_id', 'empresa'),
+                    ('area_id', 'area'),
+                    ('cambio_credencial_pendiente', 'cambio_credencial_pendiente'),
+                )
+                if campos or any(antes[clave] != despues[clave] for clave, _ in cambios_perfil):
+                    campos += [campo for campo, cambio in (
+                        (etiqueta, antes[clave] != despues[clave])
+                        for clave, etiqueta in cambios_perfil
+                    ) if cambio]
+                    registrar_evento_operativo(
+                        **base, accion='USUARIO_EDITADO',
+                        descripcion=f'Se editó la cuenta {usuario.username}.',
+                        antes={'estado': antes}, despues={'estado': despues},
+                        metadatos={'campos_modificados': sorted(set(campos))},
+                    )
+                return redirect(f'/sistema/usuarios/{usuario.id}/?embed=1')
+            if form.is_valid():
+                return redirect(f'/sistema/usuarios/{usuario.id}/?embed=1')
     else:
         form = UsuarioSistemaUpdateForm(instance=usuario)
 
@@ -214,6 +367,7 @@ def usuario_update(request, pk):
 
 @login_required
 @permiso_modulo_required('SISTEMA', 'autorizar')
+@auditar_errores_administrativos('RESTABLECER_PASSWORD')
 def usuario_password_update(request, pk):
     usuario = get_object_or_404(User, pk=pk)
 
@@ -221,8 +375,18 @@ def usuario_password_update(request, pk):
         form = UsuarioSistemaPasswordForm(request.POST)
 
         if form.is_valid():
-            usuario.set_password(form.cleaned_data['password1'])
-            usuario.save(update_fields=['password'])
+            with transaction.atomic():
+                usuario = User.objects.select_for_update().get(pk=pk)
+                usuario.set_password(form.cleaned_data['password1'])
+                usuario.save(update_fields=['password'])
+                registrar_evento_operativo(
+                    modulo='SISTEMA', accion='PASSWORD_RESTABLECIDA_ADMIN',
+                    resultado=EventoOperativo.Resultado.EXITOSO,
+                    descripcion=f'Se restableció la contraseña de {usuario.username}.',
+                    entidad_tipo='auth.User', entidad_id=usuario.pk,
+                    entidad_etiqueta=usuario.username, actor=request.user,
+                    referencias={'usuario_id': usuario.pk}, origen='WEB',
+                )
 
             return redirect(f'/sistema/usuarios/{usuario.id}/?embed=1')
     else:
@@ -237,23 +401,44 @@ def usuario_password_update(request, pk):
 
 @login_required
 @permiso_modulo_required('SISTEMA', 'autorizar')
+@auditar_errores_administrativos('CAMBIAR_ESTADO_USUARIO')
 def usuario_toggle_activo(request, pk):
     usuario = get_object_or_404(User, pk=pk)
 
     if request.method == 'POST':
         if usuario != request.user:
-            usuario.is_active = not usuario.is_active
-            usuario.save(update_fields=['is_active'])
+            with transaction.atomic():
+                usuario = User.objects.select_for_update().select_related(
+                    'perfil_sistema', 'perfil_sistema__rol', 'perfil_sistema__trabajador'
+                ).get(pk=pk)
+                antes = snapshot_usuario(usuario)
+                usuario.is_active = not usuario.is_active
+                usuario.save(update_fields=['is_active'])
 
-            perfil = getattr(usuario, 'perfil_sistema', None)
-            if perfil:
-                perfil.activo = usuario.is_active
-                perfil.save(update_fields=['activo', 'actualizado_en'])
+                perfil = getattr(usuario, 'perfil_sistema', None)
+                if perfil:
+                    perfil.activo = usuario.is_active
+                    perfil.save(update_fields=['activo', 'actualizado_en'])
+                despues = snapshot_usuario(usuario)
+                accion = 'USUARIO_ACTIVADO' if usuario.is_active else 'USUARIO_DESACTIVADO'
+                registrar_evento_operativo(
+                    modulo='SISTEMA', accion=accion,
+                    resultado=EventoOperativo.Resultado.EXITOSO,
+                    descripcion=f'Se {"activó" if usuario.is_active else "desactivó"} la cuenta {usuario.username}.',
+                    entidad_tipo='auth.User', entidad_id=usuario.pk,
+                    entidad_etiqueta=usuario.username, actor=request.user,
+                    antes={'estado': antes}, despues={'estado': despues},
+                    referencias={
+                        'usuario_id': usuario.pk,
+                        'rol_id': despues['rol_id'],
+                    }, metadatos={'campos_modificados': ['is_active']}, origen='WEB',
+                )
 
     return redirect('/sistema/usuarios/?embed=1')
 
 @login_required
 @permiso_modulo_required('SISTEMA', 'autorizar')
+@auditar_errores_administrativos('MODIFICAR_PERMISOS_USUARIO')
 def usuario_permisos_update(request, pk):
     usuario = get_object_or_404(User, pk=pk)
 
@@ -278,25 +463,77 @@ def usuario_permisos_update(request, pk):
         permisos_individuales.append(permiso)
 
     if request.method == 'POST':
-        for permiso in permisos_individuales:
-            prefix = f'permiso_{permiso.id}'
-
-            permiso.puede_crear = request.POST.get(f'{prefix}_crear') == 'on'
-            permiso.puede_editar = request.POST.get(f'{prefix}_editar') == 'on'
-            permiso.puede_eliminar = request.POST.get(f'{prefix}_eliminar') == 'on'
-            permiso.puede_autorizar = request.POST.get(f'{prefix}_autorizar') == 'on'
-            permiso.puede_enviar = request.POST.get(f'{prefix}_enviar') == 'on'
-
-            permiso.puede_ver = (
-                request.POST.get(f'{prefix}_ver') == 'on'
-                or permiso.puede_crear
-                or permiso.puede_editar
-                or permiso.puede_eliminar
-                or permiso.puede_autorizar
-                or permiso.puede_enviar
+        with transaction.atomic():
+            perfil = PerfilUsuarioSistema.objects.select_for_update().get(pk=perfil.pk)
+            permisos_individuales = list(PermisoUsuarioModulo.objects.select_for_update().select_related(
+                'modulo'
+            ).filter(perfil=perfil).order_by('modulo__orden', 'modulo__nombre'))
+            antes = snapshot_permisos(permisos_individuales)
+            solicita_cambio_logs = any(
+                permiso.modulo.clave == 'SISTEMA'
+                and permiso.puede_ver_logs_operativos != (
+                    request.POST.get(f'permiso_{permiso.id}_ver_logs_operativos') == 'on'
+                ) for permiso in permisos_individuales
             )
+            if solicita_cambio_logs and not usuario_puede_ver_logs_operativos(request.user):
+                from django.core.exceptions import PermissionDenied
+                raise PermissionDenied(
+                    'No puede conceder o revocar acceso a logs operativos.'
+                )
 
-            permiso.save()
+            for permiso in permisos_individuales:
+                prefix = f'permiso_{permiso.id}'
+
+                permiso.puede_crear = request.POST.get(f'{prefix}_crear') == 'on'
+                permiso.puede_editar = request.POST.get(f'{prefix}_editar') == 'on'
+                permiso.puede_eliminar = request.POST.get(f'{prefix}_eliminar') == 'on'
+                permiso.puede_autorizar = request.POST.get(f'{prefix}_autorizar') == 'on'
+                permiso.puede_enviar = request.POST.get(f'{prefix}_enviar') == 'on'
+                permiso.puede_registrar_entrada_manual = (
+                    permiso.modulo.clave == 'ALMACEN'
+                    and request.POST.get(f'{prefix}_registrar_entrada_manual') == 'on'
+                )
+                permiso.puede_ver_logs_operativos = (
+                    permiso.modulo.clave == 'SISTEMA'
+                    and request.POST.get(f'{prefix}_ver_logs_operativos') == 'on'
+                )
+                for campo in FACULTADES_ALMACEN:
+                    setattr(
+                        permiso, campo,
+                        permiso.modulo.clave == 'ALMACEN'
+                        and request.POST.get(f'{prefix}_{campo[7:]}') == 'on',
+                    )
+
+                permiso.puede_ver = (
+                    request.POST.get(f'{prefix}_ver') == 'on'
+                    or permiso.puede_crear
+                    or permiso.puede_editar
+                    or permiso.puede_eliminar
+                    or permiso.puede_autorizar
+                    or permiso.puede_enviar
+                    or permiso.puede_registrar_entrada_manual
+                    or permiso.puede_ver_logs_operativos
+                    or any(getattr(permiso, campo) for campo in FACULTADES_ALMACEN)
+                )
+
+                permiso.save()
+
+            despues = snapshot_permisos(permisos_individuales)
+            cambios = modulos_con_cambio(antes, despues)
+            if cambios:
+                accion = clasificar_cambio_permisos(antes, despues)
+                registrar_evento_operativo(
+                    modulo='SISTEMA', accion=accion,
+                    resultado=EventoOperativo.Resultado.EXITOSO,
+                    descripcion=f'Se modificaron permisos adicionales de {usuario.username}.',
+                    entidad_tipo='auth.User', entidad_id=usuario.pk,
+                    entidad_etiqueta=usuario.username, actor=request.user,
+                    antes={'permisos': antes}, despues={'permisos': despues},
+                    referencias={
+                        'usuario_id': usuario.pk,
+                        'rol_id': perfil.rol_id,
+                    }, metadatos={'modulos_modificados': cambios}, origen='WEB',
+                )
 
         return redirect(f'/sistema/usuarios/{usuario.id}/?embed=1')
 
@@ -311,7 +548,7 @@ def usuario_permisos_update(request, pk):
                 modulo=permiso.modulo
             ).first()
 
-        permisos.append({
+        item = {
             'permiso': permiso,
             'permiso_rol': permiso_rol,
             'rol_puede_ver': permiso_rol.puede_ver if permiso_rol else False,
@@ -320,7 +557,12 @@ def usuario_permisos_update(request, pk):
             'rol_puede_eliminar': permiso_rol.puede_eliminar if permiso_rol else False,
             'rol_puede_autorizar': permiso_rol.puede_autorizar if permiso_rol else False,
             'rol_puede_enviar': permiso_rol.puede_enviar if permiso_rol else False,
-        })
+            'rol_puede_registrar_entrada_manual': permiso_rol.puede_registrar_entrada_manual if permiso_rol else False,
+            'rol_puede_ver_logs_operativos': permiso_rol.puede_ver_logs_operativos if permiso_rol else False,
+        }
+        for campo in FACULTADES_ALMACEN:
+            item[f'rol_{campo}'] = getattr(permiso_rol, campo, False)
+        permisos.append(item)
 
     return render(request, 'sistema/usuarios/permisos_form.html', {
         'usuario_obj': usuario,
@@ -424,7 +666,8 @@ def obtener_modulos_destino_usuario(usuario):
             Q(puede_editar=True) |
             Q(puede_eliminar=True) |
             Q(puede_autorizar=True) |
-            Q(puede_enviar=True)
+            Q(puede_enviar=True) |
+            Q(puede_registrar_entrada_manual=True)
         )
 
     permisos_usuario = PermisoUsuarioModulo.objects.select_related(
@@ -437,7 +680,8 @@ def obtener_modulos_destino_usuario(usuario):
         Q(puede_editar=True) |
         Q(puede_eliminar=True) |
         Q(puede_autorizar=True) |
-        Q(puede_enviar=True)
+        Q(puede_enviar=True) |
+        Q(puede_registrar_entrada_manual=True)
     )
 
     for permiso in list(permisos_rol) + list(permisos_usuario):
@@ -520,4 +764,128 @@ def notificacion_marcar_vista(request, pk):
     return JsonResponse({
         'ok': True,
         'mensaje': 'Notificación marcada como vista.'
+    })
+
+
+def _valor_evento_legible(valor):
+    if valor is None:
+        return '—'
+    if isinstance(valor, bool):
+        return 'Sí' if valor else 'No'
+    if isinstance(valor, dict):
+        if not valor:
+            return 'Sin datos'
+        return ' · '.join(
+            f'{clave.replace("_", " ").title()}: {_valor_evento_legible(item)}'
+            for clave, item in valor.items()
+        )
+    if isinstance(valor, list):
+        return ', '.join(_valor_evento_legible(item) for item in valor) or 'Sin datos'
+    return str(valor)
+
+
+def _filas_evento(datos):
+    return [
+        {
+            'campo': str(clave).replace('_', ' ').title(),
+            'valor': _valor_evento_legible(valor),
+        }
+        for clave, valor in (datos or {}).items()
+    ]
+
+
+@login_required
+@acceso_logs_operativos_required
+def logs_operativos_index(request):
+    eventos = EventoOperativo.objects.select_related('actor_usuario').all()
+    filtros = {
+        'fecha_desde': request.GET.get('fecha_desde', '').strip(),
+        'fecha_hasta': request.GET.get('fecha_hasta', '').strip(),
+        'modulo': request.GET.get('modulo', '').strip().upper(),
+        'accion': request.GET.get('accion', '').strip().upper(),
+        'resultado': request.GET.get('resultado', '').strip().upper(),
+        'actor': request.GET.get('actor', '').strip(),
+        'origen': request.GET.get('origen', '').strip().upper(),
+        'expediente': request.GET.get('expediente', '').strip(),
+        'entidad_tipo': request.GET.get('entidad_tipo', '').strip(),
+        'entidad_id': request.GET.get('entidad_id', '').strip(),
+        'documento': request.GET.get('documento', '').strip(),
+        'correlacion': request.GET.get('correlacion', '').strip(),
+    }
+    fecha_desde = parse_date(filtros['fecha_desde'])
+    fecha_hasta = parse_date(filtros['fecha_hasta'])
+    if fecha_desde:
+        inicio_local = timezone.make_aware(
+            datetime.combine(fecha_desde, time.min), timezone.get_current_timezone()
+        )
+        eventos = eventos.filter(ocurrido_en__gte=inicio_local)
+    if fecha_hasta:
+        fin_local_exclusivo = timezone.make_aware(
+            datetime.combine(fecha_hasta + timedelta(days=1), time.min),
+            timezone.get_current_timezone(),
+        )
+        eventos = eventos.filter(ocurrido_en__lt=fin_local_exclusivo)
+    for campo in ('modulo', 'accion', 'resultado', 'origen'):
+        if filtros[campo]:
+            eventos = eventos.filter(**{campo: filtros[campo]})
+    if filtros['actor']:
+        eventos = eventos.filter(
+            Q(actor_username_snapshot__icontains=filtros['actor'])
+            | Q(actor_nombre_snapshot__icontains=filtros['actor'])
+        )
+    if filtros['expediente'].isdigit():
+        eventos = eventos.filter(expediente_id=int(filtros['expediente']))
+    elif filtros['expediente']:
+        eventos = eventos.none()
+    if filtros['entidad_tipo']:
+        eventos = eventos.filter(entidad_tipo__icontains=filtros['entidad_tipo'])
+    if filtros['entidad_id']:
+        eventos = eventos.filter(entidad_id=filtros['entidad_id'])
+    if filtros['documento']:
+        eventos = eventos.filter(documento_referencia__icontains=filtros['documento'])
+    if filtros['correlacion']:
+        try:
+            eventos = eventos.filter(correlacion_id=uuid.UUID(filtros['correlacion']))
+        except ValueError:
+            eventos = eventos.none()
+
+    query = request.GET.copy()
+    query.pop('page', None)
+    pagina = Paginator(eventos.order_by('-ocurrido_en', '-pk'), 50).get_page(
+        request.GET.get('page')
+    )
+    return render(request, 'sistema/logs_operativos_index.html', {
+        'pagina': pagina,
+        'filtros': filtros,
+        'query_paginacion': query.urlencode(),
+        'modulos': EventoOperativo.objects.order_by('modulo').values_list(
+            'modulo', flat=True
+        ).distinct(),
+        'acciones': EventoOperativo.objects.order_by('accion').values_list(
+            'accion', flat=True
+        ).distinct(),
+        'resultados': EventoOperativo.Resultado.choices,
+        'origenes': EventoOperativo.Origen.choices,
+    })
+
+
+@login_required
+@acceso_logs_operativos_required
+def logs_operativos_detail(request, pk):
+    evento = get_object_or_404(
+        EventoOperativo.objects.select_related('actor_usuario', 'evento_padre'),
+        pk=pk,
+    )
+    correlacionados = (
+        EventoOperativo.objects.filter(correlacion_id=evento.correlacion_id)
+        .exclude(pk=evento.pk)
+        .order_by('ocurrido_en', 'pk')[:100]
+    )
+    return render(request, 'sistema/logs_operativos_detail.html', {
+        'evento': evento,
+        'antes_filas': _filas_evento(evento.antes),
+        'despues_filas': _filas_evento(evento.despues),
+        'referencias_filas': _filas_evento(evento.referencias),
+        'metadatos_filas': _filas_evento(evento.metadatos),
+        'correlacionados': correlacionados,
     })

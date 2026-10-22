@@ -36,6 +36,10 @@ urlpatterns = [
         name="trabajador_update",
     ),
     path("trabajadores/<int:pk>/", views.trabajador_detail, name="trabajador_detail"),
+    path("personal-externo/", views.personal_externo_index, name="personal_externo"),
+    path("personal-externo/nuevo/", views.personal_externo_create, name="personal_externo_create"),
+    path("personal-externo/<int:pk>/", views.personal_externo_detail, name="personal_externo_detail"),
+    path("personal-externo/<int:pk>/editar/", views.personal_externo_update, name="personal_externo_update"),
     # =========================
     # EXPEDIENTES
     # =========================
@@ -165,6 +169,11 @@ urlpatterns = [
     # MEMORÁNDUMS
     # =========================
     path("memorandums/", views.memorandums_index, name="memorandums"),
+    path(
+        "memorandums/buscar-trabajadores/",
+        views.memorandum_buscar_trabajadores,
+        name="memorandum_buscar_trabajadores",
+    ),
     path("memorandums/nuevo/", views.memorandum_create, name="memorandum_create"),
     path(
         "memorandums/<int:pk>/editar/",

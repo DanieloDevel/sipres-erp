@@ -1,9 +1,10 @@
 #apps/recursos_humanos/models.py
 from decimal import Decimal, InvalidOperation
+import uuid
 
 from django.db import models, transaction
 from django.db.models.functions import Upper, Trim
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.validators import MinValueValidator
 from django.utils import timezone
 from django.conf import settings
@@ -63,6 +64,10 @@ class Puesto(models.Model):
 
 class Trabajador(models.Model):
 
+    class EstadoExpediente(models.TextChoices):
+        COMPLETO = 'COMPLETO', 'Completo'
+        PENDIENTE = 'PENDIENTE', 'Pendiente de información'
+
     class Sexo(models.TextChoices):
         MASCULINO = 'MASCULINO', 'Masculino'
         FEMENINO = 'FEMENINO', 'Femenino'
@@ -107,8 +112,8 @@ class Trabajador(models.Model):
 
 
 
-    curp = models.CharField(max_length=18, db_index=True)
-    rfc = models.CharField(max_length=13, db_index=True)
+    curp = models.CharField(max_length=18, db_index=True, blank=True, null=True)
+    rfc = models.CharField(max_length=13, db_index=True, blank=True, null=True)
     # MariaDB no admite índices únicos parciales. NULL libera la identidad
     # exclusivamente para registros históricos cerrados e inactivos.
     curp_vigente = models.GeneratedField(
@@ -134,6 +139,9 @@ class Trabajador(models.Model):
         verbose_name='Número de Seguridad Social',
         blank=True,
         null=True
+    )
+    fecha_alta_imss = models.DateField(
+        blank=True, null=True, verbose_name='Fecha de alta ante el IMSS'
     )
 
     telefono = models.CharField(max_length=20, blank=True, null=True)
@@ -187,6 +195,11 @@ class Trabajador(models.Model):
         default=False,
         verbose_name='Cuenta con licencia de conducir vigente',
     )
+    puede_realizar_instalaciones = models.BooleanField(
+        default=False,
+        verbose_name="Puede realizar instalaciones",
+        help_text="Capacidad operativa confirmada por GDS; no concede permisos del sistema.",
+    )
     horario_laboral = models.ForeignKey(
         'HorarioLaboral',
         on_delete=models.SET_NULL,
@@ -220,6 +233,8 @@ class Trabajador(models.Model):
         max_digits=10,
         decimal_places=2,
         verbose_name='Salario real diario',
+        blank=True,
+        null=True,
     )
 
     estado_laboral = models.CharField(
@@ -250,6 +265,17 @@ class Trabajador(models.Model):
     # Control
     activo = models.BooleanField(default=True)
     observaciones = models.TextField(blank=True, null=True)
+    estado_expediente = models.CharField(
+        max_length=20,
+        choices=EstadoExpediente.choices,
+        default=EstadoExpediente.COMPLETO,
+        db_index=True,
+        editable=False,
+    )
+    informacion_pendiente = models.JSONField(default=dict, blank=True, editable=False)
+    clave_importacion = models.CharField(
+        max_length=64, unique=True, blank=True, null=True, editable=False
+    )
 
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
@@ -284,8 +310,72 @@ class Trabajador(models.Model):
         )
 
     @property
+    def antiguedad_texto(self):
+        from .utils import calcular_antiguedad
+
+        return calcular_antiguedad(self.fecha_ingreso)
+
+    @property
     def tiene_infonavit_texto(self):
         return 'sí' if self.tiene_credito_infonavit else 'no'
+
+    @property
+    def informacion_pendiente_activa(self):
+        return {
+            clave: detalle
+            for clave, detalle in (self.informacion_pendiente or {}).items()
+            if isinstance(detalle, dict) and detalle.get('estado') == 'PENDIENTE'
+        }
+
+    def _dato_pendiente(self, clave):
+        detalle = (self.informacion_pendiente or {}).get(clave, {})
+        return isinstance(detalle, dict) and detalle.get('estado') == 'PENDIENTE'
+
+    def actualizar_estado_expediente(self):
+        informacion = dict(self.informacion_pendiente or {})
+        try:
+            salario_confirmado = (
+                self.salario_real_diario is not None
+                and Decimal(str(self.salario_real_diario)) > 0
+            )
+        except (InvalidOperation, TypeError, ValueError):
+            salario_confirmado = False
+        validaciones = {
+            'curp': bool(self.curp and len(self.curp.strip()) == 18),
+            'rfc': bool(self.rfc and len(self.rfc.strip()) in (12, 13)),
+            'nss': bool(self.nss and self.nss.isdigit() and len(self.nss) == 11),
+            'fecha_alta_imss': self.fecha_alta_imss is not None,
+            'salario_real_diario': salario_confirmado,
+            'estado_cartilla_militar': (
+                self.sexo != self.Sexo.MASCULINO
+                or self.estado_cartilla_militar
+                not in {self.EstadoCartilla.NO_APLICA, self.EstadoCartilla.PENDIENTE}
+            ),
+            'numero_credito_infonavit': (
+                not self.tiene_credito_infonavit or bool(self.numero_credito_infonavit)
+            ),
+            'correo': bool((self.correo or '').strip()),
+        }
+        for clave, detalle in informacion.items():
+            if (
+                isinstance(detalle, dict)
+                and detalle.get('estado') == 'PENDIENTE'
+                and validaciones.get(clave, False)
+            ):
+                detalle = dict(detalle)
+                detalle['estado'] = 'RESUELTO'
+                detalle['resuelto_en'] = timezone.now().isoformat()
+                informacion[clave] = detalle
+        self.informacion_pendiente = informacion
+        faltan_basicos = not self.curp or not self.rfc or self.salario_real_diario is None
+        self.estado_expediente = (
+            self.EstadoExpediente.PENDIENTE
+            if faltan_basicos or any(
+                isinstance(detalle, dict) and detalle.get('estado') == 'PENDIENTE'
+                for detalle in informacion.values()
+            )
+            else self.EstadoExpediente.COMPLETO
+        )
 
     @property
     def es_chofer_operativo(self):
@@ -355,7 +445,11 @@ class Trabajador(models.Model):
             self.estado_cartilla_militar = self.EstadoCartilla.NO_APLICA
             self.numero_cartilla_militar = None
 
-        if self.tiene_credito_infonavit and not self.numero_credito_infonavit:
+        if (
+            self.tiene_credito_infonavit
+            and not self.numero_credito_infonavit
+            and not self._dato_pendiente('numero_credito_infonavit')
+        ):
             errores['numero_credito_infonavit'] = (
                 'Debe capturar el número de crédito INFONAVIT.'
             )
@@ -380,8 +474,377 @@ class Trabajador(models.Model):
         super().validate_unique(exclude=set(exclude or ()) | {"curp_vigente", "rfc_vigente"})
 
     def save(self, *args, **kwargs):
+        self.actualizar_estado_expediente()
+        if kwargs.get('update_fields') is not None:
+            kwargs['update_fields'] = set(kwargs['update_fields']) | {
+                'estado_expediente', 'informacion_pendiente',
+            }
         self.full_clean()
         super().save(*args, **kwargs)
+
+
+class PersonalExterno(models.Model):
+    class Estado(models.TextChoices):
+        ACTIVO = "ACTIVO", "Activo"
+        SUSPENDIDO = "SUSPENDIDO", "Suspendido"
+        FINALIZADO = "FINALIZADO", "Finalizado"
+
+    class EstadoExpediente(models.TextChoices):
+        COMPLETO = "COMPLETO", "Completo"
+        PENDIENTE = "PENDIENTE", "Pendiente de información"
+
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="personal_externo",
+    )
+    empresa = models.ForeignKey(
+        Empresa, on_delete=models.PROTECT, related_name="personal_externo"
+    )
+    area = models.ForeignKey(
+        Area, on_delete=models.PROTECT, related_name="personal_externo"
+    )
+    supervisor_trabajador_legacy = models.ForeignKey(
+        Trabajador, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="externos_supervisados_legacy", editable=False,
+    )
+    supervisor_interno = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="personal_externo_supervisado",
+    )
+    nombre = models.CharField(max_length=120)
+    apellido_paterno = models.CharField(max_length=120, blank=True)
+    apellido_materno = models.CharField(max_length=120, blank=True)
+    correo = models.EmailField(blank=True)
+    telefono = models.CharField(max_length=30, blank=True)
+    curp = models.CharField(max_length=18, blank=True)
+    rfc = models.CharField(max_length=13, blank=True)
+    modalidad = models.CharField(max_length=120)
+    puesto = models.ForeignKey(
+        Puesto, on_delete=models.PROTECT, related_name="personal_externo",
+        blank=True, null=True,
+    )
+    institucion_educativa = models.CharField(max_length=180, blank=True)
+    carrera = models.CharField(max_length=180, blank=True)
+    fecha_inicio = models.DateField()
+    fecha_termino = models.DateField(blank=True, null=True)
+    estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.ACTIVO)
+    observaciones = models.TextField(blank=True)
+    estado_expediente = models.CharField(
+        max_length=20, choices=EstadoExpediente.choices,
+        default=EstadoExpediente.PENDIENTE, editable=False,
+    )
+    informacion_pendiente = models.JSONField(default=dict, blank=True, editable=False)
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="personal_externo_creado",
+    )
+    actualizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="personal_externo_actualizado",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-fecha_inicio", "apellido_paterno", "apellido_materno", "nombre", "pk")
+        verbose_name = "Personal externo"
+        verbose_name_plural = "Personal externo"
+
+    @property
+    def nombre_completo(self):
+        return " ".join(filter(None, (
+            self.nombre, self.apellido_paterno, self.apellido_materno,
+        )))
+
+    @property
+    def supervisor_nombre(self):
+        if self.supervisor_interno_id:
+            return self.supervisor_interno.get_full_name().strip() or self.supervisor_interno.get_username()
+        if self.supervisor_trabajador_legacy_id:
+            return self.supervisor_trabajador_legacy.nombre_completo
+        return "No asignado"
+
+    def clean(self):
+        errores = {}
+        self.modalidad = " ".join((self.modalidad or "").split())
+        if not self.modalidad:
+            errores["modalidad"] = "Indica la modalidad de colaboración."
+        if self.puesto_id and not self.puesto.activo:
+            errores["puesto"] = "Selecciona un puesto institucional activo."
+        if self.fecha_termino and self.fecha_inicio and self.fecha_termino < self.fecha_inicio:
+            errores["fecha_termino"] = "La fecha de término no puede ser anterior al inicio."
+        if self.estado == self.Estado.FINALIZADO and not self.fecha_termino:
+            errores["fecha_termino"] = "Indica la fecha de término al finalizar la estancia."
+        if self.supervisor_interno_id:
+            supervisor = self.supervisor_interno
+            perfil = getattr(supervisor, "perfil_sistema", None)
+            autorizado = bool(
+                supervisor.is_active and perfil and perfil.activo
+                and (
+                    perfil.tiene_permiso("DIRECCION", "ver")
+                    or perfil.tiene_permiso("RRHH", "editar")
+                )
+            )
+            if not autorizado:
+                errores["supervisor_interno"] = "Selecciona un usuario activo autorizado para supervisar."
+            empresa_supervisor_id = None
+            if perfil:
+                empresa_supervisor_id = perfil.empresa_id
+                if not empresa_supervisor_id and perfil.trabajador_id:
+                    empresa_supervisor_id = perfil.trabajador.empresa_id
+            if empresa_supervisor_id != self.empresa_id:
+                errores["supervisor_interno"] = "El supervisor debe pertenecer a la misma empresa."
+        if self.supervisor_interno_id and self.supervisor_trabajador_legacy_id:
+            errores["supervisor_interno"] = "El supervisor no puede quedar vinculado de dos formas."
+        if self.usuario_id:
+            if hasattr(self.usuario, "trabajador_profile"):
+                errores["usuario"] = "La cuenta ya está vinculada con un trabajador."
+            perfil = getattr(self.usuario, "perfil_sistema", None)
+            if perfil and perfil.trabajador_id:
+                errores["usuario"] = "La cuenta ya está vinculada con un trabajador."
+            otro = type(self).objects.filter(usuario_id=self.usuario_id).exclude(pk=self.pk)
+            if otro.exists():
+                errores["usuario"] = "La cuenta ya está vinculada con otra persona externa."
+        if self.curp:
+            self.curp = self.curp.strip().upper()
+            if len(self.curp) != 18:
+                errores["curp"] = "La CURP debe tener 18 caracteres cuando se captura."
+        if self.rfc:
+            self.rfc = self.rfc.strip().upper()
+            if len(self.rfc) not in (12, 13):
+                errores["rfc"] = "El RFC debe tener 12 o 13 caracteres cuando se captura."
+        if errores:
+            raise ValidationError(errores)
+
+    def actualizar_estado_expediente(self):
+        campos = {
+            "apellido_paterno": self.apellido_paterno,
+            "curp": self.curp,
+            "rfc": self.rfc,
+        }
+        pendientes = sorted(clave for clave, valor in campos.items() if not valor)
+        self.informacion_pendiente = {"campos": pendientes}
+        self.estado_expediente = (
+            self.EstadoExpediente.PENDIENTE if pendientes
+            else self.EstadoExpediente.COMPLETO
+        )
+
+    def save(self, *args, **kwargs):
+        self.actualizar_estado_expediente()
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {
+                "estado_expediente", "informacion_pendiente",
+            }
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.nombre_completo
+
+
+class PersonaOperativa(models.Model):
+    """Identidad común para relaciones operativas, no laborales.
+
+    No sustituye a ``Trabajador`` ni a ``PersonalExterno``. Únicamente ofrece
+    una referencia estable para que, en etapas posteriores, otros módulos
+    puedan relacionar a una persona sin inferir su tipo de contratación.
+    """
+
+    clave = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    trabajador = models.OneToOneField(
+        Trabajador,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="identidad_operativa",
+    )
+    personal_externo = models.OneToOneField(
+        PersonalExterno,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="identidad_operativa",
+    )
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="persona_operativa",
+    )
+    vinculada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="personas_operativas_vinculadas",
+        editable=False,
+    )
+    vinculacion_multiple_confirmada = models.BooleanField(
+        default=False,
+        editable=False,
+        help_text=(
+            "Indica que la correspondencia entre el expediente laboral y el "
+            "expediente externo fue revisada expresamente."
+        ),
+    )
+    vinculacion_confirmada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="vinculaciones_persona_operativa_confirmadas",
+        editable=False,
+    )
+    fecha_confirmacion_vinculacion = models.DateTimeField(
+        blank=True,
+        null=True,
+        editable=False,
+    )
+    metadatos_vinculacion = models.JSONField(
+        default=dict,
+        blank=True,
+        editable=False,
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Persona operativa"
+        verbose_name_plural = "Personas operativas"
+        ordering = ("pk",)
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(trabajador__isnull=False)
+                    | models.Q(personal_externo__isnull=False)
+                ),
+                name="rrhh_persona_operativa_con_origen",
+            ),
+        ]
+
+    @staticmethod
+    def _usuario_trabajador(trabajador):
+        if not trabajador:
+            return None
+        ids = set()
+        if trabajador.usuario_id:
+            ids.add(trabajador.usuario_id)
+        try:
+            perfil = trabajador.perfil_sistema
+        except ObjectDoesNotExist:
+            perfil = None
+        if perfil and perfil.usuario_id:
+            ids.add(perfil.usuario_id)
+        if len(ids) > 1:
+            raise ValidationError(
+                {"trabajador": "El trabajador tiene vinculaciones de usuario inconsistentes."}
+            )
+        return next(iter(ids), None)
+
+    def clean(self):
+        super().clean()
+        errores = {}
+        if not self.trabajador_id and not self.personal_externo_id:
+            errores["__all__"] = "La identidad requiere un trabajador o personal externo."
+
+        ambos_origenes = bool(self.trabajador_id and self.personal_externo_id)
+        if ambos_origenes:
+            if not self.vinculacion_multiple_confirmada:
+                errores["vinculacion_multiple_confirmada"] = (
+                    "La vinculación de ambos expedientes requiere confirmación explícita."
+                )
+            if not self.vinculacion_confirmada_por_id:
+                errores["vinculacion_confirmada_por"] = (
+                    "Registra quién confirmó la identidad compartida."
+                )
+            if not self.vinculada_por_id:
+                errores["vinculada_por"] = (
+                    "Registra quién creó la vinculación de expedientes."
+                )
+            if not self.fecha_confirmacion_vinculacion:
+                errores["fecha_confirmacion_vinculacion"] = (
+                    "Registra cuándo se confirmó la identidad compartida."
+                )
+        elif (
+            self.vinculacion_multiple_confirmada
+            or self.vinculacion_confirmada_por_id
+            or self.fecha_confirmacion_vinculacion
+        ):
+            errores["vinculacion_multiple_confirmada"] = (
+                "La confirmación múltiple solo aplica cuando existen ambos expedientes."
+            )
+
+        usuarios_origen = set()
+        if self.trabajador_id:
+            try:
+                usuario_trabajador_id = self._usuario_trabajador(self.trabajador)
+                if usuario_trabajador_id:
+                    usuarios_origen.add(usuario_trabajador_id)
+            except ValidationError as exc:
+                errores.update(exc.message_dict)
+        if self.personal_externo_id and self.personal_externo.usuario_id:
+            usuarios_origen.add(self.personal_externo.usuario_id)
+        if len(usuarios_origen) > 1:
+            errores["usuario"] = (
+                "Los expedientes de origen están vinculados con cuentas diferentes."
+            )
+        elif usuarios_origen:
+            usuario_origen_id = next(iter(usuarios_origen))
+            if not self.usuario_id:
+                errores["usuario"] = (
+                    "La identidad debe conservar la cuenta vinculada al expediente de origen."
+                )
+            elif self.usuario_id != usuario_origen_id:
+                errores["usuario"] = (
+                    "La cuenta no coincide con la vinculada al expediente de origen."
+                )
+
+        if not isinstance(self.metadatos_vinculacion, dict):
+            errores["metadatos_vinculacion"] = "Los metadatos deben ser un objeto JSON."
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    @property
+    def nombre_completo(self):
+        if self.trabajador_id:
+            return self.trabajador.nombre_completo
+        return self.personal_externo.nombre_completo
+
+    @property
+    def origen_preferente(self):
+        return self.trabajador if self.trabajador_id else self.personal_externo
+
+    @property
+    def empresa(self):
+        return getattr(self.origen_preferente, "empresa", None)
+
+    @property
+    def area(self):
+        return getattr(self.origen_preferente, "area", None)
+
+    @property
+    def puesto(self):
+        return getattr(self.origen_preferente, "puesto", None)
+
+    @property
+    def domicilio(self):
+        return getattr(self.origen_preferente, "domicilio", "") or ""
+
+    @property
+    def es_personal_externo(self):
+        return bool(self.personal_externo_id and not self.trabajador_id)
+
+    @property
+    def selector_operativo(self):
+        return f"persona:{self.pk}"
+
+    def __str__(self):
+        return self.nombre_completo
 
 class PlantillaDocumento(models.Model):
 
@@ -929,6 +1392,7 @@ class Memorandum(models.Model):
         EMPRESA = 'EMPRESA', 'Empresa'
         AREA = 'AREA', 'Área'
         TRABAJADOR = 'TRABAJADOR', 'Trabajador específico'
+        TRABAJADORES = 'TRABAJADORES', 'Trabajadores seleccionados'
 
     class EstadoMemorandum(models.TextChoices):
         BORRADOR = 'BORRADOR', 'Borrador'
@@ -961,6 +1425,13 @@ class Memorandum(models.Model):
         blank=True,
         null=True,
         verbose_name='Trabajador'
+    )
+
+    destinatarios = models.ManyToManyField(
+        Trabajador,
+        related_name='memorandums_colectivos',
+        blank=True,
+        verbose_name='Trabajadores destinatarios',
     )
 
     tipo_destinatario = models.CharField(
@@ -1145,6 +1616,14 @@ class Memorandum(models.Model):
 
         if self.tipo_destinatario == self.DestinatarioTipo.TRABAJADOR and self.trabajador:
             return self.trabajador.nombre_completo.upper()
+
+        if self.tipo_destinatario == self.DestinatarioTipo.TRABAJADORES:
+            nombres = [
+                trabajador.nombre_completo.upper()
+                for trabajador in self.destinatarios.all()
+            ]
+            if nombres:
+                return 'A: ' + ', '.join(nombres)
 
         return 'A TODO EL PERSONAL DE LA EMPRESA'
 
@@ -2140,7 +2619,17 @@ class ResguardoTrabajador(models.Model):
     trabajador = models.ForeignKey(
         Trabajador,
         on_delete=models.PROTECT,
-        related_name='resguardos'
+        related_name='resguardos',
+        blank=True,
+        null=True,
+    )
+
+    persona_operativa = models.ForeignKey(
+        PersonaOperativa,
+        on_delete=models.PROTECT,
+        related_name='resguardos_individuales',
+        blank=True,
+        null=True,
     )
 
     plantilla = models.ForeignKey(
@@ -2207,9 +2696,24 @@ class ResguardoTrabajador(models.Model):
         verbose_name = 'Resguardo de trabajador'
         verbose_name_plural = 'Resguardos de trabajadores'
         ordering = ['-fecha_entrega', '-id']
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(trabajador__isnull=False)
+                    | models.Q(persona_operativa__isnull=False)
+                ),
+                name='rrhh_resguardo_con_persona',
+            ),
+        ]
+
+    @property
+    def persona_resguardada(self):
+        if self.persona_operativa_id:
+            return self.persona_operativa
+        return self.trabajador
 
     def __str__(self):
-        return f'Resguardo #{self.id} - {self.trabajador.nombre_completo}'
+        return f'Resguardo #{self.id} - {self.persona_resguardada.nombre_completo}'
 
 
 class DetalleResguardoTrabajador(models.Model):
@@ -2628,6 +3132,13 @@ class ParticipanteResguardoColectivo(models.Model):
         blank=True,
         null=True,
     )
+    persona_operativa = models.ForeignKey(
+        PersonaOperativa,
+        on_delete=models.PROTECT,
+        related_name="participaciones_resguardos_colectivos",
+        blank=True,
+        null=True,
+    )
     nombre_externo = models.CharField(max_length=220, blank=True)
     empresa_externa = models.CharField(max_length=180, blank=True)
     nombre_snapshot = models.CharField(
@@ -2652,11 +3163,9 @@ class ParticipanteResguardoColectivo(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(trabajador__isnull=False, nombre_externo="")
-                    | (
-                        models.Q(trabajador__isnull=True)
-                        & ~models.Q(nombre_externo="")
-                    )
+                    models.Q(trabajador__isnull=False)
+                    | models.Q(persona_operativa__isnull=False)
+                    | ~models.Q(nombre_externo="")
                 ),
                 name="rrhh_res_col_participante_origen",
             ),
@@ -2664,14 +3173,23 @@ class ParticipanteResguardoColectivo(models.Model):
                 fields=["resguardo", "trabajador"],
                 name="rrhh_res_col_trabajador_unico",
             ),
+            models.UniqueConstraint(
+                fields=["resguardo", "persona_operativa"],
+                name="rrhh_res_col_persona_unica",
+            ),
         ]
 
     def clean(self):
         super().clean()
-        if bool(self.trabajador_id) == bool(self.nombre_externo.strip()):
+        if self.nombre_externo.strip() and (self.trabajador_id or self.persona_operativa_id):
             raise ValidationError(
-                "Selecciona un trabajador o captura una persona externa, no ambos."
+                "Selecciona una identidad registrada o captura una persona externa, no ambos."
             )
+        if not self.trabajador_id and not self.persona_operativa_id and not self.nombre_externo.strip():
+            raise ValidationError("Selecciona o captura una persona participante.")
+        if self.trabajador_id and self.persona_operativa_id:
+            if self.persona_operativa.trabajador_id != self.trabajador_id:
+                raise ValidationError("El trabajador y la identidad operativa no corresponden.")
         if self.trabajador_id and self.resguardo_id:
             if (
                 self.resguardo.tipo_grupo == ResguardoColectivo.TipoGrupo.AREA
@@ -2683,7 +3201,7 @@ class ParticipanteResguardoColectivo(models.Model):
         if (
             self.resguardo_id
             and self.resguardo.tipo_grupo == ResguardoColectivo.TipoGrupo.AREA
-            and not self.trabajador_id
+            and not (self.trabajador_id or self.persona_operativa_id)
         ):
             raise ValidationError(
                 {"trabajador": "Los resguardos por área requieren trabajadores registrados."}
@@ -2692,7 +3210,10 @@ class ParticipanteResguardoColectivo(models.Model):
     def preparar_snapshot(self):
         if self.pk and self.nombre_snapshot:
             return
-        if self.trabajador_id:
+        if self.persona_operativa_id:
+            self.nombre_snapshot = self.persona_operativa.nombre_completo
+            self.area_snapshot = self.persona_operativa.area.nombre if self.persona_operativa.area else ""
+        elif self.trabajador_id:
             self.nombre_snapshot = self.trabajador.nombre_completo
             self.area_snapshot = self.trabajador.area.nombre if self.trabajador.area_id else ""
         else:
@@ -3921,6 +4442,10 @@ class AsistenciaDiaria(models.Model):
 
 
 class DiaNoLaborable(models.Model):
+    class Alcance(models.TextChoices):
+        GLOBAL = 'GLOBAL', 'Empresa completa'
+        TRABAJADORES = 'TRABAJADORES', 'Trabajadores seleccionados'
+
     TIPO_CHOICES = [
         ('FESTIVO_OFICIAL', 'Festivo oficial'),
         ('MEMORANDUM_INTERNO', 'Memorándum interno'),
@@ -3939,6 +4464,20 @@ class DiaNoLaborable(models.Model):
         null=True,
         blank=True,
         related_name='dias_no_laborables'
+    )
+
+    alcance = models.CharField(
+        max_length=20,
+        choices=Alcance.choices,
+        default=Alcance.GLOBAL,
+        help_text='Define si aplica a toda la empresa o solo a trabajadores seleccionados.',
+    )
+
+    trabajadores = models.ManyToManyField(
+        Trabajador,
+        blank=True,
+        related_name='dias_no_laborables',
+        verbose_name='Trabajadores afectados',
     )
 
     referencia = models.CharField(

@@ -67,9 +67,11 @@ def construir_articulos_resguardados(resguardo):
 
 
 def obtener_plantilla_resguardo(resguardo):
+    titular = resguardo.persona_resguardada
+    empresa = getattr(titular, "empresa", None)
     return obtener_plantilla_para_empresa(
         tipo_documento=PlantillaDocumento.TipoDocumento.RESGUARDO,
-        empresa=empresa_del_trabajador(resguardo.trabajador),
+        empresa=empresa,
         plantilla=resguardo.plantilla if resguardo.plantilla_id else None,
     )
 
@@ -85,8 +87,8 @@ def obtener_imagen_inline(documento, imagen_field):
 
 
 def construir_contexto_resguardo(resguardo, documento):
-    trabajador = resguardo.trabajador
-    empresa = empresa_del_trabajador(trabajador)
+    trabajador = resguardo.persona_resguardada
+    empresa = getattr(trabajador, "empresa", None)
     fecha = resguardo.fecha_entrega
 
     return {
@@ -102,7 +104,7 @@ def construir_contexto_resguardo(resguardo, documento):
 
         'responsable_entrega': resguardo.responsable_entrega or '',
         'trabajador_nombre_completo': trabajador.nombre_completo,
-        'trabajador_domicilio': trabajador.domicilio or '',
+        'trabajador_domicilio': getattr(trabajador, 'domicilio', '') or '',
 
         'articulos_resguardados': construir_articulos_resguardados(resguardo),
 
@@ -128,7 +130,7 @@ def generar_resguardo_docx(resguardo: ResguardoTrabajador):
 
     nombre_archivo = (
         f'resguardo_{resguardo.id}_'
-        f'{resguardo.trabajador.id}_'
+        f'{resguardo.persona_operativa_id or resguardo.trabajador_id}_'
         f'{timezone.now().strftime("%Y%m%d_%H%M%S")}.docx'
     )
 

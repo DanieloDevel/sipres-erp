@@ -3,6 +3,8 @@ from django.test import TestCase
 from django.core.management import call_command
 from django.template import Context, Template
 from django.utils import timezone
+from django.urls import reverse
+from django.http import QueryDict
 
 from apps.sistema.models import (
     ModuloSistema,
@@ -31,7 +33,18 @@ class RolesChoferesTecnicosTests(TestCase):
                 self.assertTrue(rol.activo)
                 permiso = PermisoRolModulo.objects.get(rol=rol, modulo__clave=modulo)
                 self.assertTrue(permiso.puede_ver)
+                self.assertTrue(
+                    PermisoRolModulo.objects.get(
+                        rol=rol, modulo__clave="MI_ESPACIO"
+                    ).puede_ver
+                )
                 self.assertFalse(permiso.puede_autorizar)
+                self.assertFalse(
+                    PermisoRolModulo.objects.filter(rol=rol)
+                    .exclude(modulo__clave__in={"MI_ESPACIO", modulo})
+                    .filter(puede_ver=True)
+                    .exists()
+                )
                 if jerarquia != "OPERATIVO_AREA":
                     self.assertIn(RolSistema.Jerarquia(jerarquia).label, rol.nombre)
 
@@ -39,6 +52,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from apps.recursos_humanos.models import Area, Puesto, Trabajador
+from apps.direccion.models import Empresa
 from apps.sistema.forms import (
     UsuarioSistemaCreateForm,
     UsuarioSistemaUpdateForm,
@@ -101,6 +115,54 @@ class PermisoEnviarTests(TestCase):
         self.assertTrue(usuario_tiene_permiso(self.usuario, "VENTAS", "enviar"))
 
 
+class FacultadEntradaManualInventarioTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user(username="facultad-inventario")
+        self.rol = RolSistema.objects.create(
+            nombre="Mesa ayuda para facultad",
+            area=RolSistema.AreaSistema.MESA_AYUDA,
+            jerarquia=RolSistema.Jerarquia.OPERATIVO_AREA,
+        )
+        self.modulo = ModuloSistema.objects.create(clave="ALMACEN", nombre="Almacén facultad")
+        self.perfil = PerfilUsuarioSistema.objects.create(usuario=self.usuario, rol=self.rol)
+
+    def test_autorizar_generico_no_implica_entrada_manual(self):
+        PermisoUsuarioModulo.objects.create(
+            perfil=self.perfil, modulo=self.modulo, puede_ver=True, puede_autorizar=True,
+        )
+        self.assertFalse(
+            usuario_tiene_permiso(self.usuario, "ALMACEN", "registrar_entrada_manual")
+        )
+
+    def test_facultad_especifica_es_independiente_del_area_laboral(self):
+        PermisoUsuarioModulo.objects.create(
+            perfil=self.perfil, modulo=self.modulo,
+            puede_registrar_entrada_manual=True,
+        )
+        self.assertTrue(
+            usuario_tiene_permiso(self.usuario, "ALMACEN", "registrar_entrada_manual")
+        )
+        acceso = obtener_accesos_efectivos_usuario(self.usuario)[0]
+        self.assertTrue(acceso["puede_registrar_entrada_manual"])
+
+    def test_facultad_se_asigna_desde_permisos_adicionales(self):
+        administrador = get_user_model().objects.create_superuser(
+            username="admin-facultades", email="admin@example.test", password="x"
+        )
+        self.client.force_login(administrador)
+        url = reverse("sistema:usuario_permisos_update", args=[self.usuario.pk])
+        respuesta = self.client.get(url)
+        self.assertContains(respuesta, "Entrada manual")
+        permiso = PermisoUsuarioModulo.objects.get(perfil=self.perfil, modulo=self.modulo)
+        respuesta = self.client.post(url, {
+            f"permiso_{permiso.pk}_registrar_entrada_manual": "on",
+        })
+        self.assertEqual(respuesta.status_code, 302)
+        permiso.refresh_from_db()
+        self.assertTrue(permiso.puede_registrar_entrada_manual)
+        self.assertTrue(permiso.puede_ver)
+
+
 class MatrizJerarquiaTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -116,9 +178,31 @@ class MatrizJerarquiaTests(TestCase):
     def test_jefe_gestiona_y_autoriza_su_modulo(self):
         permiso = self.permiso("ALMACENISTA", "JEFE_AREA", "ALMACEN")
         self.assertTrue(permiso.puede_ver)
-        self.assertTrue(permiso.puede_crear)
-        self.assertTrue(permiso.puede_editar)
+        self.assertFalse(permiso.puede_crear)
+        self.assertFalse(permiso.puede_editar)
         self.assertTrue(permiso.puede_autorizar)
+        self.assertTrue(permiso.puede_preparar_material)
+        self.assertTrue(permiso.puede_entregar_material)
+        self.assertTrue(permiso.puede_conciliar_devolucion)
+        self.assertTrue(permiso.puede_ajustar_inventario)
+        self.assertTrue(permiso.puede_administrar_catalogos)
+
+    def test_dashboard_global_no_existe_y_mi_espacio_es_base(self):
+        self.assertFalse(ModuloSistema.objects.filter(clave="DASHBOARD").exists())
+        for rol in RolSistema.objects.filter(clave__startswith="INSTITUCIONAL_"):
+            permiso = self.permiso(rol.area, rol.jerarquia, "MI_ESPACIO")
+            self.assertTrue(permiso.puede_ver)
+
+    def test_rrhh_no_se_concede_a_contabilidad_ni_direccion_auxiliar(self):
+        self.assertFalse(self.permiso("CONTADURIA", "JEFE_AREA", "RRHH").puede_ver)
+        self.assertFalse(self.permiso("DIRECCION", "AUXILIAR_AREA", "RRHH").puede_ver)
+
+    def test_auxiliar_almacen_no_recibe_operaciones_sensibles(self):
+        permiso = self.permiso("ALMACENISTA", "AUXILIAR_AREA", "ALMACEN")
+        self.assertFalse(permiso.puede_ajustar_inventario)
+        self.assertFalse(permiso.puede_trasladar_inventario)
+        self.assertFalse(permiso.puede_resolver_incidencias)
+        self.assertFalse(permiso.puede_administrar_catalogos)
 
     def test_operativo_ejecuta_sin_autorizar(self):
         permiso = self.permiso("VENTAS", "OPERATIVO_AREA", "VENTAS")
@@ -185,6 +269,10 @@ User = get_user_model()
 class UsuarioSistemaTrabajadorSyncTests(TestCase):
 
     def setUp(self):
+        self.empresa = Empresa.objects.create(
+            nombre_comercial='Empresa pruebas usuarios',
+            razon_social='Empresa pruebas usuarios',
+        )
         self.area = Area.objects.create(
             nombre='Área pruebas usuarios',
             area_sistema='PROYECTOS',
@@ -216,6 +304,7 @@ class UsuarioSistemaTrabajadorSyncTests(TestCase):
             sexo=Trabajador.Sexo.MASCULINO,
             curp=curp,
             rfc=rfc,
+            empresa=self.empresa,
             area=self.area,
             puesto=self.puesto,
             fecha_ingreso=date(2026, 9, 17),
@@ -269,6 +358,90 @@ class UsuarioSistemaTrabajadorSyncTests(TestCase):
             perfil.trabajador_id,
             trabajador.pk,
         )
+
+    def datos_alta(self, trabajador=None, **cambios):
+        datos = {
+            'tipo_persona': 'TRABAJADOR',
+            'username': 'cuenta.trabajador',
+            'first_name': 'Cuenta',
+            'last_name': 'Trabajador',
+            'email': 'cuenta@example.test',
+            'is_active': 'on',
+            'password1': 'Temporal123*',
+            'password2': 'Temporal123*',
+            'rol': str(self.rol.pk),
+            'trabajador': str(trabajador.pk) if trabajador else '',
+            'perfil_activo': 'on',
+        }
+        datos.update(cambios)
+        return datos
+
+    def test_alta_recupera_trabajador_si_una_plantilla_envia_selector_duplicado(self):
+        trabajador = self.crear_trabajador(
+            nombre='Fabiola', apellido='Prueba',
+            curp='FAPR900101MVZNBB01', rfc='FAPR900101AB1',
+        )
+        datos = QueryDict('', mutable=True)
+        datos.update(self.datos_alta(trabajador))
+        datos.setlist('trabajador', [str(trabajador.pk), ''])
+
+        form = UsuarioSistemaCreateForm(data=datos)
+
+        self.assertTrue(form.is_valid(), form.errors.as_json())
+        self.assertEqual(form.cleaned_data['trabajador'], trabajador)
+
+    def test_alta_exige_trabajador_y_conserva_seleccion_ante_otro_error(self):
+        sin_trabajador = UsuarioSistemaCreateForm(data=self.datos_alta())
+        self.assertFalse(sin_trabajador.is_valid())
+        self.assertIn('trabajador', sin_trabajador.errors)
+
+        trabajador = self.crear_trabajador(
+            nombre='Persona', apellido='Seleccionada',
+            curp='PESE900101MVZNLL01', rfc='PESE900101AB1',
+        )
+        form = UsuarioSistemaCreateForm(data=self.datos_alta(
+            trabajador, password2='NoCoincide123*'
+        ))
+        self.assertFalse(form.is_valid())
+        self.assertEqual(str(form['trabajador'].value()), str(trabajador.pk))
+        self.assertIn('password2', form.errors)
+
+    def test_alta_rechaza_trabajador_ya_vinculado_con_mensaje_claro(self):
+        trabajador = self.crear_trabajador(
+            nombre='Persona', apellido='Vinculada',
+            curp='PEVI900101MVZNNL01', rfc='PEVI900101AB1',
+        )
+        existente = User.objects.create_user(username='cuenta.existente')
+        trabajador.usuario = existente
+        trabajador.save(update_fields=['usuario', 'actualizado_en'])
+
+        form = UsuarioSistemaCreateForm(data=self.datos_alta(trabajador))
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('ya tiene un usuario vinculado', ' '.join(form.errors['trabajador']))
+
+    def test_selector_filtra_trabajadores_por_empresa_y_area(self):
+        incluido = self.crear_trabajador(
+            nombre='Persona', apellido='Incluida',
+            curp='PEIN900101MVZNNC01', rfc='PEIN900101AB1',
+        )
+        otra_empresa = Empresa.objects.create(
+            nombre_comercial='Otra empresa pruebas', razon_social='Otra empresa pruebas'
+        )
+        otra_area = Area.objects.create(nombre='Otra área usuarios')
+        excluido = Trabajador.objects.create(
+            nombre='Persona', apellido_paterno='Excluida',
+            sexo=Trabajador.Sexo.FEMENINO,
+            curp='PEEX900101MVZNXC01', rfc='PEEX900101AB1',
+            empresa=otra_empresa, area=otra_area, puesto=self.puesto,
+            estado_laboral=Trabajador.EstadoLaboral.ACTIVO,
+        )
+        form = UsuarioSistemaCreateForm(data=self.datos_alta(
+            incluido, empresa=str(self.empresa.pk), area=str(self.area.pk),
+        ))
+
+        self.assertIn(incluido, form.fields['trabajador'].queryset)
+        self.assertNotIn(excluido, form.fields['trabajador'].queryset)
 
     def test_editar_usuario_reasigna_trabajador(self):
         trabajador_anterior = self.crear_trabajador(

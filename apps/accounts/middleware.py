@@ -50,17 +50,9 @@ class ForzarCambioPasswordMiddleware:
                     )
                 )
 
-                es_media = (
-                    settings.MEDIA_URL
-                    and request.path.startswith(
-                        settings.MEDIA_URL
-                    )
-                )
-
                 if (
                     request.path not in rutas_permitidas
                     and not es_estatico
-                    and not es_media
                     and not es_recuperacion
                 ):
                     return redirect(

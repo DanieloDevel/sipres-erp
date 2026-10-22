@@ -43,7 +43,7 @@ Registrar devolución / cierre | Recursos Humanos
             <p>
                 Resguardo #{{ resguardo.id }}
                 ·
-                {{ resguardo.trabajador.nombre_completo }}
+                {{ resguardo.persona_resguardada.nombre_completo }}
             </p>
 
         </div>
@@ -71,7 +71,7 @@ Registrar devolución / cierre | Recursos Humanos
             <span>Trabajador</span>
 
             <strong>
-                {{ resguardo.trabajador.nombre_completo }}
+                {{ resguardo.persona_resguardada.nombre_completo }}
             </strong>
 
         </div>
@@ -82,7 +82,7 @@ Registrar devolución / cierre | Recursos Humanos
             <span>Área</span>
 
             <strong>
-                {{ resguardo.trabajador.area.nombre }}
+                {{ resguardo.persona_resguardada.area.nombre }}
             </strong>
 
         </div>
@@ -93,7 +93,7 @@ Registrar devolución / cierre | Recursos Humanos
             <span>Puesto</span>
 
             <strong>
-                {{ resguardo.trabajador.puesto.nombre }}
+                {{ resguardo.persona_resguardada.puesto.nombre }}
             </strong>
 
         </div>

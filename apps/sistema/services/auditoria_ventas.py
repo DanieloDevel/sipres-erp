@@ -1,0 +1,127 @@
+"""Contrato compacto de auditoría para operaciones comerciales de Ventas."""
+
+from decimal import Decimal
+
+from apps.sistema.models import EventoOperativo
+from apps.sistema.services.auditoria_operativa import (
+    registrar_evento_operativo,
+    registrar_politica_evento,
+)
+
+
+ACCIONES = (
+    'CLIENTE_CREADO', 'CLIENTE_EDITADO',
+    'EXPEDIENTE_CREADO', 'EXPEDIENTE_EDITADO', 'EXPEDIENTE_ESTADO_CAMBIADO',
+    'COTIZACION_CREADA', 'COTIZACION_NUEVA_VERSION', 'COTIZACION_EDITADA',
+    'COTIZACION_PARTIDAS_MODIFICADAS', 'COTIZACION_ENVIADA_REVISION',
+    'COTIZACION_REVISION_APROBADA', 'COTIZACION_CORRECCION_SOLICITADA',
+    'COTIZACION_CORRECCION_ATENDIDA', 'COTIZACION_ENVIADA_CLIENTE',
+    'COTIZACION_RESPUESTA_CLIENTE', 'PAGO_COTIZACION_REGISTRADO',
+    'CONTROL_ANTICIPO_ACTUALIZADO', 'SOLICITUD_INICIO_OPERACION_CREADA',
+    'SOLICITUD_INICIO_OPERACION_DECIDIDA', 'OPERACION_SERVICIO_ACTIVADA',
+    'REQUISICION_INICIAL_GENERADA',
+    'SITE_SURVEY_RECIBIDO', 'SITE_SURVEY_REVISADO',
+    'SITE_SURVEY_IMPORTADO_ARCHIVO', 'SITE_SURVEY_PROPUESTA_IMPORTADA',
+    'ADICIONAL_OPERATIVO_GENERADO',
+    'ADICIONAL_PROYECTOS_REVISADO', 'ADICIONAL_COTIZACION_IMPORTADO',
+    'COTIZACION_ADICIONAL_CREADA',
+)
+
+for accion in ACCIONES:
+    registrar_politica_evento(
+        accion,
+        antes=('estado', 'atributos', 'totales'),
+        despues=('estado', 'atributos', 'totales'),
+        referencias=(
+            'cliente_id', 'expediente_id', 'cotizacion_id',
+            'cotizacion_origen_id', 'cotizacion_anterior_id', 'revision_id',
+            'correccion_id', 'pago_id', 'control_anticipo_id', 'solicitud_id',
+            'requisicion_id', 'site_survey_id', 'concepto_adicional_id',
+            'detalle_id', 'preparacion_id', 'visita_id',
+        ),
+        metadatos=(
+            'campos_modificados', 'causa', 'etapa', 'decision', 'medio',
+            'cantidad', 'unidad', 'importe', 'porcentaje_requerido',
+            'sistema_origen', 'folio_externo', 'tipo_cotizacion',
+            'numero_version', 'conceptos_ids', 'detalles_ids',
+            'resultado_idempotente',
+        ),
+        anidados={
+            'antes': {
+                'estado': ('codigo', 'estado', 'estado_envio', 'version', 'tipo'),
+                'atributos': ('tipo', 'activo', 'estado_control', 'monto_recibido',
+                              'porcentaje_requerido', 'cantidad', 'unidad', 'sin_costo'),
+                'totales': ('subtotal', 'iva', 'total', 'costo_total', 'ganancia_total'),
+            },
+            'despues': {
+                'estado': ('codigo', 'estado', 'estado_envio', 'version', 'tipo'),
+                'atributos': ('tipo', 'activo', 'estado_control', 'monto_recibido',
+                              'porcentaje_requerido', 'cantidad', 'unidad', 'sin_costo'),
+                'totales': ('subtotal', 'iva', 'total', 'costo_total', 'ganancia_total'),
+            },
+        },
+    )
+
+for accion in ('OPERACION_VENTAS_RECHAZADA', 'ERROR_OPERACION_VENTAS'):
+    registrar_politica_evento(
+        accion,
+        referencias=('expediente_id', 'cotizacion_id', 'site_survey_id'),
+        metadatos=('operacion', 'motivo', 'tipo_error'),
+    )
+
+
+def decimal_seguro(valor):
+    return format(Decimal(valor or '0.00'), 'f')
+
+
+def estado_expediente(expediente):
+    return {'codigo': expediente.estado}
+
+
+def estado_cotizacion(cotizacion):
+    return {
+        'estado': cotizacion.estado,
+        'estado_envio': cotizacion.estado_envio,
+        'version': cotizacion.version,
+        'tipo': cotizacion.tipo_cotizacion,
+    }
+
+
+def totales_cotizacion(cotizacion):
+    return {
+        'subtotal': decimal_seguro(cotizacion.subtotal),
+        'iva': decimal_seguro(cotizacion.iva),
+        'total': decimal_seguro(cotizacion.total),
+        'costo_total': decimal_seguro(cotizacion.costo_total),
+        'ganancia_total': decimal_seguro(cotizacion.ganancia_total),
+    }
+
+
+def registrar_evento_ventas(*, accion, descripcion, entidad_tipo, entidad_id,
+                            entidad_etiqueta='', actor=None, expediente=None,
+                            cotizacion=None, antes=None, despues=None,
+                            referencias=None, metadatos=None, actor_tipo=None,
+                            actor_identificador='', origen=None,
+                            clave_deduplicacion=None, documento_referencia=''):
+    refs = dict(referencias or {})
+    if expediente:
+        refs.setdefault('expediente_id', expediente.pk)
+    if cotizacion:
+        refs.setdefault('cotizacion_id', cotizacion.pk)
+        expediente = expediente or cotizacion.expediente
+        refs.setdefault('expediente_id', cotizacion.expediente_id)
+    return registrar_evento_operativo(
+        modulo='VENTAS', accion=accion,
+        resultado=EventoOperativo.Resultado.EXITOSO,
+        descripcion=descripcion, entidad_tipo=entidad_tipo,
+        entidad_id=str(entidad_id), entidad_etiqueta=entidad_etiqueta,
+        actor=actor, actor_tipo=actor_tipo,
+        actor_identificador=actor_identificador,
+        expediente_id=expediente.pk if expediente else None,
+        documento_referencia=(documento_referencia or
+            getattr(cotizacion, 'folio', '') or getattr(expediente, 'folio', '')
+        ),
+        antes=antes or {}, despues=despues or {}, referencias=refs,
+        metadatos=metadatos or {}, origen=origen,
+        clave_deduplicacion=clave_deduplicacion,
+    )

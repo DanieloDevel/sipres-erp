@@ -122,6 +122,19 @@
             <p>{{ memorandum.observaciones|linebreaksbr }}</p>
         </div>
         {% endif %}
+
+        {% if memorandum.tipo_destinatario == 'TRABAJADORES' %}
+        <div class="ui-observations mt-3">
+            <strong>Destinatarios seleccionados</strong>
+            <ul class="mb-0 mt-2">
+                {% for trabajador in memorandum.destinatarios.all %}
+                    <li>{{ trabajador.nombre_completo }}{% if trabajador.area_id %} · {{ trabajador.area.nombre }}{% endif %}</li>
+                {% empty %}
+                    <li>Sin destinatarios registrados.</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
     </div>
 
     <div class="ui-card mt-4">

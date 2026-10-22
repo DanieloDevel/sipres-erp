@@ -256,11 +256,15 @@
 
                     </div>
 
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalEventoPersonal"><i class="bi bi-plus-circle"></i> Evento personal</button>
+
                 </div>
 
 
                 <div id="miEspacioCalendar"
-                     data-events-url="{% url 'mi_espacio:calendario_eventos' %}">
+                     data-events-url="{% url 'mi_espacio:calendario_eventos' %}"
+                     data-create-url="{% url 'mi_espacio:calendario_evento_crear' %}"
+                     data-delete-url-template="/mi-espacio/calendario/personal/0/eliminar/">
                 </div>
 
             </div>
@@ -397,30 +401,16 @@
         </div>
 
 
-        <div class="mi-empty-card">
-
-            <div class="mi-empty-state">
-
-                <i class="bi bi-person-gear"></i>
-
-                <h4>
-                    Funciones laborales no aplicables
-                </h4>
-
-                <p>
-                    Las opciones de vacaciones, renuncia voluntaria,
-                    calendario laboral personal y expediente de trabajador
-                    solo están disponibles para usuarios vinculados a un
-                    registro de trabajador.
-                </p>
-
-            </div>
-
+        <div class="mi-card mi-calendar-card">
+            <div class="mi-card-header"><div><span class="mi-calendar-eyebrow"><i class="bi bi-calendar2-week"></i> Agenda personal</span><h2>Mi calendario</h2><p>Eventos personales y, cuando tus permisos lo permiten, programación operativa de servicios. Las funciones laborales requieren expediente de trabajador.</p></div><button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalEventoPersonal"><i class="bi bi-plus-circle"></i> Evento personal</button></div>
+            <div id="miEspacioCalendar" data-events-url="{% url 'mi_espacio:calendario_eventos' %}" data-create-url="{% url 'mi_espacio:calendario_evento_crear' %}" data-delete-url-template="/mi-espacio/calendario/personal/0/eliminar/"></div>
         </div>
 
     </div>
 
     {% endif %}
+
+    <div class="modal fade" id="modalEventoPersonal" tabindex="-1" aria-labelledby="modalEventoPersonalLabel" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form id="formEventoPersonal">{% csrf_token %}<div class="modal-header"><h5 class="modal-title" id="modalEventoPersonalLabel">Nuevo evento personal</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body"><div id="eventoPersonalError" class="alert alert-danger d-none"></div><div class="mb-3"><label class="form-label" for="eventoPersonalTitulo">Título</label><input class="form-control" id="eventoPersonalTitulo" name="titulo" maxlength="160" required></div><div class="row g-3"><div class="col-md-6"><label class="form-label" for="eventoPersonalInicio">Inicio</label><input class="form-control" id="eventoPersonalInicio" name="inicio" type="datetime-local" required></div><div class="col-md-6"><label class="form-label" for="eventoPersonalFin">Fin</label><input class="form-control" id="eventoPersonalFin" name="fin" type="datetime-local"></div></div><div class="form-check my-3"><input class="form-check-input" id="eventoPersonalTodoDia" name="todo_el_dia" value="1" type="checkbox"><label class="form-check-label" for="eventoPersonalTodoDia">Todo el día</label></div><label class="form-label" for="eventoPersonalDescripcion">Descripción</label><textarea class="form-control" id="eventoPersonalDescripcion" name="descripcion" rows="3"></textarea></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar evento</button></div></form></div></div></div>
 
 </section>
 

@@ -154,7 +154,7 @@
                                            name="detalles"
                                            value="{{ detalle.id }}"
                                            {% if detalle.marcado %}checked{% endif %}
-                                           {% if checklist.esta_firmado %}disabled{% endif %}>
+                                           {% if not puede_editar_checklist or checklist.estado != 'EN_PROCESO' %}disabled{% endif %}>
                                 </td>
 
                                 <td>{{ detalle.orden }}</td>
@@ -176,7 +176,7 @@
                 </table>
             </div>
 
-            {% if not checklist.esta_firmado %}
+            {% if puede_editar_checklist and checklist.estado == 'EN_PROCESO' %}
                 <div class="ui-actions mt-3">
                     <button type="submit" class="btn btn-primary">
                         <i class="bi bi-save"></i>
@@ -211,7 +211,7 @@
                     </p>
                 {% endif %}
 
-                {% if not checklist.esta_firmado %}
+                {% if puede_editar_checklist and checklist.estado == 'EN_PROCESO' %}
                     <form method="post"
                           action="{% url 'reglamento:checklist_induccion_generar_documento' checklist.id %}?embed=1"
                           data-sipres-page-loader="true">
@@ -251,7 +251,7 @@
                             Documento firmado guardado correctamente en Reglamento.
                         </p>
                     {% endif %}
-                {% else %}
+                {% elif puede_editar_checklist and checklist.puede_subir_firmado %}
                     <p class="ui-muted">
                         Sube el PDF, foto o escaneo del documento firmado físicamente.
                     </p>
@@ -283,6 +283,18 @@
                             Subir firmado
                         </button>
                     </form>
+                {% elif checklist.estado == 'LISTO_PARA_FIRMA' %}
+                    <p class="ui-muted">
+                        El documento está listo para firma física.
+                    </p>
+                {% elif checklist.estado == 'CANCELADO' %}
+                    <p class="ui-muted">
+                        Este checklist está cancelado y no admite modificaciones.
+                    </p>
+                {% else %}
+                    <p class="ui-muted">
+                        Primero genera el documento Word para habilitar la carga del firmado.
+                    </p>
                 {% endif %}
             </div>
 

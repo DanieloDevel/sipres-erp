@@ -105,7 +105,12 @@ class AdministracionPlantillasContractualesTests(TestCase):
         ):
             with self.subTest(campo=nombre):
                 self.assertContains(respuesta, f'name="{nombre}"')
-        self.assertContains(respuesta, '<textarea', count=2)
+        formulario = respuesta.context["form"]
+        self.assertEqual(
+            [nombre for nombre, campo in formulario.fields.items()
+             if campo.widget.__class__.__name__ == "Textarea"],
+            ["descripcion", "variables_detectadas"],
+        )
 
     def test_variables_contractuales_se_guardan_desde_formulario(self):
         formulario = PlantillaContratoNuevaForm(

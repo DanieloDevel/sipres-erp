@@ -25,14 +25,22 @@ def obtener_permiso_individual(perfil, clave_modulo):
 
 
 def obtener_permiso_rol(perfil, clave_modulo):
-    if not perfil or not perfil.rol:
+    if not perfil:
+        return None
+
+    roles_ids = list(
+        perfil.roles_adicionales.filter(activo=True).values_list('pk', flat=True)
+    )
+    if perfil.rol_id and perfil.rol.activo:
+        roles_ids.append(perfil.rol_id)
+    if not roles_ids:
         return None
 
     return PermisoRolModulo.objects.select_related('modulo').filter(
-        rol=perfil.rol,
+        rol_id__in=roles_ids,
         modulo__clave=clave_modulo,
         modulo__activo=True
-    ).first()
+    ).order_by('pk').first()
 
 
 def permiso_tiene_accion(permiso, accion):
@@ -46,13 +54,22 @@ def permiso_tiene_accion(permiso, accion):
         'eliminar': permiso.puede_eliminar,
         'autorizar': permiso.puede_autorizar,
         'enviar': permiso.puede_enviar,
+        'registrar_entrada_manual': permiso.puede_registrar_entrada_manual,
+        'ver_logs_operativos': permiso.puede_ver_logs_operativos,
+        'preparar_material': permiso.puede_preparar_material,
+        'entregar_material': permiso.puede_entregar_material,
+        'conciliar_devolucion': permiso.puede_conciliar_devolucion,
+        'ajustar_inventario': permiso.puede_ajustar_inventario,
+        'trasladar_inventario': permiso.puede_trasladar_inventario,
+        'resolver_incidencias': permiso.puede_resolver_incidencias,
+        'administrar_catalogos': permiso.puede_administrar_catalogos,
     }
 
     return mapa_permisos.get(accion, False)
 
 
 def usuario_tiene_permiso(user, clave_modulo, accion='ver'):
-    if not user or not user.is_authenticated:
+    if not user or not user.is_authenticated or not user.is_active:
         return False
 
     if user.is_superuser:
@@ -68,13 +85,69 @@ def usuario_tiene_permiso(user, clave_modulo, accion='ver'):
     if permiso_individual and permiso_tiene_accion(permiso_individual, accion):
         return True
 
-    permiso_rol = obtener_permiso_rol(perfil, clave_modulo)
+    roles_ids = list(
+        perfil.roles_adicionales.filter(activo=True).values_list('pk', flat=True)
+    )
+    if perfil.rol_id and perfil.rol.activo:
+        roles_ids.append(perfil.rol_id)
+    if not roles_ids:
+        return False
 
-    return permiso_tiene_accion(permiso_rol, accion)
+    campo = {
+        'ver': 'puede_ver',
+        'crear': 'puede_crear',
+        'editar': 'puede_editar',
+        'eliminar': 'puede_eliminar',
+        'autorizar': 'puede_autorizar',
+        'enviar': 'puede_enviar',
+        'registrar_entrada_manual': 'puede_registrar_entrada_manual',
+        'ver_logs_operativos': 'puede_ver_logs_operativos',
+        'preparar_material': 'puede_preparar_material',
+        'entregar_material': 'puede_entregar_material',
+        'conciliar_devolucion': 'puede_conciliar_devolucion',
+        'ajustar_inventario': 'puede_ajustar_inventario',
+        'trasladar_inventario': 'puede_trasladar_inventario',
+        'resolver_incidencias': 'puede_resolver_incidencias',
+        'administrar_catalogos': 'puede_administrar_catalogos',
+    }.get(accion)
+    return bool(
+        campo
+        and PermisoRolModulo.objects.filter(
+            rol_id__in=roles_ids,
+            modulo__clave=clave_modulo,
+            modulo__activo=True,
+            **{campo: True},
+        ).exists()
+    )
 
 
 def usuario_puede_ver_modulo(user, clave_modulo):
     return usuario_tiene_permiso(user, clave_modulo, 'ver')
+
+
+def usuario_puede_ver_logs_operativos(user):
+    """Acceso transversal: Dirección vigente o concesión explícita de Sistema."""
+    if not user or not user.is_authenticated or not user.is_active:
+        return False
+    if user.is_superuser:
+        return True
+    perfil = obtener_perfil_usuario(user)
+    if not perfil or not perfil.activo:
+        return False
+    trabajador = perfil.trabajador
+    if trabajador is not None and not trabajador.activo:
+        return False
+    permiso_explicito = usuario_tiene_permiso(
+        user, 'SISTEMA', 'ver_logs_operativos'
+    )
+    rol = perfil.rol
+    direccion_vigente = bool(
+        rol
+        and rol.activo
+        and rol.area == rol.AreaSistema.DIRECCION
+        and usuario_tiene_permiso(user, 'DIRECCION', 'ver')
+    )
+    return permiso_explicito or direccion_vigente
 
 
 def obtener_modulos_visibles_usuario(user):
@@ -138,6 +211,15 @@ def obtener_accesos_efectivos_usuario(user):
                 'puede_eliminar': True,
                 'puede_autorizar': True,
                 'puede_enviar': True,
+                'puede_registrar_entrada_manual': True,
+                'puede_ver_logs_operativos': True,
+                'puede_preparar_material': True,
+                'puede_entregar_material': True,
+                'puede_conciliar_devolucion': True,
+                'puede_ajustar_inventario': True,
+                'puede_trasladar_inventario': True,
+                'puede_resolver_incidencias': True,
+                'puede_administrar_catalogos': True,
             })
 
         return accesos
@@ -164,6 +246,14 @@ def obtener_accesos_efectivos_usuario(user):
         puede_eliminar_rol = permiso_rol.puede_eliminar if permiso_rol else False
         puede_autorizar_rol = permiso_rol.puede_autorizar if permiso_rol else False
         puede_enviar_rol = permiso_rol.puede_enviar if permiso_rol else False
+        puede_entrada_manual_rol = permiso_rol.puede_registrar_entrada_manual if permiso_rol else False
+        puede_logs_rol = permiso_rol.puede_ver_logs_operativos if permiso_rol else False
+        granulares_rol = {campo: getattr(permiso_rol, campo, False) for campo in (
+            'puede_preparar_material', 'puede_entregar_material',
+            'puede_conciliar_devolucion', 'puede_ajustar_inventario',
+            'puede_trasladar_inventario', 'puede_resolver_incidencias',
+            'puede_administrar_catalogos',
+        )}
 
         puede_ver_individual = permiso_individual.puede_ver if permiso_individual else False
         puede_crear_individual = permiso_individual.puede_crear if permiso_individual else False
@@ -171,6 +261,9 @@ def obtener_accesos_efectivos_usuario(user):
         puede_eliminar_individual = permiso_individual.puede_eliminar if permiso_individual else False
         puede_autorizar_individual = permiso_individual.puede_autorizar if permiso_individual else False
         puede_enviar_individual = permiso_individual.puede_enviar if permiso_individual else False
+        puede_entrada_manual_individual = permiso_individual.puede_registrar_entrada_manual if permiso_individual else False
+        puede_logs_individual = permiso_individual.puede_ver_logs_operativos if permiso_individual else False
+        granulares_individual = {campo: getattr(permiso_individual, campo, False) for campo in granulares_rol}
 
         puede_ver = puede_ver_rol or puede_ver_individual
         puede_crear = puede_crear_rol or puede_crear_individual
@@ -178,6 +271,9 @@ def obtener_accesos_efectivos_usuario(user):
         puede_eliminar = puede_eliminar_rol or puede_eliminar_individual
         puede_autorizar = puede_autorizar_rol or puede_autorizar_individual
         puede_enviar = puede_enviar_rol or puede_enviar_individual
+        puede_registrar_entrada_manual = puede_entrada_manual_rol or puede_entrada_manual_individual
+        puede_ver_logs_operativos = puede_logs_rol or puede_logs_individual
+        granulares = {campo: granulares_rol[campo] or granulares_individual[campo] for campo in granulares_rol}
 
         if not any([
             puede_ver,
@@ -186,6 +282,9 @@ def obtener_accesos_efectivos_usuario(user):
             puede_eliminar,
             puede_autorizar,
             puede_enviar,
+            puede_registrar_entrada_manual,
+            puede_ver_logs_operativos,
+            *granulares.values(),
         ]):
             continue
 
@@ -207,6 +306,9 @@ def obtener_accesos_efectivos_usuario(user):
             'puede_eliminar': puede_eliminar,
             'puede_autorizar': puede_autorizar,
             'puede_enviar': puede_enviar,
+            'puede_registrar_entrada_manual': puede_registrar_entrada_manual,
+            'puede_ver_logs_operativos': puede_ver_logs_operativos,
+            **granulares,
         })
 
     return accesos

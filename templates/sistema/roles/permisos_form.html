@@ -41,6 +41,9 @@
                         <th>Eliminar</th>
                         <th>Autorizar</th>
                         <th>Enviar</th>
+                        <th>Entrada manual</th>
+                        <th>Operación Almacén</th>
+                        <th>Logs operativos</th>
                     </tr>
                 </thead>
 
@@ -54,7 +57,19 @@
                             </strong>
                             <small>{{ permiso.modulo.clave }}</small>
                         </td>
-
+                        <td>
+                            {% if permiso.modulo.clave == 'ALMACEN' %}
+                            <div class="d-grid gap-1 text-start small">
+                                <label><input type="checkbox" name="permiso_{{ permiso.id }}_preparar_material" {% if permiso.puede_preparar_material %}checked{% endif %}> Preparar/reservar</label>
+                                <label><input type="checkbox" name="permiso_{{ permiso.id }}_entregar_material" {% if permiso.puede_entregar_material %}checked{% endif %}> Entregar</label>
+                                <label><input type="checkbox" name="permiso_{{ permiso.id }}_conciliar_devolucion" {% if permiso.puede_conciliar_devolucion %}checked{% endif %}> Conciliar</label>
+                                <label><input type="checkbox" name="permiso_{{ permiso.id }}_ajustar_inventario" {% if permiso.puede_ajustar_inventario %}checked{% endif %}> Ajustar</label>
+                                <label><input type="checkbox" name="permiso_{{ permiso.id }}_trasladar_inventario" {% if permiso.puede_trasladar_inventario %}checked{% endif %}> Trasladar</label>
+                                <label><input type="checkbox" name="permiso_{{ permiso.id }}_resolver_incidencias" {% if permiso.puede_resolver_incidencias %}checked{% endif %}> Incidencias</label>
+                                <label><input type="checkbox" name="permiso_{{ permiso.id }}_administrar_catalogos" {% if permiso.puede_administrar_catalogos %}checked{% endif %}> Catálogos</label>
+                            </div>
+                            {% else %}<span class="text-muted">—</span>{% endif %}
+                        </td>
                         <td>
                             <input type="checkbox" name="permiso_{{ permiso.id }}_ver" class="form-check-input" {% if permiso.puede_ver %}checked{% endif %}>
                         </td>
@@ -77,6 +92,16 @@
 
                         <td>
                             <input type="checkbox" name="permiso_{{ permiso.id }}_enviar" class="form-check-input" {% if permiso.puede_enviar %}checked{% endif %}>
+                        </td>
+                        <td>
+                            {% if permiso.modulo.clave == 'ALMACEN' %}
+                            <input type="checkbox" name="permiso_{{ permiso.id }}_registrar_entrada_manual" class="form-check-input" {% if permiso.puede_registrar_entrada_manual %}checked{% endif %} title="Registrar entradas manuales de inventario">
+                            {% else %}<span class="text-muted">—</span>{% endif %}
+                        </td>
+                        <td>
+                            {% if permiso.modulo.clave == 'SISTEMA' %}
+                            <input type="checkbox" name="permiso_{{ permiso.id }}_ver_logs_operativos" class="form-check-input" {% if permiso.puede_ver_logs_operativos %}checked{% endif %} title="Consultar auditoría transversal">
+                            {% else %}<span class="text-muted">—</span>{% endif %}
                         </td>
                     </tr>
                     {% endfor %}

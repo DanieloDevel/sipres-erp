@@ -1,5 +1,5 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}Sistema{% endblock %}
 
@@ -41,6 +41,17 @@
                 <small>{{ modulos_activos }} activo(s)</small>
             </div>
         </div>
+
+        {% if request.user|puede_ver_logs_operativos %}
+        <a href="{% url 'sistema:logs_operativos' %}?embed=1" class="ui-kpi-card">
+            <i class="bi bi-journal-text"></i>
+            <div>
+                <span>Logs operativos</span>
+                <strong><i class="bi bi-arrow-right"></i></strong>
+                <small>Auditoría transversal</small>
+            </div>
+        </a>
+        {% endif %}
 
         <div class="ui-kpi-card">
             <i class="bi bi-people"></i>

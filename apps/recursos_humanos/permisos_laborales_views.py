@@ -2,9 +2,10 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.http import FileResponse, Http404
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_safe
+from apps.core.respuestas_archivos import respuesta_archivo_privado
 from apps.sistema.decorators import permiso_modulo_required
 from .models import PermisoLaboral, Trabajador
 from .validators import validar_documento_laboral
@@ -86,8 +87,12 @@ def resolver(request, pk):
 
 @login_required
 @permiso_modulo_required("RRHH", "ver")
+@require_safe
 def evidencia(request, pk):
     permiso = get_object_or_404(PermisoLaboral, pk=pk)
     if not permiso.evidencia:
         raise Http404
-    return FileResponse(permiso.evidencia.open("rb"), as_attachment=True)
+    return respuesta_archivo_privado(
+        permiso.evidencia.open("rb"),
+        nombre=permiso.evidencia.name,
+    )

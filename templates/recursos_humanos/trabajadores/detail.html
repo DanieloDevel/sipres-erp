@@ -60,6 +60,8 @@
                 <span class="ui-badge danger">Inactivo</span>
                 {% endif %}
 
+                <span class="ui-badge {% if trabajador.estado_expediente == 'PENDIENTE' %}warning{% else %}success{% endif %}">{{ trabajador.get_estado_expediente_display }}</span>
+
                 <span class="ui-badge muted">
                     {{ trabajador.get_sexo_display }}
                 </span>
@@ -185,6 +187,10 @@
                 <div>
                     <span>NSS</span>
                     <strong>{{ trabajador.nss|default:"N/A" }}</strong>
+                </div>
+                <div>
+                    <span>Alta ante el IMSS</span>
+                    <strong>{{ trabajador.fecha_alta_imss|default:"Pendiente" }}</strong>
                 </div>
 
                 <div>
@@ -448,6 +454,33 @@
             <p class="ui-observations">
                 {{ trabajador.observaciones|default:"Sin observaciones registradas." }}
             </p>
+        </div>
+
+        <div class="ui-detail-card ui-detail-card-wide">
+            <div class="ui-detail-title">
+                <i class="bi bi-megaphone"></i>
+                <h3>Memorándums recibidos</h3>
+            </div>
+
+            {% if memorandums_recibidos %}
+            <div class="ui-table-wrap">
+                <table class="ui-table">
+                    <thead><tr><th>Folio</th><th>Asunto</th><th>Fecha</th><th></th></tr></thead>
+                    <tbody>
+                    {% for memorandum in memorandums_recibidos %}
+                    <tr>
+                        <td>{{ memorandum.folio|default:"Sin folio" }}</td>
+                        <td>{{ memorandum.asunto }}</td>
+                        <td>{{ memorandum.fecha_emision|date:"d/m/Y" }}</td>
+                        <td><a href="{% url 'recursos_humanos:memorandum_detail' memorandum.pk %}?embed=1">Ver</a></td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="ui-observations">Sin memorándums registrados.</p>
+            {% endif %}
         </div>
 
     </div>

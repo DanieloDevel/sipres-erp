@@ -1,0 +1,35 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Logs operativos | Sistema{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/sistema/logs_operativos.css' %}">{% endblock %}
+{% block content %}
+<main class="sipres-page logs-page">
+  <header class="sipres-page-header"><div><h1 class="sipres-page-title"><i class="bi bi-journal-text"></i> Logs operativos</h1><p class="sipres-page-subtitle">Auditoría transversal de operaciones relevantes. Los historiales especializados permanecen en cada módulo.</p></div></header>
+  <section class="sipres-card sipres-card--compact logs-filters-card">
+    <form method="get" class="logs-filters">
+      <input type="hidden" name="embed" value="1">
+      <label><span>Desde</span><input class="sipres-input" type="date" name="fecha_desde" value="{{ filtros.fecha_desde }}"></label>
+      <label><span>Hasta</span><input class="sipres-input" type="date" name="fecha_hasta" value="{{ filtros.fecha_hasta }}"></label>
+      <label><span>Módulo</span><select class="sipres-select" name="modulo"><option value="">Todos</option>{% for item in modulos %}<option value="{{ item }}" {% if filtros.modulo == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+      <label><span>Acción</span><select class="sipres-select" name="accion"><option value="">Todas</option>{% for item in acciones %}<option value="{{ item }}" {% if filtros.accion == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+      <label><span>Resultado</span><select class="sipres-select" name="resultado"><option value="">Todos</option>{% for valor, etiqueta in resultados %}<option value="{{ valor }}" {% if filtros.resultado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></label>
+      <label><span>Origen</span><select class="sipres-select" name="origen"><option value="">Todos</option>{% for valor, etiqueta in origenes %}<option value="{{ valor }}" {% if filtros.origen == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></label>
+      <label><span>Actor</span><input class="sipres-input" name="actor" value="{{ filtros.actor }}" placeholder="Usuario o nombre"></label>
+      <label><span>Expediente ID</span><input class="sipres-input" inputmode="numeric" name="expediente" value="{{ filtros.expediente }}"></label>
+      <label><span>Tipo de entidad</span><input class="sipres-input" name="entidad_tipo" value="{{ filtros.entidad_tipo }}" placeholder="ventas.Cotizacion"></label>
+      <label><span>ID de entidad</span><input class="sipres-input" name="entidad_id" value="{{ filtros.entidad_id }}"></label>
+      <label><span>Documento / folio</span><input class="sipres-input" name="documento" value="{{ filtros.documento }}"></label>
+      <label class="logs-filter-wide"><span>Correlación</span><input class="sipres-input" name="correlacion" value="{{ filtros.correlacion }}" placeholder="UUID de la operación"></label>
+      <div class="logs-filter-actions"><a class="sipres-btn sipres-btn-secondary" href="{% url 'sistema:logs_operativos' %}?embed=1"><i class="bi bi-eraser"></i> Limpiar</a><button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-search"></i> Buscar</button></div>
+    </form>
+  </section>
+  <section class="sipres-card">
+    <div class="logs-table-summary">{{ pagina.paginator.count }} evento{{ pagina.paginator.count|pluralize }} encontrado{{ pagina.paginator.count|pluralize }}</div>
+    <div class="sipres-table-wrap"><table class="sipres-table logs-table"><thead><tr><th>Fecha / hora</th><th>Módulo y acción</th><th>Resultado</th><th>Actor</th><th>Objeto afectado</th><th>Referencia</th><th></th></tr></thead><tbody>
+      {% for evento in pagina %}<tr><td><strong>{{ evento.ocurrido_en|date:"d/m/Y" }}</strong><small>{{ evento.ocurrido_en|date:"H:i:s" }}</small></td><td><span class="logs-module">{{ evento.modulo }}</span><strong>{{ evento.accion }}</strong></td><td><span class="logs-result logs-result--{{ evento.resultado|lower }}">{{ evento.get_resultado_display }}</span></td><td><strong>{{ evento.actor_nombre_snapshot|default:evento.actor_username_snapshot }}</strong><small>{{ evento.get_actor_tipo_display }} · {{ evento.get_origen_display }}</small></td><td><strong>{{ evento.entidad_etiqueta|default:evento.entidad_tipo }}</strong><small>{{ evento.entidad_tipo }}{% if evento.entidad_id %} #{{ evento.entidad_id }}{% endif %}</small></td><td>{{ evento.documento_referencia|default:"—" }}</td><td><a class="sipres-btn sipres-btn-secondary" href="{% url 'sistema:logs_operativos_detail' evento.pk %}?embed=1"><i class="bi bi-eye"></i> Detalle</a></td></tr>
+      {% empty %}<tr><td colspan="7"><div class="logs-empty"><i class="bi bi-journal-x"></i><h3>Sin eventos operativos</h3><p>Los registros aparecerán cuando se instrumenten operaciones relevantes. Cambiar filtros no genera eventos.</p></div></td></tr>{% endfor %}
+    </tbody></table></div>
+    {% if pagina.paginator.num_pages > 1 %}<nav class="logs-pagination" aria-label="Paginación de logs">{% if pagina.has_previous %}<a class="sipres-btn sipres-btn-secondary" href="?{% if query_paginacion %}{{ query_paginacion }}&{% endif %}page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}<span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>{% if pagina.has_next %}<a class="sipres-btn sipres-btn-secondary" href="?{% if query_paginacion %}{{ query_paginacion }}&{% endif %}page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}</nav>{% endif %}
+  </section>
+</main>
+{% endblock %}

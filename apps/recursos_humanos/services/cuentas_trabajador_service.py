@@ -149,8 +149,7 @@ def obtener_rol_trabajador(trabajador):
     rol = (
         RolSistema.objects
         .filter(
-            area=area_sistema,
-            jerarquia=jerarquia_sistema,
+            clave=RolSistema.clave_institucional(area_sistema, jerarquia_sistema),
             activo=True,
         )
         .first()
@@ -257,6 +256,21 @@ def crear_cuenta_trabajador(trabajador):
     # a escribir usuario=None.
     trabajador_original.usuario = usuario
 
+    from apps.sistema.models import EventoOperativo
+    from apps.sistema.services.auditoria_administrativa import snapshot_usuario
+    from apps.sistema.services.auditoria_operativa import registrar_evento_operativo
+    estado = snapshot_usuario(usuario)
+    registrar_evento_operativo(
+        modulo='SISTEMA', accion='USUARIO_CREADO',
+        resultado=EventoOperativo.Resultado.EXITOSO,
+        descripcion=f'Se creó la cuenta {usuario.username} desde Recursos Humanos.',
+        entidad_tipo='auth.User', entidad_id=usuario.pk,
+        entidad_etiqueta=usuario.username,
+        despues={'estado': estado},
+        referencias={'usuario_id': usuario.pk, 'rol_id': rol.pk},
+        origen=None,
+    )
+
     return {
         "usuario": usuario,
         "perfil": perfil,
@@ -317,6 +331,11 @@ def actualizar_rol_cuenta_trabajador(trabajador):
             "a otro trabajador."
         )
 
+    rol_anterior_id = perfil.rol_id
+    activo_anterior = perfil.activo
+    from apps.sistema.services.auditoria_administrativa import snapshot_usuario
+    estado_anterior = snapshot_usuario(trabajador.usuario)
+
     perfil.trabajador = trabajador
     perfil.rol = rol
     perfil.activo = trabajador.activo
@@ -329,5 +348,35 @@ def actualizar_rol_cuenta_trabajador(trabajador):
             "actualizado_en",
         ]
     )
+
+    if rol_anterior_id != rol.pk or activo_anterior != perfil.activo:
+        from apps.sistema.models import EventoOperativo
+        from apps.sistema.services.auditoria_operativa import registrar_evento_operativo
+        estado_posterior = snapshot_usuario(trabajador.usuario)
+        if rol_anterior_id != rol.pk:
+            registrar_evento_operativo(
+                modulo='SISTEMA', accion='ROL_CAMBIADO',
+                resultado=EventoOperativo.Resultado.EXITOSO,
+                descripcion=f'Se sincronizó el rol de {trabajador.usuario.username} desde Recursos Humanos.',
+                entidad_tipo='auth.User', entidad_id=trabajador.usuario_id,
+                entidad_etiqueta=trabajador.usuario.username,
+                antes={'estado': estado_anterior},
+                despues={'estado': estado_posterior},
+                referencias={'usuario_id': trabajador.usuario_id, 'rol_id': rol.pk},
+                metadatos={'campos_modificados': ['rol']}, origen=None,
+            )
+        if activo_anterior != perfil.activo:
+            accion = 'USUARIO_ACTIVADO' if perfil.activo else 'USUARIO_DESACTIVADO'
+            registrar_evento_operativo(
+                modulo='SISTEMA', accion=accion,
+                resultado=EventoOperativo.Resultado.EXITOSO,
+                descripcion=f'Se sincronizó el estado de {trabajador.usuario.username} desde Recursos Humanos.',
+                entidad_tipo='auth.User', entidad_id=trabajador.usuario_id,
+                entidad_etiqueta=trabajador.usuario.username,
+                antes={'estado': estado_anterior},
+                despues={'estado': estado_posterior},
+                referencias={'usuario_id': trabajador.usuario_id, 'rol_id': rol.pk},
+                metadatos={'campos_modificados': ['perfil_activo']}, origen=None,
+            )
 
     return rol

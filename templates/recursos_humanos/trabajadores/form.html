@@ -21,7 +21,7 @@
             <p>Captura la información laboral, fiscal y documental del trabajador.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="ui-btn-light">
+        <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="ui-btn-light">
             <i class="bi bi-arrow-left"></i>
             Volver
         </a>
@@ -42,6 +42,17 @@
         {% if form.non_field_errors %}
         <div class="alert alert-danger">
             {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+        {% if trabajador.informacion_pendiente_activa %}
+        <div class="alert alert-warning" role="status">
+            <strong>Expediente pendiente de información.</strong>
+            <p class="mb-2">RRHH debe confirmar los siguientes datos. Los valores originales se conservan únicamente como referencia privada.</p>
+            <ul class="mb-0">
+                {% for campo, detalle in trabajador.informacion_pendiente_activa.items %}
+                <li><strong>{{ campo|capfirst }}:</strong> {{ detalle.valor_original|default:"Sin valor proporcionado" }} — {{ detalle.motivo }}</li>
+                {% endfor %}
+            </ul>
         </div>
         {% endif %}
         {% if form.errors %}
@@ -149,6 +160,11 @@
                     <label class="form-label fw-semibold">{{ form.nss.label }}</label>
                     {{ form.nss }}
                     {% for error in form.nss.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">{{ form.fecha_alta_imss.label }}</label>
+                    {{ form.fecha_alta_imss }}
+                    {% for error in form.fecha_alta_imss.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
                 </div>
             </div>
         </div>
@@ -327,7 +343,7 @@
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">{{ form.salario_real_diario.label }}</label>
                     {{ form.salario_real_diario }}
-                    <div class="form-text">Dato interno de Recursos Humanos; no se imprime automáticamente en el contrato.</div>
+                    <div class="form-text">Dato interno de Recursos Humanos. Puede permanecer pendiente en expedientes importados, pero será obligatorio antes de generar un contrato.</div>
                     {% for error in form.salario_real_diario.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
                 </div>
 
@@ -455,7 +471,7 @@
         </div>
 
         <div class="ui-form-actions">
-            <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1" class="ui-btn-light">
+            <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="ui-btn-light">
                 Cancelar
             </a>
 

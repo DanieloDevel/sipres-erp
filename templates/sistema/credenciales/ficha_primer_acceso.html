@@ -1,0 +1,18 @@
+{% load static %}
+<!doctype html><html lang="es"><head><meta charset="utf-8"><style>
+@page{size:letter;margin:18mm}body{font-family:Arial,sans-serif;color:#17233c;font-size:12pt}
+header{border-bottom:3px solid #155eef;padding-bottom:12px;margin-bottom:24px}header img{width:72px;vertical-align:middle}
+h1{display:inline-block;margin:0 0 0 14px;font-size:20pt;vertical-align:middle}.dato{margin:12px 0;padding:10px 14px;background:#f3f6fb;border-radius:6px}
+.secreto{font-family:monospace;font-size:14pt;letter-spacing:.4px}.aviso{margin-top:28px;padding:14px;border:1px solid #d3dbea}
+footer{margin-top:30px;font-size:9pt;color:#5d687a}
+</style></head><body>
+<header><img src="{% static 'img/logo/logo_gds.png' %}" alt="GDS"><h1>SiPREs · Primer acceso</h1></header>
+<p>Esta ficha es personal y confidencial. Entréguese únicamente a:</p>
+<div class="dato"><strong>{{ trabajador.nombre_completo }}</strong></div>
+<div class="dato">Usuario: <strong>{{ username }}</strong></div>
+<div class="dato">Contraseña temporal: <strong class="secreto">{{ password_temporal }}</strong></div>
+<div class="dato">Acceso: <strong>{{ acceso_url }}</strong></div>
+<ol><li>Ingrese con el usuario y contraseña temporal indicados.</li><li>El sistema solicitará crear una contraseña personal.</li><li>No comparta esta ficha ni reutilice la contraseña temporal.</li></ol>
+<div class="aviso">Si esta ficha se pierde antes de entregarse, informe al administrador. La contraseña deberá restablecerse y esta ficha quedará anulada.</div>
+<footer>Folio {{ folio }} · La contraseña no se conserva en el comprobante administrativo.</footer>
+</body></html>

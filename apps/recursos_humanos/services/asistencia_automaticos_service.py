@@ -2,7 +2,9 @@ from apps.recursos_humanos.models import (
     AsistenciaDiaria,
     SolicitudVacaciones,
     IncapacidadTrabajador,
-    DiaNoLaborable,
+)
+from apps.recursos_humanos.services.calendario_laboral_service import (
+    es_no_laborable_para_trabajador,
 )
 
 from apps.recursos_humanos.services.vacaciones_service import (
@@ -57,39 +59,6 @@ def trabajador_tiene_vacaciones_aprobadas_en_fecha(trabajador, fecha):
 
         if fecha in fechas_validas:
             return True
-
-    return False
-
-
-def es_no_laborable_para_trabajador(trabajador, fecha):
-    """
-    Día no laborable:
-    - Aplica si es general para todas las empresas.
-    - O si corresponde a la empresa del trabajador.
-    """
-
-    if not trabajador:
-        return False
-
-    empresa = trabajador.empresa
-
-    existe_general = DiaNoLaborable.objects.filter(
-        activo=True,
-        empresa__isnull=True,
-        fecha_inicio__lte=fecha,
-        fecha_fin__gte=fecha,
-    ).exists()
-
-    if existe_general:
-        return True
-
-    if empresa:
-        return DiaNoLaborable.objects.filter(
-            activo=True,
-            empresa=empresa,
-            fecha_inicio__lte=fecha,
-            fecha_fin__gte=fecha,
-        ).exists()
 
     return False
 

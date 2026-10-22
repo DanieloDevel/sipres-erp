@@ -214,6 +214,10 @@ def obtener_destinatarios_memorandum(memorandum):
         )
     elif memorandum.tipo_destinatario == Memorandum.DestinatarioTipo.TRABAJADOR:
         trabajadores = trabajadores.filter(pk=memorandum.trabajador_id)
+    elif memorandum.tipo_destinatario == Memorandum.DestinatarioTipo.TRABAJADORES:
+        return memorandum.destinatarios.select_related('area').order_by(
+            'area__nombre', 'apellido_paterno', 'apellido_materno', 'nombre'
+        )
     return trabajadores.select_related('area').order_by(
         'area__nombre', 'apellido_paterno', 'apellido_materno', 'nombre'
     )
