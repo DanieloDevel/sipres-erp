@@ -1,0 +1,94 @@
+name: sipres-servidor
+
+services:
+  db_servidor:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: sipres_docker_curado
+      MARIADB_USER: sipres_docker_curado
+      MARIADB_PASSWORD: ${SIPRES_SERVER_DB_PASSWORD:?Falta SIPRES_SERVER_DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${SIPRES_SERVER_ROOT_PASSWORD:?Falta SIPRES_SERVER_ROOT_PASSWORD}
+    volumes:
+      - sipres_servidor_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      datos_servidor:
+        aliases:
+          # Compatibilidad deliberada con docker_curado_guard.py.
+          - db_limpio
+
+  web_servidor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - >-
+        python manage.py collectstatic --noinput &&
+        exec gunicorn config.wsgi:application
+        --bind 0.0.0.0:8000 --workers 2 --timeout 120
+        --access-logfile - --error-logfile -
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings_docker_servidor
+      SECRET_KEY: ${SIPRES_SERVER_SECRET_KEY:?Falta SIPRES_SERVER_SECRET_KEY}
+      ALLOWED_HOSTS: ${SIPRES_SERVER_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      CSRF_TRUSTED_ORIGINS: ${SIPRES_SERVER_CSRF_TRUSTED_ORIGINS:-http://localhost:8100,http://127.0.0.1:8100}
+      DB_NAME: sipres_docker_curado
+      DB_USER: sipres_docker_curado
+      DB_PASSWORD: ${SIPRES_SERVER_DB_PASSWORD:?Falta SIPRES_SERVER_DB_PASSWORD}
+      DB_HOST: db_limpio
+      DB_PORT: "3306"
+      SIPRES_CURADO_CONFIRM_ISOLATION: SIPRES_DOCKER_CURADO_AISLADO
+      SIPRES_SERVER_LOCAL_HTTP: "True"
+      SITE_SURVEY_API_KEY: ""
+      GEMINI_API_KEY: ""
+      CENTRO_REPORTES_EXTERNAL_URL: ""
+    volumes:
+      - sipres_servidor_media:/app/media-servidor
+      - sipres_servidor_static:/app/staticfiles-servidor
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    depends_on:
+      db_servidor:
+        condition: service_healthy
+    networks:
+      - datos_servidor
+      - web_servidor
+
+  nginx_servidor:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8100:80"
+    volumes:
+      - ./docker/nginx/servidor.conf:/etc/nginx/conf.d/default.conf:ro
+      - sipres_servidor_static:/app/staticfiles:ro
+    depends_on:
+      - web_servidor
+    networks:
+      - web_servidor
+
+networks:
+  datos_servidor:
+    name: sipres_servidor_datos
+    driver: bridge
+    internal: true
+  web_servidor:
+    name: sipres_servidor_web
+    driver: bridge
+
+volumes:
+  sipres_servidor_db_data:
+    name: sipres_servidor_db_data
+  sipres_servidor_media:
+    name: sipres_servidor_media
+  sipres_servidor_static:
+    name: sipres_servidor_static
