@@ -1,0 +1,72 @@
+
+name: sipres-laboratorio
+
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: sipres_docker
+      MARIADB_USER: sipres_docker
+      MARIADB_PASSWORD: ${SIPRES_DOCKER_DB_PASSWORD:?Falta contraseña}
+      MARIADB_ROOT_PASSWORD: ${SIPRES_DOCKER_ROOT_PASSWORD:?Falta contraseña root}
+    volumes:
+      - sipres_db_data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD
+        - healthcheck.sh
+        - --connect
+        - --innodb_initialized
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - interna
+  nginx:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8089:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - sipres_static:/app/staticfiles:ro
+    depends_on:
+      - web
+    networks:
+      - interna
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings_docker
+      SECRET_KEY: ${SIPRES_DOCKER_SECRET_KEY:?Falta SECRET_KEY}
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      CSRF_TRUSTED_ORIGINS: http://localhost:8089
+      DB_NAME: sipres_docker
+      DB_USER: sipres_docker
+      DB_PASSWORD: ${SIPRES_DOCKER_DB_PASSWORD:?Falta contraseña}
+      DB_HOST: db
+      DB_PORT: "3306"
+      DOCKER_LOCAL_HTTP: "True"
+    ports:
+      - "127.0.0.1:8088:8000"
+    volumes:
+      - sipres_media:/app/media
+      - sipres_static:/app/staticfiles
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - interna
+
+networks:
+  interna:
+
+volumes:
+  sipres_db_data:
+  sipres_media:
+  sipres_static:

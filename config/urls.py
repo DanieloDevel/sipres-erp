@@ -5,6 +5,7 @@ from django.shortcuts import redirect
 from config import settings
 from django.conf.urls.static import static
 from apps.ventas import api_views as ventas_api_views
+from apps.core.media_protegida import servir_archivo_privado
 
 
 def inicio(request):
@@ -12,6 +13,14 @@ def inicio(request):
 
 
 urlpatterns = [
+    # MEDIA_ROOT permanece privado: Nginx reenvía /media/ a esta vista y
+    # nunca usa alias. Solo se abren campos permitidos aún referenciados.
+    path("media/<path:nombre>", servir_archivo_privado, name="media_privado"),
+    path(
+        "archivos-protegidos/<str:modulo>/<path:nombre>",
+        servir_archivo_privado,
+        name="archivo_privado",
+    ),
     path("", inicio, name="inicio"),
     path("admin/", admin.site.urls),
     path("accounts/", include("apps.accounts.urls")),
@@ -28,9 +37,6 @@ urlpatterns = [
         ventas_api_views.recibir_site_survey_api,
         name="api_recibir_site_survey",
     ),
-    # Se conserva por si después quieres entrar manualmente al dashboard,
-    # pero ya no será la pantalla inicial.
-    path("dashboard/", include("apps.dashboard.urls")),
 ]
 
 if settings.DEBUG:

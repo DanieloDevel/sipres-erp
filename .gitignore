@@ -40,3 +40,28 @@ limpieza.py
 
 # Índice semántico SAT generado localmente
 /data/sat/semantic/
+# ==========================================
+# SiPREs - Seguridad y despliegue
+# ==========================================
+
+# Configuraciones privadas de entorno
+.env.*
+!.env.example
+!**/*.env.example
+
+# Respaldos y archivos temporales
+*.zip
+*.bak*
+*.sqlite3
+*.partial
+
+# Medios y archivos estáticos generados
+media_*/
+staticfiles*/
+
+# Información de importación y exportación
+datos_importacion/
+
+# Datos privados específicos del entorno local
+usuarios_trabajadores_recreados.csv
+site_survey_piloto.json

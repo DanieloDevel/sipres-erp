@@ -40,6 +40,26 @@ SITE_SURVEY_API_KEY = os.environ.get(
     "SITE_SURVEY_API_KEY",
     "CAMBIAR_TOKEN_SITE_SURVEY_LOCAL",
 )
+
+# Asistente de redacción de títulos del cotizador. La credencial se utiliza
+# exclusivamente desde el backend y nunca se incorpora al contexto HTML.
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_TITULOS_MODEL = os.getenv(
+    "GEMINI_TITULOS_MODEL",
+    "gemini-3.5-flash-lite",
+)
+GEMINI_TITULOS_TIMEOUT = 15
+
+# Control operativo de personal asignado a servicios. Son avisos de agenda;
+# no intervienen en nómina ni en las reglas de asistencia de RRHH.
+SERVICIOS_JORNADA_PROLONGADA_HORAS = int(
+    os.getenv("SERVICIOS_JORNADA_PROLONGADA_HORAS", "8")
+)
+SERVICIOS_AVISO_POST_LIBERACION_HORAS = int(
+    os.getenv("SERVICIOS_AVISO_POST_LIBERACION_HORAS", "12")
+)
+GEMINI_TITULOS_LIMITE_MINUTO = 10
+GEMINI_TITULOS_CACHE_SECONDS = 600
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
@@ -74,7 +94,6 @@ INSTALLED_APPS = [
     # Apps SiPREs
     'apps.core.apps.CoreConfig',
     'apps.accounts.apps.AccountsConfig',
-    'apps.dashboard.apps.DashboardConfig',
     'apps.auditoria.apps.AuditoriaConfig',
     'apps.notificaciones.apps.NotificacionesConfig',
     'apps.catalogos.apps.CatalogosConfig',
@@ -95,6 +114,9 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
 
+    # Solo propaga contexto/correlación. No registra navegación ni peticiones.
+    'apps.sistema.middleware.ContextoAuditoriaMiddleware',
+
     'apps.accounts.middleware.ForzarCambioPasswordMiddleware',
 
     'django.contrib.messages.middleware.MessageMiddleware',
@@ -113,6 +135,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'apps.core.context_processors.enlaces_externos',
             ],
         },
     },
@@ -182,5 +205,8 @@ MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 LOGIN_URL = 'accounts:login'
-LOGIN_REDIRECT_URL = 'dashboard:index'
+LOGIN_REDIRECT_URL = 'mi_espacio:index'
+
+# Sistema externo independiente. Vacío por defecto: nunca se inventa un destino.
+CENTRO_REPORTES_EXTERNAL_URL = os.getenv('CENTRO_REPORTES_EXTERNAL_URL', '').strip()
 LOGOUT_REDIRECT_URL = 'accounts:login'
