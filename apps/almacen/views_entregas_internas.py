@@ -31,7 +31,7 @@ def entregas_internas_index(request):
 
 
 @login_required
-@permiso_modulo_required("ALMACEN", "crear")
+@permiso_modulo_required("ALMACEN", "entregar_material")
 def entrega_interna_registrar(request):
     form = EntregaInternaForm(request.POST or None, request.FILES or None)
     formset = EntregaInternaDetalleFormSet(request.POST or None, prefix="partidas")

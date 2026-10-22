@@ -2,7 +2,7 @@
 {% load static %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=2">{% endblock %}
 {% load permisos_tags %}
-{% block content %}{% tiene_permiso user "ALMACEN" "autorizar" as puede_autorizar %}<div class="almacen-page">
+{% block content %}{% tiene_permiso user "ALMACEN" "resolver_incidencias" as puede_autorizar %}<div class="almacen-page">
 <div class="d-flex justify-content-between align-items-start gap-3 mb-4"><div><div class="text-muted text-uppercase small">Expediente de baja</div><h1>{{ baja.folio|default:"Relación en preparación" }}</h1><span class="badge bg-secondary">{{ baja.get_estado_display }}</span></div><a href="{% url 'almacen:bajas' %}?embed=1" class="btn btn-outline-secondary">Volver</a></div>
 <div class="alert alert-info">La herramienta permanece fuera del inventario disponible. La baja sólo se aplica después de cargar el formato firmado por Dirección.</div>
 {% for detalle in baja.detalles.all %}<article class="card mb-3"><div class="card-body row g-3 align-items-center"><div class="col-md-8"><div class="small text-muted">PARTIDA {{ forloop.counter }}</div><h2 class="h5">{{ detalle.cuarentena.producto.nombre }}</h2><p class="mb-1"><strong>Cantidad:</strong> {{ detalle.cuarentena.cantidad }} {{ detalle.cuarentena.producto.unidad.nombre|default:"" }}</p><p class="mb-0"><strong>Motivo propuesto:</strong> {{ detalle.motivo }}</p></div><div class="col-md-4 text-center">{% if detalle.foto_baja %}<img src="{{ detalle.foto_baja.archivo.url }}" alt="Evidencia del estado" class="img-fluid rounded" style="max-height:190px">{% else %}<div class="border rounded p-4 text-muted">Sin fotografía de condición</div>{% endif %}</div></div></article>{% endfor %}

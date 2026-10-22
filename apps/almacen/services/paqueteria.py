@@ -6,6 +6,8 @@ from django.utils import timezone
 
 from apps.sistema.models import NotificacionSistema
 from apps.sistema.services.flujo_notificaciones_service import notificar_evento_flujo, resolver_evento_flujo
+from apps.sistema.services.auditoria_inventario import registrar_evento_inventario
+from apps.core.validadores_archivos import validar_archivo_privado
 
 from ..models import (
     ContenidoReabastecimientoPaquete,
@@ -15,6 +17,8 @@ from ..models import (
     ExistenciaAlmacen,
     HistorialPaqueteAlmacen,
     PaqueteAlmacen,
+    ProductoAlmacen,
+    UbicacionAlmacen,
 )
 
 
@@ -22,17 +26,14 @@ class ErrorPaqueteria(ValueError):
     pass
 
 
-TIPOS_IMAGEN = {"image/jpeg", "image/png", "image/webp"}
 TAMANO_MAXIMO = 15 * 1024 * 1024
 
 
 def validar_evidencia_paquete(archivo):
-    if not archivo:
-        raise ErrorPaqueteria("Selecciona una imagen.")
-    if archivo.size > TAMANO_MAXIMO:
-        raise ErrorPaqueteria("La evidencia no puede superar 15 MB.")
-    if archivo.content_type not in TIPOS_IMAGEN:
-        raise ErrorPaqueteria("La evidencia debe ser una imagen JPG, PNG o WEBP.")
+    try:
+        validar_archivo_privado(archivo, requerido=True, max_bytes=TAMANO_MAXIMO)
+    except ValidationError as error:
+        raise ErrorPaqueteria(" ".join(error.messages)) from error
 
 
 def _historial(paquete, usuario, accion, anterior, detalle=""):
@@ -88,6 +89,14 @@ def registrar_paquete(*, form, usuario):
     _historial(paquete, usuario, "RECEPCION", "", "Paquete recibido con evidencias iniciales.")
     if paquete.clasificacion == PaqueteAlmacen.Clasificacion.TRABAJADOR:
         _notificar_trabajador(paquete)
+    registrar_evento_inventario(
+        accion="PAQUETE_RECIBIDO", descripcion="Almacén registró la recepción de un paquete.",
+        entidad_tipo="PaqueteAlmacen", entidad_id=paquete.pk,
+        entidad_etiqueta=paquete.folio, actor=usuario, documento_referencia=paquete.folio,
+        despues={"estado": paquete.estado}, referencias={"paquete_id": paquete.pk},
+        metadatos={"tipo": paquete.clasificacion},
+        clave_deduplicacion=f"almacen:paquete:recepcion:{paquete.pk}",
+    )
     return paquete
 
 
@@ -103,6 +112,18 @@ def actualizar_identificacion(*, paquete_id, form, usuario):
     _historial(actualizado, usuario, "IDENTIFICACION_Y_RESGUARDO", anterior, "Identificación o resguardo actualizado.")
     if actualizado.clasificacion == PaqueteAlmacen.Clasificacion.TRABAJADOR:
         _notificar_trabajador(actualizado)
+    if form.changed_data:
+        registrar_evento_inventario(
+            accion="PAQUETE_IDENTIFICACION_ACTUALIZADA",
+            descripcion="Se actualizó la identificación o resguardo de un paquete.",
+            entidad_tipo="PaqueteAlmacen", entidad_id=actualizado.pk,
+            entidad_etiqueta=actualizado.folio, actor=usuario,
+            documento_referencia=actualizado.folio,
+            antes={"estado": anterior}, despues={"estado": actualizado.estado},
+            referencias={"paquete_id": actualizado.pk},
+            metadatos={"tipo": actualizado.clasificacion,
+                       "campos_modificados": list(form.changed_data)},
+        )
     return actualizado
 
 
@@ -156,14 +177,41 @@ def ingresar_reabastecimiento(*, paquete_id, usuario):
     for item in contenidos:
         if item.cantidad <= Decimal("0"):
             raise ErrorPaqueteria("Todas las cantidades deben ser mayores que cero.")
-        if not item.ubicacion_destino.activo or item.ubicacion_destino.almacen_id != paquete.almacen_receptor_id:
+        producto = ProductoAlmacen.objects.select_for_update().filter(
+            pk=item.producto_id, activo=True
+        ).first()
+        ubicacion = UbicacionAlmacen.objects.select_for_update().select_related(
+            "almacen"
+        ).filter(pk=item.ubicacion_destino_id).first()
+        if not producto:
+            raise ErrorPaqueteria("Uno de los productos ya no está operativo.")
+        if (
+            not ubicacion
+            or not ubicacion.es_operativa
+            or not ubicacion.almacen.activo
+            or ubicacion.almacen_id != paquete.almacen_receptor_id
+        ):
             raise ErrorPaqueteria("Una ubicación destino no es válida para este almacén.")
-        existencia, _ = ExistenciaAlmacen.objects.select_for_update().get_or_create(
-            producto=item.producto, ubicacion=item.ubicacion_destino,
-            defaults={"cantidad_total": Decimal("0"), "cantidad_reservada": Decimal("0")},
-        )
+        existencia = ExistenciaAlmacen.objects.select_for_update().filter(
+            producto=producto, ubicacion=ubicacion
+        ).first()
+        if existencia and not existencia.activo:
+            raise ErrorPaqueteria(
+                "Una posición producto/ubicación está inactiva; reactívala antes del ingreso."
+            )
+        if not existencia:
+            existencia = ExistenciaAlmacen.objects.create(
+                producto=producto, ubicacion=ubicacion,
+                cantidad_total=Decimal("0"), cantidad_reservada=Decimal("0"),
+            )
         existencia.cantidad_total += item.cantidad
-        existencia.save(update_fields=["cantidad_total", "cantidad_disponible", "actualizado_en"])
+        existencia.oculta_en_listado = False
+        existencia.restaurada_en = timezone.now()
+        existencia.restaurada_por = usuario
+        existencia.save(update_fields=[
+            "cantidad_total", "cantidad_disponible", "oculta_en_listado",
+            "restaurada_en", "restaurada_por", "actualizado_en",
+        ])
         EntradaInventarioPaquete.objects.create(
             contenido=item, existencia=existencia, cantidad=item.cantidad, registrada_por=usuario,
         )
@@ -173,6 +221,17 @@ def ingresar_reabastecimiento(*, paquete_id, usuario):
     paquete.estado = PaqueteAlmacen.Estado.INGRESADO_INVENTARIO
     paquete.save(update_fields=["estado", "actualizado_en"])
     _historial(paquete, usuario, "INGRESO_INVENTARIO", anterior, f"{len(contenidos)} partida(s) ingresadas.")
+    registrar_evento_inventario(
+        accion="PAQUETE_INGRESADO_INVENTARIO",
+        descripcion="Se ingresó al inventario el contenido de un paquete de reabastecimiento.",
+        entidad_tipo="PaqueteAlmacen", entidad_id=paquete.pk,
+        entidad_etiqueta=paquete.folio, actor=usuario, documento_referencia=paquete.folio,
+        antes={"estado": anterior}, despues={"estado": paquete.estado},
+        referencias={"paquete_id": paquete.pk,
+                     "contenido_ids": [item.pk for item in contenidos]},
+        metadatos={"total_partidas": len(contenidos), "origen": "PAQUETERIA"},
+        clave_deduplicacion=f"almacen:paquete:ingreso:{paquete.pk}",
+    )
     return paquete
 
 
@@ -197,5 +256,13 @@ def entregar_paquete(*, paquete_id, recibido_por_nombre, observaciones, usuario)
     resolver_evento_flujo(
         evento="PAQUETE_RECIBIDO_TRABAJADOR", referencia_id=paquete.pk,
         modulo_destino=NotificacionSistema.ModuloDestino.GENERAL,
+    )
+    registrar_evento_inventario(
+        accion="PAQUETE_ENTREGADO", descripcion="Se confirmó la entrega de un paquete.",
+        entidad_tipo="PaqueteAlmacen", entidad_id=paquete.pk,
+        entidad_etiqueta=paquete.folio, actor=usuario, documento_referencia=paquete.folio,
+        antes={"estado": anterior}, despues={"estado": paquete.estado},
+        referencias={"paquete_id": paquete.pk}, metadatos={"tipo": paquete.clasificacion},
+        clave_deduplicacion=f"almacen:paquete:entrega:{paquete.pk}",
     )
     return paquete

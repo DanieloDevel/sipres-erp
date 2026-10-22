@@ -1,0 +1,13 @@
+.historial-toolbar { margin-bottom: 1rem; }
+.historial-count { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .65rem; color: var(--color-text-secondary); }
+.historial-count strong { color: var(--color-text); }
+.historial-producto { min-width: 190px; }.historial-detalle { min-width: 230px; max-width: 360px; color: var(--color-text-secondary); }
+.historial-pagination { margin-top: 1rem; }
+.almacen-page > form.card { overflow: hidden; border: 1px solid var(--color-border); border-radius: 16px; box-shadow: 0 10px 24px rgba(15,23,42,.055); }
+.almacen-page > form.card .card-body { padding: 1rem 1.15rem; }
+.almacen-page > .table-responsive { overflow: hidden; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; box-shadow: 0 10px 24px rgba(15,23,42,.055); }
+.almacen-page > .table-responsive .table { margin: 0; }
+.almacen-page > .table-responsive thead th { padding: .75rem; color: #fff; background: #0f8faf; border: 0; font-size: .72rem; font-weight: 900; letter-spacing: .025em; text-transform: uppercase; white-space: nowrap; }
+.almacen-page > .table-responsive tbody td { padding: .78rem .75rem; border-color: var(--color-border); font-size: .84rem; vertical-align: middle; }
+.almacen-page > .table-responsive tbody tr:hover { background: #f8fafc; }
+.almacen-page .pagination { justify-content: flex-end; margin-top: 1rem; }

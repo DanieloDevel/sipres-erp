@@ -1,4 +1,9 @@
+import uuid
+
 from django import forms
+from django.db.models import Q
+
+from apps.core.validadores_archivos import validar_archivo_privado
 
 from .models import (
     AlmacenFisico,
@@ -34,6 +39,15 @@ class CategoriaAlmacenForm(forms.ModelForm):
             }),
         }
 
+    def clean_nombre(self):
+        nombre = " ".join((self.cleaned_data.get('nombre') or '').split())
+        duplicada = CategoriaAlmacen.objects.filter(nombre__iexact=nombre)
+        if self.instance.pk:
+            duplicada = duplicada.exclude(pk=self.instance.pk)
+        if duplicada.exists():
+            raise forms.ValidationError('Ya existe una categoría con este nombre.')
+        return nombre
+
 
 class UnidadMedidaAlmacenForm(forms.ModelForm):
     class Meta:
@@ -63,6 +77,18 @@ class UnidadMedidaAlmacenForm(forms.ModelForm):
             }),
         }
 
+    def clean_nombre(self):
+        return " ".join((self.cleaned_data.get('nombre') or '').split())
+
+    def clean_clave(self):
+        clave = (self.cleaned_data.get('clave') or '').strip().upper()
+        duplicada = UnidadMedidaAlmacen.objects.filter(clave__iexact=clave)
+        if self.instance.pk:
+            duplicada = duplicada.exclude(pk=self.instance.pk)
+        if duplicada.exists():
+            raise forms.ValidationError('Ya existe una unidad con esta clave.')
+        return clave
+
 
 class UbicacionAlmacenForm(forms.ModelForm):
     class Meta:
@@ -74,6 +100,7 @@ class UbicacionAlmacenForm(forms.ModelForm):
             'descripcion',
             'tipo_ubicacion',
             'rack',
+            'cara',
             'espacio',
             'nivel',
             'activo',
@@ -103,6 +130,7 @@ class UbicacionAlmacenForm(forms.ModelForm):
                 'class': 'form-control',
                 'placeholder': 'Ejemplo: Rack A, Rack B, Bobinero C'
             }),
+            'cara': forms.Select(attrs={'class': 'form-select'}),
             'espacio': forms.NumberInput(attrs={
                 'class': 'form-control',
                 'min': '1',
@@ -128,8 +156,53 @@ class UbicacionAlmacenForm(forms.ModelForm):
             empresa__in=AlmacenFisico.Empresa.values,
         ).order_by('empresa', 'nombre')
 
+    def clean(self):
+        cleaned = super().clean()
+        almacen = cleaned.get('almacen')
+        tipo = cleaned.get('tipo_ubicacion')
+        rack = (cleaned.get('rack') or '').strip()
+        cara = cleaned.get('cara') or None
+        espacio = cleaned.get('espacio')
+        nivel = cleaned.get('nivel')
+
+        if cara and tipo != UbicacionAlmacen.TipoUbicacion.RACK:
+            self.add_error('cara', 'La cara física solamente aplica a ubicaciones tipo Rack.')
+        if cara and (not rack or not espacio):
+            self.add_error('cara', 'Para indicar una cara también captura rack y espacio.')
+        if rack and cara and espacio and almacen:
+            duplicada = UbicacionAlmacen.objects.filter(
+                almacen=almacen, rack__iexact=rack, cara=cara,
+                espacio=espacio, nivel=nivel,
+            )
+            if self.instance.pk:
+                duplicada = duplicada.exclude(pk=self.instance.pk)
+            if duplicada.exists():
+                raise forms.ValidationError(
+                    'Ya existe una ubicación con el mismo almacén, rack, cara, espacio y nivel.'
+                )
+            rack_normalizado = ' '.join(parte.capitalize() for parte in rack.split())
+            cleaned['rack'] = rack_normalizado
+            cleaned['nombre'] = f"{rack_normalizado} · {dict(UbicacionAlmacen.Cara.choices)[cara]} · Espacio {espacio}"
+            prefijo = ''.join(caracter if caracter.isalnum() else '-' for caracter in rack_normalizado.upper()).strip('-')
+            empresa = almacen.empresa.upper()
+            almacen_codigo = ''.join(
+                caracter if caracter.isalnum() else '-'
+                for caracter in almacen.nombre.upper().replace('É', 'E')
+            ).strip('-')
+            if almacen.nombre.casefold() == 'almacén principal'.casefold():
+                almacen_codigo = 'PRINCIPAL'
+            elif almacen.nombre.casefold() == 'almacén trasero'.casefold():
+                almacen_codigo = 'TRASERO'
+            cleaned['codigo'] = f"{empresa}-{almacen_codigo}-{prefijo}-{cara}-E{espacio:02d}"
+        return cleaned
+
 
 class ProductoAlmacenForm(forms.ModelForm):
+    almacen = forms.ModelChoiceField(
+        queryset=AlmacenFisico.objects.none(), required=False,
+        empty_label='Selecciona almacén físico',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
     class Meta:
         model = ProductoAlmacen
         fields = [
@@ -195,9 +268,7 @@ class ProductoAlmacenForm(forms.ModelForm):
             'unidad': forms.Select(attrs={
                 'class': 'form-select'
             }),
-            'ubicacion_predeterminada': forms.Select(attrs={
-                'class': 'form-select'
-            }),
+            'ubicacion_predeterminada': forms.HiddenInput(),
             'tipo_control': forms.Select(attrs={
                 'class': 'form-select'
             }),
@@ -236,8 +307,26 @@ class ProductoAlmacenForm(forms.ModelForm):
             'mostrar_ubicacion_predeterminada', True
         )
         super().__init__(*args, **kwargs)
+        categoria_asignada = self.instance.categoria_id if self.instance and self.instance.pk else None
+        unidad_asignada = self.instance.unidad_id if self.instance and self.instance.pk else None
+        categorias = CategoriaAlmacen.objects.filter(activo=True)
+        unidades = UnidadMedidaAlmacen.objects.filter(activo=True)
+        if categoria_asignada:
+            categorias = CategoriaAlmacen.objects.filter(
+                Q(activo=True) | Q(pk=categoria_asignada)
+            )
+        if unidad_asignada:
+            unidades = UnidadMedidaAlmacen.objects.filter(
+                Q(activo=True) | Q(pk=unidad_asignada)
+            )
+        self.fields['categoria'].queryset = categorias.order_by('nombre')
+        self.fields['unidad'].queryset = unidades.order_by('nombre', 'clave')
+        self.fields['almacen'].queryset = AlmacenFisico.objects.filter(
+            activo=True, empresa__in=AlmacenFisico.Empresa.values,
+        ).order_by('empresa', 'nombre')
         if not mostrar_ubicacion_predeterminada:
             self.fields.pop('ubicacion_predeterminada', None)
+            self.fields.pop('almacen', None)
         else:
             self.fields['ubicacion_predeterminada'].queryset = (
                 UbicacionAlmacen.objects.select_related('almacen')
@@ -248,6 +337,15 @@ class ProductoAlmacenForm(forms.ModelForm):
                 )
                 .order_by('almacen__empresa', 'almacen__nombre', 'nombre')
             )
+            ubicacion_id = self.data.get('ubicacion_predeterminada') if self.is_bound else None
+            if not ubicacion_id and self.instance and self.instance.pk:
+                ubicacion_id = self.instance.ubicacion_predeterminada_id
+            almacen_id = self.data.get('almacen') if self.is_bound else None
+            if not almacen_id and ubicacion_id:
+                ubicacion = self.fields['ubicacion_predeterminada'].queryset.filter(pk=ubicacion_id).first()
+                almacen_id = ubicacion.almacen_id if ubicacion else None
+            if almacen_id:
+                self.initial.setdefault('almacen', almacen_id)
         self.fields['tipo_control'].required = True
         self.fields['tipo_control'].choices = [
             ('', 'Selecciona el tipo de control'),
@@ -260,6 +358,38 @@ class ProductoAlmacenForm(forms.ModelForm):
                 ProductoAlmacen.TipoControl.RETORNABLE.label,
             ),
         ]
+
+    def clean(self):
+        cleaned = super().clean()
+        almacen = cleaned.get('almacen')
+        ubicacion = cleaned.get('ubicacion_predeterminada')
+        if almacen and not ubicacion:
+            self.add_error('ubicacion_predeterminada', 'Selecciona una ubicación o deja ambos campos vacíos.')
+        if ubicacion and not ubicacion.es_operativa:
+            self.add_error('ubicacion_predeterminada', 'La ubicación seleccionada no está operativa.')
+        elif ubicacion and almacen and ubicacion.almacen_id != almacen.pk:
+            self.add_error('ubicacion_predeterminada', 'La ubicación no pertenece al almacén indicado.')
+        return cleaned
+
+
+class EntradaProductoPredeterminadoForm(forms.Form):
+    seleccion_producto = forms.CharField(required=False, widget=forms.HiddenInput())
+    cantidad = forms.DecimalField(max_digits=12, decimal_places=2, min_value=0.01,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': '0.01', 'step': '0.01'}))
+    motivo = forms.CharField(widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3,
+        'placeholder': 'Motivo y referencia de la entrada'}))
+    evidencia = forms.FileField(required=False,
+        widget=forms.ClearableFileInput(attrs={'class': 'form-control'}))
+    clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput())
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial.setdefault('clave_idempotencia', uuid.uuid4())
+
+    def clean_evidencia(self):
+        return validar_archivo_privado(
+            self.cleaned_data.get("evidencia"), permitir_pdf=True
+        )
 
 
 class ExistenciaAlmacenForm(forms.ModelForm):
@@ -274,7 +404,6 @@ class ExistenciaAlmacenForm(forms.ModelForm):
         fields = [
             'producto',
             'ubicacion',
-            'cantidad_total',
             'observaciones',
             'activo',
         ]
@@ -282,11 +411,6 @@ class ExistenciaAlmacenForm(forms.ModelForm):
         widgets = {
             'producto': forms.HiddenInput(),
             'ubicacion': forms.HiddenInput(),
-            'cantidad_total': forms.NumberInput(attrs={
-                'class': 'form-control',
-                'min': '0',
-                'step': '0.01'
-            }),
             'observaciones': forms.Textarea(attrs={
                 'class': 'form-control',
                 'rows': 3,
@@ -354,3 +478,221 @@ class ExistenciaAlmacenForm(forms.ModelForm):
                     'La ubicación seleccionada no pertenece al almacén indicado.',
                 )
         return cleaned_data
+
+
+class ExistenciaAlmacenMetadataForm(forms.ModelForm):
+    """Edita metadatos sin simular un traslado o ajuste de saldos."""
+
+    class Meta:
+        model = ExistenciaAlmacen
+        fields = ["observaciones", "activo"]
+        widgets = {
+            "observaciones": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+            "activo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+
+
+class AjusteInventarioForm(forms.Form):
+    conteo_fisico = forms.DecimalField(
+        label="Conteo físico final",
+        max_digits=12,
+        decimal_places=2,
+        min_value=0,
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": "0", "step": "0.01"}),
+    )
+    motivo = forms.CharField(
+        label="Motivo del ajuste",
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+    )
+    evidencia = forms.FileField(
+        required=False,
+        widget=forms.ClearableFileInput(attrs={"class": "form-control"}),
+    )
+    contexto_operacion = forms.CharField(widget=forms.HiddenInput())
+    clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput())
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial.setdefault("clave_idempotencia", uuid.uuid4())
+
+    def clean_evidencia(self):
+        return validar_archivo_privado(
+            self.cleaned_data.get("evidencia"), permitir_pdf=True
+        )
+
+
+class TrasladoInventarioForm(forms.Form):
+    class GestionOrigen:
+        CONSERVAR = "CONSERVAR"
+        OCULTAR = "OCULTAR"
+
+    almacen_destino = forms.ModelChoiceField(
+        label="Almacén de destino",
+        queryset=AlmacenFisico.objects.none(),
+        empty_label="Selecciona un almacén operativo",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    ubicacion_destino = forms.ModelChoiceField(
+        label="Ubicación de destino",
+        queryset=UbicacionAlmacen.objects.none(),
+        widget=forms.HiddenInput(),
+    )
+    cantidad = forms.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        min_value=0.01,
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": "0.01", "step": "0.01"}),
+    )
+    motivo = forms.CharField(
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+    )
+    evidencia = forms.FileField(
+        required=False,
+        widget=forms.ClearableFileInput(attrs={"class": "form-control"}),
+    )
+    contexto_operacion = forms.CharField(widget=forms.HiddenInput())
+    clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput())
+    gestion_posicion_origen = forms.ChoiceField(
+        required=False,
+        initial=GestionOrigen.CONSERVAR,
+        choices=(
+            (GestionOrigen.CONSERVAR, "Conservar visible con saldo cero"),
+            (GestionOrigen.OCULTAR, "Ocultar la posición vacía del listado habitual"),
+        ),
+        widget=forms.RadioSelect,
+    )
+
+    def __init__(self, *args, existencia=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial.setdefault("clave_idempotencia", uuid.uuid4())
+        self.fields["almacen_destino"].queryset = AlmacenFisico.objects.filter(
+            activo=True,
+            empresa__in=AlmacenFisico.Empresa.values,
+        ).order_by("empresa", "nombre")
+        ubicaciones = UbicacionAlmacen.objects.select_related("almacen").filter(
+            activo=True,
+            almacen__activo=True,
+            almacen__empresa__in=AlmacenFisico.Empresa.values,
+        )
+        if existencia:
+            ubicaciones = ubicaciones.exclude(pk=existencia.ubicacion_id)
+        self.fields["ubicacion_destino"].queryset = ubicaciones.order_by(
+            "almacen__empresa", "almacen__nombre", "rack", "espacio", "nombre"
+        )
+        ubicacion_id = self.data.get("ubicacion_destino") if self.is_bound else self.initial.get("ubicacion_destino")
+        if ubicacion_id:
+            ubicacion = ubicaciones.filter(pk=ubicacion_id).first()
+            if ubicacion:
+                self.initial.setdefault("almacen_destino", ubicacion.almacen_id)
+
+    def clean(self):
+        cleaned = super().clean()
+        almacen = cleaned.get("almacen_destino")
+        ubicacion = cleaned.get("ubicacion_destino")
+        if ubicacion and almacen and ubicacion.almacen_id != almacen.pk:
+            self.add_error(
+                "ubicacion_destino",
+                "La ubicación seleccionada no pertenece al almacén de destino.",
+            )
+        return cleaned
+
+    def clean_evidencia(self):
+        return validar_archivo_privado(
+            self.cleaned_data.get("evidencia"), permitir_pdf=True
+        )
+
+
+class EntradaManualInventarioForm(forms.Form):
+    producto = forms.ModelChoiceField(
+        queryset=ProductoAlmacen.objects.none(),
+        widget=forms.HiddenInput(),
+    )
+    almacen = forms.ModelChoiceField(
+        queryset=AlmacenFisico.objects.none(),
+        empty_label='Selecciona almacén físico',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    ubicacion = forms.ModelChoiceField(
+        queryset=UbicacionAlmacen.objects.none(),
+        widget=forms.HiddenInput(),
+    )
+    cantidad = forms.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        min_value=0.01,
+        widget=forms.NumberInput(
+            attrs={'class': 'form-control', 'min': '0.01', 'step': '0.01'}
+        ),
+    )
+    motivo = forms.CharField(
+        widget=forms.Textarea(
+            attrs={
+                'class': 'form-control',
+                'rows': 3,
+                'placeholder': 'Motivo y referencia de la entrada',
+            }
+        )
+    )
+    evidencia = forms.FileField(
+        required=False,
+        widget=forms.ClearableFileInput(attrs={'class': 'form-control'}),
+    )
+    clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput())
+
+    def __init__(self, *args, **kwargs):
+        producto_inicial = kwargs.pop('producto_inicial', None)
+        super().__init__(*args, **kwargs)
+        self.fields['almacen'].queryset = AlmacenFisico.objects.filter(
+            activo=True,
+            empresa__in=AlmacenFisico.Empresa.values,
+        ).order_by('empresa', 'nombre')
+        self.fields['producto'].queryset = ProductoAlmacen.objects.filter(activo=True)
+
+        almacen_id = self.data.get('almacen') if self.is_bound else self.initial.get('almacen')
+        ubicacion_id = self.data.get('ubicacion') if self.is_bound else self.initial.get('ubicacion')
+        ubicaciones = UbicacionAlmacen.objects.select_related('almacen').filter(
+            activo=True,
+            almacen__activo=True,
+            almacen__empresa__in=AlmacenFisico.Empresa.values,
+        )
+        if almacen_id:
+            ubicaciones = ubicaciones.filter(almacen_id=almacen_id)
+        elif ubicacion_id:
+            ubicaciones = ubicaciones.filter(pk=ubicacion_id)
+        else:
+            ubicaciones = ubicaciones.none()
+        self.fields['ubicacion'].queryset = ubicaciones.order_by(
+            'almacen__empresa', 'almacen__nombre', 'rack', 'espacio', 'nombre'
+        )
+
+        if producto_inicial and not self.is_bound:
+            self.initial.setdefault('producto', producto_inicial.pk)
+            if producto_inicial.ubicacion_predeterminada_id:
+                ubicacion = producto_inicial.ubicacion_predeterminada
+                if ubicacion.es_operativa:
+                    self.initial.setdefault('almacen', ubicacion.almacen_id)
+                    self.initial.setdefault('ubicacion', ubicacion.pk)
+                    self.fields['ubicacion'].queryset = UbicacionAlmacen.objects.filter(
+                        pk=ubicacion.pk
+                    ).select_related('almacen')
+
+    def clean_evidencia(self):
+        return validar_archivo_privado(
+            self.cleaned_data.get("evidencia"), permitir_pdf=True
+        )
+        self.initial.setdefault('clave_idempotencia', uuid.uuid4())
+
+    def clean(self):
+        datos = super().clean()
+        almacen = datos.get('almacen')
+        ubicacion = datos.get('ubicacion')
+        if ubicacion and (
+            not ubicacion.es_operativa
+            or not almacen
+            or ubicacion.almacen_id != almacen.pk
+        ):
+            self.add_error(
+                'ubicacion',
+                'Selecciona una ubicación operativa del almacén indicado.',
+            )
+        return datos

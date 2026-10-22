@@ -60,7 +60,7 @@ def paqueteria_index(request):
 
 
 @login_required
-@permiso_modulo_required("ALMACEN", "crear")
+@permiso_modulo_required("ALMACEN", "preparar_material")
 def paqueteria_registrar(request):
     form = PaqueteRecepcionForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
@@ -100,7 +100,7 @@ def paqueteria_detalle(request, pk):
 
 
 @login_required
-@permiso_modulo_required("ALMACEN", "editar")
+@permiso_modulo_required("ALMACEN", "preparar_material")
 @require_POST
 def paqueteria_identificar(request, pk):
     paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
@@ -117,7 +117,7 @@ def paqueteria_identificar(request, pk):
 
 
 @login_required
-@permiso_modulo_required("ALMACEN", "editar")
+@permiso_modulo_required("ALMACEN", "preparar_material")
 @require_POST
 def paqueteria_evidencia(request, pk):
     paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
@@ -138,7 +138,7 @@ def paqueteria_evidencia(request, pk):
 
 
 @login_required
-@permiso_modulo_required("ALMACEN", "editar")
+@permiso_modulo_required("ALMACEN", "preparar_material")
 @require_POST
 def paqueteria_contenido(request, pk):
     paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
@@ -155,7 +155,7 @@ def paqueteria_contenido(request, pk):
 
 
 @login_required
-@permiso_modulo_required("ALMACEN", "autorizar")
+@permiso_modulo_required("ALMACEN", "ajustar_inventario")
 @require_POST
 def paqueteria_ingresar_inventario(request, pk):
     paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
@@ -168,7 +168,7 @@ def paqueteria_ingresar_inventario(request, pk):
 
 
 @login_required
-@permiso_modulo_required("ALMACEN", "editar")
+@permiso_modulo_required("ALMACEN", "entregar_material")
 @require_POST
 def paqueteria_entregar(request, pk):
     paquete = get_object_or_404(PaqueteAlmacen, pk=pk)

@@ -1,205 +1,49 @@
 {% extends 'base/base_embed.html' %}
-{% load static humanize %}
-
+{% load static %}
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
-<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/existencias_index.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/existencias_index.css' %}?v=3">
 {% endblock %}
-
 {% block content %}
-<div class="almacen-page almacen-existencias-page">
+<div class="almacen-page almacen-existencias-page" data-existencias-index>
+  <div class="almacen-existencias-header">
+    <div><div class="almacen-modulo-label"><i class="bi bi-box-seam-fill"></i> Almacén</div><h1>Existencias</h1><p>Consulta saldos y posiciones físicas sin mezclar unidades de medida.</p></div>
+    <div class="almacen-existencias-header-actions">{% if puede_registrar_entrada_manual %}<a href="{% url 'almacen:existencia_create' %}?embed=1" class="btn btn-primary"><i class="bi bi-box-arrow-in-down"></i> Registrar entrada</a>{% endif %}</div>
+  </div>
 
-    <div class="almacen-existencias-header">
-        <div>
+  <div class="almacen-existencias-summary" aria-label="Resumen de posiciones">
+    <div><small>Posiciones cargadas</small><strong id="existenciasTotal">{{ existencias|length }}</strong></div>
+    <div><small>Resultados visibles</small><strong id="existenciasVisibles">{{ existencias|length }}</strong></div>
+    <p><i class="bi bi-info-circle"></i> Los saldos se muestran por producto, unidad y ubicación; no se genera un total global incompatible.</p>
+  </div>
 
-            <div class="almacen-modulo-label">
-                <i class="bi bi-box-seam-fill"></i>
-                Almacén
-            </div>
+  <div class="almacen-existencias-filter-card">
+    <form class="almacen-existencias-filtros" id="existenciasFiltros" role="search">
+      <div class="filtro-texto"><label for="existenciasTexto">Producto, código o ubicación</label><input id="existenciasTexto" type="search" class="form-control" placeholder="Escribe y presiona Enter o Buscar"></div>
+      <div><label for="existenciasAlmacen">Almacén</label><select id="existenciasAlmacen" class="form-select"><option value="">Todos</option>{% for almacen in almacenes_filtro %}<option value="{{ almacen.pk }}">{{ almacen }}</option>{% endfor %}</select></div>
+      <div><label for="existenciasUbicacion">Ubicación</label><select id="existenciasUbicacion" class="form-select"><option value="">Todas</option>{% for ubicacion in ubicaciones_filtro %}<option value="{{ ubicacion.pk }}" data-almacen="{{ ubicacion.almacen_id }}">{{ ubicacion.etiqueta_completa }}</option>{% endfor %}</select></div>
+      <div><label for="existenciasEstado">Estado</label><select id="existenciasEstado" class="form-select"><option value="">Todos</option><option value="DISPONIBLE">Disponible</option><option value="SIN_STOCK">Saldo cero</option><option value="BAJO_MINIMO">Bajo mínimo</option><option value="INACTIVA">Inactiva/no operativa</option></select></div>
+      <div><label for="existenciasVisibilidad">Visibilidad</label><select id="existenciasVisibilidad" class="form-select"><option value="HABITUAL">Listado habitual</option><option value="OCULTAS">Posiciones ocultas</option><option value="TODAS">Todas</option></select></div>
+      <div class="almacen-existencias-filter-actions"><button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Buscar</button><button type="button" id="existenciasLimpiar" class="btn btn-outline-secondary">Limpiar</button></div>
+    </form>
+    <div id="existenciasEstadoBusqueda" class="form-text mt-2" aria-live="polite"></div>
+  </div>
 
-            <h1 class="almacen-page-title">
-                Existencias por ubicación
-            </h1>
-
-            <p class="almacen-page-description">
-                Consulta cuánto material hay disponible
-                y en qué lugar físico se encuentra.
-            </p>
-
-        </div>
-
-        <div class="almacen-existencias-header-actions">
-            <a href="{% url 'almacen:existencia_create' %}?embed=1"
-               class="btn btn-primary">
-                <i class="bi bi-plus-circle"></i>
-                Registrar existencia
-            </a>
-        </div>
-    </div>
-
-    <div class="almacen-existencias-filter-card">
-        <form method="get" class="almacen-existencias-filtros">
-            <input type="hidden" name="embed" value="1">
-
-            <div>
-                <label>¿Que material buscas?</label>
-                <input type="text"
-                       name="q"
-                       value="{{ q }}"
-                       class="form-control"
-                       placeholder="Producto, código o ubicación">
-            </div>
-
-            <div class="almacen-existencias-filter-actions">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-search"></i>
-                    Filtrar
-                </button>
-
-                <a href="{% url 'almacen:existencias' %}?embed=1"
-                   class="btn btn-outline-secondary">
-                    Limpiar
-                </a>
-            </div>
-        </form>
-    </div>
-
-    <div class="almacen-existencias-table-card">
-        <div class="table-responsive">
-            <table class="table almacen-existencias-table align-middle">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Producto</th>
-                        <th>Ubicación</th>
-                        <th>Total</th>
-                        <th>Reservado</th>
-                        <th>Disponible</th>
-                        <th>Estado</th>
-                        <th>Observaciones</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    {% for existencia in existencias %}
-                    <tr>
-                        <td>{{ forloop.counter }}</td>
-
-                        <td>
-                            <div class="almacen-existencia-producto">
-                                {% if existencia.producto.imagen %}
-                                    <img src="{{ existencia.producto.imagen.url }}"
-                                         alt="{{ existencia.producto.nombre }}"
-                                         class="almacen-existencia-img">
-                                {% elif existencia.producto.imagen_referencia_ventas %}
-                                    <img src="{{ existencia.producto.imagen_referencia_ventas.url }}"
-                                         alt="Referencia de {{ existencia.producto.nombre }}"
-                                         class="almacen-existencia-img"
-                                         title="Imagen de referencia de Ventas">
-                                {% else %}
-                                    <div class="almacen-existencia-img-placeholder">
-                                        <i class="bi bi-image"></i>
-                                    </div>
-                                {% endif %}
-
-                                <div>
-                                    <strong class="almacen-existencia-producto-nombre">
-                                        {{ existencia.producto.nombre }}
-                                    </strong>
-
-                                    <div class="small text-muted">
-                                        Código: {{ existencia.producto.codigo }}
-                                    </div>
-
-                                    {% if existencia.producto.marca or existencia.producto.modelo %}
-                                    <div class="small text-muted">
-                                        {% if existencia.producto.marca %}{{ existencia.producto.marca }}{% endif %}
-                                        {% if existencia.producto.modelo %} / {{ existencia.producto.modelo }}{% endif %}
-                                    </div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </td>
-
-                        <td>
-                            <div class="almacen-existencia-ubicacion">
-                                {{ existencia.ubicacion.etiqueta_completa }}
-                            </div>
-
-                            {% if existencia.ubicacion.rack or existencia.ubicacion.espacio or existencia.ubicacion.nivel %}
-                            <div class="small text-muted">
-                                {% if existencia.ubicacion.rack %}{{ existencia.ubicacion.rack }}{% endif %}
-                                {% if existencia.ubicacion.espacio %} / Espacio {{ existencia.ubicacion.espacio }}{% endif %}
-                                {% if existencia.ubicacion.nivel %} / Nivel {{ existencia.ubicacion.nivel }}{% endif %}
-                            </div>
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            <strong>{{ existencia.cantidad_total|floatformat:2 }}</strong>
-                        </td>
-
-                        <td>
-                            <strong class="text-warning">
-                                {{ existencia.cantidad_reservada|floatformat:2 }}
-                            </strong>
-                        </td>
-
-                        <td>
-                            <strong class="{% if existencia.cantidad_disponible <= 0 %}text-danger{% else %}text-success{% endif %}">
-                                {{ existencia.cantidad_disponible|floatformat:2 }}
-                            </strong>
-                        </td>
-
-                        <td>
-                            {% if existencia.cantidad_disponible <= 0 %}
-                                <span class="badge bg-danger">Sin disponible</span>
-                            {% elif existencia.producto.esta_bajo_minimo %}
-                                <span class="badge bg-warning text-dark">Bajo mínimo</span>
-                            {% else %}
-                                <span class="badge bg-success">Disponible</span>
-                            {% endif %}
-
-                            {% if not existencia.activo %}
-                                <div class="mt-1">
-                                    <span class="badge bg-secondary">Inactiva</span>
-                                </div>
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            {% if existencia.observaciones %}
-                                {{ existencia.observaciones|truncatechars:80 }}
-                            {% else %}
-                                <span class="text-muted">Sin observaciones</span>
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            <div class="almacen-actions">
-                                {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=existencia.ubicacion producto=existencia.producto.nombre cantidad=existencia.cantidad_disponible %}
-                                <a href="{% url 'almacen:existencia_update' existencia.pk %}?embed=1"
-                                   class="btn btn-sm btn-outline-primary"
-                                   title="Editar existencia">
-                                    <i class="bi bi-pencil-square"></i>
-                                    Editar
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="9" class="text-center text-muted py-4">
-                            No hay existencias registradas.
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-
+  <div class="almacen-existencias-table-card"><div class="table-responsive"><table class="table almacen-existencias-table align-middle"><thead><tr><th>Producto</th><th>Almacén</th><th>Ubicación</th><th>Total</th><th>Reservado</th><th>Disponible</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="existenciasCuerpo">
+    {% for existencia in existencias %}
+    <tr data-existencia-row {% if existencia.oculta_efectiva %}hidden{% endif %} data-oculta="{% if existencia.oculta_efectiva %}1{% else %}0{% endif %}" data-search="{{ existencia.producto.codigo }} {{ existencia.producto.nombre }} {{ existencia.producto.marca }} {{ existencia.producto.modelo }} {{ existencia.ubicacion.etiqueta_completa }}" data-almacen="{{ existencia.ubicacion.almacen_id }}" data-ubicacion="{{ existencia.ubicacion_id }}" data-estado="{% if not existencia.es_operativa %}INACTIVA{% elif existencia.cantidad_total <= 0 %}SIN_STOCK{% elif existencia.bajo_minimo_listado %}BAJO_MINIMO{% else %}DISPONIBLE{% endif %}">
+      <td><div class="almacen-existencia-producto">{% if existencia.producto.imagen %}<img src="{{ existencia.producto.imagen_url_protegida }}" alt="" class="almacen-existencia-img">{% elif existencia.producto.imagen_referencia_ventas %}<img src="{{ existencia.producto.imagen_referencia_ventas_url_protegida }}" alt="" class="almacen-existencia-img">{% else %}<div class="almacen-existencia-img-placeholder"><i class="bi bi-image"></i></div>{% endif %}<div><strong>{{ existencia.producto.nombre }}</strong><div class="small text-muted">{{ existencia.producto.codigo }} · {{ existencia.producto.unidad.clave }}</div></div></div></td>
+      <td>{{ existencia.ubicacion.almacen }}</td><td><strong>{{ existencia.ubicacion.etiqueta_completa }}</strong></td>
+      <td>{{ existencia.cantidad_total|floatformat:2 }}</td><td>{{ existencia.cantidad_reservada|floatformat:2 }}</td><td><strong>{{ existencia.cantidad_disponible|floatformat:2 }}</strong></td>
+      <td>{% if not existencia.es_operativa %}<span class="badge bg-secondary">Inactiva</span>{% elif existencia.cantidad_total <= 0 %}<span class="badge bg-danger">Saldo cero</span>{% elif existencia.bajo_minimo_listado %}<span class="badge bg-warning text-dark">Bajo mínimo</span>{% else %}<span class="badge bg-success">Disponible</span>{% endif %}</td>
+      <td><div class="almacen-actions">{% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=existencia.ubicacion producto=existencia.producto.nombre cantidad=existencia.cantidad_disponible %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'almacen:existencia_detail' existencia.pk %}?embed=1"><i class="bi bi-eye"></i> Ver</a>{% if puede_editar_existencias %}<a class="btn btn-sm btn-outline-primary" href="{% url 'almacen:existencia_update' existencia.pk %}?embed=1"><i class="bi bi-pencil"></i> Editar</a>{% if existencia.oculta_efectiva %}<form method="post" action="{% url 'almacen:existencia_restaurar_visibilidad' existencia.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-success" type="submit">Mostrar nuevamente</button></form>{% endif %}{% endif %}</div></td>
+    </tr>
+    {% endfor %}
+    <tr id="existenciasSinResultados" hidden><td colspan="8" class="text-center text-muted py-5"><i class="bi bi-search d-block fs-3"></i>No hay posiciones que coincidan con los filtros.</td></tr>
+  </tbody></table></div></div>
 </div>
 {% include 'almacen/partials/modal_mapa_rack.html' %}
+<script src="{% static 'js/modules/almacen/mapa_racks.js' %}?v=1"></script>
+<script src="{% static 'js/modules/almacen/existencias_index.js' %}?v=1"></script>
 {% endblock %}

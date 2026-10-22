@@ -3,39 +3,8 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
-<style>
-.urgente-partidas {
-    display: grid;
-    gap: 12px;
-}
-
-.urgente-partida {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 160px auto;
-    gap: 10px;
-    align-items: end;
-    padding: 14px;
-    border: 1px solid #dce3ec;
-    border-radius: 12px;
-    background: #f8fafc;
-}
-
-.urgente-partida-accion {
-    padding-bottom: 1px;
-}
-
-@media (max-width: 700px) {
-
-    .urgente-partida {
-        grid-template-columns: 1fr;
-    }
-
-    .urgente-partida-accion {
-        display: flex;
-        justify-content: flex-end;
-    }
-}
-</style>
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/adicionales_servicio.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
@@ -244,95 +213,5 @@
   </div>
 </main>
 
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-
-    const contenedor = document.getElementById(
-        "partidasUrgentes"
-    );
-
-    const template = document.getElementById(
-        "templatePartidaUrgente"
-    );
-
-    const botonAgregar = document.getElementById(
-        "agregarPartidaUrgente"
-    );
-
-
-    function actualizarBotonesQuitar() {
-
-        const filas = contenedor.querySelectorAll(
-            "[data-partida-urgente]"
-        );
-
-        filas.forEach(function (fila) {
-
-            const boton = fila.querySelector(
-                "[data-quitar-partida]"
-            );
-
-            if (!boton) {
-                return;
-            }
-
-            boton.disabled = filas.length <= 1;
-
-        });
-
-    }
-
-
-    botonAgregar?.addEventListener(
-        "click",
-        function () {
-
-            const fragmento = template.content.cloneNode(
-                true
-            );
-
-            contenedor.appendChild(
-                fragmento
-            );
-
-            actualizarBotonesQuitar();
-
-        }
-    );
-
-
-    contenedor?.addEventListener(
-        "click",
-        function (event) {
-
-            const boton = event.target.closest(
-                "[data-quitar-partida]"
-            );
-
-            if (!boton) {
-                return;
-            }
-
-            const filas = contenedor.querySelectorAll(
-                "[data-partida-urgente]"
-            );
-
-            if (filas.length <= 1) {
-                return;
-            }
-
-            boton.closest(
-                "[data-partida-urgente]"
-            )?.remove();
-
-            actualizarBotonesQuitar();
-
-        }
-    );
-
-
-    actualizarBotonesQuitar();
-
-});
-</script>
+<script src="{% static 'js/modules/almacen/material_urgente.js' %}?v=1"></script>
 {% endblock %}

@@ -1,0 +1,19 @@
+{% if puede_registrar_entrada_manual and producto %}
+  <div class="mt-2 d-flex flex-wrap align-items-center gap-2">
+    {% if producto.ubicacion_predeterminada and producto.ubicacion_predeterminada.es_operativa %}
+      <a class="btn btn-sm btn-outline-primary" href="{{ url_entrada }}">
+        <i class="bi bi-box-arrow-in-down"></i> Agregar existencias
+      </a>
+    {% else %}
+      <span class="small text-warning">
+        <i class="bi bi-exclamation-triangle"></i>
+        Configura una ubicación predeterminada operativa para registrar entradas.
+      </span>
+      {% if puede_editar_productos %}
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'almacen:producto_update' producto.pk %}?embed=1">
+          Editar producto
+        </a>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endif %}

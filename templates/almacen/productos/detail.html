@@ -1,0 +1,35 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}"><link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1"><link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_detail.css' %}?v=1">{% endblock %}
+{% block content %}
+<div class="almacen-page container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4 almacen-shell-header">
+    <div><span class="almacen-modulo-label">Almacén · Producto</span><h1>{{ producto.nombre }}</h1><p class="text-muted mb-0">{{ producto.codigo }}{% if producto.sku %} · SKU {{ producto.sku }}{% endif %}</p></div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary" href="{% url 'almacen:productos' %}?embed=1"><i class="bi bi-arrow-left"></i> Volver</a>
+      <a class="btn btn-outline-primary" href="{% url 'almacen:producto_update' producto.pk %}?embed=1"><i class="bi bi-pencil"></i> Editar</a>
+      {% if puede_registrar_entrada_manual and producto.ubicacion_predeterminada and producto.ubicacion_predeterminada.es_operativa %}
+      <a class="btn btn-primary" href="{% url 'almacen:producto_agregar_existencias' producto.pk %}?embed=1"><i class="bi bi-box-arrow-in-down"></i> Agregar existencias</a>
+      {% endif %}
+    </div>
+  </div>
+  {% if puede_registrar_entrada_manual and not producto.ubicacion_predeterminada %}
+  <div class="alert alert-warning">Este producto no tiene ubicación predeterminada. <a href="{% url 'almacen:producto_update' producto.pk %}?embed=1">Editar la ficha para asignarla</a>.</div>
+  {% elif puede_registrar_entrada_manual and producto.ubicacion_predeterminada and not producto.ubicacion_predeterminada.es_operativa %}
+  <div class="alert alert-warning">La ubicación predeterminada no está operativa. <a href="{% url 'almacen:producto_update' producto.pk %}?embed=1">Asigna otra ubicación</a>.</div>
+  {% endif %}
+  <div class="row g-3 mb-3 producto-detail-grid">
+    <div class="col-lg-5"><div class="card h-100"><div class="card-body"><h5>Ficha del producto</h5>
+      <dl class="row mb-0"><dt class="col-5">Categoría</dt><dd class="col-7">{{ producto.categoria }}</dd><dt class="col-5">Unidad</dt><dd class="col-7">{{ producto.unidad }}</dd><dt class="col-5">Marca / modelo</dt><dd class="col-7">{{ producto.marca|default:'—' }} / {{ producto.modelo|default:'—' }}</dd><dt class="col-5">Control</dt><dd class="col-7">{{ producto.get_tipo_control_display }}</dd><dt class="col-5">Ubicación asignada</dt><dd class="col-7">{{ producto.ubicacion_predeterminada.etiqueta_completa|default:'—' }}</dd></dl>
+    </div></div></div>
+    <div class="col-lg-7"><div class="row g-3">
+      <div class="col-4"><div class="card"><div class="card-body"><small>Total</small><h3>{{ producto.stock_total|floatformat:2 }}</h3></div></div></div>
+      <div class="col-4"><div class="card"><div class="card-body"><small>Reservado</small><h3>{{ producto.stock_reservado|floatformat:2 }}</h3></div></div></div>
+      <div class="col-4"><div class="card"><div class="card-body"><small>Disponible</small><h3>{{ producto.stock_disponible|floatformat:2 }}</h3></div></div></div>
+    </div></div>
+  </div>
+  <div class="card"><div class="card-body"><h5>Existencias por ubicación</h5><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Almacén</th><th>Ubicación</th><th>Total</th><th>Reservado</th><th>Disponible</th><th>Estado</th></tr></thead><tbody>
+  {% for existencia in existencias %}<tr><td>{{ existencia.ubicacion.almacen }}</td><td>{{ existencia.ubicacion.etiqueta_completa }}</td><td>{{ existencia.cantidad_total|floatformat:2 }}</td><td>{{ existencia.cantidad_reservada|floatformat:2 }}</td><td>{{ existencia.cantidad_disponible|floatformat:2 }}</td><td>{% if existencia.activo and existencia.ubicacion.es_operativa %}<span class="badge bg-success">Operativa</span>{% else %}<span class="badge bg-secondary">Inactiva</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="text-center text-muted">Sin posiciones de inventario.</td></tr>{% endfor %}
+  </tbody></table></div></div></div>
+</div>
+{% endblock %}

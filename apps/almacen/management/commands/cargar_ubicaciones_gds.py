@@ -7,9 +7,13 @@ from apps.almacen.models import AlmacenFisico, UbicacionAlmacen
 
 
 RACKS_PRINCIPAL = {
-    "A": 5, "B": 5, "C": 8, "D": 7, "E": 5, "F": 6,
-    "G": 5, "H": 4, "I": 5, "J": 5, "K": 5, "L": 5,
-    "M": 6, "N": 6, "O": 9, "P": 9, "Q": 3, "R": 22,
+    "A": {None: 5}, "B": {None: 5}, "C": {None: 8}, "D": {None: 7},
+    "E": {"FRENTE": 5, "TRASERO": 5},
+    "F": {"FRENTE": 6, "TRASERO": 6},
+    "G": {"FRENTE": 5, "TRASERO": 5, "LATERAL": 5},
+    "H": {None: 4}, "I": {None: 5}, "J": {None: 5}, "K": {None: 5},
+    "L": {None: 5}, "M": {None: 6}, "N": {None: 6}, "O": {None: 9},
+    "P": {None: 9}, "Q": {None: 3}, "R": {None: 22},
 }
 RACKS_TRASERO = {
     "A": 9, "B": 8, "C": 5, "D": 5,
@@ -58,14 +62,16 @@ class Command(BaseCommand):
             (principal, "PRINCIPAL", RACKS_PRINCIPAL),
             (trasero, "TRASERO", RACKS_TRASERO),
         ):
-            for letra, cantidad in racks.items():
-                resultado = self._normalizar_grupo(
-                    almacen, clave, f"Rack {letra}", cantidad,
-                    UbicacionAlmacen.TipoUbicacion.RACK,
-                )
-                creadas += resultado[0]
-                actualizadas += resultado[1]
-                desactivadas += resultado[2]
+            for letra, configuracion in racks.items():
+                caras = configuracion if isinstance(configuracion, dict) else {None: configuracion}
+                for cara, cantidad in caras.items():
+                    resultado = self._normalizar_grupo(
+                        almacen, clave, f"Rack {letra}", cantidad,
+                        UbicacionAlmacen.TipoUbicacion.RACK, cara=cara,
+                    )
+                    creadas += resultado[0]
+                    actualizadas += resultado[1]
+                    desactivadas += resultado[2]
 
         for letra, cantidad in BOBINEROS_TRASERO.items():
             resultado = self._normalizar_grupo(
@@ -123,8 +129,10 @@ class Command(BaseCommand):
             movidas += 1
         return movidas
 
-    def _normalizar_grupo(self, almacen, clave, etiqueta, cantidad, tipo):
-        candidatos = list(almacen.ubicaciones.filter(rack__iexact=etiqueta).order_by("pk"))
+    def _normalizar_grupo(self, almacen, clave, etiqueta, cantidad, tipo, cara=None):
+        candidatos = list(
+            almacen.ubicaciones.filter(rack__iexact=etiqueta, cara=cara).order_by("pk")
+        )
         usados = set()
         creadas = actualizadas = desactivadas = 0
 
@@ -139,7 +147,7 @@ class Command(BaseCommand):
                         u for u in candidatos
                         if u.pk not in usados and u.espacio is None
                         and re.search(
-                            rf"(?:Frente|Trasero)\s+{espacio}$",
+                            rf"(?:Frente|Trasero|Lateral)\s+{espacio}$",
                             u.nombre,
                             re.IGNORECASE,
                         )
@@ -152,8 +160,10 @@ class Command(BaseCommand):
                     None,
                 )
 
-            nombre = f"{etiqueta} · Espacio {espacio}"
-            codigo = f"GDS-{clave}-{_slug(etiqueta)}-E{espacio:02d}"
+            orientacion = f" · {cara.title()}" if cara else ""
+            sufijo_codigo = f"-{cara}" if cara else ""
+            nombre = f"{etiqueta}{orientacion} · Espacio {espacio}"
+            codigo = f"GDS-{clave}-{_slug(etiqueta)}{sufijo_codigo}-E{espacio:02d}"
             if ubicacion is None:
                 ubicacion = UbicacionAlmacen.objects.create(
                     almacen=almacen,
@@ -162,6 +172,7 @@ class Command(BaseCommand):
                     descripcion="Ubicación física conforme al mapa vigente de GDS.",
                     tipo_ubicacion=tipo,
                     rack=etiqueta,
+                    cara=cara,
                     espacio=espacio,
                     activo=True,
                 )
@@ -170,7 +181,7 @@ class Command(BaseCommand):
             else:
                 cambios = {
                     "nombre": nombre, "codigo": codigo, "tipo_ubicacion": tipo,
-                    "rack": etiqueta, "espacio": espacio, "activo": True,
+                    "rack": etiqueta, "cara": cara, "espacio": espacio, "activo": True,
                 }
                 if any(getattr(ubicacion, campo) != valor for campo, valor in cambios.items()):
                     for campo, valor in cambios.items():

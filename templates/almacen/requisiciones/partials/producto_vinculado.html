@@ -1,0 +1,9 @@
+<div class="validar-producto-encontrado">
+  <i class="bi bi-box-seam"></i>
+  <div>
+    <span>Producto encontrado</span>
+    <strong>{{ producto.nombre }}</strong>
+    {% if producto.codigo %}<small>{{ producto.codigo }}</small>{% endif %}
+  </div>
+</div>
+{% include 'almacen/partials/entrada_existencias_contextual.html' with producto=producto url_entrada=url_entrada %}

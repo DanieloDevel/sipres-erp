@@ -10,6 +10,8 @@
       href="{% static 'css/modules/almacen/pages/validar_requisicion_resumen.css' %}?v=1">
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/pages/validar_requisicion_sipres.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/mapa_racks_selector.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/alta_producto_requisicion.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
@@ -254,7 +256,7 @@
 
                             {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
 
-                                <img src="{{ detalle.producto_cotizable.imagen.url }}"
+                                <img src="{{ detalle.producto_cotizable.imagen_url_protegida }}"
                                      alt="{{ detalle.descripcion }}">
 
                             {% else %}
@@ -345,33 +347,20 @@
                             </h3>
 
 
-                            {% if validacion.producto_resultado %}
-
-                                <div class="validar-producto-encontrado">
-
-                                    <i class="bi bi-box-seam"></i>
-
-                                    <div>
-
-                                        <span>
-                                            Producto encontrado
-                                        </span>
-
-                                        <strong>
-                                            {{ validacion.producto_resultado.nombre }}
-                                        </strong>
-
-                                        {% if validacion.producto_resultado.codigo %}
-                                            <small>
-                                                {{ validacion.producto_resultado.codigo }}
-                                            </small>
-                                        {% endif %}
-
-                                    </div>
-
-                                </div>
-
-                            {% endif %}
+                            <div data-producto-contexto="{{ validacion.pk }}">
+                              {% if validacion.producto_resultado %}
+                                {% url 'almacen:requisicion_agregar_existencias' requisicion.pk validacion.pk validacion.producto_resultado.pk as url_entrada %}
+                                {% include 'almacen/requisiciones/partials/producto_vinculado.html' with producto=validacion.producto_resultado url_entrada=url_entrada %}
+                              {% elif puede_crear_productos and puede_editar_productos and not requisicion.resultado_almacen_enviado %}
+                                <button type="button" class="btn btn-sm btn-outline-primary js-alta-producto-requisicion"
+                                  data-bs-toggle="modal" data-bs-target="#modalAltaProductoRequisicion"
+                                  data-url="{% url 'almacen:requisicion_dar_alta_producto' requisicion.pk validacion.pk %}"
+                                  data-validacion-id="{{ validacion.pk }}" data-nombre="{{ detalle.descripcion|escape }}"
+                                  data-descripcion="{{ detalle.observaciones|default:detalle.descripcion|escape }}">
+                                  <i class="bi bi-plus-circle"></i> Dar de alta producto
+                                </button>
+                              {% endif %}
+                            </div>
 
 
 
@@ -671,10 +660,15 @@
 
 </div>
 
-{% include 'almacen/partials/modal_mapa_rack.html' %}
+{% if puede_crear_productos and puede_editar_productos and not requisicion.resultado_almacen_enviado %}
+  {% include 'almacen/requisiciones/partials/modal_alta_producto.html' %}
+{% endif %}
+{% include 'almacen/partials/modal_mapa_rack.html' with modo_seleccion=True %}
 
 {% endblock %}
 
 {% block extra_js %}
 <script src="{% static 'js/modules/almacen/validar_requisicion.js' %}?v=1"></script>
+<script src="{% static 'js/modules/almacen/selector_ubicacion_mapa.js' %}?v=1"></script>
+<script src="{% static 'js/modules/almacen/alta_producto_requisicion.js' %}?v=1"></script>
 {% endblock %}

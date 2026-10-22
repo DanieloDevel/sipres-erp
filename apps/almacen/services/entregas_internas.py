@@ -11,6 +11,7 @@ from ..models import (
     HistorialEntregaInternaAlmacen,
 )
 from .paqueteria import validar_evidencia_paquete
+from apps.sistema.services.auditoria_inventario import registrar_evento_inventario
 
 
 class ErrorEntregaInterna(ValueError):
@@ -81,5 +82,14 @@ def registrar_entrega_interna(*, trabajador, vale_autorizado, evidencia, observa
         entrega=entrega, accion="ENTREGA_REGISTRADA",
         detalle=f"{len(partidas)} partida(s) entregadas con vale físico autorizado.",
         usuario=usuario,
+    )
+    registrar_evento_inventario(
+        accion="ENTREGA_INTERNA_REGISTRADA",
+        descripcion="Se registró una entrega interna de materiales.",
+        entidad_tipo="EntregaInternaAlmacen", entidad_id=entrega.pk,
+        entidad_etiqueta=f"Entrega interna {entrega.pk}", actor=usuario,
+        referencias={"entrega_id": entrega.pk},
+        metadatos={"total_partidas": len(partidas), "trabajador_id": trabajador.pk},
+        clave_deduplicacion=f"almacen:entrega-interna:{entrega.pk}",
     )
     return entrega

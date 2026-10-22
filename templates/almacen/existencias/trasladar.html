@@ -1,0 +1,48 @@
+{% extends 'base/base_embed.html' %}
+{% load static l10n %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}"><link rel="stylesheet" href="{% static 'css/modules/almacen/pages/existencias_form.css' %}"><link rel="stylesheet" href="{% static 'css/modules/almacen/components/mapa_racks_selector.css' %}">{% endblock %}
+{% block content %}
+<div class="almacen-page existencia-form-page">
+  <div class="almacen-form-header">
+    <div><span class="almacen-modulo-label">Almacén · Movimiento interno</span><h1>Trasladar existencias</h1><p>Solo se puede mover inventario disponible; las reservas permanecen en el origen.</p></div>
+    <a href="{% url 'almacen:existencia_detail' existencia.pk %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Cancelar</a>
+  </div>
+  <div class="card"><div class="card-body">
+    <div class="alert alert-info"><strong>{{ existencia.producto.nombre }}</strong><br>Origen (solo lectura): {{ existencia.ubicacion.etiqueta_completa }} · Disponible: {{ existencia.cantidad_disponible|floatformat:2 }}</div>
+    <form method="post" enctype="multipart/form-data" novalidate data-traslado-form data-saldo-total="{{ existencia.cantidad_total|unlocalize }}" data-saldo-reservado="{{ existencia.cantidad_reservada|unlocalize }}">{% csrf_token %}
+      {{ form.contexto_operacion }}{{ form.clave_idempotencia }}
+      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      {{ form.ubicacion_destino }}
+      <div class="mb-3"><label class="form-label" for="{{ form.almacen_destino.id_for_label }}">{{ form.almacen_destino.label }}</label>{{ form.almacen_destino }}{{ form.almacen_destino.errors }}</div>
+      <div class="mb-3 almacen-selector-ubicacion" data-selector-ubicacion="true"
+           data-almacen-select-id="id_almacen_destino"
+           data-ubicacion-input-id="id_ubicacion_destino"
+           data-url-template="{% url 'almacen:ubicaciones_almacen_ajax' 0 %}"
+           data-ubicacion-inicial="{{ form.ubicacion_destino.value|default:'' }}"
+           data-ubicacion-excluida="{{ existencia.ubicacion_id }}">
+        <label class="form-label">Ubicación de destino</label>
+        <div id="ubicacionSeleccionada" class="almacen-ubicacion-seleccionada"><i class="bi bi-geo-alt"></i><span>Selecciona una ubicación diferente del origen.</span></div>
+        {{ form.ubicacion_destino.errors }}
+        <div class="d-flex flex-wrap gap-2 mt-2">
+          <button type="button" id="abrirSelectorMapa" class="btn btn-outline-primary js-abrir-mapa-rack js-seleccionar-mapa-rack" data-producto="{{ existencia.producto.nombre }}"><i class="bi bi-map"></i> Elegir ubicación</button>
+          <select id="ubicacionFallback" class="form-select w-auto" aria-label="Ubicación alternativa" disabled><option value="">Selecciona primero un almacén</option></select>
+        </div>
+        <div id="ubicacionSelectorStatus" class="form-text" role="status" aria-live="polite">El mapa y la lista muestran solamente ubicaciones operativas.</div>
+      </div>
+      <div class="mb-3"><label class="form-label" for="{{ form.cantidad.id_for_label }}">Cantidad</label>{{ form.cantidad }}{{ form.cantidad.errors }}</div>
+      <div class="alert alert-warning" data-decision-origen hidden>
+        <strong>Este traslado dejará la existencia de origen en cero.</strong>
+        <p class="mb-2">¿Deseas conservarla visible para futuros reabastecimientos o retirarla del listado habitual?</p>
+        {{ form.gestion_posicion_origen }}{{ form.gestion_posicion_origen.errors }}
+        <small class="d-block mt-2">La posición seguirá activa y conservará su ID, historial y relaciones.</small>
+      </div>
+      <div class="mb-3"><label class="form-label" for="{{ form.motivo.id_for_label }}">Motivo</label>{{ form.motivo }}{{ form.motivo.errors }}</div>
+      <div class="mb-3"><label class="form-label" for="{{ form.evidencia.id_for_label }}">Evidencia opcional</label>{{ form.evidencia }}{{ form.evidencia.errors }}</div>
+      <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-left-right"></i> Confirmar traslado</button>
+    </form>
+  </div></div>
+</div>
+{% include 'almacen/partials/modal_mapa_rack.html' with modo_seleccion=True %}
+<script src="{% static 'js/modules/almacen/selector_ubicacion_mapa.js' %}?v=1"></script>
+<script src="{% static 'js/modules/almacen/trasladar_existencia.js' %}?v=1"></script>
+{% endblock %}

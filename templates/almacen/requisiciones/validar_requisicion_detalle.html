@@ -132,7 +132,7 @@
 
                     {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
 
-                        <img src="{{ detalle.producto_cotizable.imagen.url }}"
+                        <img src="{{ detalle.producto_cotizable.imagen_url_protegida }}"
                              alt="{{ detalle.descripcion }}">
 
                     {% else %}
@@ -450,6 +450,9 @@
                     </div>
 
                 </div>
+
+                {% url 'almacen:requisicion_agregar_existencias' requisicion.pk validacion.pk validacion.producto_resultado.pk as url_entrada %}
+                {% include 'almacen/partials/entrada_existencias_contextual.html' with producto=validacion.producto_resultado url_entrada=url_entrada %}
 
             {% endif %}
 

@@ -3,7 +3,7 @@
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=2">{% endblock %}
 {% load permisos_tags %}
 {% block content %}
-{% tiene_permiso user "ALMACEN" "autorizar" as puede_autorizar %}
+{% tiene_permiso user "ALMACEN" "resolver_incidencias" as puede_autorizar %}
 <div class="almacen-page">
   <h1>Cuarentena de Almacén</h1><p>Material no disponible hasta resolver su revisión.</p>
   <p><a href="{% url 'almacen:index' %}?embed=1" class="btn btn-outline-secondary">Volver</a> <a href="?embed=1&estado=ABIERTAS" class="btn btn-outline-primary">Abiertas</a> <a href="{% url 'almacen:bajas' %}?embed=1" class="btn btn-outline-danger">Relaciones de baja</a></p>

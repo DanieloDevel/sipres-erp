@@ -1,20 +1,35 @@
 from decimal import Decimal
-from io import StringIO
+from io import BytesIO, StringIO
 from unittest.mock import patch
 import uuid
 
-from datetime import time, timedelta
+from datetime import datetime, time, timedelta
 
 from django.utils import timezone
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
-from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.files.uploadedfile import SimpleUploadedFile as DjangoSimpleUploadedFile
 from django.db import IntegrityError, transaction
+from django.db.models import Sum
 from django.test import TestCase
 from django.template.loader import render_to_string
 from django.urls import reverse
+from PIL import Image
+from apps.sistema.models import EventoOperativo
+
+
+def SimpleUploadedFile(name, content, content_type=None, *args, **kwargs):
+    """Mantiene legibles los fixtures históricos usando imágenes binarias reales."""
+    if content_type and content_type.startswith("image/"):
+        salida = BytesIO()
+        formato = "WEBP" if name.lower().endswith(".webp") else (
+            "PNG" if name.lower().endswith(".png") else "JPEG"
+        )
+        Image.new("RGB", (2, 2), color="white").save(salida, format=formato)
+        content = salida.getvalue()
+    return DjangoSimpleUploadedFile(name, content, content_type, *args, **kwargs)
 
 from apps.almacen.forms import ExistenciaAlmacenForm, ProductoAlmacenForm
 from apps.almacen.models import (
@@ -30,16 +45,20 @@ from apps.almacen.models import (
     DevolucionAlmacenDetalle,
     ExistenciaAlmacen,
     EvidenciaEntregaAlmacen,
+    EvidenciaDevolucionAlmacen,
     IncidenciaDevolucionAlmacen,
+    ParticipacionServicioAlmacen,
     PreparacionServicioAlmacen,
     PreparacionServicioDetalle,
     ProductoAlmacen,
     ReservaMaterialAlmacen,
+    SolicitudReprogramacionAlmacen,
     SugerenciaTomaExistenciaRequisicion,
     UbicacionAlmacen,
     UnidadMedidaAlmacen,
     ValidacionRequisicionAlmacen,
     ValeSalidaAlmacen,
+    ValeSalidaAlmacenDetalle,
 )
 from apps.almacen.services import (
     ErrorCierrePreparacion,
@@ -66,6 +85,8 @@ from apps.almacen.services import (
     registrar_devolucion_vale,
     registrar_conclusion_visita,
     solicitar_correccion_devolucion,
+    solicitar_adelanto_servicio,
+    ErrorSolicitudReprogramacion,
     resolver_correccion_devolucion,
     reservar_material_detalle,
     resolver_cuarentena,
@@ -78,6 +99,7 @@ from apps.almacen.services import (
     vales_preparacion_terminados,
     obtener_conciliacion_visita,
     obtener_conciliacion_servicio,
+    obtener_evidencia_general_regreso,
     enviar_visita_sucesiva_almacen,
     ErrorSolicitudPreparacion,
     ErrorCompraExterna,
@@ -85,14 +107,24 @@ from apps.almacen.services import (
 from apps.almacen.services.imagenes_productos import (
     asignar_imagenes_referencia_ventas,
 )
+from apps.almacen.services.distribucion_adicionales import (
+    registrar_distribuciones_agrupadas,
+)
 
-from apps.recursos_humanos.models import Area, Puesto, Trabajador
+from apps.direccion.models import Empresa
+from apps.recursos_humanos.models import (
+    Area, PersonalExterno, PersonaOperativa, Puesto, Trabajador,
+)
 from apps.sistema.models import (
     ModuloSistema,
     NotificacionSistema,
     PerfilUsuarioSistema,
     PermisoRolModulo,
+    PermisoUsuarioModulo,
     RolSistema,
+)
+from apps.recursos_humanos.services.instaladores_service import (
+    responsables_tecnicos_servicio_activos,
 )
 from apps.sistema.services.flujo_notificaciones_service import clave_evento_flujo
 from apps.ventas.models import (
@@ -651,6 +683,29 @@ class ReservaMaterialServiceTests(TestCase):
             puesto=puesto,
             salario_real_diario=Decimal("300.00"),
             estado_laboral=Trabajador.EstadoLaboral.ACTIVO,
+            puede_realizar_instalaciones=True,
+        )
+        rol_tecnico, _ = RolSistema.objects.get_or_create(
+            clave=RolSistema.clave_institucional(
+                RolSistema.AreaSistema.TECNICOS,
+                RolSistema.Jerarquia.OPERATIVO_AREA,
+            ),
+            defaults={
+                "nombre": "Técnicos - Operativo de área",
+                "area": RolSistema.AreaSistema.TECNICOS,
+                "jerarquia": RolSistema.Jerarquia.OPERATIVO_AREA,
+            },
+        )
+        usuario_instalador = get_user_model().objects.create_user(
+            username="ivan-instalador-pruebas"
+        )
+        cls.instalador.usuario = usuario_instalador
+        cls.instalador.save(update_fields=["usuario", "actualizado_en"])
+        PerfilUsuarioSistema.objects.create(
+            usuario=usuario_instalador,
+            trabajador=cls.instalador,
+            rol=rol_tecnico,
+            activo=True,
         )
         site_survey = SiteSurveyEntrada.objects.create(
             folio_externo="SS-ALMACEN-PRUEBA",
@@ -713,6 +768,10 @@ class ReservaMaterialServiceTests(TestCase):
             2,
         )
         self.assertEqual(self.producto.stock_reservado, Decimal("4.00"))
+        self.assertEqual(
+            EventoOperativo.objects.filter(accion="RESERVA_MATERIAL_REGISTRADA").count(),
+            1,
+        )
 
     def test_stock_insuficiente_genera_reserva_parcial(self):
         self.detalle.cantidad_objetivo = Decimal("7.00")
@@ -757,6 +816,10 @@ class ReservaMaterialServiceTests(TestCase):
 
         repetido = liberar_reservas_detalle(self.detalle.pk, self.usuario)
         self.assertTrue(repetido.sin_cambios)
+        self.assertEqual(
+            EventoOperativo.objects.filter(accion="RESERVA_MATERIAL_LIBERADA").count(),
+            1,
+        )
 
     def test_dos_partidas_no_pueden_sobreapartar_la_misma_existencia(self):
         segundo_detalle = PreparacionServicioDetalle.objects.create(
@@ -797,6 +860,17 @@ class ReservaMaterialServiceTests(TestCase):
         self.assertEqual(self.producto.stock_reservado, Decimal("0.00"))
         self.assertEqual(self.producto.stock_disponible, Decimal("5.00"))
 
+    def test_fallo_de_auditoria_revierte_reservas(self):
+        with patch(
+            "apps.almacen.services.reservas.registrar_evento_inventario",
+            side_effect=RuntimeError("auditoría no disponible"),
+        ), self.assertRaises(RuntimeError):
+            reservar_material_detalle(self.detalle.pk, self.usuario)
+        self.assertFalse(
+            ReservaMaterialAlmacen.objects.filter(detalle_preparacion=self.detalle).exists()
+        )
+        self.assertEqual(self.producto.stock_reservado, Decimal("0.00"))
+
     def test_no_modifica_preparacion_cerrada(self):
         self.preparacion.estado = PreparacionServicioAlmacen.Estado.LISTA_ENTREGA
         self.preparacion.save(update_fields=["estado", "actualizado_en"])
@@ -821,6 +895,83 @@ class ReservaMaterialServiceTests(TestCase):
         respuesta = self.client.post(url, {"accion": "liberar"})
         self.assertEqual(respuesta.status_code, 302)
         self.assertEqual(self.producto.stock_reservado, Decimal("0.00"))
+
+    def test_apartado_completo_avanza_a_siguiente_partida_pendiente(self):
+        siguiente = PreparacionServicioDetalle.objects.create(
+            preparacion=self.preparacion,
+            producto=self.producto,
+            origen=PreparacionServicioDetalle.Origen.EXTRA,
+            cantidad_objetivo=Decimal("1.00"),
+        )
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.post(
+            reverse(
+                "almacen:actualizar_apartado_preparacion",
+                args=[self.preparacion.pk, self.detalle.pk],
+            ),
+            {"accion": "reservar"},
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn(f"enfoque=detalle-{siguiente.pk}", respuesta.url)
+
+    def test_ultima_partida_completa_dirige_al_resumen(self):
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.post(
+            reverse(
+                "almacen:actualizar_apartado_preparacion",
+                args=[self.preparacion.pk, self.detalle.pk],
+            ),
+            {"accion": "reservar"},
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn("enfoque=resumen-preparacion", respuesta.url)
+
+    def test_reserva_parcial_y_liberacion_conservan_partida_actual(self):
+        self.detalle.cantidad_objetivo = Decimal("7.00")
+        self.detalle.save(update_fields=["cantidad_objetivo", "actualizado_en"])
+        self.client.force_login(self.usuario)
+        url = reverse(
+            "almacen:actualizar_apartado_preparacion",
+            args=[self.preparacion.pk, self.detalle.pk],
+        )
+
+        parcial = self.client.post(url, {"accion": "reservar"})
+        liberacion = self.client.post(url, {"accion": "liberar"})
+
+        self.assertIn(f"enfoque=detalle-{self.detalle.pk}", parcial.url)
+        self.assertIn(f"enfoque=detalle-{self.detalle.pk}", liberacion.url)
+
+    def test_error_de_reserva_conserva_partida_actual(self):
+        self.detalle.estado = PreparacionServicioDetalle.Estado.PENDIENTE_MATERIAL
+        self.detalle.save(update_fields=["estado", "actualizado_en"])
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.post(
+            reverse(
+                "almacen:actualizar_apartado_preparacion",
+                args=[self.preparacion.pk, self.detalle.pk],
+            ),
+            {"accion": "reservar"},
+        )
+
+        self.assertIn(f"enfoque=detalle-{self.detalle.pk}", respuesta.url)
+        self.assertFalse(ReservaMaterialAlmacen.objects.exists())
+
+    def test_pantalla_solo_acepta_enfoque_de_detalle_relacionado(self):
+        self.client.force_login(self.usuario)
+        url = reverse("almacen:preparacion_servicio", args=[self.preparacion.pk])
+
+        valido = self.client.get(url, {"embed": 1, "enfoque": f"detalle-{self.detalle.pk}"})
+        manipulado = self.client.get(url, {"embed": 1, "enfoque": "detalle-999999"})
+
+        self.assertContains(
+            valido, f'data-enfoque-inicial="detalle-{self.detalle.pk}"'
+        )
+        self.assertContains(manipulado, 'data-enfoque-inicial=""')
 
     def test_endpoint_solo_acepta_post(self):
         self.client.force_login(self.usuario)
@@ -1063,6 +1214,432 @@ class ReservaMaterialServiceTests(TestCase):
             list(self.preparacion.instaladores_programados.all()),
             [self.instalador],
         )
+        self.assertFalse(self.preparacion.participantes_adicionales.exists())
+
+    def test_solicitud_adelanto_usa_hora_servidor_sin_margen(self):
+        ahora = timezone.make_aware(
+            datetime.combine(timezone.localdate(), time(12, 0))
+        )
+        solicitado = ahora
+
+        with patch(
+            "apps.almacen.services.reprogramaciones.timezone.now",
+            return_value=ahora,
+        ):
+            solicitud, creada = solicitar_adelanto_servicio(
+                preparacion_id=self.preparacion.pk,
+                usuario=self.usuario,
+                fecha_solicitada=solicitado.date(),
+                hora_solicitada=solicitado.time(),
+                motivo="Se requiere liberar material antes del horario original.",
+            )
+
+        self.assertTrue(creada)
+        self.assertEqual(solicitud.creada_en, ahora)
+        self.assertEqual(solicitud.horario_minimo, solicitado)
+        self.assertEqual(solicitud.horario_solicitado, solicitado)
+        self.preparacion.refresh_from_db()
+        self.assertEqual(
+            self.preparacion.fecha_programada,
+            timezone.localdate() + timedelta(days=1),
+        )
+
+    def test_solicitud_adelanto_rechaza_hora_anterior_y_no_duplica(self):
+        ahora = timezone.make_aware(
+            datetime.combine(timezone.localdate(), time(12, 0))
+        )
+        with patch(
+            "apps.almacen.services.reprogramaciones.timezone.now",
+            return_value=ahora,
+        ):
+            with self.assertRaisesRegex(
+                ErrorSolicitudReprogramacion, "anterior a la solicitud"
+            ):
+                solicitar_adelanto_servicio(
+                    preparacion_id=self.preparacion.pk,
+                    usuario=self.usuario,
+                    fecha_solicitada=ahora.date(),
+                    hora_solicitada=(ahora - timedelta(minutes=1)).time(),
+                    motivo="Adelanto operativo.",
+                )
+            primera, creada = solicitar_adelanto_servicio(
+                preparacion_id=self.preparacion.pk,
+                usuario=self.usuario,
+                fecha_solicitada=ahora.date(),
+                hora_solicitada=ahora.time(),
+                motivo="Adelanto operativo.",
+            )
+            repetida, creada_repetida = solicitar_adelanto_servicio(
+                preparacion_id=self.preparacion.pk,
+                usuario=self.usuario,
+                fecha_solicitada=ahora.date(),
+                hora_solicitada=(ahora + timedelta(minutes=1)).time(),
+                motivo="Otro texto no debe duplicar la programación.",
+            )
+
+        self.assertTrue(creada)
+        self.assertFalse(creada_repetida)
+        self.assertEqual(primera.pk, repetida.pk)
+        self.assertEqual(
+            SolicitudReprogramacionAlmacen.objects.filter(
+                preparacion=self.preparacion
+            ).count(),
+            1,
+        )
+
+    def test_solicitud_no_agrega_espera_al_cambiar_de_fecha(self):
+        ahora = timezone.make_aware(
+            datetime.combine(timezone.localdate(), time(23, 58))
+        )
+        self.preparacion.fecha_programada = ahora.date() + timedelta(days=2)
+        self.preparacion.hora_programada = time(8, 0)
+        self.preparacion.save(
+            update_fields=["fecha_programada", "hora_programada", "actualizado_en"]
+        )
+
+        with patch(
+            "apps.almacen.services.reprogramaciones.timezone.now",
+            return_value=ahora,
+        ):
+            solicitud, _ = solicitar_adelanto_servicio(
+                preparacion_id=self.preparacion.pk,
+                usuario=self.usuario,
+                fecha_solicitada=ahora.date(),
+                hora_solicitada=ahora.time(),
+                motivo="Cambio de día requerido para la entrega.",
+            )
+
+        self.assertEqual(solicitud.horario_minimo, ahora)
+        self.assertEqual(solicitud.horario_solicitado, ahora)
+
+    def test_direccion_iniciar_ahora_usa_hora_servidor_y_resuelve_solicitud(self):
+        creada_en = timezone.make_aware(
+            datetime.combine(timezone.localdate(), time(10, 0))
+        )
+        with patch(
+            "apps.almacen.services.reprogramaciones.timezone.now",
+            return_value=creada_en,
+        ):
+            solicitud, _ = solicitar_adelanto_servicio(
+                preparacion_id=self.preparacion.pk,
+                usuario=self.usuario,
+                fecha_solicitada=creada_en.date(),
+                hora_solicitada=creada_en.time(),
+                motivo="Se necesita la entrega anticipada.",
+            )
+
+        with patch(
+            "apps.almacen.services.visitas.timezone.now",
+            return_value=creada_en + timedelta(minutes=1, seconds=17),
+        ):
+            resultado = programar_visita_servicio(
+                self.preparacion.pk,
+                self.usuario,
+                None,
+                None,
+                [self.instalador.pk],
+                iniciar_ahora=True,
+            )
+
+        solicitud.refresh_from_db()
+        esperado = creada_en + timedelta(minutes=1, seconds=17)
+        self.assertEqual(solicitud.estado, SolicitudReprogramacionAlmacen.Estado.ATENDIDA)
+        self.assertEqual(solicitud.horario_aplicado, esperado)
+        self.assertEqual(resultado.fecha_programada, esperado.date())
+        self.assertEqual(resultado.hora_programada, esperado.time())
+
+    def test_iniciar_ahora_ignora_margen_historico_y_habilita_entrega(self):
+        vale = self._generar_vale_listo()
+        creada_en = timezone.make_aware(
+            datetime.combine(timezone.localdate(), time(10, 0))
+        )
+        horario_original = creada_en + timedelta(days=1)
+        self.preparacion.fecha_programada = horario_original.date()
+        self.preparacion.hora_programada = horario_original.time()
+        self.preparacion.save(
+            update_fields=["fecha_programada", "hora_programada", "actualizado_en"]
+        )
+        solicitud = SolicitudReprogramacionAlmacen.objects.create(
+            preparacion=self.preparacion,
+            clave_programacion=f"prueba-margen-anterior:{self.preparacion.pk}",
+            horario_vigente=horario_original,
+            horario_solicitado=creada_en,
+            horario_minimo=creada_en + timedelta(minutes=5),
+            motivo="Solicitud creada antes de retirar el margen.",
+            solicitada_por=self.usuario,
+            creada_en=creada_en,
+        )
+        confirmacion = creada_en + timedelta(minutes=1)
+        with patch(
+            "apps.almacen.services.visitas.timezone.now",
+            return_value=confirmacion,
+        ):
+            programar_visita_servicio(
+                self.preparacion.pk,
+                self.usuario,
+                None,
+                None,
+                [self.instalador.pk],
+                iniciar_ahora=True,
+            )
+        for tipo in (
+            EvidenciaEntregaAlmacen.Tipo.MATERIAL_CONJUNTO,
+            EvidenciaEntregaAlmacen.Tipo.VALE_FIRMADO,
+        ):
+            EvidenciaEntregaAlmacen.objects.create(
+                vale=vale,
+                tipo=tipo,
+                archivo=SimpleUploadedFile(
+                    "inicio-ahora.jpg", b"imagen", content_type="image/jpeg"
+                ),
+                cargada_por=self.usuario,
+            )
+        with patch(
+            "apps.almacen.services.entregas.timezone.now",
+            return_value=confirmacion,
+        ):
+            resultado = confirmar_entrega_preparacion(
+                self.preparacion.pk, self.usuario
+            )
+
+        solicitud.refresh_from_db()
+        self.assertEqual(solicitud.horario_aplicado, confirmacion)
+        self.assertFalse(resultado.sin_cambios)
+
+    def test_reprogramacion_futura_mantiene_bloqueada_la_entrega(self):
+        vale = self._generar_vale_listo()
+        creada_en = timezone.make_aware(
+            datetime.combine(timezone.localdate(), time(10, 0))
+        )
+        futuro = creada_en + timedelta(hours=2)
+        self.preparacion.fecha_programada = creada_en.date() + timedelta(days=1)
+        self.preparacion.hora_programada = time(9, 0)
+        self.preparacion.save(
+            update_fields=["fecha_programada", "hora_programada", "actualizado_en"]
+        )
+        with patch(
+            "apps.almacen.services.reprogramaciones.timezone.now",
+            return_value=creada_en,
+        ):
+            solicitar_adelanto_servicio(
+                preparacion_id=self.preparacion.pk,
+                usuario=self.usuario,
+                fecha_solicitada=futuro.date(),
+                hora_solicitada=futuro.time(),
+                motivo="Se solicita un horario futuro más próximo.",
+            )
+        with patch(
+            "apps.almacen.services.visitas.timezone.now",
+            return_value=creada_en + timedelta(minutes=1),
+        ):
+            programar_visita_servicio(
+                self.preparacion.pk,
+                self.usuario,
+                futuro.date(),
+                futuro.time(),
+                [self.instalador.pk],
+            )
+        for tipo in (
+            EvidenciaEntregaAlmacen.Tipo.MATERIAL_CONJUNTO,
+            EvidenciaEntregaAlmacen.Tipo.VALE_FIRMADO,
+        ):
+            EvidenciaEntregaAlmacen.objects.create(
+                vale=vale,
+                tipo=tipo,
+                archivo=SimpleUploadedFile(
+                    "futura.jpg", b"imagen", content_type="image/jpeg"
+                ),
+                cargada_por=self.usuario,
+            )
+        with patch(
+            "apps.almacen.services.entregas.timezone.now",
+            return_value=creada_en + timedelta(minutes=1),
+        ):
+            with self.assertRaisesRegex(
+                ErrorEntregaAlmacen, "antes del horario vigente"
+            ):
+                confirmar_entrega_preparacion(self.preparacion.pk, self.usuario)
+
+    def test_entrega_anticipada_se_bloquea_aun_con_evidencias(self):
+        vale = self._generar_vale_listo()
+        futuro = timezone.localtime() + timedelta(hours=1)
+        self.preparacion.fecha_programada = futuro.date()
+        self.preparacion.hora_programada = futuro.time().replace(
+            second=0, microsecond=0
+        )
+        self.preparacion.save(
+            update_fields=["fecha_programada", "hora_programada", "actualizado_en"]
+        )
+        for tipo in (
+            EvidenciaEntregaAlmacen.Tipo.MATERIAL_CONJUNTO,
+            EvidenciaEntregaAlmacen.Tipo.VALE_FIRMADO,
+        ):
+            EvidenciaEntregaAlmacen.objects.create(
+                vale=vale,
+                tipo=tipo,
+                archivo=SimpleUploadedFile(
+                    "anticipada.jpg", b"imagen", content_type="image/jpeg"
+                ),
+                cargada_por=self.usuario,
+            )
+
+        with self.assertRaisesRegex(ErrorEntregaAlmacen, "antes del horario vigente"):
+            confirmar_entrega_preparacion(self.preparacion.pk, self.usuario)
+        vale.refresh_from_db()
+        self.assertEqual(vale.estado, ValeSalidaAlmacen.Estado.BORRADOR)
+
+    def test_almacen_solicita_por_post_notifica_y_no_puede_reprogramar(self):
+        modulo, _ = ModuloSistema.objects.get_or_create(
+            clave="ALMACEN", defaults={"nombre": "Almacén"}
+        )
+        rol = RolSistema.objects.create(
+            nombre="Almacén solicita reprogramación",
+            area=RolSistema.AreaSistema.ALMACENISTA,
+            jerarquia=RolSistema.Jerarquia.OPERATIVO_AREA,
+        )
+        usuario = get_user_model().objects.create_user(
+            username="almacen-solicita-reprogramacion", password="prueba"
+        )
+        PerfilUsuarioSistema.objects.create(usuario=usuario, rol=rol)
+        PermisoRolModulo.objects.create(
+            rol=rol, modulo=modulo, puede_ver=True, puede_entregar_material=True
+        )
+        sugerido = timezone.localtime() + timedelta(minutes=6)
+        self.client.force_login(usuario)
+
+        respuesta = self.client.post(
+            reverse(
+                "almacen:solicitar_reprogramacion_entrega",
+                args=[self.preparacion.pk],
+            ),
+            {
+                "fecha_solicitada": sugerido.date().isoformat(),
+                "hora_solicitada": sugerido.strftime("%H:%M"),
+                "motivo": "Entrega operativa requerida antes del horario.",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        solicitud = SolicitudReprogramacionAlmacen.objects.get(
+            preparacion=self.preparacion
+        )
+        self.assertTrue(
+            NotificacionSistema.objects.filter(
+                modulo_destino=NotificacionSistema.ModuloDestino.DIRECCION,
+                referencia_modelo=clave_evento_flujo(
+                    "REPROGRAMACION_SOLICITADA_ALMACEN"
+                ),
+                referencia_id=solicitud.pk,
+            ).exists()
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse(
+                    "direccion:programar_servicio",
+                    args=[self.preparacion.requisicion_id, self.preparacion.pk],
+                ),
+                {},
+            ).status_code,
+            403,
+        )
+
+    def test_solicitud_reprogramacion_requiere_permiso_almacen_editar(self):
+        usuario = get_user_model().objects.create_user(
+            username="sin-permiso-reprogramacion", password="prueba"
+        )
+        self.client.force_login(usuario)
+        self.assertEqual(
+            self.client.post(
+                reverse(
+                    "almacen:solicitar_reprogramacion_entrega",
+                    args=[self.preparacion.pk],
+                ),
+                {
+                    "fecha_solicitada": timezone.localdate().isoformat(),
+                    "hora_solicitada": "12:00",
+                    "motivo": "No autorizado",
+                },
+            ).status_code,
+            403,
+        )
+
+    def _trabajador_instalador_explicito(self, sufijo, area_sistema):
+        area, _ = Area.objects.get_or_create(nombre=f"Área {sufijo}")
+        puesto, _ = Puesto.objects.get_or_create(nombre=f"Jefe {sufijo}")
+        trabajador = Trabajador.objects.create(
+            nombre="Técnica", apellido_paterno=sufijo, sexo=Trabajador.Sexo.FEMENINO,
+            curp=f"TEC{sufijo[:3].upper()}0101HVZRRS01"[:18], rfc=f"TEC{sufijo[:3].upper()}0101AA1"[:13],
+            area=area, puesto=puesto, salario_real_diario=Decimal("400.00"),
+            estado_laboral=Trabajador.EstadoLaboral.ACTIVO,
+            puede_realizar_instalaciones=True,
+        )
+        usuario = get_user_model().objects.create_user(username=f"tecnico-{sufijo.lower()}")
+        rol, _ = RolSistema.objects.get_or_create(
+            area=area_sistema, jerarquia=RolSistema.Jerarquia.JEFE_AREA,
+            defaults={"nombre": f"{sufijo} - Jefe"},
+        )
+        perfil = PerfilUsuarioSistema.objects.create(usuario=usuario, rol=rol, trabajador=trabajador)
+        modulo, _ = ModuloSistema.objects.get_or_create(clave="CENTRO_REPORTES", defaults={"nombre": "Centro de reportes"})
+        PermisoUsuarioModulo.objects.create(perfil=perfil, modulo=modulo, puede_ver=True)
+        return trabajador
+
+    def test_indicador_historico_no_habilita_roles_de_otras_areas(self):
+        direccion = self._trabajador_instalador_explicito("Direccion", RolSistema.AreaSistema.DIRECCION)
+        licitaciones = self._trabajador_instalador_explicito("Licitaciones", RolSistema.AreaSistema.LICITACIONES)
+        ids = set(responsables_tecnicos_servicio_activos().values_list("pk", flat=True))
+        self.assertIn(self.instalador.pk, ids)
+        self.assertNotIn(direccion.pk, ids)
+        self.assertNotIn(licitaciones.pk, ids)
+
+    def test_centro_reportes_no_concede_capacidad_de_instalador(self):
+        area, _ = Area.objects.get_or_create(nombre="Técnicos sin confirmar")
+        puesto, _ = Puesto.objects.get_or_create(nombre="Operativo sin confirmar")
+        trabajador = Trabajador.objects.create(
+            nombre="Técnico", apellido_paterno="SinConfirmar",
+            sexo=Trabajador.Sexo.OTRO, curp="SINC000101HVZRRS01",
+            rfc="SINC000101AA1", area=area, puesto=puesto,
+            salario_real_diario=Decimal("400.00"),
+            estado_laboral=Trabajador.EstadoLaboral.ACTIVO,
+            puede_realizar_instalaciones=False,
+        )
+        usuario = get_user_model().objects.create_user(username="solo-centro-reportes")
+        rol = RolSistema.objects.create(
+            clave="PRUEBA_ENLACE_CENTRO_REPORTES",
+            nombre="Enlace externo", area=RolSistema.AreaSistema.VENTAS,
+            jerarquia=RolSistema.Jerarquia.OPERATIVO_AREA,
+        )
+        perfil = PerfilUsuarioSistema.objects.create(
+            usuario=usuario, rol=rol, trabajador=trabajador,
+        )
+        modulo, _ = ModuloSistema.objects.get_or_create(
+            clave="CENTRO_REPORTES", defaults={"nombre": "Centro de reportes"},
+        )
+        PermisoUsuarioModulo.objects.create(
+            perfil=perfil, modulo=modulo, puede_ver=True,
+        )
+        ids = set(responsables_tecnicos_servicio_activos().values_list("pk", flat=True))
+        self.assertNotIn(trabajador.pk, ids)
+
+    def test_programacion_guarda_participante_adicional(self):
+        area, _ = Area.objects.get_or_create(nombre="Administración ocasional")
+        puesto, _ = Puesto.objects.get_or_create(nombre="Auxiliar ocasional")
+        participante = Trabajador.objects.create(
+            nombre="Ana", apellido_paterno="Participante", sexo=Trabajador.Sexo.FEMENINO,
+            curp="PART000101MVZRRS01", rfc="PART000101AA1", area=area, puesto=puesto,
+            salario_real_diario=Decimal("300.00"), estado_laboral=Trabajador.EstadoLaboral.ACTIVO,
+        )
+        programar_visita_servicio(
+            self.preparacion.pk, self.usuario, timezone.localdate() + timedelta(days=2),
+            time(9, 0), [self.instalador.pk], participantes_adicionales_ids=[participante.pk],
+        )
+        self.assertEqual(list(self.preparacion.participantes_adicionales.all()), [participante])
+
+    def test_programacion_rechaza_duplicado_entre_selectores(self):
+        with self.assertRaisesRegex(ErrorProgramacionVisita, "responsable técnico|técnico activo autorizado"):
+            programar_visita_servicio(
+                self.preparacion.pk, self.usuario, timezone.localdate() + timedelta(days=2),
+                time(9, 0), [self.instalador.pk], participantes_adicionales_ids=[self.instalador.pk],
+            )
 
     def test_reprogramar_visita_no_crea_otra_preparacion(self):
         primera_fecha = timezone.localdate() + timedelta(days=2)
@@ -1178,14 +1755,39 @@ class ReservaMaterialServiceTests(TestCase):
                 [self.instalador.pk],
             )
 
-    def test_no_reprograma_visita_si_ya_tiene_vale(self):
+    def test_reprograma_visita_con_vale_generado_sin_entrega(self):
         vale = self._generar_vale_listo()
+        stock_antes = self.existencia_preferida.cantidad_total
 
-        self.assertIsNotNone(vale.pk)
+        resultado = programar_visita_servicio(
+            self.preparacion.pk,
+            self.usuario,
+            timezone.localdate() + timedelta(days=2),
+            time(12, 0),
+            [self.instalador.pk],
+        )
 
+        vale.refresh_from_db()
+        self.existencia_preferida.refresh_from_db()
+        self.assertEqual(resultado.pk, self.preparacion.pk)
+        self.assertEqual(vale.estado, ValeSalidaAlmacen.Estado.BORRADOR)
+        self.assertEqual(self.existencia_preferida.cantidad_total, stock_antes)
+        self.assertFalse(
+            ReservaMaterialAlmacen.objects.filter(
+                detalle_preparacion__preparacion=self.preparacion,
+                estado=ReservaMaterialAlmacen.Estado.CONSUMIDA,
+            ).exists()
+        )
+        self.assertEqual(
+            list(vale.instaladores.values_list("trabajador_id", flat=True)),
+            [self.instalador.pk],
+        )
+
+    def test_no_reprograma_visita_con_entrega_fisica_confirmada(self):
+        self._entregar_vale_para_devolucion()
         with self.assertRaisesRegex(
             ErrorProgramacionVisita,
-            "ya tiene un vale generado",
+            "entregados físicamente",
         ):
             programar_visita_servicio(
                 self.preparacion.pk,
@@ -1194,7 +1796,42 @@ class ReservaMaterialServiceTests(TestCase):
                 time(12, 0),
                 [self.instalador.pk],
             )
+
+    def test_no_reprograma_visita_con_conciliacion_parcial(self):
+        vale, detalle = self._entregar_vale_para_devolucion()
+        registrar_devolucion_vale(
+            vale.pk,
+            self.usuario,
+            uuid.uuid4(),
+            {
+                detalle.pk: {
+                    "cantidad": "1.00",
+                    "condicion": DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+                }
+            },
+        )
+
+        with self.assertRaisesRegex(ErrorProgramacionVisita, "conciliación operativa ya inició"):
+            programar_visita_servicio(
+                self.preparacion.pk,
+                self.usuario,
+                timezone.localdate() + timedelta(days=2),
+                time(12, 0),
+                [self.instalador.pk],
+            )
     def _generar_vale_listo(self):
+        # Las pruebas de entrega representan una operación cuyo horario ya llegó.
+        # El fixture general conserva una fecha futura para las pruebas de
+        # programación y reprogramación.
+        horario_entrega = timezone.localtime() - timedelta(minutes=1)
+        self.preparacion.fecha_programada = horario_entrega.date()
+        self.preparacion.hora_programada = horario_entrega.time().replace(
+            second=0,
+            microsecond=0,
+        )
+        self.preparacion.save(
+            update_fields=["fecha_programada", "hora_programada", "actualizado_en"]
+        )
         reservar_material_detalle(self.detalle.pk, self.usuario)
         cerrar_preparacion_para_entrega(self.preparacion.pk, self.usuario)
         vale, _ = generar_vale_preparacion(
@@ -1242,6 +1879,18 @@ class ReservaMaterialServiceTests(TestCase):
             puesto=self.instalador.puesto,
             salario_real_diario=Decimal("300.00"),
             estado_laboral=Trabajador.EstadoLaboral.ACTIVO,
+            puede_realizar_instalaciones=True,
+        )
+        cuenta_reprogramada = get_user_model().objects.create_user(
+            username="laura-reprogramada-pruebas"
+        )
+        instalador_reprogramado.usuario = cuenta_reprogramada
+        instalador_reprogramado.save(update_fields=["usuario", "actualizado_en"])
+        PerfilUsuarioSistema.objects.create(
+            usuario=cuenta_reprogramada,
+            trabajador=instalador_reprogramado,
+            rol=self.instalador.perfil_sistema.rol,
+            activo=True,
         )
         self.preparacion.instaladores_programados.set([instalador_reprogramado])
         vale = self._generar_vale_listo()
@@ -1282,6 +1931,59 @@ class ReservaMaterialServiceTests(TestCase):
         self.assertFalse(resultado.sin_cambios)
         self.assertEqual(self.producto.stock_reservado, Decimal("0.00"))
         self.assertEqual(self.producto.stock_total, Decimal("1.00"))
+
+    def test_externo_programado_recibe_vale_y_custodia_material(self):
+        empresa = Empresa.objects.create(
+            nombre_comercial="Empresa custodia externa",
+            razon_social="Empresa custodia externa",
+        )
+        externo = PersonalExterno.objects.create(
+            nombre="Instalador", apellido_paterno="Externo",
+            empresa=empresa, area=self.instalador.area, puesto=self.instalador.puesto,
+            modalidad="Residencia profesional",
+            fecha_inicio=timezone.localdate() - timedelta(days=10),
+        )
+        usuario_externo = get_user_model().objects.create_user("instalador-externo-vale")
+        externo.usuario = usuario_externo
+        externo.save(update_fields=["usuario", "actualizado_en"])
+        rol_tecnico = RolSistema.objects.get(
+            clave=RolSistema.clave_institucional(
+                RolSistema.AreaSistema.TECNICOS,
+                RolSistema.Jerarquia.OPERATIVO_AREA,
+            )
+        )
+        PerfilUsuarioSistema.objects.create(usuario=usuario_externo, rol=rol_tecnico)
+        persona = PersonaOperativa.objects.create(
+            personal_externo=externo, usuario=usuario_externo
+        )
+        self.preparacion.instaladores_programados.clear()
+        self.preparacion.instaladores_operativos.set([persona])
+        vale = self._generar_vale_listo()
+        snapshot = vale.instaladores.get()
+        self.assertIsNone(snapshot.trabajador_id)
+        self.assertEqual(snapshot.persona_operativa, persona)
+        for tipo in (
+            EvidenciaEntregaAlmacen.Tipo.MATERIAL_CONJUNTO,
+            EvidenciaEntregaAlmacen.Tipo.VALE_FIRMADO,
+        ):
+            EvidenciaEntregaAlmacen.objects.create(
+                vale=vale,
+                tipo=tipo,
+                archivo=SimpleUploadedFile(
+                    f"externo-{tipo}.jpg", b"imagen", content_type="image/jpeg"
+                ),
+                cargada_por=self.usuario,
+            )
+        confirmar_entrega_preparacion(
+            self.preparacion.pk,
+            self.usuario,
+            receptor_persona_id=persona.pk,
+        )
+        vale.refresh_from_db()
+        snapshot.refresh_from_db()
+        self.assertEqual(vale.receptor_persona, persona)
+        self.assertTrue(snapshot.es_custodio)
+        self.assertIsNotNone(snapshot.fecha_asignacion_custodia)
         repetido = confirmar_entrega_preparacion(self.preparacion.pk, self.usuario)
         self.assertTrue(repetido.sin_cambios)
         self.assertEqual(self.producto.stock_total, Decimal("1.00"))
@@ -1438,6 +2140,49 @@ class ReservaMaterialServiceTests(TestCase):
         )
         self.assertContains(respuesta, "Registrar devolución de esta salida")
 
+    def test_resumen_devolucion_separa_unidades_y_pendientes(self):
+        vale = self._generar_vale_listo()
+        detalles = list(vale.detalles.order_by("pk"))
+        self.assertEqual(len(detalles), 2)
+        detalles[0].unidad = "MTS"
+        detalles[0].save(update_fields=["unidad"])
+        detalles[1].unidad = "PZA"
+        detalles[1].save(update_fields=["unidad"])
+
+        devolucion = DevolucionAlmacen.objects.create(
+            vale=vale,
+            clave_idempotencia=uuid.uuid4(),
+            recibida_por=self.usuario,
+        )
+        DevolucionAlmacenDetalle.objects.create(
+            devolucion=devolucion,
+            detalle_vale=detalles[0],
+            cantidad=Decimal("1.00"),
+            condicion=DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+        )
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.get(
+            reverse("almacen:registrar_devolucion", args=[vale.pk])
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        resumen = {fila["unidad"]: fila for fila in respuesta.context["resumen_unidades"]}
+        self.assertEqual(set(resumen), {"MTS", "PZA"})
+        self.assertEqual(resumen["MTS"]["consumido"], Decimal("1.00"))
+        self.assertEqual(
+            resumen["MTS"]["pendiente"],
+            detalles[0].cantidad - Decimal("1.00"),
+        )
+        self.assertEqual(resumen["MTS"]["retorno_obligatorio"], Decimal("0.00"))
+        self.assertEqual(resumen["PZA"]["consumido"], Decimal("0.00"))
+        self.assertEqual(resumen["PZA"]["pendiente"], detalles[1].cantidad)
+        self.assertContains(respuesta, "Pendiente de conciliación")
+        self.assertContains(respuesta, "Retorno obligatorio")
+        self.assertContains(respuesta, "0.00 MTS")
+        self.assertContains(respuesta, "0.00 PZA")
+        self.assertNotContains(respuesta, "<span>Pendiente</span>", html=True)
+
     def test_al_conciliar_vale_inicial_continua_con_adicional_pendiente(self):
         vale_inicial, vale_adicional = self._entregar_salida_adicional()
         self.client.force_login(self.usuario)
@@ -1572,7 +2317,7 @@ class ReservaMaterialServiceTests(TestCase):
             self.preparacion.pk,
             self.usuario,
             "Cable adquirido directamente en sitio",
-            "Metro",
+            self.producto.unidad.nombre,
             cantidad,
             "25.00",
             "Se agotó el material disponible durante la instalación.",
@@ -1594,6 +2339,25 @@ class ReservaMaterialServiceTests(TestCase):
         self.assertEqual(compra.estado, CompraExternaServicio.Estado.CONCILIADA)
         self.assertIsNone(compra.existencia_destino_id)
         self.assertEqual(self.producto.stock_total, total_antes)
+        self.assertEqual(
+            EventoOperativo.objects.filter(accion="COMPRA_EXTERNA_REGISTRADA").count(), 1
+        )
+        self.assertEqual(
+            EventoOperativo.objects.filter(accion="COMPRA_EXTERNA_CONCILIADA").count(), 1
+        )
+        self.assertFalse(
+            EventoOperativo.objects.filter(accion="SOBRANTE_COMPRA_RECIBIDO").exists()
+        )
+
+    def test_fallo_de_auditoria_revierte_alta_compra_externa(self):
+        self.preparacion.estado = PreparacionServicioAlmacen.Estado.ENTREGADA
+        self.preparacion.save(update_fields=["estado", "actualizado_en"])
+        with patch(
+            "apps.almacen.services.compras_externas.registrar_evento_inventario",
+            side_effect=RuntimeError("auditoría no disponible"),
+        ), self.assertRaises(RuntimeError):
+            self._compra_externa()
+        self.assertFalse(CompraExternaServicio.objects.exists())
 
     def test_sobrante_compra_externa_ingresa_fisicamente_a_almacen(self):
         compra = self._compra_externa()
@@ -1603,11 +2367,60 @@ class ReservaMaterialServiceTests(TestCase):
         conciliar_compra_externa(
             compra.pk, self.usuario, "3.00", "2.00", "0",
             evidencia=SimpleUploadedFile("sobrante.jpg", b"imagen", content_type="image/jpeg"),
+            producto_id=self.producto.pk,
+            ubicacion_id=self.existencia_preferida.ubicacion_id,
         )
 
         compra.refresh_from_db()
         self.assertIsNotNone(compra.existencia_destino_id)
         self.assertEqual(self.producto.stock_total, total_antes + Decimal("2.00"))
+        self.assertEqual(
+            EventoOperativo.objects.filter(accion="SOBRANTE_COMPRA_RECIBIDO").count(), 1
+        )
+
+    def test_sobrante_exige_producto_unidad_y_destino_operativos(self):
+        compra = self._compra_externa()
+        otra_unidad = UnidadMedidaAlmacen.objects.create(
+            nombre="Caja externa", clave="CAJ-EXT"
+        )
+        otro_producto = ProductoAlmacen.objects.create(
+            codigo="EXT-OTRO", nombre="Producto en caja",
+            categoria=self.producto.categoria, unidad=otra_unidad,
+            tipo_control=ProductoAlmacen.TipoControl.CONSUMIBLE,
+        )
+        evidencia = lambda: SimpleUploadedFile(
+            "sobrante.jpg", b"imagen", content_type="image/jpeg"
+        )
+        with self.assertRaisesRegex(ErrorCompraExterna, "unidad"):
+            conciliar_compra_externa(
+                compra.pk, self.usuario, "3", "2", "0", evidencia=evidencia(),
+                producto_id=otro_producto.pk,
+                ubicacion_id=self.existencia_preferida.ubicacion_id,
+            )
+        ubicacion = self.existencia_preferida.ubicacion
+        ubicacion.activo = False
+        ubicacion.save(update_fields=["activo", "actualizado_en"])
+        with self.assertRaisesRegex(ErrorCompraExterna, "ubicación"):
+            conciliar_compra_externa(
+                compra.pk, self.usuario, "3", "2", "0", evidencia=evidencia(),
+                producto_id=self.producto.pk, ubicacion_id=ubicacion.pk,
+            )
+        compra.refresh_from_db()
+        self.assertEqual(compra.estado, CompraExternaServicio.Estado.PENDIENTE_CONCILIACION)
+
+    def test_pantalla_conciliacion_propone_producto_y_ubicacion_sin_ingresar_stock(self):
+        compra = self._compra_externa()
+        total_antes = self.producto.stock_total
+        self.client.force_login(self.usuario)
+        respuesta = self.client.get(reverse(
+            "almacen:conciliar_compra_externa_servicio",
+            args=[self.preparacion.pk, compra.pk],
+        ), {"embed": "1"})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, self.producto.nombre)
+        self.assertContains(respuesta, 'name="producto_id"')
+        self.assertContains(respuesta, 'name="ubicacion_id"')
+        self.assertEqual(self.producto.stock_total, total_antes)
 
     def test_conciliacion_exige_cuadrar_cantidad_comprada(self):
         compra = self._compra_externa()
@@ -1654,7 +2467,14 @@ class ReservaMaterialServiceTests(TestCase):
         self.assertContains(respuesta, "Material comprado externamente")
         self.assertContains(respuesta, compra.descripcion)
         self.assertContains(respuesta, "Conciliar material externo")
-        self.assertContains(respuesta, 'name="evidencia_conciliacion"')
+        self.assertContains(respuesta, "Conciliar material externo")
+        self.assertContains(
+            respuesta,
+            reverse(
+                "almacen:conciliar_compra_externa_servicio",
+                args=[self.preparacion.pk, compra.pk],
+            ),
+        )
 
     def test_compra_externa_pendiente_sigue_visible_con_vales_terminados(self):
         vale = self._generar_vale_listo()
@@ -1951,6 +2771,105 @@ class ReservaMaterialServiceTests(TestCase):
         self.assertTrue(repetido.sin_cambios)
         self.assertEqual(self.producto.stock_total, total_tras_devolver)
 
+    def test_foto_general_no_se_solicita_de_nuevo_en_mismo_vale(self):
+        vale, detalle = self._entregar_vale_para_devolucion()
+        registrar_devolucion_vale(
+            vale.pk,
+            self.usuario,
+            uuid.uuid4(),
+            {
+                detalle.pk: {
+                    "cantidad": "1.00",
+                    "condicion": DevolucionAlmacenDetalle.Condicion.BUENO,
+                }
+            },
+            foto_general=self._foto("general-inicial.jpg"),
+        )
+
+        resultado = registrar_devolucion_vale(
+            vale.pk,
+            self.usuario,
+            uuid.uuid4(),
+            {
+                detalle.pk: {
+                    "cantidad": "1.00",
+                    "condicion": DevolucionAlmacenDetalle.Condicion.BUENO,
+                }
+            },
+        )
+
+        self.assertFalse(resultado.sin_cambios)
+        self.assertEqual(
+            EvidenciaDevolucionAlmacen.objects.filter(
+                devolucion__vale=vale,
+                tipo=EvidenciaDevolucionAlmacen.Tipo.GENERAL_REGRESO,
+            ).count(),
+            1,
+        )
+
+    def test_foto_general_se_reutiliza_entre_vales_de_la_misma_visita(self):
+        vale_inicial, vale_adicional = self._entregar_salida_adicional()
+        detalle_inicial = vale_inicial.detalles.order_by("pk").first()
+        detalle_adicional = vale_adicional.detalles.order_by("pk").first()
+        registrar_devolucion_vale(
+            vale_inicial.pk,
+            self.usuario,
+            uuid.uuid4(),
+            {
+                detalle_inicial.pk: {
+                    "cantidad": str(detalle_inicial.cantidad),
+                    "condicion": DevolucionAlmacenDetalle.Condicion.BUENO,
+                }
+            },
+            foto_general=self._foto("general-visita.jpg"),
+        )
+
+        resultado = registrar_devolucion_vale(
+            vale_adicional.pk,
+            self.usuario,
+            uuid.uuid4(),
+            {
+                detalle_adicional.pk: {
+                    "cantidad": str(detalle_adicional.cantidad),
+                    "condicion": DevolucionAlmacenDetalle.Condicion.BUENO,
+                }
+            },
+        )
+
+        self.assertFalse(resultado.sin_cambios)
+        self.assertEqual(
+            obtener_evidencia_general_regreso(vale_adicional).devolucion.vale_id,
+            vale_inicial.pk,
+        )
+
+    def test_pagina_muestra_foto_general_completada_sin_solicitar_archivo(self):
+        vale_inicial, vale_adicional = self._entregar_salida_adicional()
+        detalle_inicial = vale_inicial.detalles.order_by("pk").first()
+        registrar_devolucion_vale(
+            vale_inicial.pk,
+            self.usuario,
+            uuid.uuid4(),
+            {
+                detalle_inicial.pk: {
+                    "cantidad": "1.00",
+                    "condicion": DevolucionAlmacenDetalle.Condicion.BUENO,
+                }
+            },
+            foto_general=self._foto("general-visible.jpg"),
+        )
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.get(
+            reverse("almacen:registrar_devolucion", args=[vale_adicional.pk]),
+            {"embed": "1"},
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Evidencia general completada")
+        self.assertContains(respuesta, "Ver fotografía general")
+        self.assertContains(respuesta, 'data-evidencia-general-completa="true"')
+        self.assertNotContains(respuesta, 'name="foto_general"')
+
     def test_correccion_autorizada_revierte_stock_y_reabre_cantidad(self):
         vale, detalle = self._entregar_vale_para_devolucion(retornable=True)
         stock_antes = self.producto.stock_total
@@ -1980,6 +2899,45 @@ class ReservaMaterialServiceTests(TestCase):
         self.assertEqual(self.producto.stock_total, stock_antes)
         self.assertEqual(cantidad_disponible_devolucion_detalle(detalle), detalle.cantidad)
         self.assertEqual(vale.estado, ValeSalidaAlmacen.Estado.ENTREGADO)
+        self.assertEqual(
+            EventoOperativo.objects.filter(accion="CORRECCION_DEVOLUCION_SOLICITADA").count(), 1
+        )
+        self.assertEqual(
+            EventoOperativo.objects.filter(accion="CORRECCION_DEVOLUCION_RESUELTA").count(), 1
+        )
+        self.assertEqual(
+            EventoOperativo.objects.filter(accion="CAPTURA_DEVOLUCION_REVERTIDA").count(), 1
+        )
+
+    def test_fallo_de_auditoria_revierte_correccion_y_stock(self):
+        vale, detalle = self._entregar_vale_para_devolucion(retornable=True)
+        stock_antes = self.producto.stock_total
+        registrar_devolucion_vale(
+            vale.pk,
+            self.usuario,
+            uuid.uuid4(),
+            {detalle.pk: {"cantidad": str(detalle.cantidad), "condicion": DevolucionAlmacenDetalle.Condicion.BUENO}},
+            foto_general=self._foto("regreso-rollback.jpg"),
+        )
+        captura = DevolucionAlmacenDetalle.objects.get(detalle_vale=detalle)
+        solicitud = solicitar_correccion_devolucion(
+            self.usuario, "Captura equivocada.", detalle_id=captura.pk
+        )
+        autorizador = get_user_model().objects.create_user(
+            username="autorizador-rollback", password="prueba"
+        )
+        with patch(
+            "apps.almacen.services.correcciones_devolucion.registrar_evento_inventario",
+            side_effect=RuntimeError("auditoría no disponible"),
+        ), self.assertRaises(RuntimeError):
+            resolver_correccion_devolucion(
+                solicitud.pk, autorizador, "AUTORIZAR", "Reversión comprobada."
+            )
+        captura.refresh_from_db()
+        solicitud.refresh_from_db()
+        self.assertFalse(captura.anulada)
+        self.assertEqual(solicitud.estado, CorreccionDevolucionAlmacen.Estado.SOLICITADA)
+        self.assertEqual(self.producto.stock_total, stock_antes + detalle.cantidad)
 
     def _entregar_vale_para_devolucion(self, retornable=False):
         if retornable:
@@ -2011,6 +2969,600 @@ class ReservaMaterialServiceTests(TestCase):
     @staticmethod
     def _foto(nombre="evidencia.jpg"):
         return SimpleUploadedFile(nombre, b"imagen", content_type="image/jpeg")
+
+    def _participacion_activa(self):
+        return ParticipacionServicioAlmacen.objects.create(
+            preparacion=self.preparacion,
+            trabajador=self.instalador,
+            rol=ParticipacionServicioAlmacen.Rol.RESPONSABLE_TECNICO,
+            inicio_programado=timezone.now() - timedelta(hours=2),
+            asignada_por=self.usuario,
+        )
+
+
+
+
+    def test_formulario_muestra_confirmacion_sin_pendientes(self):
+        vale, _ = self._entregar_vale_para_devolucion()
+
+        partidas = {
+            detalle.pk: {
+                "cantidad": str(detalle.cantidad),
+                "condicion": DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+            }
+            for detalle in vale.detalles.all()
+        }
+
+        registrar_devolucion_vale(
+            vale.pk,
+            self.usuario,
+            uuid.uuid4(),
+            partidas,
+            finalizar_si_completa=False,
+        )
+
+        vale.refresh_from_db()
+        self.assertEqual(
+            vale.estado,
+            ValeSalidaAlmacen.Estado.ENTREGADO,
+        )
+
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.get(
+            reverse("almacen:registrar_devolucion", args=[vale.pk])
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(
+            respuesta,
+            'value="confirmar_regreso"',
+        )
+        self.assertContains(
+            respuesta,
+            'id="btnConfirmarDevolucion"',
+        )
+
+    def test_confirmar_regreso_sin_nuevas_cantidades_desde_vista(self):
+        vale, _ = self._entregar_vale_para_devolucion()
+
+        partidas = {
+            detalle.pk: {
+                "cantidad": str(detalle.cantidad),
+                "condicion": DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+            }
+            for detalle in vale.detalles.all()
+        }
+
+        registrar_devolucion_vale(
+            vale.pk,
+            self.usuario,
+            uuid.uuid4(),
+            partidas,
+            finalizar_si_completa=False,
+        )
+
+        devoluciones_antes = DevolucionAlmacen.objects.filter(
+            vale=vale
+        ).count()
+
+        vale.refresh_from_db()
+        self.assertEqual(
+            vale.estado,
+            ValeSalidaAlmacen.Estado.ENTREGADO,
+        )
+
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.post(
+            reverse("almacen:registrar_devolucion", args=[vale.pk]),
+            {
+                "accion": "confirmar_regreso",
+                "clave_idempotencia": str(uuid.uuid4()),
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+
+        vale.refresh_from_db()
+        self.assertEqual(
+            vale.estado,
+            ValeSalidaAlmacen.Estado.VISITA_TERMINADA,
+        )
+
+        self.assertEqual(
+            DevolucionAlmacen.objects.filter(vale=vale).count(),
+            devoluciones_antes,
+        )
+
+    def test_finalizar_vale_previamente_conciliado(self):
+        from apps.almacen.services.devoluciones import (
+            finalizar_vale_conciliado,
+        )
+
+        vale, _ = self._entregar_vale_para_devolucion()
+
+        partidas = {
+            detalle.pk: {
+                "cantidad": str(detalle.cantidad),
+                "condicion": DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+            }
+            for detalle in vale.detalles.all()
+        }
+
+        registrar_devolucion_vale(
+            vale.pk,
+            self.usuario,
+            uuid.uuid4(),
+            partidas,
+            finalizar_si_completa=False,
+        )
+
+        vale.refresh_from_db()
+        self.assertEqual(
+            vale.estado,
+            ValeSalidaAlmacen.Estado.ENTREGADO,
+        )
+
+        devoluciones_antes = DevolucionAlmacen.objects.filter(
+            vale=vale
+        ).count()
+
+        self.assertTrue(
+            finalizar_vale_conciliado(vale.pk, self.usuario)
+        )
+
+        vale.refresh_from_db()
+        self.assertEqual(
+            vale.estado,
+            ValeSalidaAlmacen.Estado.VISITA_TERMINADA,
+        )
+        self.assertIsNotNone(vale.fecha_visita_terminada)
+
+        self.assertEqual(
+            DevolucionAlmacen.objects.filter(vale=vale).count(),
+            devoluciones_antes,
+        )
+
+        # Una segunda confirmación no debe crear movimientos.
+        self.assertFalse(
+            finalizar_vale_conciliado(vale.pk, self.usuario)
+        )
+        self.assertEqual(
+            DevolucionAlmacen.objects.filter(vale=vale).count(),
+            devoluciones_antes,
+        )
+
+    def test_guardar_avance_completo_no_finaliza_vale(self):
+        vale, _ = self._entregar_vale_para_devolucion()
+
+        partidas = {
+            detalle.pk: {
+                "cantidad": str(detalle.cantidad),
+                "condicion": DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+            }
+            for detalle in vale.detalles.all()
+        }
+
+        registrar_devolucion_vale(
+            vale.pk,
+            self.usuario,
+            uuid.uuid4(),
+            partidas,
+            finalizar_si_completa=False,
+        )
+
+        vale.refresh_from_db()
+
+        self.assertEqual(
+            vale.estado,
+            ValeSalidaAlmacen.Estado.ENTREGADO,
+        )
+
+        for detalle in vale.detalles.all():
+            self.assertEqual(
+                cantidad_disponible_devolucion_detalle(detalle),
+                0,
+            )
+
+    def test_devolucion_multiple_bueno_y_consumido(self):
+        vale, detalle = self._entregar_vale_para_devolucion()
+        stock_antes = self.producto.stock_total
+
+        cantidad_total = detalle.cantidad
+        devuelto = cantidad_total / 4
+        consumido = cantidad_total - devuelto
+
+        partidas = {
+            detalle.pk: {
+                "destinos": {
+                    DevolucionAlmacenDetalle.Condicion.BUENO: {
+                        "cantidad": str(devuelto),
+                    },
+                    DevolucionAlmacenDetalle.Condicion.CONSUMIDO: {
+                        "cantidad": str(consumido),
+                    },
+                }
+            }
+        }
+
+        # Conciliar las demás partidas del mismo vale.
+        for otra in vale.detalles.exclude(pk=detalle.pk):
+            partidas[otra.pk] = {
+                "destinos": {
+                    DevolucionAlmacenDetalle.Condicion.CONSUMIDO: {
+                        "cantidad": str(otra.cantidad),
+                    },
+                }
+            }
+
+        resultado = registrar_devolucion_vale(
+            vale.pk,
+            self.usuario,
+            uuid.uuid4(),
+            partidas,
+            foto_general=self._foto("regreso-mixto.jpg"),
+        )
+
+        self.assertFalse(resultado.sin_cambios)
+
+        self.producto.refresh_from_db()
+        vale.refresh_from_db()
+
+        self.assertEqual(
+            self.producto.stock_total,
+            stock_antes + devuelto,
+        )
+
+        for partida in vale.detalles.all():
+            self.assertEqual(
+                cantidad_disponible_devolucion_detalle(partida),
+                0,
+            )
+
+        self.assertEqual(
+            vale.estado,
+            ValeSalidaAlmacen.Estado.VISITA_TERMINADA,
+        )
+
+    def test_error_liberacion_revierte_cierre_sin_movimientos(self):
+        vale, _ = self._entregar_vale_para_devolucion()
+
+        partidas = {
+            detalle.pk: {
+                "cantidad": str(detalle.cantidad),
+                "condicion": DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+            }
+            for detalle in vale.detalles.all()
+        }
+
+        registrar_devolucion_vale(
+            vale.pk,
+            self.usuario,
+            uuid.uuid4(),
+            partidas,
+            finalizar_si_completa=False,
+        )
+
+        devoluciones_antes = DevolucionAlmacen.objects.filter(
+            vale=vale
+        ).count()
+
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.post(
+            reverse("almacen:registrar_devolucion", args=[vale.pk]),
+            {
+                "accion": "confirmar_regreso",
+                "clave_idempotencia": str(uuid.uuid4()),
+                "trabajadores": [999999],
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+
+        vale.refresh_from_db()
+
+        self.assertEqual(
+            vale.estado,
+            ValeSalidaAlmacen.Estado.ENTREGADO,
+        )
+
+        self.assertEqual(
+            DevolucionAlmacen.objects.filter(vale=vale).count(),
+            devoluciones_antes,
+        )
+
+
+
+    def test_confirmacion_repetida_no_duplica_notificacion_proyectos(self):
+        vale, _ = self._entregar_vale_para_devolucion()
+
+        partidas = {
+            detalle.pk: {
+                "cantidad": str(detalle.cantidad),
+                "condicion": DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+            }
+            for detalle in vale.detalles.all()
+        }
+
+        registrar_devolucion_vale(
+            vale.pk,
+            self.usuario,
+            uuid.uuid4(),
+            partidas,
+            finalizar_si_completa=False,
+        )
+
+        url = reverse(
+            "almacen:registrar_devolucion",
+            args=[vale.pk],
+        )
+
+        self.client.force_login(self.usuario)
+
+        with patch(
+            "apps.almacen.views.notificar_evento_flujo"
+        ) as notificar:
+            primera = self.client.post(
+                url,
+                {
+                    "accion": "confirmar_regreso",
+                    "clave_idempotencia": str(uuid.uuid4()),
+                },
+            )
+
+            segunda = self.client.post(
+                url,
+                {
+                    "accion": "confirmar_regreso",
+                    "clave_idempotencia": str(uuid.uuid4()),
+                },
+            )
+
+        self.assertEqual(primera.status_code, 302)
+        self.assertEqual(segunda.status_code, 302)
+
+        vale.refresh_from_db()
+
+        self.assertEqual(
+            vale.estado,
+            ValeSalidaAlmacen.Estado.VISITA_TERMINADA,
+        )
+
+        self.assertEqual(notificar.call_count, 1)
+        self.assertEqual(
+            notificar.call_args.kwargs["evento"],
+            "DEVOLUCION_VISITA_COMPLETA",
+        )
+        self.assertEqual(
+            notificar.call_args.kwargs["referencia_id"],
+            vale.pk,
+        )
+
+    def test_fallo_notificacion_revierte_cierre_y_liberacion(self):
+        vale, _ = self._entregar_vale_para_devolucion()
+        participacion = self._participacion_activa()
+
+        partidas = {
+            detalle.pk: {
+                "cantidad": str(detalle.cantidad),
+                "condicion": DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+            }
+            for detalle in vale.detalles.all()
+        }
+
+        registrar_devolucion_vale(
+            vale.pk,
+            self.usuario,
+            uuid.uuid4(),
+            partidas,
+            finalizar_si_completa=False,
+        )
+
+        devoluciones_antes = DevolucionAlmacen.objects.filter(
+            vale=vale
+        ).count()
+
+        self.client.force_login(self.usuario)
+
+        with patch(
+            "apps.almacen.views.notificar_evento_flujo",
+            side_effect=RuntimeError("Servicio de notificaciones no disponible"),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    reverse("almacen:registrar_devolucion", args=[vale.pk]),
+                    {
+                        "accion": "confirmar_regreso",
+                        "clave_idempotencia": str(uuid.uuid4()),
+                        "trabajadores": [self.instalador.pk],
+                        "motivo_liberacion": "Regreso conciliado.",
+                    },
+                )
+
+        vale.refresh_from_db()
+        participacion.refresh_from_db()
+
+        self.assertEqual(
+            vale.estado,
+            ValeSalidaAlmacen.Estado.ENTREGADO,
+        )
+        self.assertEqual(
+            participacion.estado,
+            ParticipacionServicioAlmacen.Estado.ASIGNADA,
+        )
+        self.assertEqual(
+            DevolucionAlmacen.objects.filter(vale=vale).count(),
+            devoluciones_antes,
+        )
+
+    def test_avance_completo_confirmado_libera_instalador(self):
+        vale, _ = self._entregar_vale_para_devolucion()
+        participacion = self._participacion_activa()
+
+        stock_antes = self.producto.stock_total
+
+        partidas = {
+            detalle.pk: {
+                "cantidad": str(detalle.cantidad),
+                "condicion": DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+            }
+            for detalle in vale.detalles.all()
+        }
+
+        registrar_devolucion_vale(
+            vale.pk,
+            self.usuario,
+            uuid.uuid4(),
+            partidas,
+            finalizar_si_completa=False,
+        )
+
+        devoluciones_antes = DevolucionAlmacen.objects.filter(
+            vale=vale
+        ).count()
+
+        vale.refresh_from_db()
+        participacion.refresh_from_db()
+
+        self.assertEqual(
+            vale.estado,
+            ValeSalidaAlmacen.Estado.ENTREGADO,
+        )
+        self.assertEqual(
+            participacion.estado,
+            ParticipacionServicioAlmacen.Estado.ASIGNADA,
+        )
+
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.post(
+            reverse("almacen:registrar_devolucion", args=[vale.pk]),
+            {
+                "accion": "confirmar_regreso",
+                "clave_idempotencia": str(uuid.uuid4()),
+                "trabajadores": [self.instalador.pk],
+                "motivo_liberacion": "Material conciliado y regreso confirmado.",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+
+        vale.refresh_from_db()
+        participacion.refresh_from_db()
+        self.producto.refresh_from_db()
+
+        self.assertEqual(
+            vale.estado,
+            ValeSalidaAlmacen.Estado.VISITA_TERMINADA,
+        )
+        self.assertEqual(
+            participacion.estado,
+            ParticipacionServicioAlmacen.Estado.LIBERADA,
+        )
+        self.assertEqual(participacion.liberada_por, self.usuario)
+
+        self.assertEqual(
+            DevolucionAlmacen.objects.filter(vale=vale).count(),
+            devoluciones_antes,
+        )
+        self.assertEqual(self.producto.stock_total, stock_antes)
+
+    def test_confirmar_regreso_concilia_y_libera_seleccion(self):
+        vale, detalle = self._entregar_vale_para_devolucion()
+        participacion = self._participacion_activa()
+        stock_antes = self.producto.stock_total
+        self.client.force_login(self.usuario)
+
+        datos = {
+            "clave_idempotencia": str(uuid.uuid4()),
+            "trabajadores": [self.instalador.pk],
+            "motivo_liberacion": "Regreso confirmado con material conciliado.",
+        }
+        for partida in vale.detalles.all():
+            datos[f"cantidad_{partida.pk}"] = str(partida.cantidad)
+            datos[f"condicion_{partida.pk}"] = DevolucionAlmacenDetalle.Condicion.CONSUMIDO
+        respuesta = self.client.post(
+            reverse("almacen:registrar_devolucion", args=[vale.pk]), datos
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        participacion.refresh_from_db()
+        vale.refresh_from_db()
+        self.producto.refresh_from_db()
+        self.assertEqual(vale.estado, ValeSalidaAlmacen.Estado.VISITA_TERMINADA)
+        self.assertEqual(participacion.estado, ParticipacionServicioAlmacen.Estado.LIBERADA)
+        self.assertEqual(participacion.liberada_por, self.usuario)
+        self.assertEqual(self.producto.stock_total, stock_antes)
+
+    def test_confirmar_regreso_sin_personal_solo_concilia_material(self):
+        vale, detalle = self._entregar_vale_para_devolucion()
+        participacion = self._participacion_activa()
+        self.client.force_login(self.usuario)
+
+        datos = {"clave_idempotencia": str(uuid.uuid4())}
+        for partida in vale.detalles.all():
+            datos[f"cantidad_{partida.pk}"] = str(partida.cantidad)
+            datos[f"condicion_{partida.pk}"] = DevolucionAlmacenDetalle.Condicion.CONSUMIDO
+        respuesta = self.client.post(
+            reverse("almacen:registrar_devolucion", args=[vale.pk]), datos
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        participacion.refresh_from_db()
+        self.assertEqual(participacion.estado, ParticipacionServicioAlmacen.Estado.ASIGNADA)
+
+    def test_regreso_parcial_conserva_personal_ocupado_y_no_duplica_stock(self):
+        vale, detalle = self._entregar_vale_para_devolucion()
+        participacion = self._participacion_activa()
+        clave = str(uuid.uuid4())
+        datos = {
+            "clave_idempotencia": clave,
+            f"cantidad_{detalle.pk}": "1.00",
+            f"condicion_{detalle.pk}": DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+            "trabajadores": [self.instalador.pk],
+        }
+        stock_antes = self.producto.stock_total
+        self.client.force_login(self.usuario)
+
+        primera = self.client.post(
+            reverse("almacen:registrar_devolucion", args=[vale.pk]), datos
+        )
+        segunda = self.client.post(
+            reverse("almacen:registrar_devolucion", args=[vale.pk]), datos
+        )
+
+        self.assertEqual(primera.status_code, 302)
+        self.assertEqual(segunda.status_code, 302)
+        participacion.refresh_from_db()
+        self.producto.refresh_from_db()
+        self.assertEqual(participacion.estado, ParticipacionServicioAlmacen.Estado.ASIGNADA)
+        self.assertEqual(self.producto.stock_total, stock_antes)
+        self.assertEqual(DevolucionAlmacen.objects.filter(vale=vale).count(), 1)
+
+    def test_error_al_liberar_revierte_la_conciliacion_integrada(self):
+        vale, _ = self._entregar_vale_para_devolucion()
+        stock_antes = self.producto.stock_total
+        datos = {
+            "clave_idempotencia": str(uuid.uuid4()),
+            "trabajadores": [999999],
+        }
+        for partida in vale.detalles.all():
+            datos[f"cantidad_{partida.pk}"] = str(partida.cantidad)
+            datos[f"condicion_{partida.pk}"] = DevolucionAlmacenDetalle.Condicion.CONSUMIDO
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.post(
+            reverse("almacen:registrar_devolucion", args=[vale.pk]), datos
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        vale.refresh_from_db()
+        self.producto.refresh_from_db()
+        self.assertEqual(vale.estado, ValeSalidaAlmacen.Estado.ENTREGADO)
+        self.assertEqual(self.producto.stock_total, stock_antes)
+        self.assertFalse(DevolucionAlmacen.objects.filter(vale=vale).exists())
 
     def test_devolucion_danada_crea_cuarentena_e_incidencia_sin_stock(self):
         vale, detalle = self._entregar_vale_para_devolucion(retornable=True)
@@ -2316,6 +3868,15 @@ class ReservaMaterialServiceTests(TestCase):
         )
 
     def _confirmar_y_consumir_vale(self, preparacion, vale):
+        horario_entrega = timezone.localtime() - timedelta(minutes=1)
+        preparacion.fecha_programada = horario_entrega.date()
+        preparacion.hora_programada = horario_entrega.time().replace(
+            second=0,
+            microsecond=0,
+        )
+        preparacion.save(
+            update_fields=["fecha_programada", "hora_programada", "actualizado_en"]
+        )
         for tipo in (
             EvidenciaEntregaAlmacen.Tipo.MATERIAL_CONJUNTO,
             EvidenciaEntregaAlmacen.Tipo.VALE_FIRMADO,
@@ -2511,6 +4072,81 @@ class ReservaMaterialServiceTests(TestCase):
         self.assertGreater(partida["consumido"], Decimal("0.00"))
         self.assertEqual(partida["pendiente"], Decimal("0.00"))
         self.assertEqual(self.producto.stock_total, stock_antes)
+
+    def test_conciliacion_agrupa_resumen_por_unidad_sin_sumarlas(self):
+        vale = self._generar_vale_listo()
+        detalles = list(vale.detalles.order_by("pk"))
+        self.assertGreaterEqual(len(detalles), 2)
+        ValeSalidaAlmacenDetalle.objects.filter(pk=detalles[0].pk).update(
+            cantidad=Decimal("20.00"), unidad="MTS"
+        )
+        ValeSalidaAlmacenDetalle.objects.filter(pk=detalles[1].pk).update(
+            cantidad=Decimal("2.00"), unidad="PZA"
+        )
+        detalles = list(vale.detalles.order_by("pk"))
+        devolucion = self._devolucion_directa(vale)
+        DevolucionAlmacenDetalle.objects.create(
+            devolucion=devolucion,
+            detalle_vale=detalles[0],
+            existencia_destino=detalles[0].existencia_origen,
+            cantidad=Decimal("5.00"),
+            condicion=DevolucionAlmacenDetalle.Condicion.BUENO,
+        )
+        DevolucionAlmacenDetalle.objects.create(
+            devolucion=devolucion,
+            detalle_vale=detalles[0],
+            cantidad=Decimal("15.00"),
+            condicion=DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+        )
+        DevolucionAlmacenDetalle.objects.create(
+            devolucion=devolucion,
+            detalle_vale=detalles[1],
+            cantidad=Decimal("2.00"),
+            condicion=DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+        )
+
+        resultado = obtener_conciliacion_visita(self.preparacion)
+        por_unidad = {
+            item["unidad"]: item for item in resultado["totales_por_unidad"]
+        }
+        self.assertEqual(por_unidad["MTS"]["entregado"], Decimal("20.00"))
+        self.assertEqual(por_unidad["PZA"]["entregado"], Decimal("2.00"))
+        self.assertEqual(por_unidad["MTS"]["consumido"], Decimal("15.00"))
+        self.assertEqual(por_unidad["MTS"]["devuelto_bueno"], Decimal("5.00"))
+        self.assertEqual(por_unidad["PZA"]["consumido"], Decimal("2.00"))
+        self.assertEqual(por_unidad["PZA"]["perdido"], Decimal("0.00"))
+
+        self.client.force_login(self.usuario)
+        respuesta = self.client.get(
+            reverse(
+                "ventas:proyectos_conciliacion_visita",
+                args=[self.preparacion.pk],
+            )
+        )
+        self.assertContains(respuesta, "20.00 MTS")
+        self.assertContains(respuesta, "2.00 PZA")
+        self.assertContains(respuesta, "15.00 MTS")
+        self.assertContains(respuesta, "5.00 MTS")
+        self.assertContains(respuesta, "0.00 PZA")
+        self.assertNotContains(respuesta, ">22.00<", html=False)
+
+    def test_conciliacion_cerrada_oculta_alta_manual_de_adicional(self):
+        vale = self._generar_vale_listo()
+        self._confirmar_y_consumir_vale(self.preparacion, vale)
+        expediente = self.preparacion.requisicion.expediente
+        expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
+        expediente.save(update_fields=["estado", "actualizado_en"])
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.get(
+            reverse(
+                "ventas:proyectos_conciliacion_visita",
+                args=[self.preparacion.pk],
+            )
+        )
+        self.assertContains(respuesta, "El servicio est\u00e1 cerrado")
+        self.assertNotContains(respuesta, "Registrar servicio")
+        self.assertContains(respuesta, "Abrir revisi\u00f3n de adicionales")
 
     def test_conciliacion_muestra_perdida_danio_e_incompleto_como_incidencias(self):
         vale = self._generar_vale_listo()
@@ -2719,6 +4355,117 @@ class ReservaMaterialServiceTests(TestCase):
 # Create your tests here.
 
 
+    def test_distribucion_real_cotizacion_antes_extra_conserva_origen(self):
+        self.existencia_preferida.cantidad_total = Decimal("20.00")
+        self.existencia_preferida.save(update_fields=["cantidad_total", "actualizado_en"])
+        cotizado = PreparacionServicioDetalle.objects.create(
+            preparacion=self.preparacion, producto=self.producto,
+            origen=PreparacionServicioDetalle.Origen.COTIZACION,
+            cantidad_objetivo=Decimal("10.00"), agregado_por=self.usuario,
+        )
+        self.detalle.cantidad_objetivo = Decimal("5.00")
+        self.detalle.save(update_fields=["cantidad_objetivo", "actualizado_en"])
+        reservar_material_detalle(cotizado.pk, self.usuario)
+        reservar_material_detalle(self.detalle.pk, self.usuario)
+        cerrar_preparacion_para_entrega(self.preparacion.pk, self.usuario)
+        vale, _ = generar_vale_preparacion(self.preparacion.pk, self.usuario)
+        for tipo in (EvidenciaEntregaAlmacen.Tipo.MATERIAL_CONJUNTO,
+                     EvidenciaEntregaAlmacen.Tipo.VALE_FIRMADO):
+            EvidenciaEntregaAlmacen.objects.create(
+                vale=vale, tipo=tipo,
+                archivo=SimpleUploadedFile("salida.jpg", b"imagen", content_type="image/jpeg"),
+                cargada_por=self.usuario,
+            )
+        horario_entrega = timezone.localtime() - timedelta(minutes=1)
+        self.preparacion.fecha_programada = horario_entrega.date()
+        self.preparacion.hora_programada = horario_entrega.time().replace(
+            second=0, microsecond=0
+        )
+        self.preparacion.save(
+            update_fields=["fecha_programada", "hora_programada", "actualizado_en"]
+        )
+        confirmar_entrega_preparacion(self.preparacion.pk, self.usuario)
+        clave_grupo = f"{self.producto.pk}:{self.producto.unidad.nombre.upper()}"
+        # El snapshot del vale conserva la unidad del catálogo; obtenerla evita
+        # asumir equivalencias entre MTS, bobina, caja o pieza.
+        unidad = vale.detalles.first().unidad
+        clave_grupo = f"{self.producto.pk}:{' '.join(unidad.strip().upper().split())}"
+        stock_antes = self.producto.stock_total
+        clave = uuid.uuid4()
+        registrar_distribuciones_agrupadas(
+            preparacion_id=self.preparacion.pk,
+            consumos={clave_grupo: "13"}, usuario=self.usuario,
+            clave_idempotencia=clave,
+            foto_general=self._foto("regreso-agrupado.jpg"),
+        )
+        consumos = {
+            origen: sum(
+                (captura.cantidad for captura in DevolucionAlmacenDetalle.objects.filter(
+                    condicion=DevolucionAlmacenDetalle.Condicion.CONSUMIDO,
+                    detalle_vale__origen_preparacion=origen,
+                )), Decimal("0.00")
+            )
+            for origen in (PreparacionServicioDetalle.Origen.COTIZACION,
+                           PreparacionServicioDetalle.Origen.EXTRA)
+        }
+        self.assertEqual(consumos[PreparacionServicioDetalle.Origen.COTIZACION], Decimal("10"))
+        self.assertEqual(consumos[PreparacionServicioDetalle.Origen.EXTRA], Decimal("3"))
+        devuelto_extra = sum((x.cantidad for x in DevolucionAlmacenDetalle.objects.filter(
+            condicion=DevolucionAlmacenDetalle.Condicion.BUENO,
+            detalle_vale__origen_preparacion=PreparacionServicioDetalle.Origen.EXTRA,
+        )), Decimal("0"))
+        self.assertEqual(devuelto_extra, Decimal("2"))
+        self.assertEqual(self.producto.stock_total, stock_antes + Decimal("2"))
+        total_capturas = DevolucionAlmacenDetalle.objects.count()
+        registrar_distribuciones_agrupadas(
+            preparacion_id=self.preparacion.pk,
+            consumos={clave_grupo: "13"}, usuario=self.usuario,
+            clave_idempotencia=clave,
+        )
+        self.assertEqual(DevolucionAlmacenDetalle.objects.count(), total_capturas)
+        self.assertEqual(self.producto.stock_total, stock_antes + Decimal("2"))
+
+    def test_distribucion_agrupada_con_vale_inicial_y_adicional(self):
+        self.existencia_preferida.cantidad_total = Decimal("20.00")
+        self.existencia_preferida.save(update_fields=["cantidad_total", "actualizado_en"])
+        self.detalle.origen = PreparacionServicioDetalle.Origen.COTIZACION
+        self.detalle.cantidad_objetivo = Decimal("10.00")
+        self.detalle.save(update_fields=["origen", "cantidad_objetivo", "actualizado_en"])
+        vale_inicial = self._generar_vale_listo()
+        for tipo in (EvidenciaEntregaAlmacen.Tipo.MATERIAL_CONJUNTO,
+                     EvidenciaEntregaAlmacen.Tipo.VALE_FIRMADO):
+            EvidenciaEntregaAlmacen.objects.create(
+                vale=vale_inicial, tipo=tipo,
+                archivo=SimpleUploadedFile("inicial.jpg", b"imagen", content_type="image/jpeg"),
+                cargada_por=self.usuario,
+            )
+        confirmar_entrega_preparacion(self.preparacion.pk, self.usuario)
+        vale_extra = generar_salida_adicional_visita(
+            self.preparacion.pk, self.usuario, self.producto.pk, Decimal("5"), "Extra en sitio"
+        )
+        for tipo in (EvidenciaEntregaAlmacen.Tipo.MATERIAL_CONJUNTO,
+                     EvidenciaEntregaAlmacen.Tipo.VALE_FIRMADO):
+            EvidenciaEntregaAlmacen.objects.create(
+                vale=vale_extra, tipo=tipo,
+                archivo=SimpleUploadedFile("extra.jpg", b"imagen", content_type="image/jpeg"),
+                cargada_por=self.usuario,
+            )
+        confirmar_entrega_preparacion(self.preparacion.pk, self.usuario)
+        unidad = vale_inicial.detalles.first().unidad
+        clave = f"{self.producto.pk}:{' '.join(unidad.strip().upper().split())}"
+        registrar_distribuciones_agrupadas(
+            preparacion_id=self.preparacion.pk, consumos={clave: "13"},
+            usuario=self.usuario, clave_idempotencia=uuid.uuid4(),
+            foto_general=self._foto("regreso-dos-vales.jpg"),
+        )
+        self.assertEqual(vale_inicial.detalles.filter(
+            detalles_devolucion__condicion=DevolucionAlmacenDetalle.Condicion.CONSUMIDO
+        ).aggregate(total=Sum("detalles_devolucion__cantidad"))["total"], Decimal("10"))
+        self.assertEqual(vale_extra.detalles.filter(
+            detalles_devolucion__condicion=DevolucionAlmacenDetalle.Condicion.CONSUMIDO
+        ).aggregate(total=Sum("detalles_devolucion__cantidad"))["total"], Decimal("3"))
+
+
 class ImagenReferenciaVentasTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -2761,8 +4508,19 @@ class ImagenReferenciaVentasTests(TestCase):
         html = render_to_string(
             "almacen/productos/index.html", {"productos": [producto], "q": ""}
         )
-        self.assertIn("almacen/productos/propia.jpg", html)
-        self.assertNotIn("ventas/catalogo/productos/referencia.jpg", html)
+        self.assertIn("/ventas/imagenes/almacen/propia.jpg", html)
+        self.assertNotIn("/ventas/imagenes/catalogo/referencia.jpg", html)
+
+    def test_referencia_de_salida_usa_url_protegida(self):
+        producto = self.crear_producto(
+            "IMG-DEVOLUCION", "almacen/productos/salida.jpg"
+        )
+        detalle = ValeSalidaAlmacenDetalle(producto=producto)
+
+        self.assertEqual(
+            detalle.imagen_vale_url_protegida,
+            "/ventas/imagenes/almacen/salida.jpg",
+        )
 
     def test_sin_imagen_propia_usa_referencia_ventas(self):
         producto = self.crear_producto("IMG-VENTAS")
@@ -2773,7 +4531,7 @@ class ImagenReferenciaVentasTests(TestCase):
         html = render_to_string(
             "almacen/productos/index.html", {"productos": [producto], "q": ""}
         )
-        self.assertIn("ventas/catalogo/productos/referencia-unica.jpg", html)
+        self.assertIn("/ventas/imagenes/catalogo/referencia-unica.jpg", html)
         self.assertIn("Imagen de referencia de Ventas", html)
 
     def test_sin_imagen_muestra_placeholder(self):
@@ -2832,7 +4590,7 @@ class ImagenReferenciaVentasTests(TestCase):
             "almacen/existencias/index.html",
             {"existencias": [existencia], "q": ""},
         )
-        self.assertIn("ventas/catalogo/productos/existencia.jpg", html)
+        self.assertIn("/ventas/imagenes/catalogo/existencia.jpg", html)
 
 
 class SeleccionUbicacionExistenciaTests(TestCase):
@@ -2900,9 +4658,10 @@ class SeleccionUbicacionExistenciaTests(TestCase):
             "activo": "on",
         }
 
-    def test_alta_producto_oculta_ubicacion_y_edicion_la_conserva(self):
+    def test_alta_producto_muestra_ubicacion_y_edicion_la_conserva(self):
         respuesta = self.client.get(reverse("almacen:producto_create"))
-        self.assertNotContains(respuesta, 'name="ubicacion_predeterminada"')
+        self.assertContains(respuesta, 'name="ubicacion_predeterminada"')
+        self.assertContains(respuesta, 'name="almacen"')
 
         respuesta = self.client.get(
             reverse("almacen:producto_update", args=[self.producto.pk])
@@ -2990,12 +4749,12 @@ class SeleccionUbicacionExistenciaTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.save().ubicacion, self.principal_r3)
 
-    def test_formulario_incluye_modo_mapa_y_zigzag_rack_r(self):
+    def test_entrada_normal_no_solicita_ubicacion_repetidamente(self):
         respuesta = self.client.get(reverse("almacen:existencia_create"))
-        self.assertContains(respuesta, 'data-modo-seleccion="true"')
-        self.assertContains(respuesta, "mapa_racks_selector.css")
+        self.assertNotContains(respuesta, 'data-modo-seleccion="true"')
         self.assertContains(respuesta, "existencias_form.js")
-        self.assertContains(respuesta, "ubicacionFallback")
+        self.assertContains(respuesta, "productoAlmacenSearchButton")
+        self.assertContains(respuesta, "presionar Enter o el botón Buscar")
 
 
 class UbicacionesFisicasGDSTests(TestCase):

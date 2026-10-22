@@ -1,0 +1,25 @@
+/* El formulario es el .modal-content para conservar el scroll nativo de Bootstrap. */
+#modalAltaProductoRequisicion .modal-content {
+    max-height: calc(100dvh - 2rem);
+    overflow: hidden;
+}
+
+#modalAltaProductoRequisicion .modal-header,
+#modalAltaProductoRequisicion .modal-footer {
+    flex: 0 0 auto;
+}
+
+#modalAltaProductoRequisicion .modal-body {
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 575.98px) {
+    #modalAltaProductoRequisicion .modal-content {
+        max-height: calc(100dvh - 1rem);
+    }
+}

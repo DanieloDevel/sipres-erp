@@ -3,6 +3,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/ubicaciones_index.css' %}?v=1">
 {% endblock %}
 
@@ -38,7 +39,7 @@
     </div>
 
     <div class="almacen-ubicaciones-filter-card">
-        <form method="get" class="almacen-ubicaciones-filtros">
+        <form method="get" class="almacen-ubicaciones-filtros" data-busqueda-manual="true">
             <input type="hidden" name="embed" value="1">
 
             <div>
@@ -49,6 +50,12 @@
                        class="form-control"
                        placeholder="Almacén, rack, espacio o área">
             </div>
+
+            <div><label>Almacén</label><select name="almacen" class="form-select"><option value="">Todos</option>{% for almacen in almacenes %}<option value="{{ almacen.pk }}" {% if filtros.almacen == almacen.pk|stringformat:'s' %}selected{% endif %}>{{ almacen }}</option>{% endfor %}</select></div>
+            <div><label>Rack</label><select name="rack" class="form-select"><option value="">Todos</option>{% for item in racks %}<option value="{{ item }}" {% if filtros.rack == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></div>
+            <div><label>Cara</label><select name="cara" class="form-select"><option value="">Todas</option>{% for valor, etiqueta in caras %}<option value="{{ valor }}" {% if filtros.cara == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div>
+            <div><label>Estado</label><select name="estado" class="form-select"><option value="">Todos</option><option value="ACTIVA" {% if filtros.estado == 'ACTIVA' %}selected{% endif %}>Activas</option><option value="INACTIVA" {% if filtros.estado == 'INACTIVA' %}selected{% endif %}>Inactivas</option></select></div>
+            <div><label>Existencias</label><select name="con_existencias" class="form-select"><option value="">Todas</option><option value="SI" {% if filtros.con_existencias == 'SI' %}selected{% endif %}>Con existencias</option><option value="NO" {% if filtros.con_existencias == 'NO' %}selected{% endif %}>Sin existencias</option></select></div>
 
             <div class="almacen-ubicaciones-filter-actions">
                 <button type="submit" class="btn btn-primary">
@@ -74,6 +81,7 @@
                         <th>Ubicación</th>
                         <th>Tipo</th>
                         <th>Rack</th>
+                        <th>Cara</th>
                         <th>Espacio</th>
                         <th>Nivel</th>
                         <th>Estado</th>
@@ -129,6 +137,8 @@
                             {% endif %}
                         </td>
 
+                        <td>{% if ubicacion.cara %}<span class="badge bg-info text-dark">{{ ubicacion.get_cara_display }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+
                         <td>
                             {% if ubicacion.espacio %}
                                 Espacio {{ ubicacion.espacio }}
@@ -155,6 +165,7 @@
 
                         <td>
                             <div class="almacen-actions">
+                                <a href="{% url 'almacen:ubicacion_detail' ubicacion.pk %}?embed=1" class="btn btn-sm btn-outline-secondary" title="Consultar ubicación"><i class="bi bi-eye"></i> Ver</a>
                                 {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=ubicacion %}
                                 <a href="{% url 'almacen:ubicacion_update' ubicacion.pk %}?embed=1"
                                    class="btn btn-sm btn-outline-primary"
@@ -167,7 +178,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="9" class="text-center text-muted py-4">
+                        <td colspan="10" class="text-center text-muted py-4">
                             No hay ubicaciones registradas.
                         </td>
                     </tr>

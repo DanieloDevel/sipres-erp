@@ -18,6 +18,15 @@ from apps.almacen.services.incidencias import cuarentenas_bloqueantes_visita
 
 
 CERO = Decimal("0.00")
+CLAVES_CANTIDAD_CONCILIACION = (
+    "entregado",
+    "devuelto_bueno",
+    "consumido",
+    "danado",
+    "incompleto",
+    "perdido",
+    "pendiente",
+)
 
 
 def _sumar_condicion(detalles, condicion):
@@ -49,15 +58,10 @@ def obtener_conciliacion_visita(preparacion):
         .order_by("numero_salida", "pk")
     )
 
-    totales = {
-        "entregado": CERO,
-        "devuelto_bueno": CERO,
-        "consumido": CERO,
-        "danado": CERO,
-        "incompleto": CERO,
-        "perdido": CERO,
-        "pendiente": CERO,
-    }
+    # ``totales_visita`` se conserva para consumidores históricos. La UI debe
+    # usar el desglose por unidad para no sumar magnitudes incompatibles.
+    totales = {clave: CERO for clave in CLAVES_CANTIDAD_CONCILIACION}
+    totales_por_unidad = {}
     vales_resultado = []
     incidencias_resultado = []
 
@@ -110,6 +114,19 @@ def obtener_conciliacion_visita(preparacion):
             partidas.append(datos)
             for clave in totales:
                 totales[clave] += datos[clave]
+            unidad = (detalle.unidad or "Sin unidad").strip() or "Sin unidad"
+            resumen_unidad = totales_por_unidad.setdefault(
+                unidad,
+                {
+                    "unidad": unidad,
+                    **{
+                        clave: CERO
+                        for clave in CLAVES_CANTIDAD_CONCILIACION
+                    },
+                },
+            )
+            for clave in CLAVES_CANTIDAD_CONCILIACION:
+                resumen_unidad[clave] += datos[clave]
             for incidencia in incidencias_vigentes:
                 incidencias_resultado.append(
                     {"incidencia": incidencia, "vale": vale, "detalle": detalle}
@@ -175,6 +192,7 @@ def obtener_conciliacion_visita(preparacion):
         "cuarentenas_pendientes": cuarentenas_pendientes,
         "motivos_pendientes": motivos_pendientes,
         "totales_visita": totales,
+        "totales_por_unidad": list(totales_por_unidad.values()),
         "conciliada": conciliada,
     }
 

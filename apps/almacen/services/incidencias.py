@@ -6,6 +6,7 @@ from apps.almacen.models import (
     ExistenciaAlmacen,
     IncidenciaDevolucionAlmacen,
 )
+from apps.sistema.services.auditoria_inventario import registrar_evento_inventario
 
 
 class ErrorResolucionAlmacen(ValueError):
@@ -41,6 +42,7 @@ def resolver_cuarentena(cuarentena_id, accion, usuario, resolucion):
     cuarentena = CuarentenaAlmacen.objects.select_for_update().select_related(
         "existencia_origen", "detalle_devolucion"
     ).get(pk=cuarentena_id)
+    estado_anterior = cuarentena.estado
 
     if cuarentena.estado in {CuarentenaAlmacen.Estado.REINTEGRADA, CuarentenaAlmacen.Estado.BAJA}:
         raise ErrorResolucionAlmacen("Esta cuarentena ya tiene una resolución definitiva.")
@@ -85,6 +87,20 @@ def resolver_cuarentena(cuarentena_id, accion, usuario, resolucion):
             fecha_resolucion=cuarentena.fecha_resolucion,
             actualizado_en=timezone.now(),
         )
+    registrar_evento_inventario(
+        accion="CUARENTENA_RESUELTA",
+        descripcion="Se registró una resolución de cuarentena de inventario.",
+        entidad_tipo="CuarentenaAlmacen", entidad_id=cuarentena.pk,
+        entidad_etiqueta=f"Cuarentena {cuarentena.pk}", actor=usuario,
+        antes={"estado": estado_anterior}, despues={"estado": cuarentena.estado},
+        referencias={"cuarentena_id": cuarentena.pk,
+                     "existencia_id": cuarentena.existencia_origen_id},
+        metadatos={"cantidad": cuarentena.cantidad,
+                   "accion_resolucion": accion, "motivo_registrado": True},
+        clave_deduplicacion=(f"almacen:cuarentena:{cuarentena.pk}:{cuarentena.estado}"
+                             if cuarentena.estado in {CuarentenaAlmacen.Estado.REINTEGRADA,
+                                                      CuarentenaAlmacen.Estado.BAJA} else None),
+    )
     return cuarentena
 
 
@@ -94,6 +110,7 @@ def resolver_incidencia(incidencia_id, accion, usuario, resolucion):
     if not texto:
         raise ErrorResolucionAlmacen("Describe el motivo de la resolución.")
     incidencia = IncidenciaDevolucionAlmacen.objects.select_for_update().get(pk=incidencia_id)
+    estado_anterior = incidencia.estado
     if incidencia.estado != IncidenciaDevolucionAlmacen.Estado.ABIERTA:
         raise ErrorResolucionAlmacen("Esta incidencia ya no está abierta.")
     if accion == "RESOLVER":
@@ -108,4 +125,14 @@ def resolver_incidencia(incidencia_id, accion, usuario, resolucion):
     incidencia.resuelta_por = usuario
     incidencia.fecha_resolucion = timezone.now()
     incidencia.save(update_fields=["estado", "resolucion", "resuelta_por", "fecha_resolucion", "actualizado_en"])
+    registrar_evento_inventario(
+        accion="INCIDENCIA_INVENTARIO_RESUELTA",
+        descripcion="Se resolvió una incidencia de inventario.",
+        entidad_tipo="IncidenciaDevolucionAlmacen", entidad_id=incidencia.pk,
+        entidad_etiqueta=f"Incidencia {incidencia.pk}", actor=usuario,
+        antes={"estado": estado_anterior}, despues={"estado": incidencia.estado},
+        referencias={"incidencia_id": incidencia.pk},
+        metadatos={"accion_resolucion": accion, "motivo_registrado": True},
+        clave_deduplicacion=f"almacen:incidencia:resuelta:{incidencia.pk}",
+    )
     return incidencia

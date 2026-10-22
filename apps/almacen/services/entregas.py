@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db import transaction
+from apps.sistema.services.auditoria_servicios import registrar_evento_servicio
 from django.db.models import Max
 from django.utils import timezone
 
@@ -18,8 +19,12 @@ from apps.almacen.models import (
     ValeSalidaAlmacenInstalador,
 )
 from apps.recursos_humanos.services.instaladores_service import (
-    tecnicos_instaladores_activos,
+    persona_puede_ser_responsable_tecnico,
+    personas_responsables_tecnicos_activas,
+    responsables_tecnicos_servicio_activos,
 )
+from apps.recursos_humanos.models import PersonaOperativa
+from .reprogramaciones import horario_vigente_preparacion
 
 
 CERO = Decimal("0.00")
@@ -47,16 +52,39 @@ class ResultadoEntregaAlmacen:
 
 
 def instaladores_disponibles():
-    return tecnicos_instaladores_activos()
+    return personas_responsables_tecnicos_activas()
 
 
 def instaladores_programados_preparacion(preparacion):
     """Técnicos realmente asignados a esta visita, no los propuestos originalmente."""
-    return list(
+    personas = list(
+        preparacion.instaladores_operativos.select_related(
+            "trabajador__area", "trabajador__puesto",
+            "personal_externo__area", "personal_externo__puesto",
+        ).order_by("pk")
+    )
+    personas_trabajadores = {item.trabajador_id for item in personas if item.trabajador_id}
+    legacy = list(
         preparacion.instaladores_programados.select_related(
             "area",
             "puesto",
-        ).order_by("apellido_paterno", "apellido_materno", "nombre", "pk")
+        ).exclude(pk__in=personas_trabajadores).order_by(
+            "apellido_paterno", "apellido_materno", "nombre", "pk"
+        )
+    )
+    return personas + legacy
+
+
+def _crear_snapshot_instalador(vale, persona):
+    es_identidad = isinstance(persona, PersonaOperativa)
+    return ValeSalidaAlmacenInstalador.objects.create(
+        vale=vale,
+        trabajador=persona.trabajador if es_identidad else persona,
+        persona_operativa=(
+            persona if es_identidad else getattr(persona, "identidad_operativa", None)
+        ),
+        nombre_snapshot=persona.nombre_completo,
+        puesto_snapshot=getattr(persona.puesto, "nombre", "") or "",
     )
 
 
@@ -176,8 +204,12 @@ def generar_vale_preparacion(preparacion_id, usuario, observaciones=None):
         raise ErrorEntregaAlmacen(
             "La visita debe tener al menos un instalador programado antes de generar el vale."
         )
-    vigentes = set(instaladores_disponibles().values_list("pk", flat=True))
-    if any(instalador.pk not in vigentes for instalador in instaladores):
+    if any(
+        not persona_puede_ser_responsable_tecnico(instalador)
+        if isinstance(instalador, PersonaOperativa)
+        else not responsables_tecnicos_servicio_activos().filter(pk=instalador.pk).exists()
+        for instalador in instaladores
+    ):
         raise ErrorEntregaAlmacen(
             "Uno de los instaladores programados ya no es un técnico activo."
         )
@@ -205,12 +237,7 @@ def generar_vale_preparacion(preparacion_id, usuario, observaciones=None):
         observaciones=(observaciones or "").strip() or None,
     )
     for trabajador in instaladores:
-        ValeSalidaAlmacenInstalador.objects.create(
-            vale=vale,
-            trabajador=trabajador,
-            nombre_snapshot=trabajador.nombre_completo,
-            puesto_snapshot=trabajador.puesto.nombre,
-        )
+        _crear_snapshot_instalador(vale, trabajador)
     for reserva in reservas:
         detalle = reserva.detalle_preparacion
         producto = detalle.producto
@@ -227,6 +254,18 @@ def generar_vale_preparacion(preparacion_id, usuario, observaciones=None):
             producto_codigo=producto.codigo or None,
             unidad=_unidad_snapshot(producto),
         )
+    registrar_evento_servicio(
+        modulo="ALMACEN", accion="VALE_GENERADO",
+        descripcion=f"Se generó el vale {vale.folio}.",
+        entidad_tipo="almacen.ValeSalidaAlmacen", entidad_id=vale.pk,
+        entidad_etiqueta=vale.folio, actor=usuario,
+        expediente=preparacion.requisicion.expediente,
+        despues={"estado": {"codigo": vale.estado}},
+        referencias={"vale_id": vale.pk, "preparacion_id": preparacion.pk,
+                     "requisicion_id": preparacion.requisicion_id},
+        metadatos={"total_partidas": vale.detalles.count(), "numero_visita": preparacion.numero_visita},
+        clave_deduplicacion=f"servicio:vale:{vale.pk}:generado",
+    )
     return vale, False
 
 
@@ -543,13 +582,7 @@ def generar_salida_adicional_visita(
     # ============================================================
 
     for trabajador in instaladores:
-
-        ValeSalidaAlmacenInstalador.objects.create(
-            vale=vale,
-            trabajador=trabajador,
-            nombre_snapshot=trabajador.nombre_completo,
-            puesto_snapshot=trabajador.puesto.nombre,
-        )
+        _crear_snapshot_instalador(vale, trabajador)
 
     # ============================================================
     # SNAPSHOT DE TODAS LAS PARTIDAS DEL VALE
@@ -684,6 +717,7 @@ def confirmar_entrega_preparacion(
     preparacion_id,
     usuario,
     recibido_por_nombre=None,
+    receptor_persona_id=None,
     observaciones=None,
 ):
     """
@@ -781,6 +815,17 @@ def confirmar_entrega_preparacion(
 
         raise ErrorEntregaAlmacen(
             "No existe un vale pendiente de entrega para esta visita."
+        )
+
+    horario_vigente = horario_vigente_preparacion(preparacion)
+    if horario_vigente is None:
+        raise ErrorEntregaAlmacen(
+            "La visita debe tener fecha y horario vigentes antes de entregar materiales."
+        )
+    if timezone.now() < horario_vigente:
+        raise ErrorEntregaAlmacen(
+            "La entrega no puede confirmarse antes del horario vigente del servicio. "
+            "Solicita la reprogramación a Dirección si necesitas adelantarla."
         )
 
     estado_valido = (
@@ -1132,6 +1177,32 @@ def confirmar_entrega_preparacion(
     )
 
     vale = vale_existente
+    instaladores_vale = list(
+        vale.instaladores.select_for_update().select_related("persona_operativa")
+    )
+    candidatos_receptor = {
+        item.persona_operativa_id: item
+        for item in instaladores_vale if item.persona_operativa_id
+    }
+    receptor = None
+    if receptor_persona_id:
+        try:
+            receptor_id = int(receptor_persona_id)
+        except (TypeError, ValueError) as exc:
+            raise ErrorEntregaAlmacen("Selecciona un receptor válido.") from exc
+        asignacion_receptor = candidatos_receptor.get(receptor_id)
+        if not asignacion_receptor:
+            raise ErrorEntregaAlmacen(
+                "El receptor debe pertenecer a los responsables de esta visita."
+            )
+        receptor = asignacion_receptor.persona_operativa
+    elif len(candidatos_receptor) == 1:
+        asignacion_receptor = next(iter(candidatos_receptor.values()))
+        receptor = asignacion_receptor.persona_operativa
+    elif len(candidatos_receptor) > 1:
+        raise ErrorEntregaAlmacen(
+            "Selecciona quién recibe y queda como custodio del material."
+        )
 
 
     # ============================================================
@@ -1262,14 +1333,34 @@ def confirmar_entrega_preparacion(
     vale.entregado_por = usuario
     vale.fecha_entrega = ahora
     vale.recibido_por_nombre = ", ".join(
-        vale.instaladores.values_list("nombre_snapshot", flat=True)
+        [receptor.nombre_completo] if receptor else []
     ) or recibido_por_nombre
+    vale.receptor_persona = receptor
+    if receptor:
+        vale.instaladores.update(es_custodio=False, fecha_asignacion_custodia=None)
+        vale.instaladores.filter(persona_operativa=receptor).update(
+            es_custodio=True, fecha_asignacion_custodia=ahora
+        )
     if observaciones:
         vale.observaciones = observaciones
     vale.save(update_fields=[
         "estado", "entregado_por", "fecha_entrega", "recibido_por_nombre",
-        "observaciones", "actualizado_en",
+        "observaciones", "receptor_persona", "actualizado_en",
     ])
+
+    registrar_evento_servicio(
+        modulo="ALMACEN", accion="ENTREGA_FISICA_CONFIRMADA",
+        descripcion=f"Se confirmó la entrega física del vale {vale.folio}.",
+        entidad_tipo="almacen.ValeSalidaAlmacen", entidad_id=vale.pk,
+        entidad_etiqueta=vale.folio, actor=usuario,
+        expediente=preparacion.requisicion.expediente,
+        despues={"estado": {"codigo": vale.estado}},
+        referencias={"vale_id": vale.pk, "preparacion_id": preparacion.pk,
+                     "requisicion_id": preparacion.requisicion_id},
+        metadatos={"cantidad": str(total_cantidad), "total_partidas": len(partidas_entregadas),
+                   "numero_visita": preparacion.numero_visita},
+        clave_deduplicacion=f"servicio:vale:{vale.pk}:entregado",
+    )
 
 
     return ResultadoEntregaAlmacen(

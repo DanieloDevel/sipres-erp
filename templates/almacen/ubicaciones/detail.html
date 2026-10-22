@@ -1,0 +1,30 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/ubicaciones_detail.css' %}?v=1">
+{% endblock %}
+{% block content %}
+<div class="almacen-page ubicacion-detail-page">
+  <header class="ubicacion-detail-header">
+    <div><span class="almacen-modulo-label">Almacén · Ubicaciones</span><h1>{{ ubicacion.nombre }}</h1><p>{{ ubicacion.etiqueta_completa }}</p></div>
+    <div class="d-flex gap-2 flex-wrap">
+      {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=ubicacion %}
+      <a href="{% url 'almacen:ubicacion_update' ubicacion.pk %}?embed=1" class="btn btn-primary"><i class="bi bi-pencil-square"></i> Editar</a>
+      <a href="{% url 'almacen:ubicaciones' %}?embed=1" class="btn btn-outline-secondary">Volver</a>
+    </div>
+  </header>
+  <section class="ubicacion-detail-grid">
+    <article class="ubicacion-card"><h2>Identificación física</h2><dl>
+      <dt>Almacén</dt><dd>{{ ubicacion.almacen|default:'—' }}</dd><dt>Código</dt><dd>{{ ubicacion.codigo|default:'—' }}</dd>
+      <dt>Tipo</dt><dd>{{ ubicacion.get_tipo_ubicacion_display }}</dd><dt>Rack</dt><dd>{{ ubicacion.rack|default:'—' }}</dd>
+      <dt>Cara</dt><dd>{% if ubicacion.cara %}{{ ubicacion.get_cara_display }}{% else %}—{% endif %}</dd><dt>Espacio / nivel</dt><dd>{{ ubicacion.espacio|default:'—' }} / {{ ubicacion.nivel|default:'—' }}</dd>
+      <dt>Estado</dt><dd>{% if ubicacion.activo %}<span class="badge bg-success">Activa</span>{% else %}<span class="badge bg-secondary">Inactiva</span>{% endif %}</dd>
+    </dl></article>
+    <article class="ubicacion-card"><h2>Productos con ubicación predeterminada</h2><ul class="list-group list-group-flush">{% for producto in productos_predeterminados %}<li class="list-group-item px-0"><strong>{{ producto.codigo }}</strong> · {{ producto.nombre }} <span class="text-muted">({{ producto.unidad.clave }})</span></li>{% empty %}<li class="list-group-item px-0 text-muted">Ningún producto tiene esta ubicación como predeterminada.</li>{% endfor %}</ul></article>
+  </section>
+  <article class="ubicacion-card mt-3"><h2>Existencias reales por producto</h2><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Producto</th><th>Unidad</th><th>Total</th><th>Reservado</th><th>Disponible</th><th>Estado</th></tr></thead><tbody>{% for existencia in existencias %}<tr><td><strong>{{ existencia.producto.codigo }}</strong><div>{{ existencia.producto.nombre }}</div></td><td>{{ existencia.producto.unidad.clave }}</td><td>{{ existencia.cantidad_total }}</td><td>{{ existencia.cantidad_reservada }}</td><td>{{ existencia.cantidad_disponible }}</td><td>{% if existencia.activo %}<span class="badge bg-success">Activa</span>{% else %}<span class="badge bg-secondary">Inactiva</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-4">No existen saldos registrados en esta ubicación.</td></tr>{% endfor %}</tbody></table></div></article>
+</div>
+{% include 'almacen/partials/modal_mapa_rack.html' %}
+{% endblock %}

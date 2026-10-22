@@ -1,0 +1,57 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/existencias_form.css' %}?v=3">
+{% endblock %}
+{% block content %}
+<div class="almacen-page almacen-existencia-form-page">
+  <div class="almacen-existencia-form-header">
+    <div><span class="almacen-modulo-label">Almacén · Existencias</span><h1>Registrar entrada</h1><p>Selecciona un producto y registra el ingreso en su ubicación predeterminada.</p></div>
+    <a href="{% url 'almacen:existencias' %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a>
+  </div>
+
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+  {% if not producto_seleccionado %}
+  <div class="almacen-form-card">
+    <h5>1. Buscar producto</h5>
+    <p class="text-muted">La búsqueda se ejecuta únicamente al presionar Enter o el botón Buscar.</p>
+    <div class="almacen-producto-buscador" data-producto-buscador="true"
+         data-search-url="{% url 'almacen:buscar_productos_ajax' %}"
+         data-select-url-template="{% url 'almacen:existencia_create' %}?producto=0&embed=1">
+      <div class="input-group almacen-buscador-input">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input type="search" id="productoAlmacenSearch" class="form-control" placeholder="Código, SKU, nombre, marca o modelo" autocomplete="off">
+        <button type="button" id="productoAlmacenSearchButton" class="btn btn-primary">Buscar</button>
+        <button type="button" id="productoAlmacenSearchClear" class="btn btn-outline-secondary">Limpiar</button>
+      </div>
+      <div id="productoAlmacenSearchStatus" class="form-text" aria-live="polite"></div>
+      <div id="productoAlmacenResults" class="almacen-producto-resultados almacen-producto-resultados-static" hidden></div>
+    </div>
+  </div>
+  {% else %}
+    {% if not ubicacion_contextual or not ubicacion_contextual.es_operativa %}
+    <div class="alert alert-warning">
+      <h5><i class="bi bi-geo-alt"></i> Ubicación pendiente</h5>
+      <p>Este producto no tiene una ubicación predeterminada operativa. Configúrala antes de registrar una entrada normal.</p>
+      <a class="btn btn-warning" href="{% url 'almacen:producto_update' producto_seleccionado.pk %}?embed=1">Configurar ubicación en Productos</a>
+      <a class="btn btn-outline-secondary" href="{% url 'almacen:existencia_create' %}?embed=1">Elegir otro producto</a>
+    </div>
+    {% else %}
+    <form method="post" enctype="multipart/form-data" class="almacen-existencia-form">
+      {% csrf_token %}{{ form.seleccion_producto }}{{ form.clave_idempotencia }}
+      <div class="almacen-form-card"><h5>2. Datos de la entrada</h5><div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Producto</label><input class="form-control" readonly value="{{ producto_seleccionado.codigo }} · {{ producto_seleccionado.nombre }}"></div>
+        <div class="col-md-6"><label class="form-label">Ubicación predeterminada</label><input class="form-control" readonly value="{{ ubicacion_contextual.etiqueta_completa }}"></div>
+        <div class="col-md-4"><label class="form-label">Cantidad positiva</label>{{ form.cantidad }}{{ form.cantidad.errors }}</div>
+        <div class="col-md-8"><label class="form-label">Motivo</label>{{ form.motivo }}{{ form.motivo.errors }}</div>
+        <div class="col-12"><label class="form-label">Evidencia opcional</label>{{ form.evidencia }}{{ form.evidencia.errors }}</div>
+      </div></div>
+      <div class="almacen-form-footer"><a class="btn btn-outline-secondary" href="{% url 'almacen:existencia_create' %}?embed=1">Cambiar producto</a><button type="submit" class="btn btn-primary"><i class="bi bi-box-arrow-in-down"></i> Registrar entrada</button></div>
+    </form>
+    {% endif %}
+  {% endif %}
+</div>
+<script src="{% static 'js/modules/almacen/existencias_form.js' %}?v=3"></script>
+{% endblock %}

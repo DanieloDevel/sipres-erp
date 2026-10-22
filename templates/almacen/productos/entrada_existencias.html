@@ -1,0 +1,18 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}"><link rel="stylesheet" href="{% static 'css/modules/almacen/pages/existencias_form.css' %}">{% endblock %}
+{% block content %}
+<div class="almacen-page almacen-existencia-form-page">
+  <div class="almacen-existencia-form-header"><div><span class="almacen-modulo-label">Almacén{% if contexto_origen %} · {{ contexto_origen }}{% endif %}</span><h1>Agregar existencias</h1><p>La ficha del producto determina la posición; solo captura los datos de la entrada.</p></div><a class="btn btn-outline-secondary" href="{{ url_retorno|default_if_none:'#' }}"><i class="bi bi-arrow-left"></i> Volver</a></div>
+  <form method="post" enctype="multipart/form-data" class="almacen-existencia-form">{% csrf_token %}{{ form.clave_idempotencia }}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="almacen-form-card"><h5>Posición de entrada</h5><div class="row g-3">
+      <div class="col-md-6"><label class="form-label">Producto</label><input class="form-control" readonly value="{{ producto.codigo }} · {{ producto.nombre }}"></div>
+      <div class="col-md-6"><label class="form-label">Ubicación</label><input class="form-control" readonly value="{{ ubicacion.etiqueta_completa }}"></div>
+      <div class="col-md-4"><label class="form-label">Cantidad</label>{{ form.cantidad }}{{ form.cantidad.errors }}</div>
+      <div class="col-md-8"><label class="form-label">Motivo</label>{{ form.motivo }}{{ form.motivo.errors }}</div>
+      <div class="col-12"><label class="form-label">Evidencia opcional</label>{{ form.evidencia }}{{ form.evidencia.errors }}</div>
+    </div></div><div class="almacen-form-footer"><button class="btn btn-primary" type="submit"><i class="bi bi-box-arrow-in-down"></i> Registrar entrada</button></div>
+  </form>
+</div>
+{% endblock %}

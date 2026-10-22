@@ -4,6 +4,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_form.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/mapa_racks_selector.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
@@ -32,6 +33,7 @@
 
     <form method="post" enctype="multipart/form-data" class="almacen-producto-form">
         {% csrf_token %}
+        {% if contexto_compra %}<input type="hidden" name="contexto_compra" value="{{ contexto_compra }}">{% endif %}
 
         {% if form.non_field_errors %}
         <div class="alert alert-danger">
@@ -114,10 +116,21 @@
                         </div>
 
                         {% if form.ubicacion_predeterminada %}
-                        <div class="col-md-4">
-                            <label class="form-label">Ubicación predeterminada</label>
-                            {{ form.ubicacion_predeterminada }}
-                            {{ form.ubicacion_predeterminada.errors }}
+                        <div class="col-md-6"><label class="form-label">Almacén sugerido</label>{{ form.almacen }}{{ form.almacen.errors }}</div>
+                        <div class="col-md-6">
+                            <label class="form-label">Ubicación predeterminada</label>{{ form.ubicacion_predeterminada }}
+                            <div id="ubicacionSeleccionada" class="almacen-ubicacion-seleccionada">
+                              {% if producto.ubicacion_predeterminada %}<i class="bi bi-geo-alt-fill"></i><span>{{ producto.ubicacion_predeterminada.etiqueta_completa }}</span>
+                              {% else %}<i class="bi bi-geo-alt"></i><span>Sin ubicación asignada.</span>{% endif %}
+                            </div>{{ form.ubicacion_predeterminada.errors }}
+                        </div>
+                        <div class="col-12 almacen-selector-ubicacion" data-selector-ubicacion="true"
+                             data-ubicacion-input-id="id_ubicacion_predeterminada"
+                             data-url-template="{% url 'almacen:ubicaciones_almacen_ajax' 0 %}"
+                             data-ubicacion-inicial="{% if form.initial.ubicacion_predeterminada %}{{ form.initial.ubicacion_predeterminada }}{% elif producto %}{{ producto.ubicacion_predeterminada_id|default:'' }}{% endif %}">
+                          <button type="button" id="abrirSelectorMapa" class="btn btn-outline-primary js-abrir-mapa-rack js-seleccionar-mapa-rack"><i class="bi bi-map"></i> Seleccionar en mapa</button>
+                          <select id="ubicacionFallback" class="form-select mt-2" disabled><option value="">Selecciona primero un almacén</option></select>
+                          <div class="form-text">Es recomendable asignarla ahora; puedes dejarla vacía si aún no se conoce.</div>
                         </div>
                         {% endif %}
 
@@ -187,14 +200,14 @@
 
                     {% if producto and producto.imagen %}
                     <div class="almacen-producto-preview">
-                        <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}">
+                        <img src="{{ producto.imagen_url_protegida }}" alt="{{ producto.nombre }}">
                     </div>
                     <p class="text-muted small mt-2 mb-0">
                         <strong>Imagen del almacén.</strong> Puedes reemplazarla seleccionando otro archivo.
                     </p>
                     {% elif producto and producto.imagen_referencia_ventas %}
                     <div class="almacen-producto-preview">
-                        <img src="{{ producto.imagen_referencia_ventas.url }}" alt="Referencia de {{ producto.nombre }}">
+                        <img src="{{ producto.imagen_referencia_ventas_url_protegida }}" alt="Referencia de {{ producto.nombre }}">
                     </div>
                     <p class="text-muted small mt-2 mb-0">
                         <strong>Imagen de referencia de Ventas.</strong>
@@ -238,4 +251,7 @@
     </form>
 
 </div>
+{% include 'almacen/partials/modal_mapa_rack.html' with modo_seleccion=True %}
+<script src="{% static 'js/modules/almacen/selector_ubicacion_mapa.js' %}?v=1"></script>
+<script src="{% static 'js/modules/almacen/existencias_form.js' %}?v=2"></script>
 {% endblock %}

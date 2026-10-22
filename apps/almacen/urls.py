@@ -25,17 +25,62 @@ urlpatterns = [
         views.requisiciones_pendientes,
         name="requisiciones_pendientes",
     ),
+    path(
+        "requisiciones/<int:pk>/consulta/",
+        views.requisicion_consulta,
+        name="requisicion_consulta",
+    ),
     path("productos/", views.productos_index, name="productos"),
+    path("categorias/", views.categorias_index, name="categorias"),
+    path("categorias/nueva/", views.categoria_create, name="categoria_create"),
+    path("categorias/<int:pk>/editar/", views.categoria_update, name="categoria_update"),
+    path("unidades/", views.unidades_index, name="unidades"),
+    path("unidades/nueva/", views.unidad_create, name="unidad_create"),
+    path("unidades/<int:pk>/editar/", views.unidad_update, name="unidad_update"),
     path("productos/nuevo/", views.producto_create, name="producto_create"),
+    path(
+        "requisiciones/<int:pk>/validar/<int:validacion_pk>/dar-alta-producto/",
+        views.requisicion_dar_alta_producto,
+        name="requisicion_dar_alta_producto",
+    ),
+    path("productos/<int:pk>/", views.producto_detail, name="producto_detail"),
+    path("productos/<int:pk>/agregar-existencias/", views.producto_agregar_existencias, name="producto_agregar_existencias"),
+    path(
+        "requisiciones/<int:pk>/validar/<int:validacion_pk>/productos/<int:producto_pk>/agregar-existencias/",
+        views.requisicion_agregar_existencias,
+        name="requisicion_agregar_existencias",
+    ),
+    path(
+        "preparaciones/<int:pk>/detalles/<int:detalle_pk>/agregar-existencias/",
+        views.preparacion_agregar_existencias,
+        name="preparacion_agregar_existencias",
+    ),
     path("api/productos/buscar/", views.buscar_productos_ajax, name="buscar_productos_ajax"),
     path("productos/<int:pk>/editar/", views.producto_update, name="producto_update"),
     path("ubicaciones/", views.ubicaciones_index, name="ubicaciones"),
     path("ubicaciones/nueva/", views.ubicacion_create, name="ubicacion_create"),
+    path("ubicaciones/<int:pk>/", views.ubicacion_detail, name="ubicacion_detail"),
     path(
         "ubicaciones/<int:pk>/editar/", views.ubicacion_update, name="ubicacion_update"
     ),
     path("existencias/", views.existencias_index, name="existencias"),
     path("existencias/nueva/", views.existencia_create, name="existencia_create"),
+    path("existencias/<int:pk>/", views.existencia_detail, name="existencia_detail"),
+    path(
+        "existencias/<int:pk>/ajustar/",
+        views.existencia_ajustar,
+        name="existencia_ajustar",
+    ),
+    path(
+        "existencias/<int:pk>/trasladar/",
+        views.existencia_trasladar,
+        name="existencia_trasladar",
+    ),
+    path(
+        "existencias/<int:pk>/restaurar-visibilidad/",
+        views.existencia_restaurar_visibilidad,
+        name="existencia_restaurar_visibilidad",
+    ),
     path(
         "api/almacenes/<int:almacen_id>/ubicaciones/",
         views.ubicaciones_almacen_ajax,
@@ -114,6 +159,11 @@ urlpatterns = [
         name="actualizar_apartado_preparacion",
     ),
     path(
+        "preparaciones/<int:pk>/solicitar-reprogramacion/",
+        views.solicitar_reprogramacion_entrega,
+        name="solicitar_reprogramacion_entrega",
+    ),
+    path(
         "preparaciones/<int:pk>/finalizar/",
         views.finalizar_preparacion_entrega,
         name="finalizar_preparacion_entrega",
@@ -187,5 +237,10 @@ urlpatterns = [
         "preparaciones/<int:pk>/confirmar-entrega/",
         views.confirmar_entrega_servicio,
         name="confirmar_entrega_servicio",
+    ),
+    path(
+        "preparaciones/<int:pk>/liberar-personal/",
+        views.liberar_personal_visita,
+        name="liberar_personal_visita",
     ),
 ]

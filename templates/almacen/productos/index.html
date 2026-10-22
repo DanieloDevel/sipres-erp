@@ -3,6 +3,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_index.css' %}?v=1">
 {% endblock %}
 
@@ -28,6 +29,8 @@
 
         </div>
         <div class="almacen-productos-header-actions">
+            <a href="{% url 'almacen:categorias' %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-tags"></i> Categorías</a>
+            <a href="{% url 'almacen:unidades' %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-rulers"></i> Unidades</a>
             <a href="{% url 'almacen:producto_create' %}?embed=1"
                class="btn btn-primary">
                <i class="bi bi-plus-circle"></i>
@@ -88,11 +91,11 @@
 
                         <td>
                             {% if producto.imagen %}
-                                <img src="{{ producto.imagen.url }}"
+                                <img src="{{ producto.imagen_url_protegida }}"
                                      alt="{{ producto.nombre }}"
                                      class="almacen-producto-img">
                             {% elif producto.imagen_referencia_ventas %}
-                                <img src="{{ producto.imagen_referencia_ventas.url }}"
+                                <img src="{{ producto.imagen_referencia_ventas_url_protegida }}"
                                      alt="Referencia de {{ producto.nombre }}"
                                      class="almacen-producto-img"
                                      title="Imagen de referencia de Ventas">
@@ -180,6 +183,10 @@
 
                         <td>
                             <div class="almacen-actions">
+                                <a href="{% url 'almacen:producto_detail' producto.pk %}?embed=1"
+                                   class="btn btn-sm btn-outline-secondary" title="Ver detalle">
+                                    <i class="bi bi-eye"></i> Ver
+                                </a>
                                 <a href="{% url 'almacen:producto_update' producto.pk %}?embed=1"
                                    class="btn btn-sm btn-outline-primary"
                                    title="Editar producto">

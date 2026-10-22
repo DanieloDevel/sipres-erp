@@ -1,0 +1,99 @@
+{% if mostrar_acciones_liberacion and participaciones_personal_activas and puede_liberar_personal %}
+<section class="card border-0 shadow-sm mt-4">
+    <div class="card-body">
+        <div class="d-flex justify-content-between gap-3 flex-wrap mb-3">
+            <div>
+                <h2 class="h5 mb-1"><i class="bi bi-person-check"></i> Liberación de personal</h2>
+                <p class="text-muted mb-0">
+                    Selecciona únicamente a quienes ya regresaron. La liberación es individual y auditable.
+                </p>
+            </div>
+            {% if materiales_justificados_liberacion %}
+                <span class="badge text-bg-success">Material justificado al 100 %</span>
+            {% else %}
+                <span class="badge text-bg-warning">Conciliación pendiente</span>
+            {% endif %}
+        </div>
+        <p class="small mb-3">
+            {% if liberacion_integrada_regreso %}
+                La selección se liberará solamente si esta confirmación deja toda la visita conciliada.
+            {% else %}
+                {{ mensaje_materiales_liberacion }}
+            {% endif %}
+        </p>
+        {% if not liberacion_integrada_regreso %}
+        <form method="post"
+              action="{% url 'almacen:liberar_personal_visita' preparacion.pk %}"
+              data-sipres-confirm="true"
+              data-confirm-title="Liberar personal pendiente"
+              data-confirm-message="Se liberará únicamente al personal seleccionado. Esta acción quedará registrada en el historial.">
+            {% csrf_token %}
+            {% if vale %}<input type="hidden" name="vale_id" value="{{ vale.pk }}">{% endif %}
+        {% endif %}
+            <div class="row g-2 mb-3">
+                {% for participacion in participaciones_personal_activas %}
+                    <div class="col-12 col-md-6">
+                        <label class="border rounded-3 p-3 d-flex gap-2 h-100">
+                            <input class="form-check-input" type="checkbox" name="trabajadores"
+                                   value="{% if participacion.persona_operativa_id %}persona:{{ participacion.persona_operativa_id }}{% else %}{{ participacion.trabajador_id }}{% endif %}"
+                                   {% if not liberacion_integrada_regreso and not materiales_justificados_liberacion %}disabled{% endif %}>
+                            <span>
+                                <strong>{{ participacion.persona_participante.nombre_completo }}</strong>
+                                {% if participacion.persona_operativa.es_personal_externo %}<span class="badge text-bg-secondary">Personal externo</span>{% endif %}
+                                <small class="d-block text-muted">{{ participacion.get_rol_display }}</small>
+                            </span>
+                        </label>
+                    </div>
+                {% endfor %}
+            </div>
+            <label class="form-label" for="motivoLiberacion">Motivo u observación (opcional)</label>
+            <textarea class="form-control mb-3" id="motivoLiberacion" name="motivo_liberacion"
+                      rows="2" placeholder="Ej. Regresó a oficinas después del servicio"></textarea>
+        {% if not liberacion_integrada_regreso %}
+            <button class="btn btn-outline-success" type="submit"
+                    {% if not materiales_justificados_liberacion %}disabled{% endif %}>
+                <i class="bi bi-person-check"></i>
+                Liberar personal pendiente
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</section>
+{% endif %}
+
+{% if participaciones_personal_historial %}
+<section class="card border-0 shadow-sm mt-3">
+    <div class="card-body">
+        <h2 class="h6"><i class="bi bi-clock-history"></i> Historial de participación</h2>
+        <p class="small text-muted">Cada fila es una asignación auditable. Una reprogramación conserva la asignación cancelada y crea una nueva vigente.</p>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Registro</th><th>Persona</th><th>Rol</th><th>Asignación / inicio</th><th>Estado</th><th>Cierre del registro</th><th>Responsable</th></tr></thead>
+                <tbody>
+                    {% for participacion in participaciones_personal_historial %}
+                    <tr>
+                        <td>#{{ participacion.pk }}</td>
+                        <td>{{ participacion.persona_participante.nombre_completo }}{% if participacion.persona_operativa.es_personal_externo %} <span class="badge text-bg-secondary">Personal externo</span>{% endif %}</td>
+                        <td>{{ participacion.get_rol_display }}</td>
+                        <td><small class="d-block text-muted">Asignada {{ participacion.fecha_asignacion|date:"d/m/Y H:i" }}</small>Inicio {{ participacion.inicio_programado|date:"d/m/Y H:i" }}</td>
+                        <td>{% if participacion.estado == 'ASIGNADA' %}<span class="badge text-bg-primary">Vigente</span>{% elif participacion.estado == 'LIBERADA' %}<span class="badge text-bg-success">Liberada</span>{% else %}<span class="badge text-bg-secondary">Cancelada</span>{% endif %}</td>
+                        <td>
+                            {% if participacion.fecha_liberacion %}Liberada {{ participacion.fecha_liberacion|date:"d/m/Y H:i" }}{% elif participacion.fecha_cancelacion %}Cancelada {{ participacion.fecha_cancelacion|date:"d/m/Y H:i" }}{% else %}—{% endif %}
+                            {% if participacion.motivo_liberacion %}<small class="d-block text-muted">{{ participacion.motivo_liberacion }}</small>{% endif %}
+                            {% if participacion.motivo_cancelacion %}<small class="d-block text-muted">{{ participacion.motivo_cancelacion }}</small>{% endif %}
+                        </td>
+                        <td>
+                            {% if participacion.liberada_por %}
+                                {{ participacion.liberada_por.get_full_name|default:participacion.liberada_por.username|default:"—" }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endif %}

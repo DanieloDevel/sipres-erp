@@ -1,10 +1,12 @@
 from decimal import Decimal
+from io import BytesIO
 from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from PIL import Image
 
 from apps.direccion.models import Empresa
 from apps.recursos_humanos.models import Area, Puesto, Trabajador
@@ -55,7 +57,11 @@ class EntregasInternasAlmacenTests(TestCase):
         self.media.cleanup()
 
     def evidencia(self):
-        return SimpleUploadedFile("vale-material.jpg", b"imagen", content_type="image/jpeg")
+        salida = BytesIO()
+        Image.new("RGB", (2, 2), color="white").save(salida, format="JPEG")
+        return SimpleUploadedFile(
+            "vale-material.jpg", salida.getvalue(), content_type="image/jpeg"
+        )
 
     def partida(self, **cambios):
         datos = {

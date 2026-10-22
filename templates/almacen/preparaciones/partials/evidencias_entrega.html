@@ -78,14 +78,50 @@
         </button>
     </form>
 
-    <form method="post"
-          action="{% url 'almacen:confirmar_entrega_servicio' preparacion.pk %}?embed=1"
-          data-sipres-confirm="true"
-          data-confirm-title="Confirmar entrega"
-          data-confirm-message="La entrega será confirmada y se descontarán las existencias correspondientes. ¿Deseas continuar?">
-        {% csrf_token %}
-        <button type="submit" class="sipres-btn sipres-btn-success" {% if faltantes_evidencia %}disabled{% endif %}>
-            <i class="bi bi-check2-circle"></i> Entregar esta salida y descontar inventario
-        </button>
-    </form>
+    {% if solicitud_reprogramacion_pendiente %}
+    <div class="sipres-alert sipres-alert--warning">
+        <i class="bi bi-hourglass-split"></i>
+        <div><strong>Solicitud pendiente de Dirección</strong><span>Horario solicitado: {{ solicitud_reprogramacion_pendiente.horario_solicitado|date:"d/m/Y H:i" }}. La programación vigente no cambia hasta que Dirección confirme.</span></div>
+    </div>
+    {% endif %}
+    {% if puede_operar_entrega %}<button type="button" class="sipres-btn sipres-btn-success" data-bs-toggle="modal" data-bs-target="#modalConfirmarEntregaProgramada" {% if faltantes_evidencia %}disabled{% endif %}>
+        <i class="bi bi-check2-circle"></i> Entregar esta salida y descontar inventario
+    </button>{% endif %}
 </section>
+
+{% if puede_operar_entrega %}
+<div class="modal fade" id="modalConfirmarEntregaProgramada" tabindex="-1" aria-labelledby="tituloConfirmarEntregaProgramada" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h2 class="modal-title fs-5" id="tituloConfirmarEntregaProgramada">Confirmar entrega de materiales</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-body">
+      <p><strong>{{ requisicion.folio }} · Visita {{ preparacion.numero_visita }}</strong></p>
+      <p>Horario vigente: <strong>{% if horario_vigente_entrega %}{{ horario_vigente_entrega|date:"d/m/Y H:i" }}{% else %}Sin horario completo{% endif %}</strong></p>
+      <p>Personal: {% for persona in instaladores_programados %}<strong>{{ persona.nombre_completo }}</strong>{% if not forloop.last %}, {% endif %}{% empty %}Sin personal asignado{% endfor %}</p>
+      {% if entrega_horario_habilitada %}<div class="alert alert-success mb-0">El horario vigente ya llegó. Puedes confirmar la salida física.</div>{% else %}<div class="alert alert-warning mb-0">La entrega solo puede realizarse cuando haya llegado la hora programada.</div>{% endif %}
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="sipres-btn sipres-btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+      {% if entrega_horario_habilitada %}
+      <form method="post" action="{% url 'almacen:confirmar_entrega_servicio' preparacion.pk %}?embed=1" class="w-100">{% csrf_token %}
+        {% if instaladores_programados|length > 1 %}<label class="form-label" for="receptorPersonaVale">Persona que recibe y queda como custodio</label><select class="form-select mb-3" id="receptorPersonaVale" name="receptor_persona_id" required><option value="">Seleccionar receptor...</option>{% for persona in instaladores_programados %}{% if persona.selector_operativo %}<option value="{{ persona.pk }}">{{ persona.nombre_completo }}{% if persona.es_personal_externo %} · Personal externo{% endif %}</option>{% endif %}{% endfor %}</select>{% endif %}
+        <button type="submit" class="sipres-btn sipres-btn-success">Confirmar entrega</button>
+      </form>
+      {% elif not solicitud_reprogramacion_pendiente %}
+      <button type="button" class="sipres-btn sipres-btn-primary" data-bs-target="#modalSolicitarReprogramacion" data-bs-toggle="modal">Solicitar reprogramación a Dirección</button>
+      {% endif %}
+    </div>
+  </div></div>
+</div>
+
+{% if not entrega_horario_habilitada and not solicitud_reprogramacion_pendiente %}
+<div class="modal fade" id="modalSolicitarReprogramacion" tabindex="-1" aria-labelledby="tituloSolicitarReprogramacion" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <form method="post" action="{% url 'almacen:solicitar_reprogramacion_entrega' preparacion.pk %}?embed=1">
+      {% csrf_token %}<div class="modal-header"><h2 class="modal-title fs-5" id="tituloSolicitarReprogramacion">Solicitar adelanto a Dirección</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+      <div class="modal-body"><p>La programación vigente no cambiará hasta que Dirección la registre.</p><div class="row g-3"><div class="col-sm-6"><label class="form-label" for="fechaSolicitada">Fecha sugerida</label><input class="form-control" id="fechaSolicitada" type="date" name="fecha_solicitada" value="{{ horario_sugerido_reprogramacion|date:'Y-m-d' }}" required></div><div class="col-sm-6"><label class="form-label" for="horaSolicitada">Hora sugerida</label><input class="form-control" id="horaSolicitada" type="time" name="hora_solicitada" value="{{ horario_sugerido_reprogramacion|time:'H:i' }}" required></div><div class="col-12"><label class="form-label" for="motivoReprogramacion">Motivo operativo</label><textarea class="form-control" id="motivoReprogramacion" name="motivo" rows="3" required></textarea><div class="form-text">Dirección podrá iniciar el servicio en el momento exacto de su confirmación.</div></div></div></div>
+      <div class="modal-footer"><button type="button" class="sipres-btn sipres-btn-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="sipres-btn sipres-btn-primary">Enviar solicitud</button></div>
+    </form>
+  </div></div>
+</div>
+{% endif %}
+{% endif %}

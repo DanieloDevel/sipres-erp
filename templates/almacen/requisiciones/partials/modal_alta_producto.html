@@ -1,0 +1,43 @@
+<div class="modal fade" id="modalAltaProductoRequisicion" tabindex="-1" aria-labelledby="modalAltaProductoTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <form id="formAltaProductoRequisicion" class="modal-content" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="modal-header">
+          <div><h2 class="modal-title fs-5" id="modalAltaProductoTitulo">Dar de alta producto</h2><p class="mb-0 text-muted small">El producto se vinculará a la partida con stock cero.</p></div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div id="altaProductoMensaje" class="alert d-none" role="alert"></div>
+          <div id="altaProductoErrores" class="alert alert-danger d-none" role="alert"></div>
+          <div class="card mb-3">
+            <div class="card-body">
+              <label class="form-label" for="buscarProductoExistenteRequisicion">Revisar productos existentes</label>
+              <div class="input-group">
+                <input type="search" class="form-control" id="buscarProductoExistenteRequisicion" placeholder="Código, nombre, marca o modelo">
+                <button type="button" class="btn btn-outline-secondary" id="buscarProductoExistenteBoton" data-url="{% url 'almacen:buscar_productos_ajax' %}"><i class="bi bi-search"></i> Buscar</button>
+              </div>
+              <div id="productosExistentesResultado" class="small mt-2 text-muted">Busca antes de crear para evitar duplicados. Si encuentras una coincidencia, cierra este modal y selecciónala en «Revisar situación».</div>
+            </div>
+          </div>
+          <div class="row g-3">
+            {% for field in producto_alta_form %}
+              {% if field.name != 'ubicacion_predeterminada' and field.name != 'almacen' %}
+              <div class="{% if field.name == 'descripcion' %}col-12{% elif field.name == 'activo' or field.name == 'maneja_caducidad' or field.name == 'maneja_obsolescencia' %}col-md-4{% else %}col-md-6{% endif %}">
+                {% if field.field.widget.input_type == 'checkbox' %}<div class="form-check mt-4">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+                {% else %}<label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+              </div>
+              {% endif %}
+            {% endfor %}
+            <div class="col-md-6"><label class="form-label" for="id_almacen">Almacén sugerido</label>{{ producto_alta_form.almacen }}</div>
+            <div class="col-md-6"><label class="form-label">Ubicación predeterminada</label>{{ producto_alta_form.ubicacion_predeterminada }}<div id="ubicacionSeleccionada" class="almacen-ubicacion-seleccionada"><i class="bi bi-geo-alt"></i><span>Sin ubicación asignada.</span></div></div>
+            <div class="col-12 almacen-selector-ubicacion" data-selector-ubicacion="true" data-ubicacion-input-id="id_ubicacion_predeterminada" data-url-template="{% url 'almacen:ubicaciones_almacen_ajax' 0 %}">
+              <button type="button" id="abrirSelectorMapa" class="btn btn-outline-primary js-abrir-mapa-rack js-seleccionar-mapa-rack"><i class="bi bi-map"></i> Seleccionar en mapa</button>
+              <select id="ubicacionFallback" class="form-select mt-2" disabled><option value="">Selecciona primero un almacén</option></select>
+              <div id="ubicacionSelectorStatus" class="form-text"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Crear y vincular</button></div>
+      </form>
+  </div>
+</div>

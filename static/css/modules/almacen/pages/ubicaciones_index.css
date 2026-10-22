@@ -39,9 +39,13 @@
 
 .almacen-ubicaciones-filtros {
     display: grid;
-    grid-template-columns: minmax(280px, 1fr) auto;
+    grid-template-columns: minmax(220px, 2fr) repeat(5, minmax(130px, 1fr)) auto;
     align-items: end;
     gap: 10px;
+}
+
+@media (max-width: 1400px) {
+    .almacen-ubicaciones-filtros { grid-template-columns: repeat(3, minmax(180px, 1fr)); }
 }
 
 .almacen-ubicaciones-filtros label {

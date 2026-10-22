@@ -1,0 +1,13 @@
+.almacen-catalogo-page { display: grid; gap: 1.25rem; }
+.almacen-catalogo-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.almacen-catalogo-header h1 { margin: .25rem 0; color: var(--almacen-text, #17324d); }
+.almacen-catalogo-header p { margin: 0; color: #64748b; }
+.almacen-catalogo-card { background: #fff; border: 1px solid #dfe7ef; border-radius: 14px; box-shadow: 0 6px 18px rgba(15, 42, 68, .06); padding: 1.1rem; }
+.almacen-catalogo-filtros { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(170px, .35fr) auto; gap: 1rem; align-items: end; }
+.almacen-catalogo-filtros label { display: block; margin-bottom: .35rem; font-weight: 600; color: #334155; }
+.almacen-catalogo-filter-actions { display: flex; gap: .5rem; }
+.almacen-catalogo-card thead th { white-space: nowrap; color: #475569; font-size: .82rem; text-transform: uppercase; letter-spacing: .035em; border-bottom-width: 1px; }
+.almacen-catalogo-empty { padding: 3rem !important; text-align: center; color: #64748b; }
+.almacen-catalogo-empty i { display: block; font-size: 1.8rem; margin-bottom: .5rem; }
+.almacen-catalogo-form { max-width: 760px; width: 100%; }
+@media (max-width: 767.98px) { .almacen-catalogo-filtros { grid-template-columns: 1fr; } .almacen-catalogo-filter-actions .btn { flex: 1; } }

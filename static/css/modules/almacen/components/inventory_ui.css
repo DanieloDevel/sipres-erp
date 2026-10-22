@@ -1,0 +1,38 @@
+.almacen-shell-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+.almacen-shell-header h1 { margin: .2rem 0; color: var(--color-text); font-size: clamp(1.55rem, 3vw, 2rem); font-weight: 900; letter-spacing: -.035em; }
+.almacen-shell-header p { max-width: 760px; margin: 0; color: var(--color-text-secondary); }
+.almacen-shell-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.almacen-ui-card { overflow: hidden; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; box-shadow: 0 10px 24px rgba(15, 23, 42, .055); }
+.almacen-ui-card + .almacen-ui-card { margin-top: 1rem; }
+.almacen-ui-card__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.15rem; border-bottom: 1px solid var(--color-border); background: linear-gradient(135deg, #f8fafc, #f0f9ff); }
+.almacen-ui-card__header h2 { margin: 0; color: var(--color-text); font-size: 1rem; font-weight: 900; }
+.almacen-ui-card__header p { margin: .2rem 0 0; color: var(--color-text-secondary); font-size: .82rem; }
+.almacen-ui-card__body { padding: 1.15rem; }
+.almacen-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.almacen-kpi { position: relative; min-height: 92px; padding: .9rem 1rem; overflow: hidden; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 14px; }
+.almacen-kpi::after { position: absolute; inset: 0 auto 0 0; width: 4px; content: ""; background: #0f8faf; }
+.almacen-kpi--success::after { background: #16a34a; }.almacen-kpi--warning::after { background: #f59e0b; }.almacen-kpi--muted::after { background: #64748b; }
+.almacen-kpi__label { display: block; color: var(--color-text-secondary); font-size: .72rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.almacen-kpi__value { display: block; margin-top: .3rem; color: var(--color-text); font-size: 1.35rem; font-weight: 900; line-height: 1.15; }
+.almacen-ui-table { margin: 0; }
+.almacen-ui-table thead th { padding: .75rem; color: #fff; background: #0f8faf; border: 0; font-size: .72rem; font-weight: 900; letter-spacing: .025em; text-transform: uppercase; white-space: nowrap; }
+.almacen-ui-table tbody td { padding: .78rem .75rem; border-color: var(--color-border); color: var(--color-text); font-size: .84rem; vertical-align: middle; }
+.almacen-ui-table tbody tr:hover { background: #f8fafc; }
+.almacen-empty { padding: 3rem 1rem !important; color: var(--color-text-secondary) !important; text-align: center; }
+.almacen-empty i { display: block; margin-bottom: .45rem; color: #94a3b8; font-size: 2rem; }
+.almacen-filter-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .75rem; align-items: end; }
+.almacen-filter-grid label { display: block; margin-bottom: .25rem; color: var(--color-text-strong); font-size: .74rem; font-weight: 800; }
+.almacen-filter-search { grid-column: span 4; }.almacen-filter-field { grid-column: span 2; }.almacen-filter-actions { grid-column: 1 / -1; display: flex; gap: .5rem; }
+.almacen-description-list { display: grid; grid-template-columns: minmax(140px, .7fr) minmax(0, 1.6fr); margin: 0; }
+.almacen-description-list dt,.almacen-description-list dd { margin: 0; padding: .65rem 0; border-bottom: 1px solid var(--color-border); }
+.almacen-description-list dt { color: var(--color-text-secondary); font-size: .78rem; font-weight: 800; }.almacen-description-list dd { color: var(--color-text); font-weight: 650; }
+.almacen-status-pill { display: inline-flex; align-items: center; gap: .35rem; padding: .32rem .58rem; border-radius: 999px; font-size: .72rem; font-weight: 850; }
+.almacen-status-pill--success { color: #166534; background: #dcfce7; }.almacen-status-pill--warning { color: #92400e; background: #fef3c7; }.almacen-status-pill--danger { color: #991b1b; background: #fee2e2; }.almacen-status-pill--muted { color: #475569; background: #e2e8f0; }
+@media (max-width: 900px) { .almacen-shell-header { grid-template-columns: 1fr; }.almacen-shell-actions { justify-content: flex-start; }.almacen-filter-search,.almacen-filter-field { grid-column: span 6; } }
+@media (max-width: 575px) { .almacen-filter-search,.almacen-filter-field { grid-column: 1 / -1; }.almacen-description-list { grid-template-columns: 1fr; }.almacen-description-list dt { padding-bottom: .1rem; border-bottom: 0; }.almacen-description-list dd { padding-top: 0; }.almacen-ui-card__body { padding: .9rem; } }

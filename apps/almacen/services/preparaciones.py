@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db import transaction
+from apps.sistema.services.auditoria_servicios import registrar_evento_servicio
 from django.utils import timezone
 
 from apps.almacen.models import (
@@ -54,13 +55,14 @@ def asegurar_preparacion_enviada_almacen(preparacion):
 def enviar_visita_sucesiva_almacen(preparacion_id, usuario):
     """Autoriza expresamente a Almacén una visita N ya definida y programada."""
     from apps.recursos_humanos.services.instaladores_service import (
-        tecnicos_instaladores_activos,
+        persona_puede_ser_responsable_tecnico,
+        responsables_tecnicos_servicio_activos,
     )
 
     preparacion = (
         PreparacionServicioAlmacen.objects.select_for_update()
         .select_related("requisicion__expediente")
-        .prefetch_related("instaladores_programados")
+        .prefetch_related("instaladores_programados", "instaladores_operativos")
         .get(pk=preparacion_id)
     )
     if preparacion.numero_visita <= 1:
@@ -73,17 +75,25 @@ def enviar_visita_sucesiva_almacen(preparacion_id, usuario):
         raise ErrorSolicitudPreparacion("El servicio ya está cerrado.")
     if not preparacion.fecha_programada:
         raise ErrorSolicitudPreparacion(
-            "Programa la fecha de la visita antes de enviarla a Almacén."
+            "Programa la fecha del servicio antes de enviarla a Almacén."
         )
-    ids_programados = set(
-        preparacion.instaladores_programados.values_list("pk", flat=True)
+    personas_programadas = list(preparacion.instaladores_operativos.all())
+    trabajadores_legacy = list(
+        preparacion.instaladores_programados.filter(identidad_operativa__isnull=True)
     )
-    ids_vigentes = set(
-        tecnicos_instaladores_activos()
-        .filter(pk__in=ids_programados)
+    personas_validas = all(
+        persona_puede_ser_responsable_tecnico(persona)
+        for persona in personas_programadas
+    )
+    ids_legacy = {item.pk for item in trabajadores_legacy}
+    ids_legacy_vigentes = set(
+        responsables_tecnicos_servicio_activos()
+        .filter(pk__in=ids_legacy)
         .values_list("pk", flat=True)
     )
-    if not ids_programados or ids_programados != ids_vigentes:
+    if (
+        not personas_programadas and not ids_legacy
+    ) or not personas_validas or ids_legacy != ids_legacy_vigentes:
         raise ErrorSolicitudPreparacion(
             "La visita debe tener al menos un técnico activo válido."
         )
@@ -98,6 +108,7 @@ def enviar_visita_sucesiva_almacen(preparacion_id, usuario):
             "fecha_inicio", "actualizado_en",
         ]
     )
+
     return preparacion, True
 
 
@@ -351,6 +362,18 @@ def cerrar_preparacion_para_entrega(preparacion_id, usuario=None):
             "fecha_lista_entrega",
             "actualizado_en",
         ]
+    )
+
+    registrar_evento_servicio(
+        modulo="ALMACEN", accion="PREPARACION_LISTA_ENTREGA",
+        descripcion=f"La preparación {preparacion.pk} quedó lista para entrega.",
+        entidad_tipo="almacen.PreparacionServicioAlmacen", entidad_id=preparacion.pk,
+        entidad_etiqueta=f"Preparación {preparacion.pk}", actor=usuario,
+        expediente=preparacion.requisicion.expediente,
+        despues={"estado": {"codigo": preparacion.estado}},
+        referencias={"preparacion_id": preparacion.pk, "requisicion_id": preparacion.requisicion_id},
+        metadatos={"total_partidas": len(detalles_operativos), "cantidad": str(total_reservado)},
+        clave_deduplicacion=f"servicio:preparacion-lista:{preparacion.pk}",
     )
 
     return ResultadoCierrePreparacion(

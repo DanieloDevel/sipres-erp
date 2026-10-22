@@ -81,6 +81,8 @@
 .almacen-buscador-input > i { color: #64748b; left: .8rem; position: absolute; top: .7rem; z-index: 1; }
 .almacen-buscador-input input { padding-left: 2.35rem; }
 .almacen-producto-resultados { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 16px 34px rgba(15, 23, 42, .14); left: 0; max-height: 320px; overflow-y: auto; position: absolute; right: 0; top: 42px; z-index: 30; }
+.almacen-producto-resultados-static { margin-top: .75rem; position: static; }
+.almacen-form-footer { gap: .6rem; }
 .almacen-producto-resultado { align-items: center; background: #fff; border: 0; border-bottom: 1px solid #e2e8f0; color: #0f172a; cursor: pointer; display: flex; gap: 1rem; justify-content: space-between; padding: .7rem .85rem; text-align: left; width: 100%; }
 .almacen-producto-resultado:hover { background: #eff6ff; }
 .almacen-producto-resultado strong,.almacen-producto-resultado span { display: block; }

@@ -1,10 +1,12 @@
 from decimal import Decimal
+from io import BytesIO
 from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from PIL import Image
 
 from apps.recursos_humanos.models import Area, Puesto, Trabajador
 from apps.sistema.models import NotificacionSistema
@@ -32,7 +34,9 @@ from .services.paqueteria import (
 
 
 def imagen(nombre):
-    return SimpleUploadedFile(nombre, b"imagen-prueba", content_type="image/jpeg")
+    salida = BytesIO()
+    Image.new("RGB", (2, 2), color="white").save(salida, format="JPEG")
+    return SimpleUploadedFile(nombre, salida.getvalue(), content_type="image/jpeg")
 
 
 class PaqueteriaAlmacenTests(TestCase):
@@ -146,6 +150,44 @@ class PaqueteriaAlmacenTests(TestCase):
             ubicacion_destino=self.ubicacion_trasero,
         )
         with self.assertRaises(ErrorPaqueteria):
+            ingresar_reabastecimiento(paquete_id=paquete.pk, usuario=self.usuario)
+
+    def test_entrada_rechaza_producto_inactivo(self):
+        paquete = self._registrar("REABASTECIMIENTO", ubicacion=self.ubicacion_principal)
+        ContenidoReabastecimientoPaquete.objects.create(
+            paquete=paquete, producto=self.producto, cantidad=Decimal("2"),
+            ubicacion_destino=self.ubicacion_principal,
+        )
+        self.producto.activo = False
+        self.producto.save(update_fields=["activo", "actualizado_en"])
+        with self.assertRaisesRegex(ErrorPaqueteria, "producto"):
+            ingresar_reabastecimiento(paquete_id=paquete.pk, usuario=self.usuario)
+
+    def test_entrada_rechaza_almacen_o_ubicacion_inactivos(self):
+        for campo in ("almacen", "ubicacion"):
+            paquete = self._registrar("REABASTECIMIENTO", ubicacion=self.ubicacion_principal)
+            ContenidoReabastecimientoPaquete.objects.create(
+                paquete=paquete, producto=self.producto, cantidad=Decimal("2"),
+                ubicacion_destino=self.ubicacion_principal,
+            )
+            objetivo = self.principal if campo == "almacen" else self.ubicacion_principal
+            objetivo.activo = False
+            objetivo.save(update_fields=["activo", "actualizado_en"])
+            with self.assertRaisesRegex(ErrorPaqueteria, "ubicación"):
+                ingresar_reabastecimiento(paquete_id=paquete.pk, usuario=self.usuario)
+            objetivo.activo = True
+            objetivo.save(update_fields=["activo", "actualizado_en"])
+
+    def test_entrada_rechaza_posicion_existente_inactiva(self):
+        paquete = self._registrar("REABASTECIMIENTO", ubicacion=self.ubicacion_principal)
+        ContenidoReabastecimientoPaquete.objects.create(
+            paquete=paquete, producto=self.producto, cantidad=Decimal("2"),
+            ubicacion_destino=self.ubicacion_principal,
+        )
+        ExistenciaAlmacen.objects.create(
+            producto=self.producto, ubicacion=self.ubicacion_principal, activo=False,
+        )
+        with self.assertRaisesRegex(ErrorPaqueteria, "inactiva"):
             ingresar_reabastecimiento(paquete_id=paquete.pk, usuario=self.usuario)
 
     def test_entrega_es_unica_resuelve_notificacion_y_deja_historial(self):

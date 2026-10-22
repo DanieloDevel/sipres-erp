@@ -11,6 +11,7 @@ from apps.almacen.models import (
     PreparacionServicioDetalle,
     ReservaMaterialAlmacen,
 )
+from apps.sistema.services.auditoria_inventario import registrar_evento_inventario
 
 
 CERO = Decimal("0.00")
@@ -219,6 +220,7 @@ def reservar_material_detalle(detalle_id, usuario=None):
         )
 
     restante = cantidad_a_reservar
+    reservas_creadas = []
 
     for existencia in existencias:
         disponible = existencia.cantidad_disponible or CERO
@@ -229,12 +231,13 @@ def reservar_material_detalle(detalle_id, usuario=None):
         if asignada <= CERO:
             break
 
-        ReservaMaterialAlmacen.objects.create(
+        reserva = ReservaMaterialAlmacen.objects.create(
             detalle_preparacion=detalle,
             existencia=existencia,
             cantidad=asignada,
             reservada_por=usuario,
         )
+        reservas_creadas.append(reserva)
 
         existencia.cantidad_reservada += asignada
         existencia.save(
@@ -251,6 +254,36 @@ def reservar_material_detalle(detalle_id, usuario=None):
 
     cantidad_reservada += cantidad_a_reservar
     _actualizar_estado_detalle(detalle, cantidad_reservada)
+    expediente = detalle.preparacion.requisicion.expediente
+    registrar_evento_inventario(
+        accion="RESERVA_MATERIAL_REGISTRADA",
+        descripcion="Se registró una reserva de material para una preparación.",
+        entidad_tipo="PreparacionServicioDetalle", entidad_id=detalle.pk,
+        entidad_etiqueta=str(detalle.producto), actor=usuario,
+        antes={"saldos": {"reservado": cantidad_reservada - cantidad_a_reservar}},
+        despues={"saldos": {"reservado": cantidad_reservada}},
+        referencias={
+            "producto_id": detalle.producto_id,
+            "detalle_preparacion_id": detalle.pk,
+            "preparacion_id": detalle.preparacion_id,
+            "requisicion_id": detalle.preparacion.requisicion_id,
+            "expediente_id": expediente.pk,
+            "reserva_ids": [reserva.pk for reserva in reservas_creadas],
+            "existencia_ids": [reserva.existencia_id for reserva in reservas_creadas],
+        },
+        metadatos={
+            "cantidad": cantidad_a_reservar,
+            "cantidad_objetivo": cantidad_objetivo,
+            "cantidad_reservada": cantidad_reservada,
+            "cantidad_pendiente": max(cantidad_objetivo - cantidad_reservada, CERO),
+            "total_reservas": len(reservas_creadas),
+        },
+        documento_referencia=getattr(detalle.preparacion.requisicion, "folio", ""),
+        expediente_id=expediente.pk,
+        clave_deduplicacion=(
+            "almacen:reserva-material:" + ",".join(str(reserva.pk) for reserva in reservas_creadas)
+        ),
+    )
 
     return _resultado(
         cantidad_a_reservar,
@@ -338,6 +371,36 @@ def liberar_reservas_detalle(detalle_id, usuario=None):
         cantidad_liberada += reserva.cantidad
 
     _actualizar_estado_detalle(detalle, CERO)
+    expediente = detalle.preparacion.requisicion.expediente
+    registrar_evento_inventario(
+        accion="RESERVA_MATERIAL_LIBERADA",
+        descripcion="Se liberaron reservas de material de una preparación.",
+        entidad_tipo="PreparacionServicioDetalle", entidad_id=detalle.pk,
+        entidad_etiqueta=str(detalle.producto), actor=usuario,
+        antes={"saldos": {"reservado": cantidad_liberada}},
+        despues={"saldos": {"reservado": CERO}},
+        referencias={
+            "producto_id": detalle.producto_id,
+            "detalle_preparacion_id": detalle.pk,
+            "preparacion_id": detalle.preparacion_id,
+            "requisicion_id": detalle.preparacion.requisicion_id,
+            "expediente_id": expediente.pk,
+            "reserva_ids": [reserva.pk for reserva in reservas],
+            "existencia_ids": [reserva.existencia_id for reserva in reservas],
+        },
+        metadatos={
+            "cantidad": cantidad_liberada,
+            "cantidad_objetivo": cantidad_objetivo,
+            "cantidad_reservada": CERO,
+            "cantidad_pendiente": cantidad_objetivo,
+            "total_reservas": len(reservas),
+        },
+        documento_referencia=getattr(detalle.preparacion.requisicion, "folio", ""),
+        expediente_id=expediente.pk,
+        clave_deduplicacion=(
+            "almacen:liberacion-reserva:" + ",".join(str(reserva.pk) for reserva in reservas)
+        ),
+    )
 
     return _resultado(
         cantidad_liberada,

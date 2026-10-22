@@ -1,0 +1,9 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}"><link rel="stylesheet" href="{% static 'css/modules/almacen/pages/catalogos.css' %}">{% endblock %}
+{% block content %}
+<main class="almacen-page almacen-catalogo-page">
+  <header class="almacen-catalogo-header"><div><span class="almacen-modulo-label"><i class="bi bi-sliders"></i> Almacén · Catálogos</span><h1>{{ titulo }}</h1><p>{{ subtitulo }}</p></div><a href="{{ url_retorno }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a></header>
+  <form method="post" class="almacen-catalogo-form">{% csrf_token %}<section class="almacen-catalogo-card">{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}{% for field in form %}<div class="mb-3{% if field.field.widget.input_type == 'checkbox' %} form-check{% endif %}">{% if field.field.widget.input_type == 'checkbox' %}{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{% else %}<label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}{% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}</div>{% endfor %}</section><div class="d-flex justify-content-end gap-2"><a href="{{ url_retorno }}" class="btn btn-outline-secondary">Cancelar</a><button class="btn btn-primary" type="submit"><i class="bi bi-save"></i> {{ accion }}</button></div></form>
+</main>
+{% endblock %}

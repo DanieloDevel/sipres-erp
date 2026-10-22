@@ -56,16 +56,29 @@
             <span class="mapa-zona" data-zona="RACK-C" style="--x:47.80%;--y:79.30%;--w:16.00%;--h:17.40%;">C</span>
             <span class="mapa-zona" data-zona="PERCHERO-ESCALERAS" style="--x:79.50%;--y:17.00%;--w:17.50%;--h:9.30%;">Perchero</span>
         </div>
+        <div class="mapa-rack-lienzo" data-mapa-lienzo="OSFRA_BODEGA_1" hidden>
+            <img src="{% static 'img/almacen/osfra_bodega_1_planta_baja.png' %}" alt="Plano de OSFRA Bodega 1 Planta Baja">
+        </div>
+        <div class="mapa-rack-lienzo" data-mapa-lienzo="OSFRA_PISO_1" hidden>
+            <img src="{% static 'img/almacen/osfra_almacen_piso_1.png' %}" alt="Plano de OSFRA Almacén Piso 1">
+        </div>
+        <div class="mapa-rack-lienzo" data-mapa-lienzo="OSFRA_BODEGA_2" hidden>
+            <img src="{% static 'img/almacen/osfra_bodega_2_terraza.png' %}" alt="Plano de OSFRA Bodega 2 Terraza">
+        </div>
+        <div class="mapa-rack-lienzo" data-mapa-lienzo="OSFRA_TRASERO" hidden>
+            <img src="{% static 'img/almacen/osfra_almacen_trasero.png' %}" alt="Plano de OSFRA Almacén Trasero">
+        </div>
         <p class="mapa-rack-ayuda">El mapa señala el rack. Consulta la ubicación exacta indicada arriba para encontrar el espacio, frente, lateral o nivel.</p>
         {% if modo_seleccion %}
         <section class="mapa-rack-selector" id="mapaRackSelector" hidden>
             <div class="mapa-rack-selector-header">
                 <div><small>Zona seleccionada</small><strong id="mapaRackZonaSeleccionada">—</strong></div>
-                <span>Selecciona el espacio físico exacto.</span>
+                <span>Selecciona la cara y el espacio físico exactos.</span>
             </div>
             <div class="mapa-rack-espacios" id="mapaRackEspacios"></div>
         </section>
         {% endif %}
     </div>
 </div>
+<script src="{% static 'js/modules/almacen/mapas_osfra.js' %}?v=1"></script>
 <script src="{% static 'js/modules/almacen/mapa_racks.js' %}?v=1"></script>

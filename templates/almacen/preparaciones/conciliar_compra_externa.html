@@ -1,0 +1,49 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/adicionales_servicio.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/mapa_racks_selector.css' %}?v=1">
+{% endblock %}
+{% block content %}
+<main class="almacen-page">
+  <header class="almacen-form-header mb-3">
+    <div><span class="almacen-modulo-label">Almacén · Compra externa</span><h1>Conciliar material externo</h1><p>{{ compra.descripcion }} · {{ compra.cantidad_comprada }} {{ compra.unidad }}</p></div>
+    {% if vale_id %}<a class="btn btn-outline-secondary" href="{% url 'almacen:registrar_devolucion' vale_id %}?embed=1#compras-externas"><i class="bi bi-arrow-left"></i> Volver al regreso</a>{% endif %}
+  </header>
+  <div class="card"><div class="card-body">
+    <form method="post" enctype="multipart/form-data" data-compra-externa-form data-compra-id="{{ compra.pk }}" data-productos-url="{% url 'almacen:buscar_productos_ajax' %}"
+          action="{% url 'almacen:conciliar_compra_externa_servicio' preparacion.pk compra.pk %}?embed=1{% if vale_id %}&origen=devolucion&vale_id={{ vale_id }}{% endif %}">
+      {% csrf_token %}
+      <div class="row g-3">
+        <div class="col-md-4"><label class="form-label">Utilizado en sitio</label><input class="form-control" type="number" min="0" step="0.01" name="cantidad_utilizada" required></div>
+        <div class="col-md-4"><label class="form-label">Sobrante recibido</label><input class="form-control" type="number" min="0" step="0.01" name="cantidad_sobrante" required></div>
+        <div class="col-md-4"><label class="form-label">Merma</label><input class="form-control" type="number" min="0" step="0.01" name="cantidad_merma" value="0" required></div>
+      </div>
+      <section class="border rounded-3 p-3 mt-3" data-destino-sobrante>
+        <h2 class="h6">Destino del sobrante</h2>
+        <p class="small text-muted">Solo se usará cuando el sobrante sea mayor que cero. La unidad debe coincidir con {{ compra.unidad }}.</p>
+        <input type="hidden" name="producto_id" id="id_producto_compra" value="{{ producto_sugerido.pk|default:'' }}">
+        <div class="input-group mb-2"><input class="form-control" id="buscarProductoCompra" placeholder="Nombre, código, marca o modelo"><button class="btn btn-outline-primary" id="ejecutarBusquedaProducto" type="button"><i class="bi bi-search"></i> Buscar</button></div>
+        <div id="resultadosProductoCompra" class="list-group mb-2" role="listbox"></div>
+        <div id="productoCompraSeleccionado" class="alert alert-light border py-2">{% if producto_sugerido %}<strong>{{ producto_sugerido.nombre }}</strong> · {{ producto_sugerido.unidad.clave }}{% else %}Ningún producto seleccionado.{% endif %}</div>
+        {% if puede_crear_producto %}<a class="btn btn-sm btn-outline-secondary mb-3" data-alta-producto
+           href="{% url 'almacen:producto_create' %}?embed=1&contexto_compra={{ contexto_alta_producto|urlencode }}"><i class="bi bi-plus-circle"></i> Dar de alta producto</a>{% endif %}
+        <input type="hidden" name="ubicacion_id" id="id_ubicacion_compra" value="{% if producto_sugerido.ubicacion_predeterminada.es_operativa %}{{ producto_sugerido.ubicacion_predeterminada_id }}{% endif %}">
+        <div class="mb-2"><label class="form-label">Almacén</label><select class="form-select" id="id_almacen_compra"><option value="">Selecciona almacén</option>{% for almacen in almacenes %}<option value="{{ almacen.pk }}"{% if producto_sugerido.ubicacion_predeterminada.es_operativa and producto_sugerido.ubicacion_predeterminada.almacen_id == almacen.pk %} selected{% endif %}>{{ almacen }}</option>{% endfor %}</select></div>
+        <div class="almacen-selector-ubicacion" data-selector-ubicacion="true" data-almacen-select-id="id_almacen_compra" data-ubicacion-input-id="id_ubicacion_compra" data-url-template="{% url 'almacen:ubicaciones_almacen_ajax' 0 %}" data-ubicacion-inicial="{% if producto_sugerido.ubicacion_predeterminada.es_operativa %}{{ producto_sugerido.ubicacion_predeterminada_id }}{% endif %}">
+          <div id="ubicacionSeleccionada" class="almacen-ubicacion-seleccionada"><i class="bi bi-geo-alt"></i><span>Selecciona la ubicación física.</span></div>
+          <div class="d-flex gap-2 mt-2"><button type="button" id="abrirSelectorMapa" class="btn btn-outline-primary js-abrir-mapa-rack js-seleccionar-mapa-rack"><i class="bi bi-map"></i> Elegir ubicación</button><select id="ubicacionFallback" class="form-select w-auto" disabled><option>Selecciona almacén</option></select></div>
+          <div id="ubicacionSelectorStatus" class="form-text" role="status"></div>
+        </div>
+      </section>
+      <div class="row g-3 mt-1"><div class="col-lg-6"><label class="form-label">Evidencia</label><input class="form-control" type="file" name="evidencia_conciliacion" accept="image/jpeg,image/png,image/webp" required></div><div class="col-lg-6"><label class="form-label">Observaciones</label><textarea class="form-control" name="observaciones" rows="2"></textarea></div></div>
+      <button class="btn btn-success mt-3" type="submit"><i class="bi bi-check2-circle"></i> Conciliar material externo</button>
+    </form>
+  </div></div>
+</main>
+{% include 'almacen/partials/modal_mapa_rack.html' with modo_seleccion=True %}
+<script src="{% static 'js/modules/almacen/selector_ubicacion_mapa.js' %}?v=2"></script>
+<script src="{% static 'js/modules/almacen/conciliar_compra_externa.js' %}?v=1"></script>
+{% endblock %}

@@ -78,6 +78,11 @@ class AlmacenFisico(models.Model):
 
 
 class UbicacionAlmacen(models.Model):
+    class Cara(models.TextChoices):
+        FRENTE = "FRENTE", "Frente"
+        TRASERO = "TRASERO", "Trasero"
+        LATERAL = "LATERAL", "Lateral"
+
     class TipoUbicacion(models.TextChoices):
         RACK = "RACK", "Rack"
         BOBINERO = "BOBINERO", "Bobinero"
@@ -128,6 +133,14 @@ class UbicacionAlmacen(models.Model):
         blank=True, null=True, help_text="Nivel físico dentro del rack o ubicación."
     )
 
+    cara = models.CharField(
+        max_length=20,
+        choices=Cara.choices,
+        blank=True,
+        null=True,
+        help_text="Cara física del rack; puede quedar vacía en ubicaciones no orientadas.",
+    )
+
     activo = models.BooleanField(default=True)
 
     creado_en = models.DateTimeField(auto_now_add=True)
@@ -138,6 +151,12 @@ class UbicacionAlmacen(models.Model):
         verbose_name_plural = "Ubicaciones de almacén"
         ordering = ["almacen__empresa", "almacen__nombre", "nombre"]
         unique_together = ("almacen", "nombre")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["almacen", "rack", "cara", "espacio", "nivel"],
+                name="almacen_ubicacion_fisica_unica",
+            ),
+        ]
 
     def __str__(self):
         if self.almacen:
@@ -156,13 +175,19 @@ class UbicacionAlmacen(models.Model):
 
     @property
     def clave_mapa_almacen(self):
-        if not self.almacen or self.almacen.empresa != AlmacenFisico.Empresa.GDS:
+        if not self.almacen:
             return ""
         nombre = self.almacen.nombre.strip().casefold()
-        if nombre == "almacén principal".casefold():
-            return "PRINCIPAL"
-        if nombre == "almacén trasero".casefold():
-            return "TRASERO"
+        mapas = {
+            (AlmacenFisico.Empresa.GDS, "almacén principal".casefold()): "PRINCIPAL",
+            (AlmacenFisico.Empresa.GDS, "almacén trasero".casefold()): "TRASERO",
+            (AlmacenFisico.Empresa.OSFRA, "bodega 1 planta baja".casefold()): "OSFRA_BODEGA_1",
+            (AlmacenFisico.Empresa.OSFRA, "almacén piso 1".casefold()): "OSFRA_PISO_1",
+            (AlmacenFisico.Empresa.OSFRA, "bodega 2 terraza".casefold()): "OSFRA_BODEGA_2",
+            (AlmacenFisico.Empresa.OSFRA, "almacén trasero".casefold()): "OSFRA_TRASERO",
+        }
+        if clave := mapas.get((self.almacen.empresa, nombre)):
+            return clave
         return ""
 
     @property
@@ -170,6 +195,10 @@ class UbicacionAlmacen(models.Model):
         nombres = {
             "PRINCIPAL": "GDS · Almacén Principal",
             "TRASERO": "GDS · Almacén Trasero",
+            "OSFRA_BODEGA_1": "OSFRA · Bodega 1 Planta Baja",
+            "OSFRA_PISO_1": "OSFRA · Almacén Piso 1",
+            "OSFRA_BODEGA_2": "OSFRA · Bodega 2 Terraza",
+            "OSFRA_TRASERO": "OSFRA · Almacén Trasero",
         }
         return nombres.get(self.clave_mapa_almacen, "")
 
@@ -180,10 +209,14 @@ class UbicacionAlmacen(models.Model):
             return ""
 
         rack = (self.rack or "").strip()
-        coincidencia_rack = re.fullmatch(r"Rack\s+([A-R])", rack, re.IGNORECASE)
+        coincidencia_rack = re.fullmatch(r"Rack\s+([A-T])", rack, re.IGNORECASE)
         if coincidencia_rack:
             letra = coincidencia_rack.group(1).upper()
-            if mapa == "PRINCIPAL" or letra <= "H":
+            if (
+                (mapa == "PRINCIPAL" and letra <= "R")
+                or (mapa == "TRASERO" and letra <= "H")
+                or mapa.startswith("OSFRA_")
+            ):
                 return f"RACK-{letra}"
             return ""
 
@@ -209,6 +242,28 @@ class UbicacionAlmacen(models.Model):
                 "tubos pedaseria": "TUBOS-PEDASERIA",
                 "cajón tubos": "CAJON-TUBOS",
                 "perchero de escaleras": "PERCHERO-ESCALERAS",
+            },
+            "OSFRA_BODEGA_1": {
+                "área de material": "AREA-MATERIAL",
+                "cajas de bobinas": "CAJAS-BOBINAS",
+            },
+            "OSFRA_PISO_1": {
+                "equipo de protección personal": "EPP",
+                "perchero de epp": "EPP",
+                "zona de cables": "ZONA-CABLES",
+                "área de cables": "ZONA-CABLES",
+                "herramienta": "HERRAMIENTA",
+                "perchero de herramienta": "HERRAMIENTA",
+                "escritorio": "ESCRITORIO",
+                "lavabo": "LAVABO",
+                "área libre izquierda": "AREA-LIBRE-IZQUIERDA",
+                "área libre 1": "AREA-LIBRE-IZQUIERDA",
+                "área libre derecha": "AREA-LIBRE-DERECHA",
+                "área libre 2": "AREA-LIBRE-DERECHA",
+            },
+            "OSFRA_TRASERO": {
+                "perchero de escaleras": "PERCHERO-ESCALERAS",
+                "perchero de andamios": "PERCHERO-ANDAMIOS",
             },
         }
         return zonas.get(mapa, {}).get(nombre_base.casefold(), "")
@@ -341,6 +396,52 @@ class ProductoAlmacen(models.Model):
         return f"{self.codigo} - {self.nombre}"
 
     @property
+    def imagen_url_protegida(self):
+        from apps.ventas.services.media_cotizaciones import url_imagen_protegida
+
+        return url_imagen_protegida(self.imagen)
+
+    @property
+    def imagen_referencia_ventas_url_protegida(self):
+        from apps.ventas.services.media_cotizaciones import url_imagen_protegida
+
+        return url_imagen_protegida(
+            getattr(self, "imagen_referencia_ventas", None)
+        )
+
+    def clean(self):
+        super().clean()
+        if not self.pk or self.activo:
+            return
+        if not type(self).objects.filter(pk=self.pk, activo=True).exists():
+            return
+        posiciones = self.existencias.all()
+        if posiciones.filter(
+            Q(cantidad_total__gt=0) | Q(cantidad_reservada__gt=0)
+        ).exists():
+            raise ValidationError({
+                "activo": "No se puede desactivar: el producto conserva existencias físicas o reservas."
+            })
+        if posiciones.filter(reservas_material__estado="ACTIVA").exists():
+            raise ValidationError({
+                "activo": "No se puede desactivar: existen reservas operativas pendientes."
+            })
+        if posiciones.filter(detalles_vale_salida__vale__estado="ENTREGADO").exists():
+            raise ValidationError({
+                "activo": "No se puede desactivar: existe material entregado pendiente de regreso."
+            })
+        if posiciones.filter(
+            cuarentenas_origen__estado__in=["PENDIENTE_REVISION", "REPARACION"]
+        ).exists():
+            raise ValidationError({
+                "activo": "No se puede desactivar: existen materiales pendientes en cuarentena."
+            })
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        return super().save(*args, **kwargs)
+
+    @property
     def stock_total(self):
         total = self.existencias.filter(
             activo=True,
@@ -409,6 +510,21 @@ class ExistenciaAlmacen(models.Model):
 
     activo = models.BooleanField(default=True)
 
+    oculta_en_listado = models.BooleanField(
+        default=False,
+        help_text="Preferencia visual para posiciones vacías; no afecta su operatividad.",
+    )
+    ocultada_en = models.DateTimeField(blank=True, null=True)
+    ocultada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="existencias_ocultadas_del_listado",
+    )
+    restaurada_en = models.DateTimeField(blank=True, null=True)
+    restaurada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="existencias_restauradas_al_listado",
+    )
+
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 
@@ -445,6 +561,14 @@ class ExistenciaAlmacen(models.Model):
     def es_operativa(self):
         return bool(self.activo and self.ubicacion.es_operativa)
 
+    @property
+    def oculta_efectiva(self):
+        return bool(
+            self.oculta_en_listado
+            and self.cantidad_total == Decimal("0.00")
+            and self.cantidad_reservada == Decimal("0.00")
+        )
+
     def clean(self):
         super().clean()
 
@@ -465,6 +589,23 @@ class ExistenciaAlmacen(models.Model):
                 "La cantidad reservada no puede superar la existencia total."
             )
 
+        if self.pk and not self.activo and type(self).objects.filter(
+            pk=self.pk, activo=True
+        ).exists():
+            if cantidad_total > 0 or cantidad_reservada > 0:
+                errores["activo"] = (
+                    "No se puede desactivar una posición con existencias o reservas. "
+                    "Utiliza la opción de ocultarla cuando quede vacía."
+                )
+            elif self.reservas_material.filter(estado="ACTIVA").exists():
+                errores["activo"] = "La posición conserva reservas operativas pendientes."
+            elif self.detalles_vale_salida.filter(vale__estado="ENTREGADO").exists():
+                errores["activo"] = "La posición tiene material entregado pendiente de regreso."
+            elif self.cuarentenas_origen.filter(
+                estado__in=["PENDIENTE_REVISION", "REPARACION"]
+            ).exists():
+                errores["activo"] = "La posición tiene materiales pendientes en cuarentena."
+
         if errores:
             raise ValidationError(errores)
 
@@ -480,6 +621,101 @@ class ExistenciaAlmacen(models.Model):
             kwargs["update_fields"] = set(update_fields) | {"cantidad_disponible"}
 
         super().save(*args, **kwargs)
+
+
+def evidencia_movimiento_inventario_upload_to(instance, filename):
+    ahora = timezone.now()
+    return f"almacen/movimientos/{ahora:%Y/%m}/{filename}"
+
+
+class MovimientoInventarioAlmacen(models.Model):
+    """Movimiento auditable que explica una variación del saldo de inventario.
+
+    Registra entradas manuales, ajustes por conteo y traslados entre posiciones.
+    Los demás flujos operativos conservan sus modelos para no reinterpretar su
+    historial.
+    """
+
+    class Tipo(models.TextChoices):
+        ENTRADA_MANUAL = "ENTRADA_MANUAL", "Entrada manual"
+        AJUSTE_POSITIVO = "AJUSTE_POSITIVO", "Ajuste positivo"
+        AJUSTE_NEGATIVO = "AJUSTE_NEGATIVO", "Ajuste negativo"
+        TRASLADO_SALIDA = "TRASLADO_SALIDA", "Traslado (salida)"
+        TRASLADO_ENTRADA = "TRASLADO_ENTRADA", "Traslado (entrada)"
+
+    class Origen(models.TextChoices):
+        MANUAL = "MANUAL", "Captura manual"
+        AJUSTE = "AJUSTE", "Conteo físico"
+        TRASLADO = "TRASLADO", "Traslado entre ubicaciones"
+
+    existencia = models.ForeignKey(
+        ExistenciaAlmacen,
+        on_delete=models.PROTECT,
+        related_name="movimientos_inventario",
+    )
+    tipo = models.CharField(max_length=30, choices=Tipo.choices)
+    origen = models.CharField(
+        max_length=30,
+        choices=Origen.choices,
+        default=Origen.MANUAL,
+    )
+    cantidad = models.DecimalField(max_digits=12, decimal_places=2)
+    saldo_total_anterior = models.DecimalField(max_digits=12, decimal_places=2)
+    saldo_total_posterior = models.DecimalField(max_digits=12, decimal_places=2)
+    saldo_reservado = models.DecimalField(max_digits=12, decimal_places=2)
+    saldo_disponible_posterior = models.DecimalField(max_digits=12, decimal_places=2)
+    motivo = models.TextField()
+    referencia_origen = models.CharField(max_length=180, blank=True)
+    evidencia = models.FileField(
+        upload_to=evidencia_movimiento_inventario_upload_to,
+        blank=True,
+        null=True,
+    )
+    clave_idempotencia = models.UUIDField(unique=True, editable=False)
+    operacion_vinculada = models.UUIDField(
+        blank=True,
+        null=True,
+        db_index=True,
+        editable=False,
+        help_text="Identifica los movimientos que forman una misma operación.",
+    )
+    ocultar_origen_vacio = models.BooleanField(
+        blank=True,
+        null=True,
+        help_text="Decisión visual aplicada al origen de un traslado total.",
+    )
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="movimientos_inventario_almacen_registrados",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Movimiento de inventario"
+        verbose_name_plural = "Movimientos de inventario"
+        ordering = ["-creado_en", "-pk"]
+        indexes = [
+            models.Index(fields=["existencia", "-creado_en"]),
+            models.Index(fields=["tipo", "-creado_en"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad__gt=0),
+                name="almacen_mov_inv_cantidad_gt_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(saldo_total_anterior__gte=0),
+                name="almacen_mov_inv_saldo_ant_gte_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(saldo_total_posterior__gte=0),
+                name="almacen_mov_inv_saldo_post_gte_0",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} - {self.existencia} - {self.cantidad}"
 
 
 class ValidacionRequisicionAlmacen(models.Model):
@@ -850,6 +1086,24 @@ class PreparacionServicioAlmacen(models.Model):
         related_name="visitas_servicio_asignadas",
     )
 
+    participantes_adicionales = models.ManyToManyField(
+        "recursos_humanos.Trabajador",
+        blank=True,
+        related_name="visitas_servicio_como_participante",
+    )
+
+    instaladores_operativos = models.ManyToManyField(
+        "recursos_humanos.PersonaOperativa",
+        blank=True,
+        related_name="visitas_servicio_responsable",
+    )
+
+    participantes_operativos = models.ManyToManyField(
+        "recursos_humanos.PersonaOperativa",
+        blank=True,
+        related_name="visitas_servicio_acompanante",
+    )
+
     estado = models.CharField(
         max_length=30,
         choices=Estado.choices,
@@ -911,6 +1165,149 @@ class PreparacionServicioAlmacen(models.Model):
     def vale_salida(self):
         """Vale inicial, conservado como acceso compatible para el flujo histórico."""
         return self.vales_salida.order_by("numero_salida", "pk").first()
+
+
+class ParticipacionServicioAlmacen(models.Model):
+    """Asignación auditable de una persona a una visita de servicio.
+
+    Las relaciones M2M de ``PreparacionServicioAlmacen`` siguen siendo la
+    asignación funcional e histórica. Este modelo conserva los hitos que una
+    M2M no puede expresar: inicio efectivo, liberación individual y
+    cancelación de una reserva de agenda.
+    """
+
+    class Rol(models.TextChoices):
+        RESPONSABLE_TECNICO = "RESPONSABLE_TECNICO", "Responsable técnico"
+        PARTICIPANTE_ADICIONAL = "PARTICIPANTE_ADICIONAL", "Participante adicional"
+
+    class Estado(models.TextChoices):
+        ASIGNADA = "ASIGNADA", "Asignada"
+        LIBERADA = "LIBERADA", "Liberada"
+        CANCELADA = "CANCELADA", "Cancelada"
+
+    preparacion = models.ForeignKey(
+        PreparacionServicioAlmacen,
+        on_delete=models.PROTECT,
+        related_name="participaciones_personal",
+    )
+    trabajador = models.ForeignKey(
+        "recursos_humanos.Trabajador",
+        on_delete=models.PROTECT,
+        related_name="participaciones_servicio_almacen",
+        blank=True,
+        null=True,
+    )
+    persona_operativa = models.ForeignKey(
+        "recursos_humanos.PersonaOperativa",
+        on_delete=models.PROTECT,
+        related_name="participaciones_servicio_almacen",
+        blank=True,
+        null=True,
+    )
+    rol = models.CharField(max_length=30, choices=Rol.choices)
+    inicio_programado = models.DateTimeField()
+    asignada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="participaciones_servicio_asignadas",
+    )
+    fecha_asignacion = models.DateTimeField(default=timezone.now)
+    estado = models.CharField(
+        max_length=20,
+        choices=Estado.choices,
+        default=Estado.ASIGNADA,
+    )
+    liberada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="participaciones_servicio_liberadas",
+    )
+    fecha_liberacion = models.DateTimeField(blank=True, null=True)
+    motivo_liberacion = models.TextField(blank=True, null=True)
+    fecha_cancelacion = models.DateTimeField(blank=True, null=True)
+    motivo_cancelacion = models.TextField(blank=True, null=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Participación en servicio"
+        verbose_name_plural = "Participaciones en servicios"
+        ordering = ["inicio_programado", "pk"]
+        indexes = [
+            models.Index(fields=["trabajador", "estado", "inicio_programado"]),
+            models.Index(fields=["persona_operativa", "estado", "inicio_programado"]),
+            models.Index(fields=["preparacion", "estado"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(trabajador__isnull=False)
+                    | models.Q(persona_operativa__isnull=False)
+                ),
+                name="almacen_participacion_con_persona",
+            ),
+        ]
+
+    @property
+    def persona_participante(self):
+        return self.persona_operativa or self.trabajador
+
+    def __str__(self):
+        return f"{self.preparacion} - {self.persona_participante} - {self.get_rol_display()}"
+
+
+class SolicitudReprogramacionAlmacen(models.Model):
+    """Solicitud auditable de adelanto; nunca modifica por sí misma la visita."""
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente"
+        ATENDIDA = "ATENDIDA", "Atendida por reprogramación"
+
+    preparacion = models.ForeignKey(
+        PreparacionServicioAlmacen,
+        on_delete=models.PROTECT,
+        related_name="solicitudes_reprogramacion_almacen",
+    )
+    clave_programacion = models.CharField(max_length=180, unique=True)
+    horario_vigente = models.DateTimeField()
+    horario_solicitado = models.DateTimeField()
+    horario_minimo = models.DateTimeField()
+    motivo = models.TextField()
+    estado = models.CharField(
+        max_length=20,
+        choices=Estado.choices,
+        default=Estado.PENDIENTE,
+    )
+    solicitada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="solicitudes_reprogramacion_almacen_creadas",
+    )
+    creada_en = models.DateTimeField(default=timezone.now)
+    atendida_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="solicitudes_reprogramacion_almacen_atendidas",
+    )
+    atendida_en = models.DateTimeField(blank=True, null=True)
+    horario_aplicado = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        ordering = ["-creada_en", "-pk"]
+        indexes = [
+            models.Index(fields=["preparacion", "estado"], name="almacen_sol_prepara_3d886e_idx"),
+            models.Index(fields=["estado", "creada_en"], name="almacen_sol_estado_35c7d8_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.preparacion} - {self.get_estado_display()}"
 
 class PreparacionServicioDetalle(models.Model):
     
@@ -1215,6 +1612,13 @@ class ValeSalidaAlmacen(models.Model):
             "físicamente el material."
         ),
     )
+    receptor_persona = models.ForeignKey(
+        "recursos_humanos.PersonaOperativa",
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="vales_material_recibidos",
+    )
 
     fecha_entrega = models.DateTimeField(blank=True, null=True)
 
@@ -1380,6 +1784,13 @@ class ValeSalidaAlmacenDetalle(models.Model):
             return detalle_cotizacion.imagen_cotizacion
         return None
 
+    @property
+    def imagen_vale_url_protegida(self):
+        """URL autenticada para la referencia visual usada en la devolución."""
+        from apps.ventas.services.media_cotizaciones import url_imagen_protegida
+
+        return url_imagen_protegida(self.imagen_vale)
+
 
 class ValeSalidaAlmacenInstalador(models.Model):
     vale = models.ForeignKey(
@@ -1391,9 +1802,20 @@ class ValeSalidaAlmacenInstalador(models.Model):
         "recursos_humanos.Trabajador",
         on_delete=models.PROTECT,
         related_name="vales_salida_almacen",
+        blank=True,
+        null=True,
+    )
+    persona_operativa = models.ForeignKey(
+        "recursos_humanos.PersonaOperativa",
+        on_delete=models.PROTECT,
+        related_name="vales_salida_almacen",
+        blank=True,
+        null=True,
     )
     nombre_snapshot = models.CharField(max_length=255)
     puesto_snapshot = models.CharField(max_length=120)
+    es_custodio = models.BooleanField(default=False)
+    fecha_asignacion_custodia = models.DateTimeField(blank=True, null=True)
 
     class Meta:
         verbose_name = "Instalador de vale de salida"
@@ -1402,6 +1824,17 @@ class ValeSalidaAlmacenInstalador(models.Model):
             models.UniqueConstraint(
                 fields=["vale", "trabajador"],
                 name="almacen_vale_instalador_unico",
+            ),
+            models.UniqueConstraint(
+                fields=["vale", "persona_operativa"],
+                name="almacen_vale_persona_unica",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(trabajador__isnull=False)
+                    | models.Q(persona_operativa__isnull=False)
+                ),
+                name="almacen_vale_instalador_con_persona",
             ),
         ]
 

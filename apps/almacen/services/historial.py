@@ -8,6 +8,7 @@ from apps.almacen.models import (
     DevolucionAlmacenDetalle,
     EntregaInternaAlmacenDetalle,
     IncidenciaDevolucionAlmacen,
+    MovimientoInventarioAlmacen,
     ReservaMaterialAlmacen,
 )
 
@@ -36,6 +37,26 @@ def _nombre(usuario):
 
 def construir_historial_almacen(limite=2000):
     eventos = []
+    movimientos = MovimientoInventarioAlmacen.objects.select_related(
+        "existencia__producto",
+        "existencia__ubicacion",
+        "registrado_por",
+    ).order_by("-creado_en")[:limite]
+    for item in movimientos:
+        eventos.append(EventoHistorialAlmacen(
+            item.creado_en,
+            item.tipo,
+            item.get_tipo_display(),
+            item.existencia.producto_id,
+            item.existencia.producto.nombre,
+            item.cantidad,
+            "ENTRADA",
+            "",
+            "",
+            item.existencia.ubicacion.nombre,
+            _nombre(item.registrado_por),
+            item.motivo,
+        ))
     entregas_internas = EntregaInternaAlmacenDetalle.objects.select_related(
         "entrega__almacenista", "entrega__trabajador", "producto",
     ).filter(entrega__estado="ENTREGADA").order_by("-creado_en")[:limite]

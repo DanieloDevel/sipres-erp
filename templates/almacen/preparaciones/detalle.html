@@ -12,7 +12,8 @@
 
 {% block content %}
 
-<div class="sipres-page almacen-page preparacion-page">
+<div class="sipres-page almacen-page preparacion-page"
+     data-enfoque-inicial="{{ enfoque_inicial }}">
 
 
     <!-- =========================================================
@@ -123,7 +124,7 @@
          PROGRESO
     ========================================================== -->
 
-    <section class="preparacion-progreso" aria-label="Resumen operativo">
+    <section class="preparacion-progreso" id="resumen-preparacion" aria-label="Resumen operativo" tabindex="-1">
         <div class="preparacion-progress-item">
             <span>Total</span>
             <strong>{{ total_partidas }}</strong>
@@ -428,7 +429,10 @@
                         {% if detalle.estado != "OMITIDO" %}
 
 
-                            <tr class="
+                            <tr id="detalle-{{ detalle.pk }}"
+                                data-preparacion-detalle="{{ detalle.pk }}"
+                                tabindex="-1"
+                                class="
                                 {% if detalle.estado == 'APARTADO' %}
                                     fila-apartada
                                 {% elif detalle.estado == 'PARCIAL' %}
@@ -466,7 +470,7 @@
                                                        value="{% if detalle.esta_apartado %}liberar{% else %}reservar{% endif %}">
 
                                                 <input type="checkbox"
-                                                       class="form-check-input preparacion-check"
+                                                       class="form-check-input preparacion-check js-apartado-check"
                                                        aria-label="{% if detalle.esta_apartado %}Liberar material{% else %}Apartar material{% endif %}"
                                                        {% if detalle.esta_apartado %}checked{% endif %}
                                                        {% if detalle.tiene_reserva_parcial %}data-indeterminate="true"{% endif %}
@@ -510,21 +514,21 @@
 
                                     {% if detalle.producto and detalle.producto.imagen %}
 
-                                        <img src="{{ detalle.producto.imagen.url }}"
+                                        <img src="{{ detalle.producto.imagen_url_protegida }}"
                                             alt="{{ detalle.producto.nombre }}"
                                             class="preparacion-producto-img">
 
 
                                     {% elif detalle.detalle_requisicion and detalle.detalle_requisicion.producto_cotizable and detalle.detalle_requisicion.producto_cotizable.imagen %}
 
-                                        <img src="{{ detalle.detalle_requisicion.producto_cotizable.imagen.url }}"
+                                        <img src="{{ detalle.detalle_requisicion.producto_cotizable.imagen_url_protegida }}"
                                             alt="{{ detalle.detalle_requisicion.descripcion }}"
                                             class="preparacion-producto-img">
 
 
                                     {% elif detalle.detalle_requisicion and detalle.detalle_requisicion.cotizacion_detalle and detalle.detalle_requisicion.cotizacion_detalle.imagen_manual %}
 
-                                        <img src="{{ detalle.detalle_requisicion.cotizacion_detalle.imagen_manual.url }}"
+                                        <img src="{{ detalle.detalle_requisicion.cotizacion_detalle.imagen_manual_url_protegida }}"
                                             alt="{{ detalle.detalle_requisicion.descripcion }}"
                                             class="preparacion-producto-img">
 
@@ -617,6 +621,11 @@
                                                 {{ detalle.observaciones }}
                                             </span>
 
+                                        {% endif %}
+
+                                        {% if detalle.producto %}
+                                            {% url 'almacen:preparacion_agregar_existencias' preparacion.pk detalle.pk as url_entrada %}
+                                            {% include 'almacen/partials/entrada_existencias_contextual.html' with producto=detalle.producto url_entrada=url_entrada %}
                                         {% endif %}
 
                                     </div>
@@ -1013,7 +1022,7 @@
 
                                     {% if producto.imagen %}
 
-                                        <img src="{{ producto.imagen.url }}"
+                                        <img src="{{ producto.imagen_url_protegida }}"
                                              alt="{{ producto.nombre }}">
 
                                     {% else %}
@@ -1188,6 +1197,7 @@
 
     {% endif %}
 
+    {% include "almacen/preparaciones/partials/liberar_personal.html" %}
 
 </div>
 

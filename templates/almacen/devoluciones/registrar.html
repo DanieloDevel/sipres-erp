@@ -138,31 +138,51 @@
 
         <div>
             <span>Entregado</span>
-            <strong>{{ total_entregado|floatformat:2 }}</strong>
+            {% for grupo in resumen_unidades %}
+                <strong>{{ grupo.entregado|floatformat:2 }} {{ grupo.unidad }}</strong>
+            {% empty %}
+                <strong>Sin materiales</strong>
+            {% endfor %}
         </div>
 
         <div>
             <span>Regresó físicamente</span>
-            <strong>{{ total_devuelto|floatformat:2 }}</strong>
-        </div>
-
-        <div>
-            <span>Reportado perdido</span>
-            <strong>{{ total_perdido|floatformat:2 }}</strong>
+            {% for grupo in resumen_unidades %}
+                <strong>{{ grupo.devuelto|floatformat:2 }} {{ grupo.unidad }}</strong>
+            {% endfor %}
         </div>
 
         <div>
             <span>Utilizado en servicio</span>
-            <strong>{{ total_consumido|floatformat:2 }}</strong>
+            {% for grupo in resumen_unidades %}
+                <strong>{{ grupo.consumido|floatformat:2 }} {{ grupo.unidad }}</strong>
+            {% endfor %}
         </div>
 
         <div>
-            <span>Retorno Obligatorio Pendiente</span>
-            <strong>{{ total_pendiente|floatformat:2 }}</strong>
+            <span>Perdido / no regresó</span>
+            {% for grupo in resumen_unidades %}
+                <strong>{{ grupo.perdido|floatformat:2 }} {{ grupo.unidad }}</strong>
+            {% endfor %}
+        </div>
+
+        <div>
+            <span>Pendiente de conciliación</span>
+            {% for grupo in resumen_unidades %}
+                <strong>{{ grupo.pendiente|floatformat:2 }} {{ grupo.unidad }}</strong>
+            {% endfor %}
+            <small>{{ partidas_pendientes_conciliacion }} partida(s) por justificar</small>
+        </div>
+
+        <div>
+            <span>Retorno obligatorio pendiente</span>
+            {% for grupo in resumen_unidades %}
+                <strong>{{ grupo.retorno_obligatorio|floatformat:2 }} {{ grupo.unidad }}</strong>
+            {% endfor %}
+            <small>Solo herramientas y materiales retornables</small>
         </div>
 
     </div>
-
 
 
     <!-- =========================================================
@@ -196,7 +216,8 @@
     <form method="post"
           enctype="multipart/form-data"
           class="devolucion-form"
-          id="formDevolucion">
+          id="formDevolucion"
+          data-evidencia-general-completa="{% if evidencia_general_regreso %}true{% else %}false{% endif %}">
 
         {% csrf_token %}
 
@@ -228,6 +249,23 @@
 
             <div class="devolucion-general-evidencia">
 
+                {% if evidencia_general_regreso %}
+
+                <div class="alert alert-success mb-0" role="status">
+                    <strong><i class="bi bi-check-circle"></i> Evidencia general completada</strong>
+                    <div class="mt-1 small">
+                        La fotografía general ya está registrada para esta visita y no es necesario volver a cargarla.
+                    </div>
+                    <a class="btn btn-sm btn-outline-success mt-2"
+                       href="{{ evidencia_general_regreso.archivo.url }}"
+                       target="_blank"
+                       rel="noopener">
+                        <i class="bi bi-eye"></i> Ver fotografía general
+                    </a>
+                </div>
+
+                {% else %}
+
                 <label for="fotoGeneral"
                        class="form-label">
 
@@ -246,11 +284,31 @@
                      class="devolucion-preview d-none"
                      alt="Vista previa del material regresado">
 
+                {% endif %}
+
             </div>
 
         </section>
 
-
+        {% if grupos_distribucion %}
+        <section class="card border-primary mb-4" id="distribucionAgrupada">
+            <div class="card-body">
+                <h2 class="h5"><i class="bi bi-diagram-3"></i> Consumo agrupado Cotización + Extra</h2>
+                <p class="text-muted">Úsalo solo cuando se conoce el consumo total del mismo producto y unidad. Se consumirá primero lo cotizado y después lo extra; la devolución resultante prioriza lo extra.</p>
+                {% for grupo in grupos_distribucion %}
+                <article class="border rounded p-3 mb-3 grupo-distribucion" data-indice="{{ forloop.counter0 }}">
+                    <div class="form-check mb-2"><input class="form-check-input usar-grupo" type="checkbox" name="usar_grupo_{{ forloop.counter0 }}" value="1" id="usarGrupo{{ forloop.counter0 }}"><label class="form-check-label fw-semibold" for="usarGrupo{{ forloop.counter0 }}">{{ grupo.producto }} · {{ grupo.cantidad_pendiente|floatformat:2 }} {{ grupo.unidad }} pendientes</label></div>
+                    <div class="row g-2 align-items-end"><div class="col-md-4"><label class="form-label">Cantidad total utilizada</label><input class="form-control consumo-grupo" type="number" min="0" max="{{ grupo.cantidad_pendiente }}" step="0.01" name="consumo_grupo_{{ forloop.counter0 }}" disabled></div><div class="col-md-8 small text-muted">No se mezclan otras unidades, productos, herramientas ni retornables.</div></div>
+                    <div class="table-responsive mt-2"><table class="table table-sm mb-0"><thead><tr><th>Vale</th><th>Origen</th><th>Pendiente</th><th>Consumirá</th><th>Devolverá</th></tr></thead><tbody>
+                    {% for fila in grupo.partidas %}<tr class="fila-distribucion" data-origen="{{ fila.origen }}" data-pendiente="{{ fila.pendiente }}"><td>{{ fila.vale_folio }}</td><td>{{ fila.origen }}</td><td>{{ fila.pendiente|floatformat:2 }}</td><td class="prev-consumido">—</td><td class="prev-devuelto">—</td></tr>{% endfor %}
+                    </tbody></table></div>
+                </article>
+                {% endfor %}
+                <div class="alert alert-warning small">La vista previa no persiste nada. La confirmación vuelve a calcular bajo bloqueo transaccional usando únicamente saldos pendientes.</div>
+                <button class="btn btn-primary" type="submit" name="accion_distribucion" value="confirmar"><i class="bi bi-check2-square"></i> Confirmar distribución y regreso</button>
+            </div>
+        </section>
+        {% endif %}
 
         <!-- =====================================================
              PARTIDAS
@@ -333,24 +391,39 @@
                         </div>
 
                         <div>
-                            <span>Regresó</span>
+                            <span>Regresó físicamente</span>
                             <strong>
                                 {{ detalle.cantidad_devuelta_visual|floatformat:2 }}
                             </strong>
+                            <small>{{ detalle.unidad }}</small>
                         </div>
 
                         <div>
-                            <span>Perdido</span>
+                            <span>Utilizado</span>
+                            <strong>
+                                {{ detalle.cantidad_consumida_visual|floatformat:2 }}
+                            </strong>
+                            <small>{{ detalle.unidad }}</small>
+                        </div>
+
+                        <div>
+                            <span>Perdido / no regresó</span>
                             <strong>
                                 {{ detalle.cantidad_perdida_visual|floatformat:2 }}
                             </strong>
+                            <small>{{ detalle.unidad }}</small>
                         </div>
 
                         <div class="devolucion-cantidad-pendiente">
-                            <span>Pendiente</span>
-                            <strong>
-                                {{ detalle.cantidad_pendiente_visual|floatformat:2 }}
-                            </strong>
+                            <span>Pendiente de conciliación</span>
+                            <strong>{{ detalle.cantidad_disponible_devolucion_visual|floatformat:2 }}</strong>
+                            <small>{{ detalle.unidad }}</small>
+                        </div>
+
+                        <div>
+                            <span>Retorno obligatorio</span>
+                            <strong>{{ detalle.cantidad_pendiente_visual|floatformat:2 }}</strong>
+                            <small>{{ detalle.unidad }} · solo retornables</small>
                         </div>
 
                     </div>
@@ -373,9 +446,9 @@
 
                             <div class="devolucion-foto-contenedor">
 
-                                {% if detalle.imagen_vale %}
+                                {% if detalle.imagen_vale_url_protegida %}
 
-                                    <img src="{{ detalle.imagen_vale.url }}"
+                                    <img src="{{ detalle.imagen_vale_url_protegida }}"
                                          alt="{{ detalle.producto_nombre }}">
 
                                 {% else %}
@@ -465,156 +538,56 @@
                              CAPTURA
                         ====================================== -->
 
-                        <div class="devolucion-captura">
-
-
-                            <div>
-
-                                <label class="form-label"
-                                       for="cantidad{{ detalle.pk }}">
-
-                                    Cantidad
-
-                                </label>
-
-                                <input class="form-control devolucion-cantidad"
-                                       type="number"
-                                       id="cantidad{{ detalle.pk }}"
-                                       min="0"
-                                       max="{{ detalle.cantidad_disponible_devolucion_visual }}"
-                                       step="0.01"
-                                       name="cantidad_{{ detalle.pk }}"
-                                       value="{{ detalle.cantidad_form }}"
-                                       data-detalle="{{ detalle.pk }}">
-
-                                <small class="form-text text-muted">
-                                    Máximo:
-                                    {{ detalle.cantidad_disponible_devolucion_visual|floatformat:2 }}
-                                </small>
-
+                        <div class="devolucion-destinos"
+                             data-pendiente="{{ detalle.cantidad_disponible_devolucion_visual }}">
+                            <div class="devolucion-destinos-encabezado">
+                                <strong>Distribución de la nueva captura</strong>
+                                <span>Entregado: {{ detalle.cantidad|floatformat:2 }} · Previamente conciliado: <b class="js-conciliado-previo">{{ detalle.cantidad_conciliada_visual|floatformat:2 }}</b> · Nueva captura: <b class="js-nueva-captura">0.00</b> · Total conciliado: <b class="js-total-conciliado">{{ detalle.cantidad_conciliada_visual|floatformat:2 }}</b> · Pendiente: <b class="js-pendiente">{{ detalle.cantidad_disponible_devolucion_visual|floatformat:2 }}</b> {{ detalle.unidad }}</span>
                             </div>
 
-
-
-                            <div>
-
-                                <label class="form-label"
-                                       for="condicion{{ detalle.pk }}">
-
-                                    Condición
-
-                                </label>
-
-                                <select class="form-select devolucion-condicion"
-                                        id="condicion{{ detalle.pk }}"
-                                        name="condicion_{{ detalle.pk }}"
-                                        data-detalle="{{ detalle.pk }}">
-
-                                    {% for valor, etiqueta in condiciones_devolucion %}
-
-                                        {% if valor == "PERDIDO" %}
-                                            {% if detalle.tipo_control == "RETORNABLE" %}
-                                                <option value="{{ valor }}" {% if detalle.condicion_form == valor %}selected{% endif %}>{{ etiqueta }}</option>
-                                            {% endif %}
-                                        {% elif valor == "CONSUMIDO" %}
-                                            {% if detalle.tipo_control != "RETORNABLE" %}
-                                                <option value="{{ valor }}" {% if detalle.condicion_form == valor %}selected{% endif %}>{{ etiqueta }}</option>
-                                            {% endif %}
-                                        {% else %}
-                                            <option value="{{ valor }}" {% if detalle.condicion_form == valor %}selected{% endif %}>{{ etiqueta }}</option>
-                                        {% endif %}
-
-                                    {% endfor %}
-
-                                </select>
-
+                            <div class="devolucion-destino" data-condicion="BUENO">
+                                <label for="cantidad{{ detalle.pk }}Bueno"><i class="bi bi-box-arrow-in-down"></i> Regresó en buen estado</label>
+                                <input class="form-control devolucion-cantidad-destino" type="number" id="cantidad{{ detalle.pk }}Bueno" min="0" step="0.01" name="cantidad_{{ detalle.pk }}_BUENO" value="{{ detalle.cantidad_bueno_form }}">
+                                <textarea class="form-control" name="observaciones_{{ detalle.pk }}_BUENO" rows="1" placeholder="Observación opcional">{{ detalle.observaciones_bueno_form }}</textarea>
                             </div>
 
+                            {% if detalle.tipo_control != "RETORNABLE" %}
+                            <div class="devolucion-destino" data-condicion="CONSUMIDO">
+                                <label for="cantidad{{ detalle.pk }}Consumido"><i class="bi bi-tools"></i> Utilizado en sitio</label>
+                                <input class="form-control devolucion-cantidad-destino" type="number" id="cantidad{{ detalle.pk }}Consumido" min="0" step="0.01" name="cantidad_{{ detalle.pk }}_CONSUMIDO" value="{{ detalle.cantidad_consumido_form }}">
+                                <textarea class="form-control" name="observaciones_{{ detalle.pk }}_CONSUMIDO" rows="1" placeholder="Observación opcional">{{ detalle.observaciones_consumido_form }}</textarea>
+                            </div>
+                            {% endif %}
 
-
-                            <div class="devolucion-captura-foto">
-
-                                <label class="form-label"
-                                       for="foto{{ detalle.pk }}">
-
-                                    Foto individual / evidencia
-
-                                </label>
-
-                                <input type="file"
-                                       class="form-control devolucion-foto"
-                                       id="foto{{ detalle.pk }}"
-                                       name="foto_{{ detalle.pk }}"
-                                       data-detalle="{{ detalle.pk }}"
-                                       accept="image/jpeg,image/png,image/webp"
-                                       capture="environment">
-
-                                {% if detalle.tipo_control == "RETORNABLE" %}
-
-                                    <small class="form-text text-muted">
-                                        Obligatoria cuando regresa dañada o incompleta.
-                                    </small>
-
-                                {% endif %}
-
+                            <div class="devolucion-destino devolucion-destino-incidencia" data-condicion="DANADO">
+                                <label for="cantidad{{ detalle.pk }}Danado"><i class="bi bi-exclamation-triangle"></i> Dañado</label>
+                                <input class="form-control devolucion-cantidad-destino" type="number" id="cantidad{{ detalle.pk }}Danado" min="0" step="0.01" name="cantidad_{{ detalle.pk }}_DANADO" value="{{ detalle.cantidad_danado_form }}">
+                                <textarea class="form-control devolucion-observacion-destino" name="observaciones_{{ detalle.pk }}_DANADO" rows="1" placeholder="Describe el daño">{{ detalle.observaciones_danado_form }}</textarea>
+                                <input class="form-control devolucion-foto-destino" type="file" name="foto_{{ detalle.pk }}_DANADO" accept="image/jpeg,image/png,image/webp" capture="environment">
                             </div>
 
-
-
-                            <div class="devolucion-captura-observacion">
-
-                                <label class="form-label"
-                                       for="observaciones{{ detalle.pk }}">
-
-                                    Observaciones de esta partida
-
-                                </label>
-
-                                <textarea class="form-control devolucion-observacion"
-                                          id="observaciones{{ detalle.pk }}"
-                                          name="observaciones_{{ detalle.pk }}"
-                                          data-detalle="{{ detalle.pk }}"
-                                          rows="2"
-                                          placeholder="Describe daño, piezas faltantes o motivo de pérdida...">{{ detalle.observaciones_form }}</textarea>
-                                          <div class="devolucion-confirmacion-perdida d-none"
-                                            id="confirmacionPerdida{{ detalle.pk }}">
-
-                                            <div class="form-check mt-2">
-
-                                                <input class="form-check-input"
-                                                      type="checkbox"
-                                                      value="1"
-                                                      id="checkPerdida{{ detalle.pk }}"
-                                                      name="confirmacion_perdida_{{ detalle.pk }}"
-                                                      {% if detalle.confirmacion_perdida_form %}checked{% endif %}>
-
-                                                <label class="form-check-label"
-                                                      for="checkPerdida{{ detalle.pk }}">
-
-                                                    Confirmo que esta cantidad no fue recibida
-                                                    físicamente en Almacén.
-
-                                                </label>
-
-                                            </div>
-
-                                        </div>
-
+                            <div class="devolucion-destino devolucion-destino-incidencia" data-condicion="INCOMPLETO">
+                                <label for="cantidad{{ detalle.pk }}Incompleto"><i class="bi bi-puzzle"></i> Regresó incompleto</label>
+                                <input class="form-control devolucion-cantidad-destino" type="number" id="cantidad{{ detalle.pk }}Incompleto" min="0" step="0.01" name="cantidad_{{ detalle.pk }}_INCOMPLETO" value="{{ detalle.cantidad_incompleto_form }}">
+                                <textarea class="form-control devolucion-observacion-destino" name="observaciones_{{ detalle.pk }}_INCOMPLETO" rows="1" placeholder="Describe qué falta">{{ detalle.observaciones_incompleto_form }}</textarea>
+                                <input class="form-control devolucion-foto-destino" type="file" name="foto_{{ detalle.pk }}_INCOMPLETO" accept="image/jpeg,image/png,image/webp" capture="environment">
                             </div>
 
-
+                            {% if detalle.tipo_control == "RETORNABLE" %}
+                            <div class="devolucion-destino devolucion-destino-incidencia" data-condicion="PERDIDO">
+                                <label for="cantidad{{ detalle.pk }}Perdido"><i class="bi bi-x-circle"></i> Perdido / no regresó</label>
+                                <input class="form-control devolucion-cantidad-destino" type="number" id="cantidad{{ detalle.pk }}Perdido" min="0" step="0.01" name="cantidad_{{ detalle.pk }}_PERDIDO" value="{{ detalle.cantidad_perdido_form }}">
+                                <textarea class="form-control devolucion-observacion-destino" name="observaciones_{{ detalle.pk }}_PERDIDO" rows="1" placeholder="Motivo obligatorio">{{ detalle.observaciones_perdido_form }}</textarea>
+                                <div class="form-check"><input class="form-check-input devolucion-confirmacion-perdida" type="checkbox" value="1" id="checkPerdida{{ detalle.pk }}" name="confirmacion_perdida_{{ detalle.pk }}_PERDIDO"><label class="form-check-label" for="checkPerdida{{ detalle.pk }}">Confirmo que no fue recibido físicamente.</label></div>
+                            </div>
+                            {% endif %}
+                            <div class="alert alert-danger d-none js-error-cantidades mb-0" role="alert"></div>
                         </div>
 
 
                         <!-- =====================================
                              MENSAJE DE CONDICIÓN
                         ====================================== -->
-
-                        <div class="devolucion-condicion-aviso"
-                             id="avisoCondicion{{ detalle.pk }}">
-
-                        </div>
-
 
                     {% else %}
 
@@ -673,6 +646,12 @@
 
         </section>
 
+        {% if total_disponible_devolucion > 0 or vale.estado == "ENTREGADO" %}
+            {% with preparacion=vale.preparacion liberacion_integrada_regreso=True %}
+                {% include "almacen/preparaciones/partials/liberar_personal.html" %}
+            {% endwith %}
+        {% endif %}
+
 
 
         <!-- =====================================================
@@ -682,20 +661,25 @@
         {% if total_disponible_devolucion > 0 %}
 
             <div class="devolucion-accion">
-
-                <button class="btn btn-success btn-lg"
-                        type="submit"
-                        id="btnConfirmarDevolucion">
-
-                    <i class="bi bi-box-arrow-in-down"></i>
-                    Confirmar revisión del regreso
-
-                </button>
+                <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-outline-primary btn-lg"
+                            type="submit" name="accion" value="guardar_avance"
+                            id="btnGuardarAvance">
+                        <i class="bi bi-save"></i>
+                        Guardar avance de conciliación
+                    </button>
+                    <button class="btn btn-success btn-lg"
+                            type="submit" name="accion" value="confirmar_regreso"
+                            id="btnConfirmarDevolucion"
+                            data-base-confirmable="{% if puede_confirmar_captura_completa %}true{% else %}false{% endif %}">
+                        <i class="bi bi-box-arrow-in-down"></i>
+                        Confirmar regreso y liberar personal
+                    </button>
+                </div>
 
                 <small>
-
-                    Solo el material en buen estado regresará
-                    directamente al inventario disponible.
+                    Guardar avance no libera personal ni notifica una conclusión.
+                    La confirmación final exige justificar el 100 % del material de la visita.
 
                 </small>
 
@@ -704,19 +688,34 @@
         {% else %}
 
             <div class="alert alert-success">
-
                 <i class="bi bi-check-circle-fill"></i>
-
-                <strong>
-                    Todas las partidas del vale ya fueron resueltas.
-                </strong>
-
+                <strong>Todas las partidas del vale ya fueron resueltas.</strong>
             </div>
+
+            {% if vale.estado == "ENTREGADO" %}
+                <div class="devolucion-accion">
+                    <button class="btn btn-success btn-lg"
+                            type="submit"
+                            name="accion"
+                            value="confirmar_regreso"
+                            id="btnConfirmarDevolucion"
+                            data-base-confirmable="{% if puede_confirmar_captura_completa %}true{% else %}false{% endif %}">
+                        <i class="bi bi-check-circle"></i>
+                        Confirmar conciliación y regreso
+                    </button>
+                </div>
+            {% endif %}
 
         {% endif %}
 
 
     </form>
+
+    {% if total_disponible_devolucion <= 0 and vale.estado != "ENTREGADO" %}
+        {% with preparacion=vale.preparacion liberacion_integrada_regreso=False %}
+            {% include "almacen/preparaciones/partials/liberar_personal.html" %}
+        {% endwith %}
+    {% endif %}
 
     {% if compras_externas_visita %}
     <section class="card border-0 shadow-sm mt-4" id="compras-externas">
@@ -746,43 +745,13 @@
                     </div>
 
                     {% if compra.estado == "PENDIENTE_CONCILIACION" %}
-                    <form method="post" enctype="multipart/form-data"
-                          action="{% url 'almacen:conciliar_compra_externa_servicio' vale.preparacion.pk compra.pk %}?embed=1&origen=devolucion&vale_id={{ vale.pk }}"
-                          class="row g-3 mt-1">
-                        {% csrf_token %}
-                        <div class="col-12 col-md-4">
-                            <label class="form-label">Utilizado en sitio</label>
-                            <input class="form-control" type="number" min="0" step="0.01"
-                                   name="cantidad_utilizada" required>
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <label class="form-label">Sobrante recibido</label>
-                            <input class="form-control" type="number" min="0" step="0.01"
-                                   name="cantidad_sobrante" required>
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <label class="form-label">Merma</label>
-                            <input class="form-control" type="number" min="0" step="0.01"
-                                   name="cantidad_merma" value="0" required>
-                        </div>
-                        <div class="col-12 col-lg-6">
-                            <label class="form-label">Evidencia de conciliación</label>
-                            <input class="form-control" type="file" name="evidencia_conciliacion"
-                                   accept="image/jpeg,image/png,image/webp" capture="environment" required>
-                            <div class="form-text">
-                                Fotografía del sobrante recibido o referencia del material utilizado completamente en sitio.
-                            </div>
-                        </div>
-                        <div class="col-12 col-lg-6">
-                            <label class="form-label">Observaciones</label>
-                            <textarea class="form-control" name="observaciones" rows="2"></textarea>
-                        </div>
-                        <div class="col-12">
-                            <button class="btn btn-success" type="submit">
-                                <i class="bi bi-check2-circle"></i> Conciliar material externo
-                            </button>
-                        </div>
-                    </form>
+                    <div class="mt-3">
+                        <a class="btn btn-success"
+                           href="{% url 'almacen:conciliar_compra_externa_servicio' vale.preparacion.pk compra.pk %}?embed=1&origen=devolucion&vale_id={{ vale.pk }}">
+                            <i class="bi bi-check2-circle"></i> Conciliar material externo
+                        </a>
+                        <div class="form-text">Si existe sobrante, podrás identificar el producto y elegir su ubicación física.</div>
+                    </div>
                     {% else %}
                     <div class="mt-2 small">
                         Utilizado: <strong>{{ compra.cantidad_utilizada }}</strong> ·
@@ -803,7 +772,9 @@
 
 
 
-<script>
+{% comment %}Script anterior conservado temporalmente fuera del HTML renderizado;
+la captura compuesta vive en devolucion_registrar.js.{% endcomment %}
+{% comment %}<script>
 
 document.addEventListener("DOMContentLoaded", function () {
 
@@ -817,6 +788,39 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const previewGeneral = document.getElementById(
         "previewGeneral"
+    );
+
+    document.querySelectorAll(".grupo-distribucion").forEach(function (grupo) {
+        const usar = grupo.querySelector(".usar-grupo");
+        const consumo = grupo.querySelector(".consumo-grupo");
+        const actualizar = function () {
+            consumo.disabled = !usar.checked;
+            let restante = Math.max(0, parseFloat(consumo.value || "0"));
+            const filas = Array.from(grupo.querySelectorAll(".fila-distribucion"));
+            const ordenConsumo = filas.slice().sort(function (a, b) {
+                return (a.dataset.origen === "COTIZACION" ? 0 : 1) - (b.dataset.origen === "COTIZACION" ? 0 : 1);
+            });
+            const asignado = new Map();
+            ordenConsumo.forEach(function (fila) {
+                const pendiente = parseFloat(fila.dataset.pendiente || "0");
+                const utilizado = Math.min(pendiente, restante);
+                restante -= utilizado;
+                asignado.set(fila, utilizado);
+            });
+            filas.forEach(function (fila) {
+                const pendiente = parseFloat(fila.dataset.pendiente || "0");
+                const utilizado = asignado.get(fila) || 0;
+                fila.querySelector(".prev-consumido").textContent = usar.checked ? utilizado.toFixed(2) : "—";
+                fila.querySelector(".prev-devuelto").textContent = usar.checked ? (pendiente - utilizado).toFixed(2) : "—";
+            });
+        };
+        usar.addEventListener("change", actualizar);
+        consumo.addEventListener("input", actualizar);
+        actualizar();
+    });
+
+    const evidenciaGeneralCompletada = (
+        form?.dataset.evidenciaGeneralCompleta === "true"
     );
 
 
@@ -1176,9 +1180,25 @@ document.addEventListener("DOMContentLoaded", function () {
 
             let hayMovimiento = false;
             let hayRegresoFisico = false;
+            const esDistribucionAgrupada = (
+                event.submitter?.name === "accion_distribucion"
+                && event.submitter?.value === "confirmar"
+            );
 
+            if (esDistribucionAgrupada) {
+                document.querySelectorAll(".grupo-distribucion").forEach(function (grupo) {
+                    const usar = grupo.querySelector(".usar-grupo")?.checked;
+                    if (!usar) return;
+                    hayMovimiento = true;
+                    const consumo = parseFloat(grupo.querySelector(".consumo-grupo")?.value || "0");
+                    const pendiente = Array.from(grupo.querySelectorAll(".fila-distribucion")).reduce(
+                        (total, fila) => total + parseFloat(fila.dataset.pendiente || "0"), 0
+                    );
+                    if (consumo < pendiente) hayRegresoFisico = true;
+                });
+            }
 
-            document.querySelectorAll(
+            if (!esDistribucionAgrupada) document.querySelectorAll(
                 ".devolucion-item"
             ).forEach(function (item) {
 
@@ -1200,7 +1220,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     hayMovimiento = true;
 
 
-                    if (condicion !== "PERDIDO") {
+                    if (!["PERDIDO", "CONSUMIDO"].includes(condicion)) {
 
                         hayRegresoFisico = true;
 
@@ -1228,6 +1248,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (
                 hayRegresoFisico
+                && !evidenciaGeneralCompletada
                 && !fotoGeneral?.files?.length
             ) {
 
@@ -1252,8 +1273,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
             window.SiPREsModal.confirmar({
-                titulo: "Confirmar revisión",
-                mensaje: "¿Confirmar esta revisión? El material en buen estado volverá al inventario; daño, incompleto o pérdida generarán incidencia.",
+                titulo: "Confirmar regreso y liberar personal",
+                mensaje: "¿Confirmar el regreso? Se registrará el destino del material y, si toda la visita queda conciliada, se liberará únicamente al personal seleccionado.",
                 variante: "warning",
                 onConfirmar: function () {
                     form.dataset.sipresConfirmado = "true";
@@ -1266,7 +1287,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
 });
 
-</script>
+</script>{% endcomment %}
+
+<script src="{% static 'js/modules/almacen/devolucion_registrar.js' %}?v=2"></script>
 
 
 {% endblock %}

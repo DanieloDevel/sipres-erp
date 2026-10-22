@@ -1,0 +1,22 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}"><link rel="stylesheet" href="{% static 'css/modules/almacen/pages/existencias_form.css' %}">{% endblock %}
+{% block content %}
+<div class="almacen-page existencia-form-page">
+  <div class="almacen-form-header">
+    <div><span class="almacen-modulo-label">Almacén · Ajuste auditable</span><h1>Ajustar inventario</h1><p>Registra el conteo físico final. Las reservas no serán modificadas.</p></div>
+    <a href="{% url 'almacen:existencia_detail' existencia.pk %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Cancelar</a>
+  </div>
+  <div class="card"><div class="card-body">
+    <div class="alert alert-info"><strong>{{ existencia.producto.nombre }}</strong><br>{{ existencia.ubicacion.etiqueta_completa }} · Total actual: {{ existencia.cantidad_total|floatformat:2 }} · Reservado: {{ existencia.cantidad_reservada|floatformat:2 }}</div>
+    <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+      {{ form.contexto_operacion }}{{ form.clave_idempotencia }}
+      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="mb-3"><label class="form-label" for="{{ form.conteo_fisico.id_for_label }}">{{ form.conteo_fisico.label }}</label>{{ form.conteo_fisico }}{{ form.conteo_fisico.errors }}<div class="form-text">No puede ser menor que {{ existencia.cantidad_reservada|floatformat:2 }}, actualmente reservado.</div></div>
+      <div class="mb-3"><label class="form-label" for="{{ form.motivo.id_for_label }}">{{ form.motivo.label }}</label>{{ form.motivo }}{{ form.motivo.errors }}</div>
+      <div class="mb-3"><label class="form-label" for="{{ form.evidencia.id_for_label }}">Evidencia opcional</label>{{ form.evidencia }}{{ form.evidencia.errors }}</div>
+      <button type="submit" class="btn btn-primary"><i class="bi bi-clipboard-check"></i> Registrar ajuste</button>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

@@ -37,9 +37,25 @@
     box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
 }
 
+.almacen-existencias-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(130px, 180px)) minmax(260px, 1fr);
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.almacen-existencias-summary > div,
+.almacen-existencias-summary > p {
+    margin: 0; padding: 12px 14px; border: 1px solid var(--color-border);
+    border-radius: 14px; background: var(--color-surface);
+}
+.almacen-existencias-summary small,
+.almacen-existencias-summary strong { display: block; }
+.almacen-existencias-summary strong { font-size: 1.45rem; color: var(--color-text); }
+.almacen-existencias-summary p { color: var(--color-text-secondary); align-self: stretch; }
+
 .almacen-existencias-filtros {
     display: grid;
-    grid-template-columns: minmax(280px, 1fr) auto;
+    grid-template-columns: minmax(240px, 1.5fr) repeat(3, minmax(150px, 1fr)) auto;
     align-items: end;
     gap: 10px;
 }
@@ -130,6 +146,9 @@
     .almacen-existencias-filtros {
         grid-template-columns: 1fr;
     }
+
+    .almacen-existencias-summary { grid-template-columns: repeat(2, 1fr); }
+    .almacen-existencias-summary > p { grid-column: 1 / -1; }
 
     .almacen-existencias-filter-actions {
         justify-content: flex-end;

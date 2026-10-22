@@ -580,7 +580,7 @@
                         {% if requisicion.vale_operativo %}<a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-printer"></i> Reimprimir vale</a>{% endif %}
 
 
-                        <a href="{% url 'ventas:requisicion_material_detail' requisicion.pk %}?embed=1&origen=almacen"
+                        <a href="{% url 'almacen:requisicion_consulta' requisicion.pk %}?embed=1"
                            class="btn btn-sm btn-outline-secondary">
 
                             <i class="bi bi-file-text"></i>

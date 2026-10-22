@@ -37,11 +37,13 @@ from .devoluciones import (
     cantidad_pendiente_detalle,
     cantidad_perdida_reportada_detalle,
     registrar_devolucion_vale,
+    finalizar_vale_conciliado,
     cantidad_disponible_devolucion_detalle,
+    obtener_evidencia_general_regreso,
 )
 from .incidencias import ErrorResolucionAlmacen, resolver_cuarentena, resolver_incidencia
 from .bajas import ErrorBajaAlmacen, solicitar_baja, generar_formato_baja, cargar_formato_baja, aplicar_baja
-from .visitas import ErrorConclusionVisita, ErrorPagoPendienteServicio, crear_preparacion_siguiente_visita, registrar_conclusion_visita, cerrar_servicio_desde_visita, ErrorProgramacionVisita, programar_visita_servicio
+from .visitas import ErrorConclusionVisita, ErrorPagoPendienteServicio, crear_preparacion_siguiente_visita, registrar_conclusion_visita, cerrar_servicio_desde_visita, ErrorProgramacionVisita, evaluar_reprogramacion_visita, programar_visita_servicio
 from .correcciones_devolucion import ErrorCorreccionDevolucion, solicitar_correccion_devolucion, resolver_correccion_devolucion
 from .historial import construir_historial_almacen
 from .compras_externas import (
@@ -50,9 +52,39 @@ from .compras_externas import (
     registrar_compra_externa_directa,
 )
 from .conciliacion_materiales import obtener_conciliacion_servicio, obtener_conciliacion_visita
+from .disponibilidad_personal import (
+    ErrorDisponibilidadPersonal,
+    estado_disponibilidad_trabajador,
+    estados_disponibilidad,
+    liberar_personal_servicio,
+    materiales_visita_justificados,
+    serializar_estado,
+)
+from .reprogramaciones import (
+    ErrorSolicitudReprogramacion,
+    horario_vigente_preparacion,
+    solicitar_adelanto_servicio,
+)
+from .entradas_inventario import (
+    ErrorEntradaInventario,
+    ResultadoEntradaInventario,
+    registrar_entrada_manual,
+    usuario_puede_registrar_entrada_manual,
+)
+from .movimientos_inventario import (
+    ErrorMovimientoInventario,
+    ResultadoAjusteInventario,
+    ResultadoTrasladoInventario,
+    ajustar_inventario,
+    trasladar_inventario,
+    usuario_puede_editar_inventario,
+)
 
 __all__ = [
     "ErrorReservaMaterial",
+    "ErrorSolicitudReprogramacion",
+    "horario_vigente_preparacion",
+    "solicitar_adelanto_servicio",
     "ResultadoReservaMaterial",
     "liberar_reservas_detalle",
     "reservar_material_detalle",
@@ -84,6 +116,8 @@ __all__ = [
     "cantidad_consumida_detalle",
     "cantidad_disponible_devolucion_detalle",
     "registrar_devolucion_vale",
+    "finalizar_vale_conciliado",
+    "obtener_evidencia_general_regreso",
 
     "cantidad_pendiente_detalle",
     "cantidad_perdida_reportada_detalle",
@@ -101,7 +135,18 @@ __all__ = [
     "registrar_conclusion_visita",
     "cerrar_servicio_desde_visita",
     "ErrorProgramacionVisita",
+    "evaluar_reprogramacion_visita",
     "programar_visita_servicio",
+    "ErrorEntradaInventario",
+    "ResultadoEntradaInventario",
+    "registrar_entrada_manual",
+    "usuario_puede_registrar_entrada_manual",
+    "ErrorMovimientoInventario",
+    "ResultadoAjusteInventario",
+    "ResultadoTrasladoInventario",
+    "ajustar_inventario",
+    "trasladar_inventario",
+    "usuario_puede_editar_inventario",
     "ErrorCorreccionDevolucion",
     "solicitar_correccion_devolucion",
     "resolver_correccion_devolucion",
@@ -111,4 +156,10 @@ __all__ = [
     "registrar_compra_externa_directa",
     "obtener_conciliacion_visita",
     "obtener_conciliacion_servicio",
+    "ErrorDisponibilidadPersonal",
+    "estado_disponibilidad_trabajador",
+    "estados_disponibilidad",
+    "liberar_personal_servicio",
+    "materiales_visita_justificados",
+    "serializar_estado",
 ]

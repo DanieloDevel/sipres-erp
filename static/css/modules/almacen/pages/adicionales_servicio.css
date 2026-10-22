@@ -1,0 +1,8 @@
+.urgente-page { padding-bottom: 1.5rem; }.urgente-header { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 1rem; align-items: end; margin-bottom: 1rem; }
+.urgente-header h1 { margin: .2rem 0; font-size: clamp(1.55rem,3vw,2rem); font-weight: 900; }.urgente-header p { margin: 0; color: var(--color-text-secondary); }
+.urgente-grid { display: grid; gap: 1rem; }.urgente-panel { padding: 1.15rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; box-shadow: 0 10px 24px rgba(15,23,42,.055); }
+.urgente-panel h2 { margin: 0 0 .25rem; font-size: 1.05rem; font-weight: 900; }.urgente-panel > p { color: var(--color-text-secondary); }
+.urgente-form { display: grid; gap: .9rem; }.urgente-conciliacion { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; }
+.urgente-partidas,.urgente-lista { display: grid; gap: .75rem; }.urgente-partida { display: grid; grid-template-columns: minmax(0,1fr) 160px auto; gap: .75rem; align-items: end; padding: .9rem; border: 1px solid var(--color-border); border-radius: 12px; background: #f8fafc; }.urgente-partida-accion { padding-bottom: 1px; }
+.urgente-item { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .75rem; align-items: center; padding: .85rem 1rem; border: 1px solid var(--color-border); border-radius: 12px; background: #fff; }.urgente-meta { color: var(--color-text-secondary); font-size: .82rem; }
+@media(max-width:700px){.urgente-header,.urgente-partida,.urgente-item,.urgente-conciliacion{grid-template-columns:1fr}.urgente-partida-accion{display:flex;justify-content:flex-end}}
