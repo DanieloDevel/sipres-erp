@@ -161,10 +161,10 @@
             <div class="ventas-resultados-actions">
                 <span class="ventas-resultado-kicker">Siguiente paso</span>
                 {% if requisicion.visita_borrador_proyectos %}
-                <a href="{% url 'ventas:proyectos_programar_visita' requisicion.pk requisicion.visita_borrador_proyectos.pk %}?embed=1"
+                <a href="{% url 'direccion:programar_servicio' requisicion.pk requisicion.visita_borrador_proyectos.pk %}?embed=1"
                    class="btn btn-warning">
                     <i class="bi bi-calendar-check"></i>
-                    Programar y enviar visita {{ requisicion.visita_borrador_proyectos.numero_visita }}
+                    Programar y enviar servicio {{ requisicion.visita_borrador_proyectos.numero_visita }}
                 </a>
                 {% endif %}
                 {% if requisicion.ultima_preparacion %}

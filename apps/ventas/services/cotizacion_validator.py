@@ -23,6 +23,15 @@ TIPOS_PRODUCTO = {
 }
 
 
+def cotizacion_admite_total_cero(cotizacion):
+    """True solo si todas las partidas activas son servicios sin cargo explícito."""
+    detalles = cotizacion.detalles.filter(activo=True)
+    return detalles.exists() and not detalles.exclude(
+        tipo__in=TIPOS_SERVICIO,
+        sin_costo_adicional=True,
+    ).exists()
+
+
 def normalizar_texto_validacion(valor):
     """
     Genera una versión comparable del texto para detectar conceptos
@@ -197,13 +206,37 @@ def validar_cotizacion(cotizacion):
                 )
             )
 
-        if precio <= Decimal("0.00"):
+        servicio_sin_costo = es_servicio and detalle.sin_costo_adicional
+
+        if detalle.sin_costo_adicional and not es_servicio:
+            errores.append(
+                crear_incidencia(
+                    codigo="SIN_COSTO_TIPO_INVALIDO",
+                    mensaje=(
+                        f"La partida {detalle.partida} está marcada sin costo, "
+                        "pero no es un servicio."
+                    ),
+                    detalle=detalle,
+                )
+            )
+
+        if precio <= Decimal("0.00") and not servicio_sin_costo:
             errores.append(
                 crear_incidencia(
                     codigo="PRECIO_CERO",
                     mensaje=(
                         f"La partida {detalle.partida} tiene precio de venta "
                         "en cero."
+                    ),
+                    detalle=detalle,
+                )
+            )
+        elif servicio_sin_costo:
+            advertencias.append(
+                crear_incidencia(
+                    codigo="SERVICIO_SIN_COSTO_ADICIONAL",
+                    mensaje=(
+                        f"La partida {detalle.partida} es un servicio sin costo adicional."
                     ),
                     detalle=detalle,
                 )

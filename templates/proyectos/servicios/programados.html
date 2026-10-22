@@ -1,0 +1,77 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Proyectos - Servicios programados{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/servicios_programados.css' %}?v=1">
+{% endblock %}
+{% block content %}
+<div class="sipres-page proyectos-programados">
+    <header class="sipres-page-header">
+        <div>
+            <p class="programados-kicker">PROYECTOS · SEGUIMIENTO OPERATIVO</p>
+            <h1 class="sipres-page-title"><i class="bi bi-calendar2-check"></i> Servicios programados</h1>
+            <p class="sipres-page-subtitle">Visitas programadas por Dirección. Consulta su personal, situación operativa y resultados relacionados.</p>
+        </div>
+        <div class="sipres-page-actions">
+            <a class="sipres-btn sipres-btn-secondary" href="{% url 'proyectos:resultados_almacen' %}?embed=1"><i class="bi bi-box-seam"></i> Resultados de Almacén</a>
+        </div>
+    </header>
+
+    <section class="sipres-card programados-panel">
+        <form action="{% url 'proyectos:servicios_programados' %}" method="get" class="programados-filtros" role="search">
+            <input type="hidden" name="embed" value="1">
+            <div class="programados-search">
+                <label for="buscar-servicio">Buscar servicio</label>
+                <input class="form-control" type="search" id="buscar-servicio" name="q"
+                       value="{{ q }}" placeholder="Cliente, requisición, cotización o expediente">
+            </div>
+            <button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-search"></i> Buscar</button>
+            <a class="sipres-btn sipres-btn-secondary" href="{% url 'proyectos:servicios_programados' %}?embed=1">Ver todos</a>
+        </form>
+        {% if visita %}<p class="programados-nota">Mostrando la visita vinculada a la notificación. <a href="{% url 'proyectos:servicios_programados' %}?embed=1">Consultar todas las visitas</a>.</p>{% endif %}
+
+        <div class="programados-lista">
+            {% for item in pagina %}
+            <article class="programados-item">
+                <div class="programados-item-top">
+                    <div>
+                        <span class="programados-folio">{{ item.requisicion.folio }} · Visita {{ item.numero_visita }}</span>
+                        <h2>{{ item.requisicion.cliente.nombre_comercial|default:'Cliente sin nombre' }}</h2>
+                        <p>{{ item.requisicion.expediente.folio|default:'Sin expediente' }} · {{ item.requisicion.cotizacion.folio }}</p>
+                    </div>
+                    <span class="badge {% if item.clase_estado == 'success' %}bg-success{% elif item.clase_estado == 'warning' %}bg-warning text-dark{% else %}bg-primary{% endif %}">{{ item.estado_vista }}</span>
+                </div>
+                <div class="programados-info">
+                    <div><i class="bi bi-clock"></i><span><strong>{{ item.fecha_programada|date:'d/m/Y' }}</strong>{% if item.hora_programada %} · {{ item.hora_programada|time:'H:i' }} h{% endif %}</span></div>
+                    <div><i class="bi bi-people"></i><span><strong>{{ item.responsables_visibles|length }}</strong> responsables · {{ item.total_acompanantes }} acompañantes</span></div>
+                </div>
+                <div class="programados-responsables">
+                    <span>Responsables técnicos:</span>
+                    {% for persona in item.responsables_visibles %}
+                        <span class="programados-persona">{{ persona.nombre_completo }}{% if persona.personal_externo_id %} <small>· Externo</small>{% endif %}</span>
+                    {% empty %}
+                        <span class="text-muted">Sin responsables registrados</span>
+                    {% endfor %}
+                </div>
+                <div class="programados-actions">
+                    <a class="sipres-btn sipres-btn-primary sipres-btn-sm" href="{% url 'proyectos:consultar_programacion' item.requisicion_id item.pk %}?embed=1"><i class="bi bi-eye"></i> Ver programación</a>
+                    {% if item.requisicion.resultado_almacen_enviado %}
+                    <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="{% url 'proyectos:resultado_almacen' item.requisicion_id %}?embed=1&amp;origen=resultados_almacen"><i class="bi bi-box-seam"></i> Resultado de Almacén</a>
+                    {% endif %}
+                </div>
+            </article>
+            {% empty %}
+            <div class="programados-vacio"><i class="bi bi-calendar-x"></i><strong>No hay servicios programados para mostrar</strong><p>Comprueba los filtros o espera a que Dirección programe una visita.</p></div>
+            {% endfor %}
+        </div>
+        {% if pagina.has_other_pages %}
+        <nav aria-label="Páginas de servicios" class="programados-paginacion">
+            {% if pagina.has_previous %}<a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&amp;q={{ q|urlencode }}&amp;visita={{ visita|urlencode }}&amp;pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+            <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+            {% if pagina.has_next %}<a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&amp;q={{ q|urlencode }}&amp;visita={{ visita|urlencode }}&amp;pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+        </nav>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

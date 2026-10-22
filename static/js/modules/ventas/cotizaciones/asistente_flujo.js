@@ -1,6 +1,4 @@
-document.addEventListener(
-    "DOMContentLoaded",
-    function () {
+function iniciarAsistenteFlujoCotizacion() {
 
         const modalElement =
             document.getElementById(
@@ -9,6 +7,10 @@ document.addEventListener(
 
 
         if (!modalElement) {
+            return;
+        }
+
+        if (modalElement.dataset.sipresAutoOpened === "true") {
             return;
         }
 
@@ -35,15 +37,13 @@ document.addEventListener(
                 modalElement
             );
 
-
+        modalElement.dataset.sipresAutoOpened = "true";
         modal.show();
 
 
         /*
-         * Quitamos ?actualizar=1 de la URL.
-         *
-         * Así, si después el usuario presiona F5,
-         * el asistente no vuelve a abrirse solo.
+         * Quitamos los disparadores de un solo uso de la URL. Así, cerrar el
+         * modal o presionar F5 no vuelve a abrir el asistente automáticamente.
          */
         const url =
             new URL(
@@ -53,6 +53,9 @@ document.addEventListener(
 
         url.searchParams.delete(
             "actualizar"
+        );
+        url.searchParams.delete(
+            "abrir_envio"
         );
 
 
@@ -72,5 +75,14 @@ document.addEventListener(
             )
         );
 
-    }
-);
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener(
+        "DOMContentLoaded",
+        iniciarAsistenteFlujoCotizacion,
+        { once: true }
+    );
+} else {
+    iniciarAsistenteFlujoCotizacion();
+}

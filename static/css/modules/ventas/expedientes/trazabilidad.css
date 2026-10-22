@@ -12,6 +12,10 @@
 .service-trace-summary article { min-height:108px; padding:15px; border:1px solid #e2e8f0; border-radius:13px; background:#fff; }
 .service-trace-summary span,.service-trace-summary small { display:block; color:#64748b; font-size:.74rem; }
 .service-trace-summary strong { display:block; margin:7px 0; color:#0f172a; font-size:.98rem; }
+.service-site-survey-kpi { align-items:flex-start; }
+.service-site-survey-kpi__content { min-width:0; padding-right:38px; }
+.ventas-page .service-site-survey-kpi__content strong { max-width:none; overflow:visible; white-space:normal; }
+.service-site-survey-kpi__content small { display:block; color:#64748b; font-size:.72rem; line-height:1.35; }
 .service-trace-alerts { margin-bottom:16px; padding:12px 15px; border:1px solid #f3d28c; border-radius:12px; background:#fffbeb; color:#854d0e; }
 .service-trace-alerts-title { display:flex; gap:8px; align-items:center; } .service-trace-alerts ul { margin:7px 0 0 24px; padding:0; } .service-trace-alerts li { margin:3px 0; font-size:.82rem; }
 .service-trace-layout { display:grid; grid-template-columns:minmax(300px,.9fr) minmax(380px,1.25fr); gap:14px; }

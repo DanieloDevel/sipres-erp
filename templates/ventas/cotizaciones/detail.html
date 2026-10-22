@@ -1,5 +1,5 @@
 {% extends "base/base_embed.html" %}
-{% load static l10n humanize %}
+{% load static l10n humanize permisos_tags %}
 {% block title %}{{ cotizacion.folio }}{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet"
@@ -20,9 +20,13 @@
           href="{% static 'css/modules/ventas/pages/cotizacion_costos_vinculos.css' %}?v=2">
 <link rel="stylesheet"
           href="{% static 'css/modules/ventas/pages/cotizacion_acciones.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_correcciones.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
+    {% tiene_permiso request.user "VENTAS" "ver" as puede_ver_revision_ventas %}
+    {% tiene_permiso request.user "VENTAS" "editar" as puede_editar_ventas %}
+    {% tiene_permiso request.user "PROYECTOS" "ver" as puede_ver_revision_proyectos %}
     <div class="ui-page ventas-page cotizador-page">
         <div class="ui-header cotizador-header cotizador-header-compacto cotizacion-sticky-header">
             <!-- Información principal -->
@@ -84,12 +88,12 @@
                     <form method="post"
                           action="{% url 'ventas:cotizacion_enviar_revision' cotizacion.pk %}"
                           class="js-cotizacion-enviar-direccion"
-                          data-confirm-message="¿Enviar esta cotización a Dirección para autorización? Después ya no podrás editarla hasta que Dirección solicite una corrección.">
+                          data-confirm-message="¿Enviar esta cotización para revisión? Después ya no podrás editarla hasta que se solicite una corrección.">
                         {% csrf_token %}
                         <button type="submit"
                                 class="btn btn-warning cotizador-tool-primary js-cotizacion-enviar-direccion-btn">
                             <i class="bi bi-send-check"></i>
-                            <span class="js-cotizacion-enviar-direccion-texto">Enviar a Dirección</span>
+                            <span class="js-cotizacion-enviar-direccion-texto">Enviar a Revisión</span>
                         </button>
                     </form>
                 {% endif %}
@@ -160,6 +164,14 @@
                         <ul class="dropdown-menu dropdown-menu-end cotizador-tool-menu">
                             <li>
                                 <button type="button"
+                                        class="dropdown-item js-cotizador-agrupar-unidades">
+                                    <i class="bi bi-sort-down"></i>
+                                    Reordenar partidas
+                                </button>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <button type="button"
                                         class="dropdown-item"
                                         data-bs-toggle="modal"
                                         data-bs-target="#modalConceptoManual">
@@ -167,7 +179,7 @@
                                     Agregar concepto manual
                                 </button>
                             </li>
-                            {% if site_survey_origen and puede_editar %}
+                            {% if site_survey_origen and puede_editar and puede_editar_ventas %}
                                 <li>
                                     <button type="button"
                                             class="dropdown-item"
@@ -175,8 +187,8 @@
                                             data-bs-target="#modalSugerenciasSiteSurvey">
                                         <i class="bi bi-magic"></i>
                                         Sugerir partidas
-                                        {% if total_sugerencias_site_survey %}
-                                            <span class="badge bg-primary ms-auto">{{ total_sugerencias_site_survey }}</span>
+                                        {% if total_pendientes_site_survey %}
+                                            <span class="badge bg-primary ms-auto">{{ total_pendientes_site_survey }}</span>
                                         {% endif %}
                                     </button>
                                 </li>
@@ -226,25 +238,25 @@
                                 Descargar PDF para cliente
                             </a>
                         </li>
-                        <li>
-                            <hr class="dropdown-divider">
-                        </li>
-                        <li class="cotizador-tool-menu-title">Uso interno</li>
-                        <li>
-                            <a href="{% url 'ventas:cotizacion_revision_pdf' cotizacion.pk %}?modo=inline"
-                               target="_blank"
-                               class="dropdown-item">
-                                <i class="bi bi-eye"></i>
-                                Ver costos y ganancias
-                            </a>
-                        </li>
-                        <li>
-                            <a href="{% url 'ventas:cotizacion_revision_pdf' cotizacion.pk %}"
-                               class="dropdown-item">
-                                <i class="bi bi-download"></i>
-                                Descargar revisión interna
-                            </a>
-                        </li>
+                        {% if puede_ver_revision_ventas or puede_ver_revision_proyectos %}
+                            <li><hr class="dropdown-divider"></li>
+                            <li class="cotizador-tool-menu-title">Uso interno</li>
+                            <li>
+                                <a href="{% url 'ventas:cotizacion_revision_pdf' cotizacion.pk %}?modo=inline"
+                                   target="_blank"
+                                   class="dropdown-item">
+                                    <i class="bi bi-eye"></i>
+                                    Ver costos y ganancias
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{% url 'ventas:cotizacion_revision_pdf' cotizacion.pk %}"
+                                   class="dropdown-item">
+                                    <i class="bi bi-download"></i>
+                                    Descargar revisión interna
+                                </a>
+                            </li>
+                        {% endif %}
                     </ul>
                 </div>
                 <!-- Expediente -->
@@ -300,20 +312,22 @@
                 {% endif %}
             </div>
         </div>
-        {% if cotizacion.observaciones_direccion %}
-            <div class="ui-card cotizacion-observacion-direccion">
-                <div class="cotizacion-observacion-icon">
-                    <i class="bi bi-exclamation-triangle"></i>
-                </div>
-                <div class="cotizacion-observacion-content">
-                    <span>Observación de Dirección</span>
-                    {% if cotizacion.estado == "CORRECCION_SOLICITADA" %}
-                        <h2>Corrección solicitada</h2>
-                    {% else %}
-                        <h2>Comentario de revisión</h2>
-                    {% endif %}
-                    <p>{{ cotizacion.observaciones_direccion|linebreaksbr }}</p>
-                </div>
+        {% if correcciones_presentadas %}
+            <button type="button" class="btn btn-outline-warning mb-3" data-bs-toggle="modal" data-bs-target="#modalCorreccionesCotizacion">
+                <i class="bi bi-clock-history"></i> Correcciones ({{ correcciones_presentadas|length }})
+            </button>
+            <div class="modal fade" id="modalCorreccionesCotizacion" tabindex="-1" aria-hidden="true">
+              <div class="modal-dialog modal-xl modal-dialog-scrollable correcciones-modal"><div class="modal-content">
+                <div class="modal-header"><h2 class="modal-title fs-5">Historial de correcciones</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+                <div class="modal-body"><div class="accordion" id="correccionesCotizacion">
+                  {% for item in correcciones_presentadas %}{% with correccion=item.registro %}<div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button {% if not forloop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#correccion-{{ correccion.pk }}">Corrección #{{ correccion.numero }} · {{ correccion.get_etapa_origen_display }} · {{ correccion.solicitada_en|date:"d/m/Y H:i" }} · {{ correccion.get_estado_display }}</button></h3>
+                  <div id="correccion-{{ correccion.pk }}" class="accordion-collapse collapse {% if forloop.first %}show{% endif %}" data-bs-parent="#correccionesCotizacion"><div class="accordion-body">
+                    <section class="correccion-auditoria"><div><span>Etapa</span><strong>{{ correccion.get_etapa_origen_display }}</strong></div><div><span>Solicitada por</span><strong>{{ correccion.solicitada_por.get_full_name|default:correccion.solicitada_por.username }}</strong></div><div><span>Fecha</span><strong>{{ correccion.solicitada_en|date:"d/m/Y H:i" }}</strong></div><div><span>Estado</span><strong>{{ correccion.get_estado_display }}</strong></div><div class="motivo"><span>Motivo</span><p>{{ correccion.motivo|linebreaksbr }}</p></div></section>
+                    <div class="correccion-comparacion"><section><h4>Antes de la corrección</h4>{% include "ventas/cotizaciones/partials/snapshot_cotizacion.html" with snapshot=item.antes %}</section><section><h4>Después de la corrección</h4>{% include "ventas/cotizaciones/partials/snapshot_cotizacion.html" with snapshot=item.despues %}</section></div>
+                    <section class="correccion-resumen"><h4>Resumen de cambios</h4>{% if item.resumen %}<ul>{% for cambio in item.resumen %}<li><strong>{{ cambio.titulo }}</strong><span>{{ cambio.detalle }}</span></li>{% endfor %}</ul>{% elif item.despues.disponible %}<p class="text-muted mb-0">No se detectaron cambios comerciales entre ambos snapshots.</p>{% else %}<p class="text-muted mb-0">El resumen estará disponible cuando se atienda la corrección.</p>{% endif %}</section>
+                  </div></div></div>{% endwith %}{% endfor %}
+                </div></div>
+              </div></div>
             </div>
         {% endif %}
         {% if not puede_editar_cotizacion %}
@@ -442,7 +456,8 @@
                             <tbody>
                                 {% for detalle in detalles %}
                                     <tr class="js-cotizador-cliente-row js-cotizador-sortable-row"
-                                        data-detalle-id="{{ detalle.pk }}">
+                                        data-detalle-id="{{ detalle.pk }}"
+                                        data-mejorar-titulo-url="{% url 'ventas:cotizacion_detalle_mejorar_titulo' detalle.pk %}">
                                         <td class="cotizador-partida-order-cell">
                                             {% if puede_editar_cotizacion %}
                                                 <button type="button"
@@ -494,6 +509,17 @@
                                                           rows="2"
                                                           placeholder="Descripción del concepto"
                                                           {% if not puede_editar_cotizacion %}readonly{% endif %}>{{ detalle.descripcion }}</textarea>
+                                                {% if detalle.es_servicio %}
+                                                    <label class="form-check mt-2 small">
+                                                        <input type="checkbox"
+                                                               name="sin_costo_adicional"
+                                                               form="formDetalle{{ detalle.pk }}"
+                                                               class="form-check-input"
+                                                               {% if detalle.sin_costo_adicional %}checked{% endif %}
+                                                               {% if not puede_editar_cotizacion %}disabled{% endif %}>
+                                                        <span class="form-check-label">Servicio sin costo adicional</span>
+                                                    </label>
+                                                {% endif %}
                                             {% else %}
                                                 <strong>{{ detalle.nombre_concepto|default:detalle.descripcion }}</strong>
                                                 <div class="text-muted small">{{ detalle.descripcion }}</div>
@@ -510,7 +536,7 @@
                                                         class="cotizador-img-btn"
                                                         data-bs-toggle="modal"
                                                         data-bs-target="#modalProductoPartida{{ detalle.pk }}">
-                                                    <img src="{{ detalle.producto_cotizable.imagen.url }}"
+                                                    <img src="{{ detalle.producto_cotizable.imagen_url_protegida }}"
                                                          alt="{{ detalle.descripcion }}"
                                                          class="cotizador-partida-img">
                                                 </button>
@@ -542,7 +568,7 @@
                                                             class="cotizador-img-btn"
                                                             data-bs-toggle="modal"
                                                             data-bs-target="#modalConceptoManualImagen{{ detalle.pk }}">
-                                                        <img src="{{ detalle.imagen_manual.url }}"
+                                                        <img src="{{ detalle.imagen_manual_url_protegida }}"
                                                              alt="{{ detalle.nombre_concepto|default:detalle.descripcion }}"
                                                              class="cotizador-partida-img">
                                                     </button>
@@ -588,7 +614,9 @@
                                                             data-sat-target-input="claveSatDetalle{{ detalle.pk }}"
                                                             data-sat-save-url="{% url 'ventas:guardar_clave_sat_detalle_ajax' detalle.pk %}"
                                                             data-sat-tipo="{{ detalle.tipo }}"
-                                                            data-sat-search-text="{{ detalle.nombre_concepto|default:detalle.descripcion|striptags|escape }}">
+                                                            data-sat-search-text="{{ detalle.nombre_concepto|default:detalle.descripcion|striptags|escape }}"
+                                                            data-sat-search-description="{{ detalle.descripcion|striptags|escape }}"
+                                                            data-sat-search-category="{{ detalle.get_tipo_display|escape }}">
                                                         <i class="bi bi-search"></i>
                                                     </button>
                                                 {% endif %}
@@ -596,6 +624,9 @@
                                         </td>
                                         <td>
                                             <strong>${{ detalle.precio_unitario|floatformat:2|intcomma }}</strong>
+                                            {% if detalle.sin_costo_adicional %}
+                                                <div><span class="badge text-bg-light border">Sin costo adicional</span></div>
+                                            {% endif %}
                                         </td>
                                         <td>
                                             <strong>${{ detalle.importe|floatformat:2|intcomma }}</strong>
@@ -612,6 +643,16 @@
                                                         <i class="bi bi-three-dots-vertical"></i>
                                                     </button>
                                                     <ul class="dropdown-menu dropdown-menu-end cotizador-acciones-menu">
+                                                        {% if detalle.producto_cotizable.producto_almacen_relacionado %}
+                                                            <li>
+                                                                <button type="button"
+                                                                        class="dropdown-item js-revisar-existencia"
+                                                                        data-existencia-url="{% url 'ventas:consultar_existencia_detalle_ajax' detalle.pk %}">
+                                                                    <i class="bi bi-box-seam"></i>
+                                                                    <span>Revisar existencia</span>
+                                                                </button>
+                                                            </li>
+                                                        {% endif %}
                                                         {% if not detalle.producto_cotizable %}
                                                             <li>
                                                                 <button type="submit"
@@ -652,12 +693,35 @@
                                                     </ul>
                                                 </div>
                                             {% else %}
-                                                <button type="button"
-                                                        class="btn btn-sm btn-outline-secondary cotizador-acciones-toggle"
-                                                        title="Bloqueado"
-                                                        disabled>
-                                                    <i class="bi bi-lock"></i>
-                                                </button>
+                                                {% if detalle.producto_cotizable.producto_almacen_relacionado %}
+                                                    <div class="dropdown dropstart">
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-outline-secondary cotizador-acciones-toggle"
+                                                                data-bs-toggle="dropdown"
+                                                                data-bs-auto-close="true"
+                                                                aria-expanded="false"
+                                                                title="Acciones de la partida">
+                                                            <i class="bi bi-three-dots-vertical"></i>
+                                                        </button>
+                                                        <ul class="dropdown-menu dropdown-menu-end cotizador-acciones-menu">
+                                                            <li>
+                                                                <button type="button"
+                                                                        class="dropdown-item js-revisar-existencia"
+                                                                        data-existencia-url="{% url 'ventas:consultar_existencia_detalle_ajax' detalle.pk %}">
+                                                                    <i class="bi bi-box-seam"></i>
+                                                                    <span>Revisar existencia</span>
+                                                                </button>
+                                                            </li>
+                                                        </ul>
+                                                    </div>
+                                                {% else %}
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-secondary cotizador-acciones-toggle"
+                                                            title="Bloqueado"
+                                                            disabled>
+                                                        <i class="bi bi-lock"></i>
+                                                    </button>
+                                                {% endif %}
                                             {% endif %}
                                         </td>
                                     </tr>
@@ -715,27 +779,47 @@
                                 {% for detalle in detalles %}
                                     <tr class="js-cotizador-costo-row" data-detalle-id="{{ detalle.pk }}">
                                         <td>
-                                            <input type="number"
-                                                   name="costo_unitario"
-                                                   value="{{ detalle.costo_unitario|unlocalize }}"
-                                                   min="0"
-                                                   step="0.01"
-                                                   form="formDetalle{{ detalle.pk }}"
-                                                   class="form-control form-control-sm cotizador-inline-input"
-                                                   {% if not puede_editar_cotizacion %}readonly{% endif %}>
+                                            {% if detalle.es_servicio %}
+                                                <input type="number"
+                                                       name="precio_unitario"
+                                                       value="{{ detalle.precio_unitario|unlocalize }}"
+                                                       min="0"
+                                                       step="0.01"
+                                                       form="formDetalle{{ detalle.pk }}"
+                                                       class="form-control form-control-sm cotizador-inline-input"
+                                                       aria-label="Precio base del servicio"
+                                                       {% if not puede_editar_cotizacion %}readonly{% endif %}>
+                                            {% else %}
+                                                <input type="number"
+                                                       name="costo_unitario"
+                                                       value="{{ detalle.costo_unitario|unlocalize }}"
+                                                       min="0"
+                                                       step="0.01"
+                                                       form="formDetalle{{ detalle.pk }}"
+                                                       class="form-control form-control-sm cotizador-inline-input"
+                                                       {% if not puede_editar_cotizacion %}readonly{% endif %}>
+                                            {% endif %}
                                         </td>
                                         <td>
                                             <strong>${{ detalle.importe_base|floatformat:2|intcomma }}</strong>
                                         </td>
                                         <td>
-                                            <input type="number"
-                                                   name="porcentaje_ganancia"
-                                                   value="{{ detalle.porcentaje_ganancia|unlocalize }}"
-                                                   min="0"
-                                                   step="0.01"
-                                                   form="formDetalle{{ detalle.pk }}"
-                                                   class="form-control form-control-sm cotizador-inline-input"
-                                                   {% if not puede_editar_cotizacion %}readonly{% endif %}>
+                                            {% if detalle.es_servicio %}
+                                                <input type="hidden"
+                                                       name="porcentaje_ganancia"
+                                                       value="0"
+                                                       form="formDetalle{{ detalle.pk }}">
+                                                <span class="text-muted small">No aplica</span>
+                                            {% else %}
+                                                <input type="number"
+                                                       name="porcentaje_ganancia"
+                                                       value="{{ detalle.porcentaje_ganancia|unlocalize }}"
+                                                       min="0"
+                                                       step="0.01"
+                                                       form="formDetalle{{ detalle.pk }}"
+                                                       class="form-control form-control-sm cotizador-inline-input"
+                                                       {% if not puede_editar_cotizacion %}readonly{% endif %}>
+                                            {% endif %}
                                         </td>
                                     </tr>
                                 {% empty %}
@@ -761,7 +845,7 @@
                         </div>
                         <div class="cotizador-resumen-row cotizador-resumen-ganancia">
                             <span>Ganancia</span>
-                            <strong>${{ cotizacion.ganancia_total_con_iva|floatformat:2|intcomma }}</strong>
+                            <strong>${{ cotizacion.ganancia_total|floatformat:2|intcomma }}</strong>
                         </div>
                     </div>
                 </div>
@@ -812,7 +896,7 @@
                                                 class="cotizador-img-btn"
                                                 data-bs-toggle="modal"
                                                 data-bs-target="#modalProductoCatalogo{{ producto.pk }}">
-                                            <img src="{{ producto.imagen.url }}"
+                                            <img src="{{ producto.imagen_url_protegida }}"
                                                  alt="{{ producto.nombre }}"
                                                  class="ventas-product-thumb">
                                         </button>
@@ -905,6 +989,7 @@
                     <form id="formConfiguracionCotizacion"
                           data-url="{% url 'ventas:cotizacion_configuracion_ajax' cotizacion.pk %}">
                         {% csrf_token %}
+                        <input type="hidden" name="embed" value="{% if request.GET.embed == '1' %}1{% else %}0{% endif %}">
                         <div class="modal-header">
                             <div>
                                 <h5 class="modal-title" id="modalConfiguracionCotizacionLabel">
@@ -933,6 +1018,15 @@
                                     </div>
                                 </div>
                                 <div class="cotizacion-config-grid">
+                                    <div class="cotizacion-config-field">
+                                        <label for="configCotizacionMembrete" class="form-label">Membrete de cotización</label>
+                                        <select id="configCotizacionMembrete" name="membrete" class="form-select">
+                                            {% for valor, etiqueta in membretes_cotizacion %}
+                                                <option value="{{ valor }}"{% if cotizacion.membrete == valor %} selected{% endif %}>{{ etiqueta }}</option>
+                                            {% endfor %}
+                                        </select>
+                                        <small class="text-muted">La identidad queda guardada en esta cotización.</small>
+                                    </div>
                                     <div class="cotizacion-config-field config-col-full">
                                         <label for="configCotizacionAsunto" class="form-label">Asunto</label>
                                         <textarea id="configCotizacionAsunto"
@@ -1295,6 +1389,18 @@
                             </div>
                             <div class="col-12">
                                 <div class="form-check">
+                                    {{ manual_form.sin_costo_adicional }}
+                                    <label class="form-check-label"
+                                           for="{{ manual_form.sin_costo_adicional.id_for_label }}">
+                                        <strong>Servicio sin costo adicional</strong>
+                                    </label>
+                                    <div class="form-text ms-4">
+                                        Solo aplica a servicios; conserva el costo interno y muestra $0 al cliente.
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check">
                                     {{ manual_form.mostrar_imagen }}
                                     <label class="form-check-label"
                                            for="{{ manual_form.mostrar_imagen.id_for_label }}">
@@ -1353,7 +1459,7 @@
                                     aria-label="Cerrar"></button>
                         </div>
                         <div class="modal-body">
-                            <img src="{{ detalle.producto_cotizable.imagen.url }}"
+                            <img src="{{ detalle.producto_cotizable.imagen_url_protegida }}"
                                  alt="{{ detalle.producto_cotizable.nombre }}"
                                  class="cotizador-image-modal-img">
                         </div>
@@ -1372,7 +1478,7 @@
                                             data-product-name="{{ detalle.producto_cotizable.nombre|escape }}"
                                             data-save-url="{% url 'ventas:cotizacion_producto_imagen_guardar_ajax' detalle.pk %}"
                                             data-delete-url="{% url 'ventas:cotizacion_producto_imagen_eliminar_ajax' detalle.pk %}"
-                                            data-current-image="{{ detalle.producto_cotizable.imagen.url }}">
+                                            data-current-image="{{ detalle.producto_cotizable.imagen_url_protegida }}">
                                         <i class="bi bi-crop"></i>
                                         Editar / reemplazar
                                     </button>
@@ -1404,7 +1510,7 @@
                                     aria-label="Cerrar"></button>
                         </div>
                         <div class="modal-body">
-                            <img src="{{ detalle.imagen_manual.url }}"
+                            <img src="{{ detalle.imagen_manual_url_protegida }}"
                                  alt="{{ detalle.nombre_concepto|default:detalle.descripcion }}"
                                  class="cotizador-image-modal-img">
                         </div>
@@ -1423,7 +1529,7 @@
                                             data-product-name="{{ detalle.nombre_concepto|default:detalle.descripcion|striptags|escape }}"
                                             data-save-url="{% url 'ventas:cotizacion_producto_imagen_guardar_ajax' detalle.pk %}"
                                             data-delete-url="{% url 'ventas:cotizacion_producto_imagen_eliminar_ajax' detalle.pk %}"
-                                            data-current-image="{{ detalle.imagen_manual.url }}">
+                                            data-current-image="{{ detalle.imagen_manual_url_protegida }}">
                                         <i class="bi bi-crop"></i>
                                         Editar / reemplazar
                                     </button>
@@ -1534,7 +1640,7 @@
                                     aria-label="Cerrar"></button>
                         </div>
                         <div class="modal-body">
-                            <img src="{{ producto.imagen.url }}"
+                            <img src="{{ producto.imagen_url_protegida }}"
                                  alt="{{ producto.nombre }}"
                                  class="cotizador-image-modal-img">
                         </div>
@@ -1588,17 +1694,28 @@
                             </div>
                             <div class="col-md-3">
                                 <div class="suggestion-mini-stat">
-                                    <span>Agregadas</span>
-                                    <strong>{{ total_agregadas_site_survey }}</strong>
+                                    <span>Pendientes</span>
+                                    <strong>{{ total_pendientes_site_survey }}</strong>
                                 </div>
                             </div>
                         </div>
+                        <form id="formPropuestasMasivas" method="post"
+                              action="{% url 'ventas:site_survey_agregar_sugerencias_masivas' site_survey_origen.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="cotizacion_id" value="{{ cotizacion.pk }}">
+                        </form>
                         {% if sugerencias_site_survey %}
                             <div class="suggestion-modal-list">
                                 {% for sugerencia in sugerencias_site_survey %}
                                     <div class="suggestion-modal-card {% if sugerencia.agregada %}suggestion-modal-card-added{% endif %}">
-                                        <div class="suggestion-modal-head">
-                                            <div>
+                                        <div class="suggestion-modal-head suggestion-modal-compact-row">
+                                            {% if puede_editar and puede_editar_ventas and sugerencia.pendiente %}
+                                                <input class="form-check-input me-2" type="checkbox"
+                                                       name="claves" value="{{ sugerencia.clave }}"
+                                                       form="formPropuestasMasivas"
+                                                       aria-label="Seleccionar {{ sugerencia.texto }}">
+                                            {% endif %}
+                                            <div class="flex-grow-1 min-w-0">
                                                 <span class="suggestion-modal-type">
                                                     {% if sugerencia.tipo_detectado == "SERVICIO" %}
                                                         <i class="bi bi-tools"></i>
@@ -1618,13 +1735,70 @@
                                                             Agregada
                                                         </span>
                                                     {% endif %}
+                                                    {% if sugerencia.descartada %}
+                                                        <span class="badge text-bg-secondary">Descartada</span>
+                                                    {% endif %}
+                                                    {% if sugerencia.requiere_confirmacion %}
+                                                        <span class="badge text-bg-warning">Confirmar cantidad/unidad</span>
+                                                    {% endif %}
+                                                    {% if sugerencia.requiere_correccion_incorporada %}
+                                                        <span class="badge text-bg-warning">
+                                                            Revisar cantidad/unidad en la partida incorporada
+                                                        </span>
+                                                    {% endif %}
                                                 </div>
                                             </div>
+                                            <button class="btn btn-sm btn-outline-secondary" type="button"
+                                                    data-bs-toggle="collapse"
+                                                    data-bs-target="#detallePropuesta{{ forloop.counter }}"
+                                                    aria-expanded="false"
+                                                    aria-controls="detallePropuesta{{ forloop.counter }}">
+                                                <i class="bi bi-chevron-down"></i>
+                                                Coincidencias ({{ sugerencia.coincidencias|length }})
+                                            </button>
                                         </div>
-                                        {% if sugerencia.coincidencias %}
+                                        {% if sugerencia.pendiente %}
+                                            <input type="hidden" form="formPropuestasMasivas"
+                                                   name="cantidad_{{ sugerencia.clave }}" value="{{ sugerencia.cantidad }}">
+                                            <input type="hidden" form="formPropuestasMasivas"
+                                                   name="unidad_{{ sugerencia.clave }}" value="{{ sugerencia.unidad }}">
+                                        {% endif %}
+                                        <div class="collapse" id="detallePropuesta{{ forloop.counter }}">
+                                          {% if puede_editar and puede_editar_ventas and sugerencia.pendiente %}
+                                            <form id="formPropuesta{{ forloop.counter }}" method="post"
+                                                  action="{% url 'ventas:site_survey_agregar_sugerencia_cotizacion' site_survey_origen.pk %}"
+                                                  class="row g-2 align-items-end mt-2">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="cotizacion_id" value="{{ cotizacion.pk }}">
+                                                <input type="hidden" name="clave" value="{{ sugerencia.clave }}">
+                                                <div class="col-6 col-md-3">
+                                                    <label class="form-label small">Cantidad requerida</label>
+                                                    <input class="form-control form-control-sm" type="number" min="0.01" step="0.01"
+                                                           name="cantidad" value="{{ sugerencia.cantidad }}" required>
+                                                </div>
+                                                <div class="col-6 col-md-3">
+                                                    <label class="form-label small">Unidad/presentación</label>
+                                                    <input class="form-control form-control-sm" type="text" maxlength="20"
+                                                           name="unidad" value="{{ sugerencia.unidad }}" required>
+                                                </div>
+                                                {% if sugerencia.requiere_confirmacion %}
+                                                    <div class="col-12">
+                                                        <small class="text-warning-emphasis">
+                                                            Revisa estos valores: el Site Survey no contiene una equivalencia inequívoca.
+                                                        </small>
+                                                    </div>
+                                                {% endif %}
+                                          {% endif %}
+                                          {% if sugerencia.coincidencias %}
                                             <div class="suggestion-modal-matches">
                                                 {% for coincidencia in sugerencia.coincidencias %}
                                                     <div class="suggestion-modal-match">
+                                                        {% if puede_editar and puede_editar_ventas and sugerencia.pendiente %}
+                                                            <input class="form-check-input" type="radio" name="producto_id"
+                                                                   value="{{ coincidencia.producto.pk }}"
+                                                                   form="formPropuesta{{ forloop.parentloop.counter }}"
+                                                                   {% if forloop.first %}checked{% endif %}>
+                                                        {% endif %}
                                                         <div class="suggestion-modal-product">
                                                             <strong>{{ coincidencia.producto.nombre }}</strong>
                                                             <span>
@@ -1643,31 +1817,20 @@
                                                                     Sin relación directa con almacén
                                                                 </small>
                                                             {% endif %}
+                                                            {% if not coincidencia.unidad_compatible %}
+                                                                <small class="text-warning">
+                                                                    <i class="bi bi-rulers"></i>
+                                                                    Presentación del catálogo distinta; no se convierte automáticamente.
+                                                                </small>
+                                                            {% endif %}
                                                         </div>
                                                         <span class="suggestion-modal-score">{{ coincidencia.score_entero }}%</span>
-                                                        {% if puede_editar and not sugerencia.agregada %}
-                                                            <form method="post"
-                                                                  action="{% url 'ventas:site_survey_agregar_sugerencia_cotizacion' site_survey_origen.pk %}">
-                                                                {% csrf_token %}
-                                                                <input type="hidden"
-                                                                       name="texto_original"
-                                                                       value="{{ sugerencia.texto_original }}">
-                                                                <input type="hidden" name="texto" value="{{ sugerencia.texto }}">
-                                                                <input type="hidden" name="cantidad" value="{{ sugerencia.cantidad }}">
-                                                                <input type="hidden" name="unidad" value="{{ sugerencia.unidad }}">
-                                                                <input type="hidden"
-                                                                       name="tipo_detectado"
-                                                                       value="{{ sugerencia.tipo_detectado }}">
-                                                                <input type="hidden"
-                                                                       name="producto_id"
-                                                                       value="{{ coincidencia.producto.pk }}">
-                                                                <button type="submit" class="btn btn-sm btn-primary">
-                                                                    <i class="bi bi-plus-circle"></i>
-                                                                    Agregar
-                                                                </button>
-                                                            </form>
-                                                        {% endif %}
                                                     </div>
+                                                    {% if forloop.first and sugerencia.pendiente and coincidencia.unidad_compatible %}
+                                                        <input type="hidden" form="formPropuestasMasivas"
+                                                               name="producto_{{ sugerencia.clave }}"
+                                                               value="{{ coincidencia.producto.pk }}">
+                                                    {% endif %}
                                                 {% endfor %}
                                             </div>
                                         {% else %}
@@ -1676,27 +1839,31 @@
                                                 No se encontraron coincidencias claras en el catálogo.
                                             </div>
                                         {% endif %}
-                                        {% if puede_editar and not sugerencia.agregada %}
+                                        {% if puede_editar and puede_editar_ventas and sugerencia.pendiente %}
                                             <div class="suggestion-modal-manual">
-                                                <form method="post"
-                                                      action="{% url 'ventas:site_survey_agregar_sugerencia_cotizacion' site_survey_origen.pk %}">
-                                                    {% csrf_token %}
-                                                    <input type="hidden"
-                                                           name="texto_original"
-                                                           value="{{ sugerencia.texto_original }}">
-                                                    <input type="hidden" name="texto" value="{{ sugerencia.texto }}">
-                                                    <input type="hidden" name="cantidad" value="{{ sugerencia.cantidad }}">
-                                                    <input type="hidden" name="unidad" value="{{ sugerencia.unidad }}">
-                                                    <input type="hidden"
-                                                           name="tipo_detectado"
-                                                           value="{{ sugerencia.tipo_detectado }}">
-                                                    <button type="submit" class="btn btn-outline-secondary btn-sm">
-                                                        <i class="bi bi-pencil-square"></i>
-                                                        Agregar como partida manual
-                                                    </button>
-                                                </form>
+                                                <label class="form-check-label me-auto">
+                                                    <input class="form-check-input" type="radio" name="producto_id" value=""
+                                                           form="formPropuesta{{ forloop.counter }}"
+                                                           {% if not sugerencia.coincidencias %}checked{% endif %}>
+                                                    Agregar como partida manual
+                                                </label>
+                                                <button type="submit" form="formPropuesta{{ forloop.counter }}" class="btn btn-primary btn-sm">
+                                                    <i class="bi bi-plus-circle"></i> Incorporar propuesta
+                                                </button>
                                             </div>
+                                            </form>
                                         {% endif %}
+                                        {% if sugerencia.descartada and sugerencia.revision and puede_editar and puede_editar_ventas %}
+                                            <form method="post" class="mt-2"
+                                                action="{% url 'ventas:site_survey_recuperar_propuesta' site_survey_origen.pk sugerencia.revision.pk %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="cotizacion_id" value="{{ cotizacion.pk }}">
+                                                <button class="btn btn-sm btn-outline-primary" type="submit">
+                                                    <i class="bi bi-arrow-counterclockwise"></i> Recuperar propuesta
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                        </div>
                                     </div>
                                 {% endfor %}
                             </div>
@@ -1719,16 +1886,59 @@
                             <i class="bi bi-clipboard-data"></i>
                             Ver Site Survey
                         </a>
-                        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">
-                            <i class="bi bi-check2-circle"></i>
-                            Todo listo
-                        </button>
+                        {% if puede_editar and puede_editar_ventas and total_pendientes_site_survey %}
+                            <button type="submit" name="accion" value="seleccionadas"
+                                    form="formPropuestasMasivas" class="btn btn-outline-primary">
+                                Agregar seleccionadas
+                            </button>
+                            <button type="submit" name="accion" value="todas"
+                                    form="formPropuestasMasivas" class="btn btn-primary">
+                                Agregar todas
+                            </button>
+                            <form method="post"
+                                  action="{% url 'ventas:site_survey_completar_revision_propuestas' site_survey_origen.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="cotizacion_id" value="{{ cotizacion.pk }}">
+                                <button type="submit" class="btn btn-success">
+                                    <i class="bi bi-check2-circle"></i> Todo listo
+                                </button>
+                            </form>
+                        {% else %}
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                        {% endif %}
                     </div>
                 </div>
             </div>
         </div>
     {% endif %}
   
+    <div class="modal fade" id="modalExistenciaAlmacen" tabindex="-1"
+         aria-labelledby="modalExistenciaAlmacenTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content sipres-modal">
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title fs-5" id="modalExistenciaAlmacenTitulo">
+                            Revisar existencia
+                        </h2>
+                        <p class="mb-0 text-muted small">Consulta informativa del inventario actual.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                            aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body" id="contenidoExistenciaAlmacen">
+                    <div class="text-center py-4 text-muted" role="status">
+                        Selecciona una partida para consultar su existencia.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="sipres-btn sipres-btn-secondary"
+                            data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     {% include "ventas/cotizaciones/partials/asistente_flujo.html" %}
 
     {% if abrir_modal_sugerencias and site_survey_origen %}
@@ -1745,6 +1955,7 @@ document.addEventListener("DOMContentLoaded", function () {
 });
         </script>
     {% endif %}
+    {% include "ventas/cotizaciones/partials/adicionales_importar.html" %}
     <script>window.SIPRES_COTIZADOR_CSRF = "{{ csrf_token }}";</script>
     <script src="{% static 'js/modules/ventas/cotizaciones/guardar_cambios.js' %}?v=3"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/enviar_direccion.js' %}?v=2"></script>
@@ -1754,8 +1965,9 @@ document.addEventListener("DOMContentLoaded", function () {
     <script src="{% static 'js/modules/ventas/cotizaciones/sat_buscador.js' %}?v=local-sat-1"></script>
     <script src="{% static 'js/modules/ventas/cotizacion_validacion.js' %}?v=6"></script>
     <script src="{% static 'js/modules/ventas/cotizacion_configuracion.js' %}?v=2"></script>
-    <script src="{% static 'js/modules/ventas/cotizador.js' %}?v=reordenar-guardado-2"></script>
+    <script src="{% static 'js/modules/ventas/cotizador.js' %}?v=reordenar-guardado-3"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/acciones_partida.js' %}?v=1"></script>
+    <script src="{% static 'js/modules/ventas/cotizaciones/revisar_existencia.js' %}?v=1"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/duplicar_partida.js' %}?v=2"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/asistente_flujo.js' %}?v=1"></script>
 {% endblock %}

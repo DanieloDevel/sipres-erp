@@ -1,9 +1,10 @@
 from django.contrib import admin
 from .models import Empresa, ConfiguracionSalarioContractual, SalarioMinimoGeneral
+from apps.sistema.admin_mixins import AdminAuditableMixin
 
 
 @admin.register(Empresa)
-class EmpresaAdmin(admin.ModelAdmin):
+class EmpresaAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         'id',
         'nombre_comercial',
@@ -24,14 +25,14 @@ class EmpresaAdmin(admin.ModelAdmin):
 
 
 @admin.register(ConfiguracionSalarioContractual)
-class ConfiguracionSalarioContractualAdmin(admin.ModelAdmin):
+class ConfiguracionSalarioContractualAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = ('nombre', 'monto_diario', 'vigencia_inicio', 'vigencia_fin', 'activa')
     list_filter = ('activa',)
     search_fields = ('nombre', 'fundamento_observaciones')
 
 
 @admin.register(SalarioMinimoGeneral)
-class SalarioMinimoGeneralAdmin(admin.ModelAdmin):
+class SalarioMinimoGeneralAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         'anio',
         'monto_diario',

@@ -1,69 +1,36 @@
 import json
-from decimal import Decimal, InvalidOperation
-
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
-from django.utils.dateparse import parse_date, parse_time
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .models import ExpedienteServicio, SiteSurveyEntrada, SiteSurveyInstaladorAsignado
-from apps.recursos_humanos.services.instaladores_service import resolver_tecnico_instalador
+from .models import ExpedienteServicio, SiteSurveyEntrada
+from apps.ventas.services.site_survey_ingestion import (
+    crear_site_survey_desde_payload,
+    obtener_valor,
+    validar_payload_site_survey as validar_payload_compartido,
+)
 from apps.ventas.services.responsables import resolver_cotizador_por_nombre
 from apps.sistema.models import NotificacionSistema
 from apps.sistema.services.flujo_notificaciones_service import notificar_evento_flujo
+from apps.sistema.models import EventoOperativo
+from apps.sistema.services.auditoria_operativa import registrar_evento_operativo
+from apps.sistema.services.auditoria_ventas import (
+    estado_expediente,
+    registrar_evento_ventas,
+)
 
 
-def obtener_valor(data, *paths, default=""):
-    for path in paths:
-        actual = data
-
-        for parte in path.split("."):
-            if not isinstance(actual, dict):
-                actual = None
-                break
-
-            actual = actual.get(parte)
-
-        if actual not in [None, ""]:
-            return actual
-
-    return default
-
-
-def limpiar_decimal(valor):
-    if valor in [None, ""]:
-        return None
-
-    try:
-        return Decimal(str(valor))
-    except (InvalidOperation, TypeError, ValueError):
-        return None
-
-
-def extraer_instaladores(payload):
-    personal = payload.get("personal") or {}
-    valores = personal.get("instaladores") or payload.get("instaladores") or []
-    if not valores:
-        legado = obtener_valor(payload, "tecnico_nombre", "personal.tecnico_nombre")
-        valores = [legado] if legado else []
-    resultado = []
-    for valor in valores:
-        if isinstance(valor, dict):
-            nombre = str(valor.get("nombre") or valor.get("nombre_completo") or "").strip()
-            trabajador_id = valor.get("trabajador_id") or valor.get("id")
-            identificador = valor.get("identificador_externo") or valor.get("external_id")
-        else:
-            nombre = str(valor or "").strip()
-            trabajador_id = None
-            identificador = None
-        trabajador = resolver_tecnico_instalador(trabajador_id, nombre)
-        if trabajador and not nombre:
-            nombre = trabajador.nombre_completo
-        if nombre:
-            resultado.append((trabajador, nombre, identificador))
-    return resultado
+def _auditar_rechazo_site_survey(motivo):
+    registrar_evento_operativo(
+        modulo="VENTAS", accion="OPERACION_VENTAS_RECHAZADA",
+        resultado=EventoOperativo.Resultado.RECHAZADO,
+        descripcion="Se rechazó una recepción de Site Survey por API.",
+        entidad_tipo="ventas.SiteSurveyEntrada", actor_tipo=EventoOperativo.ActorTipo.API,
+        actor_identificador="Integración Site Survey", origen=EventoOperativo.Origen.API,
+        metadatos={"operacion": "RECIBIR_SITE_SURVEY", "motivo": motivo},
+    )
 
 
 def validar_api_key(request):
@@ -77,59 +44,14 @@ def validar_api_key(request):
 
 
 def validar_payload_site_survey(payload):
-    errores = {}
-
-    titulo = obtener_valor(payload, "titulo_proyecto")
-    cliente_nombre = obtener_valor(payload, "cliente_nombre", "cliente.nombre")
-    cliente_direccion = obtener_valor(payload, "cliente_direccion", "cliente.direccion")
-    folio_externo = obtener_valor(payload, "folio_externo")
-    sistema_origen = obtener_valor(payload, "sistema_origen")
-    descripcion = obtener_valor(payload, "descripcion", "levantamiento.descripcion")
-    lluvia_ideas = obtener_valor(payload, "lluvia_ideas", "levantamiento.lluvia_ideas")
-    materiales = obtener_valor(
-        payload,
-        "materiales_sugeridos",
-        "levantamiento.materiales_sugeridos",
-    )
-    servicios = obtener_valor(
-        payload,
-        "servicios_propuestos",
-        "levantamiento.servicios_propuestos",
-    )
-    propuestas = payload.get("propuestas") or []
-
-    if not folio_externo:
-        errores["folio_externo"] = "Este campo es obligatorio."
-
-    if not sistema_origen:
-        errores["sistema_origen"] = "Este campo es obligatorio."
-
-    if not titulo:
-        errores["titulo_proyecto"] = "Este campo es obligatorio."
-
-    if not cliente_nombre:
-        errores["cliente.nombre"] = "Este campo es obligatorio."
-
-    if not cliente_direccion:
-        errores["cliente.direccion"] = "Este campo es obligatorio."
-
-    if not descripcion and not lluvia_ideas:
-        errores["levantamiento.descripcion"] = (
-            "Debe enviarse una descripción técnica o lluvia de ideas."
-        )
-
-    if not materiales and not servicios and not propuestas:
-        errores["levantamiento.materiales_servicios"] = (
-            "Debe enviarse materiales, servicios o propuestas."
-        )
-
-    return errores
+    return validar_payload_compartido(payload)
 
 
 @csrf_exempt
 @require_POST
 def recibir_site_survey_api(request):
     if not validar_api_key(request):
+        _auditar_rechazo_site_survey("AUTENTICACION_INVALIDA")
         return JsonResponse(
             {
                 "ok": False,
@@ -140,7 +62,8 @@ def recibir_site_survey_api(request):
 
     try:
         payload = json.loads(request.body.decode("utf-8"))
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        _auditar_rechazo_site_survey("JSON_INVALIDO")
         return JsonResponse(
             {
                 "ok": False,
@@ -152,6 +75,7 @@ def recibir_site_survey_api(request):
     errores = validar_payload_site_survey(payload)
 
     if errores:
+        _auditar_rechazo_site_survey("ESTRUCTURA_INVALIDA")
         return JsonResponse(
             {
                 "ok": False,
@@ -200,124 +124,14 @@ def recibir_site_survey_api(request):
             status=200,
         )
 
-    cliente = payload.get("cliente") or {}
-    control_tiempo = payload.get("control_tiempo") or {}
-    ubicacion_gps = payload.get("ubicacion_gps") or {}
-    personal = payload.get("personal") or {}
-    levantamiento = payload.get("levantamiento") or {}
-    finalizacion = payload.get("finalizacion") or {}
-
-    fecha_valor = obtener_valor(payload, "fecha", "control_tiempo.fecha")
-    hora_inicio_valor = obtener_valor(payload, "hora_inicio", "control_tiempo.hora_inicio")
-    hora_fin_valor = obtener_valor(payload, "hora_fin", "control_tiempo.hora_fin")
-
     try:
         with transaction.atomic():
-            site_survey = SiteSurveyEntrada.objects.create(
+            estado_expediente_anterior = estado_expediente(expediente) if expediente else None
+            site_survey = crear_site_survey_desde_payload(
+                payload=payload,
                 origen=SiteSurveyEntrada.Origen.API,
-                sistema_origen=sistema_origen,
-                folio_externo=folio_externo,
-                titulo_proyecto=obtener_valor(payload, "titulo_proyecto"),
-
-                cliente_nombre=obtener_valor(
-                    payload,
-                    "cliente_nombre",
-                    "cliente.nombre",
-                ),
-                cliente_direccion=obtener_valor(
-                    payload,
-                    "cliente_direccion",
-                    "cliente.direccion",
-                ),
-                cliente_telefono=obtener_valor(
-                    payload,
-                    "cliente_telefono",
-                    "cliente.telefono",
-                ),
-                cliente_contacto=obtener_valor(
-                    payload,
-                    "cliente_contacto",
-                    "cliente.contacto",
-                ),
-                ciudad=obtener_valor(
-                    payload,
-                    "ciudad",
-                    "cliente.ciudad",
-                ),
-
-                fecha=parse_date(str(fecha_valor)) if fecha_valor else None,
-                hora_inicio=parse_time(str(hora_inicio_valor)) if hora_inicio_valor else None,
-                hora_fin=parse_time(str(hora_fin_valor)) if hora_fin_valor else None,
-
-                lat=limpiar_decimal(
-                    obtener_valor(payload, "lat", "ubicacion_gps.lat")
-                ),
-                lng=limpiar_decimal(
-                    obtener_valor(payload, "lng", "ubicacion_gps.lng")
-                ),
-
-                proyectista=obtener_valor(
-                    payload,
-                    "proyectista",
-                    "personal.proyectista",
-                ),
-                tecnico_nombre=obtener_valor(
-                    payload,
-                    "tecnico_nombre",
-                    "personal.tecnico_nombre",
-                ),
-                cotizador_nombre=obtener_valor(
-                    payload,
-                    "cotizador_nombre",
-                    "personal.cotizador_nombre",
-                ),
-
-                lluvia_ideas=obtener_valor(
-                    payload,
-                    "lluvia_ideas",
-                    "levantamiento.lluvia_ideas",
-                ),
-                descripcion=obtener_valor(
-                    payload,
-                    "descripcion",
-                    "levantamiento.descripcion",
-                ),
-                materiales_sugeridos=obtener_valor(
-                    payload,
-                    "materiales_sugeridos",
-                    "levantamiento.materiales_sugeridos",
-                ),
-                servicios_propuestos=obtener_valor(
-                    payload,
-                    "servicios_propuestos",
-                    "levantamiento.servicios_propuestos",
-                ),
-
-                elaboro_proyectista=obtener_valor(
-                    payload,
-                    "elaboro_proyectista",
-                    "finalizacion.elaboro_proyectista",
-                ),
-                elaboro_nombre=obtener_valor(
-                    payload,
-                    "elaboro_nombre",
-                    "finalizacion.elaboro_nombre",
-                ),
-
-                fotos_json=payload.get("fotos") or [],
-                propuestas_json=payload.get("propuestas") or [],
-                datos_originales_json=payload,
-                cliente_vinculado=expediente.cliente if expediente else None,
                 expediente=expediente,
-                estado=SiteSurveyEntrada.Estado.RECIBIDO,
             )
-            for trabajador, nombre, identificador in extraer_instaladores(payload):
-                SiteSurveyInstaladorAsignado.objects.create(
-                    site_survey=site_survey,
-                    trabajador=trabajador,
-                    nombre_snapshot=nombre,
-                    identificador_externo=identificador or None,
-                )
 
             if expediente:
                 from .services.flujo_expediente import ESTADOS_LEVANTAMIENTO
@@ -338,6 +152,35 @@ def recibir_site_survey_api(request):
                     "cotizador_responsable",
                     "actualizado_en",
                 ])
+            registrar_evento_ventas(
+                accion="SITE_SURVEY_RECIBIDO",
+                descripcion=f"Se recibió el Site Survey {site_survey.folio_externo} por API.",
+                actor_tipo=EventoOperativo.ActorTipo.API,
+                actor_identificador=site_survey.sistema_origen,
+                origen=EventoOperativo.Origen.API,
+                entidad_tipo="ventas.SiteSurveyEntrada", entidad_id=site_survey.pk,
+                entidad_etiqueta=site_survey.folio_externo,
+                documento_referencia=site_survey.folio_externo,
+                expediente=expediente,
+                despues={"estado": {"codigo": site_survey.estado}},
+                referencias={"site_survey_id": site_survey.pk},
+                metadatos={"sistema_origen": site_survey.sistema_origen, "folio_externo": site_survey.folio_externo},
+                clave_deduplicacion=f"ventas:site-survey:{site_survey.sistema_origen}:{site_survey.folio_externo}:recibido",
+            )
+            if expediente and estado_expediente_anterior != estado_expediente(expediente):
+                registrar_evento_ventas(
+                    accion="EXPEDIENTE_ESTADO_CAMBIADO",
+                    descripcion="El expediente cambió de estado al recibir el Site Survey.",
+                    actor_tipo=EventoOperativo.ActorTipo.API,
+                    actor_identificador=site_survey.sistema_origen,
+                    origen=EventoOperativo.Origen.API,
+                    entidad_tipo="ventas.ExpedienteServicio", entidad_id=expediente.pk,
+                    entidad_etiqueta=expediente.folio, expediente=expediente,
+                    antes={"estado": estado_expediente_anterior},
+                    despues={"estado": estado_expediente(expediente)},
+                    referencias={"site_survey_id": site_survey.pk},
+                    metadatos={"causa": "SITE_SURVEY_RECIBIDO"},
+                )
 
     except IntegrityError:
         existente = SiteSurveyEntrada.objects.filter(

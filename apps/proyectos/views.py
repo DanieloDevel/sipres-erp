@@ -1,14 +1,17 @@
 from decimal import Decimal
+from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Prefetch, Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_time
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.almacen.models import (
     ConclusionVisitaAlmacen,
@@ -16,6 +19,7 @@ from apps.almacen.models import (
     ProductoAlmacen,
     ValidacionRequisicionAlmacen,
     ValeSalidaAlmacen,
+    SolicitudReprogramacionAlmacen,
 )
 from apps.almacen.services import (
     ErrorProgramacionVisita,
@@ -25,6 +29,7 @@ from apps.almacen.services import (
     crear_borrador_visita_inicial,
     crear_preparacion_siguiente_visita,
     cerrar_servicio_desde_visita,
+    evaluar_reprogramacion_visita,
     enviar_visita_sucesiva_almacen,
     preparacion_enviada_almacen,
     programar_visita_servicio,
@@ -33,10 +38,28 @@ from apps.almacen.services import (
     vale_operativo_preparacion,
     vales_preparacion_terminados,
 )
-from apps.recursos_humanos.services.instaladores_service import tecnicos_instaladores_activos
-from apps.sistema.decorators import permiso_modulo_required
+from apps.almacen.services.disponibilidad_personal import (
+    estados_disponibilidad,
+    estados_disponibilidad_personas,
+    serializar_estado,
+)
+from apps.recursos_humanos.services.instaladores_service import (
+    persona_puede_ser_responsable_tecnico,
+    personas_activas_para_servicio,
+    personas_responsables_tecnicos_activas,
+    responsables_tecnicos_servicio_activos,
+    trabajadores_activos_para_servicio,
+)
+from apps.recursos_humanos.models import PersonaOperativa, Trabajador
+from apps.sistema.decorators import permiso_cualquier_modulo_required, permiso_modulo_required
 from apps.sistema.models import NotificacionSistema
 from apps.sistema.services.flujo_notificaciones_service import notificar_evento_flujo, resolver_evento_flujo
+from apps.sistema.services.permisos_service import usuario_tiene_permiso
+from apps.sistema.services.auditoria_servicios import (
+    registrar_evento_servicio,
+    registrar_rechazo_servicio,
+)
+from apps.sistema.services.auditoria_ventas import estado_expediente, registrar_evento_ventas
 from apps.ventas.models import (
     ControlAnticipoCotizacion,
     Cotizacion,
@@ -44,7 +67,21 @@ from apps.ventas.models import (
     RequisicionMaterialVenta,
     SiteSurveyEntrada,
     SiteSurveyInstaladorAsignado,
+    RevisionCotizacion,
+    ConceptoAdicionalServicio,
 )
+from apps.ventas.services.adicionales import (
+    registrar_servicio_adicional,
+    revisar_concepto_proyectos,
+    sincronizar_adicionales_conciliados,
+)
+from apps.ventas.services.autorizaciones import (
+    aprobar_revision,
+    notificar_correccion,
+    notificar_revision_pendiente,
+    solicitar_correccion,
+)
+from apps.ventas.services.activacion_operativa import operacion_habilitada
 
 from .services import (
     actualizar_estado_requisicion_por_decisiones_proyectos,
@@ -55,10 +92,176 @@ from .services import (
 from .services.consultas_operativas import consultar_conciliacion_servicio, consultar_conciliacion_visita
 
 
+def _retorno_requisicion(request, origen, *, resultado=False):
+    """Resuelve un regreso interno que el usuario realmente puede consultar."""
+    destinos = {
+        "almacen": (
+            "ALMACEN",
+            "almacen:requisiciones_pendientes",
+            "Volver a requisiciones",
+        ),
+        "proyectos_aprobadas": (
+            "PROYECTOS",
+            "proyectos:cotizaciones_aprobadas",
+            "Volver a cotizaciones aprobadas",
+        ),
+        "resultados_almacen": (
+            "PROYECTOS",
+            "proyectos:resultados_almacen",
+            "Volver a resultados",
+        ),
+        "aceptadas": (
+            "VENTAS",
+            "ventas:cotizaciones_aceptadas",
+            "Volver a cotizaciones aceptadas",
+        ),
+        "direccion_programacion": (
+            "DIRECCION",
+            "direccion:programacion_servicios",
+            "Volver a programación",
+        ),
+    }
+    destino = destinos.get(origen)
+    if destino and usuario_tiene_permiso(request.user, destino[0], "ver"):
+        return f"{reverse(destino[1])}?embed=1", destino[2]
+
+    if usuario_tiene_permiso(request.user, "PROYECTOS", "ver"):
+        nombre = "proyectos:resultados_almacen" if resultado else "proyectos:cotizaciones_aprobadas"
+        etiqueta = "Volver a resultados" if resultado else "Volver a cotizaciones aprobadas"
+        return f"{reverse(nombre)}?embed=1", etiqueta
+
+    if usuario_tiene_permiso(request.user, "DIRECCION", "ver"):
+        return (
+            f"{reverse('direccion:programacion_servicios')}?embed=1",
+            "Volver a programación",
+        )
+
+    # Esta vista también admite lectores de Ventas. Su regreso seguro permanece
+    # dentro de ese módulo cuando no cuentan con acceso a Proyectos.
+    return (
+        f"{reverse('ventas:cotizaciones_aceptadas')}?embed=1",
+        "Volver a cotizaciones aceptadas",
+    )
+
+
 @login_required
 @permiso_modulo_required("PROYECTOS", "ver")
 def proyectos_index(request):
     return render(request, "proyectos/index.html")
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "ver")
+def adicionales_servicio_index(request):
+    conceptos = ConceptoAdicionalServicio.objects.select_related(
+        "expediente", "cotizacion_original", "preparacion", "revisado_por"
+    ).order_by("estado_proyectos", "-creado_en")
+    return render(request, "proyectos/adicionales_index.html", {"conceptos": conceptos})
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "editar")
+@require_POST
+def adicionales_sincronizar(request, preparacion_pk):
+    try:
+        sincronizar_adicionales_conciliados(preparacion_pk)
+        messages.success(request, "Adicionales físicos conciliados y disponibles para revisión.")
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    return redirect("proyectos:adicionales_servicio")
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "editar")
+@require_POST
+def servicio_adicional_registrar(request, preparacion_pk):
+    try:
+        registrar_servicio_adicional(
+            preparacion_id=preparacion_pk, descripcion=request.POST.get("descripcion"),
+            cantidad=request.POST.get("cantidad"), unidad=request.POST.get("unidad"),
+            usuario=request.user,
+        )
+        messages.success(request, "Servicio adicional registrado para revisión de Proyectos.")
+    except (ValidationError, ValueError) as exc:
+        messages.error(request, "; ".join(getattr(exc, "messages", [str(exc)])))
+    return redirect("proyectos:adicionales_servicio")
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "editar")
+@require_POST
+def adicional_decidir(request, pk):
+    revisar_concepto_proyectos(
+        concepto_id=pk, enviar_ventas=request.POST.get("decision") == "ENVIAR_VENTAS",
+        justificacion=request.POST.get("justificacion"), usuario=request.user,
+    )
+    messages.success(request, "Decisión comercial registrada sin alterar la conciliación física.")
+    return redirect("proyectos:adicionales_servicio")
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "autorizar")
+def cotizaciones_revision_index(request):
+    cotizaciones = Cotizacion.objects.select_related("cliente", "expediente").filter(
+        activo=True, estado=Cotizacion.EstadoCotizacion.EN_REVISION_PROYECTOS
+    ).order_by("-actualizado_en")
+    return render(request, "ventas/cotizaciones/revision_index.html", {"cotizaciones": cotizaciones, "etapa": "Proyectos"})
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "autorizar")
+def cotizacion_revision_detail(request, pk):
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related(
+            "cliente", "expediente", "expediente__cotizador_responsable", "creada_por"
+        ),
+        pk=pk,
+        activo=True,
+    )
+    return render(request, "ventas/cotizaciones/revision_detail.html", {
+        "cotizacion": cotizacion,
+        "detalles": cotizacion.detalles.select_related("producto_cotizable").filter(activo=True).order_by("partida", "pk"),
+        "etapa": "PROYECTOS",
+        "titulo_autorizacion": "Autorización de Proyectos",
+        "subtitulo_autorizacion": "Revisión técnica de la cotización",
+        "titulo_comentarios": "Comentarios de Proyectos",
+        "texto_accion_principal": "Enviar a autorización/revisión",
+        "estado_revision": Cotizacion.EstadoCotizacion.EN_REVISION_PROYECTOS,
+        "url_volver": reverse("proyectos:cotizaciones_revision"),
+        "url_aprobar": reverse("proyectos:cotizacion_revision_aprobar", args=[pk]),
+        "url_corregir": reverse("proyectos:cotizacion_revision_corregir", args=[pk]),
+        "campo_observaciones": "observaciones",
+    })
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "autorizar")
+@require_POST
+def cotizacion_revision_aprobar(request, pk):
+    try:
+        cotizacion = aprobar_revision(pk, RevisionCotizacion.Etapa.PROYECTOS, request.user, request.POST.get("observaciones", ""))
+    except (ValidationError, Cotizacion.DoesNotExist) as exc:
+        messages.error(request, "; ".join(getattr(exc, "messages", [str(exc)])))
+    else:
+        resolver_evento_flujo(evento="COTIZACION_REVISION_PROYECTOS", referencia_id=pk, modulo_destino=NotificacionSistema.ModuloDestino.PROYECTOS)
+        notificar_revision_pendiente(cotizacion, RevisionCotizacion.Etapa.DIRECCION)
+        messages.success(request, "Proyectos aprobó la cotización; ahora está pendiente de Dirección.")
+    return redirect("proyectos:cotizacion_revision_detail", pk=pk)
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "autorizar")
+@require_POST
+def cotizacion_revision_corregir(request, pk):
+    try:
+        _, correccion = solicitar_correccion(pk, RevisionCotizacion.Etapa.PROYECTOS, request.user, request.POST.get("observaciones", ""))
+    except (ValidationError, Cotizacion.DoesNotExist) as exc:
+        messages.error(request, "; ".join(getattr(exc, "messages", [str(exc)])))
+    else:
+        resolver_evento_flujo(evento="COTIZACION_REVISION_PROYECTOS", referencia_id=pk, modulo_destino=NotificacionSistema.ModuloDestino.PROYECTOS)
+        notificar_correccion(correccion)
+        messages.warning(request, "Se solicitó la corrección al cotizador responsable.")
+    return redirect("proyectos:cotizacion_revision_detail", pk=pk)
 
 
 @login_required
@@ -117,21 +320,10 @@ def cotizacion_generar_requisicion_material(request, pk):
                 f"La requisición {existente.folio} ya existe; su proceso no fue reiniciado.",
             )
             return redirect("proyectos:cotizaciones_aprobadas")
-        try:
-            control = cotizacion.control_anticipo
-        except ControlAnticipoCotizacion.DoesNotExist:
-            messages.error(
-                request, "Primero debes registrar el anticipo o la condición de pago."
-            )
-            return redirect("proyectos:cotizaciones_aprobadas")
-
-        if control.estado not in [
-            ControlAnticipoCotizacion.EstadoAnticipo.RECIBIDO,
-            ControlAnticipoCotizacion.EstadoAnticipo.NO_REQUIERE,
-        ]:
+        if not operacion_habilitada(cotizacion):
             messages.error(
                 request,
-                "La cotización aún no tiene anticipo recibido o condición de pago autorizada.",
+                "La operación no está habilitada por anticipo o excepción de Dirección.",
             )
             return redirect("proyectos:cotizaciones_aprobadas")
 
@@ -141,6 +333,18 @@ def cotizacion_generar_requisicion_material(request, pk):
         preparacion, _ = crear_borrador_visita_inicial(
             requisicion_id=requisicion.pk,
             usuario=request.user,
+        )
+        notificar_evento_flujo(
+            evento="VISITA_PENDIENTE_PROGRAMACION_DIRECCION",
+            referencia_id=preparacion.pk,
+            titulo="Servicio listo para programar",
+            mensaje=f"Dirección debe programar la visita {preparacion.numero_visita} de {requisicion.folio}.",
+            modulo_origen="PROYECTOS",
+            modulo_destino=NotificacionSistema.ModuloDestino.DIRECCION,
+            url_destino=reverse("direccion:programar_servicio", args=[requisicion.pk, preparacion.pk]) + "?embed=1",
+            tab_id=f"direccion-programar-servicio-{preparacion.pk}",
+            tab_title="Dirección - Programar servicio",
+            tab_icon="bi-calendar-check",
         )
 
         resolver_evento_flujo(
@@ -153,7 +357,7 @@ def cotizacion_generar_requisicion_material(request, pk):
                 request,
                 (
                     f"Se generó la requisición {requisicion.folio}. "
-                    "Programa la visita antes de enviarla a Almacén."
+                    "Dirección debe programar el servicio antes del envío a Almacén."
                 ),
             )
         else:
@@ -195,29 +399,37 @@ def proyectos_enviar_requisicion_almacen(request, pk):
 
     preparacion = (
         PreparacionServicioAlmacen.objects.select_for_update()
-        .prefetch_related("instaladores_programados")
+        .prefetch_related("instaladores_programados", "instaladores_operativos")
         .filter(requisicion=requisicion, numero_visita=1)
         .first()
     )
     if not preparacion or not preparacion.fecha_programada:
-        messages.error(request, "Programa la fecha de la visita antes de enviar a Almacén.")
+        messages.error(request, "Dirección debe programar la fecha del servicio antes del envío a Almacén.")
         return redirect(
             f"{reverse('proyectos:requisicion_detail', args=[requisicion.pk])}"
             "?embed=1&origen=proyectos_aprobadas"
         )
 
+    personas_programadas = list(preparacion.instaladores_operativos.all())
     ids_programados = set(
-        preparacion.instaladores_programados.values_list("pk", flat=True)
+        preparacion.instaladores_programados.filter(
+            identidad_operativa__isnull=True
+        ).values_list("pk", flat=True)
     )
     ids_vigentes = set(
-        tecnicos_instaladores_activos()
+        responsables_tecnicos_servicio_activos()
         .filter(pk__in=ids_programados)
         .values_list("pk", flat=True)
     )
-    if not ids_programados or ids_programados != ids_vigentes:
+    if (
+        not personas_programadas and not ids_programados
+    ) or ids_programados != ids_vigentes or any(
+        not persona_puede_ser_responsable_tecnico(persona)
+        for persona in personas_programadas
+    ):
         messages.error(
             request,
-            "La visita debe conservar al menos un técnico activo válido antes del envío.",
+            "El servicio debe conservar al menos un técnico activo válido antes del envío.",
         )
         return redirect(
             f"{reverse('proyectos:requisicion_detail', args=[requisicion.pk])}"
@@ -260,7 +472,9 @@ def proyectos_enviar_requisicion_almacen(request, pk):
 
 
 @login_required
-@permiso_modulo_required("VENTAS", "ver")
+@permiso_cualquier_modulo_required(
+    [("PROYECTOS", "ver"), ("VENTAS", "ver")], denegar_con_403=True
+)
 def requisicion_material_detail(request, pk):
     requisicion = get_object_or_404(
         RequisicionMaterialVenta.objects.select_related(
@@ -282,40 +496,100 @@ def requisicion_material_detail(request, pk):
         .order_by("partida", "id")
     )
     origen = request.GET.get("origen", "").strip()
-    preparacion_inicial = (
-        requisicion.preparaciones_almacen.prefetch_related(
-            "instaladores_programados"
-        )
-        .filter(numero_visita=1)
-        .first()
-    )
+    url_volver, etiqueta_volver = _retorno_requisicion(request, origen)
     preparaciones = list(
-        requisicion.preparaciones_almacen.order_by("numero_visita", "pk")
+        requisicion.preparaciones_almacen.prefetch_related(
+            Prefetch(
+                "instaladores_programados",
+                queryset=Trabajador.objects.select_related("area", "puesto").order_by(
+                    "apellido_paterno", "apellido_materno", "nombre"
+                ),
+                to_attr="responsables_vigentes",
+            ),
+            Prefetch(
+                "participantes_adicionales",
+                queryset=Trabajador.objects.select_related("area", "puesto").order_by(
+                    "apellido_paterno", "apellido_materno", "nombre"
+                ),
+                to_attr="participantes_vigentes",
+            ),
+            "instaladores_operativos__trabajador",
+            "instaladores_operativos__personal_externo",
+            "participantes_operativos__trabajador",
+            "participantes_operativos__personal_externo",
+        ).order_by("numero_visita", "pk")
     )
+    for preparacion_item in preparaciones:
+        personas_responsables = list(preparacion_item.instaladores_operativos.all())
+        personas_acompanantes = list(preparacion_item.participantes_operativos.all())
+        responsables_ids = {
+            item.trabajador_id for item in personas_responsables if item.trabajador_id
+        }
+        acompanantes_ids = {
+            item.trabajador_id for item in personas_acompanantes if item.trabajador_id
+        }
+        preparacion_item.responsables_vigentes = personas_responsables + [
+            item for item in preparacion_item.responsables_vigentes
+            if item.pk not in responsables_ids
+        ]
+        preparacion_item.participantes_vigentes = personas_acompanantes + [
+            item for item in preparacion_item.participantes_vigentes
+            if item.pk not in acompanantes_ids
+        ]
+    preparacion_inicial = next(
+        (item for item in preparaciones if item.numero_visita == 1), None
+    )
+    for preparacion in preparaciones:
+        if not preparacion.fecha_programada:
+            preparacion.estado_programacion_visual = "PENDIENTE"
+            preparacion.estado_programacion_etiqueta = "Pendiente de programación por Dirección"
+        elif not preparacion.responsables_vigentes and not preparacion.participantes_vigentes:
+            preparacion.estado_programacion_visual = "INCOMPLETA"
+            preparacion.estado_programacion_etiqueta = "Programación sin personal asignado"
+        else:
+            preparacion.estado_programacion_visual = "PROGRAMADA"
+            preparacion.estado_programacion_etiqueta = "Programada por Dirección"
 
     context = {
         "requisicion": requisicion,
         "detalles": detalles,
         "origen": origen,
+        "url_volver": url_volver,
+        "etiqueta_volver": etiqueta_volver,
         "preparacion_inicial": preparacion_inicial,
         "preparaciones": preparaciones,
+        "puede_crear_proyectos": usuario_tiene_permiso(
+            request.user, "PROYECTOS", "crear"
+        ),
     }
 
     return render(request, "proyectos/requisiciones/detail.html", context)
 
 
 @login_required
-@permiso_modulo_required("PROYECTOS", "ver")
+@permiso_cualquier_modulo_required(
+    [("PROYECTOS", "ver"), ("DIRECCION", "ver")],
+    denegar_con_403=True,
+)
+@require_GET
 def proyectos_resultado_almacen(request, pk):
+    consulta_direccion = (
+        usuario_tiene_permiso(request.user, "DIRECCION", "ver")
+        and not usuario_tiene_permiso(request.user, "PROYECTOS", "ver")
+    )
+    requisiciones = RequisicionMaterialVenta.objects.select_related(
+        "cotizacion",
+        "cliente",
+        "expediente",
+        "generada_por",
+    ).filter(activo=True)
+    if consulta_direccion:
+        # Dirección consulta resultados ya emitidos por Almacén; conocer un ID
+        # no habilita la lectura de una validación todavía interna.
+        requisiciones = requisiciones.filter(resultado_almacen_enviado=True)
     requisicion = get_object_or_404(
-        RequisicionMaterialVenta.objects.select_related(
-            "cotizacion",
-            "cliente",
-            "expediente",
-            "generada_por",
-        ),
+        requisiciones,
         pk=pk,
-        activo=True,
     )
 
     validaciones = (
@@ -553,6 +827,9 @@ def proyectos_resultado_almacen(request, pk):
             resumen["no_registradas"] += 1
 
     origen = request.GET.get("origen", "").strip()
+    url_volver, etiqueta_volver = _retorno_requisicion(
+        request, origen, resultado=True
+    )
 
     preparacion_actual = (
         PreparacionServicioAlmacen.objects
@@ -561,6 +838,12 @@ def proyectos_resultado_almacen(request, pk):
         )
         .prefetch_related(
             "instaladores_programados",
+            "participantes_adicionales",
+            "instaladores_operativos__trabajador",
+            "instaladores_operativos__personal_externo",
+            "participantes_operativos__trabajador",
+            "participantes_operativos__personal_externo",
+            "vales_salida__conclusion_visita",
         )
         .order_by(
             "-numero_visita",
@@ -568,6 +851,45 @@ def proyectos_resultado_almacen(request, pk):
         )
         .first()
     )
+    if preparacion_actual:
+        vales_actuales = list(preparacion_actual.vales_salida.all())
+        conclusion_actual = next(
+            (
+                getattr(vale, "conclusion_visita", None)
+                for vale in reversed(vales_actuales)
+                if hasattr(vale, "conclusion_visita")
+            ),
+            None,
+        )
+        visita_terminada = any(
+            vale.estado == ValeSalidaAlmacen.Estado.VISITA_TERMINADA
+            for vale in vales_actuales
+        )
+        expediente_cerrado = (
+            requisicion.expediente.estado
+            == ExpedienteServicio.EstadoExpediente.CERRADO
+        )
+        preparacion_actual.conclusion_proyectos = conclusion_actual
+        if expediente_cerrado:
+            preparacion_actual.estado_programacion_etiqueta = "Servicio cerrado"
+            preparacion_actual.estado_programacion_clase = "success"
+        elif conclusion_actual:
+            preparacion_actual.estado_programacion_etiqueta = conclusion_actual.get_resultado_display()
+            preparacion_actual.estado_programacion_clase = (
+                "warning"
+                if conclusion_actual.resultado
+                == ConclusionVisitaAlmacen.Resultado.REQUIERE_OTRA_VISITA
+                else "success"
+            )
+        elif visita_terminada:
+            preparacion_actual.estado_programacion_etiqueta = "Visita terminada · resultado pendiente"
+            preparacion_actual.estado_programacion_clase = "warning"
+        elif not preparacion_actual.fecha_programada:
+            preparacion_actual.estado_programacion_etiqueta = "Pendiente de programación por Dirección"
+            preparacion_actual.estado_programacion_clase = "warning"
+        else:
+            preparacion_actual.estado_programacion_etiqueta = "Programada por Dirección"
+            preparacion_actual.estado_programacion_clase = "primary"
     context = {
         "requisicion": requisicion,
         "preparacion_actual": preparacion_actual,
@@ -581,9 +903,24 @@ def proyectos_resultado_almacen(request, pk):
         "validaciones_disponibles": validaciones_disponibles,
         "resumen": resumen,
         "origen": origen,
+        "url_volver": url_volver,
+        "etiqueta_volver": etiqueta_volver,
+        "puede_editar_proyectos": usuario_tiene_permiso(
+            request.user, "PROYECTOS", "editar"
+        ),
+        "consulta_direccion": consulta_direccion,
     }
 
     return render(request, "proyectos/requisiciones/resultado_almacen.html", context)
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "ver")
+@require_GET
+def proyectos_consultar_programacion(request, requisicion_pk, pk):
+    """Consulta histórica para Proyectos; nunca habilita programación."""
+    request.puede_editar_programacion = False
+    return _programar_servicio_direccion(request, requisicion_pk, pk)
 
 
 @login_required
@@ -641,6 +978,7 @@ def requisicion_material_decidir_validacion_proyectos(request, pk, validacion_pk
             f"{reverse('proyectos:resultado_almacen', args=[requisicion.pk])}?embed=1"
         )
 
+    decision_anterior = validacion.decision_proyectos
     validacion.decision_proyectos = decision
     validacion.decision_proyectos_por = request.user
     validacion.fecha_decision_proyectos = timezone.now()
@@ -670,6 +1008,17 @@ def requisicion_material_decidir_validacion_proyectos(request, pk, validacion_pk
             "resultado_proyectos_revisado_por",
             "actualizado_en",
         ]
+    )
+    registrar_evento_servicio(
+        modulo="PROYECTOS", accion="DECISION_TECNICA_PROYECTOS",
+        descripcion=f"Proyectos registró una decisión técnica en {requisicion.folio}.",
+        entidad_tipo="almacen.ValidacionRequisicionAlmacen", entidad_id=validacion.pk,
+        entidad_etiqueta=requisicion.folio, actor=request.user,
+        expediente=requisicion.expediente,
+        antes={"estado": {"decision": decision_anterior}},
+        despues={"estado": {"decision": decision}},
+        referencias={"validacion_id": validacion.pk, "requisicion_id": requisicion.pk},
+        metadatos={"decision": decision},
     )
 
     if revision_completa:
@@ -915,6 +1264,18 @@ def requisicion_material_confirmar_decisiones_proyectos(request, pk):
             f"{reverse('proyectos:resultado_almacen', args=[requisicion.pk])}?embed=1"
         )
 
+    registrar_evento_servicio(
+        modulo="PROYECTOS", accion="DECISIONES_PROYECTOS_CONFIRMADAS",
+        descripcion=f"Proyectos confirmó las decisiones de {requisicion.folio}.",
+        entidad_tipo="ventas.RequisicionMaterialVenta", entidad_id=requisicion.pk,
+        entidad_etiqueta=requisicion.folio, actor=request.user,
+        expediente=requisicion.expediente,
+        despues={"estado": {"revision_confirmada": True}},
+        referencias={"requisicion_id": requisicion.pk, "preparacion_id": preparacion.pk},
+        metadatos={"numero_visita": preparacion.numero_visita},
+        clave_deduplicacion=f"servicio:proyectos-decisiones:{requisicion.pk}",
+    )
+
     resolver_evento_flujo(
         evento="RESULTADO_ALMACEN_ENVIADO",
         referencia_id=requisicion.pk,
@@ -949,9 +1310,7 @@ def requisicion_material_confirmar_decisiones_proyectos(request, pk):
     )
 
 
-@login_required
-@permiso_modulo_required("PROYECTOS", "editar")
-def proyectos_programar_visita(request, requisicion_pk, pk):
+def _programar_servicio_direccion(request, requisicion_pk, pk):
     preparacion = get_object_or_404(
         PreparacionServicioAlmacen.objects
         .select_related(
@@ -963,21 +1322,55 @@ def proyectos_programar_visita(request, requisicion_pk, pk):
         )
         .prefetch_related(
             "instaladores_programados",
+            "participantes_adicionales",
+            "instaladores_operativos",
+            "participantes_operativos",
+            "participaciones_personal__trabajador__area",
+            "participaciones_personal__persona_operativa__trabajador__area",
+            "participaciones_personal__persona_operativa__personal_externo__area",
+            "participaciones_personal__trabajador__puesto",
+            "participaciones_personal__liberada_por",
+            "vales_salida__conclusion_visita__registrada_por",
         ),
         pk=pk,
         requisicion_id=requisicion_pk,
         requisicion__activo=True,
+        requisicion__cotizacion__fecha_envio_proyectos__isnull=False,
     )
 
     requisicion = preparacion.requisicion
+    solicitud_reprogramacion = (
+        SolicitudReprogramacionAlmacen.objects.filter(
+            preparacion=preparacion,
+            estado=SolicitudReprogramacionAlmacen.Estado.PENDIENTE,
+        ).select_related("solicitada_por").order_by("-creada_en", "-pk").first()
+    )
+    horario_sugerido = None
+    if solicitud_reprogramacion:
+        horario_sugerido = timezone.now()
+        if horario_sugerido.second or horario_sugerido.microsecond:
+            horario_sugerido = (horario_sugerido + timedelta(minutes=1)).replace(
+                second=0, microsecond=0
+            )
+    expediente_cerrado = (
+        requisicion.expediente.estado == ExpedienteServicio.EstadoExpediente.CERRADO
+    )
+    _, motivo_bloqueo_operativo = evaluar_reprogramacion_visita(preparacion)
+    puede_editar = bool(getattr(request, "puede_editar_programacion", True))
+    solo_lectura = expediente_cerrado or bool(motivo_bloqueo_operativo) or not puede_editar
+    motivo_solo_lectura = (
+        "El expediente está cerrado. La programación se conserva como historial."
+        if expediente_cerrado
+        else motivo_bloqueo_operativo
+        or "Tu permiso permite consultar la programación, pero no modificarla."
+    )
 
-    tecnicos = tecnicos_instaladores_activos().select_related(
-        "area",
-        "puesto",
-    ).order_by(
-        "nombre",
-        "apellido_paterno",
-        "apellido_materno",
+    tecnicos = personas_responsables_tecnicos_activas()
+    # Compatibilidad temporal con fixtures/históricos anteriores al backfill.
+    tecnicos += list(
+        responsables_tecnicos_servicio_activos()
+        .filter(identidad_operativa__isnull=True)
+        .select_related("area", "puesto")
     )
 
     site_surveys_relacionados = SiteSurveyEntrada.objects.filter(
@@ -989,15 +1382,32 @@ def proyectos_programar_visita(request, requisicion_pk, pk):
             activo=True,
             expediente=requisicion.expediente,
         )
-    instaladores_sugeridos_ids = set(
+    instaladores_sugeridos_ids = {
+        f"persona:{pk}" for pk in
         SiteSurveyInstaladorAsignado.objects.filter(
             site_survey__in=site_surveys_relacionados,
             activo=True,
+            persona_operativa__isnull=False,
+        ).values_list("persona_operativa_id", flat=True)
+    }
+    instaladores_sugeridos_ids.update(
+        str(pk) for pk in SiteSurveyInstaladorAsignado.objects.filter(
+            site_survey__in=site_surveys_relacionados,
+            activo=True,
+            persona_operativa__isnull=True,
             trabajador__isnull=False,
         ).values_list("trabajador_id", flat=True)
     )
 
+    hubo_error_programacion = False
+    instaladores_post = None
+    participantes_adicionales_post = None
     if request.method == "POST":
+        if solo_lectura:
+            messages.error(request, motivo_solo_lectura)
+            return redirect(
+                f"{reverse('direccion:programar_servicio', args=[requisicion.pk, preparacion.pk])}?embed=1"
+            )
         fecha_programada = parse_date(
             request.POST.get("fecha_programada", "").strip()
         )
@@ -1008,70 +1418,235 @@ def proyectos_programar_visita(request, requisicion_pk, pk):
         instaladores_ids = request.POST.getlist(
             "instaladores"
         )
+        participantes_adicionales_ids = request.POST.getlist(
+            "participantes_adicionales"
+        )
+        instaladores_post = instaladores_ids
+        participantes_adicionales_post = participantes_adicionales_ids
 
         observaciones = request.POST.get(
             "observaciones_programacion",
             "",
         )
+        iniciar_ahora = request.POST.get("iniciar_ahora") == "1"
 
         try:
-            programar_visita_servicio(
+            preparacion_programada = programar_visita_servicio(
                 preparacion_id=preparacion.pk,
                 usuario=request.user,
                 fecha_programada=fecha_programada,
                 hora_programada=hora_programada,
                 instaladores_ids=instaladores_ids,
                 observaciones=observaciones,
+                participantes_adicionales_ids=participantes_adicionales_ids,
+                iniciar_ahora=iniciar_ahora,
+            )
+            solicitud_atendida = getattr(
+                preparacion_programada, "solicitud_reprogramacion_atendida", None
+            )
+            if solicitud_atendida:
+                resolver_evento_flujo(
+                    evento="REPROGRAMACION_SOLICITADA_ALMACEN",
+                    referencia_id=solicitud_atendida.pk,
+                    modulo_destino=NotificacionSistema.ModuloDestino.DIRECCION,
+                )
+                for modulo_destino, url_destino in (
+                    (
+                        NotificacionSistema.ModuloDestino.ALMACEN,
+                        reverse("almacen:preparacion_servicio", args=[preparacion.pk]) + "?embed=1",
+                    ),
+                    (
+                        NotificacionSistema.ModuloDestino.PROYECTOS,
+                        reverse("proyectos:resultado_almacen", args=[requisicion.pk]) + "?embed=1",
+                    ),
+                ):
+                    notificar_evento_flujo(
+                        evento="SERVICIO_REPROGRAMADO_POR_DIRECCION",
+                        referencia_id=solicitud_atendida.pk,
+                        titulo="Dirección reprogramó el servicio",
+                        mensaje=f"La visita {preparacion.numero_visita} de {requisicion.folio} tiene un nuevo horario.",
+                        modulo_origen="DIRECCION",
+                        modulo_destino=modulo_destino,
+                        url_destino=url_destino,
+                        tab_id=f"servicio-reprogramado-{preparacion.pk}",
+                        tab_title="Servicio reprogramado",
+                        tab_icon="bi-calendar-check",
+                    )
+                personas_notificables = list(
+                    preparacion_programada.instaladores_operativos.select_related("usuario")
+                ) + list(
+                    preparacion_programada.participantes_operativos.select_related("usuario")
+                )
+                usuarios_notificados = set()
+                for persona in personas_notificables:
+                    if persona.usuario_id and persona.usuario_id not in usuarios_notificados:
+                        usuarios_notificados.add(persona.usuario_id)
+                        notificar_evento_flujo(
+                            evento=f"SERVICIO_REPROGRAMADO_PERSONA_{persona.pk}",
+                            referencia_id=solicitud_atendida.pk,
+                            titulo="Tu servicio fue reprogramado",
+                            mensaje=f"La visita {preparacion.numero_visita} de {requisicion.folio} tiene un nuevo horario.",
+                            modulo_origen="DIRECCION",
+                            modulo_destino=NotificacionSistema.ModuloDestino.GENERAL,
+                            usuario_destino=persona.usuario,
+                            url_destino="/mi-espacio/?embed=1",
+                        )
+                trabajadores_legacy = list(
+                    preparacion_programada.instaladores_programados.filter(
+                        identidad_operativa__isnull=True
+                    ).select_related("usuario")
+                ) + list(
+                    preparacion_programada.participantes_adicionales.filter(
+                        identidad_operativa__isnull=True
+                    ).select_related("usuario")
+                )
+                for trabajador in trabajadores_legacy:
+                    if trabajador.usuario_id and trabajador.usuario_id not in usuarios_notificados:
+                        usuarios_notificados.add(trabajador.usuario_id)
+                        notificar_evento_flujo(
+                            evento=f"SERVICIO_REPROGRAMADO_TRABAJADOR_{trabajador.pk}",
+                            referencia_id=solicitud_atendida.pk,
+                            titulo="Tu servicio fue reprogramado",
+                            mensaje=f"La visita {preparacion.numero_visita} de {requisicion.folio} tiene un nuevo horario.",
+                            modulo_origen="DIRECCION",
+                            modulo_destino=NotificacionSistema.ModuloDestino.GENERAL,
+                            usuario_destino=trabajador.usuario,
+                            url_destino="/mi-espacio/?embed=1",
+                        )
+            resolver_evento_flujo(
+                evento="VISITA_PENDIENTE_PROGRAMACION_DIRECCION",
+                referencia_id=preparacion.pk,
+                modulo_destino=NotificacionSistema.ModuloDestino.DIRECCION,
+            )
+            notificar_evento_flujo(
+                evento="VISITA_PROGRAMADA_DIRECCION",
+                referencia_id=preparacion.pk,
+                titulo="Servicio programado por Dirección",
+                mensaje=f"La visita {preparacion.numero_visita} de {requisicion.folio} ya tiene fecha y personal.",
+                modulo_origen="DIRECCION",
+                modulo_destino=NotificacionSistema.ModuloDestino.PROYECTOS,
+                url_destino=(
+                    f"{reverse('proyectos:servicios_programados')}"
+                    f"?embed=1&visita={preparacion.pk}"
+                ),
+                tab_id="proyectos-servicios-programados",
+                tab_title="Proyectos - Servicios programados",
+                tab_icon="bi-calendar-check",
+                reactivar_si_resuelta=True,
             )
 
             messages.success(
                 request,
                 (
-                    f"La visita {preparacion.numero_visita} "
-                    "fue programada correctamente."
+                    f"El servicio correspondiente a la visita {preparacion.numero_visita} "
+                    "fue programado correctamente."
                 ),
             )
 
-            if (
-                requisicion.estado
-                == RequisicionMaterialVenta.EstadoRequisicion.GENERADA
-            ):
-                return redirect(
-                    f"{reverse('proyectos:requisicion_detail', args=[requisicion.pk])}"
-                    "?embed=1&origen=proyectos_aprobadas"
-                )
-
-            if preparacion.numero_visita > 1 and not preparacion.fecha_solicitud:
-                return redirect(
-                    f"{reverse('proyectos:programar_visita', args=[requisicion.pk, preparacion.pk])}"
-                    "?embed=1"
-                )
-
-            return redirect(
-                f"{reverse('proyectos:resultado_almacen', args=[requisicion.pk])}"
-                "?embed=1"
-            )
+            return redirect(f"{reverse('direccion:programacion_servicios')}?embed=1")
 
         except ErrorProgramacionVisita as exc:
+            hubo_error_programacion = True
             messages.error(
                 request,
                 str(exc),
             )
 
-    instaladores_seleccionados = set(
-        preparacion.instaladores_programados.values_list(
-            "pk",
-            flat=True,
-        )
+    instaladores_seleccionados = {
+        f"persona:{pk}" for pk in preparacion.instaladores_operativos.values_list("pk", flat=True)
+    } | {
+        str(pk) for pk in preparacion.instaladores_programados.filter(
+            identidad_operativa__isnull=True
+        ).values_list("pk", flat=True)
+    }
+    participantes_adicionales_seleccionados = {
+        f"persona:{pk}" for pk in preparacion.participantes_operativos.values_list("pk", flat=True)
+    } | {
+        str(pk) for pk in preparacion.participantes_adicionales.filter(
+            identidad_operativa__isnull=True
+        ).values_list("pk", flat=True)
+    }
+    if hubo_error_programacion:
+        instaladores_seleccionados = set(instaladores_post or [])
+        participantes_adicionales_seleccionados = set(participantes_adicionales_post or [])
+    responsables_persona_ids = {
+        item.pk for item in tecnicos if isinstance(item, PersonaOperativa)
+    }
+    participantes_adicionales = [
+        item for item in personas_activas_para_servicio()
+        if item.pk not in responsables_persona_ids
+        or f"persona:{item.pk}" in participantes_adicionales_seleccionados
+    ]
+    participantes_adicionales += list(
+        trabajadores_activos_para_servicio().filter(identidad_operativa__isnull=True)
     )
 
+    trabajadores_estado = list(tecnicos) + list(participantes_adicionales)
+    personas_estado = [item for item in trabajadores_estado if isinstance(item, PersonaOperativa)]
+    trabajadores_legacy = [item for item in trabajadores_estado if not isinstance(item, PersonaOperativa)]
+    disponibilidad_personas = estados_disponibilidad_personas(personas_estado, preparacion_excluida=preparacion)
+    disponibilidad_trabajadores = estados_disponibilidad(trabajadores_legacy, preparacion_excluida=preparacion)
+    for trabajador in trabajadores_estado:
+        trabajador.disponibilidad_servicio = (
+            disponibilidad_personas if isinstance(trabajador, PersonaOperativa)
+            else disponibilidad_trabajadores
+        )[trabajador.pk]
+        token = (
+            trabajador.selector_operativo
+            if isinstance(trabajador, PersonaOperativa)
+            else str(trabajador.pk)
+        )
+        trabajador.selector_formulario = token
+        trabajador.seleccionado_como_responsable = token in instaladores_seleccionados
+        trabajador.seleccionado_como_acompanante = token in participantes_adicionales_seleccionados
+        trabajador.sugerido_site_survey = token in instaladores_sugeridos_ids
+
+    participaciones = list(
+        preparacion.participaciones_personal.all().order_by(
+            "fecha_asignacion", "pk"
+        )
+    )
     context = {
         "preparacion": preparacion,
         "requisicion": requisicion,
         "tecnicos": tecnicos,
         "instaladores_seleccionados": instaladores_seleccionados,
         "instaladores_sugeridos_ids": instaladores_sugeridos_ids,
+        "participantes_adicionales": participantes_adicionales,
+        "participantes_adicionales_seleccionados": participantes_adicionales_seleccionados,
+        "expandir_participantes_adicionales": bool(
+            participantes_adicionales_seleccionados
+        ),
         "pendiente_envio_almacen": not preparacion_enviada_almacen(preparacion),
+        "disponibilidad_url": "" if solo_lectura else reverse(
+            "direccion:disponibilidad_personal", args=[preparacion.pk]
+        ),
+        "solo_lectura": solo_lectura,
+        "motivo_solo_lectura": motivo_solo_lectura,
+        "solicitud_reprogramacion": solicitud_reprogramacion,
+        "fecha_formulario": (
+            horario_sugerido.date() if horario_sugerido else preparacion.fecha_programada
+        ),
+        "hora_formulario": (
+            horario_sugerido.time() if horario_sugerido else preparacion.hora_programada
+        ),
+        "participaciones_historicas": participaciones,
+        "participaciones_vigentes": [
+            item for item in participaciones
+            if item.estado == item.Estado.ASIGNADA
+        ],
+        "participaciones_cerradas": [
+            item for item in participaciones
+            if item.estado != item.Estado.ASIGNADA
+        ],
+        "conclusion_visita": next(
+            (
+                getattr(vale, "conclusion_visita", None)
+                for vale in reversed(list(preparacion.vales_salida.all()))
+                if hasattr(vale, "conclusion_visita")
+            ),
+            None,
+        ),
     }
 
     return render(
@@ -1081,12 +1656,62 @@ def proyectos_programar_visita(request, requisicion_pk, pk):
     )
 
 
+def _disponibilidad_personal_direccion(request, pk):
+    preparacion = get_object_or_404(
+        PreparacionServicioAlmacen.objects.select_related("requisicion"),
+        pk=pk,
+    )
+    personas = personas_activas_para_servicio()
+    estados_personas = estados_disponibilidad_personas(
+        personas,
+        preparacion_excluida=preparacion,
+    )
+    trabajadores_legacy = list(
+        trabajadores_activos_para_servicio().filter(identidad_operativa__isnull=True)
+    )
+    estados_legacy = estados_disponibilidad(
+        trabajadores_legacy, preparacion_excluida=preparacion
+    )
+    return JsonResponse({
+        "trabajadores": {
+            **{
+                f"persona:{persona_id}": serializar_estado(estado)
+                for persona_id, estado in estados_personas.items()
+            },
+            **{
+                str(trabajador_id): serializar_estado(estado)
+                for trabajador_id, estado in estados_legacy.items()
+            },
+        }
+    })
+
+
+@login_required
+@permiso_modulo_required("DIRECCION", "editar")
+def proyectos_programar_visita(request, requisicion_pk, pk):
+    """Compatibilidad de URL histórica; la operación pertenece a Dirección."""
+    return redirect(
+        f"{reverse('direccion:programar_servicio', args=[requisicion_pk, pk])}?embed=1"
+    )
+
+
+@login_required
+@permiso_modulo_required("DIRECCION", "editar")
+@require_POST
+def proyectos_disponibilidad_personal(request, pk):
+    return _disponibilidad_personal_direccion(request, pk)
+
+
 def _render_conciliacion_visita(request, pk, modo):
     preparacion = get_object_or_404(
         PreparacionServicioAlmacen.objects.select_related(
             "requisicion__cliente", "requisicion__cotizacion", "requisicion__expediente"
         ),
         pk=pk,
+    )
+    expediente = preparacion.requisicion.expediente
+    permite_registrar_adicionales = (
+        expediente.estado != ExpedienteServicio.EstadoExpediente.CERRADO
     )
     return render(
         request,
@@ -1095,6 +1720,7 @@ def _render_conciliacion_visita(request, pk, modo):
             "conciliacion": consultar_conciliacion_visita(preparacion),
             "preparacion": preparacion,
             "modo": modo,
+            "permite_registrar_adicionales": permite_registrar_adicionales,
         },
     )
 
@@ -1124,6 +1750,98 @@ def _render_conciliacion_servicio(request, pk, modo):
 @permiso_modulo_required("PROYECTOS", "ver")
 def proyectos_conciliacion_servicio(request, pk):
     return _render_conciliacion_servicio(request, pk, "PROYECTOS")
+
+
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "ver")
+@require_GET
+def servicios_programados_index(request):
+    """Bandeja de visitas programadas; no ejecuta cambios operativos."""
+    from django.core.paginator import Paginator
+
+    q = request.GET.get("q", "").strip()[:120]
+    visita = request.GET.get("visita", "").strip()
+    preparaciones = (
+        PreparacionServicioAlmacen.objects.select_related(
+            "requisicion__cotizacion", "requisicion__cliente",
+            "requisicion__expediente",
+        )
+        .prefetch_related(
+            "instaladores_operativos__trabajador",
+            "instaladores_operativos__personal_externo",
+            "instaladores_programados",
+            "participantes_operativos",
+            "participantes_adicionales",
+            "vales_salida__conclusion_visita",
+            "vales_salida__devoluciones",
+            "vales_salida__incidencias_devolucion",
+        )
+        .filter(
+            requisicion__activo=True,
+            requisicion__cotizacion__fecha_envio_proyectos__isnull=False,
+            fecha_programada__isnull=False,
+        )
+        .exclude(estado=PreparacionServicioAlmacen.Estado.CANCELADA)
+        .order_by("-fecha_programada", "-hora_programada", "-pk")
+    )
+    if q:
+        preparaciones = preparaciones.filter(
+            Q(requisicion__folio__icontains=q)
+            | Q(requisicion__cotizacion__folio__icontains=q)
+            | Q(requisicion__expediente__folio__icontains=q)
+            | Q(requisicion__cliente__nombre_comercial__icontains=q)
+        )
+    # La campanita enlaza a una visita concreta, sin permitir URLs arbitrarias.
+    if visita:
+        if not visita.isascii() or not visita.isdecimal() or len(visita) > 18:
+            preparaciones = preparaciones.none()
+        else:
+            preparaciones = preparaciones.filter(pk=int(visita))
+
+    pagina = Paginator(preparaciones, 25).get_page(request.GET.get("pagina"))
+    for item in pagina.object_list:
+        canonicos = list(item.instaladores_operativos.all())
+        ids_trabajadores = {p.trabajador_id for p in canonicos if p.trabajador_id}
+        item.responsables_visibles = canonicos + [
+            t for t in item.instaladores_programados.all()
+            if t.pk not in ids_trabajadores
+        ]
+        acompanantes = list(item.participantes_operativos.all())
+        ids_acompanantes = {p.trabajador_id for p in acompanantes if p.trabajador_id}
+        item.total_acompanantes = len(acompanantes) + sum(
+            1 for t in item.participantes_adicionales.all()
+            if t.pk not in ids_acompanantes
+        )
+        vales = list(item.vales_salida.all())
+        conclusion = next(
+            (getattr(vale, "conclusion_visita", None)
+             for vale in reversed(vales) if hasattr(vale, "conclusion_visita")),
+            None,
+        )
+        if (item.requisicion.expediente
+                and item.requisicion.expediente.estado == ExpedienteServicio.EstadoExpediente.CERRADO):
+            item.estado_vista, item.clase_estado = "Servicio cerrado", "success"
+        elif conclusion and conclusion.resultado == ConclusionVisitaAlmacen.Resultado.REQUIERE_OTRA_VISITA:
+            item.estado_vista, item.clase_estado = "Requiere otra visita", "warning"
+        elif conclusion:
+            item.estado_vista, item.clase_estado = "Trabajo concluido", "success"
+        elif (item.estado == PreparacionServicioAlmacen.Estado.ENTREGADA
+                or any(vale.fecha_entrega is not None or
+                       vale.estado in {"ENTREGADO", "VISITA_TERMINADA"} or
+                       bool(vale.devoluciones.all()) or
+                       bool(vale.incidencias_devolucion.all()) for vale in vales)):
+            item.estado_vista, item.clase_estado = "En ejecución o conciliación", "warning"
+        else:
+            item.estado_vista, item.clase_estado = "Programado", "info"
+
+    return render(request, "proyectos/servicios/programados.html", {
+        "pagina": pagina,
+        "q": q,
+        "visita": visita,
+        "puede_editar_proyectos": usuario_tiene_permiso(request.user, "PROYECTOS", "editar"),
+    })
 
 
 @login_required
@@ -1162,6 +1880,7 @@ def proyectos_resultados_almacen_index(request):
         .prefetch_related(
             validaciones_prefetch,
             "preparaciones_almacen__vales_salida__conclusion_visita",
+            "preparaciones_almacen__instaladores_programados",
         )
         .filter(
             activo=True,
@@ -1208,6 +1927,12 @@ def proyectos_resultados_almacen_index(request):
         )
 
     requisiciones_lista = []
+    responsables_tecnicos_activos_ids = set(
+        responsables_tecnicos_servicio_activos().values_list("pk", flat=True)
+    )
+    responsables_operativos_activos_ids = {
+        persona.pk for persona in personas_responsables_tecnicos_activas()
+    }
 
     for requisicion in requisiciones:
         validaciones = getattr(requisicion, "validaciones_resultado", [])
@@ -1275,6 +2000,39 @@ def proyectos_resultados_almacen_index(request):
             if ultima_preparacion and not preparacion_enviada_almacen(ultima_preparacion)
             else None
         )
+        requisicion.estado_envio_visita = None
+        requisicion.puede_enviar_visita_almacen = False
+        if ultima_preparacion and ultima_preparacion.numero_visita > 1:
+            personas_ids = set(
+                ultima_preparacion.instaladores_operativos.values_list("pk", flat=True)
+            )
+            instaladores_legacy_ids = set(
+                ultima_preparacion.instaladores_programados.filter(
+                    identidad_operativa__isnull=True
+                ).values_list("pk", flat=True)
+            )
+            personal_tecnico_valido = bool(
+                personas_ids or instaladores_legacy_ids
+            ) and personas_ids.issubset(
+                responsables_operativos_activos_ids
+            ) and instaladores_legacy_ids.issubset(
+                responsables_tecnicos_activos_ids
+            )
+            programacion_completa = bool(
+                ultima_preparacion.fecha_programada and personal_tecnico_valido
+            )
+            if preparacion_enviada_almacen(ultima_preparacion):
+                requisicion.estado_envio_visita = "ENVIADA_ALMACEN"
+            elif programacion_completa:
+                requisicion.estado_envio_visita = "LISTA_ENVIAR"
+                requisicion.puede_enviar_visita_almacen = bool(
+                    ultima_preparacion.estado
+                    == PreparacionServicioAlmacen.Estado.PENDIENTE
+                    and requisicion.expediente.estado
+                    != ExpedienteServicio.EstadoExpediente.CERRADO
+                )
+            else:
+                requisicion.estado_envio_visita = "PENDIENTE_PROGRAMACION"
         ultimo_vale = (
             vale_operativo_preparacion(ultima_preparacion)
             if ultima_preparacion
@@ -1290,6 +2048,7 @@ def proyectos_resultados_almacen_index(request):
             if ultima_preparacion
             else None
         )
+        requisicion.ultima_conclusion = ultima_conclusion
         requisicion.puede_definir_resultado_visita = bool(
             ultimo_vale
             and vales_preparacion_terminados(ultima_preparacion)
@@ -1311,6 +2070,12 @@ def proyectos_resultados_almacen_index(request):
         "q": q,
         "seguimiento": seguimiento,
         "incidencia": incidencia,
+        "puede_crear_proyectos": usuario_tiene_permiso(
+            request.user, "PROYECTOS", "crear"
+        ),
+        "puede_editar_proyectos": usuario_tiene_permiso(
+            request.user, "PROYECTOS", "editar"
+        ),
     }
 
     return render(request, "proyectos/resultados_almacen/index.html", context)
@@ -1376,8 +2141,24 @@ def conclusion_visita(request, vale_id):
             return redirect(f"{reverse('proyectos:resultados_almacen')}?embed=1")
         except ErrorPagoPendienteServicio as error:
             alerta_pago_pendiente = True
+            registrar_rechazo_servicio(
+                modulo="PROYECTOS", operacion="CERRAR_SERVICIO", motivo=error,
+                entidad_tipo="almacen.ValeSalidaAlmacen", entidad_id=vale.pk,
+                entidad_etiqueta=vale.folio, actor=request.user,
+                expediente=vale.preparacion.requisicion.expediente,
+                referencias={"vale_id": vale.pk, "preparacion_id": vale.preparacion_id,
+                             "requisicion_id": vale.preparacion.requisicion_id},
+            )
             messages.error(request, str(error))
         except ErrorConclusionVisita as error:
+            registrar_rechazo_servicio(
+                modulo="PROYECTOS", operacion="CONCLUIR_O_CERRAR_SERVICIO", motivo=error,
+                entidad_tipo="almacen.ValeSalidaAlmacen", entidad_id=vale.pk,
+                entidad_etiqueta=vale.folio, actor=request.user,
+                expediente=vale.preparacion.requisicion.expediente,
+                referencias={"vale_id": vale.pk, "preparacion_id": vale.preparacion_id,
+                             "requisicion_id": vale.preparacion.requisicion_id},
+            )
             messages.error(request, str(error))
     return render(
         request,
@@ -1422,10 +2203,22 @@ def preparar_siguiente_visita(request, pk):
             )
             messages.success(
                 request,
-                f"La visita {preparacion.numero_visita} fue creada. Ahora programa fecha y técnicos.",
+                f"La visita {preparacion.numero_visita} fue creada y se notificó a Dirección para programarla.",
+            )
+            notificar_evento_flujo(
+                evento="VISITA_PENDIENTE_PROGRAMACION_DIRECCION",
+                referencia_id=preparacion.pk,
+                titulo="Visita sucesiva lista para programar",
+                mensaje=f"Dirección debe programar la visita {preparacion.numero_visita} de {requisicion.folio}.",
+                modulo_origen="PROYECTOS",
+                modulo_destino=NotificacionSistema.ModuloDestino.DIRECCION,
+                url_destino=reverse("direccion:programar_servicio", args=[requisicion.pk, preparacion.pk]) + "?embed=1",
+                tab_id=f"direccion-programar-servicio-{preparacion.pk}",
+                tab_title="Dirección - Programar visita sucesiva",
+                tab_icon="bi-calendar-plus",
             )
             return redirect(
-                f"{reverse('proyectos:programar_visita', args=[requisicion.pk, preparacion.pk])}?embed=1"
+                f"{reverse('proyectos:resultado_almacen', args=[requisicion.pk])}?embed=1"
             )
         except ErrorConclusionVisita as error:
             messages.error(request, str(error))
@@ -1485,7 +2278,7 @@ def enviar_siguiente_visita_almacen(request, pk):
         messages.error(request, str(error))
         preparacion = get_object_or_404(PreparacionServicioAlmacen, pk=pk)
         return redirect(
-            f"{reverse('proyectos:programar_visita', args=[preparacion.requisicion_id, preparacion.pk])}?embed=1"
+            f"{reverse('proyectos:resultado_almacen', args=[preparacion.requisicion_id])}?embed=1"
         )
 
 
@@ -1497,11 +2290,31 @@ def cerrar_servicio(request, vale_id):
         expediente = cerrar_servicio_desde_visita(vale_id, request.user)
         messages.success(request, f"El servicio {expediente.folio} fue cerrado correctamente.")
     except ErrorPagoPendienteServicio as error:
+        vale = get_object_or_404(ValeSalidaAlmacen.objects.select_related(
+            "preparacion__requisicion__expediente"), pk=vale_id)
+        registrar_rechazo_servicio(
+            modulo="PROYECTOS", operacion="CERRAR_SERVICIO", motivo=error,
+            entidad_tipo="almacen.ValeSalidaAlmacen", entidad_id=vale.pk,
+            entidad_etiqueta=vale.folio, actor=request.user,
+            expediente=vale.preparacion.requisicion.expediente,
+            referencias={"vale_id": vale.pk, "preparacion_id": vale.preparacion_id,
+                         "requisicion_id": vale.preparacion.requisicion_id},
+        )
         messages.error(request, str(error))
         return redirect(
             f"{reverse('proyectos:conclusion_visita', args=[vale_id])}"
             "?embed=1&pago_pendiente=1"
         )
     except ErrorConclusionVisita as error:
+        vale = get_object_or_404(ValeSalidaAlmacen.objects.select_related(
+            "preparacion__requisicion__expediente"), pk=vale_id)
+        registrar_rechazo_servicio(
+            modulo="PROYECTOS", operacion="CERRAR_SERVICIO", motivo=error,
+            entidad_tipo="almacen.ValeSalidaAlmacen", entidad_id=vale.pk,
+            entidad_etiqueta=vale.folio, actor=request.user,
+            expediente=vale.preparacion.requisicion.expediente,
+            referencias={"vale_id": vale.pk, "preparacion_id": vale.preparacion_id,
+                         "requisicion_id": vale.preparacion.requisicion_id},
+        )
         messages.error(request, str(error))
     return redirect(f"{reverse('proyectos:conclusion_visita', args=[vale_id])}?embed=1")

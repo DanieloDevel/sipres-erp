@@ -1,0 +1,36 @@
+<article class="correccion-snapshot">
+  {% if not snapshot.disponible %}
+    <div class="correccion-snapshot-vacio"><i class="bi bi-hourglass-split"></i><span>La corrección todavía está pendiente de atención.</span></div>
+  {% else %}
+    <header class="correccion-snapshot-header">
+      <div><span class="correccion-snapshot-folio">{{ snapshot.folio }}</span><small>Versión {{ snapshot.version }}</small></div>
+      <span class="badge bg-light text-dark">{{ snapshot.estado }}</span>
+    </header>
+    <div class="correccion-snapshot-identidad">
+      <div><small>Cliente</small><strong>{{ snapshot.cliente }}</strong></div>
+      <div><small>Expediente</small><strong>{{ snapshot.expediente }}</strong></div>
+    </div>
+    <div class="correccion-snapshot-datos">
+      <div class="{% if 'asunto' in snapshot.campos_cambiados %}es-cambio{% endif %}"><small>Asunto</small><span>{{ snapshot.asunto }}</span></div>
+      <div class="{% if 'condicion_pago' in snapshot.campos_cambiados %}es-cambio{% endif %}"><small>Condición de pago</small><span>{{ snapshot.condicion_pago }}</span></div>
+      <div class="{% if 'tiempo_entrega' in snapshot.campos_cambiados %}es-cambio{% endif %}"><small>Tiempo de entrega</small><span>{{ snapshot.tiempo_entrega }}</span></div>
+    </div>
+    <div class="table-responsive correccion-partidas"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>#</th><th>Concepto</th><th>Cant.</th><th>Unidad</th><th class="text-end">Precio</th><th class="text-end">Importe</th></tr></thead>
+      <tbody>{% for partida in snapshot.partidas %}<tr class="{% if partida.tipo_cambio %}partida-{{ partida.tipo_cambio }}{% endif %}">
+        <td>{{ partida.partida }}</td>
+        <td class="{% if 'concepto' in partida.campos_cambiados or 'descripcion' in partida.campos_cambiados %}es-cambio{% endif %}"><strong>{{ partida.concepto }}</strong>{% if partida.descripcion and partida.descripcion != partida.concepto %}<small>{{ partida.descripcion }}</small>{% endif %}{% if partida.tipo_cambio %}<span class="correccion-cambio-badge">{{ partida.tipo_cambio|title }}</span>{% endif %}</td>
+        <td class="{% if 'cantidad' in partida.campos_cambiados %}es-cambio{% endif %}">{{ partida.cantidad }}</td>
+        <td class="{% if 'unidad' in partida.campos_cambiados %}es-cambio{% endif %}">{{ partida.unidad }}</td>
+        <td class="text-end {% if 'precio_unitario' in partida.campos_cambiados %}es-cambio{% endif %}">{{ partida.precio_unitario }}{% if partida.sin_costo_adicional %}<br><small>Sin costo adicional</small>{% endif %}</td>
+        <td class="text-end {% if 'importe' in partida.campos_cambiados %}es-cambio{% endif %}">{{ partida.importe }}</td>
+      </tr>{% empty %}<tr><td colspan="6" class="text-center text-muted">Sin partidas registradas.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if snapshot.condiciones_comerciales %}<section class="correccion-condiciones {% if 'condiciones_comerciales' in snapshot.campos_cambiados %}es-cambio{% endif %}"><small>Condiciones comerciales</small><p>{{ snapshot.condiciones_comerciales|linebreaksbr }}</p></section>{% endif %}
+    <footer class="correccion-totales">
+      <div class="{% if 'subtotal' in snapshot.campos_cambiados %}es-cambio{% endif %}"><span>Subtotal</span><strong>{{ snapshot.subtotal }}</strong></div>
+      <div class="{% if 'iva' in snapshot.campos_cambiados %}es-cambio{% endif %}"><span>IVA</span><strong>{{ snapshot.iva }}</strong></div>
+      <div class="total {% if 'total' in snapshot.campos_cambiados %}es-cambio{% endif %}"><span>Total</span><strong>{{ snapshot.total }}</strong></div>
+    </footer>
+  {% endif %}
+</article>

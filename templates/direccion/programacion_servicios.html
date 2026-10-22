@@ -1,0 +1,19 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Programación de servicios{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/direccion/programacion_servicios.css' %}?v=1">{% endblock %}
+{% block content %}
+<div class="sipres-page direccion-programacion-page">
+  <header class="sipres-page-header"><div class="sipres-page-header__content"><h1 class="sipres-page-title">Programación de servicios</h1><p class="sipres-page-subtitle">Programa visitas activas y consulta el historial operativo sin alterar asignaciones concluidas.</p></div><div class="sipres-page-actions"><a class="sipres-btn sipres-btn-secondary" href="{% url 'ventas:seguimiento_servicios' %}?embed=1"><i class="bi bi-signpost-split"></i> Seguimiento</a></div></header>
+  <section class="sipres-card direccion-programacion-card"><div class="table-responsive"><table class="table direccion-programacion-table mb-0">
+    <thead><tr><th>Expediente / cotización</th><th>Cliente</th><th>Visita</th><th>Programación</th><th>Personal</th><th>Estado operativo</th><th class="text-end">Acción</th></tr></thead>
+    <tbody>{% for item in preparaciones %}<tr class="{% if item.solo_consulta %}is-historical{% endif %}">
+      <td><strong>{{ item.requisicion.expediente.folio|default:"Sin expediente" }}</strong><small>{{ item.requisicion.cotizacion.folio }}</small></td><td>{{ item.requisicion.cliente.nombre_comercial }}</td><td><span class="direccion-visit-number">{{ item.numero_visita }}</span></td>
+      <td>{% if item.fecha_programada %}<strong>{{ item.fecha_programada|date:"d/m/Y" }}</strong><small>{% if item.hora_programada %}{{ item.hora_programada|time:"H:i" }} h{% else %}Sin hora definida{% endif %}</small>{% else %}<span class="sipres-badge sipres-badge--pending">Pendiente</span>{% endif %}</td>
+      <td><strong>{{ item.total_responsables }}</strong> responsable{{ item.total_responsables|pluralize:"es" }}<small>{{ item.total_acompanantes }} participante{{ item.total_acompanantes|pluralize:"s" }} adicional{{ item.total_acompanantes|pluralize:"es" }}</small></td>
+      <td><span class="sipres-badge {{ item.estado_operativo_clase }}">{{ item.estado_operativo_texto }}</span></td>
+      <td class="text-end"><div class="d-flex justify-content-end gap-2 flex-wrap"><a class="sipres-btn {% if item.solo_consulta %}sipres-btn-secondary{% else %}sipres-btn-primary{% endif %} sipres-btn-sm" href="{% url 'direccion:programar_servicio' item.requisicion_id item.pk %}?embed=1"><i class="bi {% if item.solo_consulta %}bi-eye{% else %}bi-calendar-check{% endif %}"></i>{% if item.solo_consulta %}Consultar servicio{% elif item.fecha_programada %}Reprogramar{% else %}Programar{% endif %}</a>{% if item.requisicion.resultado_almacen_enviado %}<a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="{% url 'proyectos:resultado_almacen' item.requisicion_id %}?embed=1&amp;origen=direccion_programacion"><i class="bi bi-box-seam"></i> Resultado de Almacén</a>{% endif %}</div></td>
+    </tr>{% empty %}<tr><td colspan="7"><div class="direccion-empty"><i class="bi bi-calendar2-check"></i><strong>No hay servicios para mostrar</strong><span>Las visitas activas e históricas aparecerán aquí.</span></div></td></tr>{% endfor %}</tbody>
+  </table></div></section>
+</div>
+{% endblock %}

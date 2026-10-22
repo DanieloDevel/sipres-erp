@@ -72,7 +72,7 @@
         <div class="row g-4">
             <div class="col-12 col-lg-4">
                 {% if producto.imagen %}
-                    <img src="{{ producto.imagen.url }}"
+                    <img src="{{ producto.imagen_url_protegida }}"
                          alt="{{ producto.nombre }}"
                          class="ventas-product-image-detail">
                 {% else %}

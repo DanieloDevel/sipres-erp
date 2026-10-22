@@ -1,16 +1,18 @@
 {% extends "base/base_embed.html" %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block title %}Site Surveys recibidos{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/ventas/pages/site_surveys.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_importar_site_survey.css' %}?v=2">
 {% endblock %}
 
 {% block content %}
 
 <div class="ui-page ventas-page site-surveys-page">
+    {% tiene_permiso request.user "VENTAS" "crear" as puede_importar_site_survey %}
 
     <div class="ui-header">
         <div>
@@ -23,6 +25,15 @@
                 Levantamientos recibidos por API, Word, PDF o captura manual para iniciar el flujo comercial.
             </p>
         </div>
+        {% if puede_importar_site_survey %}
+            <div class="ui-header-actions">
+                <button type="button" class="btn btn-primary"
+                        data-bs-toggle="modal" data-bs-target="#modalImportarSiteSurvey">
+                    <i class="bi bi-filetype-json"></i>
+                    Importar Site Survey
+                </button>
+            </div>
+        {% endif %}
     </div>
 
     <div class="ui-card">
@@ -173,5 +184,61 @@
     </div>
 
 </div>
+
+{% if puede_importar_site_survey %}
+<div class="modal fade" id="modalImportarSiteSurvey" tabindex="-1"
+     aria-labelledby="modalImportarSiteSurveyLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0">
+            <form method="post" enctype="multipart/form-data"
+                  class="js-site-survey-import-form"
+                  action="{% url 'ventas:site_survey_importar_archivo' %}"
+                  data-max-bytes="{{ site_survey_import_max_bytes }}">
+                {% csrf_token %}
+                <input type="hidden" name="embed" value="{% if request.GET.embed == '1' %}1{% else %}0{% endif %}">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title" id="modalImportarSiteSurveyLabel">
+                            <i class="bi bi-filetype-json"></i>
+                            Importar Site Survey
+                        </h5>
+                        <small class="text-muted">Registrar un levantamiento para iniciar su revisión comercial</small>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small">
+                        La carga solo registra el levantamiento. No crea clientes, expedientes,
+                        cotizaciones, productos ni movimientos de inventario.
+                    </p>
+                    <label class="form-label" for="siteSurveyArchivo">Archivo JSON</label>
+                    <input class="form-control js-site-survey-file" id="siteSurveyArchivo"
+                           type="file" name="archivo" accept=".json,application/json"
+                           aria-describedby="siteSurveyArchivoAyuda" required>
+                    <div id="siteSurveyArchivoAyuda" class="form-text">
+                        Archivo UTF-8 con tamaño máximo de {{ site_survey_import_max_bytes|filesizeformat }}.
+                    </div>
+                    <div class="site-survey-file-summary js-site-survey-file-summary d-none"
+                         role="status" aria-live="polite">
+                        <i class="bi bi-file-earmark-code"></i>
+                        <span class="js-site-survey-file-name"></span>
+                        <small class="js-site-survey-file-size"></small>
+                    </div>
+                    <div class="alert d-none mt-3 mb-0 js-site-survey-import-message"
+                         role="alert" aria-live="assertive"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary js-site-survey-import-submit">
+                        <i class="bi bi-upload js-site-survey-import-icon"></i>
+                        <span class="js-site-survey-import-text">Validar e importar</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script src="{% static 'js/modules/ventas/cotizaciones/importar_site_survey.js' %}?v=2"></script>
+{% endif %}
 
 {% endblock %}

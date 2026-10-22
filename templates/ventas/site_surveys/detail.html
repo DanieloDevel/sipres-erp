@@ -250,17 +250,17 @@
                         {% for asignacion in site_survey.instaladores_asignados.all %}
                             <div>
                                 {{ asignacion.nombre_snapshot }}
-                                {% if asignacion.trabajador_id %}
-                                    <span class="text-success">(vinculado)</span>
+                                {% if asignacion.esta_vinculado %}
+                                    <span class="text-success">(vinculado con {{ asignacion.persona_asignada.nombre_completo }})</span>
                                 {% else %}
                                     <span class="text-danger">(pendiente de vincular con RH)</span>
                                     <form method="post" class="d-flex gap-2 mt-2"
                                           action="{% url 'ventas:site_survey_vincular_instalador' site_survey.pk asignacion.pk %}?embed=1">
                                         {% csrf_token %}
-                                        <select name="trabajador_id" class="form-select form-select-sm" required>
+                                        <select name="persona_operativa_id" class="form-select form-select-sm" required>
                                             <option value="">Seleccionar técnico real...</option>
                                             {% for tecnico in tecnicos_instaladores %}
-                                            <option value="{{ tecnico.pk }}">{{ tecnico.nombre_completo }}</option>
+                                            <option value="{{ tecnico.pk }}">{{ tecnico.nombre_completo }}{% if tecnico.es_personal_externo %} · Personal externo{% endif %}</option>
                                             {% endfor %}
                                         </select>
                                         <button type="submit" class="btn btn-sm btn-primary">Vincular</button>

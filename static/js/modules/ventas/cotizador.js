@@ -545,6 +545,63 @@ document.addEventListener("DOMContentLoaded", function () {
             });
         }
 
+        async function agruparPartidasPorUnidad() {
+            if (ordenGuardandose) {
+                return;
+            }
+            ordenGuardandose = true;
+            tabla.classList.add("is-saving-order");
+            try {
+                const sistemaGuardado = window.SiPRESCotizacionGuardado;
+                if (sistemaGuardado && sistemaGuardado.hayCambiosPendientes()) {
+                    const guardadoCorrecto = await sistemaGuardado.guardarCambios({
+                        recargar: false,
+                    });
+                    if (!guardadoCorrecto) {
+                        throw new Error("Guarda o corrige los cambios pendientes antes de reordenar.");
+                    }
+                }
+                const response = await fetch(reorderUrl, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": window.SIPRES_COTIZADOR_CSRF || "",
+                        "X-Requested-With": "XMLHttpRequest",
+                    },
+                    body: JSON.stringify({ modo: "agrupar_unidades" }),
+                });
+                const data = await response.json();
+                if (!response.ok || !data.ok || !Array.isArray(data.orden)) {
+                    throw new Error(data.message || "No se pudieron reordenar las partidas.");
+                }
+                const filas = new Map(
+                    Array.from(tbody.querySelectorAll(".js-cotizador-sortable-row"))
+                        .map(function (fila) { return [String(fila.dataset.detalleId), fila]; })
+                );
+                data.orden.forEach(function (detalleId) {
+                    const fila = filas.get(String(detalleId));
+                    if (fila) {
+                        tbody.appendChild(fila);
+                    }
+                });
+                actualizarNumerosVisuales();
+                window.SiPREsModal.informar({
+                    titulo: "Orden guardado",
+                    mensaje: data.message,
+                    variante: "success",
+                });
+            } catch (error) {
+                window.SiPREsModal.informar({
+                    titulo: "No se pudo reordenar",
+                    mensaje: error.message || "No se pudieron reordenar las partidas.",
+                    variante: "danger",
+                });
+            } finally {
+                ordenGuardandose = false;
+                tabla.classList.remove("is-saving-order");
+            }
+        }
+
         function limpiarReordenamiento() {
             detenerAutoScroll();
 
@@ -802,6 +859,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 window.location.reload();
             }
         });
+        const botonAgrupar = document.querySelector(".js-cotizador-agrupar-unidades");
+        if (botonAgrupar) {
+            botonAgrupar.addEventListener("click", agruparPartidasPorUnidad);
+        }
         /* Botones móviles subir/bajar */
         document.querySelectorAll(".js-cotizador-row-move").forEach(function (boton) {
             boton.addEventListener("click", function () {

@@ -1,4 +1,5 @@
 from django.contrib import admin
+from apps.sistema.admin_mixins import AdminAuditableMixin
 
 from .models import (
     Cliente,
@@ -67,7 +68,7 @@ class ClienteFiscalInline(admin.StackedInline):
 
 
 @admin.register(Cliente)
-class ClienteAdmin(admin.ModelAdmin):
+class ClienteAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         "nombre_comercial",
         "tipo_cliente",
@@ -104,7 +105,7 @@ class ClienteAdmin(admin.ModelAdmin):
 
 
 @admin.register(ContactoCliente)
-class ContactoClienteAdmin(admin.ModelAdmin):
+class ContactoClienteAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         "nombre",
         "cliente",
@@ -129,7 +130,7 @@ class ContactoClienteAdmin(admin.ModelAdmin):
 
 
 @admin.register(DireccionCliente)
-class DireccionClienteAdmin(admin.ModelAdmin):
+class DireccionClienteAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         "cliente",
         "tipo",
@@ -158,7 +159,7 @@ class DireccionClienteAdmin(admin.ModelAdmin):
 
 
 @admin.register(ClienteFiscal)
-class ClienteFiscalAdmin(admin.ModelAdmin):
+class ClienteFiscalAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         "razon_social",
         "rfc",
@@ -206,7 +207,7 @@ class CotizacionDetalleInline(admin.TabularInline):
 
 
 @admin.register(ClaveSAT)
-class ClaveSATAdmin(admin.ModelAdmin):
+class ClaveSATAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         "clave",
         "descripcion",
@@ -227,7 +228,7 @@ class ClaveSATAdmin(admin.ModelAdmin):
 
 
 @admin.register(UnidadSAT)
-class UnidadSATAdmin(admin.ModelAdmin):
+class UnidadSATAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         "clave",
         "descripcion",
@@ -265,7 +266,7 @@ class PrecioProductoCotizableInline(admin.TabularInline):
 
 
 @admin.register(ProductoCotizable)
-class ProductoCotizableAdmin(admin.ModelAdmin):
+class ProductoCotizableAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         "codigo_interno",
         "nombre",
@@ -379,7 +380,7 @@ class ProductoCotizableAdmin(admin.ModelAdmin):
 
 
 @admin.register(PrecioProductoCotizable)
-class PrecioProductoCotizableAdmin(admin.ModelAdmin):
+class PrecioProductoCotizableAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         "producto",
         "costo",
@@ -654,7 +655,7 @@ class CotizacionDetalleAdmin(admin.ModelAdmin):
 
 
 @admin.register(ReglaSugerenciaServicio)
-class ReglaSugerenciaServicioAdmin(admin.ModelAdmin):
+class ReglaSugerenciaServicioAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         "nombre",
         "servicio_sugerido",
@@ -704,7 +705,7 @@ class SugerenciaServicioIgnoradaAdmin(admin.ModelAdmin):
 
 
 @admin.register(ConfiguracionEnvioCotizaciones)
-class ConfiguracionEnvioCotizacionesAdmin(admin.ModelAdmin):
+class ConfiguracionEnvioCotizacionesAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
         "nombre",
         "activo",

@@ -120,7 +120,7 @@
                         <td>
                             <div class="ventas-product-cell">
                                 {% if producto.imagen %}
-                                    <img src="{{ producto.imagen.url }}"
+                                    <img src="{{ producto.imagen_url_protegida }}"
                                          alt="{{ producto.nombre }}"
                                          class="ventas-product-thumb">
                                 {% else %}

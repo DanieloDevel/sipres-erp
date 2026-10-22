@@ -72,6 +72,8 @@
 
         <div class="ui-actions-grid">
 
+            <a href="{% url 'ventas:adicionales_por_cotizar' %}?embed=1" class="ui-action-card" data-open-tab="true" data-tab-id="ventas-adicionales" data-tab-title="Ventas - Adicionales por cotizar" data-tab-icon="bi-plus-square" data-tab-url="{% url 'ventas:adicionales_por_cotizar' %}?embed=1"><i class="bi bi-plus-square"></i><strong>Adicionales por cotizar</strong><span>Conceptos conciliados y validados por Proyectos.</span></a>
+
             <a href="{% url 'ventas:clientes' %}?embed=1"
                class="ui-action-card"
                data-open-tab="true"
@@ -118,6 +120,18 @@
                 <i class="bi bi-receipt-cutoff"></i>
                 <strong>Cotizaciones</strong>
                 <span>Cotizador manual basado en catálogo comercial.</span>
+            </a>
+
+            <a href="{% url 'ventas:cotizaciones_revision_ventas' %}?embed=1"
+               class="ui-action-card"
+               data-open-tab="true"
+               data-tab-id="ventas-revision-cotizaciones"
+               data-tab-title="Ventas - Revisión de cotizaciones"
+               data-tab-icon="bi-clipboard-check"
+               data-tab-url="{% url 'ventas:cotizaciones_revision_ventas' %}?embed=1">
+                <i class="bi bi-clipboard-check"></i>
+                <strong>Revisión de cotizaciones</strong>
+                <span>Cotizaciones pendientes del filtro comercial de Ventas.</span>
             </a>
 
         </div>

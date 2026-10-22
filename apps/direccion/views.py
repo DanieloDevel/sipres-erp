@@ -9,7 +9,9 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q, Count
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST, require_safe
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -32,6 +34,7 @@ from apps.recursos_humanos.views import (
     obtener_nombre_dia,
 )
 from apps.sistema.decorators import permiso_modulo_required
+from apps.sistema.services.permisos_service import usuario_tiene_permiso
 
 from .forms import (
     EmpresaForm,
@@ -53,11 +56,129 @@ from apps.sistema.services.flujo_notificaciones_service import (
     notificar_evento_flujo,
     resolver_evento_flujo,
 )
-from apps.ventas.models import Cotizacion
+from apps.ventas.models import Cotizacion, RevisionCotizacion, SolicitudInicioOperacion
+from apps.almacen.models import PreparacionServicioAlmacen
+from apps.ventas.services.activacion_operativa import decidir_inicio_excepcional
+from apps.ventas.services.autorizaciones import (
+    aprobar_revision,
+    notificar_correccion,
+    solicitar_correccion,
+)
 
 from django.contrib import messages
-from django.http import FileResponse, Http404
+from django.http import Http404
+from apps.core.respuestas_archivos import respuesta_archivo_privado
 from django.utils import timezone
+
+
+@login_required
+@permiso_modulo_required("DIRECCION", "ver")
+def servicios_programacion_index(request):
+    preparaciones = list(
+        PreparacionServicioAlmacen.objects.select_related(
+            "requisicion__cotizacion", "requisicion__cliente", "requisicion__expediente"
+        )
+        .prefetch_related(
+            "instaladores_programados", "participantes_adicionales",
+            "instaladores_operativos__trabajador",
+            "participantes_operativos__trabajador",
+            "vales_salida__devoluciones", "vales_salida__incidencias_devolucion",
+            "vales_salida__conclusion_visita",
+        )
+        .filter(requisicion__cotizacion__fecha_envio_proyectos__isnull=False)
+        .exclude(estado=PreparacionServicioAlmacen.Estado.CANCELADA)
+        .order_by("fecha_programada", "hora_programada", "pk")
+    )
+    for preparacion in preparaciones:
+        responsables_canonicos = list(preparacion.instaladores_operativos.all())
+        acompanantes_canonicos = list(preparacion.participantes_operativos.all())
+        responsables_trabajadores = {
+            item.trabajador_id for item in responsables_canonicos if item.trabajador_id
+        }
+        acompanantes_trabajadores = {
+            item.trabajador_id for item in acompanantes_canonicos if item.trabajador_id
+        }
+        preparacion.total_responsables = len(responsables_canonicos) + (
+            preparacion.instaladores_programados.exclude(
+                pk__in=responsables_trabajadores
+            ).count()
+        )
+        preparacion.total_acompanantes = len(acompanantes_canonicos) + (
+            preparacion.participantes_adicionales.exclude(
+                pk__in=acompanantes_trabajadores
+            ).count()
+        )
+        expediente_cerrado = preparacion.requisicion.expediente.estado == "CERRADO"
+        vales = list(preparacion.vales_salida.all())
+        conclusion = next(
+            (getattr(vale, "conclusion_visita", None) for vale in reversed(vales) if hasattr(vale, "conclusion_visita")),
+            None,
+        )
+        hecho_operativo = preparacion.estado == PreparacionServicioAlmacen.Estado.ENTREGADA or any(
+            vale.fecha_entrega is not None
+            or vale.estado in {"ENTREGADO", "VISITA_TERMINADA"}
+            or bool(vale.devoluciones.all()) or bool(vale.incidencias_devolucion.all())
+            for vale in vales
+        )
+        preparacion.solo_consulta = expediente_cerrado or hecho_operativo
+        if expediente_cerrado:
+            preparacion.estado_operativo_texto, preparacion.estado_operativo_clase = "Servicio cerrado", "sipres-badge--success"
+        elif conclusion and conclusion.resultado == "REQUIERE_OTRA_VISITA":
+            preparacion.estado_operativo_texto, preparacion.estado_operativo_clase = "Requiere otra visita", "sipres-badge--attention"
+        elif conclusion:
+            preparacion.estado_operativo_texto, preparacion.estado_operativo_clase = "Trabajo concluido", "sipres-badge--success"
+        elif hecho_operativo:
+            preparacion.estado_operativo_texto, preparacion.estado_operativo_clase = "En ejecución o conciliación", "sipres-badge--warning"
+        elif preparacion.fecha_programada:
+            preparacion.estado_operativo_texto, preparacion.estado_operativo_clase = "Programado", "sipres-badge--info"
+        else:
+            preparacion.estado_operativo_texto, preparacion.estado_operativo_clase = "Pendiente de programación", "sipres-badge--pending"
+    return render(request, "direccion/programacion_servicios.html", {"preparaciones": preparaciones})
+
+
+@login_required
+@permiso_modulo_required("DIRECCION", "ver")
+def direccion_programar_servicio(request, requisicion_pk, pk):
+    from apps.proyectos.views import _programar_servicio_direccion
+
+    puede_editar = usuario_tiene_permiso(request.user, "DIRECCION", "editar")
+    if request.method == "POST" and not puede_editar:
+        return render(request, "sistema/acceso_denegado.html", status=403)
+    request.puede_editar_programacion = puede_editar
+    return _programar_servicio_direccion(request, requisicion_pk, pk)
+
+
+@login_required
+@permiso_modulo_required("DIRECCION", "editar")
+@require_POST
+def direccion_disponibilidad_personal(request, pk):
+    from apps.proyectos.views import _disponibilidad_personal_direccion
+
+    return _disponibilidad_personal_direccion(request, pk)
+
+
+@login_required
+@permiso_modulo_required("DIRECCION", "autorizar")
+def anticipos_operacion_index(request):
+    solicitudes = SolicitudInicioOperacion.objects.select_related(
+        "cotizacion__cliente", "cotizacion__expediente", "decidida_por"
+    ).order_by("-solicitada_en")
+    return render(request, "direccion/anticipos_operacion.html", {"solicitudes": solicitudes})
+
+
+@login_required
+@permiso_modulo_required("DIRECCION", "autorizar")
+@require_POST
+def decidir_anticipo_operacion(request, pk):
+    try:
+        solicitud = decidir_inicio_excepcional(
+            pk, request.user, request.POST.get("decision", ""), request.POST.get("motivo", "")
+        )
+    except (ValidationError, SolicitudInicioOperacion.DoesNotExist) as exc:
+        messages.error(request, "; ".join(getattr(exc, "messages", [str(exc)])))
+    else:
+        messages.success(request, f"La solicitud de {solicitud.cotizacion.folio} fue {solicitud.get_estado_display().lower()}.")
+    return redirect("direccion:anticipos_operacion")
 
 
 @login_required
@@ -424,6 +545,7 @@ def empresa_organigrama_update(request, pk):
 
 @login_required
 @permiso_modulo_required('DIRECCION', 'ver')
+@require_safe
 def empresa_organigrama_archivo(request, pk):
     empresa = get_object_or_404(
         Empresa,
@@ -435,11 +557,11 @@ def empresa_organigrama_archivo(request, pk):
             'Esta empresa no tiene un organigrama registrado.'
         )
 
-    return FileResponse(
+    return respuesta_archivo_privado(
         empresa.organigrama_pdf.open('rb'),
+        nombre=f'organigrama_{empresa.nombre_comercial}.pdf',
         content_type='application/pdf',
-        as_attachment=False,
-        filename=f'organigrama_{empresa.nombre_comercial}.pdf',
+        inline=True,
     )
 
 @login_required
@@ -1483,6 +1605,7 @@ def cotizacion_autorizacion_detail(request, pk):
         Cotizacion.objects.select_related(
             'cliente',
             'expediente',
+            'expediente__cotizador_responsable',
             'creada_por',
             'aprobada_por',
         ),
@@ -1496,6 +1619,16 @@ def cotizacion_autorizacion_detail(request, pk):
     context = {
         'cotizacion': cotizacion,
         'detalles': detalles,
+        'etapa': 'DIRECCION',
+        'titulo_autorizacion': 'Autorización de Dirección',
+        'subtitulo_autorizacion': 'Revisión final de rentabilidad y autorización',
+        'titulo_comentarios': 'Comentarios de Dirección',
+        'texto_accion_principal': 'Autorizar cotización',
+        'estado_revision': Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION,
+        'url_volver': reverse('direccion:autorizaciones_cotizaciones'),
+        'url_aprobar': reverse('direccion:autorizaciones_cotizacion_aprobar', args=[pk]),
+        'url_corregir': reverse('direccion:autorizaciones_cotizacion_correccion', args=[pk]),
+        'campo_observaciones': 'observaciones_direccion',
     }
 
     return render(request, 'direccion/autorizaciones/cotizaciones/detail.html', context)
@@ -1512,11 +1645,16 @@ def cotizacion_autorizacion_aprobar(request, pk):
         return redirect('direccion:autorizaciones_cotizacion_detail', pk=cotizacion.pk)
 
     cotizacion.recalcular_totales()
-    cotizacion.estado = Cotizacion.EstadoCotizacion.APROBADA
-    cotizacion.aprobada_por = request.user
-    cotizacion.fecha_aprobacion = timezone.now()
-    cotizacion.observaciones_direccion = request.POST.get('observaciones_direccion', '').strip()
-    cotizacion.save()
+    try:
+        cotizacion = aprobar_revision(
+            cotizacion.pk,
+            RevisionCotizacion.Etapa.DIRECCION,
+            request.user,
+            request.POST.get('observaciones_direccion', ''),
+        )
+    except ValidationError as exc:
+        messages.error(request, '; '.join(exc.messages))
+        return redirect('direccion:autorizaciones_cotizacion_detail', pk=cotizacion.pk)
 
     resolver_evento_flujo(
         evento="COTIZACION_REVISION_DIRECCION",
@@ -1531,7 +1669,10 @@ def cotizacion_autorizacion_aprobar(request, pk):
         modulo_origen="DIRECCION",
         modulo_destino=NotificacionSistema.ModuloDestino.VENTAS,
         tipo=NotificacionSistema.TipoNotificacion.ALERTA,
-        url_destino=f"/ventas/cotizaciones/{cotizacion.pk}/?embed=1&origen=envio",
+        url_destino=(
+            f"/ventas/cotizaciones/{cotizacion.pk}/"
+            "?embed=1&origen=envio&abrir_envio=1"
+        ),
         tab_id=f"ventas-cotizacion-{cotizacion.pk}",
         tab_title="Ventas - Cotización autorizada",
         tab_icon="bi-check-circle",
@@ -1560,31 +1701,23 @@ def cotizacion_autorizacion_solicitar_correccion(request, pk):
         messages.error(request, 'Debes escribir el motivo o las observaciones de corrección.')
         return redirect('direccion:autorizaciones_cotizacion_detail', pk=cotizacion.pk)
 
-    cotizacion.estado = Cotizacion.EstadoCotizacion.CORRECCION_SOLICITADA
-    cotizacion.observaciones_direccion = observaciones
-    cotizacion.aprobada_por = None
-    cotizacion.fecha_aprobacion = None
-    cotizacion.save()
+    try:
+        cotizacion, correccion = solicitar_correccion(
+            cotizacion.pk,
+            RevisionCotizacion.Etapa.DIRECCION,
+            request.user,
+            observaciones,
+        )
+    except ValidationError as exc:
+        messages.error(request, '; '.join(exc.messages))
+        return redirect('direccion:autorizaciones_cotizacion_detail', pk=cotizacion.pk)
 
     resolver_evento_flujo(
         evento="COTIZACION_REVISION_DIRECCION",
         referencia_id=cotizacion.pk,
         modulo_destino=NotificacionSistema.ModuloDestino.DIRECCION,
     )
-    notificar_evento_flujo(
-        evento="COTIZACION_CORRECCION_SOLICITADA",
-        referencia_id=cotizacion.pk,
-        titulo="Dirección solicitó corregir la cotización",
-        mensaje=f"{cotizacion.folio} · {observaciones}",
-        modulo_origen="DIRECCION",
-        modulo_destino=NotificacionSistema.ModuloDestino.VENTAS,
-        tipo=NotificacionSistema.TipoNotificacion.ADVERTENCIA,
-        url_destino=f"/ventas/cotizaciones/{cotizacion.pk}/?embed=1&origen=envio",
-        tab_id=f"ventas-cotizacion-{cotizacion.pk}",
-        tab_title="Ventas - Corregir cotización",
-        tab_icon="bi-exclamation-triangle",
-        reactivar_si_resuelta=True,
-    )
+    notificar_correccion(correccion)
 
     messages.warning(request, f'Se solicitó corrección para la cotización {cotizacion.folio}.')
 

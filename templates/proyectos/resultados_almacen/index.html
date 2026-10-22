@@ -160,12 +160,27 @@
 
             <div class="ventas-resultados-actions">
                 <span class="ventas-resultado-kicker">Siguiente paso</span>
-                {% if requisicion.visita_borrador_proyectos %}
-                <a href="{% url 'proyectos:programar_visita' requisicion.pk requisicion.visita_borrador_proyectos.pk %}?embed=1"
-                   class="btn btn-warning">
-                    <i class="bi bi-calendar-check"></i>
-                    Programar y enviar visita {{ requisicion.visita_borrador_proyectos.numero_visita }}
-                </a>
+                {% if requisicion.estado_envio_visita == "PENDIENTE_PROGRAMACION" and requisicion.ultima_preparacion %}
+                <a href="{% url 'proyectos:consultar_programacion' requisicion.pk requisicion.visita_borrador_proyectos.pk %}?embed=1"
+                   class="btn btn-outline-warning"><i class="bi bi-eye"></i> Pendiente de programación por Dirección · visita {{ requisicion.visita_borrador_proyectos.numero_visita }}</a>
+                {% elif requisicion.estado_envio_visita == "LISTA_ENVIAR" and requisicion.ultima_preparacion %}
+                <a href="{% url 'proyectos:consultar_programacion' requisicion.pk requisicion.ultima_preparacion.pk %}?embed=1"
+                   class="btn btn-outline-primary"><i class="bi bi-calendar-check"></i> Lista para enviar a Almacén · visita {{ requisicion.ultima_preparacion.numero_visita }}</a>
+                {% if requisicion.puede_enviar_visita_almacen and puede_crear_proyectos %}
+                <form method="post"
+                      action="{% url 'proyectos:enviar_siguiente_visita_almacen' requisicion.ultima_preparacion.pk %}"
+                      data-sipres-confirm="true"
+                      data-confirm-title="Enviar visita a Almacén"
+                      data-confirm-message="La visita programada será enviada a Almacén para continuar con la preparación. ¿Deseas continuar?">
+                    {% csrf_token %}
+                    <button class="btn btn-success" type="submit">
+                        <i class="bi bi-send"></i> Enviar visita a Almacén
+                    </button>
+                </form>
+                {% endif %}
+                {% elif requisicion.estado_envio_visita == "ENVIADA_ALMACEN" and requisicion.ultima_preparacion %}
+                <a href="{% url 'proyectos:consultar_programacion' requisicion.pk requisicion.ultima_preparacion.pk %}?embed=1"
+                   class="btn btn-outline-success"><i class="bi bi-check-circle"></i> Enviada a Almacén · visita {{ requisicion.ultima_preparacion.numero_visita }}</a>
                 {% endif %}
                 {% if requisicion.ultima_preparacion %}
                 <a href="{% url 'proyectos:conciliacion_servicio' requisicion.pk %}?embed=1" class="btn btn-primary"><i class="bi bi-bar-chart"></i> Acumulado del servicio</a>
@@ -174,21 +189,27 @@
                     <i class="bi bi-card-checklist"></i> Ver conciliación de materiales
                 </a>
                 {% endif %}
-                {% if requisicion.puede_definir_resultado_visita %}
+                {% if requisicion.puede_definir_resultado_visita and puede_editar_proyectos %}
                 <a href="{% url 'proyectos:conclusion_visita' requisicion.vale_operativo.pk %}?embed=1"
                    class="btn btn-success">
                     <i class="bi bi-signpost-split"></i> Definir resultado de la visita
                 </a>
                 {% endif %}
-                {% if requisicion.puede_preparar_siguiente_visita %}
+                {% if requisicion.puede_preparar_siguiente_visita and puede_crear_proyectos %}
                 <a href="{% url 'proyectos:preparar_siguiente_visita' requisicion.pk %}?embed=1"
                    class="btn btn-success">
                     <i class="bi bi-calendar-plus"></i> Preparar visita {{ requisicion.numero_siguiente_visita }}
                 </a>
                 {% endif %}
+                {% if requisicion.ultima_conclusion and requisicion.ultima_preparacion %}
+                <a href="{% url 'proyectos:consultar_programacion' requisicion.pk requisicion.ultima_preparacion.pk %}?embed=1"
+                   class="btn btn-outline-success">
+                    <i class="bi bi-clipboard2-check"></i> Ver resultado de la visita
+                </a>
+                {% endif %}
                 <a href="{% url 'proyectos:resultado_almacen' requisicion.pk %}?embed=1&origen=resultados_almacen"
                    class="btn btn-primary">
-                    <i class="bi bi-clipboard-check"></i> {% if requisicion.proyectos_reviso_resultado_almacen %}Consultar decisión{% else %}Revisar y decidir{% endif %}
+                    <i class="bi bi-clipboard-check"></i> {% if requisicion.proyectos_reviso_resultado_almacen %}Ver decisión de materiales{% else %}Revisar y decidir{% endif %}
                 </a>
                 <div class="ventas-resultados-secondary-actions">
                     <a href="{% url 'proyectos:requisicion_detail' requisicion.pk %}?embed=1&origen=resultados_almacen"

@@ -17,7 +17,7 @@
     <div class="ventas-material-imagen">
 
         {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
-            <img src="{{ detalle.producto_cotizable.imagen.url }}"
+            <img src="{{ detalle.producto_cotizable.imagen_url_protegida }}"
                  alt="{{ detalle.descripcion }}">
         {% else %}
             <div class="ventas-material-placeholder">
@@ -325,7 +325,7 @@
              FORMULARIO DE DECISIÓN
         =================================================== -->
 
-        {% if not validacion.es_disponible_automatico %}
+        {% if puede_editar_proyectos and not validacion.es_disponible_automatico %}
         <form method="post"
               action="{% url 'proyectos:decidir_validacion' requisicion.pk validacion.pk %}?embed=1"
               class="ventas-decision-form">

@@ -70,7 +70,7 @@
                         <th title="Saldo del total de la cotización menos todos los pagos registrados">
                             Saldo total pendiente
                         </th>
-                        <th>Estado</th>
+                        <th>Estado financiero</th>
                         <th>Expediente</th>
                         <th>Acciones</th>
                     </tr>
@@ -132,13 +132,9 @@
                         </td>
 
                         <td>
-                            {% if cotizacion.control_anticipo_obj %}
-                                <span class="sipres-badge {% if cotizacion.control_anticipo_obj.estado == 'RECIBIDO' or cotizacion.control_anticipo_obj.estado == 'NO_REQUIERE' %}sipres-badge--success{% elif cotizacion.control_anticipo_obj.estado == 'PARCIAL' %}sipres-badge--warning{% else %}sipres-badge--pending{% endif %}">
-                                    {{ cotizacion.control_anticipo_obj.get_estado_display }}
-                                </span>
-                            {% else %}
-                                <span class="sipres-badge sipres-badge--pending">Pendiente</span>
-                            {% endif %}
+                            <span class="sipres-badge {{ cotizacion.estado_financiero_clase }}">
+                                {{ cotizacion.estado_financiero_texto }}
+                            </span>
                         </td>
 
                         <td>
@@ -165,53 +161,21 @@
                                         class="sipres-btn sipres-btn-primary sipres-btn-sm"
                                         data-bs-toggle="modal"
                                         data-bs-target="#modalAnticipo{{ cotizacion.pk }}"
-                                        title="Registrar anticipo o condición de pago">
+                                        title="{% if cotizacion.permite_registrar_pago %}Registrar un pago{% else %}Consultar resumen e historial financiero{% endif %}">
                                     <i class="bi bi-cash-coin"></i>
-                                    Registrar pago
+                                    {% if cotizacion.permite_registrar_pago %}Registrar pago{% else %}Consultar pagos{% endif %}
                                 </button>
-                                {% if cotizacion.control_anticipo_obj %}
-                                    {% if cotizacion.control_anticipo_obj.estado == "RECIBIDO" or cotizacion.control_anticipo_obj.estado == "NO_REQUIERE" %}
-                                        {% if not cotizacion.fecha_envio_proyectos and not cotizacion.requisicion_material_obj %}
-                                        <form method="post"
-                                            action="{% url 'ventas:cotizacion_enviar_proyectos' cotizacion.pk %}"
-                                            class="d-inline"
-                                            data-sipres-confirm="true"
-                                            data-confirm-title="Entregar a Proyectos"
-                                            data-confirm-message="¿Entregar esta cotización aprobada a Proyectos para que prepare la requisición?">
-                                            {% csrf_token %}
-
-                                            <button type="submit"
-                                                    class="sipres-btn sipres-btn-secondary sipres-btn-sm"
-                                                    title="Entregar a Proyectos">
-                                                <i class="bi bi-kanban"></i>
-                                                Entregar a Proyectos
-                                            </button>
-                                        </form>
-                                        {% elif cotizacion.fecha_envio_proyectos and not cotizacion.requisicion_material_obj %}
-                                        <span class="sipres-badge sipres-badge--info" title="Proyectos debe generar la requisición">En Proyectos</span>
-                                        {% else %}
-                                        <a href="{% url 'ventas:requisicion_material_detail' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=aceptadas"
+                                {% if cotizacion.requisicion_material_obj %}
+                                    <a href="{% url 'ventas:requisicion_material_detail' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=aceptadas"
                                         class="sipres-btn sipres-btn-success sipres-btn-sm"
                                         title="Ver requisición de material">
-                                            <i class="bi bi-box-seam"></i>
-                                            Ver requisición
-                                        </a>
-                                        {% if cotizacion.requisicion_material_obj %}
-                                            {% if cotizacion.requisicion_material_obj.resultado_almacen_enviado %}
-                                                <span class="sipres-badge sipres-badge--info" title="Proyectos está resolviendo el resultado de Almacén">En revisión de Proyectos</span>
-                                            {% else %}
-                                                <button type="button"
-                                                        class="sipres-btn sipres-btn-secondary sipres-btn-sm"
-                                                        disabled
-                                                        title="Almacén todavía no envía el resultado">
-                                                    <i class="bi bi-hourglass-split"></i>
-                                                    Esperando Almacén
-                                                </button>
-                                            {% endif %}
-                                        {% endif %}
-                                        {% endif %}
-                                    {% endif %}
+                                        <i class="bi bi-box-seam"></i>
+                                        Ver requisición
+                                    </a>
                                 {% endif %}
+                                <span class="sipres-badge {{ cotizacion.estado_operativo_clase }}">
+                                    {{ cotizacion.estado_operativo_texto }}
+                                </span>
                             </div>
                         </td>
                     </tr>
@@ -243,17 +207,20 @@
 
             <form method="post"
                   action="{% url 'ventas:cotizacion_registrar_anticipo' cotizacion.pk %}"
-                  class="js-anticipo-form"
+                  class="{% if not cotizacion.modo_consulta_pagos %}js-anticipo-form{% endif %}"
                   data-total="{{ cotizacion.total|unlocalize }}"
                   data-pagado="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_recibido|unlocalize }}{% else %}0.00{% endif %}">
 
-                {% csrf_token %}
+                {% if not cotizacion.modo_consulta_pagos %}
+                    {% csrf_token %}
+                    <input type="hidden" name="clave_idempotencia" value="{{ cotizacion.clave_idempotencia_pago }}">
+                {% endif %}
 
                 <div class="modal-header">
 
                     <div>
                         <h5 class="modal-title">
-                            Anticipo / condición de pago
+                            {% if cotizacion.modo_consulta_pagos %}Historial financiero{% else %}Registrar pago{% endif %}
                         </h5>
 
                         <small class="text-muted">
@@ -276,36 +243,19 @@
                          RESUMEN
                     =========================================== -->
 
-                    <div class="alert alert-light border">
+                    <div class="ventas-pago-resumen">
 
-                        <div>
-                            <strong>Cliente:</strong>
-                            {{ cotizacion.cliente.nombre_comercial }}
-                        </div>
-
-                        <div>
-                            <strong>Tipo:</strong>
-                            {{ cotizacion.cliente.get_tipo_cliente_display }}
-                        </div>
-
-                        <div>
-                            <strong>Total cotización:</strong>
-                            ${{ cotizacion.total|floatformat:2|intcomma }}
-                        </div>
-
-                        <div>
-                            <strong>Total pagado acumulado:</strong>
-                            <span class="js-total-pagado">${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_recibido|floatformat:2|intcomma }}{% else %}0.00{% endif %}</span>
-                        </div>
-
-                        <div>
-                            <strong>Saldo pendiente:</strong>
-                            <span class="js-saldo-total">${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.saldo_total_pendiente|floatformat:2|intcomma }}{% else %}{{ cotizacion.total|floatformat:2|intcomma }}{% endif %}</span>
-                        </div>
+                        <div class="ventas-pago-resumen__item"><span>Total de la cotización</span><strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong></div>
+                        <div class="ventas-pago-resumen__item"><span>Anticipo requerido</span><strong>${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_requerido|floatformat:2|intcomma }}{% else %}0.00{% endif %}</strong></div>
+                        <div class="ventas-pago-resumen__item"><span>Anticipo recibido</span><strong>${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.anticipo_recibido|floatformat:2|intcomma }}{% else %}0.00{% endif %}</strong></div>
+                        <div class="ventas-pago-resumen__item"><span>Total abonado</span><strong class="js-total-pagado">${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_recibido|floatformat:2|intcomma }}{% else %}0.00{% endif %}</strong></div>
+                        <div class="ventas-pago-resumen__item"><span>Saldo pendiente</span><strong class="js-saldo-total">${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.saldo_total_pendiente|floatformat:2|intcomma }}{% else %}{{ cotizacion.total|floatformat:2|intcomma }}{% endif %}</strong></div>
+                        <div class="ventas-pago-resumen__item"><span>Liquidación</span><strong>{% if cotizacion.control_anticipo_obj.liquidada %}Liquidada{% else %}Pendiente{% endif %}</strong></div>
 
                     </div>
 
 
+                    {% if not cotizacion.modo_consulta_pagos %}
                     <!-- ==========================================
                          PORCENTAJE
                     =========================================== -->
@@ -435,9 +385,10 @@
                         </div>
 
                     </div>
+                    {% endif %}
 
                     <div class="mb-3">
-                        <h6 class="mb-2"><i class="bi bi-clock-history"></i> Historial de pagos</h6>
+                        <h6 class="mb-2"><i class="bi bi-clock-history"></i> Historial financiero</h6>
                         {% if cotizacion.control_anticipo_obj and cotizacion.control_anticipo_obj.monto_historico > 0 %}
                         <div class="small border rounded p-2 mb-2">
                             <strong>Acumulado histórico anterior:</strong>
@@ -445,14 +396,10 @@
                         </div>
                         {% endif %}
                         {% for pago in cotizacion.pagos.all %}
-                        <div class="small border rounded p-2 mb-2">
-                            <strong>${{ pago.monto|floatformat:2|intcomma }}</strong>
-                            · {{ pago.fecha_pago|date:"d/m/Y" }}
-                            · {{ pago.forma_pago }}
-                            {% if pago.referencia_pago %}· {{ pago.referencia_pago }}{% endif %}
-                            <div class="text-muted">
-                                Registró: {{ pago.registrado_por.get_full_name|default:pago.registrado_por.username|default:"Usuario no disponible" }}
-                            </div>
+                        <div class="ventas-pago-movimiento">
+                            <div><strong>${{ pago.monto|floatformat:2|intcomma }}</strong> <span class="sipres-badge sipres-badge--success">Registrado</span></div>
+                            <div class="ventas-pago-movimiento__datos"><span>{{ pago.fecha_pago|date:"d/m/Y" }}</span><span>{{ pago.forma_pago }}</span><span>Referencia: {{ pago.referencia_pago|default:"No aplica" }}</span></div>
+                            <div class="text-muted">Responsable: {{ pago.registrado_por.get_full_name|default:pago.registrado_por.username|default:"Usuario no disponible" }}</div>
                         </div>
                         {% empty %}
                             {% if not cotizacion.control_anticipo_obj or cotizacion.control_anticipo_obj.monto_historico <= 0 %}
@@ -462,6 +409,7 @@
                     </div>
 
 
+                    {% if not cotizacion.modo_consulta_pagos %}
                     <!-- ==========================================
                          ESTADO AUTOMÁTICO
                     =========================================== -->
@@ -568,10 +516,10 @@
                         </div>
 
 
-                        <div class="mb-3">
+                        <div class="mb-3 js-anticipo-referencia-grupo">
 
                             <label class="form-label">
-                                Referencia de pago
+                                Referencia del pago <span class="js-anticipo-referencia-requerida"></span>
                             </label>
 
                             <input type="text"
@@ -581,7 +529,7 @@
                                    value="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.referencia_pago|default:'' }}{% endif %}">
 
                             <div class="form-text js-anticipo-referencia-ayuda">
-                                Recomendado para identificar posteriormente el movimiento en Finanzas.
+                                Identificador verificable del movimiento.
                             </div>
 
                         </div>
@@ -620,6 +568,7 @@
                                   placeholder="Información adicional del pago o condición comercial.">{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.observaciones|default:'' }}{% endif %}</textarea>
 
                     </div>
+                    {% endif %}
 
                 </div>
 
@@ -629,9 +578,10 @@
                     <button type="button"
                             class="btn btn-outline-secondary"
                             data-bs-dismiss="modal">
-                        Cancelar
+                        Cerrar
                     </button>
 
+                    {% if not cotizacion.modo_consulta_pagos %}
                     <button type="submit"
                             class="btn btn-primary">
 
@@ -639,6 +589,7 @@
                         Guardar seguimiento
 
                     </button>
+                    {% endif %}
 
                 </div>
 

@@ -13,6 +13,7 @@
 <div class="ui-page ventas-page">
     {% tiene_permiso user "VENTAS" "editar" as puede_editar_ventas %}
     {% tiene_permiso user "VENTAS" "crear" as puede_crear_ventas %}
+    {% tiene_permiso user "VENTAS" "ver" as puede_ver_ventas %}
 
     <div class="ui-header">
         <div>
@@ -34,7 +35,7 @@
 
         <div class="ui-header-actions">
 
-            {% if puede_editar_ventas %}
+            {% if puede_editar_ventas and not expediente_cerrado %}
                 <a href="{% url 'ventas:expediente_update' expediente.pk %}?embed=1"
                    class="btn btn-primary">
                     <i class="bi bi-pencil-square"></i>
@@ -42,39 +43,10 @@
                 </a>
             {% endif %}
 
-            {% if origen == "seguimiento" %}
-
-                <a href="{% url 'ventas:seguimiento_servicios' %}?embed=1"
-                class="btn btn-outline-secondary">
-                    <i class="bi bi-arrow-left"></i>
-                    Volver a seguimiento
-                </a>
-
-            {% elif origen == "cotizacion" and cotizacion_origen_id %}
-
-                <a href="{% url 'ventas:cotizacion_detail' cotizacion_origen_id %}?embed=1{% if cotizacion_origen_contexto %}&origen={{ cotizacion_origen_contexto|urlencode }}{% endif %}"
-                class="btn btn-outline-secondary">
-                    <i class="bi bi-arrow-left"></i>
-                    Volver a cotización
-                </a>
-
-            {% elif origen == "site_survey" and site_survey_origen_id %}
-
-                <a href="{% url 'ventas:site_survey_detail' site_survey_origen_id %}?embed=1"
-                class="btn btn-outline-secondary">
-                    <i class="bi bi-arrow-left"></i>
-                    Volver al Site Survey
-                </a>
-
-            {% else %}
-
-                <a href="{% url 'ventas:expedientes' %}?embed=1"
-                class="btn btn-outline-secondary">
-                    <i class="bi bi-arrow-left"></i>
-                    Volver a expedientes
-                </a>
-
-            {% endif %}
+            <a href="{{ url_volver }}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                {{ etiqueta_volver }}
+            </a>
 
         </div>
     </div>
@@ -122,19 +94,37 @@
             </article>
             <article>
                 <span>Responsable actual</span>
-                <strong>{{ trazabilidad.responsable_actual|title }}</strong>
-                <small>Área responsable del siguiente avance</small>
+                {% if trazabilidad.estado_general == "TERMINADO" %}
+                    <strong>Sin responsable pendiente</strong>
+                    {% if trazabilidad.etapa_actual.codigo == "SERVICIO_CANCELADO" %}
+                        <small>El servicio fue cancelado; no hay avances pendientes</small>
+                    {% else %}
+                        <small>El servicio concluyó; no hay avances pendientes</small>
+                    {% endif %}
+                {% else %}
+                    <strong>{{ trazabilidad.responsable_actual|title }}</strong>
+                    <small>Área responsable del siguiente avance</small>
+                {% endif %}
             </article>
             <article>
                 <span>Siguiente acción</span>
-                <strong>{{ trazabilidad.siguiente_accion.texto }}</strong>
-                <small>
-                    {% if trazabilidad.siguiente_accion.habilitada_para_usuario %}
-                        Corresponde a tus permisos actuales
+                {% if trazabilidad.estado_general == "TERMINADO" %}
+                    <strong>No requiere acciones</strong>
+                    {% if trazabilidad.etapa_actual.codigo == "SERVICIO_CANCELADO" %}
+                        <small>Expediente cancelado disponible para consulta</small>
                     {% else %}
-                        Responsable: {{ trazabilidad.siguiente_accion.modulo_responsable|title }}
+                        <small>Expediente concluido disponible para consulta</small>
                     {% endif %}
-                </small>
+                {% else %}
+                    <strong>{{ trazabilidad.siguiente_accion.texto }}</strong>
+                    <small>
+                        {% if trazabilidad.siguiente_accion.habilitada_para_usuario %}
+                            Corresponde a tus permisos actuales
+                        {% else %}
+                            Responsable: {{ trazabilidad.siguiente_accion.modulo_responsable|title }}
+                        {% endif %}
+                    </small>
+                {% endif %}
             </article>
         </div>
 
@@ -237,11 +227,15 @@
                                     <span>Visita {{ visita.numero_visita }}</span>
                                     <strong>
                                         {% if visita.cancelada %}
-                                            Cancelada
-                                        {% elif visita.operativa %}
-                                            Visita operativa actual
+                                            Visita cancelada
                                         {% elif visita.conclusion %}
-                                            Visita histórica terminada
+                                            {% if visita.operativa %}
+                                                Última visita · resultado registrado
+                                            {% else %}
+                                                Visita histórica · resultado registrado
+                                            {% endif %}
+                                        {% elif visita.operativa %}
+                                            Visita actual
                                         {% else %}
                                             Visita histórica
                                         {% endif %}
@@ -322,15 +316,21 @@
             <i class="bi bi-inbox"></i>
         </div>
 
-        <div class="ui-kpi-card">
-            <span>Site Survey</span>
-            <strong>
-                {% if expediente.requiere_site_survey %}
-                    Sí
-                {% else %}
-                    No
-                {% endif %}
-            </strong>
+        <div class="ui-kpi-card service-site-survey-kpi">
+            <div class="service-site-survey-kpi__content">
+                <span>Site Survey registrado</span>
+                <strong>
+                    {% if site_survey or expediente.site_survey_externo_id %}
+                        Sí
+                    {% else %}
+                        No
+                    {% endif %}
+                </strong>
+                <small>
+                    Requiere Site Survey:
+                    {% if expediente.requiere_site_survey %}Sí{% else %}No{% endif %}
+                </small>
+            </div>
             <i class="bi bi-clipboard-data"></i>
         </div>
 
@@ -458,13 +458,13 @@
                     Aquí puedes consultar los datos recibidos mediante la API. El documento original del Site Survey está resguardado por Proyectos.
                 </div>
             </div>
-            <a href="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1&origen=expediente&expediente_id={{ expediente.pk }}"
+            <a href="{% if puede_ver_ventas %}{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1&amp;origen=expediente&amp;expediente_id={{ expediente.pk }}{% else %}{% url 'ventas:site_survey_consulta_transversal' site_survey.pk %}?embed=1&amp;expediente_id={{ expediente.pk }}{% endif %}"
                class="btn btn-outline-primary"
                data-open-tab="true"
                data-tab-id="site-survey-{{ site_survey.pk }}"
                data-tab-title="Site Survey {{ site_survey.folio_externo }}"
                data-tab-icon="bi-clipboard-data"
-               data-tab-url="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1&origen=expediente&expediente_id={{ expediente.pk }}">
+               data-tab-url="{% if puede_ver_ventas %}{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1&amp;origen=expediente&amp;expediente_id={{ expediente.pk }}{% else %}{% url 'ventas:site_survey_consulta_transversal' site_survey.pk %}?embed=1&amp;expediente_id={{ expediente.pk }}{% endif %}">
                 <i class="bi bi-clipboard-data"></i>
                 Ver Site Survey
             </a>
@@ -531,13 +531,13 @@
                         <td>{{ cotizacion.creado_en|date:"d/m/Y" }}</td>
                         <td>
                             <div class="d-flex justify-content-end gap-2 flex-wrap">
-                                <a href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=expediente"
+                                <a href="{% if puede_ver_ventas %}{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&amp;origen=expediente{% else %}{% url 'ventas:cotizacion_consulta_transversal' cotizacion.pk %}?embed=1&amp;expediente_id={{ expediente.pk }}{% endif %}"
                                    class="btn btn-sm btn-outline-primary"
                                    data-open-tab="true"
                                    data-tab-id="ventas-cotizacion-{{ cotizacion.pk }}"
                                    data-tab-title="{{ cotizacion.folio }}"
                                    data-tab-icon="bi-receipt-cutoff"
-                                   data-tab-url="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=expediente">
+                                   data-tab-url="{% if puede_ver_ventas %}{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&amp;origen=expediente{% else %}{% url 'ventas:cotizacion_consulta_transversal' cotizacion.pk %}?embed=1&amp;expediente_id={{ expediente.pk }}{% endif %}">
                                     <i class="bi bi-eye"></i>
                                     Ver cotización
                                 </a>

@@ -127,6 +127,8 @@
                         <th>Servicio</th>
                         <th>Cliente / asunto</th>
                         <th>Etapa actual</th>
+                        <th>Visita / programación</th>
+                        <th>Personal</th>
                         <th>Responsable</th>
                         <th>Siguiente acción</th>
                         <th>Último movimiento</th>
@@ -173,6 +175,8 @@
                                 </small>
                             {% endif %}
                         </td>
+                        <td>{% if fila.visita_numero %}<strong>Visita {{ fila.visita_numero }}</strong><br>{% if fila.fecha_programada %}<small>{{ fila.fecha_programada|date:"d/m/Y" }}{% if fila.hora_programada %} · {{ fila.hora_programada|time:"H:i" }}{% endif %}</small>{% else %}<small class="text-warning">Pendiente de programación</small>{% endif %}{% else %}<span class="seguimiento-muted">Sin visita</span>{% endif %}</td>
+                        <td>{% for persona in fila.personal_programado %}<small class="d-block">{{ persona }}</small>{% empty %}<span class="seguimiento-muted">Sin asignar</span>{% endfor %}</td>
 
                         <td>
                             <span class="seguimiento-responsable seguimiento-responsable-{{ fila.responsable_actual|lower }}">
@@ -228,7 +232,7 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="8">
+                        <td colspan="10">
                             <div class="seguimiento-empty">
                                 <i class="bi bi-inbox"></i>
                                 <strong>No hay servicios con estos filtros</strong>

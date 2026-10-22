@@ -28,8 +28,12 @@
             </h1>
 
             <p>
+                {% if consulta_direccion %}
+                Consulta de solo lectura del resultado real de materiales y de la decisión registrada por Proyectos.
+                {% else %}
                 Revisa la disponibilidad de los materiales y decide
                 qué hacer únicamente en los casos que requieren atención.
+                {% endif %}
             </p>
 
         </div>
@@ -37,37 +41,10 @@
 
         <div class="ventas-resultado-actions">
 
-            {% if origen == "proyectos_aprobadas" %}
-
-                <a href="{% url 'proyectos:cotizaciones_aprobadas' %}?embed=1"
-                   class="btn btn-outline-secondary">
-
-                    <i class="bi bi-arrow-left"></i>
-                    Volver a cotizaciones aprobadas
-
-                </a>
-
-            {% elif origen == "aceptadas" %}
-
-                <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
-                   class="btn btn-outline-secondary">
-
-                    <i class="bi bi-arrow-left"></i>
-                    Volver
-
-                </a>
-
-            {% else %}
-
-                <a href="{% url 'proyectos:resultados_almacen' %}?embed=1"
-                   class="btn btn-outline-secondary">
-
-                    <i class="bi bi-arrow-left"></i>
-                    Volver
-
-                </a>
-
-            {% endif %}
+            <a href="{{ url_volver }}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i>
+                {{ etiqueta_volver }}
+            </a>
 
         </div>
 
@@ -314,6 +291,16 @@
                 </div>
 
 
+            {% elif not puede_editar_proyectos %}
+
+                <div class="ventas-confirmacion-final">
+                    <i class="bi bi-eye"></i>
+                    <div>
+                        <strong>Consulta de solo lectura</strong>
+                        <span>{% if consulta_direccion %}Dirección puede consultar el resultado, pero las decisiones corresponden a Proyectos.{% else %}Las decisiones pendientes requieren permiso de edición de Proyectos.{% endif %}</span>
+                    </div>
+                </div>
+
             {% elif resumen.pendientes > 0 %}
 
                 <button type="button"
@@ -379,11 +366,13 @@
                     Visita {{ preparacion_actual.numero_visita }}
                 </span>
 
+                <span class="badge bg-{{ preparacion_actual.estado_programacion_clase }} mb-2">
+                    {{ preparacion_actual.estado_programacion_etiqueta }}
+                </span>
+
                 {% if preparacion_actual.fecha_programada %}
 
-                    <h5 class="mb-1">
-                        Servicio programado
-                    </h5>
+                    <h5 class="mb-1">Programación registrada por Dirección</h5>
 
                     <p class="mb-2">
                         <i class="bi bi-calendar-event"></i>
@@ -399,6 +388,16 @@
 
                     <div class="small text-muted">
 
+                        {% if preparacion_actual.instaladores_operativos.exists %}
+                        {% for tecnico in preparacion_actual.instaladores_operativos.all %}
+
+                            <span class="me-3">
+                                <i class="bi bi-person"></i>
+                                {{ tecnico.nombre_completo }}
+                            </span>
+
+                        {% endfor %}
+                        {% else %}
                         {% for tecnico in preparacion_actual.instaladores_programados.all %}
 
                             <span class="me-3">
@@ -413,17 +412,16 @@
                             </span>
 
                         {% endfor %}
+                        {% endif %}
 
                     </div>
 
                 {% else %}
 
-                    <h5 class="mb-1">
-                        Pendiente de programación
-                    </h5>
+                    <h5 class="mb-1">Sin fecha asignada</h5>
 
                     <p class="text-muted mb-0">
-                        Define la fecha y los técnicos que realizarán esta visita.
+                        Dirección debe definir la fecha y el personal de esta visita.
                     </p>
 
                 {% endif %}
@@ -433,15 +431,15 @@
 
             <div>
 
-                <a href="{% url 'proyectos:programar_visita' requisicion.pk preparacion_actual.pk %}?embed=1"
-                   class="btn {% if preparacion_actual.fecha_programada %}btn-outline-primary{% else %}btn-primary{% endif %}">
+                <a href="{% url 'proyectos:consultar_programacion' requisicion.pk preparacion_actual.pk %}?embed=1"
+                   class="btn btn-outline-primary">
 
-                    <i class="bi bi-calendar-check"></i>
+                    <i class="bi bi-eye"></i>
 
                     {% if preparacion_actual.fecha_programada %}
-                        Reprogramar visita
+                        Ver programación
                     {% else %}
-                        Programar visita
+                        Consultar visita
                     {% endif %}
 
                 </a>
@@ -449,6 +447,15 @@
             </div>
 
         </div>
+
+        {% if preparacion_actual.conclusion_proyectos %}
+        <div class="border-top mt-3 pt-3">
+            <span class="small text-muted d-block mb-1">Resultado registrado por Proyectos</span>
+            <strong>{{ preparacion_actual.conclusion_proyectos.get_resultado_display }}</strong>
+            {% if preparacion_actual.conclusion_proyectos.resumen_trabajo %}<p class="mb-0 mt-1">{{ preparacion_actual.conclusion_proyectos.resumen_trabajo }}</p>{% endif %}
+            {% if preparacion_actual.conclusion_proyectos.pendientes %}<p class="small text-muted mb-0 mt-1">Pendientes: {{ preparacion_actual.conclusion_proyectos.pendientes }}</p>{% endif %}
+        </div>
+        {% endif %}
 
     </div>
 

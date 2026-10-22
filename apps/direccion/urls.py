@@ -5,6 +5,11 @@ app_name = "direccion"
 
 urlpatterns = [
     path("", views.direccion_index, name="index"),
+    path("servicios/programacion/", views.servicios_programacion_index, name="programacion_servicios"),
+    path("servicios/anticipos/", views.anticipos_operacion_index, name="anticipos_operacion"),
+    path("servicios/anticipos/<int:pk>/decidir/", views.decidir_anticipo_operacion, name="decidir_anticipo_operacion"),
+    path("servicios/requisiciones/<int:requisicion_pk>/visitas/<int:pk>/programar/", views.direccion_programar_servicio, name="programar_servicio"),
+    path("servicios/visitas/<int:pk>/disponibilidad-personal/", views.direccion_disponibilidad_personal, name="disponibilidad_personal"),
     path("autorizaciones/", views.autorizaciones_index, name="autorizaciones"),
     path(
         "autorizaciones/vacaciones/",

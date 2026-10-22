@@ -1,0 +1,330 @@
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from apps.ventas.models import (
+    Cliente,
+    Cotizacion,
+    ExpedienteServicio,
+    ProductoCotizable,
+    RevisionPropuestaSiteSurvey,
+    SiteSurveyEntrada,
+)
+from apps.ventas.services.propuestas_site_survey import presentar_propuestas
+from apps.ventas.views import (
+    construir_sugerencias_desde_site_survey,
+    detectar_cantidad_unidad_texto,
+)
+
+
+class PropuestasSiteSurveyCotizacionTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_superuser(
+            username="admin-propuestas-site-survey",
+            email="admin-propuestas@example.com",
+            password="prueba",
+        )
+        self.sin_permiso = get_user_model().objects.create_user(
+            username="sin-permiso-propuestas", password="prueba"
+        )
+        self.cliente = Cliente.objects.create(nombre_comercial="Cliente propuestas")
+        self.expediente = ExpedienteServicio.objects.create(
+            cliente=self.cliente,
+            descripcion_solicitud="Servicio con propuestas",
+            requiere_site_survey=False,
+        )
+        self.cotizacion = Cotizacion.objects.create(
+            cliente=self.cliente,
+            expediente=self.expediente,
+            creada_por=self.usuario,
+            estado=Cotizacion.EstadoCotizacion.BORRADOR,
+        )
+        self.site_survey = SiteSurveyEntrada.objects.create(
+            sistema_origen="pruebas-propuestas",
+            folio_externo="SS-PROP-001",
+            titulo_proyecto="Proyecto de propuestas",
+            cliente_nombre="Cliente propuestas",
+            cliente_direccion="Sitio de prueba",
+            cliente_vinculado=self.cliente,
+            expediente=self.expediente,
+            cotizacion=self.cotizacion,
+            materiales_sugeridos="2 PZA Switch Hikvision DS-3E1505P-EI/M\n10 M Cable UTP Cat6",
+            estado=SiteSurveyEntrada.Estado.COTIZACION_GENERADA,
+        )
+        self.client.force_login(self.usuario)
+
+    def _propuestas(self, cotizacion=None):
+        cotizacion = cotizacion or self.cotizacion
+        return presentar_propuestas(
+            site_survey=self.site_survey,
+            cotizacion=cotizacion,
+            sugerencias=construir_sugerencias_desde_site_survey(self.site_survey),
+        )
+
+    def _post_individual(self, propuesta, cotizacion=None):
+        cotizacion = cotizacion or self.cotizacion
+        return self.client.post(
+            reverse(
+                "ventas:site_survey_agregar_sugerencia_cotizacion",
+                args=[self.site_survey.pk],
+            ),
+            {"clave": propuesta["clave"], "cotizacion_id": cotizacion.pk},
+        )
+
+    def test_incorporacion_individual_es_idempotente_y_conserva_datos(self):
+        propuesta = self._propuestas()[0]
+        self.assertEqual(self._post_individual(propuesta).status_code, 302)
+        self.assertEqual(self._post_individual(propuesta).status_code, 302)
+
+        detalles = self.cotizacion.detalles.filter(
+            descripcion_original_site_survey=propuesta["texto_original"]
+        )
+        self.assertEqual(detalles.count(), 1)
+        detalle = detalles.get()
+        self.assertEqual(detalle.cantidad, propuesta["cantidad"])
+        self.assertEqual(detalle.unidad, propuesta["unidad"])
+        self.assertEqual(
+            RevisionPropuestaSiteSurvey.objects.get(clave=propuesta["clave"]).estado,
+            RevisionPropuestaSiteSurvey.Estado.INCORPORADA,
+        )
+
+    def test_agregar_seleccionadas_y_todas_solo_incorpora_pendientes(self):
+        primera, segunda = self._propuestas()
+        url = reverse(
+            "ventas:site_survey_agregar_sugerencias_masivas",
+            args=[self.site_survey.pk],
+        )
+        self.client.post(
+            url,
+            {
+                "accion": "seleccionadas",
+                "claves": [primera["clave"]],
+                "cotizacion_id": self.cotizacion.pk,
+            },
+        )
+        self.assertEqual(self.cotizacion.detalles.filter(activo=True).count(), 1)
+        self.client.post(
+            url, {"accion": "todas", "cotizacion_id": self.cotizacion.pk}
+        )
+        self.client.post(
+            url, {"accion": "todas", "cotizacion_id": self.cotizacion.pk}
+        )
+        self.assertEqual(self.cotizacion.detalles.filter(activo=True).count(), 2)
+        self.assertEqual(
+            RevisionPropuestaSiteSurvey.objects.filter(
+                cotizacion=self.cotizacion,
+                estado=RevisionPropuestaSiteSurvey.Estado.INCORPORADA,
+            ).count(),
+            2,
+        )
+
+    def test_todo_listo_persiste_y_recarga_no_reabre_modal(self):
+        respuesta = self.client.post(
+            reverse(
+                "ventas:site_survey_completar_revision_propuestas",
+                args=[self.site_survey.pk],
+            ),
+            {"cotizacion_id": self.cotizacion.pk},
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(
+            RevisionPropuestaSiteSurvey.objects.filter(
+                cotizacion=self.cotizacion,
+                estado=RevisionPropuestaSiteSurvey.Estado.DESCARTADA,
+            ).count(),
+            2,
+        )
+        detalle = self.client.get(
+            reverse("ventas:cotizacion_detail", args=[self.cotizacion.pk]),
+            {"embed": "1", "abrir_sugerencias": "1"},
+        )
+        self.assertFalse(detalle.context["abrir_modal_sugerencias"])
+        self.assertEqual(detalle.context["total_pendientes_site_survey"], 0)
+
+    def test_nueva_propuesta_reabre_solamente_por_nuevo_pendiente(self):
+        self.client.post(
+            reverse(
+                "ventas:site_survey_completar_revision_propuestas",
+                args=[self.site_survey.pk],
+            ),
+            {"cotizacion_id": self.cotizacion.pk},
+        )
+        self.site_survey.materiales_sugeridos += "\n1 PZA Access point Wi-Fi 6"
+        self.site_survey.save(update_fields=["materiales_sugeridos", "actualizado_en"])
+        detalle = self.client.get(
+            reverse("ventas:cotizacion_detail", args=[self.cotizacion.pk]),
+            {"embed": "1", "abrir_sugerencias": "1"},
+        )
+        self.assertTrue(detalle.context["abrir_modal_sugerencias"])
+        pendientes = [
+            item for item in detalle.context["sugerencias_site_survey"] if item["pendiente"]
+        ]
+        self.assertEqual(len(pendientes), 1)
+        self.assertIn("Wi-Fi 6", pendientes[0]["texto"])
+
+    def test_descartada_se_puede_recuperar_sin_abrir_modal_automaticamente(self):
+        self.client.post(
+            reverse(
+                "ventas:site_survey_completar_revision_propuestas",
+                args=[self.site_survey.pk],
+            ),
+            {"cotizacion_id": self.cotizacion.pk},
+        )
+        revision = RevisionPropuestaSiteSurvey.objects.filter(
+            cotizacion=self.cotizacion,
+            estado=RevisionPropuestaSiteSurvey.Estado.DESCARTADA,
+        ).first()
+        respuesta = self.client.post(
+            reverse(
+                "ventas:site_survey_recuperar_propuesta",
+                args=[self.site_survey.pk, revision.pk],
+            ),
+            {"cotizacion_id": self.cotizacion.pk},
+        )
+        revision.refresh_from_db()
+        self.assertEqual(revision.estado, RevisionPropuestaSiteSurvey.Estado.PENDIENTE)
+        self.assertNotIn("abrir_sugerencias=1", respuesta.url)
+
+    def test_estado_de_revision_es_independiente_por_version(self):
+        version_dos = Cotizacion.objects.create(
+            cliente=self.cliente,
+            expediente=self.expediente,
+            creada_por=self.usuario,
+            consecutivo=self.cotizacion.consecutivo,
+            version=2,
+            estado=Cotizacion.EstadoCotizacion.BORRADOR,
+        )
+        propuesta = self._propuestas(version_dos)[0]
+        self._post_individual(propuesta, version_dos)
+        self.assertEqual(version_dos.detalles.filter(activo=True).count(), 1)
+        self.assertEqual(self.cotizacion.detalles.filter(activo=True).count(), 0)
+        self.assertTrue(
+            RevisionPropuestaSiteSurvey.objects.filter(
+                cotizacion=version_dos, clave=propuesta["clave"]
+            ).exists()
+        )
+
+    def test_usuario_sin_permiso_no_puede_modificar_propuestas(self):
+        self.client.force_login(self.sin_permiso)
+        propuesta = self._propuestas()[0]
+        respuesta = self._post_individual(propuesta)
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertFalse(self.cotizacion.detalles.exists())
+        self.assertFalse(RevisionPropuestaSiteSurvey.objects.exists())
+
+    def test_cotizacion_bloqueada_no_incorpora(self):
+        self.cotizacion.estado = Cotizacion.EstadoCotizacion.EN_REVISION_VENTAS
+        self.cotizacion.save(update_fields=["estado"])
+        propuesta = self._propuestas()[0]
+        self._post_individual(propuesta)
+        self.assertFalse(self.cotizacion.detalles.exists())
+
+    def test_extrae_cantidad_final_inequivoca_sin_confundir_cat6(self):
+        datos = detectar_cantidad_unidad_texto(
+            "Cable UTP Cat6 interior gris: 100 metros"
+        )
+        self.assertEqual(datos["texto"], "Cable UTP Cat6 interior gris")
+        self.assertEqual(datos["cantidad"], 100)
+        self.assertEqual(datos["unidad"], "MTS")
+        self.assertFalse(datos["requiere_confirmacion"])
+        prefijo = detectar_cantidad_unidad_texto("100 mts Cable UTP Cat6")
+        self.assertEqual(prefijo["cantidad"], 100)
+        self.assertEqual(prefijo["unidad"], "MTS")
+        self.assertEqual(prefijo["texto"], "Cable UTP Cat6")
+
+    def test_cantidad_estructurada_tiene_prioridad(self):
+        self.site_survey.materiales_sugeridos = ""
+        self.site_survey.propuestas_json = [
+            {
+                "nombre": "Propuesta cableado",
+                "materiales": [
+                    {
+                        "descripcion": "Cable UTP Cat6 interior gris",
+                        "cantidad": "100",
+                        "unidad": "metros",
+                    }
+                ],
+            }
+        ]
+        self.site_survey.save(
+            update_fields=["materiales_sugeridos", "propuestas_json", "actualizado_en"]
+        )
+        propuesta = self._propuestas()[0]
+        self.assertEqual(propuesta["cantidad"], 100)
+        self.assertEqual(propuesta["unidad"], "MTS")
+        self.assertEqual(propuesta["origen_cantidad"], "ESTRUCTURADO")
+
+    def test_cantidad_sin_unidad_es_ambigua_y_agregar_todas_no_la_convierte(self):
+        self.site_survey.materiales_sugeridos = "Cable UTP Cat6 interior gris: 100"
+        self.site_survey.save(update_fields=["materiales_sugeridos", "actualizado_en"])
+        propuesta = self._propuestas()[0]
+        self.assertEqual(propuesta["cantidad"], 1)
+        self.assertEqual(propuesta["unidad"], "PZA")
+        self.assertTrue(propuesta["requiere_confirmacion"])
+        self.client.post(
+            reverse(
+                "ventas:site_survey_agregar_sugerencias_masivas",
+                args=[self.site_survey.pk],
+            ),
+            {"accion": "todas", "cotizacion_id": self.cotizacion.pk},
+        )
+        self.assertFalse(self.cotizacion.detalles.exists())
+
+    def test_no_convierte_cien_metros_en_cien_bobinas_al_elegir_catalogo(self):
+        self.site_survey.materiales_sugeridos = "Cable UTP Cat6 interior gris: 100 metros"
+        self.site_survey.save(update_fields=["materiales_sugeridos", "actualizado_en"])
+        producto = ProductoCotizable.objects.create(
+            codigo_interno="CABLE-BOBINA",
+            nombre="Cable UTP Cat6 interior gris",
+            descripcion_cotizacion="Cable UTP Cat6 interior gris",
+            unidad_cotizacion="BOBINA",
+        )
+        propuesta = self._propuestas()[0]
+        self.client.post(
+            reverse(
+                "ventas:site_survey_agregar_sugerencia_cotizacion",
+                args=[self.site_survey.pk],
+            ),
+            {
+                "clave": propuesta["clave"],
+                "cotizacion_id": self.cotizacion.pk,
+                "producto_id": producto.pk,
+                "cantidad": "100",
+                "unidad": "MTS",
+            },
+        )
+        detalle = self.cotizacion.detalles.get()
+        self.assertEqual(detalle.producto_cotizable, producto)
+        self.assertEqual(detalle.cantidad, 100)
+        self.assertEqual(detalle.unidad, "MTS")
+
+    def test_modal_muestra_acordeones_con_coincidencias_contraidas(self):
+        respuesta = self.client.get(
+            reverse("ventas:cotizacion_detail", args=[self.cotizacion.pk]),
+            {"embed": "1", "abrir_sugerencias": "1"},
+        )
+        self.assertContains(respuesta, 'data-bs-toggle="collapse"')
+        self.assertContains(respuesta, "Coincidencias (")
+        self.assertNotContains(respuesta, 'class="collapse show"')
+
+    def test_partida_ya_incorporada_no_se_modifica_automaticamente(self):
+        texto_original = "Cable UTP Cat6 interior gris: 100 metros"
+        self.site_survey.materiales_sugeridos = texto_original
+        self.site_survey.save(update_fields=["materiales_sugeridos", "actualizado_en"])
+        detalle = self.cotizacion.detalles.create(
+            partida=1,
+            tipo="MATERIAL",
+            cantidad=1,
+            unidad="PZA",
+            nombre_concepto="Cable UTP Cat6 interior gris",
+            descripcion="Cable UTP Cat6 interior gris",
+            costo_unitario=0,
+            porcentaje_ganancia=35,
+            descripcion_original_site_survey=texto_original,
+        )
+        propuesta = self._propuestas()[0]
+        detalle.refresh_from_db()
+        self.assertTrue(propuesta["agregada"])
+        self.assertTrue(propuesta["requiere_correccion_incorporada"])
+        self.assertEqual(detalle.cantidad, 1)
+        self.assertEqual(detalle.unidad, "PZA")

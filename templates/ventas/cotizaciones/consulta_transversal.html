@@ -1,0 +1,71 @@
+{% extends "base/base_embed.html" %}
+{% load static permisos_tags %}
+
+{% block title %}Consulta {{ cotizacion.folio }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="ui-page ventas-page">
+    {% tiene_permiso user "VENTAS" "ver" as puede_ver_pdf_ventas %}
+    {% tiene_permiso user "PROYECTOS" "ver" as puede_ver_pdf_proyectos %}
+    {% tiene_permiso user "DIRECCION" "autorizar" as puede_ver_pdf_direccion %}
+    <div class="ui-header">
+        <div>
+            <span class="ui-eyebrow"><i class="bi bi-receipt"></i> Consulta de cotización</span>
+            <h1>{{ cotizacion.folio }}</h1>
+            <p>Vista histórica de solo lectura vinculada al expediente {{ cotizacion.expediente.folio }}.</p>
+        </div>
+        <div class="ui-header-actions">
+            <a class="btn btn-outline-secondary"
+               href="{% url 'ventas:expediente_detail' cotizacion.expediente_id %}?embed=1">
+                <i class="bi bi-arrow-left"></i> Volver al expediente
+            </a>
+            {% if puede_ver_pdf_ventas or puede_ver_pdf_proyectos or puede_ver_pdf_direccion %}
+                <a class="btn btn-outline-danger" target="_blank" rel="noopener"
+                   href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}?modo=inline">
+                    <i class="bi bi-file-earmark-pdf"></i> PDF
+                </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="alert alert-light border">
+        <i class="bi bi-lock"></i> Consulta transversal de solo lectura. Las operaciones comerciales continúan restringidas a Ventas.
+    </div>
+
+    <section class="ui-card mb-4">
+        <div class="row g-3">
+            <div class="col-md-4"><span class="text-muted d-block">Expediente</span><strong>{{ cotizacion.expediente.folio }}</strong></div>
+            <div class="col-md-4"><span class="text-muted d-block">Cliente</span><strong>{{ cotizacion.cliente.nombre_comercial }}</strong></div>
+            <div class="col-md-4"><span class="text-muted d-block">Estado</span><strong>{{ cotizacion.get_estado_display }}</strong></div>
+            <div class="col-md-8"><span class="text-muted d-block">Asunto</span><strong>{{ cotizacion.asunto|default:"Sin asunto" }}</strong></div>
+            <div class="col-md-4"><span class="text-muted d-block">Total</span><strong>${{ cotizacion.total|floatformat:2 }}</strong></div>
+        </div>
+    </section>
+
+    <section class="ui-card">
+        <div class="ui-section-header"><div><h2>Partidas</h2><p>Conceptos incluidos en la cotización.</p></div></div>
+        <div class="table-responsive">
+            <table class="table ui-table align-middle">
+                <thead><tr><th>Partida</th><th>Tipo</th><th>Descripción</th><th>Cantidad</th><th>Unidad</th></tr></thead>
+                <tbody>
+                {% for detalle in detalles %}
+                    <tr>
+                        <td>{{ detalle.partida }}</td>
+                        <td>{{ detalle.get_tipo_display }}</td>
+                        <td>{{ detalle.nombre_concepto|default:detalle.descripcion }}</td>
+                        <td>{{ detalle.cantidad|floatformat:2 }}</td>
+                        <td>{{ detalle.unidad }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center text-muted py-4">La cotización no tiene partidas activas.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

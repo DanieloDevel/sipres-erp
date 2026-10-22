@@ -2,11 +2,33 @@ from django.urls import path
 
 from apps.proyectos import views as proyectos_views
 
-from . import views
+from . import views, views_media
 
 app_name = "ventas"
 
 urlpatterns = [
+    path(
+        "imagenes/catalogo/<path:nombre>",
+        views_media.imagen_cotizacion_protegida,
+        {"coleccion": "catalogo"},
+        name="imagen_catalogo_protegida",
+    ),
+    path(
+        "imagenes/conceptos/<path:nombre>",
+        views_media.imagen_cotizacion_protegida,
+        {"coleccion": "conceptos"},
+        name="imagen_concepto_protegida",
+    ),
+    path(
+        "imagenes/almacen/<path:nombre>",
+        views_media.imagen_cotizacion_protegida,
+        {"coleccion": "almacen"},
+        name="imagen_almacen_protegida",
+    ),
+    path("adicionales/", views.adicionales_por_cotizar, name="adicionales_por_cotizar"),
+    path("cotizaciones/<int:original_pk>/adicional/crear/", views.cotizacion_adicional_crear, name="cotizacion_adicional_crear"),
+    path("cotizaciones/<int:pk>/adicionales/<int:concepto_pk>/importar/", views.cotizacion_adicional_importar, name="cotizacion_adicional_importar"),
+    path("cotizaciones/<int:pk>/adicionales/importar-varios/", views.cotizacion_adicional_importar_varios, name="cotizacion_adicional_importar_varios"),
     path("", views.ventas_index, name="index"),
     path(
         "seguimiento-servicios/",
@@ -65,12 +87,21 @@ urlpatterns = [
         name="precio_producto_update",
     ),
     path("cotizaciones/", views.cotizaciones_index, name="cotizaciones"),
+    path("cotizaciones/revision-ventas/", views.cotizaciones_revision_ventas, name="cotizaciones_revision_ventas"),
+    path("cotizaciones/revision/<int:pk>/", views.cotizacion_revision_ventas_detail, name="cotizacion_revision_ventas_detail"),
+    path("cotizaciones/revision/<int:pk>/aprobar/", views.cotizacion_revision_ventas_aprobar, name="cotizacion_revision_ventas_aprobar"),
+    path("cotizaciones/revision/<int:pk>/corregir/", views.cotizacion_revision_ventas_corregir, name="cotizacion_revision_ventas_corregir"),
     path(
         "expedientes/<int:expediente_pk>/cotizaciones/nueva/",
         views.cotizacion_create,
         name="cotizacion_create",
     ),
     path("cotizaciones/<int:pk>/", views.cotizacion_detail, name="cotizacion_detail"),
+    path(
+        "cotizaciones/<int:pk>/consulta/",
+        views.cotizacion_consulta_transversal,
+        name="cotizacion_consulta_transversal",
+    ),
     path(
         "cotizaciones/<int:pk>/agregar-producto/",
         views.cotizacion_agregar_producto,
@@ -95,6 +126,11 @@ urlpatterns = [
         "ajax/cotizaciones/detalles/<int:pk>/duplicar/",
         views.cotizacion_detalle_duplicar,
         name="cotizacion_detalle_duplicar",
+    ),
+    path(
+        "ajax/cotizaciones/detalles/<int:pk>/mejorar-titulo/",
+        views.cotizacion_detalle_mejorar_titulo,
+        name="cotizacion_detalle_mejorar_titulo",
     ),
     path(
         "cotizaciones/detalles/<int:pk>/guardar-catalogo/",
@@ -308,6 +344,11 @@ urlpatterns = [
         name="buscar_productos_almacen_ajax",
     ),
     path(
+        "ajax/cotizaciones/detalles/<int:pk>/existencia/",
+        views.consultar_existencia_detalle_ajax,
+        name="consultar_existencia_detalle_ajax",
+    ),
+    path(
         "ajax/claves-sat/buscar/",
         views.buscar_claves_sat_ajax,
         name="buscar_claves_sat_ajax",
@@ -323,9 +364,19 @@ urlpatterns = [
         name="site_surveys_index",
     ),
     path(
+        "site-surveys/importar/",
+        views.site_survey_importar_archivo,
+        name="site_survey_importar_archivo",
+    ),
+    path(
         "site-surveys/<int:pk>/",
         views.site_survey_detail,
         name="site_survey_detail",
+    ),
+    path(
+        "site-surveys/<int:pk>/consulta/",
+        views.site_survey_consulta_transversal,
+        name="site_survey_consulta_transversal",
     ),
     path(
         "site-surveys/<int:pk>/marcar-revisado/",
@@ -366,6 +417,21 @@ urlpatterns = [
         "site-surveys/<int:pk>/sugerencias-cotizacion/agregar/",
         views.site_survey_agregar_sugerencia_cotizacion,
         name="site_survey_agregar_sugerencia_cotizacion",
+    ),
+    path(
+        "site-surveys/<int:pk>/sugerencias-cotizacion/agregar-varias/",
+        views.site_survey_agregar_sugerencias_masivas,
+        name="site_survey_agregar_sugerencias_masivas",
+    ),
+    path(
+        "site-surveys/<int:pk>/sugerencias-cotizacion/completar/",
+        views.site_survey_completar_revision_propuestas,
+        name="site_survey_completar_revision_propuestas",
+    ),
+    path(
+        "site-surveys/<int:pk>/sugerencias-cotizacion/<int:revision_pk>/recuperar/",
+        views.site_survey_recuperar_propuesta,
+        name="site_survey_recuperar_propuesta",
     ),
     path(
         "ajax/clientes/opciones/",

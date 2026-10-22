@@ -1,0 +1,69 @@
+{% load humanize %}
+<section class="ui-page ventas-page autorizacion-cotizacion-page">
+  <header class="autorizacion-hero">
+    <div>
+      <span class="autorizacion-eyebrow"><i class="bi bi-clipboard2-check"></i> {{ titulo_autorizacion|upper }}</span>
+      <h1>{{ cotizacion.folio }}</h1>
+      <div class="autorizacion-hero-meta"><span class="badge text-bg-light">V{{ cotizacion.version }}</span><span class="badge autorizacion-status-badge">{{ cotizacion.get_estado_display }}</span><span>{{ subtitulo_autorizacion }}</span></div>
+    </div>
+    <a href="{{ url_volver }}?embed=1" class="btn btn-light"><i class="bi bi-arrow-left"></i> Volver</a>
+  </header>
+
+  <nav class="autorizacion-progress" aria-label="Flujo de autorización">
+    <div class="autorizacion-step {% if cotizacion.estado == 'BORRADOR' %}is-current{% else %}is-complete{% endif %}"><span><i class="bi bi-pencil"></i></span><strong>Borrador</strong></div>
+    <div class="autorizacion-step {% if cotizacion.estado == 'EN_REVISION_VENTAS' %}is-current{% elif cotizacion.estado == 'BORRADOR' %}is-pending{% else %}is-complete{% endif %}"><span><i class="bi bi-briefcase"></i></span><strong>Revisión Ventas</strong></div>
+    <div class="autorizacion-step {% if cotizacion.estado == 'EN_REVISION_PROYECTOS' %}is-current{% elif cotizacion.estado == 'BORRADOR' or cotizacion.estado == 'EN_REVISION_VENTAS' %}is-pending{% else %}is-complete{% endif %}"><span><i class="bi bi-tools"></i></span><strong>Revisión Proyectos</strong></div>
+    <div class="autorizacion-step {% if cotizacion.estado == 'EN_REVISION_DIRECCION' %}is-current{% elif cotizacion.estado == 'BORRADOR' or cotizacion.estado == 'EN_REVISION_VENTAS' or cotizacion.estado == 'EN_REVISION_PROYECTOS' %}is-pending{% else %}is-complete{% endif %}"><span><i class="bi bi-shield-check"></i></span><strong>Revisión Dirección</strong></div>
+    <div class="autorizacion-step {% if cotizacion.estado == 'APROBADA' or cotizacion.estado == 'ENVIADA_CLIENTE' or cotizacion.estado == 'ACEPTADA' %}is-current is-complete{% else %}is-pending{% endif %}"><span><i class="bi bi-check-lg"></i></span><strong>Autorizada</strong></div>
+  </nav>
+
+  <div class="autorizacion-layout">
+    <main class="autorizacion-main">
+      <article class="ui-card autorizacion-card">
+        <div class="autorizacion-card-heading"><div><i class="bi bi-info-circle"></i></div><div><h2>Información general</h2><p>Datos de identificación de la cotización.</p></div></div>
+        <dl class="autorizacion-data-grid">
+          <div><dt>Folio</dt><dd>{{ cotizacion.folio }}</dd></div><div><dt>Versión</dt><dd>V{{ cotizacion.version }}</dd></div>
+          <div><dt>Cliente</dt><dd>{{ cotizacion.cliente.nombre_comercial }}</dd></div><div><dt>Expediente</dt><dd>{{ cotizacion.expediente.folio|default:"Sin folio" }}</dd></div>
+          <div class="autorizacion-data-wide"><dt>Asunto</dt><dd>{{ cotizacion.asunto|default:"Sin asunto" }}</dd></div><div><dt>Formato</dt><dd>{{ cotizacion.get_tipo_formato_display }}</dd></div>
+          <div><dt>Condición de pago</dt><dd>{{ cotizacion.get_condicion_pago_display }}</dd></div><div><dt>Vigencia</dt><dd>{{ cotizacion.vigencia_dias_habiles }} días hábiles</dd></div>
+          <div><dt>Tiempo de entrega</dt><dd>{{ cotizacion.tiempo_entrega|default:"No especificado" }}</dd></div>
+          <div><dt>Cotizador responsable</dt><dd>{% with responsable=cotizacion.expediente.cotizador_responsable %}{% if responsable %}{{ responsable.get_full_name|default:responsable.username }}{% elif cotizacion.creada_por %}{{ cotizacion.creada_por.get_full_name|default:cotizacion.creada_por.username }}{% else %}No asignado{% endif %}{% endwith %}</dd></div>
+          <div><dt>Estado actual</dt><dd>{{ cotizacion.get_estado_display }}</dd></div>
+        </dl>
+      </article>
+
+      <article class="ui-card autorizacion-card">
+        <div class="autorizacion-card-heading"><div><i class="bi bi-list-check"></i></div><div><h2>Partidas de la cotización</h2><p>Detalle comercial e información interna para la revisión.</p></div></div>
+        <div class="table-responsive autorizacion-table-wrap"><table class="table autorizacion-table align-middle">
+          <thead><tr><th>#</th><th>Cant.</th><th>Unidad</th><th>Descripción</th><th class="text-end">Costo unit.</th><th class="text-end">Margen</th><th class="text-end">Precio unit.</th><th class="text-end">Importe</th></tr></thead>
+          <tbody>{% for detalle in detalles %}<tr><td><span class="autorizacion-partida">{{ detalle.partida }}</span></td><td>{{ detalle.cantidad|floatformat:2 }}</td><td>{{ detalle.unidad|default:"-" }}</td><td><strong>{{ detalle.nombre_concepto|default:detalle.descripcion }}</strong>{% if detalle.sin_costo_adicional %}<small class="text-success">Sin costo adicional</small>{% endif %}{% if detalle.descripcion and detalle.descripcion != detalle.nombre_concepto %}<small>{{ detalle.descripcion|linebreaksbr }}</small>{% endif %}</td><td class="text-end text-muted">${{ detalle.costo_unitario|floatformat:2|intcomma }}</td><td class="text-end text-muted">{% if detalle.es_servicio %}No aplica{% else %}{{ detalle.porcentaje_ganancia|floatformat:2 }}%{% endif %}</td><td class="text-end">${{ detalle.precio_unitario|floatformat:2|intcomma }}</td><td class="text-end fw-semibold">${{ detalle.importe|floatformat:2|intcomma }}</td></tr>{% empty %}<tr><td colspan="8" class="text-center text-muted py-4">La cotización no tiene partidas activas.</td></tr>{% endfor %}</tbody>
+        </table></div>
+        <div class="autorizacion-totals"><div><span>Subtotal</span><strong>${{ cotizacion.subtotal|floatformat:2|intcomma }}</strong></div><div><span>IVA</span><strong>${{ cotizacion.iva|floatformat:2|intcomma }}</strong></div><div class="is-total"><span>Total</span><strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong></div><div><span>Utilidad estimada</span><strong>${{ cotizacion.ganancia_total|floatformat:2|intcomma }}</strong></div><div><span>Margen configurado</span><strong>{{ cotizacion.porcentaje_ganancia|floatformat:2 }}%</strong></div></div>
+      </article>
+
+      <article class="ui-card autorizacion-card">
+        <div class="autorizacion-card-heading"><div><i class="bi bi-file-text"></i></div><div><h2>Condiciones comerciales</h2><p>Condiciones vigentes para esta versión.</p></div></div>
+        <div class="autorizacion-conditions-grid"><div><span>Condición de pago</span><strong>{{ cotizacion.get_condicion_pago_display }}</strong></div><div><span>Vigencia</span><strong>{{ cotizacion.vigencia_dias_habiles }} días hábiles</strong></div><div><span>Tiempo de entrega</span><strong>{{ cotizacion.tiempo_entrega|default:"No especificado" }}</strong></div></div>
+        {% if cotizacion.condiciones_comerciales %}<div class="autorizacion-condition-copy">{{ cotizacion.condiciones_comerciales|linebreaksbr }}</div>{% endif %}
+      </article>
+    </main>
+
+    <aside class="autorizacion-sidebar">
+      <article class="ui-card autorizacion-card">
+        <div class="autorizacion-card-heading"><div><i class="bi bi-file-earmark-pdf"></i></div><div><h2>Documentos</h2><p>Consulta la versión actual.</p></div></div>
+        <div class="autorizacion-document"><i class="bi bi-file-earmark-bar-graph"></i><div><h3>PDF de revisión interna</h3><p>Costos, márgenes y datos internos</p><div><a class="btn btn-sm btn-outline-primary" target="_blank" href="{% url 'ventas:cotizacion_revision_pdf' cotizacion.pk %}?modo=inline"><i class="bi bi-eye"></i> Ver PDF</a><a class="btn btn-sm btn-outline-secondary" href="{% url 'ventas:cotizacion_revision_pdf' cotizacion.pk %}"><i class="bi bi-download"></i> Descargar</a></div></div></div>
+        <div class="autorizacion-document"><i class="bi bi-file-earmark-person"></i><div><h3>PDF de cotización (cliente)</h3><p>Versión que se enviará al cliente</p><div><a class="btn btn-sm btn-outline-primary" target="_blank" href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}?modo=inline"><i class="bi bi-eye"></i> Ver PDF</a><a class="btn btn-sm btn-outline-secondary" href="{% url 'ventas:cotizacion_pdf' cotizacion.pk %}"><i class="bi bi-download"></i> Descargar</a></div></div></div>
+      </article>
+
+      <article class="ui-card autorizacion-card autorizacion-decision">
+        <div class="autorizacion-card-heading"><div><i class="bi bi-chat-square-text"></i></div><div><h2>{{ titulo_comentarios }}</h2><p>Registra la decisión de esta etapa.</p></div></div>
+        {% if cotizacion.estado == estado_revision %}
+        <form method="post" action="{{ url_aprobar }}" data-sipres-confirm="true" {% if etapa == 'DIRECCION' %}data-confirm-title="Autorizar cotización" data-confirm-message="¿Está seguro de autorizar esta cotización? La cotización quedará autorizada y continuará con el flujo posterior correspondiente." data-confirm-button="Autorizar cotización"{% elif etapa == 'PROYECTOS' %}data-confirm-title="Enviar a autorización/revisión" data-confirm-message="¿Está seguro de enviar esta cotización a la siguiente etapa de revisión? La cotización pasará a Dirección para su revisión." data-confirm-button="Enviar a autorización/revisión"{% else %}data-confirm-title="Enviar a autorización/revisión" data-confirm-message="¿Está seguro de enviar esta cotización a la siguiente etapa de revisión? La cotización pasará a Proyectos para su revisión." data-confirm-button="Enviar a autorización/revisión"{% endif %} data-confirm-variant="success" data-sipres-loader-title="Procesando cotización" data-sipres-loader-message="Espera mientras se registra la decisión.">{% csrf_token %}<label class="form-label">Observaciones de aprobación <span class="text-muted">(opcional)</span></label><textarea class="form-control" name="{{ campo_observaciones }}" rows="3" placeholder="Agrega un comentario si es necesario."></textarea><button class="btn btn-primary w-100 mt-3" type="submit"><i class="bi bi-send-check"></i> {{ texto_accion_principal }}</button></form>
+        <div class="autorizacion-divider"><span>o solicitar cambios</span></div>
+        <form method="post" action="{{ url_corregir }}" data-sipres-confirm="true" data-confirm-title="Solicitar corrección" data-confirm-message="¿Está seguro de solicitar una corrección para esta cotización? La cotización regresará al cotizador para realizar los cambios indicados." data-confirm-button="Solicitar corrección" data-confirm-variant="warning" data-confirm-input-name="{{ campo_observaciones }}" data-confirm-input-label="Motivo de la corrección" data-confirm-input-required="true" data-sipres-loader-title="Solicitando corrección" data-sipres-loader-message="Espera mientras se registra la solicitud.">{% csrf_token %}<input type="hidden" name="{{ campo_observaciones }}"><button class="btn btn-outline-danger w-100" type="submit"><i class="bi bi-arrow-counterclockwise"></i> Solicitar corrección</button></form>
+        {% else %}<div class="autorizacion-closed"><i class="bi bi-info-circle"></i><div><strong>Esta etapa ya no está pendiente.</strong><span>Estado actual: {{ cotizacion.get_estado_display }}.</span></div></div>{% endif %}
+        {% if cotizacion.observaciones_direccion %}<div class="autorizacion-previous-comment"><strong>Observaciones registradas</strong><p>{{ cotizacion.observaciones_direccion|linebreaksbr }}</p></div>{% endif %}
+      </article>
+    </aside>
+  </div>
+</section>

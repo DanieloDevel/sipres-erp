@@ -1,5 +1,6 @@
 from unittest.mock import patch
 import json
+import uuid
 from decimal import Decimal
 from datetime import timedelta
 
@@ -30,20 +31,30 @@ from apps.ventas.services.responsables import (
     obtener_cotizadores_ventas,
     obtener_responsable_ventas_fijo,
 )
-from apps.sistema.models import PerfilUsuarioSistema, RolSistema
+from apps.sistema.models import (
+    ModuloSistema,
+    PerfilUsuarioSistema,
+    PermisoRolModulo,
+    PermisoUsuarioModulo,
+    RolSistema,
+)
 from apps.sistema.models import NotificacionSistema
 from apps.almacen.models import (
     AlmacenFisico,
     CategoriaAlmacen,
+    ConclusionVisitaAlmacen,
     ExistenciaAlmacen,
+    ParticipacionServicioAlmacen,
     PreparacionServicioAlmacen,
     ProductoAlmacen,
     SugerenciaTomaExistenciaRequisicion,
     UbicacionAlmacen,
     UnidadMedidaAlmacen,
     ValidacionRequisicionAlmacen,
+    ValeSalidaAlmacen,
 )
 from apps.almacen.services import solicitar_visita_inicial
+from apps.almacen.services.disponibilidad_personal import estado_disponibilidad_trabajador
 from apps.sistema.services.flujo_notificaciones_service import clave_evento_flujo
 from apps.ventas.services.flujo_expediente import (
     validar_expediente_para_cotizar,
@@ -324,7 +335,7 @@ class TransicionesFlujoVentasTests(TestCase):
         self.assertContains(
             respuesta_expediente,
             reverse("ventas:cotizacion_detail", args=[cotizacion.pk])
-            + "?embed=1&origen=proyectos_aprobadas",
+            + "?embed=1&amp;origen=proyectos_aprobadas",
         )
         self.assertContains(respuesta_expediente, "Volver a cotización")
 
@@ -386,6 +397,7 @@ class ProgramacionPreviaAlmacenTests(TestCase):
             puesto=puesto,
             salario_real_diario=Decimal("300.00"),
             estado_laboral=Trabajador.EstadoLaboral.ACTIVO,
+            puede_realizar_instalaciones=True,
         )
         self.no_sugerido = Trabajador.objects.create(
             nombre="Técnico",
@@ -397,7 +409,31 @@ class ProgramacionPreviaAlmacenTests(TestCase):
             puesto=puesto,
             salario_real_diario=Decimal("300.00"),
             estado_laboral=Trabajador.EstadoLaboral.ACTIVO,
+            puede_realizar_instalaciones=True,
         )
+        rol_tecnico, _ = RolSistema.objects.get_or_create(
+            clave=RolSistema.clave_institucional(
+                RolSistema.AreaSistema.TECNICOS,
+                RolSistema.Jerarquia.OPERATIVO_AREA,
+            ),
+            defaults={
+                "nombre": "Técnicos - Operativo de área",
+                "area": RolSistema.AreaSistema.TECNICOS,
+                "jerarquia": RolSistema.Jerarquia.OPERATIVO_AREA,
+            },
+        )
+        for indice, trabajador in enumerate((self.sugerido, self.no_sugerido), start=1):
+            cuenta = get_user_model().objects.create_user(
+                username=f"tecnico-programacion-{indice}"
+            )
+            trabajador.usuario = cuenta
+            trabajador.save(update_fields=["usuario", "actualizado_en"])
+            PerfilUsuarioSistema.objects.create(
+                usuario=cuenta,
+                trabajador=trabajador,
+                rol=rol_tecnico,
+                activo=True,
+            )
         self.site_survey = SiteSurveyEntrada.objects.create(
             sistema_origen="pruebas-programacion",
             folio_externo="SS-PROGRAMACION-001",
@@ -475,7 +511,7 @@ class ProgramacionPreviaAlmacenTests(TestCase):
         )
         respuesta = self.client.get(
             reverse(
-                "ventas:proyectos_programar_visita",
+                "direccion:programar_servicio",
                 args=[requisicion.pk, preparacion.pk],
             )
         )
@@ -483,11 +519,23 @@ class ProgramacionPreviaAlmacenTests(TestCase):
         self.assertContains(respuesta, self.sugerido.nombre_completo)
         self.assertContains(respuesta, self.no_sugerido.nombre_completo)
         self.assertContains(respuesta, "Sugerido en Site Survey", count=1)
+        self.assertContains(respuesta, "Programar servicio 1")
+        self.assertNotContains(respuesta, "Programar visita")
+
+        respuesta_embed = self.client.get(
+            reverse(
+                "direccion:programar_servicio",
+                args=[requisicion.pk, preparacion.pk],
+            ),
+            {"embed": "1"},
+        )
+        self.assertEqual(respuesta_embed.status_code, 200)
+        self.assertContains(respuesta_embed, "Programar servicio 1")
 
         fecha = timezone.localdate() + timedelta(days=2)
         self.client.post(
             reverse(
-                "ventas:proyectos_programar_visita",
+                "direccion:programar_servicio",
                 args=[requisicion.pk, preparacion.pk],
             ),
             {
@@ -509,6 +557,67 @@ class ProgramacionPreviaAlmacenTests(TestCase):
                 )
             ),
         )
+
+    def _programar_y_cerrar(self):
+        requisicion, preparacion = self.crear_borrador()
+        fecha = timezone.localdate() + timedelta(days=2)
+        respuesta = self.client.post(
+            reverse("direccion:programar_servicio", args=[requisicion.pk, preparacion.pk]),
+            {"fecha_programada": fecha.isoformat(), "hora_programada": "09:30", "instaladores": [str(self.sugerido.pk)]},
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
+        self.expediente.save(update_fields=["estado", "actualizado_en"])
+        preparacion.refresh_from_db()
+        return requisicion, preparacion, fecha
+
+    def test_servicio_cerrado_se_consulta_sin_controles_editables(self):
+        requisicion, preparacion, _ = self._programar_y_cerrar()
+        respuesta = self.client.get(
+            reverse("direccion:programar_servicio", args=[requisicion.pk, preparacion.pk]),
+            {"embed": "1"},
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Consultar servicio 1")
+        self.assertContains(respuesta, "Programación de solo lectura")
+        self.assertContains(respuesta, self.sugerido.nombre_completo)
+        self.assertNotContains(respuesta, 'name="fecha_programada"')
+        self.assertNotContains(respuesta, "Guardar reprogramación")
+
+    def test_post_manual_no_reprograma_expediente_cerrado(self):
+        requisicion, preparacion, fecha = self._programar_y_cerrar()
+        respuesta = self.client.post(
+            reverse("direccion:programar_servicio", args=[requisicion.pk, preparacion.pk]),
+            {"fecha_programada": (fecha + timedelta(days=4)).isoformat(), "hora_programada": "12:00", "instaladores": [str(self.no_sugerido.pk)]},
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        preparacion.refresh_from_db()
+        self.assertEqual(preparacion.fecha_programada, fecha)
+        self.assertEqual(list(preparacion.instaladores_programados.all()), [self.sugerido])
+
+    def test_lista_presenta_cerrado_como_historico(self):
+        self._programar_y_cerrar()
+        respuesta = self.client.get(reverse("direccion:programacion_servicios"))
+        self.assertContains(respuesta, "Servicio cerrado")
+        self.assertContains(respuesta, "Consultar servicio")
+        self.assertNotContains(respuesta, ">Reprogramar<")
+
+    def test_participacion_liberada_no_bloquea_nueva_programacion(self):
+        requisicion, preparacion = self.crear_borrador()
+        self.client.post(
+            reverse("direccion:programar_servicio", args=[requisicion.pk, preparacion.pk]),
+            {"fecha_programada": (timezone.localdate() + timedelta(days=1)).isoformat(), "hora_programada": "09:00", "instaladores": [str(self.sugerido.pk)]},
+        )
+        participacion = ParticipacionServicioAlmacen.objects.get(
+            preparacion=preparacion, trabajador=self.sugerido,
+            estado=ParticipacionServicioAlmacen.Estado.ASIGNADA,
+        )
+        participacion.estado = ParticipacionServicioAlmacen.Estado.LIBERADA
+        participacion.fecha_liberacion = timezone.now()
+        participacion.save(update_fields=["estado", "fecha_liberacion", "actualizado_en"])
+        estado = estado_disponibilidad_trabajador(self.sugerido)
+        self.assertFalse(estado.bloquea)
+        self.assertIn(estado.estado, {"DISPONIBLE", "JORNADA_PROLONGADA"})
 
     def test_envio_exige_programacion_y_es_idempotente(self):
         requisicion, preparacion = self.crear_borrador()
@@ -659,6 +768,27 @@ class SiteSurveyInstaladoresApiTests(TestCase):
             puesto=puesto,
             salario_real_diario=Decimal("300.00"),
             estado_laboral=Trabajador.EstadoLaboral.ACTIVO,
+            puede_realizar_instalaciones=True,
+        )
+        rol_tecnico, _ = RolSistema.objects.get_or_create(
+            clave=RolSistema.clave_institucional(
+                RolSistema.AreaSistema.TECNICOS,
+                RolSistema.Jerarquia.OPERATIVO_AREA,
+            ),
+            defaults={
+                "nombre": "Técnicos - Operativo de área",
+                "area": RolSistema.AreaSistema.TECNICOS,
+                "jerarquia": RolSistema.Jerarquia.OPERATIVO_AREA,
+            },
+        )
+        cuenta = get_user_model().objects.create_user(username="osvaldo-tecnico-api")
+        cls.tecnico.usuario = cuenta
+        cls.tecnico.save(update_fields=["usuario", "actualizado_en"])
+        PerfilUsuarioSistema.objects.create(
+            usuario=cuenta,
+            trabajador=cls.tecnico,
+            rol=rol_tecnico,
+            activo=True,
         )
 
     def _payload(self, folio):
@@ -743,16 +873,73 @@ class ExpedienteAsistenteTests(TestCase):
             area=RolSistema.AreaSistema.VENTAS,
             jerarquia=RolSistema.Jerarquia.OPERATIVO_AREA,
         )
+        cls.rol_licitaciones = RolSistema.objects.create(
+            nombre="Licitaciones - Operativo",
+            area=RolSistema.AreaSistema.LICITACIONES,
+            jerarquia=RolSistema.Jerarquia.OPERATIVO_AREA,
+        )
+        cls.modulo_ventas = ModuloSistema.objects.create(
+            clave="VENTAS",
+            nombre="Ventas",
+        )
         cls.jefa = User.objects.create_user(username="jefa.ventas")
         cls.cotizador = User.objects.create_user(username="cotizador.ventas")
+        cls.licitaciones_autorizado = User.objects.create_user(
+            username="licitaciones.autorizado"
+        )
+        cls.licitaciones_sin_permiso = User.objects.create_user(
+            username="licitaciones.sin.permiso"
+        )
         PerfilUsuarioSistema.objects.create(usuario=cls.jefa, rol=cls.rol_jefa)
         PerfilUsuarioSistema.objects.create(usuario=cls.cotizador, rol=cls.rol_operativo)
+        perfil_autorizado = PerfilUsuarioSistema.objects.create(
+            usuario=cls.licitaciones_autorizado,
+            rol=cls.rol_licitaciones,
+        )
+        PerfilUsuarioSistema.objects.create(
+            usuario=cls.licitaciones_sin_permiso,
+            rol=cls.rol_licitaciones,
+        )
+        PermisoUsuarioModulo.objects.create(
+            perfil=perfil_autorizado,
+            modulo=cls.modulo_ventas,
+            puede_ver=True,
+            puede_crear=True,
+        )
 
     def test_responsable_es_la_unica_jefatura(self):
         self.assertEqual(obtener_responsable_ventas_fijo(), self.jefa)
 
-    def test_cotizadores_excluyen_jefatura(self):
-        self.assertEqual(list(obtener_cotizadores_ventas()), [self.cotizador])
+    def test_cotizadores_incluyen_equipo_ventas_y_permiso_adicional(self):
+        self.assertCountEqual(
+            obtener_cotizadores_ventas(),
+            [self.jefa, self.cotizador, self.licitaciones_autorizado],
+        )
+
+    def test_cotizadores_excluyen_otras_areas_sin_permiso(self):
+        self.assertNotIn(
+            self.licitaciones_sin_permiso,
+            obtener_cotizadores_ventas(),
+        )
+
+    def test_cotizador_de_otra_area_puede_autorizarse_por_rol(self):
+        rol_autorizado = RolSistema.objects.create(
+            nombre="Licitaciones - Auxiliar autorizado",
+            area=RolSistema.AreaSistema.LICITACIONES,
+            jerarquia=RolSistema.Jerarquia.AUXILIAR_AREA,
+        )
+        usuario = get_user_model().objects.create_user(
+            username="licitaciones.rol.autorizado"
+        )
+        PerfilUsuarioSistema.objects.create(usuario=usuario, rol=rol_autorizado)
+        PermisoRolModulo.objects.create(
+            rol=rol_autorizado,
+            modulo=self.modulo_ventas,
+            puede_ver=True,
+            puede_crear=True,
+        )
+
+        self.assertIn(usuario, obtener_cotizadores_ventas())
 
     def test_formulario_incluye_pregunta_de_site_survey(self):
         self.assertIn("requiere_site_survey", ExpedienteServicioForm().fields)
@@ -808,6 +995,265 @@ class ExpedienteAsistenteTests(TestCase):
             "activo": True,
         })
         self.assertTrue(form.is_valid(), form.errors)
+
+    def test_expediente_acepta_cotizador_con_permiso_adicional(self):
+        cliente = Cliente.objects.create(nombre_comercial="Cliente licitaciones")
+        contacto = ContactoCliente.objects.create(
+            cliente=cliente,
+            nombre="Contacto",
+            principal=True,
+        )
+        direccion = DireccionCliente.objects.create(
+            cliente=cliente,
+            tipo=DireccionCliente.TipoDireccion.SERVICIO,
+            nombre_referencia="Sitio",
+            direccion="Dirección de prueba",
+            principal=True,
+        )
+        form = ExpedienteServicioForm(data={
+            "cliente": cliente.pk,
+            "contacto": contacto.pk,
+            "direccion_servicio": direccion.pk,
+            "origen_solicitud": ExpedienteServicio.OrigenSolicitud.LLAMADA,
+            "descripcion_solicitud": "Solicitud",
+            "requiere_site_survey": True,
+            "cotizador_responsable": self.licitaciones_autorizado.pk,
+            "activo": True,
+        })
+
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_edicion_conserva_responsable_historico_sin_permiso(self):
+        cliente = Cliente.objects.create(nombre_comercial="Cliente histórico")
+        contacto = ContactoCliente.objects.create(
+            cliente=cliente,
+            nombre="Contacto histórico",
+            principal=True,
+        )
+        direccion = DireccionCliente.objects.create(
+            cliente=cliente,
+            tipo=DireccionCliente.TipoDireccion.SERVICIO,
+            nombre_referencia="Sitio histórico",
+            direccion="Dirección histórica",
+            principal=True,
+        )
+        expediente = ExpedienteServicio.objects.create(
+            cliente=cliente,
+            contacto=contacto,
+            direccion_servicio=direccion,
+            origen_solicitud=ExpedienteServicio.OrigenSolicitud.LLAMADA,
+            descripcion_solicitud="Solicitud histórica",
+            cotizador_responsable=self.licitaciones_sin_permiso,
+        )
+
+        form = ExpedienteServicioForm(
+            data={
+                "cliente": cliente.pk,
+                "contacto": contacto.pk,
+                "direccion_servicio": direccion.pk,
+                "origen_solicitud": ExpedienteServicio.OrigenSolicitud.LLAMADA,
+                "descripcion_solicitud": "Solicitud histórica actualizada",
+                "requiere_site_survey": True,
+                "cotizador_responsable": self.licitaciones_sin_permiso.pk,
+                "activo": True,
+            },
+            instance=expediente,
+        )
+
+        self.assertTrue(form.is_valid(), form.errors)
+        expediente_actualizado = form.save()
+        self.assertEqual(
+            expediente_actualizado.cotizador_responsable,
+            self.licitaciones_sin_permiso,
+        )
+
+
+class OrigenVisitaExpedienteTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        rol_jefa = RolSistema.objects.create(
+            nombre="Ventas - Jefatura origen visita",
+            area=RolSistema.AreaSistema.VENTAS,
+            jerarquia=RolSistema.Jerarquia.JEFE_AREA,
+        )
+        rol_operativo = RolSistema.objects.create(
+            nombre="Ventas - Cotizador origen visita",
+            area=RolSistema.AreaSistema.VENTAS,
+            jerarquia=RolSistema.Jerarquia.OPERATIVO_AREA,
+        )
+        cls.jefa = User.objects.create_user(username="jefa-origen-visita")
+        cls.cotizador = User.objects.create_user(username="cotizador-origen-visita")
+        cls.admin = User.objects.create_superuser(
+            username="admin-origen-visita",
+            email="admin-origen-visita@example.test",
+            password="prueba",
+        )
+        PerfilUsuarioSistema.objects.create(usuario=cls.jefa, rol=rol_jefa)
+        PerfilUsuarioSistema.objects.create(usuario=cls.cotizador, rol=rol_operativo)
+        cls.cliente_obj = Cliente.objects.create(nombre_comercial="Cliente visita")
+        cls.contacto = ContactoCliente.objects.create(
+            cliente=cls.cliente_obj,
+            nombre="Contacto visita",
+            principal=True,
+        )
+        cls.direccion = DireccionCliente.objects.create(
+            cliente=cls.cliente_obj,
+            tipo=DireccionCliente.TipoDireccion.SERVICIO,
+            nombre_referencia="Sitio visita",
+            direccion="Dirección de visita",
+            principal=True,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def datos_expediente(self, origen):
+        return {
+            "cliente": self.cliente_obj.pk,
+            "contacto": self.contacto.pk,
+            "direccion_servicio": self.direccion.pk,
+            "origen_solicitud": origen,
+            "descripcion_solicitud": "Servicio solicitado presencialmente",
+            "cotizador_responsable": self.cotizador.pk,
+            "activo": "on",
+        }
+
+    def crear_expediente(self, origen):
+        return ExpedienteServicio.objects.create(
+            cliente=self.cliente_obj,
+            contacto=self.contacto,
+            direccion_servicio=self.direccion,
+            origen_solicitud=origen,
+            descripcion_solicitud="Solicitud histórica",
+            responsable_ventas=self.jefa,
+            cotizador_responsable=self.cotizador,
+            creado_por=self.admin,
+        )
+
+    def test_registro_distingue_los_dos_tipos_de_visita(self):
+        for origen in (
+            ExpedienteServicio.OrigenSolicitud.VISITA_CLIENTE_GDS,
+            ExpedienteServicio.OrigenSolicitud.VISITA_GDS_CLIENTE,
+        ):
+            with self.subTest(origen=origen):
+                response = self.client.post(
+                    reverse("ventas:expediente_create"),
+                    self.datos_expediente(origen),
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(
+                    ExpedienteServicio.objects.filter(
+                        cliente=self.cliente_obj,
+                        origen_solicitud=origen,
+                    ).exists()
+                )
+
+
+    def test_expediente_cerrado_impide_edicion_y_oculta_boton(self):
+        expediente = self.crear_expediente(
+            ExpedienteServicio.OrigenSolicitud.VISITA_CLIENTE_GDS
+        )
+        expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
+        expediente.save(update_fields=["estado"])
+
+        descripcion_original = expediente.descripcion_solicitud
+
+        url_editar = reverse(
+            "ventas:expediente_update",
+            args=[expediente.pk],
+        )
+        url_detalle = reverse(
+            "ventas:expediente_detail",
+            args=[expediente.pk],
+        )
+
+        # El formulario ordinario de edición no debe estar disponible.
+        respuesta_get = self.client.get(url_editar)
+        self.assertEqual(respuesta_get.status_code, 302)
+
+        # Tampoco debe aceptar modificaciones mediante POST directo.
+        datos = self.datos_expediente(expediente.origen_solicitud)
+        datos["descripcion_solicitud"] = "MODIFICACION NO AUTORIZADA"
+
+        respuesta_post = self.client.post(url_editar, datos)
+        self.assertEqual(respuesta_post.status_code, 403)
+
+        expediente.refresh_from_db()
+        self.assertEqual(
+            expediente.estado,
+            ExpedienteServicio.EstadoExpediente.CERRADO,
+        )
+        self.assertEqual(
+            expediente.descripcion_solicitud,
+            descripcion_original,
+        )
+
+        # La consulta histórica continúa disponible.
+        respuesta_detalle = self.client.get(url_detalle)
+        self.assertEqual(respuesta_detalle.status_code, 200)
+        self.assertNotContains(
+            respuesta_detalle,
+            url_editar + "?embed=1",
+        )
+
+    def test_edicion_conserva_cada_tipo_explicito(self):
+        for origen in (
+            ExpedienteServicio.OrigenSolicitud.VISITA_CLIENTE_GDS,
+            ExpedienteServicio.OrigenSolicitud.VISITA_GDS_CLIENTE,
+        ):
+            expediente = self.crear_expediente(origen)
+            with self.subTest(origen=origen):
+                response = self.client.post(
+                    reverse("ventas:expediente_update", args=[expediente.pk]),
+                    self.datos_expediente(origen),
+                )
+                self.assertEqual(response.status_code, 302)
+                expediente.refresh_from_db()
+                self.assertEqual(expediente.origen_solicitud, origen)
+
+    def test_detalle_y_listado_muestran_textos_explicitos(self):
+        expediente_cliente = self.crear_expediente(
+            ExpedienteServicio.OrigenSolicitud.VISITA_CLIENTE_GDS
+        )
+        expediente_gds = self.crear_expediente(
+            ExpedienteServicio.OrigenSolicitud.VISITA_GDS_CLIENTE
+        )
+
+        listado = self.client.get(reverse("ventas:expedientes"))
+        self.assertContains(listado, "Cliente visitó las oficinas de GDS")
+        self.assertContains(listado, "Personal de GDS visitó el sitio del cliente")
+
+        detalle_cliente = self.client.get(
+            reverse("ventas:expediente_detail", args=[expediente_cliente.pk])
+        )
+        detalle_gds = self.client.get(
+            reverse("ventas:expediente_detail", args=[expediente_gds.pk])
+        )
+        self.assertContains(detalle_cliente, "Cliente visitó las oficinas de GDS")
+        self.assertContains(detalle_gds, "Personal de GDS visitó el sitio del cliente")
+
+    def test_formulario_rechaza_origen_no_permitido(self):
+        form = ExpedienteServicioForm(data=self.datos_expediente("VISITA_DESCONOCIDA"))
+        self.assertFalse(form.is_valid())
+        self.assertIn("origen_solicitud", form.errors)
+
+    def test_visita_historica_se_conserva_sin_inferir_significado(self):
+        expediente = self.crear_expediente(ExpedienteServicio.OrigenSolicitud.VISITA)
+
+        formulario_alta = ExpedienteServicioForm()
+        valores_alta = {value for value, _label in formulario_alta.fields["origen_solicitud"].choices}
+        self.assertNotIn(ExpedienteServicio.OrigenSolicitud.VISITA, valores_alta)
+
+        formulario_edicion = ExpedienteServicioForm(instance=expediente)
+        valores_edicion = {
+            value for value, _label in formulario_edicion.fields["origen_solicitud"].choices
+        }
+        self.assertIn(ExpedienteServicio.OrigenSolicitud.VISITA, valores_edicion)
+        self.assertEqual(
+            expediente.get_origen_solicitud_display(),
+            "Visita (registro histórico sin especificar)",
+        )
 
 
 class ExpedienteDesdeClienteTests(TestCase):
@@ -1529,6 +1975,15 @@ class PagosMultiplesCotizacionTests(TestCase):
             kwargs.get("porcentaje", Decimal("70.00")),
         )
 
+    def _requisicion(self, **extra):
+        defaults = {
+            "cotizacion": self.cotizacion,
+            "expediente": self.cotizacion.expediente,
+            "cliente": self.cotizacion.cliente,
+        }
+        defaults.update(extra)
+        return RequisicionMaterialVenta.objects.create(**defaults)
+
     def test_pago_historico_mas_nuevo_abono_no_duplica_historico(self):
         control = ControlAnticipoCotizacion.objects.create(
             cotizacion=self.cotizacion,
@@ -1542,6 +1997,230 @@ class PagosMultiplesCotizacionTests(TestCase):
         self.assertEqual(pago.monto, Decimal("200.00"))
         self.assertEqual(control.monto_recibido, Decimal("500.00"))
         self.assertEqual(PagoCotizacion.objects.count(), 1)
+
+    def test_efectivo_no_exige_referencia(self):
+        pago, _ = self._pagar(
+            "100.00",
+            forma_pago="Efectivo",
+            referencia="",
+        )
+        self.assertIsNone(pago.referencia_pago)
+
+    def test_efectivo_descarta_referencia_residual_manipulada(self):
+        pago, _ = self._pagar(
+            "100.00",
+            forma_pago="Efectivo",
+            referencia="REFERENCIA-ANTERIOR",
+        )
+        self.assertIsNone(pago.referencia_pago)
+
+    def test_transferencia_exige_referencia_verificable(self):
+        with self.assertRaisesRegex(ErrorPagoCotizacion, "referencia verificable"):
+            self._pagar(
+                "100.00",
+                forma_pago="Transferencia",
+                referencia="",
+            )
+        self.assertFalse(PagoCotizacion.objects.exists())
+
+    def test_formulario_deja_referencia_bajo_control_dinamico(self):
+        respuesta = self.client.get(reverse("ventas:cotizaciones_aceptadas"))
+        self.assertContains(respuesta, "js-anticipo-referencia-grupo")
+        self.assertContains(respuesta, "js-anticipo-referencia")
+        self.assertNotContains(
+            respuesta,
+            'class="form-control js-anticipo-referencia" required',
+        )
+
+    def test_reenvio_con_misma_clave_es_idempotente(self):
+        clave = uuid.uuid4()
+        primero, control = registrar_pago_cotizacion(
+            self.cotizacion.pk,
+            self.usuario,
+            Decimal("100.00"),
+            timezone.localdate(),
+            "Efectivo",
+            "",
+            "Pago idempotente",
+            Decimal("70.00"),
+            clave,
+        )
+        repetido, control_repetido = registrar_pago_cotizacion(
+            self.cotizacion.pk,
+            self.usuario,
+            Decimal("100.00"),
+            timezone.localdate(),
+            "Efectivo",
+            "",
+            "Pago idempotente",
+            Decimal("70.00"),
+            clave,
+        )
+        self.assertEqual(repetido.pk, primero.pk)
+        self.assertEqual(control_repetido.pk, control.pk)
+        self.assertEqual(PagoCotizacion.objects.count(), 1)
+        self.assertEqual(control_repetido.monto_recibido, Decimal("100.00"))
+
+        with self.assertRaisesRegex(ErrorPagoCotizacion, "datos diferentes"):
+            registrar_pago_cotizacion(
+                self.cotizacion.pk,
+                self.usuario,
+                Decimal("101.00"),
+                timezone.localdate(),
+                "Efectivo",
+                "",
+                "Pago idempotente",
+                Decimal("70.00"),
+                clave,
+            )
+        self.assertEqual(PagoCotizacion.objects.count(), 1)
+
+    def test_expediente_cerrado_rechaza_nuevos_pagos(self):
+        expediente = self.cotizacion.expediente
+        expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
+        expediente.save(update_fields=["estado", "actualizado_en"])
+        with self.assertRaisesRegex(ErrorPagoCotizacion, "expediente cerrado"):
+            self._pagar("100.00", forma_pago="Efectivo", referencia="")
+        self.assertFalse(PagoCotizacion.objects.exists())
+
+    def test_endpoint_cerrado_no_crea_control_ni_pago(self):
+        expediente = self.cotizacion.expediente
+        expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
+        expediente.save(update_fields=["estado", "actualizado_en"])
+        respuesta = self.client.post(
+            reverse(
+                "ventas:cotizacion_registrar_anticipo",
+                args=[self.cotizacion.pk],
+            ),
+            {
+                "porcentaje_requerido": "70.00",
+                "monto_pago": "100.00",
+                "forma_pago": "Efectivo",
+                "fecha_pago": timezone.localdate().isoformat(),
+                "clave_idempotencia": str(uuid.uuid4()),
+            },
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertFalse(PagoCotizacion.objects.exists())
+        self.assertFalse(
+            ControlAnticipoCotizacion.objects.filter(
+                cotizacion=self.cotizacion
+            ).exists()
+        )
+
+    def test_expediente_cerrado_permite_consultar_historial_solo_lectura(self):
+        self._pagar(
+            "1000.00",
+            forma_pago="Transferencia",
+            referencia="LIQUIDACION-CERRADA",
+        )
+        expediente = self.cotizacion.expediente
+        expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
+        expediente.save(update_fields=["estado", "actualizado_en"])
+
+        respuesta = self.client.get(reverse("ventas:cotizaciones_aceptadas"))
+        self.assertContains(respuesta, "Consultar pagos")
+        self.assertContains(respuesta, "Historial financiero")
+        self.assertContains(respuesta, "LIQUIDACION-CERRADA")
+        self.assertContains(respuesta, "Transferencia")
+        self.assertContains(respuesta, self.usuario.username)
+        self.assertNotContains(respuesta, "Pagos cerrados")
+        self.assertNotContains(respuesta, "Guardar seguimiento")
+        self.assertNotContains(respuesta, 'name="monto_pago"')
+
+    def test_cerrado_prevalece_sobre_revision_intermedia_sin_ocultar_finanzas(self):
+        self._pagar("1000.00")
+        requisicion = RequisicionMaterialVenta.objects.get(cotizacion=self.cotizacion)
+        requisicion.resultado_almacen_enviado = True
+        requisicion.save(update_fields=["resultado_almacen_enviado", "actualizado_en"])
+        expediente = self.cotizacion.expediente
+        expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
+        expediente.save(update_fields=["estado", "actualizado_en"])
+
+        respuesta = self.client.get(reverse("ventas:cotizaciones_aceptadas"))
+        self.assertContains(respuesta, "Liquidada")
+        self.assertContains(respuesta, "Servicio cerrado")
+        self.assertNotContains(respuesta, "En revisi\u00f3n de Proyectos")
+
+    def test_abierto_con_anticipo_cubierto_conserva_saldo_y_revision(self):
+        self._pagar("700.00")
+        requisicion = RequisicionMaterialVenta.objects.get(cotizacion=self.cotizacion)
+        requisicion.resultado_almacen_enviado = True
+        requisicion.save(update_fields=["resultado_almacen_enviado", "actualizado_en"])
+
+        respuesta = self.client.get(reverse("ventas:cotizaciones_aceptadas"))
+        self.assertContains(respuesta, "Anticipo cubierto \u00b7 saldo pendiente")
+        self.assertContains(respuesta, "En revisi\u00f3n de Proyectos")
+        self.assertContains(respuesta, "$300.00")
+
+    def test_visita_sucesiva_pendiente_no_se_muestra_como_servicio_concluido(self):
+        requisicion = self._requisicion(
+            resultado_almacen_enviado=True,
+            proyectos_reviso_resultado_almacen=True,
+        )
+        primera = PreparacionServicioAlmacen.objects.create(
+            requisicion=requisicion,
+            numero_visita=1,
+            estado=PreparacionServicioAlmacen.Estado.ENTREGADA,
+        )
+        vale = ValeSalidaAlmacen.objects.create(
+            preparacion=primera,
+            folio="VS-ESTADOS-0001",
+            estado=ValeSalidaAlmacen.Estado.VISITA_TERMINADA,
+        )
+        ConclusionVisitaAlmacen.objects.create(
+            vale=vale,
+            resultado=ConclusionVisitaAlmacen.Resultado.REQUIERE_OTRA_VISITA,
+            resumen_trabajo="Primera visita terminada.",
+            pendientes="Continuar en otra visita.",
+            registrada_por=self.usuario,
+        )
+        PreparacionServicioAlmacen.objects.create(
+            requisicion=requisicion,
+            numero_visita=2,
+            estado=PreparacionServicioAlmacen.Estado.PENDIENTE,
+        )
+
+        respuesta = self.client.get(reverse("ventas:cotizaciones_aceptadas"))
+        self.assertContains(respuesta, "Visita sucesiva pendiente")
+        self.assertNotContains(respuesta, "Trabajo concluido \u00b7 cierre pendiente")
+
+    def test_cotizacion_adicional_no_reactiva_logistica_del_expediente(self):
+        expediente = self.cotizacion.expediente
+        expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
+        expediente.save(update_fields=["estado", "actualizado_en"])
+        Cotizacion.objects.create(
+            expediente=expediente,
+            cliente=self.cotizacion.cliente,
+            asunto="Adicional posterior",
+            estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+            tipo_cotizacion=Cotizacion.TipoCotizacion.ADICIONAL,
+            cotizacion_original=self.cotizacion,
+            total=Decimal("50.00"),
+        )
+
+        respuesta = self.client.get(reverse("ventas:cotizaciones_aceptadas"))
+        expediente.refresh_from_db()
+        self.assertEqual(expediente.estado, ExpedienteServicio.EstadoExpediente.CERRADO)
+        self.assertContains(respuesta, "Servicio cerrado", count=2)
+
+    def test_liquidada_con_expediente_abierto_es_solo_consulta(self):
+        self._pagar(
+            "1000.00",
+            forma_pago="Efectivo",
+            referencia="",
+        )
+        self.cotizacion.expediente.refresh_from_db()
+        self.assertNotEqual(
+            self.cotizacion.expediente.estado,
+            ExpedienteServicio.EstadoExpediente.CERRADO,
+        )
+
+        respuesta = self.client.get(reverse("ventas:cotizaciones_aceptadas"))
+        self.assertContains(respuesta, "Consultar pagos")
+        self.assertContains(respuesta, "Liquidada")
+        self.assertContains(respuesta, "Referencia: No aplica")
+        self.assertNotContains(respuesta, "Guardar seguimiento")
 
     def test_anticipo_y_segundo_pago_se_acumulan(self):
         self._pagar("700.00")

@@ -173,6 +173,80 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
     }
 
+    const nombreDuplicado = fila.querySelector('input[name="nombre_concepto"]');
+    const descripcionDuplicada = fila.querySelector('textarea[name="descripcion"]');
+    const urlMejora = fila.dataset.mejorarTituloUrl;
+
+    if (nombreDuplicado && descripcionDuplicada && urlMejora) {
+        const botonMejora = document.createElement("button");
+        botonMejora.type = "button";
+        botonMejora.className = "btn btn-sm btn-outline-primary mt-2 js-mejorar-titulo-duplicado";
+        botonMejora.innerHTML = '<i class="bi bi-stars"></i> Mejorar texto';
+        nombreDuplicado.insertAdjacentElement("afterend", botonMejora);
+
+        botonMejora.addEventListener("click", async function () {
+            if (botonMejora.disabled) return;
+            const tituloActual = nombreDuplicado.value.trim();
+            if (!tituloActual) {
+                window.SiPREsModal.informar({
+                    titulo: "Título requerido",
+                    mensaje: "Escribe un título antes de solicitar una mejora.",
+                    variante: "warning",
+                });
+                return;
+            }
+            const contenidoOriginal = botonMejora.innerHTML;
+            botonMejora.disabled = true;
+            botonMejora.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Mejorando';
+            try {
+                const response = await fetch(urlMejora, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": getCookie("csrftoken"),
+                        "X-Requested-With": "XMLHttpRequest",
+                    },
+                    body: JSON.stringify({
+                        titulo: tituloActual,
+                        descripcion: descripcionDuplicada.value.trim(),
+                    }),
+                });
+                const data = await response.json();
+                if (!response.ok || !data.ok) {
+                    throw new Error(data.error || "No se pudo generar una propuesta.");
+                }
+                window.SiPREsModal.editarTexto({
+                    titulo: "Mejorar texto",
+                    mensaje: data.aviso,
+                    editor: {
+                        original: data.original,
+                        valor: data.propuesta,
+                        descripcionOriginal: data.descripcion_original,
+                        descripcionValor: data.descripcion_propuesta,
+                        advertencias: (data.omisiones || []).concat(data.advertencias || []),
+                        fuentes: data.fuentes || [],
+                    },
+                    onConfirmar: function (propuesta, descripcionPropuesta) {
+                        nombreDuplicado.value = propuesta;
+                        descripcionDuplicada.value = descripcionPropuesta;
+                        nombreDuplicado.dispatchEvent(new Event("input", { bubbles: true }));
+                        descripcionDuplicada.dispatchEvent(new Event("input", { bubbles: true }));
+                        nombreDuplicado.focus();
+                    },
+                });
+            } catch (error) {
+                window.SiPREsModal.informar({
+                    titulo: "No se pudo mejorar el texto",
+                    mensaje: error.message || "Gemini no está disponible.",
+                    variante: "danger",
+                });
+            } finally {
+                botonMejora.disabled = false;
+                botonMejora.innerHTML = contenidoOriginal;
+            }
+        });
+    }
+
     // Dar oportunidad al navegador de terminar layout.
     setTimeout(
         function () {
@@ -188,9 +262,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 "cotizador-row-duplicated"
             );
 
-            const nombre = fila.querySelector(
-                'input[name="nombre_concepto"]'
-            );
+            const nombre = nombreDuplicado;
 
             if (nombre) {
                 setTimeout(

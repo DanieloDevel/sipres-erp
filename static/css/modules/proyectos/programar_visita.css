@@ -174,6 +174,48 @@
 .visita-no-technicians { grid-column: 1 / -1; margin: 0; }
 .visita-observations { min-height: 88px; }
 
+.visita-additional-section { padding: 0; overflow: hidden; }
+
+.visita-additional-toggle {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: .75rem;
+    padding: 1rem 1.125rem;
+    color: var(--sipres-text);
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: inherit;
+}
+
+.visita-additional-toggle:hover { background: var(--sipres-primary-soft); }
+.visita-additional-toggle:focus-visible {
+    outline: 3px solid rgba(15, 97, 255, .22);
+    outline-offset: -3px;
+}
+
+.visita-additional-heading {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: .18rem;
+}
+
+.visita-additional-heading strong { font-size: 1.04rem; font-weight: 800; }
+.visita-additional-heading small { color: var(--sipres-muted); font-size: .8rem; }
+.visita-additional-count { white-space: nowrap; }
+.visita-additional-chevron { transition: transform .18s ease; }
+.visita-additional-toggle[aria-expanded="true"] .visita-additional-chevron {
+    transform: rotate(180deg);
+}
+.visita-additional-grid {
+    padding: 0 1.125rem 1rem;
+    border-top: 1px solid var(--sipres-border);
+    padding-top: 1rem;
+}
+
 .visita-form-actions {
     align-items: center;
     padding-top: .15rem;
@@ -202,17 +244,34 @@
 .visita-ready-content p { margin: 0; color: var(--sipres-muted); font-size: .82rem; }
 .visita-ready-content form { margin: 0; }
 
+.visita-readonly-alert { display: flex; align-items: flex-start; gap: .75rem; margin: 0; }
+.visita-readonly-alert > div { display: flex; flex-direction: column; gap: .15rem; }
+.visita-readonly-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+.visita-readonly-grid > div, .visita-readonly-note { padding: .8rem; background: var(--sipres-bg); border: 1px solid var(--sipres-border); border-radius: 10px; }
+.visita-readonly-grid span, .visita-readonly-note > span { display: block; margin-bottom: .2rem; color: var(--sipres-muted); font-size: .72rem; font-weight: 700; text-transform: uppercase; }
+.visita-readonly-note { margin-top: .75rem; }
+.visita-readonly-note p, .visita-result-card > p { margin: 0; color: var(--sipres-text); }
+.visita-history-list { display: grid; gap: .55rem; }
+.visita-history-item { display: grid; grid-template-columns: minmax(180px, 1fr) auto minmax(260px, 1.2fr); align-items: center; gap: .75rem; padding: .75rem .85rem; border: 1px solid var(--sipres-border); border-radius: 10px; }
+.visita-history-item > div:first-child, .visita-history-dates { display: flex; flex-direction: column; gap: .12rem; }
+.visita-history-item span, .visita-history-dates { color: var(--sipres-muted); font-size: .76rem; }
+.visita-history-item .sipres-badge { color: inherit; }
+
 @media (max-width: 991.98px) {
     .visita-context-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .visita-context-item:nth-child(3) { padding-left: 0; border-left: 0; }
     .visita-context-item:nth-child(n + 3) { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--sipres-border); }
     .visita-technicians-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .visita-readonly-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .visita-history-item { grid-template-columns: 1fr auto; }
+    .visita-history-dates { grid-column: 1 / -1; }
 }
 
 @media (max-width: 680px) {
     .visita-context-grid,
     .visita-date-grid,
-    .visita-technicians-grid { grid-template-columns: 1fr; }
+    .visita-technicians-grid,
+    .visita-readonly-grid { grid-template-columns: 1fr; }
     .visita-context-item,
     .visita-context-item:first-child,
     .visita-context-item:nth-child(3) {
@@ -230,4 +289,7 @@
     .visita-form-actions,
     .visita-ready-content { align-items: stretch; flex-direction: column; }
     .visita-form-actions .sipres-btn { justify-content: center; }
+    .visita-additional-toggle { align-items: flex-start; flex-wrap: wrap; }
+    .visita-additional-heading { min-width: calc(100% - 60px); }
+    .visita-additional-count { margin-left: 46px; }
 }

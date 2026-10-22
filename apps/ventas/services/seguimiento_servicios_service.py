@@ -38,15 +38,20 @@ from apps.almacen.services import (
 
 )
 
+from apps.sistema.models import EventoOperativo
 from apps.sistema.services.permisos_service import usuario_tiene_permiso
 
 from apps.ventas.models import (
 
     ControlAnticipoCotizacion,
 
+    CorreccionCotizacion,
+
     Cotizacion,
 
     ExpedienteServicio,
+
+    RevisionCotizacion,
 
 )
 
@@ -130,7 +135,7 @@ ETAPAS = {
 
     "REQUISICION_PROYECTOS": DefinicionEtapa("Requisición operativa", RESPONSABLE_PROYECTOS, "GENERAR_REQUISICION", "Generar requisición operativa", "crear"),
 
-    "PROGRAMACION_VISITA": DefinicionEtapa("Programación de visita", RESPONSABLE_PROYECTOS, "PROGRAMAR_VISITA", "Programar fecha y técnicos", "editar"),
+    "PROGRAMACION_VISITA": DefinicionEtapa("Programación del servicio", RESPONSABLE_DIRECCION, "PROGRAMAR_VISITA", "Programar fecha y personal", "editar"),
 
     "ENVIO_ALMACEN": DefinicionEtapa("Envío a Almacén", RESPONSABLE_PROYECTOS, "ENVIAR_ALMACEN", "Enviar requisición o visita a Almacén", "enviar"),
 
@@ -247,8 +252,25 @@ def _conclusion_visita(preparacion):
 
 
 def _visita_tiene_instaladores(preparacion):
+    return (
+        preparacion.instaladores_operativos.exists()
+        or preparacion.instaladores_programados.exists()
+    )
 
-    return preparacion.instaladores_programados.exists()
+
+def _personas_visita(preparacion, *, responsables=True):
+    canonicas = list(
+        preparacion.instaladores_operativos.all()
+        if responsables else preparacion.participantes_operativos.all()
+    )
+    trabajadores_canonicos = {
+        persona.trabajador_id for persona in canonicas if persona.trabajador_id
+    }
+    legacy = list(
+        (preparacion.instaladores_programados if responsables else preparacion.participantes_adicionales)
+        .exclude(pk__in=trabajadores_canonicos)
+    )
+    return canonicas + legacy
 
 
 
@@ -263,6 +285,13 @@ def _fecha_y_referencia_etapa(codigo, contexto):
     visita = contexto["visita_actual"]
 
     vale = contexto.get("vale_operativo")
+
+    evento_cierre = _evento_operativo_exitoso(
+        contexto,
+        "SERVICIO_CERRADO",
+        entidad_tipo="ventas.ExpedienteServicio",
+        entidad_id=contexto["expediente"].pk,
+    )
 
     mapa = {
 
@@ -312,7 +341,10 @@ def _fecha_y_referencia_etapa(codigo, contexto):
 
         "CIERRE_TECNICO": (getattr(contexto.get("conclusion_actual"), "fecha_conclusion", None), visita),
 
-        "SERVICIO_CONCLUIDO": (None, contexto["expediente"]),
+        "SERVICIO_CONCLUIDO": (
+            getattr(evento_cierre, "ocurrido_en", None),
+            contexto["expediente"],
+        ),
 
         "SERVICIO_CANCELADO": (None, contexto["expediente"]),
 
@@ -786,6 +818,29 @@ def _agregar_hito(lista, *args, **kwargs):
         lista.append(hito)
 
 
+def _evento_operativo_exitoso(contexto, accion, *, entidad_tipo=None, entidad_id=None):
+    """Devuelve una coincidencia exacta de la auditoría central ya cargada.
+
+    La auditoría no es retroactiva. Si no existe una coincidencia inequívoca,
+    el hito debe conservar la ausencia de fecha en vez de aproximarla con la
+    fecha de otro objeto.
+    """
+
+    entidad_id = str(entidad_id) if entidad_id is not None else None
+    candidatos = [
+        evento
+        for evento in contexto.get("eventos_operativos", [])
+        if evento.accion == accion
+        and (entidad_tipo is None or evento.entidad_tipo == entidad_tipo)
+        and (entidad_id is None or evento.entidad_id == entidad_id)
+    ]
+    return max(
+        candidatos,
+        key=lambda evento: (evento.ocurrido_en, evento.pk),
+        default=None,
+    )
+
+
 def construir_hitos(contexto):
     """Construye hitos globales verificables del servicio.
 
@@ -871,25 +926,60 @@ def construir_hitos(contexto):
             Cotizacion.EstadoCotizacion.RECHAZADA,
         }
         if cotizacion.estado in estados_enviada_direccion:
+            revision_proyectos = max(
+                (
+                    revision
+                    for revision in cotizacion.revisiones_autorizacion.all()
+                    if revision.etapa == RevisionCotizacion.Etapa.PROYECTOS
+                    and revision.decision == RevisionCotizacion.Decision.APROBADA
+                ),
+                key=lambda revision: (revision.creado_en, revision.pk),
+                default=None,
+            )
             _agregar_hito(
                 hitos,
                 "COTIZACION_ENVIADA_DIRECCION",
                 "Cotización enviada a Dirección",
                 "DIRECCION",
+                fecha=getattr(revision_proyectos, "creado_en", None),
+                usuario=getattr(revision_proyectos, "usuario", None),
                 referencia=cotizacion,
-                confiabilidad=CONFIABILIDAD_BAJA,
-                detalle="El sistema demuestra que pasó por Dirección, pero no conserva un timestamp histórico dedicado.",
+                confiabilidad=(
+                    CONFIABILIDAD_ALTA if revision_proyectos else CONFIABILIDAD_BAJA
+                ),
+                detalle=(
+                    None
+                    if revision_proyectos
+                    else "El sistema demuestra que pasó por Dirección, pero no conserva un timestamp histórico dedicado."
+                ),
             )
 
         if cotizacion.estado == Cotizacion.EstadoCotizacion.CORRECCION_SOLICITADA:
+            correccion_direccion = max(
+                (
+                    correccion
+                    for correccion in cotizacion.correcciones.all()
+                    if correccion.etapa_origen == RevisionCotizacion.Etapa.DIRECCION
+                ),
+                key=lambda correccion: (correccion.solicitada_en, correccion.pk),
+                default=None,
+            )
             _agregar_hito(
                 hitos,
                 "CORRECCION_DIRECCION",
                 "Dirección solicitó corrección",
                 "DIRECCION",
+                fecha=getattr(correccion_direccion, "solicitada_en", None),
+                usuario=getattr(correccion_direccion, "solicitada_por", None),
                 referencia=cotizacion,
-                confiabilidad=CONFIABILIDAD_BAJA,
-                detalle="No existe un timestamp histórico estructurado para el ciclo de corrección.",
+                confiabilidad=(
+                    CONFIABILIDAD_ALTA if correccion_direccion else CONFIABILIDAD_BAJA
+                ),
+                detalle=(
+                    None
+                    if correccion_direccion
+                    else "No existe un timestamp histórico estructurado para el ciclo de corrección."
+                ),
             )
 
         if cotizacion.fecha_aprobacion:
@@ -919,14 +1009,28 @@ def construir_hitos(contexto):
             Cotizacion.EstadoCotizacion.RECHAZADA,
         }:
             aceptada = cotizacion.estado == Cotizacion.EstadoCotizacion.ACEPTADA
+            evento_respuesta = _evento_operativo_exitoso(
+                contexto,
+                "COTIZACION_RESPUESTA_CLIENTE",
+                entidad_tipo="ventas.Cotizacion",
+                entidad_id=cotizacion.pk,
+            )
             _agregar_hito(
                 hitos,
                 "CLIENTE_ACEPTO" if aceptada else "CLIENTE_RECHAZO",
                 "Cliente aceptó la cotización" if aceptada else "Cliente rechazó la cotización",
                 "CLIENTE",
+                fecha=getattr(evento_respuesta, "ocurrido_en", None),
+                usuario=getattr(evento_respuesta, "actor_usuario", None),
                 referencia=cotizacion,
-                confiabilidad=CONFIABILIDAD_BAJA,
-                detalle="La respuesta está registrada en el estado, pero no existe una fecha/usuario dedicados.",
+                confiabilidad=(
+                    CONFIABILIDAD_ALTA if evento_respuesta else CONFIABILIDAD_BAJA
+                ),
+                detalle=(
+                    None
+                    if evento_respuesta
+                    else "La respuesta está registrada en el estado, pero no existe una fecha/usuario dedicados."
+                ),
             )
 
         if control:
@@ -1019,14 +1123,28 @@ def construir_hitos(contexto):
             )
 
     if expediente.estado == ExpedienteServicio.EstadoExpediente.CERRADO:
+        evento_cierre = _evento_operativo_exitoso(
+            contexto,
+            "SERVICIO_CERRADO",
+            entidad_tipo="ventas.ExpedienteServicio",
+            entidad_id=expediente.pk,
+        )
         _agregar_hito(
             hitos,
             "SERVICIO_CONCLUIDO",
             "Servicio técnicamente concluido",
             "CIERRE",
+            fecha=getattr(evento_cierre, "ocurrido_en", None),
+            usuario=getattr(evento_cierre, "actor_usuario", None),
             referencia=expediente,
-            confiabilidad=CONFIABILIDAD_BAJA,
-            detalle="El estado confirma el cierre, pero no existe fecha_cierre ni cerrado_por dedicados.",
+            confiabilidad=(
+                CONFIABILIDAD_ALTA if evento_cierre else CONFIABILIDAD_BAJA
+            ),
+            detalle=(
+                None
+                if evento_cierre
+                else "El estado confirma el cierre, pero no existe fecha_cierre ni cerrado_por dedicados."
+            ),
         )
     elif expediente.estado == ExpedienteServicio.EstadoExpediente.CANCELADO:
         _agregar_hito(
@@ -1154,7 +1272,7 @@ def _construir_hitos_visita(preparacion, conciliacion, conclusion):
             _agregar_hito(
                 hitos,
                 "DEVOLUCION_RECIBIDA",
-                f"Devolución recibida - {vale.folio}",
+                f"Devolución #{devolucion.pk} recibida · Vale {vale.folio}",
                 "ALMACEN",
                 fecha=getattr(devolucion, "fecha_recepcion", None),
                 usuario=getattr(devolucion, "recibida_por", None),
@@ -1317,7 +1435,10 @@ def construir_visitas(
                 "hora_programada": preparacion.hora_programada,
                 "fecha_programacion": preparacion.fecha_programacion,
                 "programada_por": preparacion.programada_por,
-                "instaladores": list(preparacion.instaladores_programados.all()),
+                "instaladores": _personas_visita(preparacion, responsables=True),
+                "participantes_adicionales": _personas_visita(
+                    preparacion, responsables=False
+                ),
                 "vales": vales,
                 "conciliacion": conciliacion,
                 "conciliada": bool(
@@ -1391,6 +1512,10 @@ def obtener_trazabilidad_servicio(expediente, *, usuario=None):
 
             "creada_por", "validada_por", "aprobada_por", "enviada_por", "enviada_proyectos_por"
 
+        ).prefetch_related(
+
+            "revisiones_autorizacion__usuario", "correcciones__solicitada_por"
+
         ).order_by("creado_en", "version", "pk")
 
     )
@@ -1418,6 +1543,11 @@ def obtener_trazabilidad_servicio(expediente, *, usuario=None):
             requisicion.preparaciones_almacen.prefetch_related(
 
                 "instaladores_programados",
+                "participantes_adicionales",
+                "instaladores_operativos__trabajador",
+                "instaladores_operativos__personal_externo",
+                "participantes_operativos__trabajador",
+                "participantes_operativos__personal_externo",
 
                 "vales_salida__detalles__detalles_devolucion",
 
@@ -1475,6 +1605,20 @@ def obtener_trazabilidad_servicio(expediente, *, usuario=None):
         "conciliacion_visita": conciliacion_visita,
 
         "conciliacion_servicio": conciliacion_servicio,
+
+        "eventos_operativos": list(
+
+            EventoOperativo.objects.filter(
+
+                expediente_id=expediente.pk,
+
+                resultado=EventoOperativo.Resultado.EXITOSO,
+
+                accion__in=("COTIZACION_RESPUESTA_CLIENTE", "SERVICIO_CERRADO"),
+
+            ).select_related("actor_usuario")
+
+        ),
 
         "vale_operativo": None,
 

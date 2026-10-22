@@ -1,0 +1,27 @@
+.site-survey-file-summary {
+    align-items: center;
+    background: rgba(13, 110, 253, 0.08);
+    border: 1px solid rgba(13, 110, 253, 0.2);
+    border-radius: 0.75rem;
+    display: flex;
+    gap: 0.65rem;
+    margin-top: 1rem;
+    min-width: 0;
+    padding: 0.75rem;
+}
+
+.site-survey-file-summary span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.site-survey-file-summary small {
+    color: var(--bs-secondary-color);
+    white-space: nowrap;
+}
+
+[data-bs-theme="dark"] .site-survey-file-summary {
+    background: rgba(77, 148, 255, 0.12);
+    border-color: rgba(120, 172, 255, 0.3);
+}

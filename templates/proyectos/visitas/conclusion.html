@@ -31,7 +31,7 @@
         </div>
         <div class="resultado-context-item resultado-context-technicians">
             <span>Técnicos</span>
-            <strong>{% for instalador in vale.preparacion.instaladores_programados.all %}{{ instalador.nombre_completo }}{% if not forloop.last %} · {% endif %}{% empty %}Sin técnicos registrados{% endfor %}</strong>
+            <strong>{% if vale.preparacion.instaladores_operativos.exists %}{% for instalador in vale.preparacion.instaladores_operativos.all %}{{ instalador.nombre_completo }}{% if not forloop.last %} · {% endif %}{% endfor %}{% else %}{% for instalador in vale.preparacion.instaladores_programados.all %}{{ instalador.nombre_completo }}{% if not forloop.last %} · {% endif %}{% empty %}Sin técnicos registrados{% endfor %}{% endif %}</strong>
         </div>
         <div class="resultado-context-item"><span>Estado de la visita</span><span class="sipres-badge sipres-badge--success">{{ vale.get_estado_display }}</span></div>
     </section>

@@ -15,37 +15,10 @@
         </div>
 
         <div class="sipres-page-actions requisicion-header-actions">
-            {% if origen == "almacen" %}
-                <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
-                class="sipres-btn sipres-btn-secondary">
-                    <i class="bi bi-arrow-left"></i>
-                    Volver
-                </a>
-            {% elif origen == "proyectos_aprobadas" %}
-                <a href="{% url 'proyectos:cotizaciones_aprobadas' %}?embed=1"
-                class="sipres-btn sipres-btn-secondary">
-                    <i class="bi bi-arrow-left"></i>
-                    Volver a Proyectos
-                </a>
-            {% elif origen == "resultados_almacen" %}
-                <a href="{% url 'proyectos:resultados_almacen' %}?embed=1"
-                class="sipres-btn sipres-btn-secondary">
-                    <i class="bi bi-arrow-left"></i>
-                    Volver a resultados
-                </a>
-            {% elif origen == "aceptadas" %}
-                <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
-                class="sipres-btn sipres-btn-secondary">
-                    <i class="bi bi-arrow-left"></i>
-                    Volver
-                </a>
-            {% else %}
-                <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
-                class="sipres-btn sipres-btn-secondary">
-                    <i class="bi bi-arrow-left"></i>
-                    Volver
-                </a>
-            {% endif %}
+            <a href="{{ url_volver }}" class="sipres-btn sipres-btn-secondary">
+                <i class="bi bi-arrow-left"></i>
+                {{ etiqueta_volver }}
+            </a>
 
             <a href="{% url 'ventas:requisicion_material_pdf' requisicion.pk %}?modo=inline"
                target="_blank"
@@ -94,26 +67,20 @@
                     <span class="requisicion-summary-label">Estado operativo</span>
                     <span class="sipres-badge sipres-badge--warning">Pendiente de envío</span>
                 </div>
-                {% if preparacion_inicial and preparacion_inicial.fecha_programada and preparacion_inicial.instaladores_programados.exists %}
+                {% if preparacion_inicial and preparacion_inicial.fecha_programada and preparacion_inicial.responsables_vigentes %}
                     <h2>Siguiente paso: enviar a Almacén</h2>
                 {% else %}
-                    <h2>Siguiente paso: programar visita</h2>
+                    <h2>Siguiente paso: programar servicio</h2>
                 {% endif %}
                 <p>
-                    Programa la fecha y los técnicos antes del envío. Mientras siga pendiente,
+                    Dirección programa la fecha y el personal antes del envío. Mientras siga pendiente,
                     Almacén no puede verla, validarla ni apartar material.
                 </p>
             </div>
 
             {% if preparacion_inicial %}
             <div class="requisicion-flow-actions">
-                <a class="sipres-btn sipres-btn-primary"
-                   href="{% url 'proyectos:programar_visita' requisicion.pk preparacion_inicial.pk %}?embed=1">
-                    <i class="bi bi-calendar-check"></i>
-                    {% if preparacion_inicial.fecha_programada %}Reprogramar visita{% else %}Programar visita{% endif %}
-                </a>
-
-                {% if preparacion_inicial.fecha_programada and preparacion_inicial.instaladores_programados.exists %}
+                {% if preparacion_inicial.fecha_programada and preparacion_inicial.responsables_vigentes and puede_crear_proyectos %}
                 <form method="post"
                       action="{% url 'proyectos:enviar_requisicion_almacen' requisicion.pk %}"
                       data-sipres-confirm="true"
@@ -124,6 +91,14 @@
                         <i class="bi bi-send"></i> Enviar requisición a Almacén
                     </button>
                 </form>
+                {% elif not preparacion_inicial.fecha_programada or not preparacion_inicial.responsables_vigentes %}
+                <span class="sipres-badge sipres-badge--warning">
+                    <i class="bi bi-calendar2-x"></i> Pendiente de programación por Dirección
+                </span>
+                {% else %}
+                <span class="sipres-badge sipres-badge--info">
+                    <i class="bi bi-eye"></i> Consulta de solo lectura
+                </span>
                 {% endif %}
             </div>
             {% endif %}
@@ -137,7 +112,7 @@
             <div>
                 <span>Técnicos</span>
                 <strong>
-                    {% for tecnico in preparacion_inicial.instaladores_programados.all %}
+                    {% for tecnico in preparacion_inicial.responsables_vigentes %}
                         {{ tecnico.nombre_completo }}{% if not forloop.last %}, {% endif %}
                     {% empty %}
                         Sin técnicos asignados
@@ -148,6 +123,57 @@
         {% endif %}
     </section>
     {% endif %}
+
+    <section class="sipres-card requisicion-visits-card" aria-labelledby="personal-direccion-title">
+        <div class="requisicion-section-heading">
+            <div>
+                <h2 id="personal-direccion-title">Personal asignado por Dirección</h2>
+                <p>Programación vigente de solo lectura. Los cambios corresponden exclusivamente a Dirección.</p>
+            </div>
+        </div>
+        <div class="d-grid gap-3">
+        {% for visita in preparaciones %}
+            <article class="border rounded-3 p-3">
+                <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-3">
+                    <div>
+                        <strong>Visita {{ visita.numero_visita }}</strong>
+                        <div class="small text-muted">
+                            {% if visita.fecha_programada %}
+                                {{ visita.fecha_programada|date:"d/m/Y" }} · {{ visita.hora_programada|time:"H:i"|default:"Día completo / hora por definir" }}
+                            {% else %}
+                                Fecha y hora por definir
+                            {% endif %}
+                        </div>
+                    </div>
+                    <span class="sipres-badge {% if visita.estado_programacion_visual == 'PROGRAMADA' %}sipres-badge--success{% elif visita.estado_programacion_visual == 'INCOMPLETA' %}sipres-badge--warning{% else %}sipres-badge--warning{% endif %}">
+                        {{ visita.estado_programacion_etiqueta }}
+                    </span>
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-lg-6">
+                        <span class="requisicion-summary-label">Responsables técnicos</span>
+                        <ul class="mb-0 mt-1 ps-3">
+                        {% for trabajador in visita.responsables_vigentes %}
+                            <li><strong>{{ trabajador.nombre_completo }}</strong>{% if trabajador.puesto %} <span class="text-muted">· {{ trabajador.puesto.nombre }}</span>{% endif %}</li>
+                        {% empty %}<li class="text-muted">Sin responsables técnicos asignados</li>{% endfor %}
+                        </ul>
+                    </div>
+                    <div class="col-12 col-lg-6">
+                        <span class="requisicion-summary-label">Participantes adicionales</span>
+                        <ul class="mb-0 mt-1 ps-3">
+                        {% for trabajador in visita.participantes_vigentes %}
+                            <li><strong>{{ trabajador.nombre_completo }}</strong>{% if trabajador.puesto %} <span class="text-muted">· {{ trabajador.puesto.nombre }}</span>{% endif %}</li>
+                        {% empty %}<li class="text-muted">Sin participantes adicionales</li>{% endfor %}
+                        </ul>
+                    </div>
+                </div>
+                <div class="small text-muted mt-3">Estado operativo de la visita: {{ visita.get_estado_display }}</div>
+            </article>
+        {% empty %}
+            <div class="alert alert-warning mb-0">Pendiente de programación por Dirección.</div>
+        {% endfor %}
+        </div>
+    </section>
 
     {% if preparaciones %}
     <section class="sipres-card requisicion-visits-card">

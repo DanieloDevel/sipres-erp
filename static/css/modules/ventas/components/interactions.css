@@ -346,6 +346,20 @@
     background: var(--color-surface);
 }
 
+.suggestion-modal-compact-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.suggestion-modal-compact-row .min-w-0 {
+    min-width: 0;
+}
+
+.suggestion-modal-compact-row h6 {
+    overflow-wrap: anywhere;
+}
+
 .suggestion-modal-card-added {
     border-color: rgba(22, 163, 74, 0.35);
     background: var(--color-success-pale);
@@ -402,7 +416,7 @@
 
 .suggestion-modal-match {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 10px;
     align-items: center;
     padding: 10px;
@@ -460,6 +474,15 @@
 }
 
 @media (max-width: 768px) {
+    .suggestion-modal-compact-row {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .suggestion-modal-compact-row > .btn {
+        width: 100%;
+    }
+
     .suggestion-modal-match {
         grid-template-columns: 1fr;
     }

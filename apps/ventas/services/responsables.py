@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 import unicodedata
 
 from apps.sistema.models import PerfilUsuarioSistema, RolSistema
@@ -24,8 +25,25 @@ def obtener_responsable_ventas_fijo():
 
 
 def obtener_cotizadores_ventas():
-    ids = perfiles_ventas_activos().exclude(
-        rol__jerarquia=RolSistema.Jerarquia.JEFE_AREA,
+    ids = PerfilUsuarioSistema.objects.filter(
+        activo=True,
+        usuario__is_active=True,
+    ).filter(
+        Q(
+            rol__activo=True,
+            rol__area=RolSistema.AreaSistema.VENTAS,
+        )
+        | Q(
+            rol__activo=True,
+            rol__permisos_modulo__modulo__clave="VENTAS",
+            rol__permisos_modulo__modulo__activo=True,
+            rol__permisos_modulo__puede_crear=True,
+        )
+        | Q(
+            permisos_modulo_usuario__modulo__clave="VENTAS",
+            permisos_modulo_usuario__modulo__activo=True,
+            permisos_modulo_usuario__puede_crear=True,
+        )
     ).values_list("usuario_id", flat=True)
     return User.objects.filter(pk__in=ids).order_by("first_name", "last_name", "username")
 

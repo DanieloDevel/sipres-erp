@@ -105,6 +105,9 @@
                     <label class="form-label">Origen de solicitud</label>
                     {{ form.origen_solicitud }}
                     {{ form.origen_solicitud.errors }}
+                    {% if form.origen_solicitud.help_text %}
+                        <div class="form-text">{{ form.origen_solicitud.help_text }}</div>
+                    {% endif %}
                 </div>
 
                 <div class="col-12">

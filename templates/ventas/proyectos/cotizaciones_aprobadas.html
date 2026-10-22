@@ -8,9 +8,9 @@
   <header class="proyectos-hero">
     <div><span class="proyectos-eyebrow">Proyectos · Entrada operativa</span>
       <h1>Cotizaciones aprobadas</h1>
-      <p>Ventas ya cerró la parte comercial. Revisa el alcance y convierte cada servicio aprobado en una requisición para Almacén.</p>
+      <p>Ventas ya cerró la parte comercial. Da seguimiento técnico a la requisición enviada automáticamente a Almacén.</p>
     </div>
-    <div class="proyectos-step"><strong>Tu siguiente paso</strong><span>Revisar alcance → generar requisición</span></div>
+    <div class="proyectos-step"><strong>Tu siguiente paso</strong><span>Revisar alcance y decisiones técnicas</span></div>
   </header>
 
   <section class="proyectos-list" aria-label="Cotizaciones aprobadas para ejecución">
@@ -25,7 +25,7 @@
             {% else %}
               <span class="proyectos-status is-ready">Requisición enviada</span>
             {% endif %}
-          {% else %}<span class="proyectos-status is-pending">Requiere requisición</span>{% endif %}
+          {% else %}<span class="proyectos-status is-pending">Activación incompleta</span>{% endif %}
         </div>
         <h2>{{ cotizacion.cliente }}</h2>
         <p>{{ cotizacion.expediente.descripcion_solicitud|default:cotizacion.asunto|truncatechars:150 }}</p>
@@ -41,12 +41,7 @@
           {% if cotizacion.requisicion_material_obj.resultado_almacen_enviado %}
           <a class="btn btn-primary" href="{% url 'ventas:proyectos_resultado_almacen' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-clipboard-check"></i> Revisar resultado de Almacén</a>
           {% endif %}
-        {% else %}
-          <form method="post" action="{% url 'ventas:cotizacion_generar_requisicion_material' cotizacion.pk %}">{% csrf_token %}
-            <button class="btn btn-primary" type="submit" data-sipres-confirm-action="true"
-                    data-confirm-title="Generar requisición" data-confirm-message="¿Generar la requisición para programar su visita?"><i class="bi bi-file-earmark-plus"></i> Generar requisición</button>
-          </form>
-        {% endif %}
+        {% else %}<span class="text-danger small">No se encontró la requisición automática; revisa la activación.</span>{% endif %}
       </div>
     </article>
     {% empty %}

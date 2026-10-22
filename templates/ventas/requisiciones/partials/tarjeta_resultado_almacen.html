@@ -17,7 +17,7 @@
     <div class="ventas-material-imagen">
 
         {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
-            <img src="{{ detalle.producto_cotizable.imagen.url }}"
+            <img src="{{ detalle.producto_cotizable.imagen_url_protegida }}"
                  alt="{{ detalle.descripcion }}">
         {% else %}
             <div class="ventas-material-placeholder">

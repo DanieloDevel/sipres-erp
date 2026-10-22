@@ -399,6 +399,16 @@
 
                     <div class="small text-muted">
 
+                        {% if preparacion_actual.instaladores_operativos.exists %}
+                        {% for tecnico in preparacion_actual.instaladores_operativos.all %}
+
+                            <span class="me-3">
+                                <i class="bi bi-person"></i>
+                                {{ tecnico.nombre_completo }}
+                            </span>
+
+                        {% endfor %}
+                        {% else %}
                         {% for tecnico in preparacion_actual.instaladores_programados.all %}
 
                             <span class="me-3">
@@ -413,6 +423,7 @@
                             </span>
 
                         {% endfor %}
+                        {% endif %}
 
                     </div>
 
@@ -423,7 +434,7 @@
                     </h5>
 
                     <p class="text-muted mb-0">
-                        Define la fecha y los técnicos que realizarán esta visita.
+                        Define la fecha y los técnicos que realizarán este servicio.
                     </p>
 
                 {% endif %}
@@ -433,15 +444,15 @@
 
             <div>
 
-                <a href="{% url 'ventas:proyectos_programar_visita' requisicion.pk preparacion_actual.pk %}?embed=1"
+                <a href="{% url 'direccion:programar_servicio' requisicion.pk preparacion_actual.pk %}?embed=1"
                    class="btn {% if preparacion_actual.fecha_programada %}btn-outline-primary{% else %}btn-primary{% endif %}">
 
                     <i class="bi bi-calendar-check"></i>
 
                     {% if preparacion_actual.fecha_programada %}
-                        Reprogramar visita
+                        Reprogramar servicio
                     {% else %}
-                        Programar visita
+                        Programar servicio
                     {% endif %}
 
                 </a>

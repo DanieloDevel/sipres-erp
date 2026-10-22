@@ -152,6 +152,34 @@
     gap: 6px;
 }
 
+.ventas-pago-resumen {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.ventas-pago-resumen__item,
+.ventas-pago-movimiento {
+    padding: 10px 12px;
+    border: 1px solid var(--sipres-border, #dbe2ea);
+    border-radius: 10px;
+    background: var(--sipres-surface, #fff);
+}
+
+.ventas-pago-resumen__item span {
+    display: block;
+    color: var(--sipres-muted, #667085);
+    font-size: 0.76rem;
+}
+
+.ventas-pago-resumen__item strong { display: block; margin-top: 2px; }
+.ventas-pago-movimiento__datos { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 4px 0; }
+
+@media (max-width: 576px) {
+    .ventas-pago-resumen { grid-template-columns: 1fr; }
+}
+
 .ventas-aceptadas-actions form {
     display: inline-flex;
     margin: 0;

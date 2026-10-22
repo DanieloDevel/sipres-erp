@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Case, IntegerField, Q, Value, When
 
 from sentence_transformers import SentenceTransformer
 
@@ -80,6 +80,52 @@ PALABRAS_MUY_GENERICAS = {
 }
 
 
+SINONIMOS_TECNICOS = {
+    "cable": {"cableado", "conductor"},
+    "cableado": {"cable", "conductor"},
+    "fijacion": {"sujecion", "sujetador", "anclaje", "abrazadera", "clip"},
+    "sujecion": {"fijacion", "sujetador", "abrazadera", "clip"},
+    "grapa": {"sujetador", "fijacion", "clip"},
+    "conector": {"conexion", "terminal"},
+    "conexion": {"conector", "terminal"},
+    "utp": {"ethernet", "cableado"},
+    "ethernet": {"utp", "red"},
+    "tornillo": {"sujecion", "fijacion"},
+    "camara": {"videovigilancia", "cctv"},
+    "videovigilancia": {"camara", "cctv"},
+}
+
+DOMINIOS = {
+    "cableado": {
+        "cable", "cableado", "utp", "coaxial", "fibra", "rj45", "ethernet",
+        "canaleta", "conductor", "telecomunicacion", "sujecion", "abrazadera",
+    },
+    "medico": {
+        "medico", "medica", "quirurgico", "quirurgica", "cirugia", "sutura",
+        "hospital", "tejido", "anatomico", "esteril", "hemostatico",
+    },
+    "oficina": {
+        "papel", "documento", "engrapadora", "oficina", "papeleria", "archivo",
+    },
+    "redes": {
+        "rj45", "ethernet", "switch", "router", "red", "utp", "poe",
+        "conector", "adaptador", "transceptor",
+    },
+    "electrico": {
+        "electrico", "electrica", "voltaje", "corriente", "terminal", "conductor",
+        "contacto", "enchufe", "alimentacion",
+    },
+}
+
+DOMINIOS_INCOMPATIBLES = {
+    "cableado": {"medico", "oficina"},
+    "redes": {"medico"},
+    "electrico": {"medico"},
+    "medico": {"cableado", "redes", "electrico", "oficina"},
+    "oficina": {"medico", "cableado"},
+}
+
+
 # =========================================================
 # NORMALIZACIÓN
 # =========================================================
@@ -129,6 +175,87 @@ def obtener_palabras(texto):
             palabras.append(palabra)
 
     return palabras
+
+
+def raiz_ligera(palabra):
+    """Reduce plurales comunes sin convertirlo en un stemmer fiscal."""
+    if len(palabra) > 5 and palabra.endswith("es"):
+        return palabra[:-2]
+    if len(palabra) > 4 and palabra.endswith("s"):
+        return palabra[:-1]
+    return palabra
+
+
+def expandir_terminos(palabras):
+    expandidos = []
+    for palabra in palabras:
+        raiz = raiz_ligera(palabra)
+        for termino in (palabra, raiz, *sorted(SINONIMOS_TECNICOS.get(raiz, set()))):
+            if len(termino) >= 3 and termino not in expandidos:
+                expandidos.append(termino)
+    return expandidos[:14]
+
+
+def construir_contexto(texto_busqueda, descripcion="", categoria=""):
+    titulo = normalizar_texto(texto_busqueda)
+    descripcion = normalizar_texto(descripcion)
+    categoria = normalizar_texto(categoria)
+    texto = " ".join(x for x in (titulo, descripcion, categoria) if x)
+    palabras_titulo = obtener_palabras(titulo)
+    palabras_contexto = obtener_palabras(texto)
+    return {
+        "titulo": titulo,
+        "descripcion": descripcion,
+        "categoria": categoria,
+        "texto": texto,
+        "palabras_titulo": palabras_titulo,
+        "palabras": palabras_contexto,
+        "terminos": expandir_terminos(palabras_contexto),
+    }
+
+
+def _dominios_texto(texto):
+    palabras = set(obtener_palabras(texto))
+    return {
+        dominio
+        for dominio, vocabulario in DOMINIOS.items()
+        if len(palabras & vocabulario) >= 1
+    }
+
+
+def puntuar_contexto(contexto, item):
+    descripcion = normalizar_texto(item.descripcion)
+    similares = normalizar_texto(item.palabras_similares or "")
+    texto_catalogo = f"{descripcion} {similares}".strip()
+    palabras_catalogo = set(obtener_palabras(texto_catalogo))
+    puntos = 0
+
+    # Las palabras del título pesan más que contexto auxiliar y los términos
+    # distintivos (números, siglas o palabras largas) más que los genéricos.
+    for palabra in contexto["palabras_titulo"]:
+        raiz = raiz_ligera(palabra)
+        if palabra in texto_catalogo or raiz in palabras_catalogo:
+            puntos += 105 if len(palabra) >= 5 or any(c.isdigit() for c in palabra) else 65
+    for palabra in set(contexto["palabras"]) - set(contexto["palabras_titulo"]):
+        if palabra in texto_catalogo or raiz_ligera(palabra) in palabras_catalogo:
+            puntos += 32
+
+    # Frases y pares conservan la aplicación: "para cable", "conector rj45".
+    palabras_frase = contexto["palabras_titulo"]
+    for tamano, bono in ((3, 220), (2, 125)):
+        for indice in range(max(0, len(palabras_frase) - tamano + 1)):
+            frase = " ".join(palabras_frase[indice:indice + tamano])
+            if frase and frase in texto_catalogo:
+                puntos += bono
+
+    dominios_consulta = _dominios_texto(contexto["texto"])
+    dominios_catalogo = _dominios_texto(texto_catalogo)
+    puntos += len(dominios_consulta & dominios_catalogo) * 180
+    for dominio in dominios_consulta:
+        incompatibles = DOMINIOS_INCOMPATIBLES.get(dominio, set())
+        if dominios_catalogo & incompatibles and dominio not in dominios_catalogo:
+            puntos -= 520
+    return puntos
 
 
 # =========================================================
@@ -460,19 +587,21 @@ def aplicar_aprendizaje(
 def aplicar_busqueda_textual(
     texto_busqueda,
     resultados,
+    contexto=None,
 ):
     texto = normalizar_texto(
         texto_busqueda
     )
 
-    palabras = obtener_palabras(
-        texto
-    )
+    contexto = contexto or construir_contexto(texto_busqueda)
+    palabras = contexto["terminos"]
 
     if not palabras:
         return
 
     filtro = Q()
+
+    relevancia_sql = Value(0, output_field=IntegerField())
 
     for palabra in palabras:
         filtro |= Q(
@@ -481,6 +610,16 @@ def aplicar_busqueda_textual(
 
         filtro |= Q(
             palabras_similares__icontains=palabra
+        )
+        peso = 4 if palabra in contexto["palabras_titulo"] else 1
+        relevancia_sql = relevancia_sql + Case(
+            When(descripcion__icontains=palabra, then=Value(peso * 2)),
+            default=Value(0),
+            output_field=IntegerField(),
+        ) + Case(
+            When(palabras_similares__icontains=palabra, then=Value(peso)),
+            default=Value(0),
+            output_field=IntegerField(),
         )
 
     candidatos = (
@@ -491,6 +630,8 @@ def aplicar_busqueda_textual(
         .filter(
             filtro
         )
+        .annotate(_relevancia_sql=relevancia_sql)
+        .order_by("-_relevancia_sql", "clave")
         .only(
             "id",
             "clave",
@@ -656,6 +797,8 @@ def aplicar_busqueda_semantica(
 def buscar_claves_sat_local(
     texto_busqueda,
     limite=20,
+    descripcion="",
+    categoria="",
 ):
     texto_busqueda = str(
         texto_busqueda or ""
@@ -697,6 +840,11 @@ def buscar_claves_sat_local(
         ]
 
     resultados = {}
+    contexto = construir_contexto(
+        texto_busqueda,
+        descripcion=descripcion,
+        categoria=categoria,
+    )
 
     # -----------------------------------------------------
     # PRIORIDAD 1 — Lo aprendido por SiPREs
@@ -714,6 +862,7 @@ def buscar_claves_sat_local(
     aplicar_busqueda_textual(
         texto_busqueda,
         resultados,
+        contexto=contexto,
     )
 
     # -----------------------------------------------------
@@ -722,7 +871,7 @@ def buscar_claves_sat_local(
 
     try:
         aplicar_busqueda_semantica(
-            texto_busqueda,
+            contexto["texto"],
             resultados,
         )
     except Exception as exc:
@@ -737,6 +886,14 @@ def buscar_claves_sat_local(
     # -----------------------------------------------------
     # ORDEN FINAL
     # -----------------------------------------------------
+
+    # El ajuste también se aplica a candidatos provenientes de aprendizaje o
+    # embeddings, sin consultar filas adicionales del catálogo.
+    for resultado in resultados.values():
+        resultado["score"] += puntuar_contexto(
+            contexto,
+            resultado["objeto"],
+        )
 
     ordenados = sorted(
         resultados.values(),

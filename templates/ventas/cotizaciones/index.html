@@ -26,7 +26,13 @@
 
     <div class="ui-card">
 
+        <div class="btn-group mb-3" role="group" aria-label="Alcance de cotizaciones">
+            <a class="btn {% if alcance != 'mias' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?embed=1&alcance=todas&q={{ q|urlencode }}&estado={{ estado|urlencode }}&tipo={{ tipo|urlencode }}">Todas</a>
+            <a class="btn {% if alcance == 'mias' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?embed=1&alcance=mias&q={{ q|urlencode }}&estado={{ estado|urlencode }}&tipo={{ tipo|urlencode }}">Mías</a>
+        </div>
+
         <form method="get" class="ui-filters-form js-ventas-cotizaciones-filtros">
+            <input type="hidden" name="alcance" value="{{ alcance }}">
             <div class="row g-2 align-items-end">
                 <div class="col-12 col-lg-5">
                     <label class="form-label">Buscar</label>
@@ -76,6 +82,7 @@
                     <tr>
                         <th>Folio</th>
                         <th>Cliente</th>
+                        <th>Cotizador responsable</th>
                         <th>Formato</th>
                         <th>Estado</th>
                         <th>Subtotal</th>
@@ -102,6 +109,18 @@
                         </td>
 
                         <td>{{ cotizacion.cliente.nombre_comercial }}</td>
+                        <td>
+                            {% with responsable=cotizacion.expediente.cotizador_responsable %}
+                                {% if responsable %}
+                                    <strong>{{ responsable.get_full_name|default:responsable.username }}</strong>
+                                    {% if responsable.get_full_name %}
+                                        <div class="text-muted small">{{ responsable.username }}</div>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted">Sin asignar</span>
+                                {% endif %}
+                            {% endwith %}
+                        </td>
                         <td>{{ cotizacion.get_tipo_formato_display }}</td>
                         <td>
                             <span class="badge bg-light text-dark">
@@ -123,7 +142,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="9">
+                        <td colspan="10">
                             <div class="ui-empty">
                                 <i class="bi bi-receipt-cutoff"></i>
                                 <h4>No hay cotizaciones registradas</h4>

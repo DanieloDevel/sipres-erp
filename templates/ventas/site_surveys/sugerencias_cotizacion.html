@@ -113,9 +113,23 @@
                                     Agregada
                                 </span>
                             {% endif %}
+                            {% if sugerencia.descartada %}
+                                <span class="badge text-bg-secondary">
+                                    <i class="bi bi-x-circle"></i>
+                                    Descartada
+                                </span>
+                            {% endif %}
                         </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mt-2"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#siteSuggestion{{ forloop.counter }}"
+                                aria-expanded="false">
+                            <i class="bi bi-chevron-down"></i>
+                            Coincidencias ({{ sugerencia.coincidencias|length }})
+                        </button>
                     </div>
 
+                    <div class="collapse" id="siteSuggestion{{ forloop.counter }}">
                     {% if sugerencia.coincidencias %}
                         <div class="suggestion-matches">
                             <h3>
@@ -152,14 +166,18 @@
                                         {{ coincidencia.score_entero }}%
                                     </div>
 
-                                    {% if puede_editar and not sugerencia.agregada %}
+                                    {% if puede_editar and sugerencia.pendiente %}
                                         <form method="post"
                                               action="{% url 'ventas:site_survey_agregar_sugerencia_cotizacion' site_survey.pk %}?embed=1">
                                             {% csrf_token %}
+                                            <input type="hidden" name="cotizacion_id" value="{{ cotizacion.pk }}">
+                                            <input type="hidden" name="clave" value="{{ sugerencia.clave }}">
                                             <input type="hidden" name="texto_original" value="{{ sugerencia.texto_original }}">
                                             <input type="hidden" name="texto" value="{{ sugerencia.texto }}">
-                                            <input type="hidden" name="cantidad" value="{{ sugerencia.cantidad }}">
-                                            <input type="hidden" name="unidad" value="{{ sugerencia.unidad }}">
+                                            <input class="form-control form-control-sm" type="number" min="0.01" step="0.01"
+                                                   name="cantidad" value="{{ sugerencia.cantidad }}" required>
+                                            <input class="form-control form-control-sm" type="text" maxlength="20"
+                                                   name="unidad" value="{{ sugerencia.unidad }}" required>
                                             <input type="hidden" name="tipo_detectado" value="{{ sugerencia.tipo_detectado }}">
                                             <input type="hidden" name="producto_id" value="{{ coincidencia.producto.pk }}">
 
@@ -179,15 +197,19 @@
                         </div>
                     {% endif %}
 
-                    {% if puede_editar and not sugerencia.agregada %}
+                    {% if puede_editar and sugerencia.pendiente %}
                         <div class="suggestion-manual-action">
                             <form method="post"
                                   action="{% url 'ventas:site_survey_agregar_sugerencia_cotizacion' site_survey.pk %}?embed=1">
                                 {% csrf_token %}
+                                <input type="hidden" name="cotizacion_id" value="{{ cotizacion.pk }}">
+                                <input type="hidden" name="clave" value="{{ sugerencia.clave }}">
                                 <input type="hidden" name="texto_original" value="{{ sugerencia.texto_original }}">
                                 <input type="hidden" name="texto" value="{{ sugerencia.texto }}">
-                                <input type="hidden" name="cantidad" value="{{ sugerencia.cantidad }}">
-                                <input type="hidden" name="unidad" value="{{ sugerencia.unidad }}">
+                                <input class="form-control form-control-sm" type="number" min="0.01" step="0.01"
+                                       name="cantidad" value="{{ sugerencia.cantidad }}" required>
+                                <input class="form-control form-control-sm" type="text" maxlength="20"
+                                       name="unidad" value="{{ sugerencia.unidad }}" required>
                                 <input type="hidden" name="tipo_detectado" value="{{ sugerencia.tipo_detectado }}">
 
                                 <button type="submit" class="btn btn-outline-secondary btn-sm">
@@ -197,6 +219,20 @@
                             </form>
                         </div>
                     {% endif %}
+                    {% if puede_editar and sugerencia.descartada and sugerencia.revision %}
+                        <div class="suggestion-manual-action">
+                            <form method="post"
+                                  action="{% url 'ventas:site_survey_recuperar_propuesta' site_survey.pk sugerencia.revision.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="cotizacion_id" value="{{ cotizacion.pk }}">
+                                <button type="submit" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                    Recuperar propuesta
+                                </button>
+                            </form>
+                        </div>
+                    {% endif %}
+                    </div>
                 </div>
             {% endfor %}
         </div>

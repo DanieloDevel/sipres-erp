@@ -61,14 +61,16 @@
                 <tr>
                     <td>
                         <div class="cotizacion-carta-logos">
-                            <img src="{% static 'img/logo/logo_gds.png' %}"
-                                alt="GDS"
-                                class="cotizacion-logo-gds">
+                            {% if cotizacion.membrete == 'OSFRA' %}
+                                <img src="{% static 'img/logo/logo_osfra.png' %}" alt="OSFRA" class="cotizacion-logo-gds">
+                            {% else %}
+                                <img src="{% static 'img/logo/logo_gds.png' %}" alt="GDS" class="cotizacion-logo-gds">
+                            {% endif %}
 
                             <div class="cotizacion-logos-derecha">
-                                <img src="{% static 'img/logo/logo_bits.png' %}"
-                                    alt="BITS"
-                                    class="cotizacion-logo-bits">
+                                {% if cotizacion.membrete == 'GDS' %}
+                                    <img src="{% static 'img/logo/logo_bits.png' %}" alt="BITS" class="cotizacion-logo-bits">
+                                {% endif %}
                             </div>
                         </div>
                     </td>
@@ -195,12 +197,12 @@
                                         {% endif %}
 
 
-                                        {% with imagen=detalle.imagen_cotizacion %}
+                                        {% with imagen_url=detalle.imagen_cotizacion_url_protegida %}
 
-                                            {% if imagen %}
+                                            {% if imagen_url %}
                                             <div class="cotizacion-imagen-producto-box">
 
-                                                <img src="{{ imagen.url }}"
+                                                <img src="{{ imagen_url }}"
                                                     alt="{{ detalle.nombre_concepto|default:detalle.descripcion }}"
                                                     class="cotizacion-imagen-producto">
 
@@ -216,6 +218,7 @@
 
                                     <td class="cotizacion-money">
                                         ${{ detalle.precio_unitario|floatformat:2|intcomma }}
+                                        {% if detalle.sin_costo_adicional %}<br><small>Sin costo adicional</small>{% endif %}
                                     </td>
 
                                     <td class="cotizacion-money">
@@ -282,6 +285,11 @@
                         </div>
                         
 
+                        {% if cotizacion.membrete == 'OSFRA' %}
+                        <footer class="cotizacion-footer-formal">
+                            <img src="{% static 'img/logo/footer_osfra.png' %}" alt="OSFRA" style="width:100%;height:auto;object-fit:contain;">
+                        </footer>
+                        {% else %}
                         <footer class="cotizacion-footer-formal">
                             <div class="cotizacion-footer-servicios">
                                 <div>
@@ -301,6 +309,7 @@
                                 www.gdsmx.com
                             </div>
                         </footer>
+                        {% endif %}
                     </td>
                 </tr>
             </tbody>

@@ -80,6 +80,22 @@
             max-height: 1.05cm;
         }
 
+        .logo-osfra {
+            width: auto;
+            max-width: 150px;
+            max-height: 1.25cm;
+        }
+
+        .footer-osfra {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: -1.75cm;
+            text-align: center;
+        }
+
+        .footer-osfra img { width: auto; max-width: 100%; height: auto; max-height: 1.55cm; object-fit: contain; }
+
         .info-header {
             display: table;
             width: 100%;
@@ -436,13 +452,17 @@
 
     <div class="top-header">
         <div class="top-left">
-            {# Ajusta esta ruta al logo real que ya usaste en la vista previa #}
-            <img src="{% static 'img/logo/logo_gds.png' %}" class="logo-gds" alt="GDS">
+            {% if cotizacion.membrete == 'OSFRA' %}
+                <img src="{% static 'img/logo/logo_osfra.png' %}" class="logo-osfra" alt="OSFRA">
+            {% else %}
+                <img src="{% static 'img/logo/logo_gds.png' %}" class="logo-gds" alt="GDS">
+            {% endif %}
         </div>
 
         <div class="top-right">
-            {# Ajusta esta ruta al segundo logo/símbolo real si lo tienes #}
-            <img src="{% static 'img/logo/logo_bits.png' %}" class="logo-right" alt="">
+            {% if cotizacion.membrete == 'GDS' %}
+                <img src="{% static 'img/logo/logo_bits.png' %}" class="logo-right" alt="">
+            {% endif %}
         </div>
     </div>
 
@@ -535,12 +555,12 @@
                         {{ detalle.descripcion }}
                     </div>
 
-                    {% with imagen=detalle.imagen_cotizacion %}
+                    {% with imagen_url=detalle.imagen_cotizacion_uri_pdf %}
 
-                        {% if imagen %}
+                        {% if imagen_url %}
                         <div class="producto-img-wrap">
 
-                            <img src="{{ imagen.url }}"
+                            <img src="{{ imagen_url }}"
                                 class="producto-img"
                                 alt="{{ detalle.nombre_concepto|default:detalle.descripcion }}">
 
@@ -552,7 +572,7 @@
 
                 <td class="col-unidad">{{ detalle.unidad }}</td>
                 <td class="col-moneda">M.N.</td>
-                <td class="col-precio">${{ detalle.precio_unitario|floatformat:2 }}</td>
+                <td class="col-precio">${{ detalle.precio_unitario|floatformat:2 }}{% if detalle.sin_costo_adicional %}<br><small>Sin costo adicional</small>{% endif %}</td>
                 <td class="col-importe">${{ detalle.importe|floatformat:2 }}</td>
             </tr>
             {% endfor %}
@@ -601,16 +621,19 @@
         </div>
     </div>
 
-    <div class="servicios-footer">
-        CONMUTADORES | CABLEADO ESTRUCTURADO | REDES INALÁMBRICAS | CORREO DE VOZ | ESCANEO DE REDES<br>
-        BIOMÉTRICOS | TARIFICADORES | CCTV-IP | FIBRA ÓPTICA | VOZ IP | VPN | SEGURIDAD DE REDES
-    </div>
-
-    <div class="footer">
-        GDS | Grupo Desarrollador de Sistemas en Redes de Voz y Datos S.A. de C.V. |
-        ventas@gdsmx.com | Tel. 2288 196 417 |
-        Pipila no. 231-A, El Mirador | Xalapa, Veracruz, C.P. 91170
-    </div>
+    {% if cotizacion.membrete == 'OSFRA' %}
+        <div class="footer-osfra"><img src="{% static 'img/logo/footer_osfra.png' %}" alt="OSFRA"></div>
+    {% else %}
+        <div class="servicios-footer">
+            CONMUTADORES | CABLEADO ESTRUCTURADO | REDES INALÁMBRICAS | CORREO DE VOZ | ESCANEO DE REDES<br>
+            BIOMÉTRICOS | TARIFICADORES | CCTV-IP | FIBRA ÓPTICA | VOZ IP | VPN | SEGURIDAD DE REDES
+        </div>
+        <div class="footer">
+            GDS | Grupo Desarrollador de Sistemas en Redes de Voz y Datos S.A. de C.V. |
+            ventas@gdsmx.com | Tel. 2288 196 417 |
+            Pipila no. 231-A, El Mirador | Xalapa, Veracruz, C.P. 91170
+        </div>
+    {% endif %}
 
 </body>
 

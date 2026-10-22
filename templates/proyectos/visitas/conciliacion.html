@@ -86,43 +86,48 @@
         </div>
     </section>
 
+    {% if modo == 'PROYECTOS' and conciliacion.conciliada %}
+    <section class="sipres-card mt-4 p-3">
+        <h2 class="h5">Adicionales comerciales de la visita</h2>
+        <p class="text-muted">Sincroniza únicamente extras consumidos y compras externas conciliadas. No modifica inventario.</p>
+        {% if perms.PROYECTOS.editar %}
+        <form method="post" action="{% url 'proyectos:adicionales_sincronizar' preparacion.pk %}" class="mb-3">{% csrf_token %}<button class="sipres-btn sipres-btn-primary">Revisar adicionales conciliados</button></form>
+        {% if permite_registrar_adicionales %}
+        <form method="post" action="{% url 'proyectos:servicio_adicional_registrar' preparacion.pk %}" class="row g-2">{% csrf_token %}
+            <div class="col-md-6"><input class="form-control" name="descripcion" required placeholder="Descripción del servicio adicional"></div>
+            <div class="col-md-2"><input class="form-control" type="number" step="0.01" min="0.01" name="cantidad" required></div>
+            <div class="col-md-2"><input class="form-control" name="unidad" required placeholder="Unidad"></div>
+            <div class="col-md-2"><button class="sipres-btn sipres-btn-secondary w-100">Registrar servicio</button></div>
+        </form>
+        {% else %}
+        <div class="sipres-alert sipres-alert-info mb-3" role="status">
+            El servicio está cerrado. Los adicionales conciliados pueden revisarse y consultarse, pero ya no se permiten altas manuales de servicios.
+        </div>
+        {% endif %}
+        {% endif %}
+        <a class="sipres-btn sipres-btn-secondary mt-3" href="{% url 'proyectos:adicionales_servicio' %}?embed=1">Abrir revisión de adicionales</a>
+    </section>
+    {% endif %}
+
 
     <!-- Totales principales -->
-    <section class="conciliacion-summary">
-        <div class="conciliacion-summary__item">
-            <span class="conciliacion-summary__label">Entregado</span>
-            <strong>{{ conciliacion.totales_visita.entregado|floatformat:2 }}</strong>
-        </div>
-
-        <div class="conciliacion-summary__item">
-            <span class="conciliacion-summary__label">Devuelto</span>
-            <strong>{{ conciliacion.totales_visita.devuelto_bueno|floatformat:2 }}</strong>
-        </div>
-
-        <div class="conciliacion-summary__item">
-            <span class="conciliacion-summary__label">Consumido</span>
-            <strong>{{ conciliacion.totales_visita.consumido|floatformat:2 }}</strong>
-        </div>
-
-        <div class="conciliacion-summary__item">
-            <span class="conciliacion-summary__label">Dañado</span>
-            <strong>{{ conciliacion.totales_visita.danado|floatformat:2 }}</strong>
-        </div>
-
-        <div class="conciliacion-summary__item">
-            <span class="conciliacion-summary__label">Incompleto</span>
-            <strong>{{ conciliacion.totales_visita.incompleto|floatformat:2 }}</strong>
-        </div>
-
-        <div class="conciliacion-summary__item">
-            <span class="conciliacion-summary__label">Perdido</span>
-            <strong>{{ conciliacion.totales_visita.perdido|floatformat:2 }}</strong>
-        </div>
-
-        <div class="conciliacion-summary__item conciliacion-summary__item--pending">
-            <span class="conciliacion-summary__label">Pendiente</span>
-            <strong>{{ conciliacion.totales_visita.pendiente|floatformat:2 }}</strong>
-        </div>
+    <section class="conciliacion-summary" aria-label="Resumen cuantitativo por unidad">
+        {% for total in conciliacion.totales_por_unidad %}
+        <article class="sipres-card conciliacion-summary__unit">
+            <h2 class="conciliacion-summary__unit-title">Unidad: {{ total.unidad }}</h2>
+            <div class="conciliacion-summary__unit-values">
+                <div class="conciliacion-summary__item"><span class="conciliacion-summary__label">Entregado</span><strong>{{ total.entregado|floatformat:2 }} {{ total.unidad }}</strong></div>
+                <div class="conciliacion-summary__item"><span class="conciliacion-summary__label">Consumido</span><strong>{{ total.consumido|floatformat:2 }} {{ total.unidad }}</strong></div>
+                <div class="conciliacion-summary__item"><span class="conciliacion-summary__label">Devuelto</span><strong>{{ total.devuelto_bueno|floatformat:2 }} {{ total.unidad }}</strong></div>
+                <div class="conciliacion-summary__item"><span class="conciliacion-summary__label">Dañado</span><strong>{{ total.danado|floatformat:2 }} {{ total.unidad }}</strong></div>
+                <div class="conciliacion-summary__item"><span class="conciliacion-summary__label">Incompleto</span><strong>{{ total.incompleto|floatformat:2 }} {{ total.unidad }}</strong></div>
+                <div class="conciliacion-summary__item"><span class="conciliacion-summary__label">Perdido</span><strong>{{ total.perdido|floatformat:2 }} {{ total.unidad }}</strong></div>
+                <div class="conciliacion-summary__item conciliacion-summary__item--pending"><span class="conciliacion-summary__label">Pendiente</span><strong>{{ total.pendiente|floatformat:2 }} {{ total.unidad }}</strong></div>
+            </div>
+        </article>
+        {% empty %}
+        <div class="sipres-card conciliacion-empty-cell">No hay cantidades entregadas para esta visita.</div>
+        {% endfor %}
     </section>
 
 

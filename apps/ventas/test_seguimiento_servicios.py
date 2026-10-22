@@ -1,5 +1,7 @@
 import uuid
 
+from datetime import timedelta
+
 from unittest.mock import patch
 
 
@@ -27,6 +29,7 @@ from apps.almacen.models import (
 )
 
 from apps.sistema.models import (
+    EventoOperativo,
     ModuloSistema,
     NotificacionSistema,
     PerfilUsuarioSistema,
@@ -40,9 +43,13 @@ from apps.ventas.models import (
 
     ControlAnticipoCotizacion,
 
+    CorreccionCotizacion,
+
     Cotizacion,
 
     ExpedienteServicio,
+
+    RevisionCotizacion,
 
     RequisicionMaterialVenta,
 
@@ -191,6 +198,24 @@ class SeguimientoServiciosServiceTests(TestCase):
     def codigo(self):
 
         return obtener_trazabilidad_servicio(self.expediente)["etapa_actual"]["codigo"]
+
+    def evento_operativo(self, accion, entidad, *, ocurrido_en=None):
+        return EventoOperativo.objects.create(
+            ocurrido_en=ocurrido_en or timezone.now(),
+            modulo="VENTAS",
+            accion=accion,
+            resultado=EventoOperativo.Resultado.EXITOSO,
+            descripcion=f"Evento de prueba {accion}",
+            actor_tipo=EventoOperativo.ActorTipo.USUARIO,
+            actor_usuario=self.usuario,
+            actor_username_snapshot=self.usuario.username,
+            entidad_tipo=entidad._meta.label,
+            entidad_id=str(entidad.pk),
+            entidad_etiqueta=str(entidad),
+            expediente_id=self.expediente.pk,
+            correlacion_id=uuid.uuid4(),
+            origen=EventoOperativo.Origen.WEB,
+        )
 
 
 
@@ -544,6 +569,28 @@ class SeguimientoServiciosServiceTests(TestCase):
 
                 self.assertIsNone(resultado["etapa_actual"]["fecha_inicio"])
 
+    def test_cierre_usa_fecha_exacta_del_evento_operativo(self):
+        self.expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
+        self.expediente.save(update_fields=["estado"])
+        fecha_cierre = timezone.now() - timedelta(hours=3)
+        self.evento_operativo(
+            "SERVICIO_CERRADO",
+            self.expediente,
+            ocurrido_en=fecha_cierre,
+        )
+
+        resultado = obtener_trazabilidad_servicio(self.expediente)
+        hito = next(
+            item
+            for item in resultado["hitos"]
+            if item["codigo"] == "SERVICIO_CONCLUIDO"
+        )
+
+        self.assertEqual(hito["fecha"], fecha_cierre)
+        self.assertEqual(hito["usuario"], self.usuario)
+        self.assertEqual(hito["confiabilidad"], "ALTA")
+        self.assertEqual(resultado["etapa_actual"]["fecha_inicio"], fecha_cierre)
+
 
 
     def test_consulta_no_modifica_datos_inventario_ni_notificaciones(self):
@@ -580,6 +627,97 @@ class SeguimientoServiciosServiceTests(TestCase):
             por_codigo["CLIENTE_ACEPTO"]["referencia"].pk,
             cotizacion.pk,
         )
+
+    def test_respuesta_cliente_usa_fecha_del_evento_operativo_exacto(self):
+        cotizacion = self.cotizacion(Cotizacion.EstadoCotizacion.ACEPTADA)
+        fecha_respuesta = timezone.now() - timedelta(days=2)
+        self.evento_operativo(
+            "COTIZACION_RESPUESTA_CLIENTE",
+            cotizacion,
+            ocurrido_en=fecha_respuesta,
+        )
+
+        resultado = obtener_trazabilidad_servicio(self.expediente)
+        hito = next(
+            item for item in resultado["hitos"] if item["codigo"] == "CLIENTE_ACEPTO"
+        )
+
+        self.assertEqual(hito["fecha"], fecha_respuesta)
+        self.assertEqual(hito["usuario"], self.usuario)
+        self.assertEqual(hito["confiabilidad"], "ALTA")
+
+    def test_revision_y_correccion_direccion_usan_sus_fechas_propias(self):
+        cotizacion = self.cotizacion(Cotizacion.EstadoCotizacion.CORRECCION_SOLICITADA)
+        revision = RevisionCotizacion.objects.create(
+            cotizacion=cotizacion,
+            etapa=RevisionCotizacion.Etapa.PROYECTOS,
+            decision=RevisionCotizacion.Decision.APROBADA,
+            usuario=self.usuario,
+        )
+        correccion = CorreccionCotizacion.objects.create(
+            cotizacion=cotizacion,
+            numero=1,
+            etapa_origen=RevisionCotizacion.Etapa.DIRECCION,
+            solicitada_por=self.usuario,
+            motivo="Ajuste verificable",
+            snapshot_antes={},
+        )
+
+        resultado = obtener_trazabilidad_servicio(self.expediente)
+        por_codigo = {item["codigo"]: item for item in resultado["hitos"]}
+
+        self.assertEqual(
+            por_codigo["COTIZACION_ENVIADA_DIRECCION"]["fecha"],
+            revision.creado_en,
+        )
+        self.assertEqual(
+            por_codigo["CORRECCION_DIRECCION"]["fecha"],
+            correccion.solicitada_en,
+        )
+        self.assertEqual(
+            por_codigo["CORRECCION_DIRECCION"]["usuario"], self.usuario
+        )
+
+    @patch("apps.ventas.services.seguimiento_servicios_service.obtener_conciliacion_visita")
+    def test_multiples_devoluciones_muestran_identidad_y_orden_cronologico(self, conciliacion):
+        conciliacion.return_value = self.conciliacion_vacia()
+        _, visita = self.flujo_confirmado()
+        vale = self.crear_vale(visita, ValeSalidaAlmacen.Estado.ENTREGADO)
+        primera_fecha = timezone.now() + timedelta(minutes=1)
+        segunda_fecha = primera_fecha + timedelta(minutes=1)
+        primera = DevolucionAlmacen.objects.create(
+            vale=vale,
+            clave_idempotencia=uuid.uuid4(),
+            recibida_por=self.usuario,
+            fecha_recepcion=primera_fecha,
+        )
+        segunda = DevolucionAlmacen.objects.create(
+            vale=vale,
+            clave_idempotencia=uuid.uuid4(),
+            recibida_por=self.usuario,
+            fecha_recepcion=segunda_fecha,
+        )
+
+        resultado = obtener_trazabilidad_servicio(self.expediente)
+        devoluciones = [
+            item
+            for item in resultado["visitas"][0]["hitos"]
+            if item["codigo"] == "DEVOLUCION_RECIBIDA"
+        ]
+
+        self.assertEqual(len(devoluciones), 2)
+        self.assertEqual(
+            {item["referencia"].pk for item in devoluciones},
+            {primera.pk, segunda.pk},
+        )
+        self.assertEqual(
+            {item["nombre"] for item in devoluciones},
+            {
+                f"Devolución #{primera.pk} recibida · Vale {vale.folio}",
+                f"Devolución #{segunda.pk} recibida · Vale {vale.folio}",
+            },
+        )
+        self.assertEqual(resultado["ultimo_movimiento"]["fecha"], segunda_fecha)
 
     @patch("apps.ventas.services.seguimiento_servicios_service.obtener_conciliacion_visita")
     def test_visita_expone_hitos_vales_y_conciliacion(self, conciliacion):
@@ -890,6 +1028,90 @@ class SeguimientoServiciosInterfazTests(TestCase):
             reverse("ventas:cotizacion_create", args=[self.expediente.pk]),
         )
 
+    def test_kpi_site_survey_sin_registro_mantiene_requisito_independiente(self):
+        self.expediente.requiere_site_survey = True
+        self.expediente.save(update_fields=["requiere_site_survey"])
+
+        respuesta = self.abrir_como(
+            "VENTAS",
+            "ventas:expediente_detail",
+            args=[self.expediente.pk],
+        )
+
+        self.assertIsNone(respuesta.context["site_survey"])
+        self.assertContains(respuesta, "Site Survey registrado")
+        self.assertContains(respuesta, "Requiere Site Survey:")
+        self.assertContains(respuesta, "Requiere Site Survey: Sí", html=True)
+        self.assertNotContains(respuesta, "Requerido inicialmente")
+
+    def test_kpi_site_survey_registrado_no_altera_requisito(self):
+        self.expediente.requiere_site_survey = False
+        self.expediente.save(update_fields=["requiere_site_survey"])
+        site_survey = SiteSurveyEntrada.objects.create(
+            sistema_origen="seguimiento-kpi",
+            folio_externo="SS-KPI-1",
+            titulo_proyecto="Levantamiento registrado",
+            cliente_nombre=self.cliente.nombre_comercial,
+            cliente_direccion="Dirección de prueba",
+            expediente=self.expediente,
+        )
+
+        respuesta = self.abrir_como(
+            "VENTAS",
+            "ventas:expediente_detail",
+            args=[self.expediente.pk],
+        )
+
+        self.assertEqual(respuesta.context["site_survey"].pk, site_survey.pk)
+        self.assertContains(respuesta, "Site Survey registrado")
+        self.assertContains(respuesta, "Requiere Site Survey: No", html=True)
+        self.assertNotContains(respuesta, "Requerido inicialmente")
+
+    def test_resumen_servicio_concluido_no_muestra_responsable_pendiente(self):
+        self.expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
+        self.expediente.save(update_fields=["estado"])
+
+        respuesta = self.abrir_como(
+            "VENTAS",
+            "ventas:expediente_detail",
+            args=[self.expediente.pk],
+        )
+
+        self.assertContains(respuesta, "Servicio concluido")
+        self.assertContains(respuesta, "Sin responsable pendiente")
+        self.assertContains(respuesta, "No requiere acciones")
+        self.assertNotContains(respuesta, "Área responsable del siguiente avance")
+        self.assertNotContains(respuesta, "Responsable: Terminado")
+
+    def test_resumen_servicio_cancelado_conserva_su_etiqueta_terminal(self):
+        self.expediente.estado = ExpedienteServicio.EstadoExpediente.CANCELADO
+        self.expediente.save(update_fields=["estado"])
+
+        respuesta = self.abrir_como(
+            "VENTAS",
+            "ventas:expediente_detail",
+            args=[self.expediente.pk],
+        )
+
+        self.assertContains(respuesta, "Servicio cancelado")
+        self.assertContains(respuesta, "Sin responsable pendiente")
+        self.assertContains(respuesta, "No requiere acciones")
+        self.assertContains(respuesta, "Expediente cancelado disponible para consulta")
+        self.assertNotContains(respuesta, "Expediente concluido disponible para consulta")
+
+    def test_resumen_servicio_activo_conserva_responsable_y_accion(self):
+        respuesta = self.abrir_como(
+            "VENTAS",
+            "ventas:expediente_detail",
+            args=[self.expediente.pk],
+        )
+
+        self.assertContains(respuesta, "Responsable actual")
+        self.assertContains(respuesta, "Ventas")
+        self.assertContains(respuesta, "Crear cotización")
+        self.assertContains(respuesta, "Área responsable del siguiente avance")
+        self.assertNotContains(respuesta, "Sin responsable pendiente")
+
     def test_navegacion_previa_de_cotizacion_y_site_survey_se_conserva(self):
         cotizacion = Cotizacion.objects.create(
             expediente=self.expediente,
@@ -965,7 +1187,7 @@ class SeguimientoServiciosInterfazTests(TestCase):
         )
         self.assertContains(respuesta, "Visita 1")
         self.assertContains(respuesta, "Visita 2")
-        self.assertContains(respuesta, "Visita operativa actual", count=1)
+        self.assertContains(respuesta, "Visita actual", count=1)
         self.assertNotContains(respuesta, "Servicio cerrado")
 
     def test_consulta_del_detalle_no_modifica_el_expediente(self):

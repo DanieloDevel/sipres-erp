@@ -1,0 +1,79 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+
+{% block title %}Site Survey {{ site_survey.folio_externo }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/site_surveys.css' %}?v=1">
+{% endblock %}
+
+{% block content %}
+<div class="ui-page ventas-page site-surveys-page">
+    <div class="ui-header">
+        <div>
+            <span class="ui-eyebrow"><i class="bi bi-clipboard-data"></i> Consulta técnica de Site Survey</span>
+            <h1>{{ site_survey.folio_externo }}</h1>
+            <p>{{ site_survey.titulo_proyecto }}</p>
+        </div>
+        <div class="ui-header-actions">
+            <a class="btn btn-outline-secondary"
+               href="{% url 'ventas:expediente_detail' site_survey.expediente_id %}?embed=1">
+                <i class="bi bi-arrow-left"></i> Volver al expediente
+            </a>
+        </div>
+    </div>
+
+    <div class="alert alert-light border">
+        <i class="bi bi-lock"></i> Consulta transversal de solo lectura. Se omiten datos de contacto, archivos originales y acciones de Ventas.
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-xl-6">
+            <section class="ui-card h-100">
+                <div class="ui-section-header"><div><h2>Referencia</h2><p>Identificación y estado del levantamiento.</p></div></div>
+                <dl class="site-data-list">
+                    <dt>Expediente</dt><dd>{{ site_survey.expediente.folio }}</dd>
+                    <dt>Estado</dt><dd>{{ site_survey.get_estado_display }}</dd>
+                    <dt>Fecha</dt><dd>{{ site_survey.fecha|date:"d/m/Y"|default:"Sin fecha" }}</dd>
+                    <dt>Horario</dt><dd>{{ site_survey.hora_inicio|time:"H:i"|default:"--:--" }} - {{ site_survey.hora_fin|time:"H:i"|default:"--:--" }}</dd>
+                    <dt>Proyectista</dt><dd>{{ site_survey.proyectista|default:"Sin dato" }}</dd>
+                </dl>
+            </section>
+        </div>
+        <div class="col-12 col-xl-6">
+            <section class="ui-card h-100">
+                <div class="ui-section-header"><div><h2>Personal previsto</h2><p>Referencias operativas recibidas.</p></div></div>
+                <ul class="mb-0">
+                {% for asignacion in site_survey.instaladores_asignados.all %}
+                    <li>{{ asignacion.nombre_snapshot }}</li>
+                {% empty %}
+                    <li class="text-muted">{{ site_survey.tecnico_nombre|default:"Sin personal indicado" }}</li>
+                {% endfor %}
+                </ul>
+            </section>
+        </div>
+        <div class="col-12">
+            <section class="ui-card">
+                <div class="ui-section-header"><div><h2>Descripción técnica</h2><p>Alcance registrado en el levantamiento.</p></div></div>
+                {% if site_survey.lluvia_ideas %}<div class="site-text-box mb-3">{{ site_survey.lluvia_ideas|linebreaks }}</div>{% endif %}
+                <div class="site-text-box">{{ site_survey.descripcion|default:"Sin descripción técnica."|linebreaks }}</div>
+            </section>
+        </div>
+        <div class="col-12 col-xl-6">
+            <section class="ui-card h-100"><div class="ui-section-header"><div><h2>Materiales sugeridos</h2></div></div><div class="site-text-box">{{ site_survey.materiales_sugeridos|default:"Sin materiales sugeridos."|linebreaks }}</div></section>
+        </div>
+        <div class="col-12 col-xl-6">
+            <section class="ui-card h-100"><div class="ui-section-header"><div><h2>Servicios propuestos</h2></div></div><div class="site-text-box">{{ site_survey.servicios_propuestos|default:"Sin servicios propuestos."|linebreaks }}</div></section>
+        </div>
+        {% if site_survey.cotizacion_id %}
+        <div class="col-12">
+            <a class="btn btn-outline-primary"
+               href="{% url 'ventas:cotizacion_consulta_transversal' site_survey.cotizacion_id %}?embed=1&amp;expediente_id={{ site_survey.expediente_id }}">
+                <i class="bi bi-receipt"></i> Consultar cotización vinculada
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

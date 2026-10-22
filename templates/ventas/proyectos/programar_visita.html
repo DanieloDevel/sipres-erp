@@ -14,9 +14,9 @@
 
             <h1>
                 {% if preparacion.fecha_programada %}
-                    Reprogramar visita {{ preparacion.numero_visita }}
+                    Reprogramar servicio {{ preparacion.numero_visita }}
                 {% else %}
-                    Programar visita {{ preparacion.numero_visita }}
+                    Programar servicio {{ preparacion.numero_visita }}
                 {% endif %}
             </h1>
 
@@ -240,7 +240,7 @@
                 {% if preparacion.fecha_programada %}
                     Guardar reprogramación
                 {% else %}
-                    Programar visita
+                    Programar servicio
                 {% endif %}
 
             </button>

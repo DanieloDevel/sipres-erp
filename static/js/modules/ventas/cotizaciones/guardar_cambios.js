@@ -266,6 +266,10 @@ document.addEventListener("DOMContentLoaded", function () {
             return null;
         }
 
+        if (control.type === "checkbox") {
+            return control.checked;
+        }
+
         return control.value;
     }
 
@@ -293,10 +297,22 @@ document.addEventListener("DOMContentLoaded", function () {
                     "costo_unitario"
                 ),
 
+            precio_unitario:
+                obtenerValor(
+                    detalleId,
+                    "precio_unitario"
+                ),
+
             porcentaje_ganancia:
                 obtenerValor(
                     detalleId,
                     "porcentaje_ganancia"
+                ),
+
+            sin_costo_adicional:
+                obtenerValor(
+                    detalleId,
+                    "sin_costo_adicional"
                 ),
         };
 
@@ -341,7 +357,9 @@ document.addEventListener("DOMContentLoaded", function () {
             "cantidad",
             "clave_sat",
             "costo_unitario",
+            "precio_unitario",
             "porcentaje_ganancia",
+            "sin_costo_adicional",
             "nombre_concepto",
             "descripcion",
         ];

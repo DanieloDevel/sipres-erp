@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django import forms
 
 from .models import (
@@ -328,6 +330,28 @@ class ExpedienteServicioForm(forms.ModelForm):
 
         super().__init__(*args, **kwargs)
 
+        origenes_disponibles = [
+            choice
+            for choice in ExpedienteServicio.OrigenSolicitud.choices
+            if choice[0] != ExpedienteServicio.OrigenSolicitud.VISITA
+        ]
+        if (
+            self.instance
+            and self.instance.pk
+            and self.instance.origen_solicitud
+            == ExpedienteServicio.OrigenSolicitud.VISITA
+        ):
+            origenes_disponibles.append(
+                (
+                    ExpedienteServicio.OrigenSolicitud.VISITA,
+                    ExpedienteServicio.OrigenSolicitud.VISITA.label,
+                )
+            )
+        self.fields["origen_solicitud"].choices = origenes_disponibles
+        self.fields["origen_solicitud"].help_text = (
+            "Si la solicitud se recibió presencialmente, indica quién acudió y a qué lugar."
+        )
+
         self.fields["cliente"].queryset = Cliente.objects.filter(
             activo=True
         ).order_by("nombre_comercial")
@@ -365,7 +389,6 @@ class ExpedienteServicioForm(forms.ModelForm):
         ):
             responsable_actual = User.objects.filter(
                 pk=self.instance.cotizador_responsable_id,
-                is_active=True,
             )
 
             cotizadores_ventas = (
@@ -464,7 +487,7 @@ class ExpedienteServicioForm(forms.ModelForm):
             if not responsable_valido:
                 self.add_error(
                     "cotizador_responsable",
-                    "El cotizador seleccionado no pertenece al equipo operativo de Ventas.",
+                    "El cotizador seleccionado no está autorizado para realizar cotizaciones.",
                 )
 
         return cleaned_data
@@ -676,6 +699,7 @@ class CotizacionForm(forms.ModelForm):
     class Meta:
         model = Cotizacion
         fields = [
+            "membrete",
             "tipo_formato",
             "condicion_pago",
             "asunto",
@@ -686,6 +710,7 @@ class CotizacionForm(forms.ModelForm):
         ]
 
         widgets = {
+            "membrete": forms.Select(attrs={"class": "form-select"}),
             "tipo_formato": forms.Select(
                 attrs={"class": "form-select"}
             ),
@@ -730,6 +755,26 @@ class CotizacionForm(forms.ModelForm):
             ),
         }
 
+
+class SiteSurveyJSONImportForm(forms.Form):
+    archivo = forms.FileField(
+        label="Archivo JSON",
+        allow_empty_file=True,
+        widget=forms.ClearableFileInput(
+            attrs={
+                "class": "form-control",
+                "accept": ".json,application/json",
+                "aria-describedby": "siteSurveyArchivoAyuda",
+            }
+        ),
+    )
+
+    def clean_archivo(self):
+        archivo = self.cleaned_data["archivo"]
+        if not archivo.name.lower().endswith(".json"):
+            raise forms.ValidationError("Selecciona un archivo con extensión .json.")
+        return archivo
+
 class CotizacionDetalleManualForm(forms.ModelForm):
     guardar_en_catalogo = forms.BooleanField(
         required=False,
@@ -757,6 +802,7 @@ class CotizacionDetalleManualForm(forms.ModelForm):
             "unidad_sat",
             "costo_unitario",
             "porcentaje_ganancia",
+            "sin_costo_adicional",
             "mostrar_imagen",
         ]
 
@@ -825,9 +871,52 @@ class CotizacionDetalleManualForm(forms.ModelForm):
                 }
             ),
 
+            "sin_costo_adicional": forms.CheckboxInput(
+                attrs={"class": "form-check-input"}
+            ),
+
             "mostrar_imagen": forms.CheckboxInput(
                 attrs={
                     "class": "form-check-input",
                 }
             ),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.precio_servicio = None
+        self._costo_interno_original = Decimal("0.00")
+        if self.instance and self.instance.pk and self.instance.es_servicio:
+            self._costo_interno_original = (
+                self.instance.costo_unitario or Decimal("0.00")
+            )
+            self.fields["costo_unitario"].initial = self.instance.precio_unitario
+
+    def clean(self):
+        cleaned = super().clean()
+        tipo = cleaned.get("tipo")
+        sin_costo = cleaned.get("sin_costo_adicional")
+        if sin_costo and tipo not in {
+            CotizacionDetalle.TipoConcepto.SERVICIO,
+            CotizacionDetalle.TipoConcepto.MANO_OBRA,
+        }:
+            self.add_error(
+                "sin_costo_adicional",
+                "Solo los servicios pueden marcarse como sin costo adicional.",
+            )
+        if tipo in {
+            CotizacionDetalle.TipoConcepto.SERVICIO,
+            CotizacionDetalle.TipoConcepto.MANO_OBRA,
+        }:
+            # El formulario conserva un solo control base, igual que la hoja
+            # de GDS. Para servicios ese valor es precio comercial, no costo.
+            precio_servicio = cleaned.get("costo_unitario")
+            if precio_servicio is not None:
+                self.precio_servicio = precio_servicio
+                cleaned["costo_unitario"] = self._costo_interno_original
+            # El porcentaje no forma el precio de los servicios. Se conserva
+            # en cero para que la interfaz y los reportes no sugieran recargo.
+            cleaned["porcentaje_ganancia"] = Decimal("0.00")
+            if sin_costo:
+                self.precio_servicio = Decimal("0.00")
+        return cleaned

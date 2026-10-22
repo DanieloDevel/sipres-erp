@@ -134,6 +134,14 @@ document.addEventListener("DOMContentLoaded", function () {
                 ".js-anticipo-referencia"
             );
 
+        const referenciaGrupo = formulario.querySelector(
+            ".js-anticipo-referencia-grupo"
+        );
+
+        const referenciaRequerida = formulario.querySelector(
+            ".js-anticipo-referencia-requerida"
+        );
+
 
         const fechaPago =
             formulario.querySelector(
@@ -264,10 +272,18 @@ document.addEventListener("DOMContentLoaded", function () {
              * En efectivo puede no existir
              * una referencia bancaria.
              */
-            referencia.required =
-                hayPago
-                &&
-                formaPago.value !== "Efectivo";
+            const esEfectivo = formaPago.value === "Efectivo";
+            if (referenciaGrupo) {
+                referenciaGrupo.classList.toggle("d-none", esEfectivo);
+            }
+            if (esEfectivo) {
+                referencia.value = "";
+            }
+            const requiereReferencia = hayPago && !esEfectivo;
+            referencia.required = requiereReferencia;
+            if (referenciaRequerida) {
+                referenciaRequerida.textContent = requiereReferencia ? "(obligatoria)" : "";
+            }
 
 
             if (

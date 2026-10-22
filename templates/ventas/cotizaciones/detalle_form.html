@@ -55,11 +55,11 @@
 
                 <div class="col-12 col-lg-3">
                     <label class="form-label">Precio unitario calculado</label>
-                    {{ form.precio_unitario }}
-                    {{ form.precio_unitario.errors }}
-                    <div class="form-text">
-                        Se recalcula con base en costo + porcentaje.
-                    </div>
+                    <input type="number"
+                           class="form-control"
+                           value="{{ detalle.precio_unitario }}"
+                           readonly
+                           aria-label="Precio unitario de venta de solo lectura">
                 </div>
 
                 <div class="col-12">
@@ -92,6 +92,19 @@
                     {{ form.porcentaje_ganancia.errors }}
                     <div class="form-text">
                         Aquí se aplica descuento o ajuste solo a este producto/servicio.
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <div class="form-check">
+                        {{ form.sin_costo_adicional }}
+                        <label class="form-check-label" for="{{ form.sin_costo_adicional.id_for_label }}">
+                            Servicio sin costo adicional
+                        </label>
+                    </div>
+                    {{ form.sin_costo_adicional.errors }}
+                    <div class="form-text">
+                        Disponible únicamente para servicios y mano de obra; conserva el costo interno y cobra $0.00 al cliente.
                     </div>
                 </div>
 

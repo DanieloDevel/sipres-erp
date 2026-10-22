@@ -531,6 +531,12 @@ class ProductoCotizable(models.Model):
         return self.nombre
 
     @property
+    def imagen_url_protegida(self):
+        from apps.ventas.services.media_cotizaciones import url_imagen_protegida
+
+        return url_imagen_protegida(self.imagen)
+
+    @property
     def es_servicio(self):
         return self.tipo in [
             self.TipoConcepto.SERVICIO,
@@ -677,7 +683,15 @@ class ExpedienteServicio(models.Model):
         WHATSAPP = "WHATSAPP", "WhatsApp"
         LLAMADA = "LLAMADA", "Llamada"
         DOCUMENTO_FORMAL = "DOCUMENTO_FORMAL", "Documento formal"
-        VISITA = "VISITA", "Visita"
+        VISITA_CLIENTE_GDS = (
+            "VISITA_CLIENTE_GDS",
+            "Cliente visitó las oficinas de GDS",
+        )
+        VISITA_GDS_CLIENTE = (
+            "VISITA_GDS_CLIENTE",
+            "Personal de GDS visitó el sitio del cliente",
+        )
+        VISITA = "VISITA", "Visita (registro histórico sin especificar)"
         OTRO = "OTRO", "Otro"
 
     class EstadoExpediente(models.TextChoices):
@@ -901,6 +915,10 @@ class SugerenciaServicioIgnorada(models.Model):
 
 class Cotizacion(models.Model):
 
+    class TipoCotizacion(models.TextChoices):
+        NORMAL = "NORMAL", "Normal"
+        ADICIONAL = "ADICIONAL", "Adicional posterior al servicio"
+
     CONSECUTIVO_INICIAL = 9472
     
     CONDICIONES_COMERCIALES_PREDETERMINADAS = (
@@ -921,6 +939,8 @@ class Cotizacion(models.Model):
 
     class EstadoCotizacion(models.TextChoices):
         BORRADOR = "BORRADOR", "Borrador"
+        EN_REVISION_VENTAS = "EN_REVISION_VENTAS", "En revisión de Ventas"
+        EN_REVISION_PROYECTOS = "EN_REVISION_PROYECTOS", "En revisión de Proyectos"
         EN_REVISION_DIRECCION = "EN_REVISION_DIRECCION", "En revisión de Dirección"
         CORRECCION_SOLICITADA = "CORRECCION_SOLICITADA", "Corrección solicitada"
         APROBADA = "APROBADA", "Aprobada"
@@ -951,11 +971,23 @@ class Cotizacion(models.Model):
         CORREO = "CORREO", "Correo"
         IMPRESO = "IMPRESO", "Impreso"
 
+    class Membrete(models.TextChoices):
+        GDS = "GDS", "GDS"
+        OSFRA = "OSFRA", "OSFRA"
+
     folio = models.CharField(max_length=60, unique=True, blank=True, null=True)
 
     consecutivo = models.PositiveIntegerField(blank=True, null=True)
 
     version = models.PositiveIntegerField(default=1)
+
+    tipo_cotizacion = models.CharField(
+        max_length=20, choices=TipoCotizacion.choices, default=TipoCotizacion.NORMAL
+    )
+    cotizacion_original = models.ForeignKey(
+        "self", on_delete=models.PROTECT, related_name="cotizaciones_adicionales",
+        blank=True, null=True,
+    )
 
     expediente = models.ForeignKey(
         ExpedienteServicio, on_delete=models.PROTECT, related_name="cotizaciones"
@@ -967,6 +999,13 @@ class Cotizacion(models.Model):
 
     tipo_formato = models.CharField(
         max_length=30, choices=TipoFormato.choices, default=TipoFormato.PUBLICO_GENERAL
+    )
+
+    membrete = models.CharField(
+        max_length=10,
+        choices=Membrete.choices,
+        default=Membrete.GDS,
+        help_text="Identidad gráfica utilizada al generar esta cotización.",
     )
 
     condicion_pago = models.CharField(
@@ -1201,13 +1240,18 @@ class Cotizacion(models.Model):
             costo_total += cantidad * costo_unitario
             subtotal += importe
 
-        iva = subtotal * (self.iva_porcentaje / Decimal("100.00"))
-        total = subtotal + iva
+        costo_total = costo_total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        subtotal = subtotal.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        iva = (subtotal * (self.iva_porcentaje / Decimal("100.00"))).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        total = (subtotal + iva).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
-        iva_costo = costo_total * (self.iva_porcentaje / Decimal("100.00"))
-        costo_total_con_iva = costo_total + iva_costo
-
-        ganancia_total = total - costo_total_con_iva
+        # La utilidad comercial se mide antes de impuestos. El IVA cobrado al
+        # cliente no es ingreso ni el IVA hipotético del costo es costo directo.
+        ganancia_total = (subtotal - costo_total).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
 
         self.costo_total = costo_total
         self.subtotal = subtotal
@@ -1269,9 +1313,39 @@ class Cotizacion(models.Model):
 
     @property
     def ganancia_total_con_iva(self):
-        total_cliente = self.total or Decimal("0.00")
+        # Alias conservado para plantillas/integraciones antiguas. Ya no mezcla
+        # IVA de venta con costos: la utilidad estimada siempre es antes de IVA.
+        return self.ganancia_total or Decimal("0.00")
 
-        return total_cliente - self.total_costo_con_iva
+    @property
+    def recargo_sobre_costo(self):
+        costo = self.costo_total or Decimal("0.00")
+        if costo <= 0:
+            return None
+        return ((self.ganancia_total or Decimal("0.00")) / costo * 100).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+
+    @property
+    def margen_bruto_sobre_venta(self):
+        subtotal = self.subtotal or Decimal("0.00")
+        if subtotal <= 0:
+            return None
+        return ((self.ganancia_total or Decimal("0.00")) / subtotal * 100).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+
+    @property
+    def costos_directos_incompletos(self):
+        return self.detalles.filter(
+            activo=True,
+            tipo__in=[
+                CotizacionDetalle.TipoConcepto.SERVICIO,
+                CotizacionDetalle.TipoConcepto.MANO_OBRA,
+            ],
+            costo_unitario=Decimal("0.00"),
+            precio_unitario__gt=Decimal("0.00"),
+        ).exists()
     
     @property
     def condiciones_comerciales_documento(self):
@@ -1337,6 +1411,84 @@ class Cotizacion(models.Model):
             self.condicion_pago = self.CondicionPago.CREDITO_30_DIAS
 
         super().save(*args, **kwargs)
+
+
+class RevisionCotizacion(models.Model):
+    class Etapa(models.TextChoices):
+        VENTAS = "VENTAS", "Ventas"
+        PROYECTOS = "PROYECTOS", "Proyectos"
+        DIRECCION = "DIRECCION", "Dirección"
+
+    class Decision(models.TextChoices):
+        APROBADA = "APROBADA", "Aprobada"
+        CORRECCION_SOLICITADA = "CORRECCION_SOLICITADA", "Corrección solicitada"
+
+    cotizacion = models.ForeignKey(
+        Cotizacion, on_delete=models.CASCADE, related_name="revisiones_autorizacion"
+    )
+    etapa = models.CharField(max_length=20, choices=Etapa.choices)
+    decision = models.CharField(max_length=30, choices=Decision.choices)
+    ciclo = models.PositiveIntegerField(default=1)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="revisiones_cotizacion_realizadas",
+    )
+    observaciones = models.TextField(blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["creado_en", "pk"]
+        indexes = [
+            models.Index(fields=["cotizacion", "etapa", "decision"]),
+        ]
+
+
+class CorreccionCotizacion(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente"
+        ATENDIDA = "ATENDIDA", "Atendida"
+
+    cotizacion = models.ForeignKey(
+        Cotizacion, on_delete=models.CASCADE, related_name="correcciones"
+    )
+    numero = models.PositiveIntegerField()
+    ciclo = models.PositiveIntegerField(default=1)
+    etapa_origen = models.CharField(
+        max_length=20, choices=RevisionCotizacion.Etapa.choices
+    )
+    solicitada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="correcciones_cotizacion_solicitadas",
+    )
+    solicitada_en = models.DateTimeField(auto_now_add=True)
+    motivo = models.TextField()
+    estado = models.CharField(
+        max_length=20, choices=Estado.choices, default=Estado.PENDIENTE
+    )
+    snapshot_antes = models.JSONField(default=dict)
+    snapshot_despues = models.JSONField(default=dict, blank=True)
+    atendida_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="correcciones_cotizacion_atendidas",
+        blank=True,
+        null=True,
+    )
+    atendida_en = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        ordering = ["numero"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["cotizacion", "numero"],
+                name="ventas_correccion_numero_unico",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["cotizacion", "estado"]),
+        ]
 
 
 class CotizacionDetalle(models.Model):
@@ -1428,6 +1580,14 @@ class CotizacionDetalle(models.Model):
         validators=[MinValueValidator(Decimal("0.00"))],
     )
 
+    sin_costo_adicional = models.BooleanField(
+        default=False,
+        help_text=(
+            "Indica que este servicio se presta sin cargo al cliente. "
+            "No aplica a materiales, equipos u otros conceptos."
+        ),
+    )
+
     importe = models.DecimalField(
         max_digits=14, decimal_places=2, default=Decimal("0.00")
     )
@@ -1492,20 +1652,53 @@ class CotizacionDetalle(models.Model):
         return None
 
     @property
+    def imagen_cotizacion_url_protegida(self):
+        from apps.ventas.services.media_cotizaciones import url_imagen_protegida
+
+        return url_imagen_protegida(self.imagen_cotizacion)
+
+    @property
+    def imagen_cotizacion_uri_pdf(self):
+        from apps.ventas.services.media_cotizaciones import uri_imagen_local_pdf
+
+        return uri_imagen_local_pdf(self.imagen_cotizacion)
+
+    @property
+    def imagen_manual_url_protegida(self):
+        from apps.ventas.services.media_cotizaciones import url_imagen_protegida
+
+        return url_imagen_protegida(self.imagen_manual)
+
+    @property
     def importe_base(self):
         cantidad = self.cantidad or Decimal("0.00")
         costo = self.costo_unitario or Decimal("0.00")
         return cantidad * costo
 
     def calcular_precio_unitario(self):
+        if self.es_servicio and self.sin_costo_adicional:
+            return Decimal("0.00")
+        if self.es_servicio:
+            # En servicios el precio capturado es un precio de venta directo.
+            # Nunca se deriva del costo interno ni del margen de materiales.
+            return (self.precio_unitario or Decimal("0.00")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
         costo = self.costo_unitario or Decimal("0.00")
         porcentaje = self.porcentaje_ganancia or Decimal("0.00")
 
         ganancia = costo * (porcentaje / Decimal("100.00"))
 
-        return costo + ganancia
+        return (costo + ganancia).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
 
     def save(self, *args, **kwargs):
+        if self.es_servicio:
+            # El recargo porcentual no forma parte de la regla de precio de
+            # servicios. El costo interno, si existe, permanece independiente.
+            self.porcentaje_ganancia = Decimal("0.00")
+
         if self.producto_cotizable:
 
             if not self.nombre_concepto:
@@ -1526,10 +1719,21 @@ class CotizacionDetalle(models.Model):
             if not self.costo_unitario or self.costo_unitario == Decimal("0.00"):
                 self.costo_unitario = self.producto_cotizable.costo_vigente
 
+            if (
+                self.es_servicio
+                and not self.sin_costo_adicional
+                and (not self.precio_unitario or self.precio_unitario == Decimal("0.00"))
+            ):
+                # El catálogo conserva por separado el costo estimado y el
+                # precio de venta directo del servicio.
+                self.precio_unitario = self.producto_cotizable.precio_unitario_vigente
+
             self.mostrar_imagen = self.producto_cotizable.mostrar_imagen_cotizacion
 
         self.precio_unitario = self.calcular_precio_unitario()
-        self.importe = self.cantidad * self.precio_unitario
+        self.importe = (self.cantidad * self.precio_unitario).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
 
         super().save(*args, **kwargs)
         
@@ -1788,6 +1992,59 @@ class PagoCotizacion(models.Model):
 
     def __str__(self):
         return f"Pago {self.cotizacion.folio} - ${self.monto}"
+
+
+class SolicitudInicioOperacion(models.Model):
+    """Excepción auditable para iniciar un servicio sin cubrir el anticipo."""
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente de Dirección"
+        AUTORIZADA = "AUTORIZADA", "Autorizada excepcionalmente"
+        RECHAZADA = "RECHAZADA", "Rechazada"
+        SUPERADA = "SUPERADA", "Anticipo cubierto posteriormente"
+
+    cotizacion = models.OneToOneField(
+        "Cotizacion",
+        on_delete=models.PROTECT,
+        related_name="solicitud_inicio_operacion",
+    )
+    estado = models.CharField(
+        max_length=20,
+        choices=Estado.choices,
+        default=Estado.PENDIENTE,
+    )
+    monto_requerido = models.DecimalField(max_digits=12, decimal_places=2)
+    monto_pagado_solicitud = models.DecimalField(max_digits=12, decimal_places=2)
+    solicitada_en = models.DateTimeField(default=timezone.now)
+    decidida_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="solicitudes_inicio_operacion_decididas",
+    )
+    decidida_en = models.DateTimeField(blank=True, null=True)
+    motivo_decision = models.TextField(blank=True, null=True)
+    monto_pagado_decision = models.DecimalField(
+        max_digits=12, decimal_places=2, blank=True, null=True
+    )
+    activada_en = models.DateTimeField(blank=True, null=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Solicitud excepcional de inicio operativo"
+        verbose_name_plural = "Solicitudes excepcionales de inicio operativo"
+        ordering = ["-solicitada_en", "-pk"]
+        indexes = [
+            models.Index(
+                fields=["estado", "solicitada_en"],
+                name="ventas_soli_estado_a6ce4f_idx",
+            )
+        ]
+
+    def __str__(self):
+        return f"Inicio operativo {self.cotizacion.folio} - {self.get_estado_display()}"
 
 
 class RequisicionMaterialVenta(models.Model):
@@ -2089,6 +2346,173 @@ class SiteSurveyEntrada(models.Model):
         return f"{self.folio_externo} - {self.cliente_nombre}"
 
 
+class RevisionPropuestaSiteSurvey(models.Model):
+    """Estado auditable de una propuesta para una versión de cotización."""
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente"
+        INCORPORADA = "INCORPORADA", "Incorporada"
+        DESCARTADA = "DESCARTADA", "Descartada"
+
+    site_survey = models.ForeignKey(
+        SiteSurveyEntrada,
+        on_delete=models.PROTECT,
+        related_name="revisiones_propuestas",
+    )
+    cotizacion = models.ForeignKey(
+        "Cotizacion",
+        on_delete=models.CASCADE,
+        related_name="revisiones_propuestas_site_survey",
+    )
+    clave = models.CharField(max_length=64)
+    estado = models.CharField(
+        max_length=20,
+        choices=Estado.choices,
+        default=Estado.PENDIENTE,
+    )
+    propuesta_snapshot = models.JSONField(default=dict, blank=True)
+    detalle = models.ForeignKey(
+        "CotizacionDetalle",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="revisiones_site_survey",
+    )
+    revisada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="propuestas_site_survey_revisadas",
+    )
+    revisada_en = models.DateTimeField(blank=True, null=True)
+    recuperada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="propuestas_site_survey_recuperadas",
+    )
+    recuperada_en = models.DateTimeField(blank=True, null=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["creado_en", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["site_survey", "cotizacion", "clave"],
+                name="ventas_revision_propuesta_ss_unica",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.site_survey.folio_externo} - {self.clave[:10]} - {self.estado}"
+
+
+class ConceptoAdicionalServicio(models.Model):
+    class Tipo(models.TextChoices):
+        MATERIAL_EXTRA = "MATERIAL_EXTRA", "Material extra consumido"
+        COMPRA_EXTERNA = "COMPRA_EXTERNA", "Compra externa utilizada"
+        SERVICIO = "SERVICIO", "Servicio adicional"
+
+    class EstadoProyecto(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente de revisión"
+        ENVIAR_VENTAS = "ENVIAR_VENTAS", "Enviar a Ventas"
+        NO_FACTURABLE = "NO_FACTURABLE", "No facturable"
+
+    expediente = models.ForeignKey(
+        ExpedienteServicio, on_delete=models.PROTECT, related_name="conceptos_adicionales"
+    )
+    cotizacion_original = models.ForeignKey(
+        Cotizacion, on_delete=models.PROTECT, related_name="conceptos_adicionales_origen"
+    )
+    preparacion = models.ForeignKey(
+        "almacen.PreparacionServicioAlmacen", on_delete=models.PROTECT,
+        related_name="conceptos_adicionales_comerciales",
+    )
+    detalle_vale = models.OneToOneField(
+        "almacen.ValeSalidaAlmacenDetalle", on_delete=models.PROTECT,
+        related_name="concepto_adicional_comercial", blank=True, null=True,
+    )
+    compra_externa = models.OneToOneField(
+        "almacen.CompraExternaServicio", on_delete=models.PROTECT,
+        related_name="concepto_adicional_comercial", blank=True, null=True,
+    )
+    tipo = models.CharField(max_length=25, choices=Tipo.choices)
+    producto_almacen = models.ForeignKey(
+        "almacen.ProductoAlmacen", on_delete=models.PROTECT,
+        related_name="conceptos_adicionales_comerciales", blank=True, null=True,
+    )
+    descripcion = models.CharField(max_length=255)
+    cantidad = models.DecimalField(max_digits=12, decimal_places=2)
+    unidad = models.CharField(max_length=50)
+    costo_unitario_referencia = models.DecimalField(
+        max_digits=14, decimal_places=2, blank=True, null=True
+    )
+    responsable_reporte = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="adicionales_servicio_reportados",
+    )
+    estado_proyectos = models.CharField(
+        max_length=20, choices=EstadoProyecto.choices,
+        default=EstadoProyecto.PENDIENTE,
+    )
+    justificacion_proyectos = models.TextField(blank=True)
+    revisado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="adicionales_servicio_revisados",
+    )
+    revisado_en = models.DateTimeField(blank=True, null=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["creado_en", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(cantidad__gt=0), name="ventas_adicional_cantidad_gt_0"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(tipo="SERVICIO", detalle_vale__isnull=True, compra_externa__isnull=True)
+                    | models.Q(tipo="MATERIAL_EXTRA", detalle_vale__isnull=False, compra_externa__isnull=True)
+                    | models.Q(tipo="COMPRA_EXTERNA", detalle_vale__isnull=True, compra_externa__isnull=False)
+                ), name="ventas_adicional_fuente_coherente",
+            ),
+        ]
+
+
+class ImportacionAdicionalCotizacion(models.Model):
+    class Estado(models.TextChoices):
+        INCORPORADA = "INCORPORADA", "Incorporada"
+        CANCELADA = "CANCELADA", "Cancelada"
+
+    concepto = models.ForeignKey(
+        ConceptoAdicionalServicio, on_delete=models.PROTECT, related_name="importaciones"
+    )
+    cotizacion = models.ForeignKey(
+        Cotizacion, on_delete=models.PROTECT, related_name="importaciones_adicionales"
+    )
+    detalle = models.ForeignKey(
+        CotizacionDetalle, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="importaciones_adicionales",
+    )
+    cantidad = models.DecimalField(max_digits=12, decimal_places=2)
+    estado = models.CharField(max_length=15, choices=Estado.choices, default=Estado.INCORPORADA)
+    importada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="adicionales_importados",
+    )
+    importada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["importada_en", "pk"]
+        constraints = [models.CheckConstraint(
+            condition=models.Q(cantidad__gt=0), name="ventas_importacion_adicional_gt_0"
+        )]
+
+
 class SiteSurveyInstaladorAsignado(models.Model):
     site_survey = models.ForeignKey(
         SiteSurveyEntrada,
@@ -2097,6 +2521,13 @@ class SiteSurveyInstaladorAsignado(models.Model):
     )
     trabajador = models.ForeignKey(
         "recursos_humanos.Trabajador",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="asignaciones_site_survey",
+    )
+    persona_operativa = models.ForeignKey(
+        "recursos_humanos.PersonaOperativa",
         on_delete=models.SET_NULL,
         blank=True,
         null=True,
@@ -2114,7 +2545,11 @@ class SiteSurveyInstaladorAsignado(models.Model):
 
     @property
     def esta_vinculado(self):
-        return self.trabajador_id is not None
+        return self.persona_operativa_id is not None or self.trabajador_id is not None
+
+    @property
+    def persona_asignada(self):
+        return self.persona_operativa or self.trabajador
 
     def __str__(self):
         return f"{self.site_survey.folio_externo} - {self.nombre_snapshot}"

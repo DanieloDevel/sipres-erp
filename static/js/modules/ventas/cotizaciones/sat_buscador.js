@@ -15,6 +15,8 @@
     let targetInputId = null;
     let targetSaveUrl = null;
     let tipoPartidaActual = "";
+    let descripcionPartidaActual = "";
+    let categoriaPartidaActual = "";
 
     function getCookie(name) {
         const value = `; ${document.cookie}`;
@@ -32,6 +34,13 @@
             .replace(/\s+/g, " ")
             .trim()
             .slice(0, 140);
+    }
+
+    function limpiarContexto(texto, limite) {
+        return String(texto || "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, limite);
     }
 
     function setLoading(activo) {
@@ -152,7 +161,14 @@
         setBotonBuscando(true);
 
         try {
-            const url = `${searchUrl}?q=${encodeURIComponent(query)}`;
+            const parametros = new URLSearchParams({ q: query });
+            if (descripcionPartidaActual) {
+                parametros.set("descripcion", descripcionPartidaActual);
+            }
+            if (categoriaPartidaActual) {
+                parametros.set("categoria", categoriaPartidaActual);
+            }
+            const url = `${searchUrl}?${parametros.toString()}`;
             const response = await fetch(url, {
                 headers: {
                     "X-Requested-With": "XMLHttpRequest",
@@ -256,6 +272,14 @@
         targetInputId = boton.dataset.satTargetInput || null;
         targetSaveUrl = boton.dataset.satSaveUrl || null;
         tipoPartidaActual = boton.dataset.satTipo || "";
+        descripcionPartidaActual = limpiarContexto(
+            boton.dataset.satSearchDescription || "",
+            800
+        );
+        categoriaPartidaActual = limpiarContexto(
+            boton.dataset.satSearchCategory || tipoPartidaActual,
+            120
+        );
 
         const textoSugerido = limpiarTexto(boton.dataset.satSearchText || "");
         const inputDestino = targetInputId ? document.getElementById(targetInputId) : null;

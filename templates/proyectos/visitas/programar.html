@@ -2,28 +2,31 @@
 {% load static %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/proyectos/programar_visita.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/programar_visita.css' %}?v=2">
 {% endblock %}
 
 {% block content %}
 
-<div class="sipres-page programar-visita-page">
+<div class="sipres-page programar-visita-page"
+     data-disponibilidad-url="{{ disponibilidad_url }}">
 
     <header class="sipres-page-header">
         <div class="sipres-page-header__content">
             <h1 class="sipres-page-title">
-                {% if preparacion.fecha_programada %}
-                    Reprogramar visita {{ preparacion.numero_visita }}
+                {% if solo_lectura %}
+                    Consultar servicio {{ preparacion.numero_visita }}
+                {% elif preparacion.fecha_programada %}
+                    Reprogramar servicio {{ preparacion.numero_visita }}
                 {% else %}
-                    Programar visita {{ preparacion.numero_visita }}
+                    Programar servicio {{ preparacion.numero_visita }}
                 {% endif %}
             </h1>
 
-            <p class="sipres-page-subtitle">Define la fecha y el personal que realizará el servicio.</p>
+            <p class="sipres-page-subtitle">{% if solo_lectura %}Programación e historial operativo de la visita.{% else %}Dirección define la fecha y el personal que realizará el servicio.{% endif %}</p>
         </div>
 
         <div class="sipres-page-actions">
-            <a href="{% if requisicion.estado == 'GENERADA' %}{% url 'proyectos:requisicion_detail' requisicion.pk %}?embed=1&origen=proyectos_aprobadas{% else %}{% url 'proyectos:resultado_almacen' requisicion.pk %}?embed=1{% endif %}"
+            <a href="{% url 'direccion:programacion_servicios' %}?embed=1"
                class="sipres-btn sipres-btn-secondary">
                 <i class="bi bi-arrow-left"></i>
                 Volver
@@ -52,6 +55,39 @@
         </div>
     </section>
 
+    {% if solo_lectura %}
+    <div class="sipres-alert sipres-alert--info visita-readonly-alert"><i class="bi bi-lock"></i><div><strong>Programación de solo lectura</strong><span>{{ motivo_solo_lectura }}</span></div></div>
+    <section class="sipres-card visita-form-section">
+        <div class="visita-section-heading"><span class="visita-section-icon"><i class="bi bi-calendar-check"></i></span><div><h2>Fecha y horario registrados</h2><p>Estos datos forman parte del historial operativo.</p></div></div>
+        <div class="visita-readonly-grid">
+            <div><span>Fecha</span><strong>{{ preparacion.fecha_programada|date:"d/m/Y"|default:"Sin fecha" }}</strong></div>
+            <div><span>Hora</span><strong>{% if preparacion.hora_programada %}{{ preparacion.hora_programada|time:"H:i" }} h{% else %}Sin hora definida{% endif %}</strong></div>
+            <div><span>Estado de preparación</span><strong>{{ preparacion.get_estado_display }}</strong></div>
+            <div><span>Programó</span><strong>{% if preparacion.programada_por %}{{ preparacion.programada_por.get_full_name|default:preparacion.programada_por.username }}{% else %}—{% endif %}</strong></div>
+        </div>
+        {% if preparacion.observaciones_programacion %}<div class="visita-readonly-note"><span>Observaciones operativas</span><p>{{ preparacion.observaciones_programacion }}</p></div>{% endif %}
+    </section>
+    <section class="sipres-card visita-form-section">
+        <div class="visita-section-heading"><span class="visita-section-icon"><i class="bi bi-people"></i></span><div><h2>Participación e historial</h2><p>Asignaciones, cancelaciones y liberaciones conservadas por persona.</p></div></div>
+        {% if participaciones_vigentes %}<h3 class="h6 mt-3">Participación vigente</h3><div class="visita-history-list">{% for participacion in participaciones_vigentes %}<article class="visita-history-item"><div><strong>{{ participacion.persona_participante.nombre_completo }}</strong><span>{{ participacion.get_rol_display }} · Registro #{{ participacion.pk }}</span></div><span class="sipres-badge sipres-badge--info">Vigente</span><div class="visita-history-dates"><span>Asignación: {{ participacion.fecha_asignacion|date:"d/m/Y H:i" }}</span><span>Inicio programado: {{ participacion.inicio_programado|date:"d/m/Y H:i" }}</span></div></article>{% endfor %}</div>{% endif %}
+        {% if participaciones_cerradas %}<h3 class="h6 mt-3">Historial cerrado</h3><div class="visita-history-list">{% for participacion in participaciones_cerradas %}<article class="visita-history-item"><div><strong>{{ participacion.persona_participante.nombre_completo }}</strong><span>{{ participacion.get_rol_display }} · Registro #{{ participacion.pk }}</span></div><span class="sipres-badge {% if participacion.estado == 'LIBERADA' %}sipres-badge--success{% else %}sipres-badge--muted{% endif %}">{{ participacion.get_estado_display }}</span><div class="visita-history-dates"><span>Asignación: {{ participacion.fecha_asignacion|date:"d/m/Y H:i" }}</span><span>Inicio programado: {{ participacion.inicio_programado|date:"d/m/Y H:i" }}</span>{% if participacion.fecha_liberacion %}<span>Liberación: {{ participacion.fecha_liberacion|date:"d/m/Y H:i" }} · {% if participacion.liberada_por %}{{ participacion.liberada_por.username }}{% else %}—{% endif %}</span>{% endif %}{% if participacion.fecha_cancelacion %}<span>Cancelación: {{ participacion.fecha_cancelacion|date:"d/m/Y H:i" }}</span>{% endif %}{% if participacion.motivo_cancelacion %}<span>Motivo: {{ participacion.motivo_cancelacion }}</span>{% endif %}{% if participacion.motivo_liberacion %}<span>Motivo: {{ participacion.motivo_liberacion }}</span>{% endif %}</div></article>{% endfor %}</div>{% endif %}
+        {% if not participaciones_historicas %}<div class="sipres-alert sipres-alert--info">No existe historial de participación para esta visita.</div>{% endif %}
+    </section>
+    {% if requisicion.resultado_almacen_enviado %}<section class="sipres-card visita-form-section visita-result-card"><div class="visita-section-heading"><span class="visita-section-icon"><i class="bi bi-box-seam"></i></span><div><h2>Resultado de materiales</h2><p>Consulta de solo lectura del resultado de Almacén y la decisión de Proyectos.</p></div></div>{% if conclusion_visita %}<div class="visita-readonly-note"><span>Resultado final de Proyectos</span><p>{{ conclusion_visita.get_resultado_display }}</p></div>{% if conclusion_visita.resumen_trabajo %}<p>{{ conclusion_visita.resumen_trabajo }}</p>{% endif %}{% if conclusion_visita.pendientes %}<div class="visita-readonly-note"><span>Pendientes</span><p>{{ conclusion_visita.pendientes }}</p></div>{% endif %}{% endif %}<a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="{% url 'proyectos:resultado_almacen' requisicion.pk %}?embed=1&amp;origen=direccion_programacion"><i class="bi bi-box-arrow-up-right"></i> Consultar resultado de Almacén</a></section>{% endif %}
+    {% else %}
+
+    {% if solicitud_reprogramacion %}
+    <section class="sipres-card visita-form-section visita-result-card">
+        <div class="visita-section-heading"><span class="visita-section-icon"><i class="bi bi-calendar2-event"></i></span><div><h2>Solicitud de adelanto de Almacén</h2><p>Dirección conserva la decisión y debe registrar directamente un horario válido.</p></div></div>
+        <div class="visita-readonly-grid">
+            <div><span>Horario vigente</span><strong>{{ solicitud_reprogramacion.horario_vigente|date:"d/m/Y H:i" }}</strong></div>
+            <div><span>Horario solicitado</span><strong>{{ solicitud_reprogramacion.horario_solicitado|date:"d/m/Y H:i" }}</strong></div>
+            <div><span>Solicitud creada</span><strong>{{ solicitud_reprogramacion.creada_en|date:"d/m/Y H:i:s" }}</strong></div>
+            <div><span>Solicitó</span><strong>{{ solicitud_reprogramacion.solicitada_por.get_full_name|default:solicitud_reprogramacion.solicitada_por.username }}</strong></div>
+        </div>
+        <div class="visita-readonly-note"><span>Motivo operativo</span><p>{{ solicitud_reprogramacion.motivo }}</p></div>
+    </section>
+    {% endif %}
 
     <form method="post" class="sipres-form visita-programacion-form">
 
@@ -62,7 +98,7 @@
                 <span class="visita-section-icon"><i class="bi bi-calendar3"></i></span>
                 <div>
                     <h2>Fecha y horario</h2>
-                    <p>Indica cuándo se realizará esta visita.</p>
+                    <p>Indica cuándo se realizará este servicio.</p>
                 </div>
             </div>
             <div class="sipres-form-grid visita-date-grid">
@@ -80,7 +116,7 @@
                            name="fecha_programada"
                            class="sipres-input"
                            required
-                           value="{% if preparacion.fecha_programada %}{{ preparacion.fecha_programada|date:'Y-m-d' }}{% endif %}">
+                           value="{% if fecha_formulario %}{{ fecha_formulario|date:'Y-m-d' }}{% endif %}">
 
                 </div>
 
@@ -98,7 +134,7 @@
                            id="hora_programada"
                            name="hora_programada"
                            class="sipres-input"
-                           value="{% if preparacion.hora_programada %}{{ preparacion.hora_programada|time:'H:i' }}{% endif %}">
+                           value="{% if hora_formulario %}{{ hora_formulario|time:'H:i' }}{% endif %}">
 
                     <div class="sipres-help">
                         Puede dejarse vacía si todavía no existe un horario definido.
@@ -112,20 +148,22 @@
             <div class="visita-section-heading">
                 <span class="visita-section-icon"><i class="bi bi-people"></i></span>
                 <div>
-                    <h2>Instaladores asignados *</h2>
-                    <p>Selecciona el personal que participará en la visita.</p>
+                    <h2>Responsables técnicos del servicio *</h2>
+                    <p>Incluye instaladores y personal con autorización técnica.</p>
                 </div>
             </div>
             <div class="visita-technicians-grid">
 
                         {% for tecnico in tecnicos %}
-                                <label class="visita-technician-card {% if tecnico.pk in instaladores_sugeridos_ids %}is-suggested{% endif %}">
+                                <label class="visita-technician-card js-trabajador-card {% if tecnico.sugerido_site_survey %}is-suggested{% endif %}"
+                                       data-trabajador-id="{{ tecnico.selector_formulario }}">
 
                                     <input type="checkbox"
-                                           class="visita-technician-check"
+                                           class="visita-technician-check js-responsable-tecnico"
                                            name="instaladores"
-                                           value="{{ tecnico.pk }}"
-                                           {% if tecnico.pk in instaladores_seleccionados %}
+                                           value="{{ tecnico.selector_formulario }}"
+                                           {% if tecnico.disponibilidad_servicio.bloquea %}disabled{% endif %}
+                                           {% if tecnico.seleccionado_como_responsable %}
                                                checked
                                            {% endif %}>
 
@@ -139,11 +177,24 @@
                                             {{ tecnico.puesto.nombre|default:"Técnico" }}
                                         </small>
 
-                                        {% if tecnico.pk in instaladores_sugeridos_ids %}
+                                        {% if tecnico.es_personal_externo %}
+                                            <span class="sipres-badge sipres-badge--muted">Personal externo</span>
+                                        {% endif %}
+
+                                        {% if tecnico.sugerido_site_survey %}
                                             <span class="sipres-badge sipres-badge--info">
                                                 Sugerido en Site Survey
                                             </span>
                                         {% endif %}
+                                        <span class="sipres-badge js-disponibilidad-badge {% if tecnico.disponibilidad_servicio.bloquea %}sipres-badge--danger{% elif tecnico.disponibilidad_servicio.estado == 'JORNADA_PROLONGADA' %}sipres-badge--warning{% else %}sipres-badge--success{% endif %}">
+                                            {{ tecnico.disponibilidad_servicio.etiqueta }}
+                                        </span>
+                                        <small class="js-disponibilidad-contexto">
+                                            {% if tecnico.disponibilidad_servicio.servicio %}{{ tecnico.disponibilidad_servicio.servicio }}{% endif %}
+                                            {% if tecnico.disponibilidad_servicio.estado == 'JORNADA_PROLONGADA' and tecnico.disponibilidad_servicio.aviso_hasta %}
+                                                · Aviso temporal posterior a la liberación
+                                            {% endif %}
+                                        </small>
                                     </span>
 
                                 </label>
@@ -152,11 +203,62 @@
 
                                 <div class="sipres-alert sipres-alert--warning visita-no-technicians">
                                     <i class="bi bi-exclamation-triangle"></i>
-                                    No existen técnicos instaladores activos disponibles.
+                                    No existen responsables técnicos activos disponibles.
                                 </div>
 
                         {% endfor %}
 
+            </div>
+        </section>
+
+        <section class="sipres-card visita-form-section visita-technicians-section visita-additional-section">
+            <button type="button"
+                    class="visita-additional-toggle"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#personalAdicionalServicio"
+                    aria-expanded="{% if expandir_participantes_adicionales %}true{% else %}false{% endif %}"
+                    aria-controls="personalAdicionalServicio">
+                <span class="visita-section-icon"><i class="bi bi-person-plus"></i></span>
+                <span class="visita-additional-heading">
+                    <strong>Personal adicional que asistirá al servicio (opcional)</strong>
+                    <small>Participantes que no actuarán como responsables técnicos.</small>
+                </span>
+                <span class="sipres-badge sipres-badge--info visita-additional-count"
+                      aria-live="polite">
+                    <span class="js-participantes-count">{{ participantes_adicionales_seleccionados|length }}</span>
+                    seleccionados
+                </span>
+                <i class="bi bi-chevron-down visita-additional-chevron" aria-hidden="true"></i>
+            </button>
+            <div id="personalAdicionalServicio"
+                 class="collapse{% if expandir_participantes_adicionales %} show{% endif %}">
+            <div class="visita-technicians-grid visita-additional-grid">
+                {% for participante in participantes_adicionales %}
+                    <label class="visita-technician-card js-trabajador-card"
+                           data-trabajador-id="{{ participante.selector_formulario }}">
+                        <input type="checkbox"
+                               class="visita-technician-check js-participante-adicional"
+                               name="participantes_adicionales"
+                               value="{{ participante.selector_formulario }}"
+                               {% if participante.disponibilidad_servicio.bloquea %}disabled{% endif %}
+                               {% if participante.seleccionado_como_acompanante %}checked{% endif %}>
+                        <span class="visita-technician-control"><i class="bi bi-check"></i></span>
+                        <span class="visita-technician-info">
+                            <strong>{{ participante.nombre_completo }}</strong>
+                            <small>{{ participante.area.nombre|default:"Sin área" }} · {{ participante.puesto.nombre|default:"Sin puesto" }}</small>
+                            {% if participante.es_personal_externo %}<span class="sipres-badge sipres-badge--muted">Personal externo</span>{% endif %}
+                            <span class="sipres-badge js-disponibilidad-badge {% if participante.disponibilidad_servicio.bloquea %}sipres-badge--danger{% elif participante.disponibilidad_servicio.estado == 'JORNADA_PROLONGADA' %}sipres-badge--warning{% else %}sipres-badge--success{% endif %}">
+                                {{ participante.disponibilidad_servicio.etiqueta }}
+                            </span>
+                            <small class="js-disponibilidad-contexto">{{ participante.disponibilidad_servicio.servicio }}</small>
+                        </span>
+                    </label>
+                {% empty %}
+                    <div class="sipres-alert sipres-alert--info visita-no-technicians">
+                        <i class="bi bi-info-circle"></i> No hay otros trabajadores activos disponibles.
+                    </div>
+                {% endfor %}
+            </div>
             </div>
         </section>
 
@@ -187,7 +289,18 @@
 
         <div class="sipres-form-actions visita-form-actions">
 
-            <a href="{% if requisicion.estado == 'GENERADA' %}{% url 'proyectos:requisicion_detail' requisicion.pk %}?embed=1&origen=proyectos_aprobadas{% else %}{% url 'proyectos:resultado_almacen' requisicion.pk %}?embed=1{% endif %}"
+            {% if solicitud_reprogramacion %}
+            <button type="submit"
+                    name="iniciar_ahora"
+                    value="1"
+                    formnovalidate
+                    class="sipres-btn sipres-btn-success">
+                <i class="bi bi-play-circle"></i>
+                Iniciar ahora
+            </button>
+            {% endif %}
+
+            <a href="{% url 'direccion:programacion_servicios' %}?embed=1"
                class="sipres-btn sipres-btn-secondary">
 
                 Cancelar
@@ -201,7 +314,7 @@
                 {% if preparacion.fecha_programada %}
                     Guardar reprogramación
                 {% else %}
-                    Programar visita
+                    Programar servicio
                 {% endif %}
 
             </button>
@@ -209,25 +322,16 @@
         </div>
 
     </form>
+    {% endif %}
 
-    {% if pendiente_envio_almacen and preparacion.fecha_programada and instaladores_seleccionados %}
+    {% if not solo_lectura and pendiente_envio_almacen and preparacion.fecha_programada and instaladores_seleccionados %}
     <section class="sipres-card visita-ready-card">
         <div class="visita-ready-content">
             <div>
                 <span class="sipres-badge sipres-badge--warning">Borrador de Proyectos</span>
-                <h2>Visita {{ preparacion.numero_visita }} lista para enviarse</h2>
-                <p>Almacén todavía no puede verla, reservar material ni generar su vale.</p>
+                <h2>Programación guardada</h2>
+                <p>Pendiente de confirmación por Proyectos.</p>
             </div>
-            <form method="post"
-                  action="{% url 'almacen:enviar_siguiente_visita_almacen' preparacion.pk %}"
-                  data-sipres-confirm="true"
-                  data-confirm-title="Enviar visita a Almacén"
-                  data-confirm-message="La visita programada será enviada a Almacén para continuar con la preparación. ¿Deseas continuar?">
-                {% csrf_token %}
-                <button class="sipres-btn sipres-btn-success" type="submit">
-                    <i class="bi bi-send"></i> Enviar visita {{ preparacion.numero_visita }} a Almacén
-                </button>
-            </form>
         </div>
     </section>
     {% endif %}
@@ -237,5 +341,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/modules/proyectos-programar-visita.js' %}?v=1"></script>
+<script src="{% static 'js/modules/proyectos-programar-visita.js' %}?v=2"></script>
 {% endblock %}

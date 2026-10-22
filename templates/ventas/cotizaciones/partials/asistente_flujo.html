@@ -1,6 +1,6 @@
   {% load humanize %}
 
-  {% if request.GET.actualizar == "1" %}
+  {% if mostrar_asistente_flujo %}
         <div class="modal fade"
              id="modalAsistenteFlujoCotizacion"
              tabindex="-1"
@@ -32,7 +32,7 @@
                         <!-- =================================================
                      APROBADA POR DIRECCIÓN
                 ================================================== -->
-                        {% if cotizacion.estado == "APROBADA" %}
+                        {% if cotizacion.estado == "APROBADA" and puede_enviar_cotizacion %}
                             <div class="text-center py-3">
                                 <div class="fs-1 text-success mb-3">
                                     <i class="bi bi-patch-check-fill"></i>
