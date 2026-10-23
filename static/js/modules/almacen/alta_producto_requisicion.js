@@ -63,6 +63,10 @@ document.addEventListener("DOMContentLoaded", function () {
     form.addEventListener("submit", function (event) {
         event.preventDefault();
         const submit = form.querySelector("button[type='submit']");
+        const loaderToken = window.SiPREsLoader?.show(
+            "Creando y vinculando producto",
+            "Asignando el código interno y actualizando la requisición."
+        );
         submit.disabled = true;
         errorsBox.classList.add("d-none");
         fetch(form.action, {
@@ -89,6 +93,9 @@ document.addEventListener("DOMContentLoaded", function () {
             });
             errorsBox.textContent = lines.length ? lines.join(" · ") : (data.message || "No se pudo crear el producto.");
             errorsBox.classList.remove("d-none");
-        }).finally(function () { submit.disabled = false; });
+        }).finally(function () {
+            window.SiPREsLoader?.hide(loaderToken);
+            submit.disabled = false;
+        });
     });
 });

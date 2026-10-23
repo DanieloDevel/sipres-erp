@@ -217,6 +217,9 @@
           enctype="multipart/form-data"
           class="devolucion-form"
           id="formDevolucion"
+          data-loader="true"
+          data-loader-title="Registrando devolución"
+          data-loader-text="Validando cantidades, evidencias y conciliación."
           data-evidencia-general-completa="{% if evidencia_general_regreso %}true{% else %}false{% endif %}">
 
         {% csrf_token %}

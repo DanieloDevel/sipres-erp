@@ -65,7 +65,9 @@
 
     <div class="ui-card cotizacion-form-card">
 
-        <form method="post" novalidate>
+        <form method="post" novalidate data-loader="true"
+              data-loader-title="Guardando cotización"
+              data-loader-text="Validando la información comercial.">
             {% csrf_token %}
 
             <div class="cotizacion-form-grid">

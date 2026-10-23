@@ -31,7 +31,9 @@
     </div>
 
     <div class="ui-card">
-        <form method="post" novalidate>
+        <form method="post" novalidate data-loader="true"
+              data-loader-title="Guardando partida"
+              data-loader-text="Actualizando importes y totales de la cotización.">
             {% csrf_token %}
 
             <div class="row g-3">

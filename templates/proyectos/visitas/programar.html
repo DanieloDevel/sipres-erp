@@ -89,7 +89,9 @@
     </section>
     {% endif %}
 
-    <form method="post" class="sipres-form visita-programacion-form">
+    <form method="post" class="sipres-form visita-programacion-form"
+          data-loader="true" data-loader-title="Guardando programación"
+          data-loader-text="Validando disponibilidad y agenda del personal.">
 
         {% csrf_token %}
 

@@ -42,3 +42,13 @@
     color: #667085;
     font-size: 0.95rem;
 }
+
+@media (prefers-reduced-motion: reduce) {
+    .sipres-loader-overlay {
+        backdrop-filter: none;
+    }
+
+    .sipres-loader-gif {
+        display: none;
+    }
+}

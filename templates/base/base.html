@@ -92,7 +92,8 @@
 
     {% block extra_js %}{% endblock %}
 
-    <div id="sipresGlobalLoader" class="sipres-loader-overlay d-none">
+    <div id="sipresGlobalLoader" class="sipres-loader-overlay d-none"
+         role="status" aria-live="polite" aria-atomic="true" aria-hidden="true">
         <div class="sipres-loader-card">
             <img src="{% static 'img/loading_sipres.gif' %}" alt="Cargando" class="sipres-loader-gif">
 

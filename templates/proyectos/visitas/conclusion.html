@@ -72,7 +72,9 @@
         </footer>
     </article>
     {% else %}
-    <form method="post" class="sipres-form resultado-form">
+    <form method="post" class="sipres-form resultado-form"
+          data-loader="true" data-loader-title="Registrando resultado"
+          data-loader-text="Actualizando el estado operativo del servicio.">
         {% csrf_token %}
         <section class="sipres-card resultado-form-card">
             <div class="resultado-section-heading">

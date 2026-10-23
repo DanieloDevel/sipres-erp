@@ -131,6 +131,10 @@ from .services import (
     horario_vigente_preparacion,
     solicitar_adelanto_servicio,
 )
+from .services.codigos_producto import (
+    ErrorAsignacionCodigoProducto,
+    crear_producto_con_codigo_automatico,
+)
 from .services.entradas_inventario import (
     ErrorEntradaInventario,
     registrar_entrada_manual,
@@ -3700,40 +3704,46 @@ def producto_create(request):
         form = ProductoAlmacenForm(request.POST, request.FILES)
 
         if form.is_valid():
-            with transaction.atomic():
-                producto = form.save(commit=False)
-                producto.creado_por = request.user
-                producto.actualizado_por = request.user
-                producto.save()
-                registrar_evento_inventario(
-                    accion="PRODUCTO_ALMACEN_CREADO",
-                    descripcion="Se registró un producto de almacén.",
-                    entidad_tipo="ProductoAlmacen", entidad_id=producto.pk,
-                    entidad_etiqueta=str(producto), actor=request.user,
-                    despues={"atributos": {"codigo": producto.codigo or "",
-                                            "nombre": producto.nombre,
-                                            "activo": producto.activo,
-                                            "ubicacion_predeterminada_id": producto.ubicacion_predeterminada_id}},
-                    referencias={"producto_id": producto.pk,
-                                 "ubicacion_id": producto.ubicacion_predeterminada_id},
-                    clave_deduplicacion=f"almacen:producto:creado:{producto.pk}",
+            producto = form.save(commit=False)
+            producto.creado_por = request.user
+            producto.actualizado_por = request.user
+            try:
+                with crear_producto_con_codigo_automatico(producto):
+                    # La auditoría participa en la misma transacción que el alta.
+                    registrar_evento_inventario(
+                        accion="PRODUCTO_ALMACEN_CREADO",
+                        descripcion="Se registró un producto de almacén.",
+                        entidad_tipo="ProductoAlmacen", entidad_id=producto.pk,
+                        entidad_etiqueta=str(producto), actor=request.user,
+                        despues={"atributos": {"codigo": producto.codigo or "",
+                                                "nombre": producto.nombre,
+                                                "activo": producto.activo,
+                                                "ubicacion_predeterminada_id": producto.ubicacion_predeterminada_id}},
+                        referencias={"producto_id": producto.pk,
+                                     "ubicacion_id": producto.ubicacion_predeterminada_id},
+                        clave_deduplicacion=f"almacen:producto:creado:{producto.pk}",
+                    )
+            except ErrorAsignacionCodigoProducto as exc:
+                form.add_error(None, exc)
+            else:
+                messages.success(
+                    request,
+                    f"Producto de almacén registrado correctamente con código {producto.codigo}.",
                 )
-
-            messages.success(request, "Producto de almacén registrado correctamente.")
-            if contexto_validado:
-                seleccion = signing.dumps({
-                    "usuario_id": request.user.pk,
-                    "compra_id": contexto_validado["compra_id"],
-                    "producto_id": producto.pk,
-                }, salt="almacen.compra-externa-producto")
-                url = reverse("almacen:conciliar_compra_externa_servicio", args=[
-                    contexto_validado["preparacion_id"], contexto_validado["compra_id"],
-                ])
-                query = f"?embed=1&producto_nuevo={seleccion}"
-                if contexto_validado.get("vale_id"):
-                    query += f"&vale_id={contexto_validado['vale_id']}"
-                return redirect(url + query)
-            return redirect("almacen:productos")
+                if contexto_validado:
+                    seleccion = signing.dumps({
+                        "usuario_id": request.user.pk,
+                        "compra_id": contexto_validado["compra_id"],
+                        "producto_id": producto.pk,
+                    }, salt="almacen.compra-externa-producto")
+                    url = reverse("almacen:conciliar_compra_externa_servicio", args=[
+                        contexto_validado["preparacion_id"], contexto_validado["compra_id"],
+                    ])
+                    query = f"?embed=1&producto_nuevo={seleccion}"
+                    if contexto_validado.get("vale_id"):
+                        query += f"&vale_id={contexto_validado['vale_id']}"
+                    return redirect(url + query)
+                return redirect("almacen:productos")
     else:
         form = ProductoAlmacenForm()
 
@@ -3762,6 +3772,10 @@ def _errores_formulario_json(form):
     }
 
 
+class _ConflictoAltaProductoRequisicion(Exception):
+    pass
+
+
 @login_required
 @require_POST
 def requisicion_dar_alta_producto(request, pk, validacion_pk):
@@ -3775,8 +3789,23 @@ def requisicion_dar_alta_producto(request, pk, validacion_pk):
             status=403,
         )
 
+    form = ProductoAlmacenForm(request.POST, request.FILES)
+    if not form.is_valid():
+        return JsonResponse(
+            {
+                "ok": False,
+                "message": "Revisa los datos indicados.",
+                "errors": _errores_formulario_json(form),
+            },
+            status=400,
+        )
+
+    producto = form.save(commit=False)
+    producto.creado_por = request.user
+    producto.actualizado_por = request.user
+
     try:
-        with transaction.atomic():
+        with crear_producto_con_codigo_automatico(producto):
             validacion = get_object_or_404(
                 ValidacionRequisicionAlmacen.objects.select_for_update().select_related(
                     "requisicion", "detalle_requisicion__producto_cotizable"
@@ -3791,37 +3820,13 @@ def requisicion_dar_alta_producto(request, pk, validacion_pk):
                 requisicion.resultado_almacen_enviado
                 or requisicion.estado not in ESTADOS_REQUISICION_ALTA_PRODUCTO
             ):
-                return JsonResponse(
-                    {
-                        "ok": False,
-                        "message": "La requisición ya no admite altas ni vinculaciones.",
-                    },
-                    status=409,
+                raise _ConflictoAltaProductoRequisicion(
+                    "La requisición ya no admite altas ni vinculaciones."
                 )
             if validacion.producto_exacto_id or validacion.producto_alternativo_id:
-                return JsonResponse(
-                    {
-                        "ok": False,
-                        "message": "La partida ya tiene un producto asociado.",
-                    },
-                    status=409,
+                raise _ConflictoAltaProductoRequisicion(
+                    "La partida ya tiene un producto asociado."
                 )
-
-            form = ProductoAlmacenForm(request.POST, request.FILES)
-            if not form.is_valid():
-                return JsonResponse(
-                    {
-                        "ok": False,
-                        "message": "Revisa los datos indicados.",
-                        "errors": _errores_formulario_json(form),
-                    },
-                    status=400,
-                )
-
-            producto = form.save(commit=False)
-            producto.creado_por = request.user
-            producto.actualizado_por = request.user
-            producto.save()
 
             validacion.producto_exacto = producto
             validacion.producto_requiere_alta = False
@@ -3860,6 +3865,13 @@ def requisicion_dar_alta_producto(request, pk, validacion_pk):
                 },
                 clave_deduplicacion=f"almacen:producto:creado:{producto.pk}",
             )
+    except _ConflictoAltaProductoRequisicion as exc:
+        return JsonResponse({"ok": False, "message": str(exc)}, status=409)
+    except ErrorAsignacionCodigoProducto as exc:
+        return JsonResponse(
+            {"ok": False, "message": str(exc)},
+            status=503,
+        )
     except IntegrityError:
         return JsonResponse(
             {
@@ -3887,7 +3899,10 @@ def requisicion_dar_alta_producto(request, pk, validacion_pk):
     )
     return JsonResponse({
         "ok": True,
-        "message": "Producto creado y vinculado. Se registró con stock cero.",
+        "message": (
+            f"Producto {producto.codigo} creado y vinculado. "
+            "Se registró con stock cero."
+        ),
         "producto": {"id": producto.pk, "codigo": producto.codigo, "nombre": producto.nombre},
         "html": html,
     }, status=201)

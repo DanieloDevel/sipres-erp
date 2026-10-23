@@ -196,8 +196,15 @@ class UbicacionAlmacenForm(forms.ModelForm):
             cleaned['codigo'] = f"{empresa}-{almacen_codigo}-{prefijo}-{cara}-E{espacio:02d}"
         return cleaned
 
-
 class ProductoAlmacenForm(forms.ModelForm):
+    codigo_estimado = forms.CharField(
+        label='Código interno', required=False, disabled=True,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'readonly': 'readonly',
+            'aria-describedby': 'codigoProductoAyuda',
+        }),
+    )
     almacen = forms.ModelChoiceField(
         queryset=AlmacenFisico.objects.none(), required=False,
         empty_label='Selecciona almacén físico',
@@ -206,7 +213,7 @@ class ProductoAlmacenForm(forms.ModelForm):
     class Meta:
         model = ProductoAlmacen
         fields = [
-            'codigo',
+            'codigo_estimado',
             'sku',
             'codigo_barras',
             'nombre',
@@ -229,10 +236,6 @@ class ProductoAlmacenForm(forms.ModelForm):
         ]
 
         widgets = {
-            'codigo': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': 'Código interno'
-            }),
             'sku': forms.TextInput(attrs={
                 'class': 'form-control',
                 'placeholder': 'SKU opcional'
@@ -307,6 +310,11 @@ class ProductoAlmacenForm(forms.ModelForm):
             'mostrar_ubicacion_predeterminada', True
         )
         super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk:
+            self.fields['codigo_estimado'].initial = self.instance.codigo
+        else:
+            from .services.codigos_producto import siguiente_codigo_producto
+            self.fields['codigo_estimado'].initial = siguiente_codigo_producto()
         categoria_asignada = self.instance.categoria_id if self.instance and self.instance.pk else None
         unidad_asignada = self.instance.unidad_id if self.instance and self.instance.pk else None
         categorias = CategoriaAlmacen.objects.filter(activo=True)
@@ -370,6 +378,18 @@ class ProductoAlmacenForm(forms.ModelForm):
         elif ubicacion and almacen and ubicacion.almacen_id != almacen.pk:
             self.add_error('ubicacion_predeterminada', 'La ubicación no pertenece al almacén indicado.')
         return cleaned
+
+    def save(self, commit=True):
+        producto = super().save(commit=False)
+        if commit and producto._state.adding:
+            from .services.codigos_producto import crear_producto_con_codigo_automatico
+            with crear_producto_con_codigo_automatico(producto):
+                pass
+            self.save_m2m()
+        elif commit:
+            producto.save()
+            self.save_m2m()
+        return producto
 
 
 class EntradaProductoPredeterminadoForm(forms.Form):

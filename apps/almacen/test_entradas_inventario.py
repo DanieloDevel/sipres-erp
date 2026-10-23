@@ -367,7 +367,7 @@ class EntradaManualInventarioTests(BaseEntradaInventario, TestCase):
         respuesta = self.client.post(reverse("almacen:producto_create"), datos)
         self.assertEqual(respuesta.status_code, 302)
         self.assertEqual(
-            ProductoAlmacen.objects.get(codigo="ENT-NUEVO").ubicacion_predeterminada,
+            ProductoAlmacen.objects.get(codigo="PRD-00001").ubicacion_predeterminada,
             self.ubicacion,
         )
 

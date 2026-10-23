@@ -102,7 +102,9 @@
     <div class="modal-footer">
       <button type="button" class="sipres-btn sipres-btn-secondary" data-bs-dismiss="modal">Cancelar</button>
       {% if entrega_horario_habilitada %}
-      <form method="post" action="{% url 'almacen:confirmar_entrega_servicio' preparacion.pk %}?embed=1" class="w-100">{% csrf_token %}
+      <form method="post" action="{% url 'almacen:confirmar_entrega_servicio' preparacion.pk %}?embed=1" class="w-100"
+            data-loader="true" data-loader-title="Confirmando entrega"
+            data-loader-text="Registrando la salida y custodia de los materiales.">{% csrf_token %}
         {% if instaladores_programados|length > 1 %}<label class="form-label" for="receptorPersonaVale">Persona que recibe y queda como custodio</label><select class="form-select mb-3" id="receptorPersonaVale" name="receptor_persona_id" required><option value="">Seleccionar receptor...</option>{% for persona in instaladores_programados %}{% if persona.selector_operativo %}<option value="{{ persona.pk }}">{{ persona.nombre_completo }}{% if persona.es_personal_externo %} · Personal externo{% endif %}</option>{% endif %}{% endfor %}</select>{% endif %}
         <button type="submit" class="sipres-btn sipres-btn-success">Confirmar entrega</button>
       </form>

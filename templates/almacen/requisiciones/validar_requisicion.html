@@ -41,6 +41,8 @@
                 <form method="post"
                       action="{% url 'almacen:recalcular_validacion_requisicion' requisicion.pk %}?embed=1"
                       data-sipres-confirm="true"
+                      data-sipres-loader-title="Actualizando existencias"
+                      data-sipres-loader-message="Revisando disponibilidad y conservando los ajustes manuales."
                       data-confirm-title="Actualizar existencias"
                       data-confirm-message="Se revisarán nuevamente las existencias actuales y se conservarán los ajustes manuales. ¿Deseas continuar?">
 
@@ -635,6 +637,8 @@
             <form method="post"
                   action="{% url 'almacen:finalizar_validacion_requisicion' requisicion.pk %}?embed=1"
                   data-sipres-confirm="true"
+                  data-sipres-loader-title="Enviando resultado"
+                  data-sipres-loader-message="Registrando la revisión de Almacén para Proyectos."
                   data-confirm-title="Enviar resultado a Proyectos"
                   data-confirm-message="La revisión de existencias, faltantes y alternativas será enviada a Proyectos. ¿Deseas continuar?">
 

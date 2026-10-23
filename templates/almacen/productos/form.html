@@ -31,7 +31,9 @@
         </div>
     </div>
 
-    <form method="post" enctype="multipart/form-data" class="almacen-producto-form">
+    <form method="post" enctype="multipart/form-data" class="almacen-producto-form"
+          data-loader="true" data-loader-title="Guardando producto"
+          data-loader-text="Asignando el código interno y validando el catálogo.">
         {% csrf_token %}
         {% if contexto_compra %}<input type="hidden" name="contexto_compra" value="{{ contexto_compra }}">{% endif %}
 
@@ -51,8 +53,9 @@
                     <div class="row g-3">
                         <div class="col-md-4">
                             <label class="form-label">Código interno</label>
-                            {{ form.codigo }}
-                            {{ form.codigo.errors }}
+                            {{ form.codigo_estimado }}
+                            {{ form.codigo_estimado.errors }}
+                            <div id="codigoProductoAyuda" class="form-text">Código estimado; el definitivo se asigna al guardar.</div>
                         </div>
 
                         <div class="col-md-4">

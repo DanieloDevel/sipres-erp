@@ -101,7 +101,7 @@ class AltaProductoDesdeRequisicionTests(TestCase):
             args=[self.requisicion.pk, self.validacion.pk],
         )
 
-    def datos_producto(self, codigo="NUEVO-REQ-001"):
+    def datos_producto(self, codigo="MANIPULADO-DESDE-NAVEGADOR"):
         return {
             "codigo": codigo,
             "nombre": "Conector especial inexistente",
@@ -137,7 +137,7 @@ class AltaProductoDesdeRequisicionTests(TestCase):
             self.url, self.datos_producto(), HTTP_X_REQUESTED_WITH="XMLHttpRequest"
         )
         self.assertEqual(alta.status_code, 201)
-        producto = ProductoAlmacen.objects.get(codigo="NUEVO-REQ-001")
+        producto = ProductoAlmacen.objects.get(codigo="PRD-00001")
         self.validacion.refresh_from_db()
         self.producto_cotizable.refresh_from_db()
         self.assertEqual(self.validacion.producto_exacto, producto)
@@ -180,18 +180,18 @@ class AltaProductoDesdeRequisicionTests(TestCase):
             self.assertEqual(
                 self.client.post(self.url, self.datos_producto()).status_code, 403
             )
-        self.assertFalse(ProductoAlmacen.objects.filter(codigo="NUEVO-REQ-001").exists())
+        self.assertFalse(ProductoAlmacen.objects.exists())
 
     def test_datos_invalidos_y_reintento_no_crean_duplicados(self):
         self.client.force_login(self.usuario)
         invalida = self.datos_producto()
-        invalida["codigo"] = ""
+        invalida["nombre"] = ""
         self.assertEqual(self.client.post(self.url, invalida).status_code, 400)
         self.assertFalse(ProductoAlmacen.objects.exists())
 
         self.assertEqual(self.client.post(self.url, self.datos_producto()).status_code, 201)
         self.assertEqual(self.client.post(self.url, self.datos_producto()).status_code, 409)
-        self.assertEqual(ProductoAlmacen.objects.filter(codigo="NUEVO-REQ-001").count(), 1)
+        self.assertEqual(ProductoAlmacen.objects.filter(codigo="PRD-00001").count(), 1)
 
     def test_requisicion_cerrada_operativamente_no_admite_alta(self):
         self.client.force_login(self.usuario)

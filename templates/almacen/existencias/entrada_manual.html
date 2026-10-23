@@ -39,7 +39,9 @@
       <a class="btn btn-outline-secondary" href="{% url 'almacen:existencia_create' %}?embed=1">Elegir otro producto</a>
     </div>
     {% else %}
-    <form method="post" enctype="multipart/form-data" class="almacen-existencia-form">
+    <form method="post" enctype="multipart/form-data" class="almacen-existencia-form"
+          data-loader="true" data-loader-title="Registrando existencias"
+          data-loader-text="Aplicando la entrada al inventario.">
       {% csrf_token %}{{ form.seleccion_producto }}{{ form.clave_idempotencia }}
       <div class="almacen-form-card"><h5>2. Datos de la entrada</h5><div class="row g-3">
         <div class="col-md-6"><label class="form-label">Producto</label><input class="form-control" readonly value="{{ producto_seleccionado.codigo }} · {{ producto_seleccionado.nombre }}"></div>

@@ -203,17 +203,10 @@
         abrir(Object.assign(opcionesDesdeDataset(formulario), {
             onConfirmar: function () {
                 formulario.dataset.sipresConfirmado = "true";
-                if (formulario.dataset.sipresLoaderTitle) {
-                    window.SiPREsLoader?.show(
-                        formulario.dataset.sipresLoaderTitle,
-                        formulario.dataset.sipresLoaderMessage || ""
-                    );
-                }
-                if (botonEnvio) botonEnvio.disabled = true;
                 formulario.requestSubmit(botonEnvio || undefined);
             },
         }));
-    });
+    }, true);
 
     document.addEventListener("click", function (evento) {
         const control = evento.target.closest("[data-sipres-confirm-action='true']");

@@ -24,7 +24,7 @@
               {% if field.name != 'ubicacion_predeterminada' and field.name != 'almacen' %}
               <div class="{% if field.name == 'descripcion' %}col-12{% elif field.name == 'activo' or field.name == 'maneja_caducidad' or field.name == 'maneja_obsolescencia' %}col-md-4{% else %}col-md-6{% endif %}">
                 {% if field.field.widget.input_type == 'checkbox' %}<div class="form-check mt-4">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
-                {% else %}<label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+                {% else %}<label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.name == 'codigo_estimado' %}<div class="form-text">Código estimado; el definitivo se asigna al guardar.</div>{% endif %}{% endif %}
               </div>
               {% endif %}
             {% endfor %}

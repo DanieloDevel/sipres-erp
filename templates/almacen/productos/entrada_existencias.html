@@ -4,7 +4,9 @@
 {% block content %}
 <div class="almacen-page almacen-existencia-form-page">
   <div class="almacen-existencia-form-header"><div><span class="almacen-modulo-label">Almacén{% if contexto_origen %} · {{ contexto_origen }}{% endif %}</span><h1>Agregar existencias</h1><p>La ficha del producto determina la posición; solo captura los datos de la entrada.</p></div><a class="btn btn-outline-secondary" href="{{ url_retorno|default_if_none:'#' }}"><i class="bi bi-arrow-left"></i> Volver</a></div>
-  <form method="post" enctype="multipart/form-data" class="almacen-existencia-form">{% csrf_token %}{{ form.clave_idempotencia }}
+  <form method="post" enctype="multipart/form-data" class="almacen-existencia-form"
+        data-loader="true" data-loader-title="Registrando existencias"
+        data-loader-text="Aplicando la entrada al inventario.">{% csrf_token %}{{ form.clave_idempotencia }}
     {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
     <div class="almacen-form-card"><h5>Posición de entrada</h5><div class="row g-3">
       <div class="col-md-6"><label class="form-label">Producto</label><input class="form-control" readonly value="{{ producto.codigo }} · {{ producto.nombre }}"></div>
