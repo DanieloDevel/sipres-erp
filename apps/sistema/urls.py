@@ -10,6 +10,9 @@ urlpatterns = [
     path('roles/', views.roles_index, name='roles'),
     path('roles/<int:pk>/', views.rol_detail, name='rol_detail'),
     path('roles/<int:pk>/permisos/', views.rol_permisos_update, name='rol_permisos_update'),
+    path('asignar-roles/', views.asignar_roles_index, name='asignar_roles'),
+    path('asignar-roles/<int:pk>/', views.asignar_roles_detail, name='asignar_roles_detail'),
+    path('asignar-roles/<int:pk>/guardar/', views.asignar_roles_update, name='asignar_roles_update'),
     
     path('usuarios/', views.usuarios_index, name='usuarios'),
     path('usuarios/nuevo/', views.usuario_create, name='usuario_create'),

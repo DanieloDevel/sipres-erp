@@ -17,6 +17,39 @@ TIPOS_PERSONA = (
 )
 
 
+class AsignacionRolesAdicionalesForm(forms.Form):
+    roles_adicionales = forms.ModelMultipleChoiceField(
+        label='Roles adicionales',
+        queryset=RolSistema.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, perfil, **kwargs):
+        self.perfil = perfil
+        super().__init__(*args, **kwargs)
+        consulta = RolSistema.objects.filter(activo=True).order_by(
+            'area', 'jerarquia', 'nombre', 'clave'
+        )
+        if perfil.rol_id:
+            consulta = consulta.exclude(pk=perfil.rol_id)
+        self.fields['roles_adicionales'].queryset = consulta
+        if not self.is_bound:
+            self.initial['roles_adicionales'] = perfil.roles_adicionales.filter(
+                activo=True
+            )
+
+    def clean_roles_adicionales(self):
+        roles = self.cleaned_data['roles_adicionales']
+        if self.perfil.rol_id and roles.filter(pk=self.perfil.rol_id).exists():
+            raise forms.ValidationError(
+                'El rol principal no debe duplicarse como rol adicional.'
+            )
+        if roles.filter(activo=False).exists():
+            raise forms.ValidationError('No se pueden asignar roles inactivos.')
+        return roles
+
+
 class PersonaAdscripcionSelect(forms.Select):
     def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
         option = super().create_option(name, value, label, selected, index, subindex, attrs)

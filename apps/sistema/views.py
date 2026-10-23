@@ -28,12 +28,18 @@ from apps.sistema.models import (
 from django.contrib.auth import get_user_model
 
 from apps.sistema.forms import (
+    AsignacionRolesAdicionalesForm,
     UsuarioSistemaCreateForm,
     UsuarioSistemaUpdateForm,
     UsuarioSistemaPasswordForm,
 )
+from apps.recursos_humanos.models import Trabajador
 User = get_user_model()
-from apps.sistema.services.permisos_service import obtener_accesos_efectivos_usuario
+from apps.sistema.services.permisos_service import (
+    obtener_accesos_efectivos_usuario,
+    resumen_permisos_roles,
+    roles_efectivos_perfil,
+)
 from apps.sistema.services.permisos_service import usuario_puede_ver_logs_operativos
 from apps.sistema.services.auditoria_operativa import registrar_evento_operativo
 from apps.sistema.services.auditoria_administrativa import (
@@ -90,6 +96,123 @@ def roles_index(request):
     return render(request, 'sistema/roles/index.html', {
         'roles': roles,
     })
+
+
+@login_required
+@permiso_modulo_required('SISTEMA', 'ver')
+def asignar_roles_index(request):
+    termino = (request.GET.get('q') or '').strip()
+    perfiles = PerfilUsuarioSistema.objects.select_related(
+        'usuario', 'rol', 'trabajador', 'trabajador__area', 'empresa', 'area',
+        'usuario__personal_externo', 'usuario__persona_operativa',
+    ).prefetch_related('roles_adicionales').order_by(
+        'usuario__first_name', 'usuario__last_name', 'usuario__username'
+    )
+    if termino:
+        perfiles = perfiles.filter(
+            Q(usuario__username__icontains=termino)
+            | Q(usuario__first_name__icontains=termino)
+            | Q(usuario__last_name__icontains=termino)
+            | Q(area__nombre__icontains=termino)
+            | Q(trabajador__area__nombre__icontains=termino)
+            | Q(rol__nombre__icontains=termino)
+            | Q(roles_adicionales__nombre__icontains=termino)
+        ).distinct()
+
+    trabajadores_sin_usuario = Trabajador.objects.select_related(
+        'empresa', 'area', 'puesto'
+    ).filter(usuario__isnull=True, perfil_sistema__isnull=True).order_by(
+        'apellido_paterno', 'apellido_materno', 'nombre'
+    )
+    usuarios_sin_perfil = User.objects.filter(perfil_sistema__isnull=True).order_by(
+        'username'
+    )
+    return render(request, 'sistema/roles/asignacion_index.html', {
+        'perfiles': perfiles,
+        'trabajadores_sin_usuario': trabajadores_sin_usuario,
+        'usuarios_sin_perfil': usuarios_sin_perfil,
+        'termino': termino,
+    })
+
+
+@login_required
+@permiso_modulo_required('SISTEMA', 'ver')
+def asignar_roles_detail(request, pk):
+    perfil = get_object_or_404(
+        PerfilUsuarioSistema.objects.select_related(
+            'usuario', 'rol', 'trabajador', 'empresa', 'area',
+            'usuario__personal_externo', 'usuario__persona_operativa',
+        ).prefetch_related('roles_adicionales'),
+        pk=pk,
+    )
+    form = AsignacionRolesAdicionalesForm(perfil=perfil)
+    return render(request, 'sistema/roles/asignacion_form.html', {
+        'perfil': perfil,
+        'usuario_obj': perfil.usuario,
+        'form': form,
+        'accesos_efectivos': obtener_accesos_efectivos_usuario(perfil.usuario),
+        'roles_efectivos': roles_efectivos_perfil(perfil),
+    })
+
+
+@login_required
+@permiso_modulo_required('SISTEMA', 'autorizar')
+@require_POST
+@auditar_errores_administrativos('ASIGNAR_ROLES_ADICIONALES')
+def asignar_roles_update(request, pk):
+    with transaction.atomic():
+        perfil = get_object_or_404(
+            PerfilUsuarioSistema.objects.select_for_update().select_related(
+                'usuario', 'rol'
+            ).prefetch_related('roles_adicionales'),
+            pk=pk,
+        )
+        form = AsignacionRolesAdicionalesForm(request.POST, perfil=perfil)
+        if not perfil.usuario.is_active or not perfil.activo:
+            form.add_error(
+                None,
+                'No se pueden modificar roles de una cuenta o perfil inactivo.',
+            )
+        if form.is_valid():
+            anteriores = {
+                rol.pk: rol for rol in perfil.roles_adicionales.all()
+            }
+            nuevos = {rol.pk: rol for rol in form.cleaned_data['roles_adicionales']}
+            perfil.roles_adicionales.set(nuevos.values())
+            antes_claves = sorted(rol.clave for rol in anteriores.values())
+            despues_claves = sorted(rol.clave for rol in nuevos.values())
+            base = dict(
+                modulo='SISTEMA', resultado=EventoOperativo.Resultado.EXITOSO,
+                entidad_tipo='auth.User', entidad_id=perfil.usuario_id,
+                entidad_etiqueta=perfil.usuario.username, actor=request.user,
+                antes={'roles': antes_claves}, despues={'roles': despues_claves},
+                origen='WEB',
+            )
+            for rol_id in sorted(set(nuevos) - set(anteriores)):
+                rol = nuevos[rol_id]
+                registrar_evento_operativo(
+                    **base, accion='ROL_ADICIONAL_ASIGNADO',
+                    descripcion='Se asignó un rol institucional adicional.',
+                    referencias={'usuario_id': perfil.usuario_id, 'rol_id': rol.pk},
+                    metadatos={'operacion': 'ASIGNAR'},
+                )
+            for rol_id in sorted(set(anteriores) - set(nuevos)):
+                rol = anteriores[rol_id]
+                registrar_evento_operativo(
+                    **base, accion='ROL_ADICIONAL_RETIRADO',
+                    descripcion='Se retiró un rol institucional adicional.',
+                    referencias={'usuario_id': perfil.usuario_id, 'rol_id': rol.pk},
+                    metadatos={'operacion': 'RETIRAR'},
+                )
+            return redirect(f'/sistema/asignar-roles/{perfil.pk}/?embed=1')
+
+    return render(request, 'sistema/roles/asignacion_form.html', {
+        'perfil': perfil,
+        'usuario_obj': perfil.usuario,
+        'form': form,
+        'accesos_efectivos': obtener_accesos_efectivos_usuario(perfil.usuario),
+        'roles_efectivos': roles_efectivos_perfil(perfil),
+    }, status=400)
 
 
 @login_required
@@ -207,7 +330,7 @@ def usuarios_index(request):
         'perfil_sistema',
         'perfil_sistema__rol',
         'perfil_sistema__trabajador',
-    ).order_by('username')
+    ).prefetch_related('perfil_sistema__roles_adicionales').order_by('username')
 
     return render(request, 'sistema/usuarios/index.html', {
         'usuarios': usuarios,
@@ -256,7 +379,7 @@ def usuario_detail(request, pk):
             'perfil_sistema',
             'perfil_sistema__rol',
             'perfil_sistema__trabajador',
-        ),
+        ).prefetch_related('perfil_sistema__roles_adicionales'),
         pk=pk
     )
 
@@ -540,28 +663,23 @@ def usuario_permisos_update(request, pk):
     permisos = []
 
     for permiso in permisos_individuales:
-        permiso_rol = None
-
-        if perfil.rol:
-            permiso_rol = PermisoRolModulo.objects.filter(
-                rol=perfil.rol,
-                modulo=permiso.modulo
-            ).first()
+        resumen_roles = resumen_permisos_roles(perfil, permiso.modulo)
 
         item = {
             'permiso': permiso,
-            'permiso_rol': permiso_rol,
-            'rol_puede_ver': permiso_rol.puede_ver if permiso_rol else False,
-            'rol_puede_crear': permiso_rol.puede_crear if permiso_rol else False,
-            'rol_puede_editar': permiso_rol.puede_editar if permiso_rol else False,
-            'rol_puede_eliminar': permiso_rol.puede_eliminar if permiso_rol else False,
-            'rol_puede_autorizar': permiso_rol.puede_autorizar if permiso_rol else False,
-            'rol_puede_enviar': permiso_rol.puede_enviar if permiso_rol else False,
-            'rol_puede_registrar_entrada_manual': permiso_rol.puede_registrar_entrada_manual if permiso_rol else False,
-            'rol_puede_ver_logs_operativos': permiso_rol.puede_ver_logs_operativos if permiso_rol else False,
+            'permiso_rol': bool(resumen_roles['roles']),
+            'roles_origen': resumen_roles['roles'],
+            'rol_puede_ver': resumen_roles['puede_ver'],
+            'rol_puede_crear': resumen_roles['puede_crear'],
+            'rol_puede_editar': resumen_roles['puede_editar'],
+            'rol_puede_eliminar': resumen_roles['puede_eliminar'],
+            'rol_puede_autorizar': resumen_roles['puede_autorizar'],
+            'rol_puede_enviar': resumen_roles['puede_enviar'],
+            'rol_puede_registrar_entrada_manual': resumen_roles['puede_registrar_entrada_manual'],
+            'rol_puede_ver_logs_operativos': resumen_roles['puede_ver_logs_operativos'],
         }
         for campo in FACULTADES_ALMACEN:
-            item[f'rol_{campo}'] = getattr(permiso_rol, campo, False)
+            item[f'rol_{campo}'] = resumen_roles[campo]
         permisos.append(item)
 
     return render(request, 'sistema/usuarios/permisos_form.html', {

@@ -32,7 +32,7 @@
             <i class="bi bi-info-circle"></i>
             <h4>Permisos adicionales por usuario</h4>
             <p>
-                Los permisos heredados del rol aparecen marcados y bloqueados.
+                Los permisos heredados de los roles institucionales aparecen marcados y bloqueados.
                 Los permisos adicionales se pueden activar aquí para usuarios que apoyan en otros módulos.
             </p>
         </div>
@@ -48,8 +48,8 @@
 
         <div class="alert alert-info mb-3">
             <strong>Importante:</strong>
-            estos permisos se suman al rol principal del usuario.
-            Si una casilla aparece marcada y bloqueada, significa que viene del rol base.
+            estos son permisos individuales y se suman a todos los roles institucionales del usuario.
+            Si una casilla aparece marcada y bloqueada, proviene del rol principal o de un rol adicional.
         </div>
 
         <div class="ui-table-wrap">
@@ -83,7 +83,8 @@
                             {% if item.permiso_rol %}
                                 {% if item.rol_puede_ver or item.rol_puede_crear or item.rol_puede_editar or item.rol_puede_eliminar or item.rol_puede_autorizar or item.rol_puede_enviar or item.rol_puede_registrar_entrada_manual or item.rol_puede_ver_logs_operativos %}
                                     <br>
-                                    <span class="ui-badge muted">Permiso por rol</span>
+                                    <span class="ui-badge muted">Permiso institucional</span>
+                                    {% for rol in item.roles_origen %}<small>{{ rol.nombre }}</small>{% endfor %}
                                 {% endif %}
                             {% endif %}
                         </td>

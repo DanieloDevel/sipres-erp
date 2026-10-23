@@ -1,0 +1,79 @@
+{% extends 'base/base_embed.html' %}
+{% load static permisos_tags %}
+
+{% block title %}Asignar roles | Sistema{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+{% endblock %}
+
+{% block content %}
+{% tiene_permiso user "SISTEMA" "autorizar" as puede_asignar %}
+<section class="ui-page">
+  <div class="ui-header">
+    <div>
+      <h2><i class="bi bi-person-check"></i> Asignar roles</h2>
+      <p>Rol principal, responsabilidades adicionales y permisos institucionales efectivos.</p>
+    </div>
+  </div>
+
+  <div class="ui-card">
+    <form method="get" class="ui-toolbar" id="rolesSearchForm" data-loader="true"
+          data-loader-title="Buscando cuentas...">
+      <input type="hidden" name="embed" value="1">
+      <div class="ui-search">
+        <i class="bi bi-search"></i>
+        <input type="search" name="q" id="rolesSearch" value="{{ termino }}"
+               placeholder="Nombre, usuario, departamento o rol" autocomplete="off">
+        <span class="spinner-border spinner-border-sm d-none" id="rolesSearchLoader" aria-hidden="true"></span>
+      </div>
+    </form>
+
+    <div class="ui-table-wrap">
+      <table class="ui-table">
+        <thead><tr><th>Cuenta / persona</th><th>Adscripción</th><th>Rol principal</th><th>Roles adicionales</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+        {% for perfil in perfiles %}
+          <tr>
+            <td>
+              <strong>{{ perfil.usuario.get_full_name|default:perfil.usuario.username }}</strong>
+              <small>@{{ perfil.usuario.username }}</small>
+              {% if perfil.trabajador_id %}<span class="ui-badge muted">Trabajador</span>
+              {% elif perfil.usuario.personal_externo %}<span class="ui-badge muted">Personal externo</span>
+              {% else %}<span class="ui-badge muted">Usuario de sistema</span>{% endif %}
+              {% if not perfil.usuario.persona_operativa %}<span class="ui-badge danger">Sin identidad operativa</span>{% endif %}
+            </td>
+            <td><strong>{{ perfil.area.nombre|default:"Sin área" }}</strong><small>{{ perfil.empresa.nombre_comercial|default:"Sin empresa" }}</small></td>
+            <td>{% if perfil.rol %}<span class="ui-badge success">{{ perfil.rol.nombre }}</span>{% else %}<span class="ui-badge danger">Sin rol principal</span>{% endif %}</td>
+            <td>
+              {% for rol in perfil.roles_adicionales.all %}<span class="ui-badge muted">{{ rol.nombre }}</span>{% empty %}<span class="text-muted">Ninguno</span>{% endfor %}
+            </td>
+            <td>{% if perfil.usuario.is_active and perfil.activo %}<span class="ui-badge success">Activo</span>{% else %}<span class="ui-badge danger">Inactivo</span>{% endif %}</td>
+            <td class="ui-actions"><a href="{% url 'sistema:asignar_roles_detail' perfil.pk %}?embed=1"
+              data-open-tab="true" data-tab-id="asignar-roles-{{ perfil.pk }}"
+              data-tab-title="Roles - {{ perfil.usuario.username }}"
+              data-tab-icon="bi-person-check"
+              data-tab-url="{% url 'sistema:asignar_roles_detail' perfil.pk %}?embed=1"
+              title="{% if puede_asignar %}Administrar roles{% else %}Consultar roles{% endif %}"><i class="bi bi-shield-check"></i></a></td>
+          </tr>
+        {% empty %}<tr><td colspan="6"><div class="ui-empty"><i class="bi bi-search"></i><h4>Sin coincidencias</h4><p>No hay cuentas que coincidan con la búsqueda.</p></div></td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="ui-card mt-3">
+    <div class="ui-section-title"><div><h3><i class="bi bi-person-exclamation"></i> Trabajadores sin cuenta</h3><p>Expedientes que aún no pueden recibir roles del sistema.</p></div><span class="ui-badge muted">{{ trabajadores_sin_usuario|length }}</span></div>
+    {% if trabajadores_sin_usuario %}<div class="d-flex flex-wrap gap-2">{% for trabajador in trabajadores_sin_usuario %}<span class="ui-badge muted">{{ trabajador.nombre_completo }} · {{ trabajador.area.nombre|default:"Sin área" }}</span>{% endfor %}</div>
+    {% else %}<p class="text-muted mb-0">No hay trabajadores pendientes de cuenta.</p>{% endif %}
+  </div>
+  {% if usuarios_sin_perfil %}
+  <div class="ui-card mt-3">
+    <div class="ui-section-title"><div><h3><i class="bi bi-shield-exclamation"></i> Cuentas sin perfil institucional</h3><p>Requieren configurar su perfil antes de poder asignarles roles.</p></div><span class="ui-badge danger">{{ usuarios_sin_perfil|length }}</span></div>
+    <div class="d-flex flex-wrap gap-2">{% for usuario in usuarios_sin_perfil %}<span class="ui-badge muted">@{{ usuario.username }}</span>{% endfor %}</div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/modules/sistema/asignar_roles.js' %}"></script>{% endblock %}

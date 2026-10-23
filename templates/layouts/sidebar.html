@@ -917,6 +917,19 @@
                 </a>
                 {% endif %}
 
+                {% if request.user|puede_ver_modulo:"SISTEMA" %}
+                <a href="{% url 'sistema:asignar_roles' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="sistema-asignar-roles"
+                data-tab-title="Sistema - Asignar roles"
+                data-tab-icon="bi-person-check"
+                data-tab-url="{% url 'sistema:asignar_roles' %}?embed=1">
+                    <i class="bi bi-person-check"></i>
+                    <span>Asignar roles</span>
+                </a>
+                {% endif %}
+
                 {% if request.user|puede_ver_logs_operativos %}
                 <a href="{% url 'sistema:logs_operativos' %}?embed=1"
                 class="sidebar-sublink"

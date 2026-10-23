@@ -1,0 +1,55 @@
+{% extends 'base/base_embed.html' %}
+{% load static permisos_tags %}
+
+{% block title %}Roles de {{ usuario_obj.username }} | Sistema{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/sistema/sistema.css' %}">
+{% endblock %}
+
+{% block content %}
+{% tiene_permiso user "SISTEMA" "autorizar" as puede_asignar %}
+<section class="ui-page">
+  <div class="ui-header">
+    <div><h2><i class="bi bi-person-check"></i> Roles institucionales</h2><p>{{ usuario_obj.get_full_name|default:usuario_obj.username }} · @{{ usuario_obj.username }}</p></div>
+    <a href="{% url 'sistema:asignar_roles' %}?embed=1" class="ui-btn-light"><i class="bi bi-arrow-left"></i> Volver</a>
+  </div>
+
+  <div class="ui-detail-grid">
+    <div class="ui-detail-card">
+      <div class="ui-detail-title"><i class="bi bi-shield-fill-check"></i><h3>Rol principal</h3></div>
+      {% if perfil.rol %}<strong>{{ perfil.rol.nombre }}</strong><p class="text-muted mb-0">{{ perfil.rol.get_area_display }} · {{ perfil.rol.get_jerarquia_display }}</p>
+      {% else %}<span class="ui-badge danger">Sin rol principal</span>{% endif %}
+    </div>
+    <div class="ui-detail-card">
+      <div class="ui-detail-title"><i class="bi bi-person-vcard"></i><h3>Vinculación</h3></div>
+      {% if perfil.trabajador %}<strong>{{ perfil.trabajador.nombre_completo }}</strong><p class="text-muted mb-0">Trabajador contratado</p>
+      {% elif usuario_obj.personal_externo %}<strong>{{ usuario_obj.personal_externo.nombre_completo }}</strong><p class="text-muted mb-0">Personal externo</p>
+      {% else %}<strong>Usuario de sistema</strong><p class="text-muted mb-0">Sin expediente laboral</p>{% endif %}
+    </div>
+  </div>
+
+  <form method="post" action="{% url 'sistema:asignar_roles_update' perfil.pk %}" class="ui-card mt-3"
+        data-loader="true" data-loader-title="Actualizando roles...">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="ui-section-title"><div><h3>Roles adicionales</h3><p>Se suman al rol principal; no lo sustituyen y no se infieren desde el puesto.</p></div></div>
+    {% if form.roles_adicionales.errors %}<div class="alert alert-danger">{{ form.roles_adicionales.errors }}</div>{% endif %}
+    <fieldset {% if not puede_asignar %}disabled{% endif %}><div class="row g-2">
+      {% for opcion in form.roles_adicionales %}
+      <div class="col-12 col-md-6 col-xl-4"><label class="border rounded-3 p-3 d-flex gap-2 h-100 align-items-start">{{ opcion.tag }}<span>{{ opcion.choice_label }}</span></label></div>
+      {% empty %}<p class="text-muted">No existen otros roles activos disponibles.</p>{% endfor %}
+    </div></fieldset>
+    {% if puede_asignar %}<div class="ui-form-actions"><button class="ui-btn-primary" type="submit"><i class="bi bi-save"></i> Guardar roles adicionales</button></div>
+    {% else %}<div class="alert alert-info mt-3 mb-0">Consulta de solo lectura. Se requiere autorización de Sistema para modificar roles.</div>{% endif %}
+  </form>
+
+  <div class="ui-card mt-3">
+    <div class="ui-section-title"><div><h3><i class="bi bi-key"></i> Permisos efectivos</h3><p>Unión de rol principal, roles adicionales y excepciones individuales.</p></div></div>
+    <div class="ui-table-wrap"><table class="ui-table"><thead><tr><th>Módulo</th><th>Procedencia</th><th>Facultades</th></tr></thead><tbody>
+    {% for acceso in accesos_efectivos %}<tr><td><strong>{{ acceso.modulo.nombre }}</strong><small>{{ acceso.modulo.clave }}</small></td><td><span class="ui-badge muted">{{ acceso.origen }}</span>{% for rol in acceso.roles_origen %}<small>{{ rol.nombre }}</small>{% endfor %}</td><td>{% if acceso.puede_ver %}<span class="ui-badge success">Ver</span>{% endif %} {% if acceso.puede_crear %}<span class="ui-badge success">Crear</span>{% endif %} {% if acceso.puede_editar %}<span class="ui-badge success">Editar</span>{% endif %} {% if acceso.puede_autorizar %}<span class="ui-badge success">Autorizar</span>{% endif %} {% if acceso.puede_eliminar %}<span class="ui-badge danger">Eliminar</span>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="3">Sin permisos efectivos.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+</section>
+{% endblock %}

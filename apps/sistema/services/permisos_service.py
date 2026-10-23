@@ -6,6 +6,46 @@ from apps.sistema.models import (
 )
 
 
+CAMPOS_PERMISO = (
+    'puede_ver', 'puede_crear', 'puede_editar', 'puede_eliminar',
+    'puede_autorizar', 'puede_enviar', 'puede_registrar_entrada_manual',
+    'puede_ver_logs_operativos', 'puede_preparar_material',
+    'puede_entregar_material', 'puede_conciliar_devolucion',
+    'puede_ajustar_inventario', 'puede_trasladar_inventario',
+    'puede_resolver_incidencias', 'puede_administrar_catalogos',
+)
+
+
+def roles_efectivos_perfil(perfil):
+    """Rol principal y adicionales activos, sin duplicados y en orden estable."""
+    if not perfil or not perfil.activo:
+        return ()
+    roles = []
+    if perfil.rol_id and perfil.rol.activo:
+        roles.append(perfil.rol)
+    roles.extend(perfil.roles_adicionales.filter(activo=True).order_by('area', 'jerarquia', 'clave'))
+    return tuple({rol.pk: rol for rol in roles}.values())
+
+
+def permisos_roles_efectivos(perfil, modulo=None):
+    roles = roles_efectivos_perfil(perfil)
+    if not roles:
+        return PermisoRolModulo.objects.none()
+    consulta = PermisoRolModulo.objects.select_related('rol', 'modulo').filter(
+        rol__in=roles, modulo__activo=True,
+    )
+    if modulo is not None:
+        consulta = consulta.filter(modulo=modulo)
+    return consulta
+
+
+def resumen_permisos_roles(perfil, modulo):
+    permisos = list(permisos_roles_efectivos(perfil, modulo))
+    resumen = {campo: any(getattr(item, campo, False) for item in permisos) for campo in CAMPOS_PERMISO}
+    resumen['roles'] = tuple(item.rol for item in permisos)
+    return resumen
+
+
 def obtener_perfil_usuario(user):
     if not user or not user.is_authenticated:
         return None
@@ -28,18 +68,8 @@ def obtener_permiso_rol(perfil, clave_modulo):
     if not perfil:
         return None
 
-    roles_ids = list(
-        perfil.roles_adicionales.filter(activo=True).values_list('pk', flat=True)
-    )
-    if perfil.rol_id and perfil.rol.activo:
-        roles_ids.append(perfil.rol_id)
-    if not roles_ids:
-        return None
-
-    return PermisoRolModulo.objects.select_related('modulo').filter(
-        rol_id__in=roles_ids,
+    return permisos_roles_efectivos(perfil).filter(
         modulo__clave=clave_modulo,
-        modulo__activo=True
     ).order_by('pk').first()
 
 
@@ -140,11 +170,9 @@ def usuario_puede_ver_logs_operativos(user):
     permiso_explicito = usuario_tiene_permiso(
         user, 'SISTEMA', 'ver_logs_operativos'
     )
-    rol = perfil.rol
+    roles = roles_efectivos_perfil(perfil)
     direccion_vigente = bool(
-        rol
-        and rol.activo
-        and rol.area == rol.AreaSistema.DIRECCION
+        any(rol.area == rol.AreaSistema.DIRECCION for rol in roles)
         and usuario_tiene_permiso(user, 'DIRECCION', 'ver')
     )
     return permiso_explicito or direccion_vigente
@@ -165,7 +193,7 @@ def obtener_modulos_visibles_usuario(user):
     modulos_ids = set()
 
     permisos_rol = PermisoRolModulo.objects.filter(
-        rol=perfil.rol,
+        rol__in=roles_efectivos_perfil(perfil),
         modulo__activo=True,
         puede_ver=True
     ).values_list('modulo_id', flat=True)
@@ -230,25 +258,22 @@ def obtener_accesos_efectivos_usuario(user):
         return []
 
     for modulo in modulos:
-        permiso_rol = PermisoRolModulo.objects.filter(
-            rol=perfil.rol,
-            modulo=modulo
-        ).first() if perfil.rol else None
+        permisos_rol = list(permisos_roles_efectivos(perfil, modulo))
 
         permiso_individual = PermisoUsuarioModulo.objects.filter(
             perfil=perfil,
             modulo=modulo
         ).first()
 
-        puede_ver_rol = permiso_rol.puede_ver if permiso_rol else False
-        puede_crear_rol = permiso_rol.puede_crear if permiso_rol else False
-        puede_editar_rol = permiso_rol.puede_editar if permiso_rol else False
-        puede_eliminar_rol = permiso_rol.puede_eliminar if permiso_rol else False
-        puede_autorizar_rol = permiso_rol.puede_autorizar if permiso_rol else False
-        puede_enviar_rol = permiso_rol.puede_enviar if permiso_rol else False
-        puede_entrada_manual_rol = permiso_rol.puede_registrar_entrada_manual if permiso_rol else False
-        puede_logs_rol = permiso_rol.puede_ver_logs_operativos if permiso_rol else False
-        granulares_rol = {campo: getattr(permiso_rol, campo, False) for campo in (
+        puede_ver_rol = any(item.puede_ver for item in permisos_rol)
+        puede_crear_rol = any(item.puede_crear for item in permisos_rol)
+        puede_editar_rol = any(item.puede_editar for item in permisos_rol)
+        puede_eliminar_rol = any(item.puede_eliminar for item in permisos_rol)
+        puede_autorizar_rol = any(item.puede_autorizar for item in permisos_rol)
+        puede_enviar_rol = any(item.puede_enviar for item in permisos_rol)
+        puede_entrada_manual_rol = any(item.puede_registrar_entrada_manual for item in permisos_rol)
+        puede_logs_rol = any(item.puede_ver_logs_operativos for item in permisos_rol)
+        granulares_rol = {campo: any(getattr(item, campo, False) for item in permisos_rol) for campo in (
             'puede_preparar_material', 'puede_entregar_material',
             'puede_conciliar_devolucion', 'puede_ajustar_inventario',
             'puede_trasladar_inventario', 'puede_resolver_incidencias',
@@ -288,18 +313,27 @@ def obtener_accesos_efectivos_usuario(user):
         ]):
             continue
 
-        if permiso_rol and permiso_individual:
-            origen = 'Rol + Usuario'
-        elif permiso_individual:
-            origen = 'Usuario'
-        elif permiso_rol:
-            origen = 'Rol'
+        roles_origen = tuple(item.rol for item in permisos_rol if any(
+            getattr(item, campo, False) for campo in CAMPOS_PERMISO
+        ))
+        permiso_individual_activo = bool(
+            permiso_individual and any(
+                getattr(permiso_individual, campo, False) for campo in CAMPOS_PERMISO
+            )
+        )
+        if roles_origen and permiso_individual_activo:
+            origen = 'Roles institucionales + permiso individual'
+        elif permiso_individual_activo:
+            origen = 'Permiso individual'
+        elif roles_origen:
+            origen = 'Roles institucionales'
         else:
             origen = 'Sin origen'
 
         accesos.append({
             'modulo': modulo,
             'origen': origen,
+            'roles_origen': roles_origen,
             'puede_ver': puede_ver,
             'puede_crear': puede_crear,
             'puede_editar': puede_editar,

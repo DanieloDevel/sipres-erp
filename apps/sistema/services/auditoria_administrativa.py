@@ -16,6 +16,9 @@ ACCIONES_PERMISOS = (
     "PERMISOS_ROL_MODIFICADOS", "PERMISOS_USUARIO_OTORGADOS",
     "PERMISOS_USUARIO_REVOCADOS", "PERMISOS_USUARIO_MODIFICADOS",
 )
+ACCIONES_ROLES_ADICIONALES = (
+    "ROL_ADICIONAL_ASIGNADO", "ROL_ADICIONAL_RETIRADO",
+)
 
 for accion in ACCIONES_USUARIO:
     registrar_politica_evento(
@@ -48,6 +51,13 @@ for accion in ACCIONES_PERMISOS:
             "antes": {"permisos": "__CODIGOS_MODULO__"},
             "despues": {"permisos": "__CODIGOS_MODULO__"},
         },
+    )
+for accion in ACCIONES_ROLES_ADICIONALES:
+    registrar_politica_evento(
+        accion,
+        antes=("roles",), despues=("roles",),
+        referencias=("usuario_id", "rol_id"),
+        metadatos=("operacion",),
     )
 
 registrar_politica_evento(
