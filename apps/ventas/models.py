@@ -1181,14 +1181,9 @@ class Cotizacion(models.Model):
 
     @classmethod
     def obtener_siguiente_consecutivo(cls):
-        maximo = cls.objects.aggregate(max_consecutivo=Max("consecutivo"))[
-            "max_consecutivo"
-        ]
+        from .services.folios_cotizacion import asignar_consecutivo_nuevo
 
-        if not maximo:
-            return cls.CONSECUTIVO_INICIAL + 1
-
-        return maximo + 1
+        return asignar_consecutivo_nuevo(cls)
 
     def generar_folio(self):
         folio_base = f"GDS/XAL-{self.consecutivo:05d}"
@@ -1399,11 +1394,17 @@ class Cotizacion(models.Model):
         self.resultado_validacion = {}
     
     def save(self, *args, **kwargs):
+        es_nueva = self._state.adding
         if not self.consecutivo:
             self.consecutivo = self.obtener_siguiente_consecutivo()
 
         if not self.version:
             self.version = 1
+
+        if es_nueva:
+            from .services.folios_cotizacion import validar_cotizacion_nueva
+
+            validar_cotizacion_nueva(self)
 
         self.folio = self.generar_folio()
 

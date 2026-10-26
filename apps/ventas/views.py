@@ -93,6 +93,7 @@ from apps.sistema.services.auditoria_ventas import (
     totales_cotizacion,
 )
 from apps.ventas.services.responsables import obtener_responsable_ventas_fijo
+from apps.ventas.services.folios_cotizacion import proteger_creacion_cotizacion
 from apps.ventas.services.presentacion_correcciones import presentar_correccion
 from apps.ventas.services.autorizaciones import (
     aprobar_revision,
@@ -2283,6 +2284,7 @@ def adicionales_por_cotizar(request):
 @login_required
 @permiso_modulo_required("VENTAS", "editar")
 @require_POST
+@proteger_creacion_cotizacion
 @transaction.atomic
 def cotizacion_adicional_crear(request, original_pk):
     original = get_object_or_404(Cotizacion.objects.select_for_update(), pk=original_pk, activo=True)
@@ -3434,6 +3436,7 @@ def cotizacion_revision_ventas_corregir(request, pk):
 
 @login_required
 @permiso_modulo_required("VENTAS", "crear")
+@proteger_creacion_cotizacion
 @transaction.atomic
 def cotizacion_create(request, expediente_pk):
     from .services.flujo_expediente import (
@@ -8306,6 +8309,7 @@ def site_survey_crear_expediente(request, pk):
 
 @login_required
 @permiso_modulo_required("VENTAS", "crear")
+@proteger_creacion_cotizacion
 @transaction.atomic
 def site_survey_crear_cotizacion(request, pk):
     from .services.flujo_expediente import (

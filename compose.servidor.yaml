@@ -51,6 +51,8 @@ services:
       SITE_SURVEY_API_KEY: ""
       GEMINI_API_KEY: ""
       CENTRO_REPORTES_EXTERNAL_URL: ""
+      COTIZACION_FOLIO_MODO: ${COTIZACION_FOLIO_MODO:-DESHABILITADO}
+      COTIZACION_FOLIO_PILOTO_RESERVADO: ${COTIZACION_FOLIO_PILOTO_RESERVADO:-}
     volumes:
       - sipres_servidor_media:/app/media-servidor
       - sipres_servidor_static:/app/staticfiles-servidor
