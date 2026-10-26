@@ -20,6 +20,10 @@ class Command(BaseCommand):
             ('PROYECTOS', 'OPERATIVO_AREA'),
             ('PROYECTOS', 'AUXILIAR_AREA'),
 
+            ('COMPRAS', 'JEFE_AREA'),
+            ('COMPRAS', 'OPERATIVO_AREA'),
+            ('COMPRAS', 'AUXILIAR_AREA'),
+
             ('CONTADURIA', 'JEFE_AREA'),
             ('CONTADURIA', 'OPERATIVO_AREA'),
             ('CONTADURIA', 'AUXILIAR_AREA'),
@@ -131,7 +135,7 @@ class Command(BaseCommand):
                 'clave': 'COMPRAS',
                 'nombre': 'Compras',
                 'icono': 'bi bi-cart-check',
-                'url_name': '',
+                'url_name': 'compras:index',
                 'orden': 7,
             },
             {
@@ -203,6 +207,7 @@ class Command(BaseCommand):
             RolSistema.AreaSistema.ALMACENISTA: 'ALMACEN',
             RolSistema.AreaSistema.VENTAS: 'VENTAS',
             RolSistema.AreaSistema.PROYECTOS: 'PROYECTOS',
+            RolSistema.AreaSistema.COMPRAS: 'COMPRAS',
             RolSistema.AreaSistema.CONTADURIA: 'FINANZAS',
             RolSistema.AreaSistema.MESA_AYUDA: 'MESA_AYUDA',
             RolSistema.AreaSistema.DIRECCION: 'DIRECCION',

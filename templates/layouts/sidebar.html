@@ -386,6 +386,29 @@
         </div>
         {% endif %}
 
+        <!-- Compras -->
+        {% if request.user|puede_ver_modulo:"COMPRAS" %}
+        <div class="sidebar-group">
+            <button class="sidebar-link sidebar-toggle" type="button" title="Compras">
+                <i class="bi bi-cart-check"></i><span>Compras</span>
+            </button>
+            <div class="sidebar-submenu">
+                <a href="{% url 'compras:index' %}?embed=1" class="sidebar-sublink"
+                   data-open-tab="true" data-tab-id="compras-dashboard"
+                   data-tab-title="Compras" data-tab-icon="bi-cart-check"
+                   data-tab-url="{% url 'compras:index' %}?embed=1">
+                    <i class="bi bi-speedometer2"></i><span>Panel principal</span>
+                </a>
+                <a href="{% url 'compras:solicitudes' %}?embed=1" class="sidebar-sublink"
+                   data-open-tab="true" data-tab-id="compras-solicitudes"
+                   data-tab-title="Compras - Solicitudes" data-tab-icon="bi-inbox"
+                   data-tab-url="{% url 'compras:solicitudes' %}?embed=1">
+                    <i class="bi bi-inbox"></i><span>Solicitudes</span>
+                </a>
+            </div>
+        </div>
+        {% endif %}
+
         <!-- Almacén -->
         {% if request.user|puede_ver_modulo:"ALMACEN" %}
         <div class="sidebar-group">
@@ -416,6 +439,28 @@
                 data-tab-url="{% url 'almacen:requisiciones_pendientes' %}?embed=1">
                     <i class="bi bi-clipboard-check"></i>
                     <span>Requisiciones</span>
+                </a>
+
+                <a href="{% url 'almacen:solicitud_compra_nueva' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-solicitud-compra-nueva"
+                data-tab-title="Almacén - Solicitar reabastecimiento"
+                data-tab-icon="bi-cart-plus"
+                data-tab-url="{% url 'almacen:solicitud_compra_nueva' %}?embed=1">
+                    <i class="bi bi-cart-plus"></i>
+                    <span>Solicitar reabastecimiento</span>
+                </a>
+
+                <a href="{% url 'almacen:solicitudes_compra_enviadas' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-solicitudes-compra"
+                data-tab-title="Almacén - Solicitudes enviadas"
+                data-tab-icon="bi-send-check"
+                data-tab-url="{% url 'almacen:solicitudes_compra_enviadas' %}?embed=1">
+                    <i class="bi bi-send-check"></i>
+                    <span>Solicitudes enviadas</span>
                 </a>
 
                 <a href="{% url 'almacen:productos' %}?embed=1"

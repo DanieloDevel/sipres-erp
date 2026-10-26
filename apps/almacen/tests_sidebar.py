@@ -1,3 +1,6 @@
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase
@@ -25,6 +28,11 @@ class SidebarAlmacenTests(TestCase):
         self.assertIn(f'{reverse("almacen:entregas_internas")}?embed=1', contenido)
         self.assertIn('data-tab-id="almacen-abastecimiento-interno"', contenido)
         self.assertIn('data-tab-title="Almacén - Abastecimiento interno"', contenido)
+        self.assertIn(f'{reverse("almacen:solicitud_compra_nueva")}?embed=1', contenido)
+        self.assertIn('data-tab-id="almacen-solicitud-compra-nueva"', contenido)
+        self.assertIn(f'{reverse("almacen:solicitudes_compra_enviadas")}?embed=1', contenido)
+        self.assertIn('data-tab-id="almacen-solicitudes-compra"', contenido)
+        self.assertIn('data-tab-title="Almacén - Solicitudes enviadas"', contenido)
 
     def test_usuario_sin_permiso_no_visualiza_opciones_de_almacen(self):
         usuario = get_user_model().objects.create_user(
@@ -36,3 +44,10 @@ class SidebarAlmacenTests(TestCase):
 
         self.assertNotIn('data-tab-id="almacen-paqueteria"', contenido)
         self.assertNotIn('data-tab-id="almacen-abastecimiento-interno"', contenido)
+        self.assertNotIn('data-tab-id="almacen-solicitudes-compra"', contenido)
+
+    def test_sidebar_distingue_rutas_de_almacen_y_compras_en_worktabs(self):
+        contenido = (Path(settings.BASE_DIR) / 'static/js/base/sidebar-menu.js').read_text()
+        self.assertIn('url.pathname.startsWith("/almacen/")', contenido)
+        self.assertIn('url.pathname.startsWith("/compras/")', contenido)
+        self.assertIn('texto.startsWith("compras")', contenido)

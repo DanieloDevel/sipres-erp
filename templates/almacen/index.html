@@ -68,6 +68,16 @@
 
         <div class="almacen-operacion-grid">
 
+            <a href="{% url 'almacen:solicitud_compra_nueva' %}?embed=1"
+               class="almacen-operacion-card"
+               data-open-tab="true" data-tab-id="almacen-solicitar-reabastecimiento"
+               data-tab-title="Solicitar reabastecimiento" data-tab-icon="bi-cart-plus"
+               data-tab-url="{% url 'almacen:solicitud_compra_nueva' %}?embed=1">
+                <div class="almacen-operacion-icono"><i class="bi bi-cart-plus"></i></div>
+                <div class="almacen-operacion-contenido"><h3>Solicitar reabastecimiento</h3><p>Envía a Compras una necesidad de stock sin modificar existencias.</p></div>
+                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
+            </a>
+
             <a href="{% url 'almacen:entregas_internas' %}?embed=1"
                class="almacen-operacion-card"
                data-open-tab="true"

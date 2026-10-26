@@ -1248,6 +1248,14 @@ def requisicion_material_confirmar_decisiones_proyectos(request, pk):
             "actualizado_en",
         ]
     )
+    if requisicion.estado == RequisicionMaterialVenta.EstadoRequisicion.LISTA_PARA_COMPRAS:
+        # Dependencia explícita Proyectos → Compras; Compras no se aloja en Almacén.
+        from apps.compras.services import crear_solicitud_desde_requisicion
+
+        crear_solicitud_desde_requisicion(
+            requisicion_id=requisicion.pk,
+            usuario=request.user,
+        )
     try:
         preparacion, preparacion_creada = solicitar_visita_inicial(
             requisicion_id=requisicion.pk,

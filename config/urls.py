@@ -32,6 +32,7 @@ urlpatterns = [
     path("ventas/", include("apps.ventas.urls")),
     path("proyectos/", include("apps.proyectos.urls")),
     path("almacen/", include("apps.almacen.urls")),
+    path("compras/", include("apps.compras.urls")),
     path(
         "api/site-surveys/recibir/",
         ventas_api_views.recibir_site_survey_api,

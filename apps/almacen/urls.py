@@ -4,11 +4,33 @@ from apps.proyectos import views as proyectos_views
 from . import views
 from . import views_paqueteria
 from . import views_entregas_internas
+from . import views_solicitudes_compra
+from apps.compras import views as compras_views
 
 app_name = "almacen"
 
 urlpatterns = [
     path("", views.almacen_index, name="index"),
+    path(
+        "solicitudes-compra/",
+        views_solicitudes_compra.solicitudes_compra_enviadas,
+        name="solicitudes_compra_enviadas",
+    ),
+    path(
+        "solicitudes-compra/nueva/",
+        compras_views.reabastecimiento_nuevo,
+        name="solicitud_compra_nueva",
+    ),
+    path(
+        "solicitudes-compra/<int:pk>/",
+        views_solicitudes_compra.solicitud_compra_detalle,
+        name="solicitud_compra_detalle",
+    ),
+    path(
+        "solicitudes-compra/<int:pk>/documento/",
+        views_solicitudes_compra.solicitud_compra_documento,
+        name="solicitud_compra_documento",
+    ),
     path("paqueteria/", views_paqueteria.paqueteria_index, name="paqueteria"),
     path("paqueteria/registrar/", views_paqueteria.paqueteria_registrar, name="paqueteria_registrar"),
     path("paqueteria/<int:pk>/", views_paqueteria.paqueteria_detalle, name="paqueteria_detalle"),

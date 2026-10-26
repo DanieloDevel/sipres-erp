@@ -114,6 +114,7 @@ INSTALLED_APPS = [
     'apps.ventas.apps.VentasConfig',
     'apps.proyectos.apps.ProyectosConfig',
     'apps.almacen.apps.AlmacenConfig',
+    'apps.compras.apps.ComprasConfig',
 ]
 
 MIDDLEWARE = [

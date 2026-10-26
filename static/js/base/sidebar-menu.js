@@ -167,6 +167,10 @@ document.addEventListener("DOMContentLoaded", () => {
             return "Proyectos";
         }
 
+        if (texto.startsWith("compras")) {
+            return "Compras";
+        }
+
         if (texto.startsWith("almacen")) {
             return "Almacén";
         }
@@ -197,6 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (url.origin !== window.location.origin) return null;
             if (url.pathname.startsWith("/proyectos/")) return "Proyectos";
             if (url.pathname.startsWith("/almacen/")) return "Almacén";
+            if (url.pathname.startsWith("/compras/")) return "Compras";
             if (url.pathname.startsWith("/direccion/")) return "Dirección";
             if (url.pathname.startsWith("/ventas/")) return "Ventas";
             return null;

@@ -1,0 +1,35 @@
+{% extends 'base/base_embed.html' %}{% load static %}
+{% block title %}Almacén - Solicitar reabastecimiento | SiPREs{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}
+{% block content %}
+<main class="compras-page container-fluid py-4">
+  <header class="compras-header mb-4"><div><span class="compras-kicker">Almacén → Compras</span><h1>Solicitar reabastecimiento</h1><p>Reúne varios materiales en una sola requisición, sin modificar existencias ni reservas.</p></div></header>
+  <form method="post" id="reabastecimiento-form" class="card compras-card" data-search-url="{% url 'compras:buscar_productos' %}" data-sipres-loader-title="Enviando solicitud" data-sipres-loader-message="Registrando la necesidad para Compras.">
+    <div class="card-body">{% csrf_token %}{{ form.clave_idempotencia }}{{ form.partidas_json }}
+      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      {% for error in form.partidas_json.errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+      <div class="row g-3 mb-4">
+        <div class="col-md-6"><label class="form-label" for="{{ form.almacen.id_for_label }}">Almacén destino</label>{{ form.almacen }}{% for error in form.almacen.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>
+        <div class="col-md-6"><label class="form-label" for="{{ form.prioridad.id_for_label }}">Prioridad</label>{{ form.prioridad }}{% for error in form.prioridad.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>
+        <div class="col-12"><label class="form-label" for="{{ form.motivo.id_for_label }}">Motivo</label>{{ form.motivo }}{% for error in form.motivo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>
+      </div>
+
+      <section class="compras-builder border rounded-3 p-3 mb-3" aria-labelledby="catalogo-heading">
+        <h2 class="h5" id="catalogo-heading">Agregar productos del catálogo</h2>
+        <div class="input-group"><span class="input-group-text"><i class="bi bi-search"></i></span><input type="search" id="producto-search" class="form-control" placeholder="Código PRD, nombre, descripción, marca, modelo o número de parte" autocomplete="off"></div>
+        <div id="producto-search-status" class="form-text">Selecciona primero el almacén y escribe al menos dos caracteres.</div>
+        <div id="producto-search-results" class="list-group mt-2" role="listbox"></div>
+      </section>
+
+      <section class="compras-builder border rounded-3 p-3 mb-4" aria-labelledby="manual-heading">
+        <div class="d-flex justify-content-between align-items-center gap-2"><div><h2 class="h5 mb-1" id="manual-heading">Material no catalogado</h2><p class="small text-muted mb-0">Se registra como necesidad descriptiva; no crea un producto.</p></div><button type="button" class="btn btn-outline-primary" id="agregar-manual"><i class="bi bi-plus-circle"></i> Agregar descriptivo</button></div>
+      </section>
+
+      <section aria-labelledby="partidas-heading"><div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h5 mb-0" id="partidas-heading">Partidas de la requisición</h2><span class="badge text-bg-primary" id="partidas-count">0</span></div><div id="partidas-empty" class="alert alert-light border">Todavía no hay partidas.</div><div id="partidas-list" class="vstack gap-2"></div></section>
+      <div class="d-flex gap-2 justify-content-end mt-4"><a class="btn btn-outline-secondary" href="{% url 'almacen:solicitudes_compra_enviadas' %}?embed=1">Cancelar</a><button class="btn btn-primary" type="submit"><i class="bi bi-send"></i> Enviar requisición a Compras</button></div>
+    </div>
+  </form>
+  <template id="manual-template"><div class="compras-partida card"><div class="card-body row g-2 align-items-end"><div class="col-md-5"><label class="form-label">Descripción</label><input class="form-control partida-descripcion" maxlength="500" required></div><div class="col-md-2"><label class="form-label">Unidad</label><select class="form-select partida-unidad" required><option value="">Seleccionar</option>{% for unidad in unidades %}<option value="{{ unidad.pk }}" data-clave="{{ unidad.clave }}">{{ unidad }}</option>{% endfor %}</select></div><div class="col-md-2"><label class="form-label">Cantidad</label><input type="number" class="form-control partida-cantidad" min="0.01" step="0.01" required></div><div class="col-md-3 compras-partida-actions"><button type="button" class="btn btn-outline-secondary partida-arriba" aria-label="Mover arriba"><i class="bi bi-arrow-up"></i></button><button type="button" class="btn btn-outline-secondary partida-abajo" aria-label="Mover abajo"><i class="bi bi-arrow-down"></i></button><button type="button" class="btn btn-outline-danger partida-quitar"><i class="bi bi-trash"></i> Quitar</button></div></div></div></template>
+</main>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/modules/compras/reabastecimiento.js' %}"></script>{% endblock %}

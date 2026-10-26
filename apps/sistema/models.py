@@ -22,6 +22,7 @@ class RolSistema(models.Model):
         CHOFERES = 'CHOFERES', 'Choferes'
         COCINA = 'COCINA', 'Cocina'
         SOPORTE_TECNICO = 'SOPORTE_TECNICO', 'Soporte técnico'
+        COMPRAS = 'COMPRAS', 'Compras'
 
     class Jerarquia(models.TextChoices):
         JEFE_AREA = 'JEFE_AREA', 'Jefe de área'

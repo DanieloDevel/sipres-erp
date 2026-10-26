@@ -1,0 +1,21 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Compras | SiPREs{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}
+{% block content %}
+<main class="compras-page container-fluid py-4">
+  <header class="compras-header mb-4">
+    <div><span class="compras-kicker"><i class="bi bi-cart-check"></i> Compras</span><h1>Panel principal</h1><p>Necesidades de material recibidas desde servicios y reabastecimiento.</p></div>
+    <a class="btn btn-primary" href="{% url 'compras:solicitudes' %}?embed=1"><i class="bi bi-inbox"></i> Ver solicitudes</a>
+  </header>
+  <section class="row g-3 mb-4">
+    <div class="col-md-4"><div class="compras-metric"><span>Total recibidas</span><strong>{{ resumen.total|default:0 }}</strong></div></div>
+    <div class="col-md-4"><div class="compras-metric"><span>Servicios</span><strong>{{ resumen.servicios|default:0 }}</strong></div></div>
+    <div class="col-md-4"><div class="compras-metric"><span>Reabastecimiento</span><strong>{{ resumen.reabastecimientos|default:0 }}</strong></div></div>
+  </section>
+  <section class="card compras-card"><div class="card-body"><div class="d-flex justify-content-between align-items-center mb-3"><h2 class="h5 mb-0">Solicitudes recientes</h2></div>
+    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Folio</th><th>Origen</th><th>Prioridad</th><th>Responsable</th><th>Fecha</th></tr></thead><tbody>
+    {% for item in recientes %}<tr><td><a href="{% url 'compras:solicitud_detalle' item.pk %}?embed=1">{{ item.folio }}</a></td><td>{{ item.get_origen_display }}</td><td>{{ item.get_prioridad_display }}</td><td>{{ item.solicitada_por.get_full_name|default:item.solicitada_por.username }}</td><td>{{ item.creado_en|date:'d/m/Y H:i' }}</td></tr>{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">No hay solicitudes de compra.</td></tr>{% endfor %}
+    </tbody></table></div></div></section>
+</main>
+{% endblock %}
