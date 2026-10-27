@@ -405,6 +405,24 @@
                    data-tab-url="{% url 'compras:solicitudes' %}?embed=1">
                     <i class="bi bi-inbox"></i><span>Solicitudes</span>
                 </a>
+                <a href="{% url 'compras:proveedores' %}?embed=1" class="sidebar-sublink"
+                   data-open-tab="true" data-tab-id="compras-proveedores"
+                   data-tab-title="Compras - Proveedores" data-tab-icon="bi-buildings"
+                   data-tab-url="{% url 'compras:proveedores' %}?embed=1">
+                    <i class="bi bi-buildings"></i><span>Proveedores</span>
+                </a>
+                <a href="{% url 'compras:cotizaciones_proveedor' %}?embed=1" class="sidebar-sublink"
+                   data-open-tab="true" data-tab-id="compras-cotizaciones-proveedor"
+                   data-tab-title="Compras - Cotizaciones de proveedores" data-tab-icon="bi-receipt"
+                   data-tab-url="{% url 'compras:cotizaciones_proveedor' %}?embed=1">
+                    <i class="bi bi-receipt"></i><span>Cotizaciones de proveedores</span>
+                </a>
+                <a href="{% url 'compras:comparativos_compra' %}?embed=1" class="sidebar-sublink"
+                   data-open-tab="true" data-tab-id="compras-comparativos"
+                   data-tab-title="Compras - Comparativos" data-tab-icon="bi-bar-chart"
+                   data-tab-url="{% url 'compras:comparativos_compra' %}?embed=1">
+                    <i class="bi bi-bar-chart"></i><span>Comparativos de compra</span>
+                </a>
             </div>
         </div>
         {% endif %}

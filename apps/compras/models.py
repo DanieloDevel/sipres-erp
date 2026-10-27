@@ -1,10 +1,24 @@
-import uuid
-from decimal import Decimal
+import uuid as uuid_lib
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
+
+from apps.core.validadores_archivos import validar_archivo_privado
+
+
+def validar_documento_cotizacion_proveedor(archivo):
+    return validar_archivo_privado(archivo, permitir_pdf=True)
+
+
+CENTAVO = Decimal("0.01")
+
+
+def redondear_moneda(valor):
+    return Decimal(valor).quantize(CENTAVO, rounding=ROUND_HALF_UP)
 
 
 class SolicitudCompra(models.Model):
@@ -24,7 +38,7 @@ class SolicitudCompra(models.Model):
         ALTA = "ALTA", "Alta"
         URGENTE = "URGENTE", "Urgente"
 
-    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    uuid = models.UUIDField(default=uuid_lib.uuid4, unique=True, editable=False)
     clave_idempotencia = models.UUIDField(unique=True, blank=True, null=True, editable=False)
     folio = models.CharField(max_length=32, unique=True, editable=False)
     origen = models.CharField(max_length=24, choices=Origen.choices)
@@ -186,3 +200,362 @@ class DestinoSolicitudCompra(models.Model):
 
     def __str__(self):
         return f"{self.partida} → {self.get_tipo_display()}"
+
+
+class Proveedor(models.Model):
+    nombre = models.CharField(max_length=180, unique=True)
+    rfc = models.CharField(max_length=13, unique=True, blank=True, null=True)
+    contacto = models.CharField(max_length=180, blank=True)
+    telefono = models.CharField(max_length=30, blank=True)
+    correo = models.EmailField(blank=True)
+    direccion = models.TextField(blank=True)
+    sitio_web = models.URLField(blank=True)
+    numero_cliente = models.CharField(max_length=80, blank=True)
+    observaciones = models.TextField(blank=True)
+    activo = models.BooleanField(default=True)
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="proveedores_creados")
+    actualizado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="proveedores_actualizados")
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["nombre"]
+
+    def clean(self):
+        super().clean()
+        self.nombre = " ".join((self.nombre or "").split())
+        self.rfc = (self.rfc or "").strip().upper() or None
+        duplicado = type(self).objects.exclude(pk=self.pk).filter(nombre__iexact=self.nombre).exists()
+        if duplicado:
+            raise ValidationError({"nombre": "Ya existe un proveedor con este nombre."})
+        if self.rfc and type(self).objects.exclude(pk=self.pk).filter(rfc__iexact=self.rfc).exists():
+            raise ValidationError({"rfc": "Ya existe un proveedor con este RFC."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.nombre
+
+
+class CotizacionProveedor(models.Model):
+    class Estado(models.TextChoices):
+        BORRADOR = "BORRADOR", "Borrador"
+        CAPTURADA = "CAPTURADA", "Capturada"
+        CANCELADA = "CANCELADA", "Cancelada"
+
+    class Modalidad(models.TextChoices):
+        FISICA = "FISICA", "Compra física"
+        EN_LINEA = "EN_LINEA", "Compra en línea"
+
+    class TratamientoIVA(models.TextChoices):
+        INCLUIDO = "INCLUIDO", "IVA incluido"
+        ADICIONAL = "ADICIONAL", "IVA adicional"
+        NO_ESPECIFICADO = "NO_ESPECIFICADO", "No especificado"
+
+    class TratamientoIVACosto(models.TextChoices):
+        INCLUIDO = "INCLUIDO", "IVA incluido"
+        ADICIONAL = "ADICIONAL", "IVA adicional"
+        NO_APLICA = "NO_APLICA", "No aplica IVA"
+        NO_ESPECIFICADO = "NO_ESPECIFICADO", "No especificado"
+
+    class ModalidadEntrega(models.TextChoices):
+        DOMICILIO = "DOMICILIO", "Entrega en domicilio"
+        PAQUETERIA = "PAQUETERIA", "Envío por paquetería"
+        RECOLECCION = "RECOLECCION", "Recolección con proveedor"
+        OTRA = "OTRA", "Otra modalidad"
+
+    uuid = models.UUIDField(default=uuid_lib.uuid4, unique=True, editable=False)
+    clave_idempotencia = models.UUIDField(default=uuid_lib.uuid4, unique=True, editable=False)
+    solicitud = models.ForeignKey(SolicitudCompra, on_delete=models.PROTECT, related_name="cotizaciones_proveedor")
+    proveedor = models.ForeignKey(Proveedor, on_delete=models.PROTECT, related_name="cotizaciones")
+    referencia = models.CharField(max_length=120, blank=True)
+    fecha_cotizacion = models.DateField(default=timezone.localdate)
+    vigencia_hasta = models.DateField(blank=True, null=True)
+    modalidad = models.CharField(max_length=20, choices=Modalidad.choices)
+    moneda = models.CharField(max_length=3, default="MXN")
+    tratamiento_iva = models.CharField(max_length=24, choices=TratamientoIVA.choices, default=TratamientoIVA.NO_ESPECIFICADO)
+    tasa_iva = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("16.00"))
+    descuento = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    costo_envio = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    otros_costos = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    tratamiento_iva_envio = models.CharField(
+        max_length=24, choices=TratamientoIVACosto.choices,
+        default=TratamientoIVACosto.NO_ESPECIFICADO,
+    )
+    tratamiento_iva_otros = models.CharField(
+        max_length=24, choices=TratamientoIVACosto.choices,
+        default=TratamientoIVACosto.NO_ESPECIFICADO,
+    )
+    tiempo_entrega = models.CharField(max_length=180, blank=True)
+    modalidad_entrega = models.CharField(max_length=20, choices=ModalidadEntrega.choices, blank=True)
+    lugar_entrega = models.CharField(max_length=250, blank=True)
+    costos_adicionales_confirmados = models.BooleanField(
+        default=False,
+        help_text="Confirma que envío y otros costos están registrados, incluso cuando sean cero.",
+    )
+    observaciones = models.TextField(blank=True)
+    condiciones_comerciales = models.TextField(blank=True)
+    estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.CAPTURADA)
+    capturada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="cotizaciones_proveedor_capturadas")
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+    version_edicion = models.PositiveIntegerField(default=1, editable=False)
+
+    class Meta:
+        ordering = ["-creado_en", "-pk"]
+
+    @property
+    def subtotal(self):
+        return redondear_moneda(sum((p.subtotal for p in self.partidas.all()), Decimal("0")))
+
+    @property
+    def base_comparable(self):
+        return redondear_moneda(max(Decimal("0"), self.subtotal - self.descuento))
+
+    def _iva_costo(self, importe, tratamiento):
+        if not importe or tratamiento in {
+            self.TratamientoIVACosto.NO_APLICA,
+            self.TratamientoIVACosto.NO_ESPECIFICADO,
+        }:
+            return Decimal("0")
+        if tratamiento == self.TratamientoIVACosto.ADICIONAL:
+            return redondear_moneda(importe * self.tasa_iva / Decimal("100"))
+        if self.tasa_iva:
+            return redondear_moneda(importe * self.tasa_iva / (Decimal("100") + self.tasa_iva))
+        return Decimal("0")
+
+    @property
+    def iva_productos(self):
+        if self.tratamiento_iva == self.TratamientoIVA.ADICIONAL:
+            return redondear_moneda(self.base_comparable * self.tasa_iva / Decimal("100"))
+        if self.tratamiento_iva == self.TratamientoIVA.INCLUIDO and self.tasa_iva:
+            return redondear_moneda(self.base_comparable * self.tasa_iva / (Decimal("100") + self.tasa_iva))
+        return Decimal("0")
+
+    @property
+    def iva_envio(self):
+        return self._iva_costo(self.costo_envio, self.tratamiento_iva_envio)
+
+    @property
+    def iva_otros(self):
+        return self._iva_costo(self.otros_costos, self.tratamiento_iva_otros)
+
+    @property
+    def iva_calculado(self):
+        return redondear_moneda(self.iva_productos + self.iva_envio + self.iva_otros)
+
+    @property
+    def total_comparable(self):
+        total = self.base_comparable + self.costo_envio + self.otros_costos
+        if self.tratamiento_iva == self.TratamientoIVA.ADICIONAL:
+            total += self.iva_productos
+        if self.tratamiento_iva_envio == self.TratamientoIVACosto.ADICIONAL:
+            total += self.iva_envio
+        if self.tratamiento_iva_otros == self.TratamientoIVACosto.ADICIONAL:
+            total += self.iva_otros
+        return redondear_moneda(total)
+
+    @property
+    def total_final(self):
+        return self.total_comparable
+
+    @property
+    def comparabilidad_completa(self):
+        return (
+            len(self.moneda or "") == 3
+            and self.tratamiento_iva != self.TratamientoIVA.NO_ESPECIFICADO
+            and self.costos_adicionales_confirmados
+            and (not self.costo_envio or self.tratamiento_iva_envio != self.TratamientoIVACosto.NO_ESPECIFICADO)
+            and (not self.otros_costos or self.tratamiento_iva_otros != self.TratamientoIVACosto.NO_ESPECIFICADO)
+        )
+
+    @property
+    def tiene_ajustes_globales(self):
+        return any(valor != 0 for valor in (
+            self.descuento, self.costo_envio, self.otros_costos,
+        ))
+
+    def clean(self):
+        super().clean()
+        for campo in ("descuento", "costo_envio", "otros_costos", "tasa_iva"):
+            if getattr(self, campo) < 0:
+                raise ValidationError({campo: "El importe no puede ser negativo."})
+        if self.tasa_iva > 100:
+            raise ValidationError({"tasa_iva": "La tasa de IVA no puede exceder 100%."})
+        self.moneda = (self.moneda or "MXN").strip().upper()
+        if len(self.moneda) != 3:
+            raise ValidationError({"moneda": "Indica una clave de moneda de tres letras."})
+        if self.vigencia_hasta and self.fecha_cotizacion and self.vigencia_hasta < self.fecha_cotizacion:
+            raise ValidationError({"vigencia_hasta": "La vigencia no puede ser anterior a la fecha de cotización."})
+        if self.modalidad_entrega in {
+            self.ModalidadEntrega.DOMICILIO,
+            self.ModalidadEntrega.PAQUETERIA,
+        } and not (self.lugar_entrega or "").strip():
+            raise ValidationError({"lugar_entrega": "Indica el lugar previsto para esta modalidad de entrega."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class PartidaCotizacionProveedor(models.Model):
+    class EstadoTecnico(models.TextChoices):
+        NO_REQUIERE = "NO_REQUIERE", "No requiere validación"
+        PENDIENTE = "PENDIENTE", "Pendiente de Proyectos"
+        APROBADA = "APROBADA", "Alternativa aprobada"
+        RECHAZADA = "RECHAZADA", "Alternativa rechazada"
+
+    cotizacion = models.ForeignKey(CotizacionProveedor, on_delete=models.PROTECT, related_name="partidas")
+    partida_solicitud = models.ForeignKey(PartidaSolicitudCompra, on_delete=models.PROTECT, related_name="ofertas_proveedor")
+    cantidad_ofertada = models.DecimalField(max_digits=12, decimal_places=2)
+    precio_unitario = models.DecimalField(max_digits=14, decimal_places=4)
+    descripcion_ofertada = models.CharField(max_length=500)
+    producto_ofertado = models.ForeignKey("almacen.ProductoAlmacen", on_delete=models.PROTECT, blank=True, null=True, related_name="ofertas_compra")
+    disponible = models.BooleanField(default=True)
+    tiempo_entrega = models.CharField(max_length=180, blank=True)
+    observaciones = models.TextField(blank=True)
+    es_alternativa = models.BooleanField(default=False)
+    estado_tecnico = models.CharField(max_length=20, choices=EstadoTecnico.choices, default=EstadoTecnico.NO_REQUIERE)
+    validacion_tecnica_observaciones = models.TextField(blank=True)
+    validada_tecnicamente_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True, related_name="alternativas_compra_validadas")
+    validada_tecnicamente_en = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        ordering = ["partida_solicitud__orden", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["cotizacion", "partida_solicitud"], name="compras_oferta_partida_unica"),
+            models.CheckConstraint(condition=Q(cantidad_ofertada__gt=0), name="compras_oferta_cantidad_gt_0"),
+            models.CheckConstraint(condition=Q(precio_unitario__gte=0), name="compras_oferta_precio_gte_0"),
+        ]
+
+    @property
+    def subtotal(self):
+        return redondear_moneda(self.cantidad_ofertada * self.precio_unitario)
+
+    def costo_final_comparable(self):
+        """Costo final de línea solo cuando no exige un prorrateo arbitrario."""
+        if not self.disponible:
+            return None, "La oferta no está disponible."
+        if not self.cotizacion.comparabilidad_completa:
+            return None, "Faltan datos fiscales o confirmar costos adicionales."
+        if self.cantidad_ofertada != self.partida_solicitud.cantidad_solicitada:
+            return None, "La cantidad ofertada es parcial o distinta de la requerida."
+        if self.cotizacion.partidas.count() == 1:
+            return self.cotizacion.total_final, "Total final de propuesta de una sola partida."
+        if self.cotizacion.tiene_ajustes_globales:
+            return None, "La propuesta multiproducto contiene ajustes globales sin prorrateo autorizado."
+        total = self.subtotal
+        if self.cotizacion.tratamiento_iva == CotizacionProveedor.TratamientoIVA.ADICIONAL:
+            total += redondear_moneda(total * self.cotizacion.tasa_iva / Decimal("100"))
+        return redondear_moneda(total), "Costo de línea; la propuesta no contiene ajustes globales."
+
+    @property
+    def seleccionable(self):
+        return self.disponible and self.estado_tecnico in {
+            self.EstadoTecnico.NO_REQUIERE,
+            self.EstadoTecnico.APROBADA,
+        }
+
+    def clean(self):
+        super().clean()
+        if self.partida_solicitud_id and self.cotizacion_id:
+            if self.partida_solicitud.solicitud_id != self.cotizacion.solicitud_id:
+                raise ValidationError("La oferta no pertenece a la solicitud de la cotización.")
+            if self.partida_solicitud.estado_revision != PartidaSolicitudCompra.EstadoRevision.PROCEDE:
+                raise ValidationError("Solo pueden cotizarse partidas que proceden.")
+            if self.cantidad_ofertada > self.partida_solicitud.cantidad_solicitada:
+                raise ValidationError({"cantidad_ofertada": "La cantidad ofertada excede la cantidad solicitada."})
+        requiere_validacion = (
+            self.es_alternativa
+            and self.cotizacion_id
+            and self.cotizacion.solicitud.origen == SolicitudCompra.Origen.SERVICIO
+        )
+        if requiere_validacion and self.estado_tecnico == self.EstadoTecnico.NO_REQUIERE:
+            self.estado_tecnico = self.EstadoTecnico.PENDIENTE
+        elif self.es_alternativa and not requiere_validacion:
+            self.estado_tecnico = self.EstadoTecnico.NO_REQUIERE
+        if not self.es_alternativa:
+            self.estado_tecnico = self.EstadoTecnico.NO_REQUIERE
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class DocumentoCotizacionProveedor(models.Model):
+    cotizacion = models.ForeignKey(CotizacionProveedor, on_delete=models.PROTECT, related_name="documentos")
+    archivo = models.FileField(upload_to="compras/cotizaciones_proveedor/", validators=[validar_documento_cotizacion_proveedor])
+    nombre = models.CharField(max_length=180, blank=True)
+    cargado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="documentos_proveedor_cargados")
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+
+class ComparativoCompra(models.Model):
+    class Estado(models.TextChoices):
+        EN_PREPARACION = "EN_PREPARACION", "En preparación"
+        PREPARADO = "PREPARADO", "Preparado para autorización"
+
+    solicitud = models.OneToOneField(SolicitudCompra, on_delete=models.PROTECT, related_name="comparativo")
+    estado = models.CharField(max_length=24, choices=Estado.choices, default=Estado.EN_PREPARACION)
+    preparado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True, related_name="comparativos_preparados")
+    preparado_en = models.DateTimeField(blank=True, null=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+
+class SeleccionPropuestaCompra(models.Model):
+    comparativo = models.ForeignKey(ComparativoCompra, on_delete=models.PROTECT, related_name="selecciones")
+    partida_solicitud = models.OneToOneField(PartidaSolicitudCompra, on_delete=models.PROTECT, related_name="seleccion_compra")
+    oferta = models.ForeignKey(PartidaCotizacionProveedor, on_delete=models.PROTECT, related_name="selecciones")
+    cantidad = models.DecimalField(max_digits=12, decimal_places=2)
+    justificacion = models.TextField()
+    seleccionada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="selecciones_compra")
+    seleccionada_en = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        super().clean()
+        if self.partida_solicitud_id and self.comparativo_id and self.partida_solicitud.solicitud_id != self.comparativo.solicitud_id:
+            raise ValidationError("La partida no pertenece al comparativo.")
+        if self.oferta_id and self.partida_solicitud_id and self.oferta.partida_solicitud_id != self.partida_solicitud_id:
+            raise ValidationError("La oferta no corresponde a la partida seleccionada.")
+        if self.oferta_id and not self.oferta.seleccionable:
+            raise ValidationError("La oferta no puede seleccionarse mientras su alternativa técnica no esté aprobada.")
+        if self.cantidad <= 0 or (self.partida_solicitud_id and self.cantidad > self.partida_solicitud.cantidad_solicitada):
+            raise ValidationError({"cantidad": "La cantidad seleccionada debe ser positiva y no exceder la solicitada."})
+        if self.oferta_id and self.cantidad > self.oferta.cantidad_ofertada:
+            raise ValidationError({"cantidad": "La cantidad seleccionada excede la ofertada."})
+        if not (self.justificacion or "").strip():
+            raise ValidationError({"justificacion": "Indica la justificación de la selección."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class HistorialSeleccionCompra(models.Model):
+    seleccion = models.ForeignKey(SeleccionPropuestaCompra, on_delete=models.PROTECT, related_name="historial")
+    oferta = models.ForeignKey(PartidaCotizacionProveedor, on_delete=models.PROTECT)
+    cantidad = models.DecimalField(max_digits=12, decimal_places=2)
+    justificacion = models.TextField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creado_en", "-pk"]
+
+
+class HistorialCotizacionProveedor(models.Model):
+    cotizacion = models.ForeignKey(
+        CotizacionProveedor, on_delete=models.PROTECT, related_name="historial_cambios",
+    )
+    valores_anteriores = models.JSONField(default=dict)
+    valores_nuevos = models.JSONField(default=dict)
+    modificado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="cotizaciones_proveedor_modificadas",
+    )
+    modificado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-modificado_en", "-pk"]

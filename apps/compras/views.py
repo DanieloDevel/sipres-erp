@@ -37,7 +37,7 @@ def index(request):
 @permiso_modulo_required("COMPRAS", "ver")
 def solicitudes(request):
     consulta = SolicitudCompra.objects.filter(activo=True).select_related(
-        "solicitada_por", "requisicion_origen__expediente", "almacen_solicitante"
+        "solicitada_por", "requisicion_origen__expediente", "almacen_solicitante", "comparativo",
     ).prefetch_related("partidas")
     busqueda = (request.GET.get("q") or "").strip()
     origen = (request.GET.get("origen") or "").strip()
@@ -65,7 +65,7 @@ def solicitudes(request):
 def solicitud_detalle(request, pk):
     solicitud = get_object_or_404(
         SolicitudCompra.objects.select_related(
-            "solicitada_por", "requisicion_origen__expediente__cliente", "almacen_solicitante"
+            "solicitada_por", "requisicion_origen__expediente__cliente", "almacen_solicitante", "comparativo",
         ).prefetch_related(
             "partidas__producto", "partidas__unidad", "partidas__revisada_por",
             "partidas__destinos__detalle_requisicion",
@@ -75,9 +75,11 @@ def solicitud_detalle(request, pk):
     return render(request, "compras/solicitudes/detail.html", {
         "solicitud": solicitud,
         "puede_revisar": usuario_tiene_permiso(request.user, "COMPRAS", "editar"),
+        "puede_cotizar": usuario_tiene_permiso(request.user, "COMPRAS", "crear"),
         "puede_ver_proyectos": usuario_tiene_permiso(request.user, "PROYECTOS", "ver"),
         "puede_ver_ventas": usuario_tiene_permiso(request.user, "VENTAS", "ver"),
         "decisiones_revision": PartidaSolicitudCompra.EstadoRevision.choices,
+        "comparativo": getattr(solicitud, "comparativo", None),
     })
 
 

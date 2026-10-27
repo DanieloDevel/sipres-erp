@@ -1,11 +1,15 @@
 import json
+import uuid
 from decimal import Decimal, InvalidOperation
 
 from django import forms
 
 from apps.almacen.models import AlmacenFisico, ProductoAlmacen, UnidadMedidaAlmacen
 
-from .models import PartidaSolicitudCompra, SolicitudCompra
+from .models import (
+    CotizacionProveedor, PartidaCotizacionProveedor, PartidaSolicitudCompra,
+    Proveedor, SolicitudCompra,
+)
 
 
 MAX_PARTIDAS_REABASTECIMIENTO = 100
@@ -122,3 +126,126 @@ class FiltroSolicitudesEnviadasForm(forms.Form):
             raise forms.ValidationError("La fecha inicial no puede ser posterior a la fecha final.")
         datos["busqueda"] = (datos.pop("q", "") or "").strip()
         return datos
+
+
+class ProveedorForm(forms.ModelForm):
+    class Meta:
+        model = Proveedor
+        fields = (
+            "nombre", "rfc", "contacto", "telefono", "correo", "direccion",
+            "sitio_web", "numero_cliente", "observaciones", "activo",
+        )
+        widgets = {"direccion": forms.Textarea(attrs={"rows": 2}), "observaciones": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs["class"] = "form-check-input"
+            elif isinstance(field.widget, forms.Select):
+                field.widget.attrs["class"] = "form-select"
+            else:
+                field.widget.attrs["class"] = "form-control"
+
+    def clean_observaciones(self):
+        valor = self.cleaned_data.get("observaciones") or ""
+        normalizado = valor.casefold()
+        if any(texto in normalizado for texto in ("contraseña", "password", "clave de acceso", "token de acceso", "cvv", "nip bancario")):
+            raise forms.ValidationError("No registres credenciales ni datos bancarios sensibles en observaciones.")
+        return valor
+
+
+class CotizacionProveedorForm(forms.ModelForm):
+    clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput)
+    version_edicion = forms.IntegerField(required=False, widget=forms.HiddenInput)
+    partidas_json = forms.CharField(widget=forms.HiddenInput)
+    documento = forms.FileField(required=False, help_text="PDF, JPG, PNG o WEBP; máximo 15 MB.")
+
+    class Meta:
+        model = CotizacionProveedor
+        fields = (
+            "proveedor", "referencia", "fecha_cotizacion", "vigencia_hasta", "modalidad",
+            "moneda", "tratamiento_iva", "tasa_iva", "descuento", "costo_envio",
+            "tratamiento_iva_envio", "otros_costos", "tratamiento_iva_otros",
+            "costos_adicionales_confirmados", "tiempo_entrega",
+            "modalidad_entrega", "lugar_entrega", "observaciones", "condiciones_comerciales",
+        )
+        widgets = {
+            "fecha_cotizacion": forms.DateInput(attrs={"type": "date"}),
+            "vigencia_hasta": forms.DateInput(attrs={"type": "date"}),
+            "observaciones": forms.Textarea(attrs={"rows": 2}),
+            "condiciones_comerciales": forms.Textarea(attrs={"rows": 2}),
+        }
+
+    def __init__(self, *args, solicitud=None, **kwargs):
+        self.solicitud = solicitud
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            self.fields["clave_idempotencia"].initial = uuid.uuid4()
+            if self.instance and self.instance.pk:
+                self.fields["version_edicion"].initial = self.instance.version_edicion
+        self.fields["proveedor"].queryset = Proveedor.objects.filter(activo=True).order_by("nombre")
+        self.fields["tiempo_entrega"].label = "Plazo general de la propuesta"
+        self.fields["costos_adicionales_confirmados"].label = "Confirmo que los costos registrados están completos y vigentes"
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs["class"] = "form-check-input"
+            else:
+                field.widget.attrs["class"] = "form-select" if isinstance(field.widget, forms.Select) else "form-control"
+
+    def clean_partidas_json(self):
+        try:
+            datos = json.loads(self.cleaned_data["partidas_json"])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raise forms.ValidationError("No fue posible leer las partidas ofertadas.")
+        if not isinstance(datos, list) or not datos:
+            raise forms.ValidationError("Selecciona al menos una partida que proceda.")
+        ids = []
+        normalizadas = []
+        for item in datos:
+            try:
+                partida_id = int(item.get("partida_id"))
+                cantidad = Decimal(str(item.get("cantidad")))
+                precio = Decimal(str(item.get("precio_unitario")))
+            except (TypeError, ValueError, InvalidOperation):
+                raise forms.ValidationError("Una partida contiene cantidades o precios inválidos.")
+            if cantidad <= 0 or precio < 0:
+                raise forms.ValidationError("Las cantidades deben ser positivas y los precios no negativos.")
+            ids.append(partida_id)
+            normalizadas.append({
+                "partida_id": partida_id, "cantidad": cantidad, "precio_unitario": precio,
+                "descripcion": " ".join(str(item.get("descripcion") or "").split())[:500],
+                "disponible": item.get("disponible", True) is True,
+                "tiempo_entrega": " ".join(str(item.get("tiempo_entrega") or "").split()),
+                "observaciones": " ".join(str(item.get("observaciones") or "").split()),
+                "es_alternativa": item.get("es_alternativa", False) is True,
+            })
+        if len(ids) != len(set(ids)):
+            raise forms.ValidationError("Una partida no puede repetirse en la propuesta.")
+        partidas = {p.pk: p for p in PartidaSolicitudCompra.objects.filter(
+            pk__in=ids, solicitud=self.solicitud,
+            estado_revision=PartidaSolicitudCompra.EstadoRevision.PROCEDE,
+        )}
+        if len(partidas) != len(ids):
+            raise forms.ValidationError("Solo pueden cotizarse partidas de esta solicitud que proceden.")
+        for item in normalizadas:
+            item["partida"] = partidas[item["partida_id"]]
+            if item["cantidad"] > item["partida"].cantidad_solicitada:
+                raise forms.ValidationError("Una cantidad ofertada excede la solicitada.")
+            item["descripcion"] = item["descripcion"] or item["partida"].descripcion_snapshot
+        return normalizadas
+
+    def clean_documento(self):
+        from .models import validar_documento_cotizacion_proveedor
+        return validar_documento_cotizacion_proveedor(self.cleaned_data.get("documento"))
+
+
+class SeleccionPropuestaForm(forms.Form):
+    oferta_id = forms.IntegerField()
+    cantidad = forms.DecimalField(min_value=Decimal("0.01"), max_digits=12, decimal_places=2)
+    justificacion = forms.CharField(max_length=1000, widget=forms.Textarea(attrs={"rows": 2}))
+
+
+class ValidacionAlternativaForm(forms.Form):
+    decision = forms.ChoiceField(choices=(("APROBADA", "Aprobar alternativa"), ("RECHAZADA", "Rechazar alternativa")))
+    observaciones = forms.CharField(max_length=1000, widget=forms.Textarea(attrs={"rows": 2}))

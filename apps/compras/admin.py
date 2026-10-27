@@ -1,7 +1,12 @@
 from django.contrib import admin
 from apps.sistema.admin_mixins import AdminSoloLecturaOperativaMixin
 
-from .models import DestinoSolicitudCompra, PartidaSolicitudCompra, SolicitudCompra
+from .models import (
+    ComparativoCompra, CotizacionProveedor, DestinoSolicitudCompra,
+    DocumentoCotizacionProveedor, HistorialCotizacionProveedor, HistorialSeleccionCompra,
+    PartidaCotizacionProveedor, PartidaSolicitudCompra, Proveedor,
+    SeleccionPropuestaCompra, SolicitudCompra,
+)
 
 
 class PartidaInline(admin.TabularInline):
@@ -34,3 +39,13 @@ class PartidaSolicitudCompraAdmin(AdminSoloLecturaOperativaMixin, admin.ModelAdm
 class DestinoSolicitudCompraAdmin(AdminSoloLecturaOperativaMixin, admin.ModelAdmin):
     list_display = ("partida", "tipo", "cantidad_asignada", "almacen_destino", "detalle_requisicion")
     readonly_fields = ("creado_en",)
+
+
+for modelo in (
+    Proveedor, CotizacionProveedor, PartidaCotizacionProveedor,
+    DocumentoCotizacionProveedor, ComparativoCompra,
+    SeleccionPropuestaCompra, HistorialSeleccionCompra, HistorialCotizacionProveedor,
+):
+    admin.site.register(modelo, type(
+        f"{modelo.__name__}Admin", (AdminSoloLecturaOperativaMixin, admin.ModelAdmin), {}
+    ))
