@@ -1,3 +1,5 @@
+import uuid
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -6,6 +8,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.respuestas_archivos import respuesta_archivo_privado
@@ -22,6 +25,7 @@ from .services.cotizaciones_proveedor import (
     preparar_comparativo, seleccionar_oferta,
     validar_alternativa, presentar_ofertas_comparables,
 )
+from .services.autorizaciones import construir_snapshot_autorizacion
 
 
 def _error_texto(error):
@@ -145,10 +149,20 @@ def cotizacion_editar(request, pk):
 
 
 @login_required
-@permiso_modulo_required("COMPRAS", "ver")
 @require_GET
 def documento_cotizacion(request, pk):
     documento = get_object_or_404(DocumentoCotizacionProveedor.objects.select_related("cotizacion"), pk=pk)
+    puede_compras = usuario_tiene_permiso(request.user, "COMPRAS", "ver")
+    puede_direccion = usuario_tiene_permiso(request.user, "DIRECCION", "autorizar")
+    puede_delegado = usuario_tiene_permiso(request.user, "COMPRAS", "autorizar") and documento.presentaciones_autorizacion.filter(
+        autorizacion__delegaciones__delegado=request.user,
+        autorizacion__delegaciones__estado="ACTIVA",
+    ).filter(
+        Q(autorizacion__delegaciones__vence_en__isnull=True)
+        | Q(autorizacion__delegaciones__vence_en__gt=timezone.now())
+    ).exists()
+    if not (puede_compras or puede_direccion or puede_delegado):
+        raise PermissionDenied
     try:
         archivo = documento.archivo.open("rb")
     except (FileNotFoundError, OSError):
@@ -167,6 +181,14 @@ def comparativo(request, solicitud_id):
         "partidas__ofertas_proveedor__cotizacion__proveedor", "partidas__seleccion_compra__oferta",
     ), pk=solicitud_id, activo=True)
     comparativo_obj = ComparativoCompra.objects.filter(solicitud=solicitud).first()
+    autorizaciones = comparativo_obj.autorizaciones.select_related("solicitada_por", "decidida_por").all() if comparativo_obj else []
+    puede_presentar_version = False
+    if comparativo_obj and comparativo_obj.estado == ComparativoCompra.Estado.PREPARADO:
+        try:
+            _, huella_actual, _ = construir_snapshot_autorizacion(comparativo_obj)
+            puede_presentar_version = not comparativo_obj.autorizaciones.filter(huella_snapshot=huella_actual).exists()
+        except ValidationError:
+            pass
     partidas_comparables = presentar_ofertas_comparables(list(solicitud.partidas.all()))
     return render(request, "compras/cotizaciones/comparativo.html", {
         "solicitud": solicitud, "comparativo": comparativo_obj,
@@ -179,6 +201,9 @@ def comparativo(request, solicitud_id):
         "puede_editar": usuario_tiene_permiso(request.user, "COMPRAS", "editar"),
         "puede_cotizar": usuario_tiene_permiso(request.user, "COMPRAS", "crear"),
         "puede_validar_tecnica": puede_validar_tecnica,
+        "autorizaciones": autorizaciones,
+        "puede_presentar_version": puede_presentar_version,
+        "clave_autorizacion": uuid.uuid4(),
     })
 
 

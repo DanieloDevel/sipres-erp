@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from apps.compras import views_autorizaciones as compras_autorizaciones
 
 app_name = "direccion"
 
@@ -11,6 +12,11 @@ urlpatterns = [
     path("servicios/requisiciones/<int:requisicion_pk>/visitas/<int:pk>/programar/", views.direccion_programar_servicio, name="programar_servicio"),
     path("servicios/visitas/<int:pk>/disponibilidad-personal/", views.direccion_disponibilidad_personal, name="disponibilidad_personal"),
     path("autorizaciones/", views.autorizaciones_index, name="autorizaciones"),
+    path("autorizaciones/compras/", compras_autorizaciones.autorizaciones_direccion, name="autorizaciones_compras"),
+    path("autorizaciones/compras/<int:pk>/", compras_autorizaciones.autorizacion_direccion_detalle, name="autorizacion_compra_detalle"),
+    path("autorizaciones/compras/<int:pk>/decidir/", compras_autorizaciones.decidir_autorizacion_view, name="autorizacion_compra_decidir"),
+    path("autorizaciones/compras/<int:pk>/delegar/", compras_autorizaciones.delegar_autorizacion_view, name="autorizacion_compra_delegar"),
+    path("autorizaciones/compras/<int:pk>/delegaciones/<int:delegacion_id>/revocar/", compras_autorizaciones.revocar_delegacion_view, name="autorizacion_compra_revocar_delegacion"),
     path(
         "autorizaciones/vacaciones/",
         views.vacaciones_pendientes,

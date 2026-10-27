@@ -4,8 +4,9 @@ from apps.sistema.admin_mixins import AdminSoloLecturaOperativaMixin
 from .models import (
     ComparativoCompra, CotizacionProveedor, DestinoSolicitudCompra,
     DocumentoCotizacionProveedor, HistorialCotizacionProveedor, HistorialSeleccionCompra,
+    DelegacionAutorizacionCompra, EvidenciaAutorizacionCompra, HistorialAutorizacionCompra,
     PartidaCotizacionProveedor, PartidaSolicitudCompra, Proveedor,
-    SeleccionPropuestaCompra, SolicitudCompra,
+    SeleccionPropuestaCompra, SolicitudAutorizacionCompra, SolicitudCompra,
 )
 
 
@@ -45,6 +46,8 @@ for modelo in (
     Proveedor, CotizacionProveedor, PartidaCotizacionProveedor,
     DocumentoCotizacionProveedor, ComparativoCompra,
     SeleccionPropuestaCompra, HistorialSeleccionCompra, HistorialCotizacionProveedor,
+    SolicitudAutorizacionCompra, EvidenciaAutorizacionCompra,
+    DelegacionAutorizacionCompra, HistorialAutorizacionCompra,
 ):
     admin.site.register(modelo, type(
         f"{modelo.__name__}Admin", (AdminSoloLecturaOperativaMixin, admin.ModelAdmin), {}

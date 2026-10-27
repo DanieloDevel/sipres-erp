@@ -559,3 +559,145 @@ class HistorialCotizacionProveedor(models.Model):
 
     class Meta:
         ordering = ["-modificado_en", "-pk"]
+
+
+class SolicitudAutorizacionCompra(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente de autorización"
+        AUTORIZADA = "AUTORIZADA", "Autorizada"
+        RECHAZADA = "RECHAZADA", "Rechazada"
+        DEVUELTA = "DEVUELTA", "Devuelta para ajustes"
+
+    uuid = models.UUIDField(default=uuid_lib.uuid4, unique=True, editable=False)
+    clave_idempotencia = models.UUIDField(unique=True, editable=False)
+    folio = models.CharField(max_length=36, unique=True, editable=False)
+    comparativo = models.ForeignKey(
+        ComparativoCompra, on_delete=models.PROTECT, related_name="autorizaciones",
+    )
+    version = models.PositiveIntegerField()
+    estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.PENDIENTE)
+    snapshot_economico = models.JSONField()
+    huella_snapshot = models.CharField(max_length=64, editable=False)
+    totales_por_moneda = models.JSONField(default=dict)
+    observaciones_solicitud = models.TextField(blank=True)
+    solicitada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="autorizaciones_compra_solicitadas",
+    )
+    solicitada_en = models.DateTimeField(auto_now_add=True)
+    decidida_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, blank=True, null=True,
+        related_name="autorizaciones_compra_decididas",
+    )
+    decidida_en = models.DateTimeField(blank=True, null=True)
+    decision_observaciones = models.TextField(blank=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-solicitada_en", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["comparativo", "version"], name="compras_aut_comp_version_unica",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            original = type(self).objects.only(
+                "comparativo_id", "version", "snapshot_economico",
+                "huella_snapshot", "totales_por_moneda",
+            ).get(pk=self.pk)
+            if any((
+                original.comparativo_id != self.comparativo_id,
+                original.version != self.version,
+                original.snapshot_economico != self.snapshot_economico,
+                original.huella_snapshot != self.huella_snapshot,
+                original.totales_por_moneda != self.totales_por_moneda,
+            )):
+                raise ValidationError("La versión económica presentada es inmutable.")
+        if not self.folio:
+            self.folio = f"AC-{self.uuid.hex[:12].upper()}"
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class EvidenciaAutorizacionCompra(models.Model):
+    autorizacion = models.ForeignKey(
+        SolicitudAutorizacionCompra, on_delete=models.PROTECT, related_name="evidencias",
+    )
+    documento = models.ForeignKey(
+        DocumentoCotizacionProveedor, on_delete=models.PROTECT,
+        related_name="presentaciones_autorizacion",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["autorizacion", "documento"], name="compras_aut_evidencia_unica",
+            ),
+        ]
+
+
+class DelegacionAutorizacionCompra(models.Model):
+    class Estado(models.TextChoices):
+        ACTIVA = "ACTIVA", "Activa"
+        REVOCADA = "REVOCADA", "Revocada"
+        VENCIDA = "VENCIDA", "Vencida"
+        UTILIZADA = "UTILIZADA", "Utilizada"
+
+    autorizacion = models.ForeignKey(
+        SolicitudAutorizacionCompra, on_delete=models.PROTECT, related_name="delegaciones",
+    )
+    delegante = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="delegaciones_compra_otorgadas",
+    )
+    delegado = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="delegaciones_compra_recibidas",
+    )
+    alcance = models.TextField()
+    monto_limite = models.DecimalField(max_digits=16, decimal_places=2, blank=True, null=True)
+    moneda_limite = models.CharField(max_length=3, blank=True)
+    vence_en = models.DateTimeField(blank=True, null=True)
+    estado = models.CharField(max_length=16, choices=Estado.choices, default=Estado.ACTIVA)
+    creada_en = models.DateTimeField(auto_now_add=True)
+    revocada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, blank=True, null=True,
+        related_name="delegaciones_compra_revocadas",
+    )
+    revocada_en = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        ordering = ["-creada_en", "-pk"]
+
+    @property
+    def vigente(self):
+        return self.estado == self.Estado.ACTIVA and (
+            self.vence_en is None or self.vence_en > timezone.now()
+        )
+
+
+class HistorialAutorizacionCompra(models.Model):
+    class Accion(models.TextChoices):
+        ENVIADA = "ENVIADA", "Enviada a Dirección"
+        AUTORIZADA = "AUTORIZADA", "Autorizada"
+        RECHAZADA = "RECHAZADA", "Rechazada"
+        DEVUELTA = "DEVUELTA", "Devuelta para ajustes"
+        DELEGADA = "DELEGADA", "Delegada"
+        DELEGACION_REVOCADA = "DELEGACION_REVOCADA", "Delegación revocada"
+        INVALIDADA = "INVALIDADA", "Invalidada por cambio económico"
+
+    autorizacion = models.ForeignKey(
+        SolicitudAutorizacionCompra, on_delete=models.PROTECT, related_name="historial",
+    )
+    accion = models.CharField(max_length=32, choices=Accion.choices)
+    estado_anterior = models.CharField(max_length=20, blank=True)
+    estado_nuevo = models.CharField(max_length=20)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    observaciones = models.TextField(blank=True)
+    huella_snapshot = models.CharField(max_length=64)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creado_en", "-pk"]

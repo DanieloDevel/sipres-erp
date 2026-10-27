@@ -144,6 +144,14 @@
                     <i class="bi bi-patch-check"></i>
                     <span>Autorizaciones</span>
                 </a>{% endif %}
+                {% if puede_autorizar_direccion %}<a href="{% url 'direccion:autorizaciones_compras' %}?embed=1"
+                class="sidebar-sublink" data-open-tab="true"
+                data-tab-id="direccion-autorizaciones-compras"
+                data-tab-title="Dirección - Autorizaciones de compras"
+                data-tab-icon="bi-cash-coin"
+                data-tab-url="{% url 'direccion:autorizaciones_compras' %}?embed=1">
+                    <i class="bi bi-cash-coin"></i><span>Autorizaciones de compras</span>
+                </a>{% endif %}
 
                 <a href="{% url 'direccion:reportes_ejecutivos' %}?embed=1"
                 class="sidebar-sublink"

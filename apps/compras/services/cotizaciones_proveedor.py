@@ -174,6 +174,11 @@ def actualizar_cotizacion_proveedor(*, cotizacion_id, usuario, datos, partidas, 
         selecciones__oferta__cotizacion=cotizacion,
     ).distinct().first()
     if comparativo:
+        from .autorizaciones import invalidar_autorizaciones_pendientes
+        invalidar_autorizaciones_pendientes(
+            comparativo=comparativo, usuario=usuario,
+            motivo="La propuesta seleccionada cambió y debe presentarse una nueva versión económica.",
+        )
         comparativo.estado = ComparativoCompra.Estado.EN_PREPARACION
         comparativo.preparado_por = None
         comparativo.preparado_en = None

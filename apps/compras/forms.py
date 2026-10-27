@@ -3,6 +3,8 @@ import uuid
 from decimal import Decimal, InvalidOperation
 
 from django import forms
+from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from apps.almacen.models import AlmacenFisico, ProductoAlmacen, UnidadMedidaAlmacen
 
@@ -10,9 +12,62 @@ from .models import (
     CotizacionProveedor, PartidaCotizacionProveedor, PartidaSolicitudCompra,
     Proveedor, SolicitudCompra,
 )
+from apps.sistema.services.permisos_service import usuario_tiene_permiso
 
 
 MAX_PARTIDAS_REABASTECIMIENTO = 100
+
+
+class SolicitarAutorizacionCompraForm(forms.Form):
+    clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput)
+    observaciones = forms.CharField(required=False, max_length=2000, widget=forms.Textarea(attrs={"rows": 3}))
+
+
+class DecisionAutorizacionCompraForm(forms.Form):
+    decision = forms.ChoiceField(choices=(
+        ("AUTORIZAR", "Autorizar gasto presentado"),
+        ("RECHAZAR", "Rechazar"),
+        ("DEVOLVER", "Devolver para ajustes"),
+    ))
+    observaciones = forms.CharField(required=False, max_length=2000, widget=forms.Textarea(attrs={"rows": 3}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["decision"].widget.attrs["class"] = "form-select"
+        self.fields["observaciones"].widget.attrs["class"] = "form-control"
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("decision") in {"RECHAZAR", "DEVOLVER"} and not (datos.get("observaciones") or "").strip():
+            self.add_error("observaciones", "Indica el motivo de la decisión.")
+        return datos
+
+
+class DelegacionAutorizacionCompraForm(forms.Form):
+    delegado = forms.ModelChoiceField(queryset=get_user_model().objects.none())
+    alcance = forms.CharField(max_length=1000, widget=forms.Textarea(attrs={"rows": 2}))
+    vence_en = forms.DateTimeField(required=False, widget=forms.DateTimeInput(attrs={"type": "datetime-local"}))
+    monto_limite = forms.DecimalField(required=False, min_value=0, max_digits=16, decimal_places=2)
+    moneda_limite = forms.CharField(required=False, min_length=3, max_length=3)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        candidatos = [
+            usuario.pk for usuario in get_user_model().objects.filter(is_active=True)
+            if usuario_tiene_permiso(usuario, "COMPRAS", "autorizar")
+        ]
+        self.fields["delegado"].queryset = get_user_model().objects.filter(pk__in=candidatos).order_by("first_name", "last_name", "username")
+        for campo in self.fields.values():
+            campo.widget.attrs["class"] = "form-select" if isinstance(campo.widget, forms.Select) else "form-control"
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("vence_en") and datos["vence_en"] <= timezone.now():
+            self.add_error("vence_en", "El vencimiento debe ser posterior al momento actual.")
+        if datos.get("monto_limite") is not None and not (datos.get("moneda_limite") or "").strip():
+            self.add_error("moneda_limite", "Indica la moneda del límite.")
+        datos["moneda_limite"] = (datos.get("moneda_limite") or "").strip().upper()
+        return datos
 
 
 class SolicitudReabastecimientoForm(forms.Form):
