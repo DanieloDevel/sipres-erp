@@ -281,6 +281,7 @@ def rol_permisos_update(request, pk):
                 permiso.puede_eliminar = request.POST.get(f'{prefix}_eliminar') == 'on'
                 permiso.puede_autorizar = request.POST.get(f'{prefix}_autorizar') == 'on'
                 permiso.puede_enviar = request.POST.get(f'{prefix}_enviar') == 'on'
+                permiso.puede_registrar_pago = permiso.modulo.clave == 'DIRECCION' and request.POST.get(f'{prefix}_registrar_pago') == 'on'
                 permiso.puede_registrar_entrada_manual = (
                     permiso.modulo.clave == 'ALMACEN'
                     and request.POST.get(f'{prefix}_registrar_entrada_manual') == 'on'
@@ -612,6 +613,7 @@ def usuario_permisos_update(request, pk):
                 permiso.puede_eliminar = request.POST.get(f'{prefix}_eliminar') == 'on'
                 permiso.puede_autorizar = request.POST.get(f'{prefix}_autorizar') == 'on'
                 permiso.puede_enviar = request.POST.get(f'{prefix}_enviar') == 'on'
+                permiso.puede_registrar_pago = permiso.modulo.clave == 'DIRECCION' and request.POST.get(f'{prefix}_registrar_pago') == 'on'
                 permiso.puede_registrar_entrada_manual = (
                     permiso.modulo.clave == 'ALMACEN'
                     and request.POST.get(f'{prefix}_registrar_entrada_manual') == 'on'
@@ -636,6 +638,7 @@ def usuario_permisos_update(request, pk):
                     or permiso.puede_enviar
                     or permiso.puede_registrar_entrada_manual
                     or permiso.puede_ver_logs_operativos
+                    or permiso.puede_registrar_pago
                     or any(getattr(permiso, campo) for campo in FACULTADES_ALMACEN)
                 )
 

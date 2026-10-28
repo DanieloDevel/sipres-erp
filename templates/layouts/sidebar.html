@@ -1,6 +1,7 @@
 {% load sistema_extras %}
 {% load static permisos_tags %}
 {% tiene_permiso user "DIRECCION" "autorizar" as puede_autorizar_direccion %}
+{% tiene_permiso user "DIRECCION" "registrar_pago" as puede_registrar_pago_direccion %}
 
 <aside class="app-sidebar">
 
@@ -122,6 +123,11 @@
                 data-tab-url="{% url 'direccion:anticipos_operacion' %}?embed=1">
                     <i class="bi bi-shield-exclamation"></i><span>Inicio excepcional</span>
                 </a>{% endif %}
+                <a href="{% url 'direccion:solicitudes_pago_compras' %}?embed=1" class="sidebar-sublink"
+                data-open-tab="true" data-tab-id="direccion-pagos-compras" data-tab-title="Dirección - Solicitudes de pago"
+                data-tab-icon="bi-bank" data-tab-url="{% url 'direccion:solicitudes_pago_compras' %}?embed=1">
+                    <i class="bi bi-bank"></i><span>Solicitudes de pago</span>
+                </a>
 
                 <a href="{% url 'direccion:asistencias_diarias' %}?embed=1"
                 class="sidebar-sublink"
@@ -430,6 +436,11 @@
                    data-tab-title="Compras - Comparativos" data-tab-icon="bi-bar-chart"
                    data-tab-url="{% url 'compras:comparativos_compra' %}?embed=1">
                     <i class="bi bi-bar-chart"></i><span>Comparativos de compra</span>
+                </a>
+                <a href="{% url 'compras:ordenes' %}?embed=1" class="sidebar-sublink"
+                   data-open-tab="true" data-tab-id="compras-ordenes" data-tab-title="Compras - Órdenes y seguimiento"
+                   data-tab-icon="bi-truck" data-tab-url="{% url 'compras:ordenes' %}?embed=1">
+                    <i class="bi bi-truck"></i><span>Órdenes y seguimiento</span>
                 </a>
             </div>
         </div>

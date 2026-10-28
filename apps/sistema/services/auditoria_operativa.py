@@ -147,7 +147,7 @@ def _validar_contenedor_anidado(accion, seccion, contenedor, valor, esquema):
             if not isinstance(facultades, (list, tuple)) or any(
                 str(item) not in {
                     "ver", "crear", "editar", "eliminar", "autorizar", "enviar",
-                    "registrar_entrada_manual", "ver_logs_operativos",
+                    "registrar_entrada_manual", "registrar_pago", "ver_logs_operativos",
                 }
                 for item in facultades
             ):

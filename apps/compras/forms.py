@@ -9,13 +9,67 @@ from django.utils import timezone
 from apps.almacen.models import AlmacenFisico, ProductoAlmacen, UnidadMedidaAlmacen
 
 from .models import (
-    CotizacionProveedor, PartidaCotizacionProveedor, PartidaSolicitudCompra,
+    CotizacionProveedor, PagoExternoCompra, PartidaCotizacionProveedor, PartidaSolicitudCompra,
     Proveedor, SolicitudCompra,
 )
 from apps.sistema.services.permisos_service import usuario_tiene_permiso
 
 
 MAX_PARTIDAS_REABASTECIMIENTO = 100
+
+
+class SolicitudPagoCompraForm(forms.Form):
+    clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput)
+    importe = forms.DecimalField(min_value=Decimal("0.01"), max_digits=16, decimal_places=2)
+    beneficiario = forms.CharField(max_length=200)
+    datos_bancarios_enmascarados = forms.CharField(required=False, max_length=250, help_text="Solo datos enmascarados; no capture credenciales ni códigos de autenticación.")
+    concepto = forms.CharField(required=False, max_length=250)
+    vencimiento = forms.DateTimeField(required=False, widget=forms.DateTimeInput(attrs={"type": "datetime-local"}))
+    observaciones = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}))
+    instrucciones_documento = forms.FileField(required=False, help_text="PDF o imagen; no incluya credenciales bancarias.")
+
+    def __init__(self, *args, saldo_disponible=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if saldo_disponible is not None:
+            self.fields["importe"].max_value = saldo_disponible
+            self.fields["importe"].widget.attrs["max"] = saldo_disponible
+            if not self.is_bound:
+                self.fields["importe"].initial = saldo_disponible
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.HiddenInput):
+                continue
+            field.widget.attrs["class"] = "form-select" if isinstance(field.widget, forms.Select) else "form-control"
+
+    def clean_datos_bancarios_enmascarados(self):
+        valor = self.cleaned_data.get("datos_bancarios_enmascarados") or ""
+        prohibidos = ("contraseña", "password", "token", "cvv", "nip", "código de autenticación", "codigo de autenticacion")
+        if any(texto in valor.casefold() for texto in prohibidos):
+            raise forms.ValidationError("No capture credenciales ni códigos de autenticación bancaria.")
+        return valor
+
+
+class PagoExternoCompraForm(forms.Form):
+    clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput)
+    estado = forms.ChoiceField(choices=PagoExternoCompra.Estado.choices)
+    importe = forms.DecimalField(min_value=Decimal("0.01"), max_digits=16, decimal_places=2)
+    fecha_pago = forms.DateTimeField(widget=forms.DateTimeInput(attrs={"type": "datetime-local"}))
+    referencia = forms.CharField(max_length=180)
+    comprobante = forms.FileField()
+    observaciones = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}))
+
+    def __init__(self, *args, saldo_disponible=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            self.fields["clave_idempotencia"].initial = uuid.uuid4()
+        if saldo_disponible is not None:
+            self.fields["importe"].max_value = saldo_disponible
+            self.fields["importe"].widget.attrs["max"] = saldo_disponible
+            if not self.is_bound:
+                self.fields["importe"].initial = saldo_disponible
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.HiddenInput):
+                continue
+            field.widget.attrs["class"] = "form-select" if isinstance(field.widget, forms.Select) else "form-control"
 
 
 class SolicitarAutorizacionCompraForm(forms.Form):

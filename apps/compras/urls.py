@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_autorizaciones, views_cotizaciones, views_proveedores
+from . import views, views_adquisiciones, views_autorizaciones, views_cotizaciones, views_proveedores
 
 app_name = "compras"
 
@@ -25,5 +25,13 @@ urlpatterns = [
     path("solicitudes/<int:solicitud_id>/comparativo/preparar/", views_cotizaciones.preparar, name="preparar_comparativo"),
     path("comparativos/<int:comparativo_id>/solicitar-autorizacion/", views_autorizaciones.solicitar_autorizacion, name="solicitar_autorizacion"),
     path("autorizaciones/<int:pk>/", views_autorizaciones.autorizacion_detalle_compras, name="autorizacion_detalle"),
+    path("autorizaciones/<int:autorizacion_id>/crear-ordenes/", views_adquisiciones.crear_ordenes, name="crear_ordenes"),
+    path("ordenes/", views_adquisiciones.ordenes, name="ordenes"),
+    path("ordenes/<int:pk>/", views_adquisiciones.orden_detalle, name="orden_detalle"),
+    path("ordenes/<int:pk>/solicitar-pago/", views_adquisiciones.solicitar_pago_view, name="solicitar_pago"),
+    path("ordenes/<int:pk>/confirmar-proveedor/", views_adquisiciones.confirmar_proveedor_view, name="confirmar_proveedor"),
+    path("ordenes/<int:pk>/envios/", views_adquisiciones.registrar_envio_view, name="registrar_envio"),
+    path("envios/<int:envio_id>/reportar-entrega/", views_adquisiciones.reportar_entrega_envio_view, name="reportar_entrega_envio"),
+    path("documentos-adquisicion/<str:tipo>/<int:pk>/", views_adquisiciones.documento_pago, name="documento_adquisicion"),
     path("ofertas/<int:oferta_id>/validar-alternativa/", views_cotizaciones.validar_alternativa_view, name="validar_alternativa"),
 ]

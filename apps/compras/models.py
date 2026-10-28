@@ -701,3 +701,157 @@ class HistorialAutorizacionCompra(models.Model):
 
     class Meta:
         ordering = ["-creado_en", "-pk"]
+
+
+class OrdenCompra(models.Model):
+    class Estado(models.TextChoices):
+        PREPARACION = "PREPARACION", "En preparación"
+        PAGO_SOLICITADO = "PAGO_SOLICITADO", "Pago solicitado"
+        PAGO_REPORTADO = "PAGO_REPORTADO", "Pago reportado"
+        PEDIDO_CONFIRMADO = "PEDIDO_CONFIRMADO", "Pedido confirmado"
+        EN_SEGUIMIENTO = "EN_SEGUIMIENTO", "En seguimiento"
+        CANCELADA = "CANCELADA", "Cancelada"
+
+    uuid = models.UUIDField(default=uuid_lib.uuid4, unique=True, editable=False)
+    clave_idempotencia = models.UUIDField(unique=True, editable=False)
+    folio = models.CharField(max_length=36, unique=True, editable=False)
+    autorizacion = models.ForeignKey(SolicitudAutorizacionCompra, on_delete=models.PROTECT, related_name="ordenes")
+    proveedor = models.ForeignKey(Proveedor, on_delete=models.PROTECT, related_name="ordenes_compra")
+    moneda = models.CharField(max_length=3)
+    modalidad = models.CharField(max_length=20, choices=CotizacionProveedor.Modalidad.choices)
+    referencia_proveedor = models.CharField(max_length=180, blank=True)
+    enlace_checkout = models.URLField(blank=True)
+    total_autorizado = models.DecimalField(max_digits=16, decimal_places=2)
+    snapshot_autorizado = models.JSONField()
+    estado = models.CharField(max_length=24, choices=Estado.choices, default=Estado.PREPARACION)
+    creada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="ordenes_compra_creadas")
+    creada_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if not self.folio:
+            self.folio = f"OC-{self.uuid.hex[:12].upper()}"
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class PartidaOrdenCompra(models.Model):
+    orden = models.ForeignKey(OrdenCompra, on_delete=models.PROTECT, related_name="partidas")
+    partida_solicitud = models.ForeignKey(PartidaSolicitudCompra, on_delete=models.PROTECT, related_name="partidas_orden_compra")
+    producto = models.ForeignKey("almacen.ProductoAlmacen", on_delete=models.PROTECT, blank=True, null=True)
+    descripcion = models.CharField(max_length=500)
+    unidad = models.CharField(max_length=80)
+    cantidad = models.DecimalField(max_digits=12, decimal_places=2)
+    precio_unitario = models.DecimalField(max_digits=14, decimal_places=4)
+    subtotal = models.DecimalField(max_digits=16, decimal_places=2)
+    destino_snapshot = models.JSONField(default=list)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["orden", "partida_solicitud"], name="compras_oc_partida_unica"),
+            models.CheckConstraint(condition=Q(cantidad__gt=0), name="compras_oc_cantidad_gt_0"),
+        ]
+
+
+class SolicitudPagoCompra(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente de pago"
+        DEVUELTA = "DEVUELTA", "Devuelta a Compras"
+        EN_VERIFICACION = "EN_VERIFICACION", "Pago en verificación"
+        PAGADA = "PAGADA", "Transferencia reportada"
+        RECHAZADA = "RECHAZADA", "Pago rechazado"
+
+    uuid = models.UUIDField(default=uuid_lib.uuid4, unique=True, editable=False)
+    clave_idempotencia = models.UUIDField(unique=True, editable=False)
+    orden = models.ForeignKey(OrdenCompra, on_delete=models.PROTECT, related_name="solicitudes_pago")
+    estado = models.CharField(max_length=24, choices=Estado.choices, default=Estado.PENDIENTE)
+    importe = models.DecimalField(max_digits=16, decimal_places=2)
+    moneda = models.CharField(max_length=3)
+    beneficiario = models.CharField(max_length=200)
+    datos_bancarios_enmascarados = models.CharField(max_length=250, blank=True)
+    concepto_transferencia = models.CharField(max_length=250, blank=True)
+    instrucciones_vencen_en = models.DateTimeField(blank=True, null=True)
+    observaciones = models.TextField(blank=True)
+    instrucciones_documento = models.FileField(
+        upload_to="compras/instrucciones_pago/", blank=True,
+        validators=[validar_documento_cotizacion_proveedor],
+    )
+    solicitada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="solicitudes_pago_compra")
+    solicitada_en = models.DateTimeField(auto_now_add=True)
+    resuelta_en = models.DateTimeField(blank=True, null=True)
+    resolucion_observaciones = models.TextField(blank=True)
+
+
+class PagoExternoCompra(models.Model):
+    class Estado(models.TextChoices):
+        REPORTADO = "REPORTADO", "Transferencia reportada"
+        EN_VERIFICACION = "EN_VERIFICACION", "En verificación"
+        RECHAZADO = "RECHAZADO", "Rechazado"
+
+    clave_idempotencia = models.UUIDField(unique=True, editable=False)
+    solicitud_pago = models.ForeignKey(SolicitudPagoCompra, on_delete=models.PROTECT, related_name="pagos_reportados")
+    estado = models.CharField(max_length=20, choices=Estado.choices)
+    importe = models.DecimalField(max_digits=16, decimal_places=2)
+    moneda = models.CharField(max_length=3)
+    fecha_pago = models.DateTimeField()
+    referencia_operacion = models.CharField(max_length=180)
+    comprobante = models.FileField(upload_to="compras/pagos/", validators=[validar_documento_cotizacion_proveedor])
+    observaciones = models.TextField(blank=True)
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="pagos_compra_registrados")
+    registrado_en = models.DateTimeField(auto_now_add=True)
+
+
+class ConfirmacionProveedorCompra(models.Model):
+    orden = models.OneToOneField(OrdenCompra, on_delete=models.PROTECT, related_name="confirmacion_proveedor")
+    pago_reconocido = models.BooleanField(default=False)
+    pedido_confirmado = models.BooleanField(default=False)
+    numero_pedido_externo = models.CharField(max_length=180, blank=True)
+    entrega_estimada = models.DateField(blank=True, null=True)
+    incidencia = models.TextField(blank=True)
+    evidencia = models.FileField(upload_to="compras/confirmaciones/", blank=True, validators=[validar_documento_cotizacion_proveedor])
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    registrado_en = models.DateTimeField(auto_now=True)
+
+
+class EnvioOrdenCompra(models.Model):
+    class Estado(models.TextChoices):
+        PREPARACION = "PREPARACION", "Preparación"
+        ENVIADO = "ENVIADO", "Enviado"
+        ENTREGA_REPORTADA = "ENTREGA_REPORTADA", "Entrega reportada"
+        INCIDENCIA = "INCIDENCIA", "Incidencia"
+        CANCELADO = "CANCELADO", "Cancelado"
+
+    orden = models.ForeignKey(OrdenCompra, on_delete=models.PROTECT, related_name="envios")
+    estado = models.CharField(max_length=24, choices=Estado.choices)
+    paqueteria = models.CharField(max_length=120, blank=True)
+    guia = models.CharField(max_length=180, blank=True)
+    enlace_rastreo = models.URLField(blank=True)
+    entrega_estimada = models.DateField(blank=True, null=True)
+    evidencia = models.FileField(upload_to="compras/envios/", blank=True, validators=[validar_documento_cotizacion_proveedor])
+    observaciones = models.TextField(blank=True)
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    registrado_en = models.DateTimeField(auto_now_add=True)
+
+
+class PartidaEnvioOrdenCompra(models.Model):
+    envio = models.ForeignKey(EnvioOrdenCompra, on_delete=models.PROTECT, related_name="partidas")
+    partida_orden = models.ForeignKey(PartidaOrdenCompra, on_delete=models.PROTECT, related_name="partidas_envio")
+    cantidad_enviada = models.DecimalField(max_digits=12, decimal_places=2)
+    cantidad_entrega_reportada = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["envio", "partida_orden"], name="compras_envio_partida_unica"),
+        ]
+
+
+class HistorialAdquisicionCompra(models.Model):
+    orden = models.ForeignKey(OrdenCompra, on_delete=models.PROTECT, related_name="historial")
+    accion = models.CharField(max_length=60)
+    descripcion = models.TextField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    metadatos = models.JSONField(default=dict)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creado_en", "-pk"]

@@ -74,7 +74,7 @@ registrar_politica_evento(
 
 FACULTADES = (
     "puede_ver", "puede_crear", "puede_editar", "puede_eliminar",
-    "puede_autorizar", "puede_enviar", "puede_registrar_entrada_manual",
+    "puede_autorizar", "puede_enviar", "puede_registrar_entrada_manual", "puede_registrar_pago",
     "puede_ver_logs_operativos",
     "puede_preparar_material", "puede_entregar_material",
     "puede_conciliar_devolucion", "puede_ajustar_inventario",

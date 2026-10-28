@@ -118,6 +118,7 @@ class PermisoRolModulo(models.Model):
     puede_trasladar_inventario = models.BooleanField(default=False)
     puede_resolver_incidencias = models.BooleanField(default=False)
     puede_administrar_catalogos = models.BooleanField(default=False)
+    puede_registrar_pago = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = 'Permiso por rol y módulo'
@@ -217,6 +218,7 @@ class PerfilUsuarioSistema(models.Model):
             'trasladar_inventario': 'puede_trasladar_inventario',
             'resolver_incidencias': 'puede_resolver_incidencias',
             'administrar_catalogos': 'puede_administrar_catalogos',
+            'registrar_pago': 'puede_registrar_pago',
         }.get(permiso)
 
         if not campo_permiso:
@@ -278,6 +280,7 @@ class PermisoUsuarioModulo(models.Model):
     puede_trasladar_inventario = models.BooleanField(default=False)
     puede_resolver_incidencias = models.BooleanField(default=False)
     puede_administrar_catalogos = models.BooleanField(default=False)
+    puede_registrar_pago = models.BooleanField(default=False)
     puede_registrar_entrada_manual = models.BooleanField(
         default=False,
         verbose_name='Puede registrar entradas manuales de inventario',

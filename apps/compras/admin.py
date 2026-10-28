@@ -5,8 +5,10 @@ from .models import (
     ComparativoCompra, CotizacionProveedor, DestinoSolicitudCompra,
     DocumentoCotizacionProveedor, HistorialCotizacionProveedor, HistorialSeleccionCompra,
     DelegacionAutorizacionCompra, EvidenciaAutorizacionCompra, HistorialAutorizacionCompra,
+    ConfirmacionProveedorCompra, EnvioOrdenCompra, HistorialAdquisicionCompra,
     PartidaCotizacionProveedor, PartidaSolicitudCompra, Proveedor,
-    SeleccionPropuestaCompra, SolicitudAutorizacionCompra, SolicitudCompra,
+    OrdenCompra, PagoExternoCompra, PartidaEnvioOrdenCompra, PartidaOrdenCompra,
+    SeleccionPropuestaCompra, SolicitudAutorizacionCompra, SolicitudCompra, SolicitudPagoCompra,
 )
 
 
@@ -48,6 +50,9 @@ for modelo in (
     SeleccionPropuestaCompra, HistorialSeleccionCompra, HistorialCotizacionProveedor,
     SolicitudAutorizacionCompra, EvidenciaAutorizacionCompra,
     DelegacionAutorizacionCompra, HistorialAutorizacionCompra,
+    OrdenCompra, PartidaOrdenCompra, SolicitudPagoCompra, PagoExternoCompra,
+    ConfirmacionProveedorCompra, EnvioOrdenCompra, PartidaEnvioOrdenCompra,
+    HistorialAdquisicionCompra,
 ):
     admin.site.register(modelo, type(
         f"{modelo.__name__}Admin", (AdminSoloLecturaOperativaMixin, admin.ModelAdmin), {}
