@@ -126,6 +126,9 @@
                     <label class="form-label">Cotizador responsable</label>
                     {{ form.cotizador_responsable }}
                     {{ form.cotizador_responsable.errors }}
+                    {% if form.cotizador_responsable.help_text %}
+                        <div class="form-text">{{ form.cotizador_responsable.help_text }}</div>
+                    {% endif %}
                     <div class="form-text">Puede asignarse al recibir el Site Survey; será obligatorio para crear la cotización.</div>
                 </div>
 

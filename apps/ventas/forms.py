@@ -21,7 +21,10 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 
 from apps.recursos_humanos.models import Trabajador
-from apps.ventas.services.responsables import obtener_cotizadores_ventas
+from apps.ventas.services.responsables import (
+    obtener_cotizadores_ventas,
+    resolver_cotizador_por_nombre_detallado,
+)
 
 User = get_user_model()
 
@@ -397,43 +400,28 @@ class ExpedienteServicioForm(forms.ModelForm):
 
         self.fields["cotizador_responsable"].queryset = cotizadores_ventas
 
-        if site_survey and getattr(site_survey, "cotizador_nombre", None):
-            usuario_detectado = self._buscar_responsable_por_nombre(
+        if (
+            site_survey
+            and getattr(site_survey, "cotizador_nombre", None)
+            and not self.is_bound
+            and not getattr(self.instance, "cotizador_responsable_id", None)
+        ):
+            resolucion = resolver_cotizador_por_nombre_detallado(
                 site_survey.cotizador_nombre,
                 cotizadores_ventas,
             )
-
-            if usuario_detectado:
-                self.fields["cotizador_responsable"].initial = usuario_detectado.pk
-            
-    def _buscar_responsable_por_nombre(self, nombre, queryset):
-        nombre = (nombre or "").strip()
-
-        if not nombre:
-            return None
-
-        terminos = [
-            termino.strip()
-            for termino in nombre.split()
-            if termino.strip()
-        ]
-
-        if not terminos:
-            return None
-
-        candidatos = queryset
-
-        for termino in terminos:
-            candidatos = candidatos.filter(
-                Q(first_name__icontains=termino)
-                | Q(last_name__icontains=termino)
-                | Q(username__icontains=termino)
-                | Q(trabajador_profile__nombre__icontains=termino)
-                | Q(trabajador_profile__apellido_paterno__icontains=termino)
-                | Q(trabajador_profile__apellido_materno__icontains=termino)
-            )
-
-        return candidatos.first()
+            if resolucion.usuario:
+                self.fields["cotizador_responsable"].initial = resolucion.usuario.pk
+            elif resolucion.estado == "AMBIGUO":
+                self.fields["cotizador_responsable"].help_text = (
+                    "El nombre recibido en el Site Survey coincide con más de una cuenta; "
+                    "selecciona manualmente al cotizador responsable."
+                )
+            elif resolucion.estado == "NO_ENCONTRADO":
+                self.fields["cotizador_responsable"].help_text = (
+                    "El cotizador indicado por el Site Survey no coincide exactamente con "
+                    "una cuenta autorizada; selecciona el responsable manualmente."
+                )
         
     def clean(self):
         cleaned_data = super().clean()

@@ -1,6 +1,7 @@
 from unittest.mock import patch
 import json
 import uuid
+from types import SimpleNamespace
 from decimal import Decimal
 from datetime import timedelta
 
@@ -24,12 +25,14 @@ from apps.ventas.models import (
     SiteSurveyEntrada,
     SiteSurveyInstaladorAsignado,
 )
-from apps.recursos_humanos.models import Area, Puesto, Trabajador
+from apps.recursos_humanos.models import Area, PersonalExterno, Puesto, Trabajador
+from apps.direccion.models import Empresa
 from apps.ventas.views import generar_requisicion_material_desde_cotizacion
 from apps.ventas.forms import ClienteForm, ExpedienteServicioForm
 from apps.ventas.services.responsables import (
     obtener_cotizadores_ventas,
     obtener_responsable_ventas_fijo,
+    resolver_cotizador_por_nombre_detallado,
 )
 from apps.sistema.models import (
     ModuloSistema,
@@ -75,6 +78,10 @@ class TransicionesFlujoVentasTests(TestCase):
         )
         self.cotizador = get_user_model().objects.create_user(username="cotizador-flujo")
         PerfilUsuarioSistema.objects.create(usuario=self.cotizador, rol=rol)
+        modulo_ventas = ModuloSistema.objects.create(clave="VENTAS", nombre="Ventas")
+        PermisoRolModulo.objects.create(
+            rol=rol, modulo=modulo_ventas, puede_ver=True, puede_crear=True,
+        )
         self.cliente = Cliente.objects.create(nombre_comercial="Cliente flujo")
         self.expediente = ExpedienteServicio.objects.create(
             cliente=self.cliente, descripcion_solicitud="Servicio de prueba",
@@ -906,6 +913,14 @@ class ExpedienteAsistenteTests(TestCase):
             puede_ver=True,
             puede_crear=True,
         )
+        PermisoRolModulo.objects.create(
+            rol=cls.rol_jefa, modulo=cls.modulo_ventas,
+            puede_ver=True, puede_crear=True,
+        )
+        PermisoRolModulo.objects.create(
+            rol=cls.rol_operativo, modulo=cls.modulo_ventas,
+            puede_ver=True, puede_crear=True,
+        )
 
     def test_responsable_es_la_unica_jefatura(self):
         self.assertEqual(obtener_responsable_ventas_fijo(), self.jefa)
@@ -940,6 +955,133 @@ class ExpedienteAsistenteTests(TestCase):
         )
 
         self.assertIn(usuario, obtener_cotizadores_ventas())
+
+    def test_cotizador_autorizado_por_rol_adicional(self):
+        rol_adicional = RolSistema.objects.create(
+            clave="VENTAS_COTIZADOR_ADICIONAL_PRUEBA",
+            nombre="Ventas - Cotizador adicional",
+            area=RolSistema.AreaSistema.VENTAS,
+            jerarquia=RolSistema.Jerarquia.OPERATIVO_AREA,
+        )
+        PermisoRolModulo.objects.create(
+            rol=rol_adicional, modulo=self.modulo_ventas,
+            puede_ver=True, puede_crear=True,
+        )
+        usuario = get_user_model().objects.create_user(username="cotizador.adicional")
+        perfil = PerfilUsuarioSistema.objects.create(usuario=usuario, rol=self.rol_licitaciones)
+        perfil.roles_adicionales.add(rol_adicional)
+
+        self.assertIn(usuario, obtener_cotizadores_ventas())
+
+    def test_cotizador_excluye_usuario_y_perfil_inactivos(self):
+        self.cotizador.is_active = False
+        self.cotizador.save(update_fields=["is_active"])
+        self.assertNotIn(self.cotizador, obtener_cotizadores_ventas())
+        self.cotizador.is_active = True
+        self.cotizador.save(update_fields=["is_active"])
+        perfil = self.cotizador.perfil_sistema
+        perfil.activo = False
+        perfil.save(update_fields=["activo"])
+        self.assertNotIn(self.cotizador, obtener_cotizadores_ventas())
+
+    def test_cotizador_excluye_trabajador_no_vigente(self):
+        area = Area.objects.create(nombre="Ventas vigencia cotizador")
+        puesto = Puesto.objects.create(nombre="Cotizador vigencia")
+        usuario = get_user_model().objects.create_user(username="cotizador.baja")
+        trabajador = Trabajador.objects.create(
+            nombre="Cotizador", apellido_paterno="Baja",
+            sexo=Trabajador.Sexo.OTRO, area=area, puesto=puesto,
+            estado_laboral=Trabajador.EstadoLaboral.BAJA,
+            activo=False, fecha_baja=timezone.localdate(), usuario=usuario,
+        )
+        PerfilUsuarioSistema.objects.create(
+            usuario=usuario, rol=self.rol_operativo, trabajador=trabajador,
+        )
+
+        self.assertNotIn(usuario, obtener_cotizadores_ventas())
+
+    def test_personal_externo_vigente_con_permiso_es_cotizador(self):
+        empresa = Empresa.objects.create(
+            nombre_comercial="Empresa externa prueba",
+            razon_social="Empresa externa de prueba",
+        )
+        area = Area.objects.create(nombre="Ventas personal externo")
+        usuario = get_user_model().objects.create_user(username="cotizador.externo")
+        PerfilUsuarioSistema.objects.create(usuario=usuario, rol=self.rol_operativo)
+        PersonalExterno.objects.create(
+            usuario=usuario, empresa=empresa, area=area,
+            nombre="Cotizador", apellido_paterno="Externo",
+            modalidad="Colaboración externa", fecha_inicio=timezone.localdate(),
+            estado=PersonalExterno.Estado.ACTIVO,
+        )
+
+        self.assertIn(usuario, obtener_cotizadores_ventas())
+
+    def test_json_preselecciona_solo_coincidencia_exacta(self):
+        self.cotizador.first_name = "Ramiro"
+        self.cotizador.last_name = "Ejemplo"
+        self.cotizador.save(update_fields=["first_name", "last_name"])
+        form = ExpedienteServicioForm(
+            site_survey=SimpleNamespace(cotizador_nombre="Rámiro Ejemplo"),
+        )
+        self.assertEqual(
+            form.fields["cotizador_responsable"].initial,
+            self.cotizador.pk,
+        )
+
+    def test_json_ambiguo_no_preselecciona_primera_coincidencia(self):
+        for indice in range(2):
+            usuario = get_user_model().objects.create_user(
+                username=f"nombre.duplicado.{indice}",
+                first_name="Nombre", last_name="Duplicado",
+            )
+            PerfilUsuarioSistema.objects.create(usuario=usuario, rol=self.rol_operativo)
+        resolucion = resolver_cotizador_por_nombre_detallado("Nombre Duplicado")
+        form = ExpedienteServicioForm(
+            site_survey=SimpleNamespace(cotizador_nombre="Nombre Duplicado"),
+        )
+        self.assertEqual(resolucion.estado, "AMBIGUO")
+        self.assertIsNone(resolucion.usuario)
+        self.assertIsNone(form.fields["cotizador_responsable"].initial)
+        self.assertIn("más de una cuenta", form.fields["cotizador_responsable"].help_text)
+
+    def test_json_no_encontrado_permite_seleccion_manual_valida(self):
+        cliente = Cliente.objects.create(nombre_comercial="Cliente selección manual")
+        contacto = ContactoCliente.objects.create(cliente=cliente, nombre="Contacto", principal=True)
+        direccion = DireccionCliente.objects.create(
+            cliente=cliente, tipo=DireccionCliente.TipoDireccion.SERVICIO,
+            nombre_referencia="Sitio", direccion="Dirección", principal=True,
+        )
+        form = ExpedienteServicioForm(
+            data={
+                "cliente": cliente.pk, "contacto": contacto.pk,
+                "direccion_servicio": direccion.pk,
+                "origen_solicitud": ExpedienteServicio.OrigenSolicitud.LLAMADA,
+                "descripcion_solicitud": "Solicitud", "requiere_site_survey": True,
+                "cotizador_responsable": self.cotizador.pk, "activo": True,
+            },
+            site_survey=SimpleNamespace(cotizador_nombre="Persona no registrada"),
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["cotizador_responsable"], self.cotizador)
+
+    def test_post_rechaza_usuario_sin_autorizacion_para_cotizar(self):
+        cliente = Cliente.objects.create(nombre_comercial="Cliente cotizador inválido")
+        contacto = ContactoCliente.objects.create(cliente=cliente, nombre="Contacto", principal=True)
+        direccion = DireccionCliente.objects.create(
+            cliente=cliente, tipo=DireccionCliente.TipoDireccion.SERVICIO,
+            nombre_referencia="Sitio", direccion="Dirección", principal=True,
+        )
+        form = ExpedienteServicioForm(data={
+            "cliente": cliente.pk, "contacto": contacto.pk,
+            "direccion_servicio": direccion.pk,
+            "origen_solicitud": ExpedienteServicio.OrigenSolicitud.LLAMADA,
+            "descripcion_solicitud": "Solicitud", "requiere_site_survey": True,
+            "cotizador_responsable": self.licitaciones_sin_permiso.pk,
+            "activo": True,
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn("cotizador_responsable", form.errors)
 
     def test_formulario_incluye_pregunta_de_site_survey(self):
         self.assertIn("requiere_site_survey", ExpedienteServicioForm().fields)
@@ -1091,6 +1233,13 @@ class OrigenVisitaExpedienteTests(TestCase):
         )
         PerfilUsuarioSistema.objects.create(usuario=cls.jefa, rol=rol_jefa)
         PerfilUsuarioSistema.objects.create(usuario=cls.cotizador, rol=rol_operativo)
+        modulo_ventas = ModuloSistema.objects.create(
+            clave="VENTAS", nombre="Ventas origen visita",
+        )
+        PermisoRolModulo.objects.create(
+            rol=rol_operativo, modulo=modulo_ventas,
+            puede_ver=True, puede_crear=True,
+        )
         cls.cliente_obj = Cliente.objects.create(nombre_comercial="Cliente visita")
         cls.contacto = ContactoCliente.objects.create(
             cliente=cls.cliente_obj,
@@ -1279,6 +1428,13 @@ class ExpedienteDesdeClienteTests(TestCase):
         )
         PerfilUsuarioSistema.objects.create(usuario=cls.jefa, rol=rol_jefa)
         PerfilUsuarioSistema.objects.create(usuario=cls.cotizador, rol=rol_operativo)
+        modulo_ventas = ModuloSistema.objects.create(
+            clave="VENTAS", nombre="Ventas expedientes desde cliente",
+        )
+        PermisoRolModulo.objects.create(
+            rol=rol_operativo, modulo=modulo_ventas,
+            puede_ver=True, puede_crear=True,
+        )
 
         cls.cliente = Cliente.objects.create(
             nombre_comercial="Cliente con nuevo servicio",
