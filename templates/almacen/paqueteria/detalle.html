@@ -25,6 +25,60 @@
       <table class="sipres-table"><thead><tr><th>Material</th><th>Recibido</th><th>Aceptado</th><th>Rechazado</th></tr></thead><tbody>
       {% for partida in recepcion_compra.partidas.all %}<tr><td>{{ partida.partida_envio.partida_orden.descripcion }}</td><td>{{ partida.cantidad_recibida }}</td><td>{{ partida.cantidad_aceptada }}</td><td>{{ partida.cantidad_rechazada }}</td></tr>{% endfor %}
       </tbody></table>
+      <h3>Conciliación de contenidos · INC 5B</h3>
+      <p class="paqueteria-help">
+        Relaciona cada producto físico con su partida aceptada de Compras.
+        Conciliar no modifica el inventario.
+      </p>
+
+      {% tiene_permiso request.user 'ALMACEN' 'preparar_material' as puede_conciliar %}
+      {% if puede_conciliar and paquete.estado != 'INGRESADO_INVENTARIO' and paquete.estado != 'CANCELADO' and paquete.estado != 'ENTREGADO' %}
+        {% for contenido in paquete.contenidos_reabastecimiento.all %}
+          <div class="sipres-card">
+            <p><strong>{{ contenido.producto }}</strong> ·
+              {{ contenido.cantidad }} unidades ·
+              {{ contenido.ubicacion_destino }}
+            </p>
+
+            {% if contenido.conciliacion_compra %}
+              <p>Contenido conciliado con Compras.</p>
+            {% else %}
+              <form method="post"
+                    action="{% url 'almacen:paqueteria_conciliar_compra' paquete.pk %}?embed=1">
+                {% csrf_token %}
+                <input type="hidden" name="contenido_id" value="{{ contenido.pk }}">
+
+                <label for="partida_recepcion_{{ contenido.pk }}">
+                  Partida aceptada
+                </label>
+
+                <select
+                  id="partida_recepcion_{{ contenido.pk }}"
+                  name="partida_recepcion_id"
+                  class="sipres-select"
+                  required>
+                  <option value="">Seleccionar partida</option>
+
+                  {% for partida in recepcion_compra.partidas.all %}
+                    {% if partida.cantidad_aceptada > 0 %}
+                      <option value="{{ partida.pk }}">
+                        {{ partida.partida_envio.partida_orden.descripcion }}
+                        · Aceptado: {{ partida.cantidad_aceptada }}
+                      </option>
+                    {% endif %}
+                  {% endfor %}
+                </select>
+
+                <button class="sipres-btn sipres-btn-secondary" type="submit">
+                  Conciliar contenido
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        {% empty %}
+          <p>Primero identifica el contenido del paquete.</p>
+        {% endfor %}
+      {% endif %}
     {% elif paquete.estado != 'INGRESADO_INVENTARIO' and paquete.estado != 'CANCELADO' %}
       {% tiene_permiso request.user 'ALMACEN' 'preparar_material' as puede_vincular_compra %}
       {% if puede_vincular_compra %}

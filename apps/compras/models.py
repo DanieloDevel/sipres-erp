@@ -895,3 +895,48 @@ class PartidaRecepcionCompra(models.Model):
                 name="compras_rec_clasificacion_limite",
             ),
         ]
+
+
+class ConciliacionContenidoCompra(models.Model):
+    """Vincula contenido físico con una partida aceptada de Compras."""
+
+    id = models.BigAutoField(primary_key=True)
+
+    partida_recepcion = models.ForeignKey(
+        PartidaRecepcionCompra,
+        on_delete=models.PROTECT,
+        related_name="conciliaciones",
+    )
+
+    contenido = models.OneToOneField(
+        "almacen.ContenidoReabastecimientoPaquete",
+        on_delete=models.PROTECT,
+        related_name="conciliacion_compra",
+    )
+
+    cantidad_conciliada = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )
+
+    ubicacion_destino_conciliada = models.ForeignKey(
+        "almacen.UbicacionAlmacen",
+        on_delete=models.PROTECT,
+        related_name="conciliaciones_compra_ubicacion",
+    )
+    conciliada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="conciliaciones_compra_registradas",
+    )
+
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad_conciliada__gt=0),
+                name="compras_conc_cantidad_positiva",
+            ),
+        ]

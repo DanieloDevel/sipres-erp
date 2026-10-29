@@ -107,7 +107,38 @@ def actualizar_identificacion(*, paquete_id, form, usuario):
         raise ErrorPaqueteria("El paquete ya no puede modificarse en su estado actual.")
     anterior = paquete.estado
     actualizado = form.save(commit=False)
-    actualizado.estado = estado_operativo_paquete(actualizado)
+
+    if hasattr(paquete, "recepcion_compra"):
+        if actualizado.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
+            raise ErrorPaqueteria(
+                "No puedes cambiar la clasificación de un paquete vinculado a Compras."
+            )
+        if actualizado.almacen_receptor_id != paquete.almacen_receptor_id:
+            raise ErrorPaqueteria(
+                "No puedes cambiar el almacén receptor de un paquete vinculado a Compras."
+            )
+
+        from apps.compras.models import ConciliacionContenidoCompra
+
+        tiene_conciliaciones = ConciliacionContenidoCompra.objects.filter(
+            contenido__paquete=paquete
+        ).exists()
+
+        if tiene_conciliaciones:
+            if (
+                actualizado.ubicacion_resguardo_id != paquete.ubicacion_resguardo_id
+                or actualizado.trabajador_destinatario_id != paquete.trabajador_destinatario_id
+            ):
+                raise ErrorPaqueteria(
+                    "No puedes modificar el resguardo o destinatario "
+                    "de un paquete con contenidos conciliados."
+                )
+
+    if hasattr(paquete, "recepcion_compra"):
+        actualizado.estado = paquete.estado
+    else:
+        actualizado.estado = estado_operativo_paquete(actualizado)
+
     actualizado.save()
     _historial(actualizado, usuario, "IDENTIFICACION_Y_RESGUARDO", anterior, "Identificación o resguardo actualizado.")
     if actualizado.clasificacion == PaqueteAlmacen.Clasificacion.TRABAJADOR:
@@ -142,6 +173,15 @@ def agregar_evidencia(*, paquete_id, tipo, archivo, observaciones, usuario):
 @transaction.atomic
 def agregar_contenido_reabastecimiento(*, paquete_id, form, usuario):
     paquete = PaqueteAlmacen.objects.select_for_update().get(pk=paquete_id)
+
+    if paquete.estado in {
+        PaqueteAlmacen.Estado.INGRESADO_INVENTARIO,
+        PaqueteAlmacen.Estado.ENTREGADO,
+        PaqueteAlmacen.Estado.CANCELADO,
+    }:
+        raise ErrorPaqueteria(
+            "No se pueden agregar contenidos a un paquete finalizado."
+        )
     if paquete.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
         raise ErrorPaqueteria("El paquete no está clasificado como reabastecimiento.")
     contenido = form.save(commit=False)
@@ -162,10 +202,99 @@ def agregar_contenido_reabastecimiento(*, paquete_id, form, usuario):
 def ingresar_reabastecimiento(*, paquete_id, usuario):
     paquete = PaqueteAlmacen.objects.select_for_update().get(pk=paquete_id)
     if hasattr(paquete, "recepcion_compra"):
-        raise ErrorPaqueteria(
-            "Este paquete está vinculado a una compra. "
-            "Su ingreso requiere conciliación con las cantidades aceptadas."
+        from django.core.exceptions import PermissionDenied
+        from apps.sistema.services.permisos_service import usuario_tiene_permiso
+        from apps.compras.models import ConciliacionContenidoCompra
+
+        if not usuario_tiene_permiso(usuario, "ALMACEN", "ajustar_inventario"):
+            raise PermissionDenied(
+                "No tienes autorización para ingresar compras al inventario."
+            )
+
+        if paquete.estado in {
+            PaqueteAlmacen.Estado.CANCELADO,
+            PaqueteAlmacen.Estado.ENTREGADO,
+        }:
+            raise ErrorPaqueteria(
+                "El estado del paquete no permite ingresar inventario."
+            )
+
+        recepcion = paquete.recepcion_compra
+        partidas = list(
+            recepcion.partidas.select_related(
+                "partida_envio__partida_orden"
+            ).all()
         )
+
+        contenidos_compra = list(
+            ContenidoReabastecimientoPaquete.objects.select_for_update()
+            .filter(paquete=paquete)
+        )
+
+        if not contenidos_compra:
+            raise ErrorPaqueteria(
+                "El paquete no tiene contenidos identificados."
+            )
+
+        conciliaciones = list(
+            ConciliacionContenidoCompra.objects.select_related(
+                "contenido", "partida_recepcion"
+            ).filter(contenido__paquete=paquete)
+        )
+
+        if len(conciliaciones) != len(contenidos_compra):
+            raise ErrorPaqueteria(
+                "Todos los contenidos deben estar conciliados con Compras."
+            )
+
+        totales = {partida.pk: Decimal("0") for partida in partidas}
+
+        for conciliacion in conciliaciones:
+            contenido = conciliacion.contenido
+            partida = conciliacion.partida_recepcion
+
+            if (
+                contenido.ubicacion_destino_id
+                != conciliacion.ubicacion_destino_conciliada_id
+            ):
+                raise ErrorPaqueteria(
+                    "La ubicación destino cambió después de conciliarse."
+                )
+
+            if (
+                contenido.ubicacion_destino.almacen_id
+                != paquete.almacen_receptor_id
+            ):
+                raise ErrorPaqueteria(
+                    "La ubicación destino no pertenece al almacén receptor."
+                )
+
+            if partida.recepcion_id != recepcion.pk:
+                raise ErrorPaqueteria(
+                    "Existe una conciliación ajena a esta recepción."
+                )
+
+            if (
+                partida.partida_envio.partida_orden.producto_id
+                != contenido.producto_id
+                or not partida.partida_envio.partida_orden.producto_id
+            ):
+                raise ErrorPaqueteria(
+                    "Un producto conciliado no corresponde a la compra."
+                )
+
+            if conciliacion.cantidad_conciliada != contenido.cantidad:
+                raise ErrorPaqueteria(
+                    "La cantidad física cambió después de conciliarse."
+                )
+
+            totales[partida.pk] += conciliacion.cantidad_conciliada
+
+        for partida in partidas:
+            if totales[partida.pk] != partida.cantidad_aceptada:
+                raise ErrorPaqueteria(
+                    "La cantidad conciliada no coincide con la aceptada."
+                )
     if paquete.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
         raise ErrorPaqueteria("El paquete no es un reabastecimiento.")
     if paquete.estado == PaqueteAlmacen.Estado.INGRESADO_INVENTARIO:

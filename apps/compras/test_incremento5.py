@@ -74,6 +74,15 @@ class ComprasIncrementoCincoTests(ComprasIncrementoCuatroTests):
             )
     
     def test_paquete_vinculado_no_puede_ingresar_inventario_sin_conciliacion(self):
+        from apps.sistema.models import PermisoUsuarioModulo
+
+        permiso = PermisoUsuarioModulo.objects.get(
+            perfil=self.compras.perfil_sistema,
+            modulo__clave="ALMACEN",
+        )
+        permiso.puede_ajustar_inventario = True
+        permiso.save(update_fields=["puede_ajustar_inventario"])
+
         from apps.almacen.services.paqueteria import (
             ErrorPaqueteria,
             ingresar_reabastecimiento,

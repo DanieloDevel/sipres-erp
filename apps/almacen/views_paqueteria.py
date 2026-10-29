@@ -226,3 +226,50 @@ def paqueteria_vincular_compra(request, pk):
     else:
         messages.success(request, "Recepción física vinculada. El inventario NO se ha modificado.")
     return redirect(_detalle_url(paquete))
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "preparar_material")
+@require_POST
+def paqueteria_conciliar_compra(request, pk):
+    from apps.compras.services.conciliaciones import conciliar_contenido_compra
+    from django.core.exceptions import ObjectDoesNotExist
+
+    paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
+
+    try:
+        contenido_id = int(request.POST.get("contenido_id", ""))
+        partida_id = int(request.POST.get("partida_recepcion_id", ""))
+    except (ValueError, TypeError):
+        messages.error(request, "Selecciona un contenido y una partida válidos.")
+        return redirect(_detalle_url(paquete))
+
+    from apps.almacen.models import ContenidoReabastecimientoPaquete
+
+    if not ContenidoReabastecimientoPaquete.objects.filter(
+        pk=contenido_id,
+        paquete=paquete,
+    ).exists():
+        messages.error(request, "El contenido no pertenece a este paquete.")
+        return redirect(_detalle_url(paquete))
+
+    try:
+        conciliar_contenido_compra(
+            partida_recepcion_id=partida_id,
+            contenido_id=contenido_id,
+            usuario=request.user,
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    except ObjectDoesNotExist:
+        messages.error(
+            request,
+            "La partida o el contenido seleccionado ya no existe.",
+        )
+    else:
+        messages.success(
+            request,
+            "Contenido conciliado con Compras. El inventario no se ha modificado.",
+        )
+
+    return redirect(_detalle_url(paquete))
