@@ -218,6 +218,7 @@ from apps.ventas.services.site_survey_ingestion import (
     obtener_valor as obtener_valor_site_survey,
     payloads_identicos,
     validar_payload_site_survey,
+    vincular_site_survey_a_expediente,
 )
 
 from apps.ventas.services.cotizacion_validator import (
@@ -3843,17 +3844,52 @@ def site_survey_importar_archivo(request):
             "El archivo no cumple el contrato de Site Survey.", errors=errores
         )
 
+    expediente_seleccionado = form.cleaned_data.get("expediente")
     expediente_folio = obtener_valor_site_survey(
         payload, "expediente_sipres_folio", "solicitud_sipres_folio"
     )
-    expediente = None
+    expediente_json = None
     if expediente_folio:
-        expediente = ExpedienteServicio.objects.select_related("cliente").filter(
-            folio=expediente_folio
+        expediente_json = ExpedienteServicio.objects.select_related("cliente").filter(
+            folio=expediente_folio,
+            activo=True,
         ).first()
-        if not expediente:
+        if not expediente_json:
             return _respuesta_importacion_site_survey_error(
                 "El expediente indicado en el archivo no existe en SiPREs.", status=409
+            )
+    if (
+        expediente_json
+        and expediente_seleccionado
+        and expediente_json.pk != expediente_seleccionado.pk
+    ):
+        return _respuesta_importacion_site_survey_error(
+            "El expediente seleccionado no coincide con la referencia incluida en el JSON. "
+            "No se realizó ninguna vinculación.",
+            status=409,
+            errors={
+                "expediente": [
+                    f"El JSON indica {expediente_json.folio} y se seleccionó "
+                    f"{expediente_seleccionado.folio}."
+                ]
+            },
+        )
+
+    expediente = expediente_json or expediente_seleccionado
+    origen_referencia = (
+        "JSON" if expediente_json else "SELECCION_MANUAL" if expediente else "SIN_REFERENCIA"
+    )
+    if expediente:
+        from .services.flujo_expediente import ESTADOS_LEVANTAMIENTO
+
+        if (
+            not expediente.activo
+            or not expediente.requiere_site_survey
+            or expediente.estado not in ESTADOS_LEVANTAMIENTO
+        ):
+            return _respuesta_importacion_site_survey_error(
+                "El expediente ya no se encuentra en una etapa que permita recibir un Site Survey.",
+                status=409,
             )
 
     sistema_origen = obtener_valor_site_survey(payload, "sistema_origen")
@@ -3879,11 +3915,48 @@ def site_survey_importar_archivo(request):
                 site_survey = crear_site_survey_desde_payload(
                     payload=payload,
                     origen=SiteSurveyEntrada.Origen.MANUAL,
-                    expediente=expediente,
                     archivo_original=ContentFile(contenido, name=nombre_privado),
                 )
                 archivo_persistido = site_survey.archivo_original
                 creado = True
+            resultado_vinculacion = None
+            if expediente:
+                resultado_vinculacion = vincular_site_survey_a_expediente(
+                    site_survey=site_survey,
+                    expediente=expediente,
+                    exigir_expediente_elegible=True,
+                )
+                site_survey = resultado_vinculacion["site_survey"]
+                expediente = resultado_vinculacion["expediente"]
+                if (
+                    resultado_vinculacion["vinculo_cambiado"]
+                    or resultado_vinculacion["expediente_actualizado"]
+                ):
+                    registrar_evento_ventas(
+                        accion="SITE_SURVEY_VINCULADO_EXPEDIENTE",
+                        descripcion=(
+                            f"Se vinculó el Site Survey {site_survey.folio_externo} "
+                            f"con el expediente {expediente.folio}."
+                        ),
+                        actor=request.user,
+                        expediente=expediente,
+                        entidad_tipo="ventas.SiteSurveyEntrada",
+                        entidad_id=site_survey.pk,
+                        entidad_etiqueta=site_survey.folio_externo,
+                        documento_referencia=site_survey.folio_externo,
+                        referencias={
+                            "site_survey_id": site_survey.pk,
+                            "expediente_anterior_id": (
+                                resultado_vinculacion["expediente_anterior_id"]
+                            ),
+                            "expediente_nuevo_id": expediente.pk,
+                        },
+                        metadatos={"origen_referencia": origen_referencia},
+                        clave_deduplicacion=(
+                            f"ventas:site-survey:{site_survey.pk}:vinculo-expediente:"
+                            f"{expediente.pk}"
+                        ),
+                    )
             if creado:
                 registrar_evento_ventas(
                     accion="SITE_SURVEY_IMPORTADO_ARCHIVO",
@@ -3901,6 +3974,12 @@ def site_survey_importar_archivo(request):
                     },
                     clave_deduplicacion=f"ventas:site-survey-archivo:{site_survey.pk}",
                 )
+    except ValidationError as exc:
+        if archivo_persistido and archivo_persistido.name:
+            archivo_persistido.storage.delete(archivo_persistido.name)
+        return _respuesta_importacion_site_survey_error(
+            "; ".join(exc.messages), status=409
+        )
     except IntegrityError:
         if archivo_persistido and archivo_persistido.name:
             archivo_persistido.storage.delete(archivo_persistido.name)
@@ -7655,6 +7734,7 @@ def site_surveys_index(request):
         "estados_site_survey": SiteSurveyEntrada.Estado.choices,
         "origenes_site_survey": SiteSurveyEntrada.Origen.choices,
         "site_survey_import_max_bytes": limites_site_survey().max_bytes,
+        "site_survey_import_form": SiteSurveyJSONImportForm(),
     }
 
     return render(request, "ventas/site_surveys/index.html", context)

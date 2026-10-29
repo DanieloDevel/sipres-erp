@@ -16,6 +16,10 @@
         const submit = form.querySelector(".js-site-survey-import-submit");
         const icon = form.querySelector(".js-site-survey-import-icon");
         const text = form.querySelector(".js-site-survey-import-text");
+        const expediente = form.querySelector(".js-site-survey-expediente");
+        const confirmar = form.querySelector(".js-site-survey-confirmar");
+        const confirmacionWrap = form.querySelector(".js-site-survey-confirmacion-wrap");
+        const expedienteSummary = form.querySelector(".js-site-survey-expediente-summary");
         const maxBytes = Number(form.dataset.maxBytes || 0);
 
         function showMessage(content, kind) {
@@ -53,12 +57,40 @@
             if (error) showMessage(error, "danger");
         });
 
+        function updateExpedienteSelection() {
+            if (!expediente || !confirmar || !confirmacionWrap || !expedienteSummary) return;
+            const selected = expediente.options[expediente.selectedIndex];
+            if (!expediente.value) {
+                confirmar.checked = false;
+                confirmacionWrap.classList.add("d-none");
+                expedienteSummary.classList.add("d-none");
+                expedienteSummary.textContent = "";
+                return;
+            }
+            expedienteSummary.textContent = selected ? selected.textContent.trim() : "";
+            expedienteSummary.classList.remove("d-none");
+            confirmacionWrap.classList.remove("d-none");
+        }
+
+        if (expediente) {
+            expediente.addEventListener("change", updateExpedienteSelection);
+            updateExpedienteSelection();
+        }
+
         form.addEventListener("submit", async function (event) {
             event.preventDefault();
             const error = validateFile();
             if (error) {
                 showMessage(error, "danger");
                 input.focus();
+                return;
+            }
+            if (expediente && expediente.value && (!confirmar || !confirmar.checked)) {
+                showMessage(
+                    "Confirma que el Site Survey corresponde al expediente seleccionado.",
+                    "danger"
+                );
+                if (confirmar) confirmar.focus();
                 return;
             }
             const formData = new FormData(form);

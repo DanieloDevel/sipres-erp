@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.dateparse import parse_date, parse_time
 
@@ -11,7 +12,11 @@ from apps.recursos_humanos.services.instaladores_service import (
     resolver_persona_instaladora,
     resolver_tecnico_instalador,
 )
-from apps.ventas.models import SiteSurveyEntrada, SiteSurveyInstaladorAsignado
+from apps.ventas.models import (
+    ExpedienteServicio,
+    SiteSurveyEntrada,
+    SiteSurveyInstaladorAsignado,
+)
 
 
 DEFAULT_MAX_BYTES = 2 * 1024 * 1024
@@ -233,6 +238,86 @@ def huella_payload(payload):
 
 def payloads_identicos(primero, segundo):
     return huella_payload(primero or {}) == huella_payload(segundo or {})
+
+
+@transaction.atomic
+def vincular_site_survey_a_expediente(
+    *,
+    site_survey,
+    expediente,
+    exigir_expediente_elegible=True,
+    cotizador=None,
+):
+    """Vincula sin alterar el payload original y sincroniza el flujo del expediente.
+
+    La fila de ambos documentos se bloquea para impedir que dos solicitudes asignen
+    simultáneamente un mismo Site Survey a expedientes diferentes.
+    """
+    from apps.ventas.services.flujo_expediente import ESTADOS_LEVANTAMIENTO
+
+    site_survey = SiteSurveyEntrada.objects.select_for_update().get(pk=site_survey.pk)
+    expediente = (
+        ExpedienteServicio.objects.select_for_update()
+        .select_related("cliente")
+        .get(pk=expediente.pk)
+    )
+
+    if not site_survey.activo:
+        raise ValidationError("El Site Survey está inactivo y no puede vincularse.")
+    if not expediente.activo:
+        raise ValidationError("El expediente está inactivo y no puede recibir un Site Survey.")
+    if exigir_expediente_elegible and (
+        not expediente.requiere_site_survey
+        or expediente.estado not in ESTADOS_LEVANTAMIENTO
+    ):
+        raise ValidationError(
+            "El expediente ya no se encuentra en una etapa que permita recibir un Site Survey."
+        )
+    if site_survey.expediente_id and site_survey.expediente_id != expediente.pk:
+        raise ValidationError(
+            "El Site Survey ya está vinculado a otro expediente y no puede reasignarse."
+        )
+
+    expediente_anterior_id = site_survey.expediente_id
+    cliente_anterior_id = site_survey.cliente_vinculado_id
+    estado_expediente_anterior = expediente.estado
+    campos_site_survey = []
+    campos_expediente = []
+
+    if site_survey.expediente_id != expediente.pk:
+        site_survey.expediente = expediente
+        campos_site_survey.append("expediente")
+    if site_survey.cliente_vinculado_id != expediente.cliente_id:
+        site_survey.cliente_vinculado = expediente.cliente
+        campos_site_survey.append("cliente_vinculado")
+    if campos_site_survey:
+        site_survey.save(update_fields=[*campos_site_survey, "actualizado_en"])
+
+    if expediente.estado in ESTADOS_LEVANTAMIENTO:
+        if expediente.site_survey_externo_id != site_survey.folio_externo:
+            expediente.site_survey_externo_id = site_survey.folio_externo
+            campos_expediente.append("site_survey_externo_id")
+        if expediente.site_survey_estado != "Recibido - pendiente de revisión":
+            expediente.site_survey_estado = "Recibido - pendiente de revisión"
+            campos_expediente.append("site_survey_estado")
+        if expediente.estado != ExpedienteServicio.EstadoExpediente.SITE_SURVEY_EN_PROCESO:
+            expediente.estado = ExpedienteServicio.EstadoExpediente.SITE_SURVEY_EN_PROCESO
+            campos_expediente.append("estado")
+        if cotizador and expediente.cotizador_responsable_id != cotizador.pk:
+            expediente.cotizador_responsable = cotizador
+            campos_expediente.append("cotizador_responsable")
+        if campos_expediente:
+            expediente.save(update_fields=[*campos_expediente, "actualizado_en"])
+
+    return {
+        "site_survey": site_survey,
+        "expediente": expediente,
+        "expediente_anterior_id": expediente_anterior_id,
+        "cliente_anterior_id": cliente_anterior_id,
+        "estado_expediente_anterior": estado_expediente_anterior,
+        "vinculo_cambiado": bool(campos_site_survey),
+        "expediente_actualizado": bool(campos_expediente),
+    }
 
 
 def extraer_instaladores(payload):

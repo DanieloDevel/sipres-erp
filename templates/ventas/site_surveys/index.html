@@ -224,6 +224,26 @@
                         <span class="js-site-survey-file-name"></span>
                         <small class="js-site-survey-file-size"></small>
                     </div>
+
+                    <hr class="my-4">
+                    <label class="form-label" for="{{ site_survey_import_form.expediente.id_for_label }}">
+                        Expediente existente <span class="text-muted">(opcional)</span>
+                    </label>
+                    {{ site_survey_import_form.expediente }}
+                    <div id="siteSurveyExpedienteAyuda" class="form-text">
+                        Selecciona un expediente solamente cuando confirmes que este levantamiento
+                        le corresponde. Si el JSON ya contiene una referencia diferente, SiPREs
+                        bloqueará la importación.
+                    </div>
+                    <div class="alert alert-info d-none mt-3 mb-0 js-site-survey-expediente-summary"
+                         role="status" aria-live="polite"></div>
+                    <div class="form-check d-none mt-3 js-site-survey-confirmacion-wrap">
+                        {{ site_survey_import_form.confirmar_vinculacion }}
+                        <label class="form-check-label"
+                               for="{{ site_survey_import_form.confirmar_vinculacion.id_for_label }}">
+                            {{ site_survey_import_form.confirmar_vinculacion.label }}
+                        </label>
+                    </div>
                     <div class="alert d-none mt-3 mb-0 js-site-survey-import-message"
                          role="alert" aria-live="assertive"></div>
                 </div>

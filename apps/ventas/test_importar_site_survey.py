@@ -17,6 +17,7 @@ from apps.ventas.models import (
     ProductoCotizable,
     SiteSurveyEntrada,
 )
+from apps.sistema.models import EventoOperativo
 from apps.ventas.services.propuestas_site_survey import presentar_propuestas
 from apps.ventas.views import construir_sugerencias_desde_site_survey
 
@@ -37,7 +38,10 @@ class ImportarSiteSurveyArchivoTests(TestCase):
         )
         self.cliente = Cliente.objects.create(nombre_comercial="Cliente ficticio")
         self.expediente = ExpedienteServicio.objects.create(
-            cliente=self.cliente, descripcion_solicitud="Servicio ficticio"
+            cliente=self.cliente,
+            descripcion_solicitud="Servicio ficticio",
+            requiere_site_survey=True,
+            estado=ExpedienteServicio.EstadoExpediente.REQUIERE_SITE_SURVEY,
         )
         self.cotizacion = Cotizacion.objects.create(
             cliente=self.cliente,
@@ -69,10 +73,10 @@ class ImportarSiteSurveyArchivoTests(TestCase):
             contenido = json.dumps(payload or self.payload()).encode("utf-8")
         return SimpleUploadedFile(nombre, contenido, content_type="application/json")
 
-    def importar(self, payload=None, contenido=None, nombre="levantamiento.json"):
+    def importar(self, payload=None, contenido=None, nombre="levantamiento.json", **datos):
         return self.client.post(
             self.url,
-            {"archivo": self.archivo(payload, contenido, nombre)},
+            {"archivo": self.archivo(payload, contenido, nombre), **datos},
         )
 
     def test_importa_sin_expediente_ni_cotizacion_y_no_crea_partidas(self):
@@ -114,6 +118,135 @@ class ImportarSiteSurveyArchivoTests(TestCase):
         payload["expediente_sipres_folio"] = "EXP-INEXISTENTE"
         self.assertEqual(self.importar(payload=payload).status_code, 409)
         self.assertEqual(SiteSurveyEntrada.objects.count(), 1)
+
+    def test_importa_sin_referencia_y_vincula_expediente_confirmado(self):
+        payload = self.payload("SS-SELECCION-MANUAL")
+
+        respuesta = self.importar(
+            payload=payload,
+            expediente=self.expediente.pk,
+            confirmar_vinculacion="on",
+        )
+
+        self.assertEqual(respuesta.status_code, 201)
+        site_survey = SiteSurveyEntrada.objects.get(folio_externo="SS-SELECCION-MANUAL")
+        self.expediente.refresh_from_db()
+        self.assertEqual(site_survey.expediente, self.expediente)
+        self.assertEqual(site_survey.cliente_vinculado, self.cliente)
+        self.assertNotIn("expediente_sipres_folio", site_survey.datos_originales_json)
+        self.assertEqual(
+            self.expediente.estado,
+            ExpedienteServicio.EstadoExpediente.SITE_SURVEY_EN_PROCESO,
+        )
+        evento = EventoOperativo.objects.get(accion="SITE_SURVEY_VINCULADO_EXPEDIENTE")
+        self.assertEqual(evento.actor_usuario, self.editor)
+        self.assertEqual(evento.referencias["expediente_nuevo_id"], self.expediente.pk)
+        self.assertEqual(evento.metadatos["origen_referencia"], "SELECCION_MANUAL")
+
+    def test_exige_confirmacion_para_seleccion_manual(self):
+        respuesta = self.importar(payload=self.payload(), expediente=self.expediente.pk)
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn("confirmar_vinculacion", respuesta.json()["errors"])
+        self.assertFalse(SiteSurveyEntrada.objects.exists())
+
+    def test_rechaza_discrepancia_entre_json_y_seleccion(self):
+        otro_cliente = Cliente.objects.create(nombre_comercial="Otro cliente")
+        otro_expediente = ExpedienteServicio.objects.create(
+            cliente=otro_cliente,
+            descripcion_solicitud="Otro servicio",
+            requiere_site_survey=True,
+            estado=ExpedienteServicio.EstadoExpediente.REQUIERE_SITE_SURVEY,
+        )
+        payload = self.payload("SS-DISCREPANCIA")
+        payload["expediente_sipres_folio"] = self.expediente.folio
+
+        respuesta = self.importar(
+            payload=payload,
+            expediente=otro_expediente.pk,
+            confirmar_vinculacion="on",
+        )
+
+        self.assertEqual(respuesta.status_code, 409)
+        self.assertFalse(SiteSurveyEntrada.objects.exists())
+
+    def test_reimportacion_identica_puede_vincular_un_registro_sin_expediente(self):
+        payload = self.payload("SS-VINCULO-POSTERIOR")
+        self.assertEqual(self.importar(payload=payload).status_code, 201)
+        site_survey = SiteSurveyEntrada.objects.get()
+        self.assertIsNone(site_survey.expediente_id)
+
+        respuesta = self.importar(
+            payload=payload,
+            expediente=self.expediente.pk,
+            confirmar_vinculacion="on",
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        site_survey.refresh_from_db()
+        self.assertEqual(site_survey.expediente, self.expediente)
+        self.assertEqual(SiteSurveyEntrada.objects.count(), 1)
+
+    def test_rechaza_reasignar_site_survey_a_otro_expediente(self):
+        payload = self.payload("SS-NO-REASIGNAR")
+        self.assertEqual(
+            self.importar(
+                payload=payload,
+                expediente=self.expediente.pk,
+                confirmar_vinculacion="on",
+            ).status_code,
+            201,
+        )
+        otro_cliente = Cliente.objects.create(nombre_comercial="Cliente alterno")
+        otro_expediente = ExpedienteServicio.objects.create(
+            cliente=otro_cliente,
+            descripcion_solicitud="Servicio alterno",
+            requiere_site_survey=True,
+            estado=ExpedienteServicio.EstadoExpediente.REQUIERE_SITE_SURVEY,
+        )
+
+        respuesta = self.importar(
+            payload=payload,
+            expediente=otro_expediente.pk,
+            confirmar_vinculacion="on",
+        )
+
+        self.assertEqual(respuesta.status_code, 409)
+        site_survey = SiteSurveyEntrada.objects.get()
+        self.assertEqual(site_survey.expediente, self.expediente)
+
+    def test_rechaza_expediente_cerrado_o_no_elegible(self):
+        self.expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
+        self.expediente.save(update_fields=["estado"])
+        payload = self.payload("SS-EXPEDIENTE-CERRADO")
+        payload["expediente_sipres_folio"] = self.expediente.folio
+
+        respuesta = self.importar(payload=payload)
+
+        self.assertEqual(respuesta.status_code, 409)
+        self.assertFalse(SiteSurveyEntrada.objects.exists())
+
+    def test_revision_de_vinculo_manual_habilita_expediente_para_cotizar(self):
+        respuesta = self.importar(
+            payload=self.payload("SS-FLUJO-MANUAL"),
+            expediente=self.expediente.pk,
+            confirmar_vinculacion="on",
+        )
+        self.assertEqual(respuesta.status_code, 201)
+        site_survey = SiteSurveyEntrada.objects.get()
+
+        revision = self.client.post(
+            reverse("ventas:site_survey_marcar_revisado", args=[site_survey.pk])
+        )
+
+        self.assertEqual(revision.status_code, 302)
+        site_survey.refresh_from_db()
+        self.expediente.refresh_from_db()
+        self.assertIsNotNone(site_survey.fecha_revision)
+        self.assertFalse(self.expediente.requiere_site_survey)
+        self.assertEqual(
+            self.expediente.estado,
+            ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR,
+        )
 
     def test_rechaza_archivo_vacio_json_invalido_utf8_y_raiz_inesperada(self):
         casos = (

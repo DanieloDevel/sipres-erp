@@ -10,6 +10,7 @@ from apps.ventas.services.site_survey_ingestion import (
     crear_site_survey_desde_payload,
     obtener_valor,
     validar_payload_site_survey as validar_payload_compartido,
+    vincular_site_survey_a_expediente,
 )
 from apps.ventas.services.responsables import resolver_cotizador_por_nombre
 from apps.sistema.models import NotificacionSistema
@@ -130,28 +131,20 @@ def recibir_site_survey_api(request):
             site_survey = crear_site_survey_desde_payload(
                 payload=payload,
                 origen=SiteSurveyEntrada.Origen.API,
-                expediente=expediente,
             )
 
             if expediente:
-                from .services.flujo_expediente import ESTADOS_LEVANTAMIENTO
-                expediente = ExpedienteServicio.objects.select_for_update().get(pk=expediente.pk)
-            if expediente and expediente.estado in ESTADOS_LEVANTAMIENTO:
                 cotizador = resolver_cotizador_por_nombre(
                     obtener_valor(payload, "cotizador_nombre", "personal.cotizador_nombre")
                 )
-                expediente.site_survey_externo_id = site_survey.folio_externo
-                expediente.site_survey_estado = "Recibido - pendiente de revisión"
-                expediente.estado = ExpedienteServicio.EstadoExpediente.SITE_SURVEY_EN_PROCESO
-                if cotizador:
-                    expediente.cotizador_responsable = cotizador
-                expediente.save(update_fields=[
-                    "site_survey_externo_id",
-                    "site_survey_estado",
-                    "estado",
-                    "cotizador_responsable",
-                    "actualizado_en",
-                ])
+                resultado_vinculacion = vincular_site_survey_a_expediente(
+                    site_survey=site_survey,
+                    expediente=expediente,
+                    exigir_expediente_elegible=False,
+                    cotizador=cotizador,
+                )
+                site_survey = resultado_vinculacion["site_survey"]
+                expediente = resultado_vinculacion["expediente"]
             registrar_evento_ventas(
                 accion="SITE_SURVEY_RECIBIDO",
                 descripcion=f"Se recibió el Site Survey {site_survey.folio_externo} por API.",

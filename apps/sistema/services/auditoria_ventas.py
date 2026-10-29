@@ -21,6 +21,7 @@ ACCIONES = (
     'SOLICITUD_INICIO_OPERACION_DECIDIDA', 'OPERACION_SERVICIO_ACTIVADA',
     'REQUISICION_INICIAL_GENERADA',
     'SITE_SURVEY_RECIBIDO', 'SITE_SURVEY_REVISADO',
+    'SITE_SURVEY_VINCULADO_EXPEDIENTE',
     'SITE_SURVEY_IMPORTADO_ARCHIVO', 'SITE_SURVEY_PROPUESTA_IMPORTADA',
     'SITE_SURVEY_PROPUESTA_LIBERADA',
     'ADICIONAL_OPERATIVO_GENERADO',
@@ -37,7 +38,8 @@ for accion in ACCIONES:
             'cliente_id', 'expediente_id', 'cotizacion_id',
             'cotizacion_origen_id', 'cotizacion_anterior_id', 'revision_id',
             'correccion_id', 'pago_id', 'control_anticipo_id', 'solicitud_id',
-            'requisicion_id', 'site_survey_id', 'concepto_adicional_id',
+            'requisicion_id', 'site_survey_id', 'expediente_anterior_id',
+            'expediente_nuevo_id', 'concepto_adicional_id',
             'detalle_id', 'preparacion_id', 'visita_id',
         ),
         metadatos=(
@@ -45,7 +47,7 @@ for accion in ACCIONES:
             'cantidad', 'unidad', 'importe', 'porcentaje_requerido',
             'sistema_origen', 'folio_externo', 'tipo_cotizacion',
             'numero_version', 'conceptos_ids', 'detalles_ids',
-            'resultado_idempotente',
+            'resultado_idempotente', 'origen_referencia',
         ),
         anidados={
             'antes': {

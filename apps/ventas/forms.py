@@ -745,6 +745,25 @@ class CotizacionForm(forms.ModelForm):
 
 
 class SiteSurveyJSONImportForm(forms.Form):
+    expediente = forms.ModelChoiceField(
+        label="Expediente existente (opcional)",
+        required=False,
+        queryset=ExpedienteServicio.objects.none(),
+        empty_label="Importar sin vincular a un expediente",
+        widget=forms.Select(
+            attrs={
+                "class": "form-select js-site-survey-expediente",
+                "aria-describedby": "siteSurveyExpedienteAyuda",
+            }
+        ),
+    )
+    confirmar_vinculacion = forms.BooleanField(
+        label="Confirmo que el Site Survey corresponde al expediente seleccionado.",
+        required=False,
+        widget=forms.CheckboxInput(
+            attrs={"class": "form-check-input js-site-survey-confirmar"}
+        ),
+    )
     archivo = forms.FileField(
         label="Archivo JSON",
         allow_empty_file=True,
@@ -756,6 +775,47 @@ class SiteSurveyJSONImportForm(forms.Form):
             }
         ),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from apps.ventas.services.flujo_expediente import ESTADOS_LEVANTAMIENTO
+
+        self.fields["expediente"].queryset = (
+            ExpedienteServicio.objects.select_related("cliente")
+            .filter(
+                activo=True,
+                requiere_site_survey=True,
+                estado__in=ESTADOS_LEVANTAMIENTO,
+            )
+            .order_by("-creado_en", "-pk")
+        )
+        self.fields["expediente"].label_from_instance = self._etiqueta_expediente
+
+    @staticmethod
+    def _etiqueta_expediente(expediente):
+        descripcion = " ".join((expediente.descripcion_solicitud or "").split())
+        if len(descripcion) > 90:
+            descripcion = f"{descripcion[:87]}…"
+        return (
+            f"{expediente.folio} · {expediente.cliente.nombre_comercial} · "
+            f"{descripcion or 'Sin descripción'} · {expediente.get_estado_display()}"
+        )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        expediente = cleaned_data.get("expediente")
+        confirmado = cleaned_data.get("confirmar_vinculacion")
+        if expediente and not confirmado:
+            self.add_error(
+                "confirmar_vinculacion",
+                "Confirma expresamente la vinculación con el expediente seleccionado.",
+            )
+        if confirmado and not expediente:
+            self.add_error(
+                "expediente",
+                "Selecciona el expediente que deseas vincular.",
+            )
+        return cleaned_data
 
     def clean_archivo(self):
         archivo = self.cleaned_data["archivo"]
