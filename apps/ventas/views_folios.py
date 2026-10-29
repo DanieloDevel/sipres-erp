@@ -6,21 +6,25 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 
 from apps.sistema.services.permisos_service import usuario_tiene_permiso
 from apps.ventas.forms_folios import (
-    CancelarReservaFolioForm, CorregirFolioExcelForm, ReservaFolioExcelForm,
+    CancelarReservaFolioForm, ConciliarSerieFolioForm, CorregirFolioExcelForm,
+    ReservaFolioExcelForm,
 )
 from apps.ventas.services.responsables import obtener_cotizadores_ventas
-from apps.ventas.models import RegistroFolioCotizacion
+from apps.ventas.models import RegistroFolioCotizacion, SerieFolioCotizacion
 from apps.ventas.services.folios_cotizacion import (
     ConfiguracionFolioCotizacionInvalida,
     ErrorFolioCotizacion,
     cancelar_folio,
+    confirmar_conciliacion_serie,
     consultar_disponibilidad,
     corregir_metadatos_folio_excel,
+    diagnosticar_conciliacion_serie,
     marcar_reserva_utilizada,
     reservar_folio_excel,
 )
@@ -148,6 +152,80 @@ def folios_reservar_excel(request):
     return render(request, "ventas/folios/reservar.html", {
         "form": form,
         "disponibilidad": disponibilidad,
+    })
+
+
+@login_required
+def folios_conciliar(request):
+    _exigir_administracion(request.user)
+    series = SerieFolioCotizacion.objects.order_by("clave")
+    serie = None
+    serie_id = request.POST.get("serie_id") or request.GET.get("serie")
+    if serie_id:
+        serie = get_object_or_404(SerieFolioCotizacion, pk=serie_id)
+    elif series.count() == 1:
+        serie = series.first()
+
+    form = ConciliarSerieFolioForm(request.POST or None, serie=serie)
+    diagnostico = None
+    if request.method == "POST" and form.is_valid():
+        datos = form.cleaned_data
+        accion = request.POST.get("accion")
+        if accion == "diagnosticar":
+            temporal = serie or SerieFolioCotizacion(
+                clave=datos["clave"].strip().upper(),
+                serie=datos["serie_codigo"].strip().upper(),
+                sucursal=datos["sucursal"].strip().upper(),
+                prefijo=datos["prefijo"].strip(),
+                ancho_numerico=datos["ancho_numerico"],
+                siguiente_consecutivo=datos["ultimo_consecutivo_protegido"] + 1,
+            )
+            diagnostico = diagnosticar_conciliacion_serie(
+                temporal, datos["ultimo_consecutivo_protegido"]
+            )
+        elif accion == "confirmar":
+            try:
+                confirmada, diagnostico = confirmar_conciliacion_serie(
+                    usuario=request.user,
+                    serie_id=serie.pk if serie else None,
+                    clave=datos["clave"],
+                    serie_codigo=datos["serie_codigo"],
+                    sucursal=datos["sucursal"],
+                    prefijo=datos["prefijo"],
+                    ancho_numerico=datos["ancho_numerico"],
+                    ultimo_consecutivo_protegido=datos["ultimo_consecutivo_protegido"],
+                    observaciones=datos["observaciones"],
+                    confirmacion=datos["confirmacion"],
+                )
+            except (ErrorFolioCotizacion, ValidationError) as error:
+                form.add_error(None, error)
+            else:
+                messages.success(
+                    request,
+                    f"Conciliación de {confirmada.clave} confirmada. "
+                    f"Siguiente folio: {confirmada.formar_folio(confirmada.siguiente_consecutivo)}.",
+                )
+                return redirect(f"{reverse('ventas:folios_conciliar')}?serie={confirmada.pk}&embed=1")
+        else:
+            form.add_error(None, "Selecciona una acción válida.")
+    elif request.method == "GET" and serie:
+        diagnostico = diagnosticar_conciliacion_serie(
+            serie, serie.ultimo_consecutivo_protegido
+        )
+
+    historicos = (
+        RegistroFolioCotizacion.objects.filter(
+            serie_folio=serie,
+            es_historico=True,
+        ).select_related("cotizador", "registrado_por").order_by("-consecutivo")[:25]
+        if serie else []
+    )
+    return render(request, "ventas/folios/conciliar.html", {
+        "form": form,
+        "series": series,
+        "serie": serie,
+        "diagnostico": diagnostico,
+        "historicos": historicos,
     })
 
 

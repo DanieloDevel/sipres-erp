@@ -50,6 +50,8 @@ class Command(BaseCommand):
         conflictos = []
         formatos_invalidos = []
         sin_registro = []
+        protegidas_sin_registro = []
+        corte = serie.ultimo_consecutivo_protegido
 
         for cotizacion in cotizaciones_base:
             if not cotizacion.folio or not patron.fullmatch(cotizacion.folio):
@@ -58,9 +60,16 @@ class Command(BaseCommand):
                 )
             registro = registro_por_consecutivo.get(cotizacion.consecutivo)
             if registro is None:
-                sin_registro.append(
-                    {"cotizacion_id": cotizacion.pk, "folio": cotizacion.folio}
+                destino = (
+                    protegidas_sin_registro
+                    if corte is not None and cotizacion.consecutivo <= corte
+                    else sin_registro
                 )
+                destino.append({
+                    "cotizacion_id": cotizacion.pk,
+                    "folio": cotizacion.folio,
+                    "protegida_por_corte": destino is protegidas_sin_registro,
+                })
             elif registro.cotizacion_id not in (None, cotizacion.pk):
                 conflictos.append({
                     "tipo": "COTIZACION_DIFERENTE",
@@ -104,12 +113,15 @@ class Command(BaseCommand):
             "serie": serie.clave,
             "serie_activa": serie.activa,
             "serie_conciliada": serie.conciliada,
+            "confirmacion_administrativa": serie.confirmacion_administrativa,
+            "ultimo_consecutivo_protegido": corte,
             "siguiente_consecutivo": serie.siguiente_consecutivo,
             "conteos": {
                 "registros": len(registros),
                 "cotizaciones_base": len(cotizaciones_base),
                 "folios_libreta": len(manuales),
                 "cotizaciones_sin_registro": len(sin_registro),
+                "cotizaciones_protegidas_sin_registro": len(protegidas_sin_registro),
                 "conflictos": len(conflictos),
                 "formatos_invalidos": len(formatos_invalidos),
             },
@@ -117,6 +129,7 @@ class Command(BaseCommand):
             "formatos_invalidos": formatos_invalidos,
             "conflictos": conflictos,
             "cotizaciones_sin_registro": sin_registro,
+            "cotizaciones_protegidas_sin_registro": protegidas_sin_registro,
             "folio_09841": {
                 "registro_id": getattr(registro_9841, "pk", None),
                 "registro_estado": getattr(registro_9841, "estado", None),
@@ -125,6 +138,8 @@ class Command(BaseCommand):
             },
             "bloquea_activacion": bool(
                 conflictos or formatos_invalidos or duplicados_manuales or sin_registro
+                or not serie.confirmacion_administrativa
+                or corte is None
             ),
         }
         contenido = json.dumps(reporte, ensure_ascii=False, indent=2, default=str)
@@ -155,6 +170,7 @@ class Command(BaseCommand):
             f"Registros centrales: {conteos['registros']}\n"
             f"Cotizaciones base: {conteos['cotizaciones_base']}\n"
             f"Cotizaciones sin registro: {conteos['cotizaciones_sin_registro']}\n"
+            f"Cotizaciones protegidas solo por corte: {conteos['cotizaciones_protegidas_sin_registro']}\n"
             f"Conflictos: {conteos['conflictos']}\n"
             f"Formatos invalidos: {conteos['formatos_invalidos']}\n"
             f"Folio 09841: {reporte['folio_09841']}\n"

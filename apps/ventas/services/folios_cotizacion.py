@@ -161,13 +161,18 @@ def _serie_bloqueada(clave=None):
         raise ConfiguracionFolioCotizacionInvalida(
             "La serie de folios configurada no existe."
         ) from error
-    if not serie.activa or not serie.conciliada:
+    if (
+        not serie.activa
+        or not serie.conciliada
+        or not serie.confirmacion_administrativa
+        or serie.ultimo_consecutivo_protegido is None
+    ):
         raise ConfiguracionFolioCotizacionInvalida(
-            "La serie de folios no esta activa y conciliada."
+            "La serie de folios no esta activa, conciliada y confirmada."
         )
-    if serie.siguiente_consecutivo <= 0:
+    if serie.siguiente_consecutivo <= serie.ultimo_consecutivo_protegido:
         raise ConfiguracionFolioCotizacionInvalida(
-            "El siguiente consecutivo de la serie no es valido."
+            "El siguiente consecutivo invade el rango historico protegido."
         )
     return serie
 
@@ -224,7 +229,10 @@ def _tomar_siguiente_consecutivo(serie):
     """Consume hacia delante; nunca interpreta huecos historicos como libres."""
     from apps.ventas.models import Cotizacion, RegistroFolioCotizacion
 
-    consecutivo = serie.siguiente_consecutivo
+    consecutivo = max(
+        serie.siguiente_consecutivo,
+        (serie.ultimo_consecutivo_protegido or 0) + 1,
+    )
     while (
         RegistroFolioCotizacion.objects.filter(
             serie=serie.serie,
@@ -237,6 +245,226 @@ def _tomar_siguiente_consecutivo(serie):
     serie.siguiente_consecutivo = consecutivo + 1
     serie.save(update_fields=["siguiente_consecutivo", "actualizado_en"])
     return consecutivo
+
+
+def diagnosticar_conciliacion_serie(serie, ultimo_consecutivo_protegido=None):
+    """Analiza el corte propuesto sin escribir ni inferir folios históricos."""
+    from django.db.models import Max
+    from apps.ventas.models import Cotizacion, RegistroFolioCotizacion
+
+    corte = (
+        ultimo_consecutivo_protegido
+        if ultimo_consecutivo_protegido is not None
+        else serie.ultimo_consecutivo_protegido
+    )
+    conflictos = []
+    try:
+        corte = int(corte)
+    except (TypeError, ValueError):
+        corte = 0
+    if corte <= 0:
+        conflictos.append({
+            "codigo": "CORTE_INVALIDO",
+            "detalle": "El último consecutivo protegido debe ser mayor que cero.",
+        })
+
+    anterior = serie.ultimo_consecutivo_protegido or 0
+    if anterior and corte < anterior:
+        conflictos.append({
+            "codigo": "CORTE_NO_REDUCIBLE",
+            "detalle": f"El corte vigente {anterior} no puede reducirse a {corte}.",
+        })
+
+    registros = (
+        RegistroFolioCotizacion.objects.filter(serie_folio=serie)
+        if serie.pk else RegistroFolioCotizacion.objects.none()
+    )
+    inconsistentes = [
+        item.pk for item in registros.only(
+            "pk", "serie", "sucursal", "consecutivo", "folio", "serie_folio"
+        )
+        if (
+            item.serie != serie.serie
+            or item.sucursal != serie.sucursal
+            or item.folio != serie.formar_folio(item.consecutivo)
+        )
+    ]
+    if inconsistentes:
+        conflictos.append({
+            "codigo": "REGISTROS_INCONSISTENTES",
+            "detalle": "Existen registros cuya identidad no corresponde a la serie.",
+            "ids": inconsistentes,
+        })
+
+    if corte > 0:
+        asignaciones_en_corte = list(
+            registros.filter(
+                consecutivo__lte=corte,
+                es_historico=False,
+            ).values_list("pk", "folio")
+        )
+        if asignaciones_en_corte:
+            conflictos.append({
+                "codigo": "ASIGNACIONES_EN_RANGO_PROTEGIDO",
+                "detalle": "Hay reservas o asignaciones operativas dentro del corte propuesto.",
+                "registros": asignaciones_en_corte,
+            })
+
+        if anterior and corte > anterior:
+            nuevas_asignaciones = list(
+                registros.filter(
+                    consecutivo__gt=anterior,
+                    consecutivo__lte=corte,
+                    es_historico=False,
+                ).values_list("pk", "folio")
+            )
+            cotizaciones_nuevas = list(
+                Cotizacion.objects.filter(
+                    version=1,
+                    consecutivo__gt=anterior,
+                    consecutivo__lte=corte,
+                ).values_list("pk", "folio")
+            )
+            if nuevas_asignaciones or cotizaciones_nuevas:
+                conflictos.append({
+                    "codigo": "AMPLIACION_OCUPADA",
+                    "detalle": "La ampliación cubriría folios asignados después del corte vigente.",
+                    "registros": nuevas_asignaciones,
+                    "cotizaciones": cotizaciones_nuevas,
+                })
+
+    max_registro = registros.aggregate(valor=Max("consecutivo"))["valor"] or 0
+    max_cotizacion = (
+        Cotizacion.objects.filter(version=1).aggregate(valor=Max("consecutivo"))["valor"]
+        or 0
+    )
+    siguiente = max(serie.siguiente_consecutivo, corte + 1, max_registro + 1, max_cotizacion + 1)
+    return {
+        "serie_id": serie.pk,
+        "serie": serie.clave,
+        "corte_actual": serie.ultimo_consecutivo_protegido,
+        "corte_propuesto": corte or None,
+        "siguiente_propuesto": siguiente,
+        "siguiente_folio_propuesto": serie.formar_folio(siguiente),
+        "historicos_conocidos": registros.filter(
+            es_historico=True,
+            consecutivo__lte=corte,
+        ).count() if corte > 0 else 0,
+        "cotizaciones_conocidas_en_rango": Cotizacion.objects.filter(
+            version=1,
+            consecutivo__lte=corte,
+        ).count() if corte > 0 else 0,
+        "conflictos": conflictos,
+        "bloquea_confirmacion": bool(conflictos),
+    }
+
+
+@transaction.atomic
+def confirmar_conciliacion_serie(
+    *, usuario, ultimo_consecutivo_protegido, observaciones, confirmacion,
+    serie_id=None, clave="", serie_codigo="", sucursal="", prefijo="",
+    ancho_numerico=5,
+):
+    """Crea o confirma una serie sin fabricar registros para el rango protegido."""
+    from django.db.models import Q
+    from apps.ventas.models import SerieFolioCotizacion
+
+    _exigir_permiso(usuario, "administrar_folios")
+    if confirmacion is not True:
+        raise ValidationError("Confirma expresamente la conciliación administrativa.")
+    observaciones = (observaciones or "").strip()
+    if not observaciones:
+        raise ValidationError("Documenta la fuente y alcance de la conciliación.")
+    try:
+        corte = int(ultimo_consecutivo_protegido)
+        ancho = int(ancho_numerico)
+    except (TypeError, ValueError) as error:
+        raise ValidationError("El corte y el ancho numérico deben ser válidos.") from error
+    if corte <= 0 or ancho <= 0:
+        raise ValidationError("El corte y el ancho numérico deben ser mayores que cero.")
+
+    if serie_id:
+        serie = SerieFolioCotizacion.objects.select_for_update().get(pk=serie_id)
+        identidad = (
+            (clave or serie.clave).strip().upper(),
+            (serie_codigo or serie.serie).strip().upper(),
+            (sucursal or serie.sucursal).strip().upper(),
+            (prefijo or serie.prefijo).strip(),
+            ancho,
+        )
+        vigente = (serie.clave, serie.serie, serie.sucursal, serie.prefijo, serie.ancho_numerico)
+        if identidad != vigente:
+            raise ValidationError("La identidad de una serie existente no puede modificarse.")
+    else:
+        clave = (clave or "").strip().upper()
+        serie_codigo = (serie_codigo or "").strip().upper()
+        sucursal = (sucursal or "").strip().upper()
+        prefijo = (prefijo or "").strip()
+        if not all((clave, serie_codigo, sucursal, prefijo)):
+            raise ValidationError("Completa la identidad de la nueva serie.")
+        if SerieFolioCotizacion.objects.filter(
+            Q(clave=clave) | Q(serie=serie_codigo, sucursal=sucursal)
+        ).exists():
+            raise ValidationError("La clave o la combinación serie/sucursal ya existe.")
+        serie = SerieFolioCotizacion.objects.create(
+            clave=clave,
+            serie=serie_codigo,
+            sucursal=sucursal,
+            prefijo=prefijo,
+            ancho_numerico=ancho,
+            siguiente_consecutivo=corte + 1,
+            activa=False,
+            conciliada=False,
+            confirmacion_administrativa=False,
+        )
+
+    diagnostico = diagnosticar_conciliacion_serie(serie, corte)
+    if diagnostico["bloquea_confirmacion"]:
+        detalles = "; ".join(item["detalle"] for item in diagnostico["conflictos"])
+        raise ValidationError(f"La conciliación no puede confirmarse: {detalles}")
+
+    antes = {
+        "ultimo_consecutivo_protegido": serie.ultimo_consecutivo_protegido,
+        "siguiente_consecutivo": serie.siguiente_consecutivo,
+        "conciliada": serie.conciliada,
+        "confirmacion_administrativa": serie.confirmacion_administrativa,
+    }
+    serie.ultimo_consecutivo_protegido = corte
+    serie.siguiente_consecutivo = diagnostico["siguiente_propuesto"]
+    serie.conciliada = True
+    serie.confirmacion_administrativa = True
+    serie.conciliada_en = timezone.now()
+    serie.conciliada_por = usuario
+    serie.observaciones_conciliacion = observaciones
+    serie.activa = True
+    serie.save(update_fields=[
+        "ultimo_consecutivo_protegido", "siguiente_consecutivo", "conciliada",
+        "confirmacion_administrativa", "conciliada_en", "conciliada_por",
+        "observaciones_conciliacion", "activa", "actualizado_en",
+    ])
+    despues = {
+        "ultimo_consecutivo_protegido": serie.ultimo_consecutivo_protegido,
+        "siguiente_consecutivo": serie.siguiente_consecutivo,
+        "conciliada": serie.conciliada,
+        "confirmacion_administrativa": serie.confirmacion_administrativa,
+    }
+    registrar_evento_ventas(
+        accion="FOLIO_SERIE_CONCILIADA",
+        descripcion=f"Se confirmó la conciliación de la serie {serie.clave}.",
+        actor=usuario,
+        entidad_tipo="ventas.SerieFolioCotizacion",
+        entidad_id=serie.pk,
+        entidad_etiqueta=serie.clave,
+        antes=antes,
+        despues=despues,
+        referencias={"serie_folio_id": serie.pk},
+        metadatos={"observaciones": observaciones},
+        clave_deduplicacion=(
+            f"ventas:folio-serie-conciliada:{serie.pk}:{corte}:"
+            f"{int(serie.conciliada_en.timestamp())}"
+        ),
+    )
+    return serie, diagnostico
 
 
 @transaction.atomic
@@ -334,6 +562,15 @@ def registrar_folio_historico(
         raise ConfiguracionFolioCotizacionInvalida("La serie indicada no existe.") from error
     if int(consecutivo) <= 0:
         raise ValidationError("El consecutivo historico debe ser positivo.")
+    if (
+        serie.confirmacion_administrativa
+        and serie.ultimo_consecutivo_protegido is not None
+        and int(consecutivo) > serie.ultimo_consecutivo_protegido
+    ):
+        raise ValidationError(
+            "Un folio histórico posterior al corte requiere ampliar y volver a "
+            "confirmar la conciliación antes de registrarse."
+        )
     registro, creado = RegistroFolioCotizacion.objects.get_or_create(
         serie=serie.serie,
         sucursal=serie.sucursal,
@@ -481,12 +718,19 @@ def consultar_disponibilidad():
     if modo != MODO_REGISTRO_CONCILIADO:
         return {"disponible": False, "modo": modo, "motivo": "Modo no conciliado."}
     serie = SerieFolioCotizacion.objects.filter(clave=clave).first()
-    if not serie or not serie.activa or not serie.conciliada:
+    if (
+        not serie
+        or not serie.activa
+        or not serie.conciliada
+        or not serie.confirmacion_administrativa
+        or serie.ultimo_consecutivo_protegido is None
+    ):
         return {"disponible": False, "modo": modo, "motivo": "Serie no habilitada."}
     return {
         "disponible": True,
         "modo": modo,
         "serie": serie.clave,
+        "ultimo_consecutivo_protegido": serie.ultimo_consecutivo_protegido,
         "siguiente_estimado": serie.formar_folio(serie.siguiente_consecutivo),
     }
 

@@ -11,6 +11,9 @@
       <p>Registro conjunto de cotizaciones elaboradas en Excel y en SiPREs.</p>
     </div>
     <div class="ui-header-actions">
+      {% if puede_administrar %}
+        <a class="btn btn-outline-primary" href="{% url 'ventas:folios_conciliar' %}?embed=1"><i class="bi bi-shield-check"></i> Conciliar serie</a>
+      {% endif %}
       {% if puede_administrar and disponibilidad.disponible %}
         <a class="btn btn-primary" href="{% url 'ventas:folios_reservar_excel' %}?embed=1"><i class="bi bi-plus-circle"></i> Reservar para Excel</a>
       {% endif %}
@@ -26,7 +29,8 @@
   {% else %}
     <div class="alert alert-info" role="status">
       <i class="bi bi-info-circle"></i>
-      Serie {{ disponibilidad.serie }}: siguiente folio estimado <strong>{{ disponibilidad.siguiente_estimado }}</strong>.
+      Serie {{ disponibilidad.serie }}: último consecutivo protegido <strong>{{ disponibilidad.ultimo_consecutivo_protegido }}</strong>;
+      siguiente folio estimado <strong>{{ disponibilidad.siguiente_estimado }}</strong>.
       El folio definitivo se confirma exclusivamente al guardar una reserva.
     </div>
   {% endif %}

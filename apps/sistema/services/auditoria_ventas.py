@@ -88,6 +88,20 @@ for accion in (
         referencias=('registro_folio_id', 'cotizacion_id', 'expediente_id'),
     )
 
+registrar_politica_evento(
+    'FOLIO_SERIE_CONCILIADA',
+    antes=(
+        'ultimo_consecutivo_protegido', 'siguiente_consecutivo',
+        'conciliada', 'confirmacion_administrativa',
+    ),
+    despues=(
+        'ultimo_consecutivo_protegido', 'siguiente_consecutivo',
+        'conciliada', 'confirmacion_administrativa',
+    ),
+    referencias=('serie_folio_id',),
+    metadatos=('observaciones',),
+)
+
 
 def decimal_seguro(valor):
     return format(Decimal(valor or '0.00'), 'f')

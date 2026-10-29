@@ -8,6 +8,7 @@ app_name = "ventas"
 
 urlpatterns = [
     path("folios/", views_folios.folios_index, name="folios_index"),
+    path("folios/conciliacion/", views_folios.folios_conciliar, name="folios_conciliar"),
     path("folios/reservar-excel/", views_folios.folios_reservar_excel, name="folios_reservar_excel"),
     path("folios/<int:pk>/", views_folios.folio_detalle, name="folio_detalle"),
     path("folios/<int:pk>/utilizar/", views_folios.folio_marcar_utilizado, name="folio_marcar_utilizado"),

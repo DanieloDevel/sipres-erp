@@ -2,7 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from io import StringIO
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
 from django.db import close_old_connections, connection, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
@@ -29,7 +29,9 @@ from apps.ventas.services.folios_cotizacion import (
     ConfiguracionFolioCotizacionInvalida,
     asignar_folio_cotizacion,
     cancelar_folio,
+    confirmar_conciliacion_serie,
     consultar_disponibilidad,
+    diagnosticar_conciliacion_serie,
     registrar_folio_historico,
     reservar_folio_excel,
 )
@@ -64,7 +66,9 @@ class RegistroFolioCotizacionTests(TestCase):
             sucursal="XAL",
             prefijo="GDS/XAL-",
             siguiente_consecutivo=10001,
+            ultimo_consecutivo_protegido=10000,
             conciliada=True,
+            confirmacion_administrativa=True,
             conciliada_en=timezone.now(),
             conciliada_por=self.usuario,
         )
@@ -183,9 +187,112 @@ class RegistroFolioCotizacionTests(TestCase):
         self.assertEqual(
             consultar_disponibilidad()["siguiente_estimado"], "GDS/XAL-10001"
         )
-        self.serie.conciliada = False
-        self.serie.save(update_fields=["conciliada"])
+        self.serie.delete()
+        SerieFolioCotizacion.objects.create(
+            clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
+            siguiente_consecutivo=10001, conciliada=False,
+        )
         self.assertFalse(consultar_disponibilidad()["disponible"])
+
+    def test_confirmacion_administrativa_es_obligatoria(self):
+        self.serie.delete()
+        self.serie = SerieFolioCotizacion.objects.create(
+            clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
+            siguiente_consecutivo=10001, conciliada=True,
+            ultimo_consecutivo_protegido=10000,
+            confirmacion_administrativa=False,
+        )
+        self.assertFalse(consultar_disponibilidad()["disponible"])
+        with self.assertRaises(ValidationError):
+            confirmar_conciliacion_serie(
+                usuario=self.usuario,
+                serie_id=self.serie.pk,
+                ultimo_consecutivo_protegido=10000,
+                observaciones="Libreta física revisada",
+                confirmacion=False,
+                ancho_numerico=5,
+            )
+
+    def test_corte_protege_rango_y_asigna_desde_siguiente(self):
+        self.serie.delete()
+        self.serie = SerieFolioCotizacion.objects.create(
+            clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
+            ancho_numerico=5, siguiente_consecutivo=1,
+        )
+        confirmada, diagnostico = confirmar_conciliacion_serie(
+            usuario=self.usuario,
+            serie_id=self.serie.pk,
+            ultimo_consecutivo_protegido=10020,
+            observaciones="Cotejo controlado con libreta física",
+            confirmacion=True,
+            ancho_numerico=5,
+        )
+        self.assertEqual(confirmada.siguiente_consecutivo, 10021)
+        self.assertFalse(diagnostico["bloquea_confirmacion"])
+        reserva = reservar_folio_excel(
+            descripcion="Primera posterior al corte",
+            cotizador=self.usuario,
+            usuario=self.usuario,
+        )
+        self.assertEqual(reserva.folio, "GDS/XAL-10021")
+
+    def test_historico_conocido_dentro_del_corte_no_consume_secuencia(self):
+        registro, creado = registrar_folio_historico(
+            serie_clave=self.serie.clave,
+            consecutivo=9999,
+            descripcion="Evidencia de libreta",
+            origen=RegistroFolioCotizacion.Origen.EXCEL_MANUAL,
+            estado=RegistroFolioCotizacion.Estado.UTILIZADO,
+            usuario=self.usuario,
+        )
+        self.assertTrue(creado)
+        self.assertTrue(registro.es_historico)
+        self.serie.refresh_from_db()
+        self.assertEqual(self.serie.siguiente_consecutivo, 10001)
+        with self.assertRaises(ValidationError):
+            registrar_folio_historico(
+                serie_clave=self.serie.clave,
+                consecutivo=10001,
+                descripcion="Fuera del corte",
+                origen=RegistroFolioCotizacion.Origen.EXCEL_MANUAL,
+                estado=RegistroFolioCotizacion.Estado.UTILIZADO,
+                usuario=self.usuario,
+            )
+
+    def test_corte_no_puede_reducirse(self):
+        with self.assertRaises(ValidationError):
+            confirmar_conciliacion_serie(
+                usuario=self.usuario,
+                serie_id=self.serie.pk,
+                ultimo_consecutivo_protegido=9999,
+                observaciones="Intento de reducción",
+                confirmacion=True,
+                ancho_numerico=5,
+            )
+
+    def test_ampliacion_rechaza_reservas_existentes(self):
+        reserva = reservar_folio_excel(
+            descripcion="Reserva posterior",
+            cotizador=self.usuario,
+            usuario=self.usuario,
+        )
+        diagnostico = diagnosticar_conciliacion_serie(self.serie, reserva.consecutivo)
+        self.assertTrue(diagnostico["bloquea_confirmacion"])
+        with self.assertRaises(ValidationError):
+            confirmar_conciliacion_serie(
+                usuario=self.usuario,
+                serie_id=self.serie.pk,
+                ultimo_consecutivo_protegido=reserva.consecutivo,
+                observaciones="Ampliación con una reserva existente",
+                confirmacion=True,
+                ancho_numerico=5,
+            )
+
+    def test_protecciones_orm_impiden_escrituras_masivas(self):
+        with self.assertRaises(ValidationError):
+            RegistroFolioCotizacion.objects.bulk_create([])
+        with self.assertRaises(ValidationError):
+            RegistroFolioCotizacion.objects.filter(pk=-1).update(estado="CANCELADO")
 
     def test_cotizacion_adicional_consume_folio_base_distinto(self):
         base = asignar_folio_cotizacion(
@@ -285,7 +392,8 @@ class PermisoAdministrarFoliosTests(TestCase):
         )
         self.serie = SerieFolioCotizacion.objects.create(
             clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
-            siguiente_consecutivo=10001, conciliada=True,
+            siguiente_consecutivo=10001, ultimo_consecutivo_protegido=10000,
+            conciliada=True, confirmacion_administrativa=True,
         )
 
     def test_ver_no_permite_reservar(self):
@@ -341,7 +449,8 @@ class ConcurrenciaRegistroFoliosMariaDBTests(TransactionTestCase):
         self.cliente = Cliente.objects.create(nombre_comercial="Cliente concurrencia")
         SerieFolioCotizacion.objects.create(
             clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
-            siguiente_consecutivo=10001, conciliada=True,
+            siguiente_consecutivo=10001, ultimo_consecutivo_protegido=10000,
+            conciliada=True, confirmacion_administrativa=True,
         )
         self.expedientes = [
             ExpedienteServicio.objects.create(

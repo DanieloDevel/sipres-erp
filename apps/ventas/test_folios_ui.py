@@ -62,7 +62,8 @@ class PantallasFoliosTest(TestCase):
         SerieFolioCotizacion.objects.create(
             clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
             ancho_numerico=5, siguiente_consecutivo=10001,
-            conciliada=True, activa=True,
+            ultimo_consecutivo_protegido=10000,
+            conciliada=True, confirmacion_administrativa=True, activa=True,
         )
         self.client.force_login(self.admin)
         respuesta = self.client.post(reverse("ventas:folios_reservar_excel"), {
@@ -95,7 +96,8 @@ class PantallasFoliosTest(TestCase):
         SerieFolioCotizacion.objects.create(
             clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
             ancho_numerico=5, siguiente_consecutivo=10001,
-            conciliada=True, activa=True,
+            ultimo_consecutivo_protegido=10000,
+            conciliada=True, confirmacion_administrativa=True, activa=True,
         )
         self.client.force_login(self.admin)
         self.client.post(reverse("ventas:folios_reservar_excel"), {
@@ -121,7 +123,8 @@ class PantallasFoliosTest(TestCase):
         SerieFolioCotizacion.objects.create(
             clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
             ancho_numerico=5, siguiente_consecutivo=10001,
-            conciliada=True, activa=True,
+            ultimo_consecutivo_protegido=10000,
+            conciliada=True, confirmacion_administrativa=True, activa=True,
         )
         self.client.force_login(self.admin)
         self.client.post(reverse("ventas:folios_reservar_excel"), {
@@ -159,3 +162,55 @@ class PantallasFoliosTest(TestCase):
             self.client.get(reverse("ventas:folio_corregir", args=[123])).status_code,
             405,
         )
+
+    def test_conciliacion_requiere_permiso_especifico(self):
+        self.client.force_login(self.sin_permiso)
+        self.assertEqual(
+            self.client.get(reverse("ventas:folios_conciliar")).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(reverse("ventas:folios_conciliar"), {}).status_code,
+            403,
+        )
+
+    def test_diagnostico_no_crea_serie(self):
+        self.client.force_login(self.admin)
+        respuesta = self.client.post(reverse("ventas:folios_conciliar"), {
+            "clave": "DEMO_XAL",
+            "serie_codigo": "DEMO",
+            "sucursal": "XAL",
+            "prefijo": "DEMO/XAL-",
+            "ancho_numerico": 5,
+            "ultimo_consecutivo_protegido": 120,
+            "observaciones": "Libreta ficticia revisada",
+            "accion": "diagnosticar",
+        })
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "DEMO/XAL-00121")
+        self.assertFalse(SerieFolioCotizacion.objects.exists())
+
+    def test_confirmacion_explicita_crea_serie_con_corte(self):
+        self.client.force_login(self.admin)
+        datos = {
+            "clave": "DEMO_XAL",
+            "serie_codigo": "DEMO",
+            "sucursal": "XAL",
+            "prefijo": "DEMO/XAL-",
+            "ancho_numerico": 5,
+            "ultimo_consecutivo_protegido": 120,
+            "observaciones": "Libreta ficticia revisada por administración",
+            "accion": "confirmar",
+        }
+        respuesta = self.client.post(reverse("ventas:folios_conciliar"), datos)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(SerieFolioCotizacion.objects.exists())
+
+        datos["confirmacion"] = "on"
+        respuesta = self.client.post(reverse("ventas:folios_conciliar"), datos)
+        self.assertEqual(respuesta.status_code, 302)
+        serie = SerieFolioCotizacion.objects.get(clave="DEMO_XAL")
+        self.assertEqual(serie.ultimo_consecutivo_protegido, 120)
+        self.assertEqual(serie.siguiente_consecutivo, 121)
+        self.assertTrue(serie.confirmacion_administrativa)
+        self.assertTrue(serie.conciliada)

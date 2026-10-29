@@ -1,0 +1,96 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+{% block title %}Conciliación de folios{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">{% endblock %}
+{% block content %}
+<div class="ui-page ventas-page">
+  <div class="ui-header">
+    <div>
+      <span class="ui-eyebrow"><i class="bi bi-shield-check"></i> Ventas · Control de folios</span>
+      <h1>Conciliación de serie</h1>
+      <p>Protege el rango registrado en la libreta física antes de habilitar nuevas asignaciones.</p>
+    </div>
+    <div class="ui-header-actions"><a href="{% url 'ventas:folios_index' %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Volver</a></div>
+  </div>
+
+  <div class="alert alert-warning" role="alert">
+    <strong>El punto de corte no crea folios históricos.</strong>
+    Solo impide reutilizar los números iguales o inferiores. Registra individualmente únicamente los folios cuya existencia esté comprobada.
+  </div>
+
+  {% if series %}
+  <div class="ui-card mb-3">
+    <form method="get" class="row g-2 align-items-end">
+      <input type="hidden" name="embed" value="1">
+      <div class="col-12 col-lg-8">
+        <label for="serie-seleccion" class="form-label">Serie existente</label>
+        <select id="serie-seleccion" name="serie" class="form-select">
+          <option value="">Selecciona una serie</option>
+          {% for item in series %}<option value="{{ item.pk }}" {% if serie.pk == item.pk %}selected{% endif %}>{{ item.clave }} · {{ item.prefijo }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-lg-4"><button class="btn btn-outline-primary w-100" type="submit">Consultar</button></div>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="row g-3">
+    <div class="col-12 col-xl-7">
+      <div class="ui-card h-100">
+        <h2 class="h5">{% if serie %}Confirmar o ampliar corte{% else %}Registrar primera serie conciliada{% endif %}</h2>
+        <p class="text-muted small">La identidad de una serie confirmada y su corte vigente no pueden reducirse.</p>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {{ form.serie_id }}
+          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+          <div class="row g-3">
+            <div class="col-12 col-md-6"><label class="form-label" for="{{ form.clave.id_for_label }}">{{ form.clave.label }}</label>{{ form.clave }}<div class="text-danger small">{{ form.clave.errors }}</div></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="{{ form.serie_codigo.id_for_label }}">{{ form.serie_codigo.label }}</label>{{ form.serie_codigo }}<div class="text-danger small">{{ form.serie_codigo.errors }}</div></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="{{ form.sucursal.id_for_label }}">{{ form.sucursal.label }}</label>{{ form.sucursal }}<div class="text-danger small">{{ form.sucursal.errors }}</div></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="{{ form.prefijo.id_for_label }}">{{ form.prefijo.label }}</label>{{ form.prefijo }}<div class="text-danger small">{{ form.prefijo.errors }}</div></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="{{ form.ancho_numerico.id_for_label }}">{{ form.ancho_numerico.label }}</label>{{ form.ancho_numerico }}<div class="text-danger small">{{ form.ancho_numerico.errors }}</div></div>
+            <div class="col-12 col-md-6"><label class="form-label" for="{{ form.ultimo_consecutivo_protegido.id_for_label }}">{{ form.ultimo_consecutivo_protegido.label }}</label>{{ form.ultimo_consecutivo_protegido }}<div class="text-danger small">{{ form.ultimo_consecutivo_protegido.errors }}</div></div>
+            <div class="col-12"><label class="form-label" for="{{ form.observaciones.id_for_label }}">{{ form.observaciones.label }}</label>{{ form.observaciones }}<div class="text-danger small">{{ form.observaciones.errors }}</div></div>
+            <div class="col-12"><div class="form-check">{{ form.confirmacion }}<label class="form-check-label" for="{{ form.confirmacion.id_for_label }}">{{ form.confirmacion.label }}</label></div><div class="text-danger small">{{ form.confirmacion.errors }}</div></div>
+          </div>
+          <div class="d-flex gap-2 flex-wrap mt-3">
+            <button type="submit" name="accion" value="diagnosticar" class="btn btn-outline-primary"><i class="bi bi-clipboard-check"></i> Ejecutar diagnóstico</button>
+            <button type="submit" name="accion" value="confirmar" class="btn btn-primary" onclick="return confirm('¿Confirmas que el corte fue cotejado con la libreta física? Esta protección no podrá reducirse.');"><i class="bi bi-shield-lock"></i> Confirmar conciliación</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-12 col-xl-5">
+      <div class="ui-card mb-3">
+        <h2 class="h5">Diagnóstico previo</h2>
+        {% if diagnostico %}
+          <dl class="row mb-0">
+            <dt class="col-7">Último protegido actual</dt><dd class="col-5 text-end">{{ diagnostico.corte_actual|default:"Sin confirmar" }}</dd>
+            <dt class="col-7">Corte propuesto</dt><dd class="col-5 text-end">{{ diagnostico.corte_propuesto|default:"—" }}</dd>
+            <dt class="col-7">Siguiente disponible</dt><dd class="col-5 text-end"><strong>{{ diagnostico.siguiente_folio_propuesto }}</strong></dd>
+            <dt class="col-7">Históricos conocidos</dt><dd class="col-5 text-end">{{ diagnostico.historicos_conocidos }}</dd>
+            <dt class="col-7">Cotizaciones conocidas</dt><dd class="col-5 text-end">{{ diagnostico.cotizaciones_conocidas_en_rango }}</dd>
+          </dl>
+          {% if diagnostico.conflictos %}
+            <div class="alert alert-danger mt-3 mb-0"><strong>La confirmación está bloqueada.</strong><ul class="mb-0 mt-2">{% for conflicto in diagnostico.conflictos %}<li>{{ conflicto.detalle }}</li>{% endfor %}</ul></div>
+          {% else %}
+            <div class="alert alert-success mt-3 mb-0"><i class="bi bi-check-circle"></i> No se detectaron inconsistencias para este corte.</div>
+          {% endif %}
+        {% else %}
+          <p class="text-muted mb-0">Captura el corte y ejecuta el diagnóstico antes de confirmar.</p>
+        {% endif %}
+      </div>
+
+      <div class="ui-card">
+        <h2 class="h5">Folios históricos conocidos</h2>
+        <p class="text-muted small">Estos registros tienen evidencia individual; el resto del rango solo está protegido por el corte.</p>
+        <div class="list-group list-group-flush">
+          {% for item in historicos %}<a class="list-group-item list-group-item-action" href="{% url 'ventas:folio_detalle' item.pk %}?embed=1"><strong>{{ item.folio }}</strong><br><span class="small text-muted">{{ item.descripcion }}</span></a>
+          {% empty %}<div class="text-muted small">No hay registros históricos individuales para esta serie.</div>{% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

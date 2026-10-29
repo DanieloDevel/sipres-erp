@@ -30,10 +30,13 @@ from .models import (
 @admin.register(SerieFolioCotizacion)
 class SerieFolioCotizacionAdmin(AdminAuditableMixin, admin.ModelAdmin):
     list_display = (
-        "clave", "prefijo", "siguiente_consecutivo", "conciliada", "activa",
-        "actualizado_en",
+        "clave", "prefijo", "ultimo_consecutivo_protegido",
+        "siguiente_consecutivo", "conciliada", "confirmacion_administrativa",
+        "activa", "actualizado_en",
     )
-    list_filter = ("conciliada", "activa", "serie", "sucursal")
+    list_filter = (
+        "conciliada", "confirmacion_administrativa", "activa", "serie", "sucursal",
+    )
     search_fields = ("clave", "prefijo")
     readonly_fields = tuple(field.name for field in SerieFolioCotizacion._meta.fields)
 

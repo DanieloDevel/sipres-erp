@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
-from django.db.models import Max
+from django.db.models import F, Max
 from django.utils import timezone
 
 def condiciones_comerciales_predeterminadas():
@@ -1424,7 +1424,17 @@ class SerieFolioCotizacion(models.Model):
     prefijo = models.CharField(max_length=40)
     ancho_numerico = models.PositiveSmallIntegerField(default=5)
     siguiente_consecutivo = models.PositiveIntegerField()
+    ultimo_consecutivo_protegido = models.PositiveIntegerField(
+        blank=True,
+        null=True,
+        help_text=(
+            "Último número cubierto por la conciliación física. El rango no "
+            "crea registros históricos ni puede volver a asignarse."
+        ),
+    )
     conciliada = models.BooleanField(default=False)
+    confirmacion_administrativa = models.BooleanField(default=False)
+    observaciones_conciliacion = models.TextField(blank=True)
     conciliada_en = models.DateTimeField(blank=True, null=True)
     conciliada_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1453,6 +1463,22 @@ class SerieFolioCotizacion(models.Model):
                 condition=models.Q(ancho_numerico__gt=0),
                 name="serie_folio_ancho_positivo",
             ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(ultimo_consecutivo_protegido__isnull=True)
+                    | models.Q(ultimo_consecutivo_protegido__gt=0)
+                ),
+                name="serie_folio_corte_positivo",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(ultimo_consecutivo_protegido__isnull=True)
+                    | models.Q(
+                        siguiente_consecutivo__gt=F("ultimo_consecutivo_protegido")
+                    )
+                ),
+                name="serie_folio_siguiente_mayor_corte",
+            ),
         ]
 
     def __str__(self):
@@ -1460,6 +1486,54 @@ class SerieFolioCotizacion(models.Model):
 
     def formar_folio(self, consecutivo):
         return f"{self.prefijo}{int(consecutivo):0{self.ancho_numerico}d}"
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            anterior = type(self).objects.get(pk=self.pk)
+            if (
+                anterior.ultimo_consecutivo_protegido is not None
+                and (
+                    self.ultimo_consecutivo_protegido is None
+                    or self.ultimo_consecutivo_protegido
+                    < anterior.ultimo_consecutivo_protegido
+                )
+            ):
+                raise ValidationError("El punto de corte histórico no puede reducirse.")
+            if anterior.confirmacion_administrativa:
+                if not self.confirmacion_administrativa or not self.conciliada:
+                    raise ValidationError(
+                        "Una conciliación confirmada no puede deshabilitarse con una escritura ordinaria."
+                    )
+                identidad = ("clave", "serie", "sucursal", "prefijo", "ancho_numerico")
+                if any(getattr(anterior, campo) != getattr(self, campo) for campo in identidad):
+                    raise ValidationError("La identidad de una serie conciliada es inmutable.")
+        if self.confirmacion_administrativa:
+            if not self.conciliada or self.ultimo_consecutivo_protegido is None:
+                raise ValidationError("La confirmación requiere un corte conciliado explícito.")
+            if self.siguiente_consecutivo <= self.ultimo_consecutivo_protegido:
+                raise ValidationError("El siguiente consecutivo debe ser posterior al corte.")
+        return super().save(*args, **kwargs)
+
+
+class RegistroFolioCotizacionQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise ValidationError(
+            "Los folios no pueden modificarse con QuerySet.update(); usa el servicio central."
+        )
+
+
+class RegistroFolioCotizacionManager(models.Manager.from_queryset(
+    RegistroFolioCotizacionQuerySet
+)):
+    def bulk_create(self, *args, **kwargs):
+        raise ValidationError(
+            "Los folios no pueden crearse con bulk_create(); usa el servicio central."
+        )
+
+    def bulk_update(self, *args, **kwargs):
+        raise ValidationError(
+            "Los folios no pueden modificarse con bulk_update(); usa el servicio central."
+        )
 
 
 class RegistroFolioCotizacion(models.Model):
@@ -1518,6 +1592,8 @@ class RegistroFolioCotizacion(models.Model):
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 
+    objects = RegistroFolioCotizacionManager()
+
     class Meta:
         verbose_name = "Registro de folio de cotización"
         verbose_name_plural = "Registro de folios de cotización"
@@ -1540,6 +1616,25 @@ class RegistroFolioCotizacion(models.Model):
 
     def __str__(self):
         return self.folio
+
+    def save(self, *args, **kwargs):
+        if self.serie_folio_id:
+            serie = self.serie_folio
+            if self.serie != serie.serie or self.sucursal != serie.sucursal:
+                raise ValidationError("La serie y sucursal no corresponden al registro.")
+            if self.consecutivo and self.folio != serie.formar_folio(self.consecutivo):
+                raise ValidationError("El folio no corresponde a su consecutivo y serie.")
+        if self.pk:
+            anterior = type(self).objects.get(pk=self.pk)
+            inmutables = (
+                "serie_folio_id", "serie", "sucursal", "consecutivo", "folio",
+                "origen", "es_historico", "registrado_por_id", "asignado_en",
+            )
+            if any(getattr(anterior, campo) != getattr(self, campo) for campo in inmutables):
+                raise ValidationError(
+                    "La identidad y procedencia de un folio registrado son inmutables."
+                )
+        return super().save(*args, **kwargs)
 
 
 class HistorialFolioCotizacion(models.Model):
