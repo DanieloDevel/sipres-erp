@@ -1,0 +1,161 @@
+"""Pruebas de las pantallas de control de folios, con BD aislada de Django."""
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from unittest.mock import patch
+
+from apps.ventas.models import RegistroFolioCotizacion, SerieFolioCotizacion
+
+User = get_user_model()
+
+
+class PantallasFoliosTest(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            username="folios_admin_ui", email="folios-admin@example.test", password="prueba-folios-ui"
+        )
+        self.sin_permiso = User.objects.create_user(
+            username="folios_sin_permiso_ui", password="prueba-sin-permisos"
+        )
+
+        # Estas pruebas cubren la UI; las reglas reales de elegibilidad
+        # de cotizadores se prueban en responsables.py por separado.
+        for ruta in (
+            "apps.ventas.forms_folios.obtener_cotizadores_ventas",
+            "apps.ventas.services.responsables.obtener_cotizadores_ventas",
+            "apps.ventas.views_folios.obtener_cotizadores_ventas",
+        ):
+            parche = patch(ruta, side_effect=lambda: User.objects.filter(pk=self.admin.pk))
+            parche.start()
+            self.addCleanup(parche.stop)
+
+    def test_sin_permisos_denegado_en_bandeja(self):
+        self.client.force_login(self.sin_permiso)
+        respuesta = self.client.get(reverse("ventas:folios_index"))
+        self.assertEqual(respuesta.status_code, 403)
+
+    def test_sin_permisos_denegado_en_reserva_post(self):
+        self.client.force_login(self.sin_permiso)
+        respuesta = self.client.post(reverse("ventas:folios_reservar_excel"), {
+            "descripcion": "Prueba externa", "cotizador": self.sin_permiso.pk,
+        })
+        self.assertEqual(respuesta.status_code, 403)
+
+    @override_settings(COTIZACION_FOLIO_MODO="DESHABILITADO")
+    def test_bandeja_visible_y_reserva_cerrada_sin_conciliacion(self):
+        self.client.force_login(self.admin)
+        respuesta = self.client.get(reverse("ventas:folios_index"))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Emisión de folios deshabilitada")
+        respuesta = self.client.post(reverse("ventas:folios_reservar_excel"), {
+            "descripcion": "Prueba", "cotizador": self.admin.pk,
+        }, follow=True)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(RegistroFolioCotizacion.objects.exists())
+
+    @override_settings(
+        COTIZACION_FOLIO_MODO="REGISTRO_CONCILIADO",
+        COTIZACION_FOLIO_SERIE_CLAVE="GDS_XAL",
+    )
+    def test_reserva_excel_confirmacion_y_cancelacion_sin_reutilizar(self):
+        SerieFolioCotizacion.objects.create(
+            clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
+            ancho_numerico=5, siguiente_consecutivo=10001,
+            conciliada=True, activa=True,
+        )
+        self.client.force_login(self.admin)
+        respuesta = self.client.post(reverse("ventas:folios_reservar_excel"), {
+            "descripcion": "Cotizacion elaborada en Excel",
+            "cotizador": self.admin.pk,
+            "observaciones": "Control fisico",
+        })
+        self.assertEqual(respuesta.status_code, 302)
+        registro = RegistroFolioCotizacion.objects.get()
+        self.assertEqual(registro.folio, "GDS/XAL-10001")
+        self.assertEqual(registro.estado, RegistroFolioCotizacion.Estado.RESERVADO)
+        self.assertEqual(registro.historial.count(), 1)
+        respuesta = self.client.get(reverse("ventas:folio_detalle", args=[registro.pk]))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "GDS/XAL-10001")
+        respuesta = self.client.post(reverse("ventas:folio_cancelar", args=[registro.pk]), {
+            "motivo": "Cliente cancelo solicitud",
+        })
+        self.assertEqual(respuesta.status_code, 302)
+        registro.refresh_from_db()
+        self.assertEqual(registro.estado, RegistroFolioCotizacion.Estado.CANCELADO)
+        self.assertEqual(registro.historial.count(), 2)
+        self.assertEqual(SerieFolioCotizacion.objects.get().siguiente_consecutivo, 10002)
+
+    @override_settings(
+        COTIZACION_FOLIO_MODO="REGISTRO_CONCILIADO",
+        COTIZACION_FOLIO_SERIE_CLAVE="GDS_XAL",
+    )
+    def test_reserva_utilizada_no_se_puede_cancelar(self):
+        SerieFolioCotizacion.objects.create(
+            clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
+            ancho_numerico=5, siguiente_consecutivo=10001,
+            conciliada=True, activa=True,
+        )
+        self.client.force_login(self.admin)
+        self.client.post(reverse("ventas:folios_reservar_excel"), {
+            "descripcion": "Excel", "cotizador": self.admin.pk,
+        })
+        registro = RegistroFolioCotizacion.objects.get()
+        respuesta = self.client.post(reverse("ventas:folio_marcar_utilizado", args=[registro.pk]))
+        self.assertEqual(respuesta.status_code, 302)
+        registro.refresh_from_db()
+        self.assertEqual(registro.estado, RegistroFolioCotizacion.Estado.UTILIZADO)
+        respuesta = self.client.post(reverse("ventas:folio_cancelar", args=[registro.pk]), {
+            "motivo": "No permitido",
+        })
+        self.assertEqual(respuesta.status_code, 302)
+        registro.refresh_from_db()
+        self.assertEqual(registro.estado, RegistroFolioCotizacion.Estado.UTILIZADO)
+
+    @override_settings(
+        COTIZACION_FOLIO_MODO="REGISTRO_CONCILIADO",
+        COTIZACION_FOLIO_SERIE_CLAVE="GDS_XAL",
+    )
+    def test_corregir_datos_no_renumera_y_registra_historial(self):
+        SerieFolioCotizacion.objects.create(
+            clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
+            ancho_numerico=5, siguiente_consecutivo=10001,
+            conciliada=True, activa=True,
+        )
+        self.client.force_login(self.admin)
+        self.client.post(reverse("ventas:folios_reservar_excel"), {
+            "descripcion": "Inicial", "cotizador": self.admin.pk,
+        })
+        registro = RegistroFolioCotizacion.objects.get()
+        respuesta = self.client.post(reverse("ventas:folio_corregir", args=[registro.pk]), {
+            "descripcion": "Nueva descripcion", "cotizador": self.admin.pk,
+            "observaciones": "Error de captura corregido",
+        })
+        self.assertEqual(respuesta.status_code, 302)
+        from django.contrib.messages import get_messages
+        avisos = [str(m) for m in get_messages(respuesta.wsgi_request)]
+        self.assertIn(
+            "Datos corregidos y registrados en el historial.",
+            avisos,
+            f"La vista no confirmó la corrección. Avisos: {avisos}",
+        )
+        registro.refresh_from_db()
+        self.assertEqual(registro.descripcion, "Nueva descripcion")
+        self.assertEqual(registro.folio, "GDS/XAL-10001")
+        self.assertEqual(registro.historial.count(), 2)
+
+    def test_acciones_de_escritura_rechazan_get(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(
+            self.client.get(reverse("ventas:folio_cancelar", args=[123])).status_code,
+            405,
+        )
+        self.assertEqual(
+            self.client.get(reverse("ventas:folio_marcar_utilizado", args=[123])).status_code,
+            405,
+        )
+        self.assertEqual(
+            self.client.get(reverse("ventas:folio_corregir", args=[123])).status_code,
+            405,
+        )

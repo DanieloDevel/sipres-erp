@@ -2,11 +2,17 @@ from django.urls import path
 
 from apps.proyectos import views as proyectos_views
 
-from . import views, views_media
+from . import views, views_media, views_folios
 
 app_name = "ventas"
 
 urlpatterns = [
+    path("folios/", views_folios.folios_index, name="folios_index"),
+    path("folios/reservar-excel/", views_folios.folios_reservar_excel, name="folios_reservar_excel"),
+    path("folios/<int:pk>/", views_folios.folio_detalle, name="folio_detalle"),
+    path("folios/<int:pk>/utilizar/", views_folios.folio_marcar_utilizado, name="folio_marcar_utilizado"),
+    path("folios/<int:pk>/cancelar/", views_folios.folio_cancelar, name="folio_cancelar"),
+    path("folios/<int:pk>/corregir/", views_folios.folio_corregir, name="folio_corregir"),
     path(
         "imagenes/catalogo/<path:nombre>",
         views_media.imagen_cotizacion_protegida,

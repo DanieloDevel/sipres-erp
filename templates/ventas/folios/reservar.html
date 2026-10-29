@@ -1,0 +1,44 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+{% block title %}Reservar folio para Excel{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">{% endblock %}
+{% block content %}
+<div class="ui-page ventas-page">
+  <div class="ui-header">
+    <div><span class="ui-eyebrow"><i class="bi bi-journal-bookmark"></i> Ventas · Control de folios</span><h1>Reservar folio para Excel</h1><p>Registra una nueva reserva antes de elaborar la cotización externa.</p></div>
+    <div class="ui-header-actions"><a class="btn btn-outline-secondary" href="{% url 'ventas:folios_index' %}?embed=1"><i class="bi bi-arrow-left"></i> Volver</a></div>
+  </div>
+  {% if not disponibilidad.disponible %}
+    <div class="alert alert-warning" role="status"><strong>Reservas deshabilitadas.</strong> {{ disponibilidad.motivo }} La libreta debe conciliarse antes de emitir folios nuevos.</div>
+  {% else %}
+    <div class="alert alert-info" role="status">La serie indica como siguiente folio estimado <strong>{{ disponibilidad.siguiente_estimado }}</strong>. El número definitivo se reservará al guardar, para evitar duplicados.</div>
+  {% endif %}
+  <div class="ui-card">
+    <form method="post" id="form-reserva-folio">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="row g-3">
+        <div class="col-12"><label class="form-label" for="{{ form.descripcion.id_for_label }}">{{ form.descripcion.label }} *</label>{{ form.descripcion }}<div class="text-danger small">{{ form.descripcion.errors }}</div></div>
+        <div class="col-12 col-lg-6"><label class="form-label" for="{{ form.cotizador.id_for_label }}">{{ form.cotizador.label }} *</label>{{ form.cotizador }}<div class="text-danger small">{{ form.cotizador.errors }}</div></div>
+        <div class="col-12 col-lg-6"><label class="form-label">Fecha de reserva</label><div class="form-control bg-light">Se registrará automáticamente al confirmar</div></div>
+        <div class="col-12"><label class="form-label" for="{{ form.observaciones.id_for_label }}">{{ form.observaciones.label }}</label>{{ form.observaciones }}<div class="text-danger small">{{ form.observaciones.errors }}</div></div>
+      </div>
+      <div class="mt-3 d-flex gap-2 flex-wrap">
+        <button type="submit" class="btn btn-primary" {% if not disponibilidad.disponible %}disabled{% endif %}><i class="bi bi-bookmark-plus"></i> Reservar siguiente folio</button>
+        <a class="btn btn-outline-secondary" href="{% url 'ventas:folios_index' %}?embed=1">Cancelar</a>
+      </div>
+    </form>
+    <p class="text-muted small mt-3 mb-0"><i class="bi bi-journal-text"></i> Después de confirmar la reserva, anota el folio en la libreta física coordinada de GDS. No uses el número estimado antes de guardar.</p>
+  </div>
+  <script>
+    (function () {
+      const form = document.getElementById('form-reserva-folio');
+      if (!form) return;
+      form.addEventListener('submit', function () {
+        const boton = form.querySelector('button[type="submit"]');
+        if (boton) window.setTimeout(function () { boton.disabled = true; }, 0);
+      });
+    })();
+  </script>
+</div>
+{% endblock %}

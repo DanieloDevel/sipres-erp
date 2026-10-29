@@ -1,8 +1,7 @@
 """Asignacion controlada de folios de cotizacion.
 
-La modalidad de piloto autoriza un unico consecutivo base.  El bloqueo se
-mantiene por fuera de ``transaction.atomic`` en las vistas para que MariaDB no
-lo libere antes de que la transaccion haya confirmado o revertido.
+En el piloto unico se utiliza un advisory lock de MariaDB. En modo conciliado
+las reservas se serializan por la fila de la serie dentro de transaction.atomic.
 """
 
 from contextlib import contextmanager
@@ -407,6 +406,48 @@ def marcar_reserva_utilizada(registro_id, *, usuario, cotizacion=None, expedient
 
 
 @transaction.atomic
+def corregir_metadatos_folio_excel(
+    registro_id, *, usuario, descripcion, cotizador, observaciones=""
+):
+    """Corrige metadatos sin alterar identidad, origen ni numero de folio."""
+    from apps.ventas.models import RegistroFolioCotizacion
+    from apps.ventas.services.responsables import obtener_cotizadores_ventas
+
+    _exigir_permiso(usuario, "administrar_folios")
+    descripcion = (descripcion or "").strip()
+    observaciones = (observaciones or "").strip()
+    if not descripcion or len(descripcion) > 250 or len(observaciones) > 1500:
+        raise ValidationError("Los datos de la correccion no son validos.")
+    if not cotizador or not obtener_cotizadores_ventas().filter(pk=cotizador.pk).exists():
+        raise ValidationError("El cotizador seleccionado no esta autorizado o vigente.")
+
+    registro = RegistroFolioCotizacion.objects.select_for_update().get(pk=registro_id)
+    if registro.origen != RegistroFolioCotizacion.Origen.EXCEL_MANUAL:
+        raise ValidationError("Solo se pueden corregir los datos de folios Excel.")
+    if registro.estado == RegistroFolioCotizacion.Estado.CANCELADO:
+        raise ValidationError("No se pueden editar folios cancelados.")
+    if (
+        registro.descripcion == descripcion
+        and registro.cotizador_id == cotizador.pk
+        and registro.observaciones == observaciones
+    ):
+        return registro
+
+    antes = _snapshot(registro)
+    registro.descripcion = descripcion
+    registro.cotizador = cotizador
+    registro.observaciones = observaciones
+    registro.save(update_fields=[
+        "descripcion", "cotizador", "observaciones", "actualizado_en"
+    ])
+    _registrar_historial(
+        registro, "FOLIO_DATOS_CORREGIDOS", usuario, antes=antes,
+        observaciones="Correccion administrativa de datos del folio.",
+    )
+    return registro
+
+
+@transaction.atomic
 def cancelar_folio(registro_id, *, usuario, observaciones):
     from apps.ventas.models import RegistroFolioCotizacion
 
@@ -414,6 +455,12 @@ def cancelar_folio(registro_id, *, usuario, observaciones):
     registro = RegistroFolioCotizacion.objects.select_for_update().get(pk=registro_id)
     if registro.estado == RegistroFolioCotizacion.Estado.CANCELADO:
         return registro
+    if registro.origen != RegistroFolioCotizacion.Origen.EXCEL_MANUAL:
+        raise ValidationError("Este flujo solo permite cancelar reservas de Excel.")
+    if registro.estado != RegistroFolioCotizacion.Estado.RESERVADO:
+        raise ValidationError("No se puede cancelar un folio que ya fue utilizado.")
+    if not (observaciones or "").strip():
+        raise ValidationError("Indica el motivo de cancelacion.")
     antes = _snapshot(registro)
     registro.estado = RegistroFolioCotizacion.Estado.CANCELADO
     registro.cancelado_en = timezone.now()

@@ -314,6 +314,16 @@
                     <i class="bi bi-receipt-cutoff"></i>
                     <span>Cotizaciones</span>
                 </a>
+                <a href="{% url 'ventas:folios_index' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-control-folios"
+                data-tab-title="Ventas - Control de folios"
+                data-tab-icon="bi-journal-bookmark"
+                data-tab-url="{% url 'ventas:folios_index' %}?embed=1">
+                    <i class="bi bi-journal-bookmark"></i>
+                    <span>Control de folios</span>
+                </a>
                 <a href="{% url 'ventas:cotizaciones_envio' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
