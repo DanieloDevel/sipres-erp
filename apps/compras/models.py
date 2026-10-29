@@ -1,3 +1,4 @@
+from django.db.models import F
 import uuid as uuid_lib
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -855,3 +856,42 @@ class HistorialAdquisicionCompra(models.Model):
 
     class Meta:
         ordering = ["-creado_en", "-pk"]
+
+
+class RecepcionCompra(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    """Asocia una recepción física existente con un envío; nunca ingresa stock."""
+    envio = models.ForeignKey(EnvioOrdenCompra, on_delete=models.PROTECT, related_name="recepciones_fisicas")
+    paquete = models.OneToOneField("almacen.PaqueteAlmacen", on_delete=models.PROTECT, related_name="recepcion_compra")
+    registrada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="recepciones_compra_registradas")
+    observaciones = models.TextField(blank=True)
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creada_en", "-pk"]
+
+
+class PartidaRecepcionCompra(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    recepcion = models.ForeignKey(RecepcionCompra, on_delete=models.PROTECT, related_name="partidas")
+    partida_envio = models.ForeignKey(PartidaEnvioOrdenCompra, on_delete=models.PROTECT, related_name="recepciones_fisicas")
+    cantidad_recibida = models.DecimalField(max_digits=12, decimal_places=2)
+    cantidad_aceptada = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    cantidad_rechazada = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["recepcion", "partida_envio"], name="compras_rec_partida_unica"),
+            models.CheckConstraint(condition=Q(cantidad_recibida__gt=0), name="compras_rec_cant_positiva"),
+            models.CheckConstraint(condition=Q(cantidad_aceptada__gte=0), name="compras_rec_aceptada_positiva"),
+            models.CheckConstraint(condition=Q(cantidad_rechazada__gte=0), name="compras_rec_rechazada_positiva"),
+            models.CheckConstraint(condition=Q(cantidad_aceptada__lte=models.F("cantidad_recibida")), name="compras_rec_aceptada_limite"),
+            models.CheckConstraint(condition=Q(cantidad_rechazada__lte=models.F("cantidad_recibida")), name="compras_rec_rechazada_limite"),
+
+            models.CheckConstraint(
+                condition=Q(
+                    cantidad_aceptada__lte=F("cantidad_recibida") - F("cantidad_rechazada")
+                ),
+                name="compras_rec_clasificacion_limite",
+            ),
+        ]

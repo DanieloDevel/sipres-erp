@@ -45,7 +45,7 @@ def ordenes(request):
 def orden_detalle(request, pk):
     if not usuario_tiene_permiso(request.user, "COMPRAS", "ver"):
         raise PermissionDenied
-    orden = get_object_or_404(OrdenCompra.objects.select_related("proveedor", "autorizacion").prefetch_related("partidas", "solicitudes_pago__pagos_reportados", "envios__partidas__partida_orden", "historial__actor"), pk=pk)
+    orden = get_object_or_404(OrdenCompra.objects.select_related("proveedor", "autorizacion").prefetch_related("partidas", "solicitudes_pago__pagos_reportados", "envios__partidas__partida_orden", "envios__recepciones_fisicas__paquete", "historial__actor"), pk=pk)
     comprometido = orden.solicitudes_pago.exclude(
         estado__in=[SolicitudPagoCompra.Estado.DEVUELTA, SolicitudPagoCompra.Estado.RECHAZADA],
     ).aggregate(total=Sum("importe"))["total"] or Decimal("0")

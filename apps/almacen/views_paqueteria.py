@@ -2,6 +2,8 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.core.exceptions import ValidationError
+from decimal import Decimal, InvalidOperation
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -16,6 +18,8 @@ from .forms_paqueteria import (
     PaqueteRecepcionForm,
 )
 from .models import PaqueteAlmacen
+from apps.compras.models import EnvioOrdenCompra, RecepcionCompra
+from apps.compras.services.recepciones import registrar_recepcion_compra
 from .services.paqueteria import (
     ErrorPaqueteria,
     actualizar_identificacion,
@@ -87,8 +91,20 @@ def paqueteria_detalle(request, pk):
             "contenidos_reabastecimiento__ubicacion_destino__almacen",
         ), pk=pk,
     )
+    envio_id = request.GET.get("envio_compra", "")
+    envio_seleccionado = None
+    if envio_id.isdecimal() and not hasattr(paquete, "recepcion_compra"):
+        envio_seleccionado = EnvioOrdenCompra.objects.filter(pk=int(envio_id)).exclude(
+            estado=EnvioOrdenCompra.Estado.CANCELADO,
+        ).prefetch_related("partidas__partida_orden").first()
+    envios_compra = EnvioOrdenCompra.objects.exclude(
+        estado=EnvioOrdenCompra.Estado.CANCELADO,
+    ).select_related("orden").order_by("-pk")[:100]
     return render(request, "almacen/paqueteria/detalle.html", {
         "paquete": paquete,
+        "envios_compra": envios_compra,
+        "envio_compra_seleccionado": envio_seleccionado,
+        "recepcion_compra": RecepcionCompra.objects.filter(paquete=paquete).select_related("envio__orden").prefetch_related("partidas__partida_envio__partida_orden").first(),
         "identificacion_form": PaqueteIdentificacionForm(instance=paquete),
         "evidencia_form": EvidenciaPaqueteForm(),
         "contenido_form": ContenidoReabastecimientoForm(paquete=paquete),
@@ -181,4 +197,32 @@ def paqueteria_entregar(request, pk):
             messages.error(request, str(exc))
     else:
         messages.error(request, "Indica quién recibe el paquete.")
+    return redirect(_detalle_url(paquete))
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "preparar_material")
+@require_POST
+def paqueteria_vincular_compra(request, pk):
+    paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
+    envio_id = request.POST.get("envio_id", "")
+    if not envio_id.isdecimal():
+        messages.error(request, "Selecciona un envío válido.")
+        return redirect(_detalle_url(paquete))
+    envio = get_object_or_404(EnvioOrdenCompra, pk=int(envio_id))
+    partidas = {}
+    for item in envio.partidas.all():
+        recibida = request.POST.get(f"recibida_{item.pk}", "0")
+        try:
+            if Decimal(recibida) > 0:
+                partidas[item.pk] = (recibida, request.POST.get(f"aceptada_{item.pk}", "0"), request.POST.get(f"rechazada_{item.pk}", "0"))
+        except (InvalidOperation, ValueError, TypeError):
+            messages.error(request, "Una cantidad recibida es inválida.")
+            return redirect(_detalle_url(paquete))
+    try:
+        registrar_recepcion_compra(envio_id=envio.pk, paquete_id=paquete.pk, partidas=partidas, usuario=request.user, observaciones=request.POST.get("observaciones", ""))
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(request, "Recepción física vinculada. El inventario NO se ha modificado.")
     return redirect(_detalle_url(paquete))

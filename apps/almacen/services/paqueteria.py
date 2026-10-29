@@ -161,6 +161,11 @@ def agregar_contenido_reabastecimiento(*, paquete_id, form, usuario):
 @transaction.atomic
 def ingresar_reabastecimiento(*, paquete_id, usuario):
     paquete = PaqueteAlmacen.objects.select_for_update().get(pk=paquete_id)
+    if hasattr(paquete, "recepcion_compra"):
+        raise ErrorPaqueteria(
+            "Este paquete está vinculado a una compra. "
+            "Su ingreso requiere conciliación con las cantidades aceptadas."
+        )
     if paquete.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
         raise ErrorPaqueteria("El paquete no es un reabastecimiento.")
     if paquete.estado == PaqueteAlmacen.Estado.INGRESADO_INVENTARIO:

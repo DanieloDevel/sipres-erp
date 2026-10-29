@@ -37,6 +37,7 @@ urlpatterns = [
     path("paqueteria/<int:pk>/identificar/", views_paqueteria.paqueteria_identificar, name="paqueteria_identificar"),
     path("paqueteria/<int:pk>/evidencias/", views_paqueteria.paqueteria_evidencia, name="paqueteria_evidencia"),
     path("paqueteria/<int:pk>/contenido/", views_paqueteria.paqueteria_contenido, name="paqueteria_contenido"),
+    path("paqueteria/<int:pk>/vincular-compra/", views_paqueteria.paqueteria_vincular_compra, name="paqueteria_vincular_compra"),
     path("paqueteria/<int:pk>/ingresar-inventario/", views_paqueteria.paqueteria_ingresar_inventario, name="paqueteria_ingresar_inventario"),
     path("paqueteria/<int:pk>/entregar/", views_paqueteria.paqueteria_entregar, name="paqueteria_entregar"),
     path("entregas-internas/", views_entregas_internas.entregas_internas_index, name="entregas_internas"),
