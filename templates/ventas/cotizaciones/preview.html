@@ -1,7 +1,7 @@
 {% extends "base/base_embed.html" %}
 {% load static humanize %}
 
-{% block title %}Vista previa {{ cotizacion.folio }}{% endblock %}
+{% block title %}Vista previa {{ cotizacion.folio_presentacion }}{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
@@ -18,7 +18,7 @@
                 <i class="bi bi-eye"></i>
                 Vista previa de cotización
             </span>
-            <h1>{{ cotizacion.folio }}</h1>
+            <h1>{{ cotizacion.folio_presentacion }}</h1>
             <p>{{ cotizacion.cliente.nombre_comercial }} · {{ cotizacion.get_tipo_formato_display }}</p>
         </div>
 
@@ -28,7 +28,7 @@
                 class="btn btn-outline-secondary"
                 data-open-tab="true"
                 data-tab-id="direccion-autorizacion-cotizacion-{{ cotizacion.pk }}"
-                data-tab-title="Autorización - {{ cotizacion.folio }}"
+                data-tab-title="Autorización - {{ cotizacion.folio_presentacion }}"
                 data-tab-icon="bi-shield-check"
                 data-tab-url="{% url 'direccion:autorizaciones_cotizacion_detail' cotizacion.pk %}?embed=1">
                     <i class="bi bi-arrow-left"></i>
@@ -39,7 +39,7 @@
                 class="btn btn-outline-secondary"
                 data-open-tab="true"
                 data-tab-id="ventas-cotizacion-{{ cotizacion.pk }}"
-                data-tab-title="Cotización - {{ cotizacion.folio }}"
+                data-tab-title="Cotización - {{ cotizacion.folio_presentacion }}"
                 data-tab-icon="bi-receipt"
                 data-tab-url="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1">
                     <i class="bi bi-arrow-left"></i>
@@ -135,7 +135,7 @@
 
                                 <div class="cotizacion-doc-row">
                                     <strong>Cotización no.</strong>
-                                    <span>{{ cotizacion.folio }}</span>
+                                    <span>{{ cotizacion.folio_presentacion }}</span>
                                 </div>
                             </div>
 

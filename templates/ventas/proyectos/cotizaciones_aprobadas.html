@@ -18,7 +18,7 @@
     <article class="proyectos-card">
       <div class="proyectos-card-main">
         <div class="proyectos-card-heading">
-          <span class="proyectos-folio">{{ cotizacion.folio }}</span>
+          <span class="proyectos-folio">{{ cotizacion.folio_presentacion }}</span>
           {% if cotizacion.requisicion_material_obj %}
             {% if cotizacion.requisicion_material_obj.estado == "GENERADA" %}
               <span class="proyectos-status is-pending">Programación pendiente · no enviada</span>

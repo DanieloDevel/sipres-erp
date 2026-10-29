@@ -524,7 +524,7 @@
                 <tbody>
                     {% for cotizacion in cotizaciones %}
                     <tr>
-                        <td><strong>{{ cotizacion.folio }}</strong></td>
+                        <td><strong>{{ cotizacion.folio_presentacion }}</strong></td>
                         <td>{{ cotizacion.get_tipo_formato_display }}</td>
                         <td>{{ cotizacion.get_estado_display }}</td>
                         <td>${{ cotizacion.total }}</td>
@@ -535,7 +535,7 @@
                                    class="btn btn-sm btn-outline-primary"
                                    data-open-tab="true"
                                    data-tab-id="ventas-cotizacion-{{ cotizacion.pk }}"
-                                   data-tab-title="{{ cotizacion.folio }}"
+                                   data-tab-title="{{ cotizacion.folio_presentacion }}"
                                    data-tab-icon="bi-receipt-cutoff"
                                    data-tab-url="{% if puede_ver_ventas %}{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&amp;origen=expediente{% else %}{% url 'ventas:cotizacion_consulta_transversal' cotizacion.pk %}?embed=1&amp;expediente_id={{ expediente.pk }}{% endif %}">
                                     <i class="bi bi-eye"></i>

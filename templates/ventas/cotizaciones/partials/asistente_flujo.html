@@ -18,7 +18,7 @@
                                 <i class="bi bi-signpost-split"></i>
                                 Estado de la cotización
                             </h5>
-                            <small class="text-muted">{{ cotizacion.folio }}</small>
+                            <small class="text-muted">{{ cotizacion.folio_presentacion }}</small>
                         </div>
                         <button type="button"
                                 class="btn-close"
@@ -454,7 +454,7 @@
                                 data-bs-dismiss="modal">Cerrar</button>
                         <!-- APROBADA -->
                         {% if cotizacion.estado == "APROBADA" %}
-                            <a href="{% url 'ventas:cotizaciones_envio' %}?q={{ cotizacion.folio|urlencode }}&embed=1"
+                            <a href="{% url 'ventas:cotizaciones_envio' %}?q={{ cotizacion.folio_presentacion|urlencode }}&embed=1"
                                class="btn btn-success">
                                 <i class="bi bi-send"></i>
                                 Enviar al cliente
@@ -493,7 +493,7 @@
 
                         {% if not control_anticipo_obj %}
 
-                            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?q={{ cotizacion.folio|urlencode }}&embed=1"
+                            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?q={{ cotizacion.folio_presentacion|urlencode }}&embed=1"
                             class="btn btn-success">
 
                                 <i class="bi bi-cash-coin"></i>
@@ -504,7 +504,7 @@
 
                         {% elif control_anticipo_obj.estado != "RECIBIDO" and control_anticipo_obj.estado != "NO_REQUIERE" %}
 
-                            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?q={{ cotizacion.folio|urlencode }}&embed=1"
+                            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?q={{ cotizacion.folio_presentacion|urlencode }}&embed=1"
                             class="btn btn-warning">
 
                                 <i class="bi bi-cash-coin"></i>
@@ -554,7 +554,7 @@
                             </button>
 
 
-                            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?q={{ cotizacion.folio|urlencode }}&embed=1"
+                            <a href="{% url 'ventas:cotizaciones_aceptadas' %}?q={{ cotizacion.folio_presentacion|urlencode }}&embed=1"
                             class="btn btn-primary">
 
                                 <i class="bi bi-list-check"></i>

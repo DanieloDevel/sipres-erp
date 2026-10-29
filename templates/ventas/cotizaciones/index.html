@@ -97,7 +97,7 @@
                     {% for cotizacion in cotizaciones %}
                     <tr>
                         <td>
-                            <strong>GDS/XAL-{{ cotizacion.consecutivo|stringformat:"05d" }}</strong>
+                            <strong>{{ cotizacion.folio_base }}</strong>
 
                             <div class="text-muted small">
                                 Última versión: V{{ cotizacion.ultima_version }}

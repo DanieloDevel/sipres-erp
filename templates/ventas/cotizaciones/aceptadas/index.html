@@ -82,7 +82,7 @@
                         <td>{{ forloop.counter }}</td>
 
                         <td>
-                            <strong class="ventas-list-folio">{{ cotizacion.folio }}</strong>
+                            <strong class="ventas-list-folio">{{ cotizacion.folio_presentacion }}</strong>
                             <div class="ventas-list-secondary">
                                 {{ cotizacion.asunto|default:"Sin asunto" }}
                             </div>
@@ -224,7 +224,7 @@
                         </h5>
 
                         <small class="text-muted">
-                            {{ cotizacion.folio }}
+                            {{ cotizacion.folio_presentacion }}
                         </small>
                     </div>
 

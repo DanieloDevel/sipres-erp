@@ -149,7 +149,7 @@
                 class="btn btn-primary"
                 data-open-tab="true"
                 data-tab-id="ventas-cotizacion-{{ site_survey.cotizacion.pk }}"
-                data-tab-title="{{ site_survey.cotizacion.folio }}"
+                data-tab-title="{{ site_survey.cotizacion.folio_presentacion }}"
                 data-tab-icon="bi-file-earmark-text"
                 data-tab-url="{% url 'ventas:cotizacion_detail' site_survey.cotizacion.pk %}?embed=1&origen=site_survey">
                     <i class="bi bi-file-earmark-text"></i>
@@ -171,7 +171,7 @@
                     <i class="bi bi-file-earmark-check"></i>
                     Cotización creada
                     <span>
-                        {{ site_survey.cotizacion.folio }}
+                        {{ site_survey.cotizacion.folio_presentacion }}
                     </span>
                 </div>
             {% endif %}

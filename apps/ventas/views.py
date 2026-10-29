@@ -950,7 +950,7 @@ def _fila_seguimiento_expediente(expediente, usuario):
         "folio": expediente.folio,
 
         "referencia_secundaria": (
-            cotizacion.folio
+            cotizacion.folio_presentacion
             if cotizacion
             else ""
         ),
@@ -2254,11 +2254,11 @@ def cotizacion_pdf(request, pk):
 
     if modo == "inline":
         response["Content-Disposition"] = (
-            f'inline; filename="cotizacion_{cotizacion.folio}.pdf"'
+            f'inline; filename="cotizacion_{cotizacion.folio_presentacion}.pdf"'
         )
     else:
         response["Content-Disposition"] = (
-            f'attachment; filename="cotizacion_{cotizacion.folio}.pdf"'
+            f'attachment; filename="cotizacion_{cotizacion.folio_presentacion}.pdf"'
         )
 
     return response
@@ -3347,6 +3347,7 @@ def cotizaciones_index(request):
                 "expediente__cotizador_responsable",
                 "creada_por",
                 "aprobada_por",
+                "registro_folio__serie_folio",
             )
             .filter(
                 activo=True,
@@ -3506,10 +3507,10 @@ def cotizacion_create(request, expediente_pk):
             expediente.refresh_from_db(fields=["estado"])
             registrar_evento_ventas(
                 accion="COTIZACION_CREADA",
-                descripcion=f"Se creó la cotización {cotizacion.folio}.",
+                descripcion=f"Se creó la cotización {cotizacion.folio_presentacion}.",
                 actor=request.user, cotizacion=cotizacion,
                 entidad_tipo="ventas.Cotizacion", entidad_id=cotizacion.pk,
-                entidad_etiqueta=cotizacion.folio,
+                entidad_etiqueta=cotizacion.folio_presentacion,
                 despues={"estado": estado_cotizacion(cotizacion), "totales": totales_cotizacion(cotizacion)},
                 metadatos={"tipo_cotizacion": cotizacion.tipo_cotizacion, "numero_version": cotizacion.version},
                 clave_deduplicacion=f"ventas:cotizacion:creada:{cotizacion.pk}",
@@ -3530,7 +3531,7 @@ def cotizacion_create(request, expediente_pk):
 
             messages.success(
                 request,
-                f'Cotización "{cotizacion.folio}" creada correctamente.',
+                f'Cotización "{cotizacion.folio_presentacion}" creada correctamente.',
             )
 
             return redirect(
@@ -5070,10 +5071,10 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
 
     registrar_evento_ventas(
         accion="COTIZACION_PARTIDAS_MODIFICADAS",
-        descripcion=f"Se actualizaron {len(detalles_actualizar)} partidas de {cotizacion.folio}.",
+        descripcion=f"Se actualizaron {len(detalles_actualizar)} partidas de {cotizacion.folio_presentacion}.",
         actor=request.user, cotizacion=cotizacion,
         entidad_tipo="ventas.Cotizacion", entidad_id=cotizacion.pk,
-        entidad_etiqueta=cotizacion.folio,
+        entidad_etiqueta=cotizacion.folio_presentacion,
         despues={"totales": totales_cotizacion(cotizacion)},
         metadatos={
             "detalles_ids": [detalle.pk for detalle in detalles_actualizar],
@@ -5182,11 +5183,11 @@ def cotizacion_revision_pdf(request, pk):
 
     if modo == "inline":
         response["Content-Disposition"] = (
-            f'inline; filename="revision_{cotizacion.folio}.pdf"'
+            f'inline; filename="revision_{cotizacion.folio_presentacion}.pdf"'
         )
     else:
         response["Content-Disposition"] = (
-            f'attachment; filename="revision_{cotizacion.folio}.pdf"'
+            f'attachment; filename="revision_{cotizacion.folio_presentacion}.pdf"'
         )
 
     return response
@@ -5305,10 +5306,10 @@ def cotizacion_enviar_revision(request, pk):
     cotizacion.save()
     registrar_evento_ventas(
         accion="COTIZACION_ENVIADA_REVISION",
-        descripcion=f"Se envió {cotizacion.folio} a revisión de Ventas.",
+        descripcion=f"Se envió {cotizacion.folio_presentacion} a revisión de Ventas.",
         actor=request.user, cotizacion=cotizacion,
         entidad_tipo="ventas.Cotizacion", entidad_id=cotizacion.pk,
-        entidad_etiqueta=cotizacion.folio,
+        entidad_etiqueta=cotizacion.folio_presentacion,
         antes={"estado": estado_anterior},
         despues={"estado": estado_cotizacion(cotizacion)},
         metadatos={"etapa": RevisionCotizacion.Etapa.VENTAS},
@@ -5318,7 +5319,7 @@ def cotizacion_enviar_revision(request, pk):
 
     messages.success(
         request,
-        f"La cotización {cotizacion.folio} fue enviada a revisión de Ventas.",
+        f"La cotización {cotizacion.folio_presentacion} fue enviada a revisión de Ventas.",
     )
 
     return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
@@ -5336,6 +5337,7 @@ def cotizaciones_autorizacion_index(request):
             "expediente",
             "creada_por",
             "aprobada_por",
+            "registro_folio__serie_folio",
         )
         .filter(
             estado__in=[
@@ -5439,7 +5441,7 @@ def cotizacion_autorizacion_aprobar(request, pk):
     cotizacion.save()
 
     messages.success(
-        request, f"La cotización {cotizacion.folio} fue aprobada correctamente."
+        request, f"La cotización {cotizacion.folio_presentacion} fue aprobada correctamente."
     )
 
     return redirect("ventas:cotizacion_autorizacion_detail", pk=cotizacion.pk)
@@ -5474,7 +5476,7 @@ def cotizacion_autorizacion_solicitar_correccion(request, pk):
     cotizacion.save()
 
     messages.warning(
-        request, f"Se solicitó corrección para la cotización {cotizacion.folio}."
+        request, f"Se solicitó corrección para la cotización {cotizacion.folio_presentacion}."
     )
 
     return redirect("ventas:cotizacion_autorizacion_detail", pk=cotizacion.pk)
@@ -5725,7 +5727,7 @@ def obtener_contexto_envio_cotizacion(cotizacion):
     asunto = cotizacion.asunto or "su solicitud de servicio"
 
     return {
-        "folio": cotizacion.folio,
+        "folio": cotizacion.folio_presentacion,
         "cliente": cliente,
         "asunto": asunto,
         "total": formatear_total_envio(cotizacion.total),
@@ -5977,7 +5979,7 @@ def cotizacion_envio_marcar_impresa(request, pk):
     )
 
     messages.success(
-        request, f"La cotización {cotizacion.folio} fue marcada como impresa."
+        request, f"La cotización {cotizacion.folio_presentacion} fue marcada como impresa."
     )
 
     return redirect("ventas:cotizaciones_envio")
@@ -6125,10 +6127,10 @@ def cotizacion_envio_confirmar(request, pk):
         )
         registrar_evento_ventas(
             accion="COTIZACION_ENVIADA_CLIENTE",
-            descripcion=f"Se confirmó el envío comercial de {cotizacion.folio}.",
+            descripcion=f"Se confirmó el envío comercial de {cotizacion.folio_presentacion}.",
             actor=request.user, cotizacion=cotizacion,
             entidad_tipo="ventas.Cotizacion", entidad_id=cotizacion.pk,
-            entidad_etiqueta=cotizacion.folio,
+            entidad_etiqueta=cotizacion.folio_presentacion,
             antes={"estado": estado_anterior},
             despues={"estado": estado_cotizacion(cotizacion)},
             metadatos={"medio": cotizacion.medio_envio},
@@ -6155,7 +6157,7 @@ def cotizacion_envio_confirmar(request, pk):
 
         messages.success(
             request,
-            f"La cotización {cotizacion.folio} fue marcada como enviada correctamente.",
+            f"La cotización {cotizacion.folio_presentacion} fue marcada como enviada correctamente.",
         )
 
     return redirect("ventas:cotizaciones_envio")
@@ -6195,10 +6197,10 @@ def cotizacion_cliente_acepta(request, pk):
         )
         registrar_evento_ventas(
             accion="COTIZACION_RESPUESTA_CLIENTE",
-            descripcion=f"Se registró la aceptación del cliente para {cotizacion.folio}.",
+            descripcion=f"Se registró la aceptación del cliente para {cotizacion.folio_presentacion}.",
             actor=request.user, cotizacion=cotizacion,
             entidad_tipo="ventas.Cotizacion", entidad_id=cotizacion.pk,
-            entidad_etiqueta=cotizacion.folio,
+            entidad_etiqueta=cotizacion.folio_presentacion,
             antes={"estado": estado_anterior},
             despues={"estado": estado_cotizacion(cotizacion)},
             referencias={"control_anticipo_id": control_anticipo.pk},
@@ -6220,7 +6222,7 @@ def cotizacion_cliente_acepta(request, pk):
 
         messages.success(
             request,
-            f"La cotización {cotizacion.folio} fue marcada como aceptada por el cliente.",
+            f"La cotización {cotizacion.folio_presentacion} fue marcada como aceptada por el cliente.",
         )
 
     return redirect(
@@ -6267,10 +6269,10 @@ def cotizacion_cliente_rechaza(request, pk):
         )
         registrar_evento_ventas(
             accion="COTIZACION_RESPUESTA_CLIENTE",
-            descripcion=f"Se registró el rechazo del cliente para {cotizacion.folio}.",
+            descripcion=f"Se registró el rechazo del cliente para {cotizacion.folio_presentacion}.",
             actor=request.user, cotizacion=cotizacion,
             entidad_tipo="ventas.Cotizacion", entidad_id=cotizacion.pk,
-            entidad_etiqueta=cotizacion.folio,
+            entidad_etiqueta=cotizacion.folio_presentacion,
             antes={"estado": estado_anterior},
             despues={"estado": estado_cotizacion(cotizacion)},
             metadatos={"decision": "RECHAZADA", "tipo_cotizacion": cotizacion.tipo_cotizacion},
@@ -6291,7 +6293,7 @@ def cotizacion_cliente_rechaza(request, pk):
 
         messages.warning(
             request,
-            f"La cotización {cotizacion.folio} fue marcada como rechazada por el cliente.",
+            f"La cotización {cotizacion.folio_presentacion} fue marcada como rechazada por el cliente.",
         )
 
     return redirect(
@@ -6520,10 +6522,10 @@ def cotizacion_registrar_anticipo(request, pk):
             evaluar_activacion_por_pago(cotizacion.pk, request.user)
             registrar_evento_ventas(
                 accion="CONTROL_ANTICIPO_ACTUALIZADO",
-                descripcion=f"Se marcó {cotizacion.folio} como operación sin anticipo requerido.",
+                descripcion=f"Se marcó {cotizacion.folio_presentacion} como operación sin anticipo requerido.",
                 actor=request.user, cotizacion=cotizacion,
                 entidad_tipo="ventas.ControlAnticipoCotizacion", entidad_id=control.pk,
-                entidad_etiqueta=f"Control de anticipo · {cotizacion.folio}",
+                entidad_etiqueta=f"Control de anticipo · {cotizacion.folio_presentacion}",
                 antes={"atributos": control_anterior},
                 despues={"atributos": {
                     "estado": control.estado,
@@ -6579,7 +6581,7 @@ def cotizacion_registrar_anticipo(request, pk):
 
         messages.success(
             request,
-            f"Se actualizó el control de anticipo de la cotización {cotizacion.folio}.",
+            f"Se actualizó el control de anticipo de la cotización {cotizacion.folio_presentacion}.",
         )
 
     return redirect("ventas:cotizaciones_aceptadas")
@@ -6675,7 +6677,7 @@ def cotizacion_copiar_nueva_version(request, pk):
 
         nueva_version = ultima_cotizacion.version + 1
 
-        folio_base = f"GDS/XAL-{cotizacion_original.consecutivo:05d}"
+        folio_base = cotizacion_original.folio_base
         folio_nuevo = f"{folio_base}-V{nueva_version}"
 
         nueva_cotizacion = Cotizacion.objects.create(
@@ -6697,7 +6699,7 @@ def cotizacion_copiar_nueva_version(request, pk):
             condiciones_comerciales=cotizacion_original.condiciones_comerciales,
             observaciones_internas=(
                 f"Nueva versión creada a partir de la cotización rechazada "
-                f"{cotizacion_original.folio}.\n\n"
+                f"{cotizacion_original.folio_presentacion}.\n\n"
                 f'{cotizacion_original.observaciones_internas or ""}'
             ).strip(),
             estado=Cotizacion.EstadoCotizacion.BORRADOR,
@@ -6777,17 +6779,17 @@ def cotizacion_copiar_nueva_version(request, pk):
 
         registrar_evento_ventas(
             accion="COTIZACION_NUEVA_VERSION",
-            descripcion=f"Se creó {nueva_cotizacion.folio} desde {cotizacion_original.folio}.",
+            descripcion=f"Se creó {nueva_cotizacion.folio_presentacion} desde {cotizacion_original.folio_presentacion}.",
             actor=request.user, cotizacion=nueva_cotizacion,
             entidad_tipo="ventas.Cotizacion", entidad_id=nueva_cotizacion.pk,
-            entidad_etiqueta=nueva_cotizacion.folio,
+            entidad_etiqueta=nueva_cotizacion.folio_presentacion,
             despues={"estado": estado_cotizacion(nueva_cotizacion), "totales": totales_cotizacion(nueva_cotizacion)},
             referencias={"cotizacion_anterior_id": cotizacion_original.pk},
             metadatos={"tipo_cotizacion": nueva_cotizacion.tipo_cotizacion, "numero_version": nueva_cotizacion.version},
             clave_deduplicacion=f"ventas:cotizacion-version:{nueva_cotizacion.pk}",
         )
 
-        messages.success(request, f"Se creó la nueva versión {nueva_cotizacion.folio}.")
+        messages.success(request, f"Se creó la nueva versión {nueva_cotizacion.folio_presentacion}.")
 
         return redirect("ventas:cotizacion_detail", pk=nueva_cotizacion.pk)
 
@@ -6816,6 +6818,12 @@ def cotizacion_versiones_index(request, consecutivo):
     if not cotizacion_base:
         messages.error(request, "No se encontraron versiones para esta cotización.")
         return redirect("ventas:cotizaciones")
+
+    registro_base = getattr(cotizacion_base, "registro_folio", None)
+    cotizaciones = list(cotizaciones)
+    if registro_base:
+        for cotizacion in cotizaciones:
+            cotizacion._registro_folio_base_presentacion = registro_base
 
     context = {
         "cotizacion_base": cotizacion_base,
@@ -8525,10 +8533,10 @@ def site_survey_crear_cotizacion(request, pk):
             expediente.refresh_from_db(fields=["estado"])
             registrar_evento_ventas(
                 accion="COTIZACION_CREADA",
-                descripcion=f"Se creó {cotizacion.folio} desde un Site Survey.",
+                descripcion=f"Se creó {cotizacion.folio_presentacion} desde un Site Survey.",
                 actor=request.user, cotizacion=cotizacion,
                 entidad_tipo="ventas.Cotizacion", entidad_id=cotizacion.pk,
-                entidad_etiqueta=cotizacion.folio,
+                entidad_etiqueta=cotizacion.folio_presentacion,
                 despues={"estado": estado_cotizacion(cotizacion), "totales": totales_cotizacion(cotizacion)},
                 referencias={"site_survey_id": site_survey.pk},
                 metadatos={"causa": "SITE_SURVEY", "tipo_cotizacion": cotizacion.tipo_cotizacion, "numero_version": cotizacion.version},
@@ -8549,7 +8557,7 @@ def site_survey_crear_cotizacion(request, pk):
 
             messages.success(
                 request,
-                f'Cotización "{cotizacion.folio}" creada desde el Site Survey. Ahora puedes agregar o revisar partidas.',
+                f'Cotización "{cotizacion.folio_presentacion}" creada desde el Site Survey. Ahora puedes agregar o revisar partidas.',
             )
 
             return redirect(
@@ -8730,7 +8738,7 @@ def _incorporar_propuesta_site_survey(*, site_survey, cotizacion, sugerencia, pr
     )
     registrar_evento_ventas(
         accion="SITE_SURVEY_PROPUESTA_IMPORTADA",
-        descripcion=f"Se incorporó una propuesta de {site_survey.folio_externo} a {cotizacion.folio}.",
+        descripcion=f"Se incorporó una propuesta de {site_survey.folio_externo} a {cotizacion.folio_presentacion}.",
         actor=usuario, cotizacion=cotizacion,
         entidad_tipo="ventas.RevisionPropuestaSiteSurvey", entidad_id=revision.pk,
         entidad_etiqueta=f"{site_survey.folio_externo} · partida {detalle.partida}",

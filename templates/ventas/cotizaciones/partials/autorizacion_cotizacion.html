@@ -3,7 +3,7 @@
   <header class="autorizacion-hero">
     <div>
       <span class="autorizacion-eyebrow"><i class="bi bi-clipboard2-check"></i> {{ titulo_autorizacion|upper }}</span>
-      <h1>{{ cotizacion.folio }}</h1>
+      <h1>{{ cotizacion.folio_presentacion }}</h1>
       <div class="autorizacion-hero-meta"><span class="badge text-bg-light">V{{ cotizacion.version }}</span><span class="badge autorizacion-status-badge">{{ cotizacion.get_estado_display }}</span><span>{{ subtitulo_autorizacion }}</span></div>
     </div>
     <a href="{{ url_volver }}?embed=1" class="btn btn-light"><i class="bi bi-arrow-left"></i> Volver</a>
@@ -22,7 +22,7 @@
       <article class="ui-card autorizacion-card">
         <div class="autorizacion-card-heading"><div><i class="bi bi-info-circle"></i></div><div><h2>Información general</h2><p>Datos de identificación de la cotización.</p></div></div>
         <dl class="autorizacion-data-grid">
-          <div><dt>Folio</dt><dd>{{ cotizacion.folio }}</dd></div><div><dt>Versión</dt><dd>V{{ cotizacion.version }}</dd></div>
+          <div><dt>Folio</dt><dd>{{ cotizacion.folio_presentacion }}</dd></div><div><dt>Versión</dt><dd>V{{ cotizacion.version }}</dd></div>
           <div><dt>Cliente</dt><dd>{{ cotizacion.cliente.nombre_comercial }}</dd></div><div><dt>Expediente</dt><dd>{{ cotizacion.expediente.folio|default:"Sin folio" }}</dd></div>
           <div class="autorizacion-data-wide"><dt>Asunto</dt><dd>{{ cotizacion.asunto|default:"Sin asunto" }}</dd></div><div><dt>Formato</dt><dd>{{ cotizacion.get_tipo_formato_display }}</dd></div>
           <div><dt>Condición de pago</dt><dd>{{ cotizacion.get_condicion_pago_display }}</dd></div><div><dt>Vigencia</dt><dd>{{ cotizacion.vigencia_dias_habiles }} días hábiles</dd></div>

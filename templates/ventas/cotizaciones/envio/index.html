@@ -81,7 +81,7 @@
                         <td>{{ forloop.counter }}</td>
 
                         <td>
-                            <strong class="ventas-list-folio">{{ cotizacion.folio }}</strong>
+                            <strong class="ventas-list-folio">{{ cotizacion.folio_presentacion }}</strong>
                             <div class="ventas-list-secondary">
                                 {{ cotizacion.asunto|default:"Sin asunto" }}
                             </div>
@@ -280,7 +280,7 @@
                 {% csrf_token %}
 
                 <div class="modal-header">
-                    <h5 class="modal-title">Rechazar cotización {{ cotizacion.folio }}</h5>
+                    <h5 class="modal-title">Rechazar cotización {{ cotizacion.folio_presentacion }}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
 

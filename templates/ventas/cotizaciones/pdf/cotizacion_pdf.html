@@ -5,7 +5,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Cotización {{ cotizacion.folio }}</title>
+    <title>Cotización {{ cotizacion.folio_presentacion }}</title>
 
     <style>
         @page {
@@ -515,7 +515,7 @@
         <div class="info-right">
             <div class="titulo-cotizacion">COTIZACIÓN</div>
             <div>Fecha: {{ cotizacion.fecha|date:"d \\d\\e F \\d\\e Y" }}</div>
-            <div>Cotización no. {{ cotizacion.folio }}</div>
+            <div>Cotización no. {{ cotizacion.folio_presentacion }}</div>
         </div>
     </div>
 

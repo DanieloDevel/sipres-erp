@@ -16,7 +16,7 @@
 
             <p>
                 Historial de versiones generadas para el folio base
-                <strong>GDS/XAL-{{ consecutivo|stringformat:"05d" }}</strong>.
+                <strong>{{ cotizacion_base.folio_base }}</strong>.
             </p>
         </div>
 
@@ -34,7 +34,7 @@
             <div class="col-md-4">
                 <div class="ventas-kpi-card">
                     <span>Folio base</span>
-                    <strong>GDS/XAL-{{ consecutivo|stringformat:"05d" }}</strong>
+                    <strong>{{ cotizacion_base.folio_base }}</strong>
                 </div>
             </div>
 
@@ -82,7 +82,7 @@
                         </td>
 
                         <td>
-                            <strong>{{ cotizacion.folio }}</strong>
+                            <strong>{{ cotizacion.folio_presentacion }}</strong>
                             {% if forloop.first %}
                             <div class="small text-muted">
                                 Última versión

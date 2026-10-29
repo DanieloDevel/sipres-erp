@@ -1187,7 +1187,9 @@ class Cotizacion(models.Model):
         return asignar_consecutivo_nuevo(cls)
 
     def generar_folio(self):
-        folio_base = f"GDS/XAL-{self.consecutivo:05d}"
+        folio_base = self._folio_base_desde_registro() or (
+            f"GDS/XAL-{self.consecutivo:05d}"
+        )
 
         if self.version and self.version > 1:
             return f"{folio_base}-V{self.version}"
@@ -1199,7 +1201,41 @@ class Cotizacion(models.Model):
         if not self.consecutivo:
             return ""
 
-        return f"GDS/XAL-{self.consecutivo:05d}"
+        return self._folio_base_desde_registro() or f"GDS/XAL-{self.consecutivo:05d}"
+
+    @property
+    def folio_presentacion(self):
+        """Folio visible; conserva el legado cuando no existe registro central."""
+        if not self.consecutivo:
+            return self.folio or ""
+        return self.generar_folio()
+
+    def _folio_base_desde_registro(self):
+        if not self.consecutivo:
+            return ""
+
+        registro = None
+        if (self.version or 1) == 1:
+            try:
+                registro = self.registro_folio
+            except RegistroFolioCotizacion.DoesNotExist:
+                registro = None
+        else:
+            registro = getattr(self, "_registro_folio_base_presentacion", None)
+            if registro is None:
+                registro = (
+                    RegistroFolioCotizacion.objects.select_related("serie_folio")
+                    .filter(
+                        cotizacion__consecutivo=self.consecutivo,
+                        cotizacion__version=1,
+                    )
+                    .first()
+                )
+                self._registro_folio_base_presentacion = registro
+
+        if not registro:
+            return ""
+        return registro.serie_folio.formar_folio(self.consecutivo)
 
     @property
     def incluye_instalacion(self):

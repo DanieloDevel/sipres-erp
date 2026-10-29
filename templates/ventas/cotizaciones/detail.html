@@ -1,6 +1,6 @@
 {% extends "base/base_embed.html" %}
 {% load static l10n humanize permisos_tags %}
-{% block title %}{{ cotizacion.folio }}{% endblock %}
+{% block title %}{{ cotizacion.folio_presentacion }}{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet"
           href="{% static 'css/modules/ventas/ventas.css' %}?v=reordenar-ghost-2">
@@ -41,7 +41,7 @@
                         {{ cotizacion.get_estado_display }}
                     </span>
                 </div>
-                <h1>{{ cotizacion.folio }}</h1>
+                <h1>{{ cotizacion.folio_presentacion }}</h1>
                 <p>
                     <strong>{{ cotizacion.cliente.nombre_comercial }}</strong>
                     <span>·</span>
@@ -998,7 +998,7 @@
                                     <i class="bi bi-gear"></i>
                                     Configuración de cotización
                                 </h5>
-                                <small class="text-muted">Ajustes comerciales de {{ cotizacion.folio }}.</small>
+                                <small class="text-muted">Ajustes comerciales de {{ cotizacion.folio_presentacion }}.</small>
                             </div>
                             <button type="button"
                                     class="btn-close"

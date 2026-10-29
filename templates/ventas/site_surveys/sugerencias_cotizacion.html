@@ -20,7 +20,7 @@
 
             <p>
                 Revisión de materiales y servicios detectados para la cotización
-                <strong>{{ cotizacion.folio }}</strong>.
+                <strong>{{ cotizacion.folio_presentacion }}</strong>.
             </p>
         </div>
 
@@ -35,7 +35,7 @@
                class="btn btn-primary"
                data-open-tab="true"
                data-tab-id="ventas-cotizacion-{{ cotizacion.pk }}"
-               data-tab-title="{{ cotizacion.folio }}"
+               data-tab-title="{{ cotizacion.folio_presentacion }}"
                data-tab-icon="bi-file-earmark-text"
                data-tab-url="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=site_survey">
                 <i class="bi bi-file-earmark-text"></i>

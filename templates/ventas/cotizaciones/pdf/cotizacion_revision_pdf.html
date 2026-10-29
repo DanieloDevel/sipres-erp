@@ -5,7 +5,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Revisión interna {{ cotizacion.folio }}</title>
+    <title>Revisión interna {{ cotizacion.folio_presentacion }}</title>
 
     <style>
         @page {
@@ -583,7 +583,7 @@
         <div class="info-right">
             <div class="titulo-cotizacion">COTIZACIÓN</div>
             <div>Fecha: {{ cotizacion.fecha|date:"d \\d\\e F \\d\\e Y" }}</div>
-            <div>Cotización no. {{ cotizacion.folio }}</div>
+            <div>Cotización no. {{ cotizacion.folio_presentacion }}</div>
             <div class="revision-label">REVISIÓN INTERNA DIRECCIÓN</div>
         </div>
     </div>
