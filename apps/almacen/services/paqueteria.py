@@ -204,7 +204,10 @@ def ingresar_reabastecimiento(*, paquete_id, usuario):
     if hasattr(paquete, "recepcion_compra"):
         from django.core.exceptions import PermissionDenied
         from apps.sistema.services.permisos_service import usuario_tiene_permiso
-        from apps.compras.models import ConciliacionContenidoCompra
+        from apps.compras.models import (
+            ConciliacionContenidoCompra,
+            DestinoSolicitudCompra,
+        )
 
         if not usuario_tiene_permiso(usuario, "ALMACEN", "ajustar_inventario"):
             raise PermissionDenied(
@@ -225,6 +228,27 @@ def ingresar_reabastecimiento(*, paquete_id, usuario):
                 "partida_envio__partida_orden"
             ).all()
         )
+
+        destino_servicio_en_snapshot = any(
+            destino.get("tipo") == "SERVICIO"
+            for partida in partidas
+            for destino in (
+                partida.partida_envio.partida_orden.destino_snapshot or []
+            )
+            if isinstance(destino, dict)
+        )
+        destino_servicio_registrado = DestinoSolicitudCompra.objects.filter(
+            partida_id__in=[
+                partida.partida_envio.partida_orden.partida_solicitud_id
+                for partida in partidas
+            ],
+            tipo=DestinoSolicitudCompra.Tipo.SERVICIO,
+        ).exists()
+        if destino_servicio_en_snapshot or destino_servicio_registrado:
+            raise ErrorPaqueteria(
+                "El paquete contiene material destinado a servicios. "
+                "Su ingreso requiere la reserva protegida del flujo de servicios."
+            )
 
         contenidos_compra = list(
             ContenidoReabastecimientoPaquete.objects.select_for_update()

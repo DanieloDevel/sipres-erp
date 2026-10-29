@@ -940,3 +940,42 @@ class ConciliacionContenidoCompra(models.Model):
                 name="compras_conc_cantidad_positiva",
             ),
         ]
+
+
+class AsignacionDestinoContenidoCompra(models.Model):
+    """Distribución trazable de material conciliado hacia su destino autorizado."""
+
+    id = models.BigAutoField(primary_key=True)
+    clave_idempotencia = models.UUIDField(unique=True, editable=False)
+    conciliacion = models.ForeignKey(
+        ConciliacionContenidoCompra,
+        on_delete=models.PROTECT,
+        related_name="asignaciones_destino",
+    )
+    destino = models.ForeignKey(
+        DestinoSolicitudCompra,
+        on_delete=models.PROTECT,
+        related_name="asignaciones_contenido_compra",
+    )
+    cantidad_asignada = models.DecimalField(max_digits=12, decimal_places=2)
+    asignada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="asignaciones_destino_compra_registradas",
+    )
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad_asignada__gt=0),
+                name="compras_asig_dest_cantidad_positiva",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["conciliacion", "destino"],
+                name="compras_asig_conc_dest_idx",
+            ),
+        ]
