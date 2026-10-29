@@ -1,0 +1,21 @@
+Kit de contexto y pruebas de SiPREs (29-10-2026)
+
+1) PREVISUALIZAR antes de copiar:
+   unzip -l ~/Descargas/SiPREs_Codex_Ahorro_Contexto.zip
+2) Desde la raíz del proyecto:
+   cd ~/Proyectos/sipres-desarrollo
+   unzip -n ~/Descargas/SiPREs_Codex_Ahorro_Contexto.zip
+   git status --short
+
+`unzip -n` NO sobreescribe archivos existentes. Si ya existía AGENTS.md, revisar
+el contenido existente y fusionar manualmente (no borrar instrucciones previas).
+
+Prueba selectiva:
+   bash scripts/probar_sandbox.sh apps.ventas.test_importar_site_survey
+
+Las pruebas usan una base creada temporalmente por Django. La secuencia
+institucional y el servidor Nephos NO forman parte del procedimiento.
+Nunca pegar contraseñas, archivos .env o respaldos en conversaciones con Codex.
+
+Actualizar docs/CODEX_ESTADO.md tras cada hito. Reemplazar estados desactualizados,
+no acumular el registro completo de la conversación.
