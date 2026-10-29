@@ -43,6 +43,7 @@
                         <th>Enviar</th>
                         <th>Entrada manual</th>
                         <th>Registrar pago</th>
+                        <th>Administrar folios</th>
                         <th>Operación Almacén</th>
                         <th>Logs operativos</th>
                     </tr>
@@ -87,6 +88,7 @@
                             {% else %}<span class="text-muted">—</span>{% endif %}
                         </td>
                         <td>{% if permiso.modulo.clave == 'DIRECCION' %}<input type="checkbox" name="permiso_{{ permiso.id }}_registrar_pago" class="form-check-input" {% if permiso.puede_registrar_pago %}checked{% endif %} title="Registrar desembolsos realizados externamente">{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                        <td>{% if permiso.modulo.clave == 'VENTAS' %}<input type="checkbox" name="permiso_{{ permiso.id }}_administrar_folios" class="form-check-input" {% if permiso.puede_administrar_folios %}checked{% endif %} title="Reservar, conciliar y cancelar folios comerciales">{% else %}<span class="text-muted">—</span>{% endif %}</td>
                         <td>
                             {% if permiso.modulo.clave == 'ALMACEN' %}
                             <div class="d-grid gap-1 text-start small">

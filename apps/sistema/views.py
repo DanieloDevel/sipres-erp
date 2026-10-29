@@ -282,6 +282,7 @@ def rol_permisos_update(request, pk):
                 permiso.puede_autorizar = request.POST.get(f'{prefix}_autorizar') == 'on'
                 permiso.puede_enviar = request.POST.get(f'{prefix}_enviar') == 'on'
                 permiso.puede_registrar_pago = permiso.modulo.clave == 'DIRECCION' and request.POST.get(f'{prefix}_registrar_pago') == 'on'
+                permiso.puede_administrar_folios = permiso.modulo.clave == 'VENTAS' and request.POST.get(f'{prefix}_administrar_folios') == 'on'
                 permiso.puede_registrar_entrada_manual = (
                     permiso.modulo.clave == 'ALMACEN'
                     and request.POST.get(f'{prefix}_registrar_entrada_manual') == 'on'
@@ -299,7 +300,7 @@ def rol_permisos_update(request, pk):
 
                 permiso.puede_ver = permiso.puede_ver or any(
                     getattr(permiso, campo) for campo in FACULTADES_ALMACEN
-                )
+                ) or permiso.puede_administrar_folios
 
                 permiso.save()
 
@@ -614,6 +615,7 @@ def usuario_permisos_update(request, pk):
                 permiso.puede_autorizar = request.POST.get(f'{prefix}_autorizar') == 'on'
                 permiso.puede_enviar = request.POST.get(f'{prefix}_enviar') == 'on'
                 permiso.puede_registrar_pago = permiso.modulo.clave == 'DIRECCION' and request.POST.get(f'{prefix}_registrar_pago') == 'on'
+                permiso.puede_administrar_folios = permiso.modulo.clave == 'VENTAS' and request.POST.get(f'{prefix}_administrar_folios') == 'on'
                 permiso.puede_registrar_entrada_manual = (
                     permiso.modulo.clave == 'ALMACEN'
                     and request.POST.get(f'{prefix}_registrar_entrada_manual') == 'on'
@@ -639,6 +641,7 @@ def usuario_permisos_update(request, pk):
                     or permiso.puede_registrar_entrada_manual
                     or permiso.puede_ver_logs_operativos
                     or permiso.puede_registrar_pago
+                    or permiso.puede_administrar_folios
                     or any(getattr(permiso, campo) for campo in FACULTADES_ALMACEN)
                 )
 
@@ -680,6 +683,7 @@ def usuario_permisos_update(request, pk):
             'rol_puede_enviar': resumen_roles['puede_enviar'],
             'rol_puede_registrar_entrada_manual': resumen_roles['puede_registrar_entrada_manual'],
             'rol_puede_ver_logs_operativos': resumen_roles['puede_ver_logs_operativos'],
+            'rol_puede_administrar_folios': resumen_roles['puede_administrar_folios'],
         }
         for campo in FACULTADES_ALMACEN:
             item[f'rol_{campo}'] = resumen_roles[campo]

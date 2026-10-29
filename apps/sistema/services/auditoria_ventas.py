@@ -70,6 +70,24 @@ for accion in ('OPERACION_VENTAS_RECHAZADA', 'ERROR_OPERACION_VENTAS'):
         metadatos=('operacion', 'motivo', 'tipo_error'),
     )
 
+for accion in (
+    'FOLIO_RESERVADO_MANUAL', 'FOLIO_ASIGNADO_SIPRES',
+    'FOLIO_HISTORICO_REGISTRADO', 'FOLIO_MARCADO_UTILIZADO',
+    'FOLIO_CANCELADO',
+):
+    registrar_politica_evento(
+        accion,
+        antes=(
+            'folio', 'estado', 'origen', 'descripcion', 'cotizador_id',
+            'expediente_id', 'cotizacion_id', 'es_historico',
+        ),
+        despues=(
+            'folio', 'estado', 'origen', 'descripcion', 'cotizador_id',
+            'expediente_id', 'cotizacion_id', 'es_historico',
+        ),
+        referencias=('registro_folio_id', 'cotizacion_id', 'expediente_id'),
+    )
+
 
 def decimal_seguro(valor):
     return format(Decimal(valor or '0.00'), 'f')

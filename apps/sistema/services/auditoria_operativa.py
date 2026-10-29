@@ -148,6 +148,7 @@ def _validar_contenedor_anidado(accion, seccion, contenedor, valor, esquema):
                 str(item) not in {
                     "ver", "crear", "editar", "eliminar", "autorizar", "enviar",
                     "registrar_entrada_manual", "registrar_pago", "ver_logs_operativos",
+                    "administrar_folios",
                 }
                 for item in facultades
             ):

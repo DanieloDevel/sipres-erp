@@ -21,7 +21,67 @@ from .models import (
     RequisicionMaterialVenta,
     RequisicionMaterialVentaDetalle,
     SiteSurveyEntrada,
+    SerieFolioCotizacion,
+    RegistroFolioCotizacion,
+    HistorialFolioCotizacion,
 )
+
+
+@admin.register(SerieFolioCotizacion)
+class SerieFolioCotizacionAdmin(AdminAuditableMixin, admin.ModelAdmin):
+    list_display = (
+        "clave", "prefijo", "siguiente_consecutivo", "conciliada", "activa",
+        "actualizado_en",
+    )
+    list_filter = ("conciliada", "activa", "serie", "sucursal")
+    search_fields = ("clave", "prefijo")
+    readonly_fields = tuple(field.name for field in SerieFolioCotizacion._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(RegistroFolioCotizacion)
+class RegistroFolioCotizacionAdmin(AdminAuditableMixin, admin.ModelAdmin):
+    list_display = (
+        "folio", "descripcion", "origen", "estado", "es_historico",
+        "cotizador", "asignado_en",
+    )
+    list_filter = ("origen", "estado", "es_historico", "serie", "sucursal")
+    search_fields = ("folio", "descripcion", "cotizador__username")
+    readonly_fields = tuple(field.name for field in RegistroFolioCotizacion._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(HistorialFolioCotizacion)
+class HistorialFolioCotizacionAdmin(admin.ModelAdmin):
+    list_display = ("registro", "accion", "actor", "ocurrido_en")
+    list_filter = ("accion", "ocurrido_en")
+    search_fields = ("registro__folio", "actor__username")
+    readonly_fields = tuple(field.name for field in HistorialFolioCotizacion._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 class ContactoClienteInline(admin.TabularInline):

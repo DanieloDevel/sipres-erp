@@ -13,6 +13,7 @@ CAMPOS_PERMISO = (
     'puede_entregar_material', 'puede_conciliar_devolucion',
     'puede_ajustar_inventario', 'puede_trasladar_inventario',
     'puede_resolver_incidencias', 'puede_administrar_catalogos', 'puede_registrar_pago',
+    'puede_administrar_folios',
 )
 
 
@@ -94,6 +95,7 @@ def permiso_tiene_accion(permiso, accion):
         'resolver_incidencias': permiso.puede_resolver_incidencias,
         'administrar_catalogos': permiso.puede_administrar_catalogos,
         'registrar_pago': permiso.puede_registrar_pago,
+        'administrar_folios': permiso.puede_administrar_folios,
     }
 
     return mapa_permisos.get(accion, False)
@@ -141,6 +143,7 @@ def usuario_tiene_permiso(user, clave_modulo, accion='ver'):
         'resolver_incidencias': 'puede_resolver_incidencias',
         'administrar_catalogos': 'puede_administrar_catalogos',
         'registrar_pago': 'puede_registrar_pago',
+        'administrar_folios': 'puede_administrar_folios',
     }.get(accion)
     return bool(
         campo
@@ -280,6 +283,7 @@ def obtener_accesos_efectivos_usuario(user):
             'puede_conciliar_devolucion', 'puede_ajustar_inventario',
             'puede_trasladar_inventario', 'puede_resolver_incidencias',
             'puede_administrar_catalogos', 'puede_registrar_pago',
+            'puede_administrar_folios',
         )}
 
         puede_ver_individual = permiso_individual.puede_ver if permiso_individual else False

@@ -71,6 +71,9 @@ COTIZACION_FOLIO_MODO = os.getenv(
 COTIZACION_FOLIO_PILOTO_RESERVADO = os.getenv(
     "COTIZACION_FOLIO_PILOTO_RESERVADO", ""
 ).strip()
+COTIZACION_FOLIO_SERIE_CLAVE = os.getenv(
+    "COTIZACION_FOLIO_SERIE_CLAVE", ""
+).strip().upper()
 
 ALLOWED_HOSTS = [
     'localhost',

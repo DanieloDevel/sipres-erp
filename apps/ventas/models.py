@@ -1,6 +1,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
 from django.db.models import Max
@@ -1412,6 +1413,172 @@ class Cotizacion(models.Model):
             self.condicion_pago = self.CondicionPago.CREDITO_30_DIAS
 
         super().save(*args, **kwargs)
+
+
+class SerieFolioCotizacion(models.Model):
+    """Secuencia conciliada y bloqueable para una serie comercial."""
+
+    clave = models.CharField(max_length=40, unique=True)
+    serie = models.CharField(max_length=20)
+    sucursal = models.CharField(max_length=20)
+    prefijo = models.CharField(max_length=40)
+    ancho_numerico = models.PositiveSmallIntegerField(default=5)
+    siguiente_consecutivo = models.PositiveIntegerField()
+    conciliada = models.BooleanField(default=False)
+    conciliada_en = models.DateTimeField(blank=True, null=True)
+    conciliada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="series_folio_cotizacion_conciliadas",
+    )
+    activa = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Serie de folios de cotización"
+        verbose_name_plural = "Series de folios de cotización"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["serie", "sucursal"],
+                name="unique_serie_sucursal_folio_cotizacion",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(siguiente_consecutivo__gt=0),
+                name="serie_folio_siguiente_positivo",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(ancho_numerico__gt=0),
+                name="serie_folio_ancho_positivo",
+            ),
+        ]
+
+    def __str__(self):
+        return self.clave
+
+    def formar_folio(self, consecutivo):
+        return f"{self.prefijo}{int(consecutivo):0{self.ancho_numerico}d}"
+
+
+class RegistroFolioCotizacion(models.Model):
+    class Origen(models.TextChoices):
+        EXCEL_MANUAL = "EXCEL_MANUAL", "Excel / manual"
+        SIPRES = "SIPRES", "SiPREs"
+
+    class Estado(models.TextChoices):
+        RESERVADO = "RESERVADO", "Reservado"
+        UTILIZADO = "UTILIZADO", "Utilizado"
+        CANCELADO = "CANCELADO", "Cancelado"
+
+    serie_folio = models.ForeignKey(
+        SerieFolioCotizacion,
+        on_delete=models.PROTECT,
+        related_name="registros",
+    )
+    serie = models.CharField(max_length=20)
+    sucursal = models.CharField(max_length=20)
+    consecutivo = models.PositiveIntegerField()
+    folio = models.CharField(max_length=80, unique=True)
+    descripcion = models.CharField(max_length=250)
+    origen = models.CharField(max_length=20, choices=Origen.choices)
+    estado = models.CharField(max_length=20, choices=Estado.choices)
+    es_historico = models.BooleanField(default=False)
+    cotizador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="folios_cotizacion_asignados",
+    )
+    asignado_en = models.DateTimeField(default=timezone.now)
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="folios_cotizacion_registrados",
+    )
+    expediente = models.ForeignKey(
+        "ExpedienteServicio",
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="registros_folio_cotizacion",
+    )
+    cotizacion = models.OneToOneField(
+        "Cotizacion",
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="registro_folio",
+    )
+    utilizado_en = models.DateTimeField(blank=True, null=True)
+    cancelado_en = models.DateTimeField(blank=True, null=True)
+    observaciones = models.TextField(blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Registro de folio de cotización"
+        verbose_name_plural = "Registro de folios de cotización"
+        ordering = ["-consecutivo", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["serie", "sucursal", "consecutivo"],
+                name="unique_registro_serie_sucursal_consecutivo",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(consecutivo__gt=0),
+                name="registro_folio_consecutivo_positivo",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["origen", "estado"]),
+            models.Index(fields=["asignado_en"]),
+            models.Index(fields=["es_historico"]),
+        ]
+
+    def __str__(self):
+        return self.folio
+
+
+class HistorialFolioCotizacion(models.Model):
+    registro = models.ForeignKey(
+        RegistroFolioCotizacion,
+        on_delete=models.PROTECT,
+        related_name="historial",
+    )
+    accion = models.CharField(max_length=60)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="historial_folios_cotizacion",
+    )
+    ocurrido_en = models.DateTimeField(default=timezone.now)
+    estado_anterior = models.CharField(max_length=20, blank=True)
+    estado_nuevo = models.CharField(max_length=20, blank=True)
+    antes = models.JSONField(default=dict, blank=True)
+    despues = models.JSONField(default=dict, blank=True)
+    observaciones = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "Historial de folio de cotización"
+        verbose_name_plural = "Historial de folios de cotización"
+        ordering = ["-ocurrido_en", "-pk"]
+        indexes = [models.Index(fields=["accion", "-ocurrido_en"])]
+
+    def __str__(self):
+        return f"{self.registro.folio} · {self.accion}"
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("El historial de folios es inmutable.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("El historial de folios no puede eliminarse.")
 
 
 class RevisionCotizacion(models.Model):

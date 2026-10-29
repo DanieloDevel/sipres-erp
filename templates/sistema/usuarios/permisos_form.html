@@ -64,6 +64,7 @@
                         <th>Autorizar</th>
                         <th>Enviar</th>
                         <th>Entrada manual</th>
+                        <th>Administrar folios</th>
                         <th>Operación Almacén</th>
                         <th>Logs operativos</th>
                     </tr>
@@ -87,19 +88,6 @@
                                     {% for rol in item.roles_origen %}<small>{{ rol.nombre }}</small>{% endfor %}
                                 {% endif %}
                             {% endif %}
-                        </td>
-                        <td>
-                            {% if item.permiso.modulo.clave == 'ALMACEN' %}
-                            <div class="d-grid gap-1 text-start small">
-                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_preparar_material" {% if item.permiso.puede_preparar_material or item.rol_puede_preparar_material %}checked{% endif %} {% if item.rol_puede_preparar_material %}disabled{% endif %}> Preparar/reservar</label>
-                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_entregar_material" {% if item.permiso.puede_entregar_material or item.rol_puede_entregar_material %}checked{% endif %} {% if item.rol_puede_entregar_material %}disabled{% endif %}> Entregar</label>
-                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_conciliar_devolucion" {% if item.permiso.puede_conciliar_devolucion or item.rol_puede_conciliar_devolucion %}checked{% endif %} {% if item.rol_puede_conciliar_devolucion %}disabled{% endif %}> Conciliar</label>
-                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_ajustar_inventario" {% if item.permiso.puede_ajustar_inventario or item.rol_puede_ajustar_inventario %}checked{% endif %} {% if item.rol_puede_ajustar_inventario %}disabled{% endif %}> Ajustar</label>
-                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_trasladar_inventario" {% if item.permiso.puede_trasladar_inventario or item.rol_puede_trasladar_inventario %}checked{% endif %} {% if item.rol_puede_trasladar_inventario %}disabled{% endif %}> Trasladar</label>
-                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_resolver_incidencias" {% if item.permiso.puede_resolver_incidencias or item.rol_puede_resolver_incidencias %}checked{% endif %} {% if item.rol_puede_resolver_incidencias %}disabled{% endif %}> Incidencias</label>
-                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_administrar_catalogos" {% if item.permiso.puede_administrar_catalogos or item.rol_puede_administrar_catalogos %}checked{% endif %} {% if item.rol_puede_administrar_catalogos %}disabled{% endif %}> Catálogos</label>
-                            </div>
-                            {% else %}<span class="text-muted">—</span>{% endif %}
                         </td>
                         <td>
                             <input type="checkbox"
@@ -163,6 +151,29 @@
                             {% else %}<span class="text-muted">—</span>{% endif %}
                         </td>
                         <td>
+                            {% if item.permiso.modulo.clave == 'VENTAS' %}
+                            <input type="checkbox"
+                                   name="permiso_{{ item.permiso.id }}_administrar_folios"
+                                   class="form-check-input permiso-extra"
+                                   data-ver-name="permiso_{{ item.permiso.id }}_ver"
+                                   {% if item.permiso.puede_administrar_folios or item.rol_puede_administrar_folios %}checked{% endif %}
+                                   {% if item.rol_puede_administrar_folios %}disabled title="Esta facultad viene del rol base"{% endif %}>
+                            {% else %}<span class="text-muted">—</span>{% endif %}
+                        </td>
+                        <td>
+                            {% if item.permiso.modulo.clave == 'ALMACEN' %}
+                            <div class="d-grid gap-1 text-start small">
+                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_preparar_material" {% if item.permiso.puede_preparar_material or item.rol_puede_preparar_material %}checked{% endif %} {% if item.rol_puede_preparar_material %}disabled{% endif %}> Preparar/reservar</label>
+                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_entregar_material" {% if item.permiso.puede_entregar_material or item.rol_puede_entregar_material %}checked{% endif %} {% if item.rol_puede_entregar_material %}disabled{% endif %}> Entregar</label>
+                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_conciliar_devolucion" {% if item.permiso.puede_conciliar_devolucion or item.rol_puede_conciliar_devolucion %}checked{% endif %} {% if item.rol_puede_conciliar_devolucion %}disabled{% endif %}> Conciliar</label>
+                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_ajustar_inventario" {% if item.permiso.puede_ajustar_inventario or item.rol_puede_ajustar_inventario %}checked{% endif %} {% if item.rol_puede_ajustar_inventario %}disabled{% endif %}> Ajustar</label>
+                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_trasladar_inventario" {% if item.permiso.puede_trasladar_inventario or item.rol_puede_trasladar_inventario %}checked{% endif %} {% if item.rol_puede_trasladar_inventario %}disabled{% endif %}> Trasladar</label>
+                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_resolver_incidencias" {% if item.permiso.puede_resolver_incidencias or item.rol_puede_resolver_incidencias %}checked{% endif %} {% if item.rol_puede_resolver_incidencias %}disabled{% endif %}> Incidencias</label>
+                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_administrar_catalogos" {% if item.permiso.puede_administrar_catalogos or item.rol_puede_administrar_catalogos %}checked{% endif %} {% if item.rol_puede_administrar_catalogos %}disabled{% endif %}> Catálogos</label>
+                            </div>
+                            {% else %}<span class="text-muted">—</span>{% endif %}
+                        </td>
+                        <td>
                             {% if item.permiso.modulo.clave == 'SISTEMA' %}
                             <input type="checkbox"
                                    name="permiso_{{ item.permiso.id }}_ver_logs_operativos"
@@ -175,7 +186,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="10">
+                        <td colspan="11">
                             <div class="ui-empty">
                                 <i class="bi bi-grid"></i>
                                 <h4>Sin módulos</h4>

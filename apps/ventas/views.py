@@ -93,7 +93,10 @@ from apps.sistema.services.auditoria_ventas import (
     totales_cotizacion,
 )
 from apps.ventas.services.responsables import obtener_responsable_ventas_fijo
-from apps.ventas.services.folios_cotizacion import proteger_creacion_cotizacion
+from apps.ventas.services.folios_cotizacion import (
+    asignar_folio_cotizacion,
+    proteger_creacion_cotizacion,
+)
 from apps.ventas.services.presentacion_correcciones import presentar_correccion
 from apps.ventas.services.autorizaciones import (
     aprobar_revision,
@@ -2289,7 +2292,7 @@ def adicionales_por_cotizar(request):
 def cotizacion_adicional_crear(request, original_pk):
     original = get_object_or_404(Cotizacion.objects.select_for_update(), pk=original_pk, activo=True)
     raiz = original.cotizacion_original or original
-    nueva = Cotizacion.objects.create(
+    nueva = Cotizacion(
         tipo_cotizacion=Cotizacion.TipoCotizacion.ADICIONAL,
         cotizacion_original=raiz,
         expediente=raiz.expediente, cliente=raiz.cliente,
@@ -2302,6 +2305,11 @@ def cotizacion_adicional_crear(request, original_pk):
         condiciones_comerciales=raiz.condiciones_comerciales,
         estado=Cotizacion.EstadoCotizacion.BORRADOR,
         creada_por=request.user,
+    )
+    asignar_folio_cotizacion(
+        nueva,
+        usuario=request.user,
+        accion_permiso="editar",
     )
     registrar_evento_ventas(
         accion="COTIZACION_ADICIONAL_CREADA",
@@ -3491,7 +3499,7 @@ def cotizacion_create(request, expediente_pk):
             cotizacion.cliente = expediente.cliente
             cotizacion.creada_por = request.user
             cotizacion.estado = Cotizacion.EstadoCotizacion.BORRADOR
-            cotizacion.save()
+            asignar_folio_cotizacion(cotizacion, usuario=request.user)
 
             marcar_expediente_cotizado(expediente)
             expediente.refresh_from_db(fields=["estado"])
@@ -8421,7 +8429,7 @@ def site_survey_crear_cotizacion(request, pk):
             cotizacion.estado = Cotizacion.EstadoCotizacion.BORRADOR
             cotizacion.estado_envio = Cotizacion.EstadoEnvio.PENDIENTE
             cotizacion.medio_envio = Cotizacion.MedioEnvio.SIN_MEDIO
-            cotizacion.save()
+            asignar_folio_cotizacion(cotizacion, usuario=request.user)
 
             marcar_expediente_cotizado(expediente)
 
