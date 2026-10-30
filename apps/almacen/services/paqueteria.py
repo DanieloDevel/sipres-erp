@@ -202,123 +202,15 @@ def agregar_contenido_reabastecimiento(*, paquete_id, form, usuario):
 def ingresar_reabastecimiento(*, paquete_id, usuario):
     paquete = PaqueteAlmacen.objects.select_for_update().get(pk=paquete_id)
     if hasattr(paquete, "recepcion_compra"):
-        from django.core.exceptions import PermissionDenied
-        from apps.sistema.services.permisos_service import usuario_tiene_permiso
-        from apps.compras.models import (
-            ConciliacionContenidoCompra,
-            DestinoSolicitudCompra,
+        from .ingresos_compras import (
+            ErrorIngresoCompraProtegido,
+            ingresar_compra_protegida,
         )
 
-        if not usuario_tiene_permiso(usuario, "ALMACEN", "ajustar_inventario"):
-            raise PermissionDenied(
-                "No tienes autorización para ingresar compras al inventario."
-            )
-
-        if paquete.estado in {
-            PaqueteAlmacen.Estado.CANCELADO,
-            PaqueteAlmacen.Estado.ENTREGADO,
-        }:
-            raise ErrorPaqueteria(
-                "El estado del paquete no permite ingresar inventario."
-            )
-
-        recepcion = paquete.recepcion_compra
-        partidas = list(
-            recepcion.partidas.select_related(
-                "partida_envio__partida_orden"
-            ).all()
-        )
-
-        destino_servicio_en_snapshot = any(
-            destino.get("tipo") == "SERVICIO"
-            for partida in partidas
-            for destino in (
-                partida.partida_envio.partida_orden.destino_snapshot or []
-            )
-            if isinstance(destino, dict)
-        )
-        destino_servicio_registrado = DestinoSolicitudCompra.objects.filter(
-            partida_id__in=[
-                partida.partida_envio.partida_orden.partida_solicitud_id
-                for partida in partidas
-            ],
-            tipo=DestinoSolicitudCompra.Tipo.SERVICIO,
-        ).exists()
-        if destino_servicio_en_snapshot or destino_servicio_registrado:
-            raise ErrorPaqueteria(
-                "El paquete contiene material destinado a servicios. "
-                "Su ingreso requiere la reserva protegida del flujo de servicios."
-            )
-
-        contenidos_compra = list(
-            ContenidoReabastecimientoPaquete.objects.select_for_update()
-            .filter(paquete=paquete)
-        )
-
-        if not contenidos_compra:
-            raise ErrorPaqueteria(
-                "El paquete no tiene contenidos identificados."
-            )
-
-        conciliaciones = list(
-            ConciliacionContenidoCompra.objects.select_related(
-                "contenido", "partida_recepcion"
-            ).filter(contenido__paquete=paquete)
-        )
-
-        if len(conciliaciones) != len(contenidos_compra):
-            raise ErrorPaqueteria(
-                "Todos los contenidos deben estar conciliados con Compras."
-            )
-
-        totales = {partida.pk: Decimal("0") for partida in partidas}
-
-        for conciliacion in conciliaciones:
-            contenido = conciliacion.contenido
-            partida = conciliacion.partida_recepcion
-
-            if (
-                contenido.ubicacion_destino_id
-                != conciliacion.ubicacion_destino_conciliada_id
-            ):
-                raise ErrorPaqueteria(
-                    "La ubicación destino cambió después de conciliarse."
-                )
-
-            if (
-                contenido.ubicacion_destino.almacen_id
-                != paquete.almacen_receptor_id
-            ):
-                raise ErrorPaqueteria(
-                    "La ubicación destino no pertenece al almacén receptor."
-                )
-
-            if partida.recepcion_id != recepcion.pk:
-                raise ErrorPaqueteria(
-                    "Existe una conciliación ajena a esta recepción."
-                )
-
-            if (
-                partida.partida_envio.partida_orden.producto_id
-                != contenido.producto_id
-                or not partida.partida_envio.partida_orden.producto_id
-            ):
-                raise ErrorPaqueteria(
-                    "Un producto conciliado no corresponde a la compra."
-                )
-
-            if conciliacion.cantidad_conciliada != contenido.cantidad:
-                raise ErrorPaqueteria(
-                    "La cantidad física cambió después de conciliarse."
-                )
-
-            totales[partida.pk] += conciliacion.cantidad_conciliada
-
-        for partida in partidas:
-            if totales[partida.pk] != partida.cantidad_aceptada:
-                raise ErrorPaqueteria(
-                    "La cantidad conciliada no coincide con la aceptada."
-                )
+        try:
+            return ingresar_compra_protegida(paquete_id=paquete.pk, usuario=usuario)
+        except ErrorIngresoCompraProtegido as exc:
+            raise ErrorPaqueteria(str(exc)) from exc
     if paquete.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
         raise ErrorPaqueteria("El paquete no es un reabastecimiento.")
     if paquete.estado == PaqueteAlmacen.Estado.INGRESADO_INVENTARIO:

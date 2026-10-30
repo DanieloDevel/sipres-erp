@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
+from uuid import uuid4
 
 from apps.sistema.decorators import permiso_modulo_required
 
@@ -18,7 +19,13 @@ from .forms_paqueteria import (
     PaqueteRecepcionForm,
 )
 from .models import PaqueteAlmacen
-from apps.compras.models import EnvioOrdenCompra, RecepcionCompra
+from apps.compras.models import (
+    AsignacionDestinoContenidoCompra,
+    ConciliacionContenidoCompra,
+    DestinoSolicitudCompra,
+    EnvioOrdenCompra,
+    RecepcionCompra,
+)
 from apps.compras.services.recepciones import registrar_recepcion_compra
 from .services.paqueteria import (
     ErrorPaqueteria,
@@ -100,6 +107,51 @@ def paqueteria_detalle(request, pk):
     envios_compra = EnvioOrdenCompra.objects.exclude(
         estado=EnvioOrdenCompra.Estado.CANCELADO,
     ).select_related("orden").order_by("-pk")[:100]
+    conciliaciones_destino = []
+    if hasattr(paquete, "recepcion_compra"):
+        conciliaciones = list(
+            ConciliacionContenidoCompra.objects.filter(contenido__paquete=paquete)
+            .select_related(
+                "contenido__producto",
+                "partida_recepcion__partida_envio__partida_orden__partida_solicitud",
+            )
+            .prefetch_related(
+                "asignaciones_destino__destino__detalle_requisicion",
+                "asignaciones_destino__destino__almacen_destino",
+            )
+            .order_by("pk")
+        )
+        partidas_solicitud_ids = {
+            item.partida_recepcion.partida_envio.partida_orden.partida_solicitud_id
+            for item in conciliaciones
+        }
+        destinos_por_partida = {}
+        for destino in (
+            DestinoSolicitudCompra.objects.filter(partida_id__in=partidas_solicitud_ids)
+            .select_related("detalle_requisicion", "almacen_destino")
+            .order_by("pk")
+        ):
+            destinos_por_partida.setdefault(destino.partida_id, []).append(destino)
+        for conciliacion in conciliaciones:
+            asignaciones = list(conciliacion.asignaciones_destino.all())
+            total_asignado = sum(
+                (item.cantidad_asignada for item in asignaciones), Decimal("0")
+            )
+            partida_solicitud_id = (
+                conciliacion.partida_recepcion.partida_envio.partida_orden.partida_solicitud_id
+            )
+            conciliaciones_destino.append({
+                "conciliacion": conciliacion,
+                "asignaciones": asignaciones,
+                "total_asignado": total_asignado,
+                "pendiente": max(
+                    conciliacion.cantidad_conciliada - total_asignado,
+                    Decimal("0"),
+                ),
+                "destinos": destinos_por_partida.get(partida_solicitud_id, []),
+                "clave_idempotencia": str(uuid4()),
+            })
+
     return render(request, "almacen/paqueteria/detalle.html", {
         "paquete": paquete,
         "envios_compra": envios_compra,
@@ -112,6 +164,7 @@ def paqueteria_detalle(request, pk):
             "recibido_por_nombre": paquete.trabajador_destinatario.nombre_completo
             if paquete.trabajador_destinatario_id else "",
         }),
+        "conciliaciones_destino": conciliaciones_destino,
     })
 
 
@@ -272,4 +325,46 @@ def paqueteria_conciliar_compra(request, pk):
             "Contenido conciliado con Compras. El inventario no se ha modificado.",
         )
 
+    return redirect(_detalle_url(paquete))
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "preparar_material")
+@require_POST
+def paqueteria_asignar_destino(request, pk):
+    from apps.compras.services.destinos_recepcion import asignar_contenido_a_destino
+    from django.core.exceptions import ObjectDoesNotExist
+
+    paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
+    try:
+        conciliacion_id = int(request.POST.get("conciliacion_id", ""))
+        destino_id = int(request.POST.get("destino_id", ""))
+    except (ValueError, TypeError):
+        messages.error(request, "Selecciona una conciliación y un destino válidos.")
+        return redirect(_detalle_url(paquete))
+
+    if not ConciliacionContenidoCompra.objects.filter(
+        pk=conciliacion_id,
+        contenido__paquete=paquete,
+    ).exists():
+        messages.error(request, "La conciliación no pertenece a este paquete.")
+        return redirect(_detalle_url(paquete))
+
+    try:
+        _, creada = asignar_contenido_a_destino(
+            conciliacion_id=conciliacion_id,
+            destino_id=destino_id,
+            cantidad=request.POST.get("cantidad", ""),
+            usuario=request.user,
+            clave_idempotencia=request.POST.get("clave_idempotencia", ""),
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    except ObjectDoesNotExist:
+        messages.error(request, "La conciliación o el destino ya no existe.")
+    else:
+        if creada:
+            messages.success(request, "Cantidad asignada al destino autorizado.")
+        else:
+            messages.info(request, "Esta asignación ya había sido registrada.")
     return redirect(_detalle_url(paquete))

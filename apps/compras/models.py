@@ -979,3 +979,40 @@ class AsignacionDestinoContenidoCompra(models.Model):
                 name="compras_asig_conc_dest_idx",
             ),
         ]
+
+
+class IngresoProtegidoDestinoCompra(models.Model):
+    """Traza la reserva creada al ingresar una asignación destinada a servicio."""
+
+    id = models.BigAutoField(primary_key=True)
+    asignacion = models.OneToOneField(
+        AsignacionDestinoContenidoCompra,
+        on_delete=models.PROTECT,
+        related_name="ingreso_protegido",
+    )
+    entrada_inventario = models.ForeignKey(
+        "almacen.EntradaInventarioPaquete",
+        on_delete=models.PROTECT,
+        related_name="destinos_servicio_protegidos",
+    )
+    reserva = models.OneToOneField(
+        "almacen.ReservaMaterialAlmacen",
+        on_delete=models.PROTECT,
+        related_name="origen_compra_protegida",
+    )
+    cantidad = models.DecimalField(max_digits=12, decimal_places=2)
+    registrada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="ingresos_compra_protegidos_registrados",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cantidad__gt=0),
+                name="compras_ing_prot_cantidad_positiva",
+            ),
+        ]
