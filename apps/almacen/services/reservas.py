@@ -311,6 +311,22 @@ def liberar_reservas_detalle(detalle_id, usuario=None):
         )
         .order_by("existencia_id", "pk")
     )
+
+    reservas_protegidas_ids = set(
+        ReservaMaterialAlmacen.objects.select_for_update()
+        .filter(
+            pk__in=[reserva.pk for reserva in reservas],
+            origen_compra_protegida__isnull=False,
+        )
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    if reservas_protegidas_ids:
+        raise ErrorReservaMaterial(
+            "El material adquirido para este servicio tiene una reserva "
+            "protegida y no puede liberarse desde la preparación general."
+        )
+
     cantidad_objetivo = detalle.cantidad_objetivo or CERO
 
     if not reservas:

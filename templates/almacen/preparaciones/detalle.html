@@ -118,6 +118,35 @@
 
     </section>
 
+    {% if trazabilidad_compras %}
+    <section class="sipres-card" aria-label="Trazabilidad de materiales comprados">
+        <div class="preparacion-materials-heading">
+            <div>
+                <h2>Material adquirido para este servicio</h2>
+                <p>Estas cantidades ingresaron desde Compras y permanecen vinculadas con su reserva y vale.</p>
+            </div>
+            <span class="sipres-badge sipres-badge--info">{{ trazabilidad_compras|length }} asignación{{ trazabilidad_compras|length|pluralize:"es" }}</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Producto</th><th>Cantidad</th><th>Compra / paquete</th><th>Reserva</th><th>Vale</th><th>Estado</th></tr></thead>
+                <tbody>
+                {% for traza in trazabilidad_compras %}
+                    <tr>
+                        <td><strong>{{ traza.entrada_inventario.existencia.producto.nombre }}</strong><div class="small text-muted">{{ traza.entrada_inventario.existencia.producto.codigo }}</div></td>
+                        <td>{{ traza.cantidad|floatformat:2 }} {{ traza.entrada_inventario.existencia.producto.unidad.abreviatura|default:"" }}</td>
+                        <td>{{ traza.asignacion.conciliacion.partida_recepcion.partida_envio.partida_orden.orden.folio }}<div class="small text-muted">{{ traza.asignacion.conciliacion.contenido.paquete.folio }}</div></td>
+                        <td>#{{ traza.reserva_id }} · {{ traza.reserva.get_estado_display }}</td>
+                        <td>{% if traza.vale_salida %}<a target="_blank" href="{% url 'almacen:imprimir_vale_salida' traza.vale_salida.pk %}">{{ traza.vale_salida.folio }}</a>{% else %}<span class="text-muted">Pendiente</span>{% endif %}</td>
+                        <td><span class="sipres-badge {% if traza.estado_operativo == 'ENTREGADO' %}sipres-badge--success{% elif traza.estado_operativo == 'LIBERADO' %}sipres-badge--warning{% else %}sipres-badge--info{% endif %}">{{ traza.estado_operativo_etiqueta }}</span>{% if traza.cantidad_pendiente_devolucion > 0 %}<div class="small text-muted mt-1">Pendiente de conciliación: {{ traza.cantidad_pendiente_devolucion|floatformat:2 }}</div>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
 
 
     <!-- =========================================================
@@ -557,6 +586,12 @@
 
 
                                         <div class="preparacion-material-tags">
+
+                                            {% if detalle.tiene_compra_protegida %}
+                                                <span class="prep-tag tag-cotizacion" title="Reserva vinculada con una recepción de Compras">
+                                                    Compra protegida · {{ detalle.cantidad_compra_protegida|floatformat:2 }}
+                                                </span>
+                                            {% endif %}
 
                                             {% if detalle.origen == "COTIZACION" %}
 

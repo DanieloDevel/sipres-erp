@@ -1492,6 +1492,8 @@ def preparacion_servicio(request, pk):
         )
         .prefetch_related(
             "reservas",
+            "reservas__origen_compra_protegida",
+            "reservas__detalle_vale_salida__vale",
             "reservas__existencia",
             "reservas__existencia__ubicacion",
             "reservas__existencia__ubicacion__almacen",
@@ -1543,6 +1545,18 @@ def preparacion_servicio(request, pk):
             for reserva in detalle.reservas.all()
             if reserva.estado == reserva.Estado.ACTIVA
         ]
+        detalle.reservas_compra_protegida = [
+            reserva
+            for reserva in detalle.reservas.all()
+            if hasattr(reserva, "origen_compra_protegida")
+        ]
+        detalle.cantidad_compra_protegida = sum(
+            (reserva.cantidad for reserva in detalle.reservas_compra_protegida),
+            Decimal("0.00"),
+        )
+        detalle.tiene_compra_protegida = bool(
+            detalle.reservas_compra_protegida
+        )
         detalle.cantidad_reservada_actual = sum(
             (reserva.cantidad for reserva in detalle.reservas_activas_visual),
             Decimal("0.00"),
@@ -1560,6 +1574,7 @@ def preparacion_servicio(request, pk):
         )
         detalle.puede_modificar_reserva = (
             preparacion_modificable
+            and not detalle.tiene_compra_protegida
             and detalle.producto_id is not None
             and detalle.estado
             not in {
@@ -1732,6 +1747,9 @@ def preparacion_servicio(request, pk):
             "producto", "existencia_destino__ubicacion"
         ).all()
     )
+    from .services.trazabilidad_compras import trazabilidad_compras_preparacion
+
+    trazabilidad_compras = trazabilidad_compras_preparacion(preparacion)
 
     productos_agregables = (
         ProductoAlmacen.objects.select_related(
@@ -1829,6 +1847,7 @@ def preparacion_servicio(request, pk):
         "programacion_vale_completa": bool(preparacion.fecha_programada)
         and bool(instaladores_programados),
         "compras_externas": compras_externas,
+        "trazabilidad_compras": trazabilidad_compras,
         "puede_registrar_entrada_manual": puede_registrar_entrada_manual,
         "puede_editar_productos": usuario_tiene_permiso(
             request.user, "ALMACEN", "administrar_catalogos"
@@ -2330,6 +2349,7 @@ def imprimir_vale_salida(request, vale_id):
         ).prefetch_related(
             "instaladores",
             "detalles__producto",
+            "detalles__reserva__origen_compra_protegida",
             "detalles__detalle_preparacion__detalle_requisicion__cotizacion_detalle__producto_cotizable",
         ),
         pk=vale_id,
