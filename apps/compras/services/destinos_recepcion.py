@@ -72,7 +72,22 @@ def _destino_snapshot(partida_orden, destino):
             "La cantidad autorizada del destino no es válida."
         ) from exc
 
-    if cantidad_snapshot != destino.cantidad_asignada:
+    if partida_orden.orden.adjudicacion_id:
+        # ALCANCE_V1 permite comprar menos que lo solicitado. El cupo de la
+        # orden puede ser menor, pero el destino ORIGINAL no debe cambiar.
+        try:
+            original_snapshot = Decimal(str(coincidencias[0]["cantidad_origen"]))
+        except (InvalidOperation, KeyError, TypeError, ValueError) as exc:
+            raise ValidationError("Falta la cantidad original del destino adjudicado.") from exc
+        if (
+            original_snapshot != destino.cantidad_asignada
+            or cantidad_snapshot <= 0
+            or cantidad_snapshot > original_snapshot
+        ):
+            raise ValidationError(
+                "El destino original cambió o la orden excede la cantidad permitida."
+            )
+    elif cantidad_snapshot != destino.cantidad_asignada:
         raise ValidationError(
             "El destino cambió después de generarse la orden de compra."
         )

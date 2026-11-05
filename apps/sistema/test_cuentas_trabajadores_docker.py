@@ -17,6 +17,7 @@ from apps.sistema.management.commands.crear_cuentas_trabajadores_docker import (
 from apps.sistema.models import PerfilUsuarioSistema, RolSistema
 
 
+@override_settings(SETTINGS_MODULE="config.settings_test")
 class CrearCuentasTrabajadoresDockerTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -231,6 +232,11 @@ class CrearCuentasTrabajadoresDockerTests(TestCase):
     def test_rechaza_base_protegida(self):
         with self.assertRaises(CommandError):
             self.ejecutar("validar")
+
+    @override_settings(SETTINGS_MODULE="config.settings")
+    def test_rechaza_aplicar_en_sandbox_sin_identidad_de_pruebas(self):
+        with self.assertRaisesMessage(CommandError, "exige config.settings_docker"):
+            self.ejecutar("aplicar")
 
     def test_cantidad_o_distribucion_incorrecta_se_rechaza(self):
         Trabajador.objects.order_by("pk").last().delete()

@@ -34,6 +34,8 @@ def registrar_recepcion_compra(*, envio_id, paquete_id, partidas, usuario, obser
         raise ValidationError("El paquete debe estar clasificado como reabastecimiento.")
     if paquete.estado in {PaqueteAlmacen.Estado.CANCELADO, PaqueteAlmacen.Estado.INGRESADO_INVENTARIO, PaqueteAlmacen.Estado.ENTREGADO}:
         raise ValidationError("El paquete ya no admite vinculación de compra.")
+    if paquete.orden_compra_esperada_id and paquete.orden_compra_esperada_id != envio.orden_id:
+        raise ValidationError("El envío no corresponde al pedido esperado seleccionado al registrar la llegada.")
     if RecepcionCompra.objects.filter(paquete=paquete).exists():
         raise ValidationError("Este paquete ya está vinculado a una recepción de compra.")
     if not isinstance(partidas, dict) or not partidas:

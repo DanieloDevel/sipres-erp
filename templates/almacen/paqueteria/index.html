@@ -7,6 +7,27 @@
     <div><h1 class="sipres-page-title">Paquetería</h1><p class="sipres-page-subtitle">Recepción, resguardo y entrega de paquetes en Almacén.</p></div>
     <a class="sipres-btn sipres-btn-primary" href="{% url 'almacen:paqueteria_registrar' %}?embed=1"><i class="bi bi-box-arrow-in-down"></i> Registrar paquete</a>
   </header>
+  <section class="sipres-card paqueteria-proximas" id="proximas-entregas">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <div><h2 class="h5 mb-1"><i class="bi bi-truck"></i> Próximas entregas</h2>
+      <p class="text-muted mb-0">Pedidos confirmados por el proveedor y aún pendientes de recepción física. Compras avisa desde la confirmación, aunque no haya guía de envío.</p></div>
+      <span class="sipres-badge">{{ proximas_entregas|length }} pedidos pendientes</span>
+    </div>
+    <div class="sipres-table-wrap"><table class="sipres-table">
+      <thead><tr><th>Orden y proveedor</th><th>Material pendiente</th><th>Fecha estimada</th><th>Seguimiento y recepción</th></tr></thead>
+      <tbody>{% for aviso in proximas_entregas %}<tr>
+        <td><strong>{{ aviso.orden.folio }}</strong><small>{{ aviso.orden.proveedor.nombre }}</small>
+          {% if aviso.confirmacion.numero_pedido_externo %}<small>Pedido externo: {{ aviso.confirmacion.numero_pedido_externo }}</small>{% endif %}
+          <small>Destino: {% if aviso.almacenes %}{{ aviso.almacenes|join:", " }}{% else %}Por confirmar{% endif %}</small></td>
+        <td>{% for material in aviso.materiales %}<div>{{ material }}</div>{% endfor %}</td>
+        <td>{% if aviso.confirmacion.entrega_estimada %}<strong>{{ aviso.confirmacion.entrega_estimada|date:"d/m/Y" }}</strong>{% else %}Por confirmar{% endif %}</td>
+        <td>{% if aviso.envio_reportado %}<span class="sipres-badge">Envío reportado</span>{% else %}<span class="sipres-badge">Pedido confirmado, aún sin envío reportado</span>{% endif %}
+          {% for guia in aviso.guias %}<div><small>Guía: {{ guia }}</small></div>{% endfor %}
+          <div class="mt-2"><a class="sipres-btn sipres-btn-primary" href="{% url 'almacen:paqueteria_registrar' %}?orden_compra={{ aviso.orden.pk }}&amp;embed=1"><i class="bi bi-box-arrow-in-down"></i> Registrar llegada</a></div></td>
+      </tr>{% empty %}<tr><td colspan="4" class="paqueteria-vacio">No hay pedidos confirmados pendientes de recepción.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="text-muted small mt-2 mb-0"><strong>Aviso preventivo:</strong> un pedido confirmado o una entrega reportada no acredita recepción física ni autoriza ingresar mercancía al inventario.</p>
+  </section>
   <section class="sipres-card sipres-card--compact">
     <form method="get" class="sipres-form paqueteria-filtros">
       <input type="hidden" name="embed" value="1">

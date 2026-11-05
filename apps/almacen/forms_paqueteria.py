@@ -1,6 +1,7 @@
 from django import forms
 
 from apps.recursos_humanos.models import Trabajador
+from apps.compras.models import OrdenCompra
 
 from .models import (
     AlmacenFisico,
@@ -19,7 +20,7 @@ class PaqueteRecepcionForm(forms.ModelForm):
     class Meta:
         model = PaqueteAlmacen
         fields = [
-            "clasificacion", "almacen_receptor", "ubicacion_resguardo",
+            "orden_compra_esperada", "clasificacion", "almacen_receptor", "ubicacion_resguardo",
             "trabajador_destinatario", "descripcion_contenido", "observaciones",
         ]
         widgets = {
@@ -29,6 +30,17 @@ class PaqueteRecepcionForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        ordenes = (OrdenCompra.objects.filter(confirmacion_proveedor__pedido_confirmado=True)
+                   .exclude(estado=OrdenCompra.Estado.CANCELADA)
+                   .select_related("proveedor", "confirmacion_proveedor")
+                   .order_by("-creada_en"))
+        self.fields["orden_compra_esperada"].queryset = ordenes
+        self.fields["orden_compra_esperada"].required = False
+        self.fields["orden_compra_esperada"].label = "Pedido esperado de Compras"
+        self.fields["orden_compra_esperada"].empty_label = "Paquete no anunciado / sin orden de Compras"
+        self.fields["orden_compra_esperada"].label_from_instance = (
+            lambda orden: f"{orden.folio} · {orden.proveedor.nombre}"
+        )
         self.fields["almacen_receptor"].queryset = AlmacenFisico.objects.filter(
             activo=True,
         ).order_by("empresa", "nombre")
@@ -47,6 +59,30 @@ class PaqueteRecepcionForm(forms.ModelForm):
                 field.widget.attrs["class"] = "sipres-textarea"
             elif isinstance(field.widget, forms.ClearableFileInput):
                 field.widget.attrs.update({"class": "sipres-input", "accept": "image/jpeg,image/png,image/webp"})
+
+    def clean(self):
+        datos = super().clean()
+        orden = datos.get("orden_compra_esperada")
+        if orden is not None:
+            if not (datos.get("descripcion_contenido") or "").strip():
+                datos["descripcion_contenido"] = ", ".join(
+                    f"{partida.cantidad:g} {partida.unidad} · {partida.descripcion}"
+                    for partida in orden.partidas.all()
+                )
+            if datos.get("clasificacion") != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
+                self.add_error("clasificacion", "Selecciona Reabastecimiento para una entrega esperada de Compras.")
+            if datos.get("trabajador_destinatario") is not None:
+                self.add_error("trabajador_destinatario", "Esta entrega es para Almacén, no para un trabajador.")
+            destinos = {
+                int(item["almacen_id"])
+                for partida in orden.partidas.all()
+                for item in (partida.destino_snapshot or [])
+                if isinstance(item, dict) and str(item.get("almacen_id", "")).isdigit()
+            }
+            almacen = datos.get("almacen_receptor")
+            if almacen is not None and (not destinos or almacen.pk not in destinos):
+                self.add_error("almacen_receptor", "La orden seleccionada no tiene entrega destinada a este almacén.")
+        return datos
 
 
 class PaqueteIdentificacionForm(forms.ModelForm):

@@ -206,6 +206,14 @@ from apps.ventas.services.cotizacion_asunto_local import (
     generar_sugerencias_asunto_desde_texto,
     generar_sugerencias_asunto_site_survey,
 )
+from .services.ajustes_cliente import (
+    EVENTO_AJUSTE_CLIENTE, acciones_ajuste_cliente, solicitud_ajuste_cliente,
+)
+from .services.bandeja_cotizador import (
+    es_jefatura_ventas,
+    cotizaciones_alcance,
+    puede_ver_expediente_cotizador,
+)
 from apps.ventas.services.propuestas_site_survey import (
     liberar_revisiones_de_detalle,
     presentar_propuestas,
@@ -1316,6 +1324,12 @@ def expedientes_index(request):
         .order_by("-creado_en", "-id")
     )
 
+    if not es_jefatura_ventas(request.user):
+        expedientes = expedientes.filter(
+            Q(cotizador_responsable=request.user)
+            | Q(cotizaciones__creada_por=request.user, cotizaciones__activo=True)
+        ).distinct()
+
     if q:
         expedientes = expedientes.filter(
             Q(folio__icontains=q)
@@ -1472,6 +1486,14 @@ def expediente_detail(request, pk):
         ),
         pk=pk,
     )
+
+    if usuario_tiene_permiso(request.user, "VENTAS", "ver") and not (
+        es_jefatura_ventas(request.user)
+        or usuario_tiene_permiso(request.user, "PROYECTOS", "ver")
+        or usuario_tiene_permiso(request.user, "DIRECCION", "ver")
+        or puede_ver_expediente_cotizador(request.user, expediente)
+    ):
+        raise PermissionDenied("El expediente no está asignado a tu bandeja.")
 
     # =========================================================
     # SITE SURVEY RELACIONADO
@@ -3309,12 +3331,17 @@ def cotizaciones_index(request):
     q = request.GET.get("q", "").strip()
     estado = request.GET.get("estado", "").strip()
     tipo = request.GET.get("tipo", "").strip()
-    alcance = request.GET.get("alcance", "todas").strip().lower()
+    es_jefatura = es_jefatura_ventas(request.user)
+    alcance = request.GET.get("alcance", "todas" if es_jefatura else "mias").strip().lower()
+    if not es_jefatura:
+        alcance = "mias"  # GET ?alcance=todas nunca amplía privilegios.
+    elif alcance not in {"todas", "mias"}:
+        alcance = "todas"
 
     base_queryset = Cotizacion.objects.filter(activo=True)
     if alcance == "mias":
-        base_queryset = base_queryset.filter(
-            expediente__cotizador_responsable=request.user
+        base_queryset = cotizaciones_alcance(request.user, base_queryset) if not es_jefatura else base_queryset.filter(
+            Q(expediente__cotizador_responsable=request.user) | Q(creada_por=request.user)
         )
 
     if q:
@@ -3332,7 +3359,7 @@ def cotizaciones_index(request):
         base_queryset = base_queryset.filter(tipo_formato=tipo)
 
     grupos = (
-        base_queryset.values("consecutivo")
+        base_queryset.exclude(consecutivo__isnull=True).values("consecutivo")
         .annotate(ultima_version=Max("version"))
         .order_by("-consecutivo")
     )
@@ -3341,7 +3368,7 @@ def cotizaciones_index(request):
 
     for grupo in grupos:
         cotizacion = (
-            Cotizacion.objects.select_related(
+            base_queryset.select_related(
                 "cliente",
                 "expediente",
                 "expediente__cotizador_responsable",
@@ -3366,7 +3393,34 @@ def cotizaciones_index(request):
 
             cotizaciones.append(cotizacion)
 
+    # Las cotizaciones históricas sin consecutivo no se agrupan entre sí:
+    # se muestran individualmente y siempre bajo el alcance autorizado.
+    for cotizacion in base_queryset.filter(consecutivo__isnull=True).select_related(
+        "cliente", "expediente", "expediente__cotizador_responsable", "creada_por"
+    ).order_by("-creado_en", "-pk"):
+        cotizacion.ultima_version = cotizacion.version
+        cotizacion.total_versiones = 1
+        cotizaciones.append(cotizacion)
+
+    # No se crea una cotización vacía: el expediente asignado es el trabajo pendiente.
+    pendientes = ExpedienteServicio.objects.select_related(
+        "cliente", "cotizador_responsable"
+    ).filter(activo=True, cotizador_responsable__isnull=False).exclude(
+        pk__in=Cotizacion.objects.filter(activo=True).values("expediente_id")
+    )
+    if not es_jefatura or alcance == "mias":
+        pendientes = pendientes.filter(cotizador_responsable=request.user)
+    if q:
+        pendientes = pendientes.filter(
+            Q(folio__icontains=q) | Q(cliente__nombre_comercial__icontains=q)
+            | Q(descripcion_solicitud__icontains=q)
+        )
+    if estado or tipo:
+        pendientes = pendientes.none()
+
     context = {
+        "pendientes_cotizacion": pendientes.order_by("-creado_en", "-pk")[:100],
+        "es_jefatura_ventas": es_jefatura,
         "cotizaciones": cotizaciones,
         "q": q,
         "estado": estado,
@@ -3444,6 +3498,65 @@ def cotizacion_revision_ventas_corregir(request, pk):
     return redirect("ventas:cotizacion_revision_ventas_detail", pk=pk)
 
 
+def _site_survey_unico_de_expediente(expediente_id, *, bloquear=False):
+    """Solo vincular automáticamente un levantamiento cuando no hay ambigüedad.
+
+    La asociación no se decide por nombre, cliente ni folios de fuentes externas:
+    debe existir exactamente un Site Survey activo vinculado al expediente.
+    """
+    if not expediente_id:
+        return None
+    qs = SiteSurveyEntrada.objects.filter(
+        expediente_id=expediente_id, activo=True
+    ).exclude(estado=SiteSurveyEntrada.Estado.DESCARTADO).order_by("pk")
+    if bloquear:
+        qs = qs.select_for_update()
+    levantamientos = list(qs[:2])
+    return levantamientos[0] if len(levantamientos) == 1 else None
+
+
+def _site_survey_pendiente_de_vincular(cotizacion):
+    """Soporte conservador para cotizaciones ya creadas desde un expediente.
+
+    No muestra sugerencias si existen varias fuentes, un levantamiento asignado
+    a otra cotización o distintas series comerciales para el expediente.
+    """
+    survey = _site_survey_unico_de_expediente(cotizacion.expediente_id)
+    if not survey or survey.cotizacion_id:
+        return None
+    if survey.cliente_vinculado_id and survey.cliente_vinculado_id != cotizacion.cliente_id:
+        return None
+    cotizaciones_expediente = Cotizacion.objects.filter(
+        expediente_id=cotizacion.expediente_id, activo=True
+    )
+    if cotizacion.consecutivo is None:
+        # Sin serie no se puede deducir que dos cotizaciones son versiones.
+        if cotizaciones_expediente.exclude(pk=cotizacion.pk).exists():
+            return None
+    elif cotizaciones_expediente.exclude(consecutivo=cotizacion.consecutivo).exists():
+        return None
+    return survey
+
+
+def _vincular_site_survey_a_nueva_cotizacion(cotizacion):
+    """Se llama dentro del POST atómico que crea la cotización.
+
+    No reescribe levantamientos existentes, no une varias fuentes ni inventa
+    una asociación para cotizaciones sin expediente.
+    """
+    survey = _site_survey_unico_de_expediente(
+        cotizacion.expediente_id, bloquear=True
+    )
+    if not survey or survey.cotizacion_id:
+        return None
+    if survey.cliente_vinculado_id and survey.cliente_vinculado_id != cotizacion.cliente_id:
+        return None
+    survey.cotizacion = cotizacion
+    survey.estado = SiteSurveyEntrada.Estado.COTIZACION_GENERADA
+    survey.save(update_fields=["cotizacion", "estado", "actualizado_en"])
+    return survey
+
+
 @login_required
 @permiso_modulo_required("VENTAS", "crear")
 @proteger_creacion_cotizacion
@@ -3477,6 +3590,10 @@ def cotizacion_create(request, expediente_pk):
             f"{reverse('ventas:expediente_update', args=[expediente.pk])}?embed=1"
         )
 
+    fuera_asignacion = expediente.cotizador_responsable_id != request.user.pk
+    if request.method == "POST" and fuera_asignacion and request.POST.get("confirmar_fuera_asignacion") != "1":
+        raise PermissionDenied("Debes confirmar la creación fuera de tu asignación.")
+
     # =========================================================
     # SUGERENCIAS DE ASUNTO
     # Se generan tanto para GET como para POST.
@@ -3502,6 +3619,7 @@ def cotizacion_create(request, expediente_pk):
             cotizacion.creada_por = request.user
             cotizacion.estado = Cotizacion.EstadoCotizacion.BORRADOR
             asignar_folio_cotizacion(cotizacion, usuario=request.user)
+            _vincular_site_survey_a_nueva_cotizacion(cotizacion)
 
             marcar_expediente_cotizado(expediente)
             expediente.refresh_from_db(fields=["estado"])
@@ -3512,7 +3630,12 @@ def cotizacion_create(request, expediente_pk):
                 entidad_tipo="ventas.Cotizacion", entidad_id=cotizacion.pk,
                 entidad_etiqueta=cotizacion.folio_presentacion,
                 despues={"estado": estado_cotizacion(cotizacion), "totales": totales_cotizacion(cotizacion)},
-                metadatos={"tipo_cotizacion": cotizacion.tipo_cotizacion, "numero_version": cotizacion.version},
+                metadatos={
+                    "tipo_cotizacion": cotizacion.tipo_cotizacion,
+                    "numero_version": cotizacion.version,
+                    "creacion_fuera_asignacion": fuera_asignacion,
+                    "cotizador_responsable_id": expediente.cotizador_responsable_id,
+                },
                 clave_deduplicacion=f"ventas:cotizacion:creada:{cotizacion.pk}",
             )
             estado_expediente_nuevo = estado_expediente(expediente)
@@ -3567,6 +3690,7 @@ def cotizacion_create(request, expediente_pk):
         "expediente": expediente,
         "titulo": "Nueva cotización",
         "sugerencias_asunto": sugerencias_asunto,
+        "fuera_asignacion": fuera_asignacion,
     }
 
     return render(
@@ -3609,6 +3733,11 @@ def cotizacion_detail(request, pk):
             .order_by("pk")
             .first()
         )
+
+    # Cotizaciones antiguas creadas desde la bandeja de asignaciones:
+    # visibilizar el único levantamiento compatible sin escribir durante GET.
+    if not site_survey_origen:
+        site_survey_origen = _site_survey_pendiente_de_vincular(cotizacion)
 
     sugerencias_site_survey = []
     total_sugerencias_site_survey = 0
@@ -3744,6 +3873,7 @@ def cotizacion_detail(request, pk):
         "puede_enviar_cotizacion": puede_enviar_cotizacion,
         "envio_autorizado_pendiente": envio_autorizado_pendiente,
         "mostrar_asistente_flujo": mostrar_asistente_flujo,
+        "acciones_ajuste": acciones_ajuste_cliente(request.user, cotizacion),
         "servicios_sugeridos": servicios_sugeridos,
         "productos_agregados_ids": productos_agregados_ids,
         "origen": origen,
@@ -3803,7 +3933,7 @@ def _respuesta_importacion_site_survey_error(message, *, status=400, errors=None
 @permiso_modulo_required("VENTAS", "crear")
 @require_POST
 def site_survey_importar_archivo(request):
-    form = SiteSurveyJSONImportForm(request.POST, request.FILES)
+    form = SiteSurveyJSONImportForm(request.POST, request.FILES, usuario_actual=request.user)
     if not form.is_valid():
         errores = {
             campo: [str(mensaje) for mensaje in mensajes]
@@ -3877,6 +4007,10 @@ def site_survey_importar_archivo(request):
         )
 
     expediente = expediente_json or expediente_seleccionado
+    if not es_jefatura_ventas(request.user):
+        # Las cargas de operativos/auxiliares deben pertenecer al trabajo asignado.
+        if not expediente or expediente.cotizador_responsable_id != request.user.pk:
+            raise PermissionDenied("Solo puedes importar JSON al expediente que tienes asignado.")
     origen_referencia = (
         "JSON" if expediente_json else "SELECCION_MANUAL" if expediente else "SIN_REFERENCIA"
     )
@@ -6637,7 +6771,69 @@ def cotizacion_enviar_proyectos(request, pk):
 
 
 @login_required
+@permiso_modulo_required("VENTAS", "enviar")
+@require_POST
+@transaction.atomic
+def cotizacion_solicitar_ajuste_cliente(request, pk):
+    """Jefatura solicita al cotizador asignado una versión por ajustes del cliente."""
+    if not es_jefatura_ventas(request.user):
+        raise PermissionDenied("Solo Jefatura de Ventas solicita ajustes posteriores al rechazo.")
+
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_for_update().select_related(
+            "expediente", "expediente__cotizador_responsable", "cliente"
+        ), pk=pk, activo=True,
+    )
+    ultima = Cotizacion.objects.filter(consecutivo=cotizacion.consecutivo, activo=True).order_by("-version", "-pk").first()
+    if ultima is None or ultima.pk != cotizacion.pk or cotizacion.estado != Cotizacion.EstadoCotizacion.RECHAZADA:
+        messages.error(request, "Solo puede solicitarse ajuste de la última versión rechazada.")
+        return redirect("ventas:cotizacion_detail", pk=pk)
+
+    responsable = cotizacion.expediente.cotizador_responsable if cotizacion.expediente else None
+    if not responsable or not responsable.is_active or not usuario_tiene_permiso(responsable, "VENTAS", "editar"):
+        messages.error(request, "Asigna un cotizador activo con permiso de editar en Ventas antes de enviar el aviso.")
+        return redirect("ventas:cotizacion_detail", pk=pk)
+
+    indicaciones = (request.POST.get("indicaciones_ajuste") or "").strip()
+    if not indicaciones or len(indicaciones) > 2000:
+        messages.error(request, "Indica el ajuste solicitado (entre 1 y 2000 caracteres).")
+        return redirect("ventas:cotizacion_detail", pk=pk)
+
+    notificacion, _ = notificar_evento_flujo(
+        evento=EVENTO_AJUSTE_CLIENTE,
+        referencia_id=cotizacion.pk,
+        titulo=f"Cliente solicita ajustar cotización · {cotizacion.folio_presentacion}",
+        mensaje=indicaciones,
+        modulo_origen="VENTAS",
+        modulo_destino=NotificacionSistema.ModuloDestino.VENTAS,
+        usuario_destino=responsable,
+        url_destino=reverse("ventas:cotizacion_detail", args=[pk]) + "?embed=1&origen=ajuste-cliente",
+        tab_id=f"ajuste-cliente-cotizacion-{pk}",
+        tab_title="Ventas - Ajuste solicitado por cliente",
+        tab_icon="bi-pencil-square",
+        reactivar_si_resuelta=True,
+    )
+    # El reenvío es explícito: la lectura previa no debe ocultar el nuevo aviso.
+    NotificacionSistema.objects.filter(pk=notificacion.pk).update(
+        leida=False, fecha_leida=None, activo=True
+    )
+    registrar_evento_ventas(
+        accion="COTIZACION_AJUSTE_CLIENTE_SOLICITADO",
+        descripcion=f"Jefatura solicitó al cotizador asignado revisar la versión rechazada {cotizacion.folio_presentacion}.",
+        actor=request.user, cotizacion=cotizacion,
+        entidad_tipo="ventas.Cotizacion", entidad_id=cotizacion.pk,
+        entidad_etiqueta=cotizacion.folio_presentacion,
+        referencias={"cotizacion_id": cotizacion.pk},
+        metadatos={"causa": "AJUSTE_SOLICITADO_CLIENTE"},
+        clave_deduplicacion=f"ventas:cotizacion:{pk}:solicitar-ajuste:{uuid.uuid4().hex}",
+    )
+    messages.success(request, f"Solicitud enviada a {responsable.get_full_name() or responsable.username}.")
+    return redirect("ventas:cotizacion_detail", pk=pk)
+
+
+@login_required
 @permiso_modulo_required("VENTAS", "editar")
+@require_POST
 @transaction.atomic
 def cotizacion_copiar_nueva_version(request, pk):
     cotizacion_original = get_object_or_404(
@@ -6647,12 +6843,21 @@ def cotizacion_copiar_nueva_version(request, pk):
     )
 
     if request.method == "POST":
+        # Jefatura ya no genera versiones del cliente; las solicita al cotizador.
+        # El superusuario conserva una vía de recuperación administrativa histórica.
+        if not request.user.is_superuser:
+            acciones = acciones_ajuste_cliente(request.user, cotizacion_original)
+            if not acciones["puede_crear"]:
+                raise PermissionDenied("Solo el cotizador asignado, una vez avisado, puede crear la siguiente versión.")
+
         # El expediente es una fila estable compartida por todas las versiones.
         # Bloquearlo serializa la lectura del MAX y la creación de la siguiente
         # versión, incluso cuando esa nueva fila todavía no existe.
-        ExpedienteServicio.objects.select_for_update().get(
+        expediente_bloqueado = ExpedienteServicio.objects.select_for_update().get(
             pk=cotizacion_original.expediente_id
         )
+        if not request.user.is_superuser and expediente_bloqueado.cotizador_responsable_id != request.user.pk:
+            raise PermissionDenied("La asignación cambió; Jefatura debe notificar al responsable vigente.")
 
         ultima_cotizacion = (
             Cotizacion.objects.select_for_update()
@@ -6680,6 +6885,12 @@ def cotizacion_copiar_nueva_version(request, pk):
         folio_base = cotizacion_original.folio_base
         folio_nuevo = f"{folio_base}-V{nueva_version}"
 
+        solicitud_ajuste = solicitud_ajuste_cliente(cotizacion_original)
+        if not request.user.is_superuser and (
+            not solicitud_ajuste or solicitud_ajuste.usuario_destino_id != request.user.pk
+        ):
+            raise PermissionDenied("No existe una solicitud de ajuste vigente para este cotizador.")
+
         nueva_cotizacion = Cotizacion.objects.create(
             folio=folio_nuevo,
             consecutivo=cotizacion_original.consecutivo,
@@ -6700,7 +6911,8 @@ def cotizacion_copiar_nueva_version(request, pk):
             observaciones_internas=(
                 f"Nueva versión creada a partir de la cotización rechazada "
                 f"{cotizacion_original.folio_presentacion}.\n\n"
-                f'{cotizacion_original.observaciones_internas or ""}'
+                f'{cotizacion_original.observaciones_internas or ""}\n\n'
+                + (f'Indicaciones de Jefatura: {solicitud_ajuste.mensaje}' if solicitud_ajuste else '')
             ).strip(),
             estado=Cotizacion.EstadoCotizacion.BORRADOR,
             estado_envio=Cotizacion.EstadoEnvio.PENDIENTE,
@@ -6789,6 +7001,11 @@ def cotizacion_copiar_nueva_version(request, pk):
             clave_deduplicacion=f"ventas:cotizacion-version:{nueva_cotizacion.pk}",
         )
 
+        resolver_evento_flujo(
+            evento=EVENTO_AJUSTE_CLIENTE,
+            referencia_id=cotizacion_original.pk,
+            modulo_destino=NotificacionSistema.ModuloDestino.VENTAS,
+        )
         messages.success(request, f"Se creó la nueva versión {nueva_cotizacion.folio_presentacion}.")
 
         return redirect("ventas:cotizacion_detail", pk=nueva_cotizacion.pk)
@@ -6821,8 +7038,9 @@ def cotizacion_versiones_index(request, consecutivo):
 
     registro_base = getattr(cotizacion_base, "registro_folio", None)
     cotizaciones = list(cotizaciones)
-    if registro_base:
-        for cotizacion in cotizaciones:
+    for cotizacion in cotizaciones:
+        cotizacion.acciones_ajuste = acciones_ajuste_cliente(request.user, cotizacion)
+        if registro_base:
             cotizacion._registro_folio_base_presentacion = registro_base
 
     context = {
@@ -7202,7 +7420,8 @@ def obtener_tokens_sugerencia(texto):
 def limpiar_linea_site_survey(linea):
     linea = str(linea or "").strip()
     linea = re.sub(r"^[\-\*\•\u2022]+", "", linea).strip()
-    linea = re.sub(r"^\d+[\.\)]\s*", "", linea).strip()
+    # Distinguir numeración de listas ("1. Cámara") de decimales ("2.5 metros").
+    linea = re.sub(r"^\d+(?:\)|\.(?=\s))\s*", "", linea).strip()
     linea = re.sub(r"\s+", " ", linea).strip()
     return linea
 
@@ -7236,6 +7455,7 @@ def es_linea_ignorable_site_survey(linea):
 
 MAPA_UNIDADES_SITE_SURVEY = {
     "pza": "PZA", "pzas": "PZA", "pieza": "PZA", "piezas": "PZA",
+    "unidad": "PZA", "unidades": "PZA",
     "m": "MTS", "ml": "MTS", "mt": "MTS", "mts": "MTS",
     "metro": "MTS", "metros": "MTS",
     "bobina": "BOBINA", "bobinas": "BOBINA",
@@ -7254,60 +7474,82 @@ def normalizar_unidad_site_survey(unidad, tipo_detectado="MATERIAL"):
 
 
 def detectar_cantidad_unidad_texto(linea, tipo_detectado="MATERIAL"):
+    """Identifica cantidades explícitas sin interpretar números de modelos como stock.
+
+    El texto original permanece disponible en ``texto_original`` para auditar
+    propuestas y no alterar retrospectivamente las partidas incorporadas.
+    """
     linea_limpia = limpiar_linea_site_survey(linea)
-
-    patron = re.compile(
-        r"^\s*(?P<cantidad>\d+(?:[\.,]\d+)?)\s*"
-        r"(?P<unidad>piezas|pieza|pzas|pza|metros|metro|mts|ml|mt|m|bobinas|bobina|cajas|caja|kits|kit|lotes|lote|servicios|servicio|serv)?"
-        r"[\s\-\:\)]*"
-        r"(?P<texto>.+)$",
-        re.IGNORECASE,
-    )
-
     cantidad = Decimal("1.00")
     unidad = normalizar_unidad_site_survey("", tipo_detectado)
     texto = linea_limpia
     requiere_confirmacion = False
 
-    match = patron.match(linea_limpia)
+    unidades = (
+        r"piezas|pieza|pzas|pza|unidades|unidad|metros|metro|mts|ml|mt|m|"
+        r"bobinas|bobina|cajas|caja|kits|kit|lotes|lote|servicios|servicio|serv"
+    )
+    numero = r"\d+(?:[\.,]\d+)?"
 
-    if match:
-        cantidad_raw = match.group("cantidad")
-        unidad_raw = match.group("unidad")
-        texto_raw = match.group("texto")
+    # Solo se omiten introducciones operativas reconocibles. No se buscan
+    # números arbitrarios a mitad del texto (CAT6, 4K, 48V, DS-2CD, etc.).
+    linea_para_extraer = re.sub(
+        r"^(?:(?:se\s+)?(?:requieren?|necesitan?|solicitan?)|"
+        r"(?:se\s+deben\s+)?(?:instalar|colocar|comprar|adquirir|suministrar))\s+"
+        r"(?=\d+)",
+        "",
+        linea_limpia,
+        count=1,
+        flags=re.IGNORECASE,
+    )
 
-        if cantidad_raw:
-            try:
-                cantidad = Decimal(cantidad_raw.replace(",", "."))
-            except Exception:
-                cantidad = Decimal("1.00")
+    prefijo = re.match(
+        rf"^(?P<cantidad>{numero})\s*(?P<unidad>{unidades})\b"
+        r"[\s\-:)]*(?:de\s+)?(?P<texto>.+)$",
+        linea_para_extraer,
+        flags=re.IGNORECASE,
+    )
+    sufijo = re.match(
+        rf"^(?P<texto>.+?)\s*(?::|\s[-–—]\s)\s*"
+        rf"(?P<cantidad>{numero})\s*(?P<unidad>{unidades})\b\s*$",
+        linea_limpia,
+        flags=re.IGNORECASE,
+    )
 
-        if unidad_raw:
-            unidad_normalizada = normalizar_texto_sugerencia(unidad_raw)
-
-            unidad = MAPA_UNIDADES_SITE_SURVEY.get(unidad_normalizada, unidad)
-
-        if not unidad_raw:
-            cantidad = Decimal("1.00")
-            texto = linea_limpia
-            requiere_confirmacion = True
-
-        elif texto_raw:
-            texto = texto_raw.strip()
-    else:
-        patron_final = re.compile(
-            r"^(?P<texto>.+?)\s*(?:\:|\s[-–—]\s)\s*"
-            r"(?P<cantidad>\d+(?:[\.,]\d+)?)\s*"
-            r"(?P<unidad>pza|pzas|pieza|piezas|m|ml|mt|mts|metro|metros|bobina|bobinas|caja|cajas|kit|kits|lote|lotes|serv|servicio|servicios)\s*$",
-            re.IGNORECASE,
+    # Expresiones del tipo "Instalar 3 cámaras IP" indican piezas por el
+    # sustantivo contable, aunque no se escriba explícitamente "piezas".
+    contables = (
+        r"c[aá]maras?|conectores?|sensores?|routers?|switches?|antenas?|"
+        r"gabinetes?|monitores?|grabadores?|bater[ií]as?|licencias?|"
+        r"discos?|impresoras?|servidores?|computadoras?|equipos?"
+    )
+    contable = None
+    if not prefijo and not sufijo:
+        contable = re.match(
+            rf"^(?P<cantidad>{numero})\s+(?P<texto>(?:{contables})\b.*)$",
+            linea_para_extraer,
+            flags=re.IGNORECASE,
         )
-        match_final = patron_final.match(linea_limpia)
-        if match_final:
-            cantidad = Decimal(match_final.group("cantidad").replace(",", "."))
-            unidad = normalizar_unidad_site_survey(match_final.group("unidad"), tipo_detectado)
-            texto = match_final.group("texto").strip()
-        elif re.search(r"(?:\:|\s[-–—]\s)\s*\d+(?:[\.,]\d+)?\s*$", linea_limpia):
+
+    match = prefijo or sufijo or contable
+    if match:
+        try:
+            cantidad_detectada = Decimal(match.group("cantidad").replace(",", "."))
+        except (InvalidOperation, ValueError):
+            cantidad_detectada = Decimal("0")
+        if cantidad_detectada.is_finite() and cantidad_detectada > 0:
+            cantidad = cantidad_detectada
+            texto = match.group("texto").strip()
+            if not contable:
+                unidad = normalizar_unidad_site_survey(match.group("unidad"), tipo_detectado)
+        else:
             requiere_confirmacion = True
+    elif (
+        re.match(rf"^{numero}\s+\S+", linea_para_extraer)
+        or re.search(rf"(?:\:|\s[-–—]\s)\s*{numero}\s*$", linea_limpia)
+    ):
+        # Sin unidad ni sustantivo contable fiable: confirmar, no inventar.
+        requiere_confirmacion = True
 
     return {
         "cantidad": cantidad,
@@ -7715,6 +7957,12 @@ def site_surveys_index(request):
         .order_by("-recibido_en")
     )
 
+    if not es_jefatura_ventas(request.user):
+        site_surveys = site_surveys.filter(
+            Q(expediente__cotizador_responsable=request.user)
+            | Q(expediente__cotizaciones__creada_por=request.user)
+        ).distinct()
+
     if q:
         site_surveys = site_surveys.filter(
             Q(folio_externo__icontains=q)
@@ -7742,7 +7990,11 @@ def site_surveys_index(request):
         "estados_site_survey": SiteSurveyEntrada.Estado.choices,
         "origenes_site_survey": SiteSurveyEntrada.Origen.choices,
         "site_survey_import_max_bytes": limites_site_survey().max_bytes,
-        "site_survey_import_form": SiteSurveyJSONImportForm(),
+        "site_survey_import_form": SiteSurveyJSONImportForm(
+            usuario_actual=request.user,
+            initial={"expediente": request.GET.get("expediente", "")},
+        ),
+        "abrir_importacion_site_survey": request.GET.get("importar") == "1",
     }
 
     return render(request, "ventas/site_surveys/index.html", context)
@@ -7764,6 +8016,11 @@ def site_survey_detail(request, pk):
         pk=pk,
         activo=True,
     )
+
+    if not es_jefatura_ventas(request.user):
+        expediente = site_survey.expediente
+        if not expediente or not puede_ver_expediente_cotizador(request.user, expediente):
+            raise PermissionDenied("El Site Survey no pertenece a tus trabajos.")
 
     siguiente_accion = obtener_siguiente_accion_site_survey(site_survey)
 
@@ -8505,6 +8762,10 @@ def site_survey_crear_cotizacion(request, pk):
         ),
     }
 
+    fuera_asignacion = expediente.cotizador_responsable_id != request.user.pk
+    if request.method == "POST" and fuera_asignacion and request.POST.get("confirmar_fuera_asignacion") != "1":
+        raise PermissionDenied("Debes confirmar la creación fuera de tu asignación.")
+
     if request.method == "POST":
         form = CotizacionForm(request.POST)
 
@@ -8539,7 +8800,9 @@ def site_survey_crear_cotizacion(request, pk):
                 entidad_etiqueta=cotizacion.folio_presentacion,
                 despues={"estado": estado_cotizacion(cotizacion), "totales": totales_cotizacion(cotizacion)},
                 referencias={"site_survey_id": site_survey.pk},
-                metadatos={"causa": "SITE_SURVEY", "tipo_cotizacion": cotizacion.tipo_cotizacion, "numero_version": cotizacion.version},
+                metadatos={"causa": "SITE_SURVEY", "tipo_cotizacion": cotizacion.tipo_cotizacion, "numero_version": cotizacion.version,
+                           "creacion_fuera_asignacion": fuera_asignacion,
+                           "cotizador_responsable_id": expediente.cotizador_responsable_id},
                 clave_deduplicacion=f"ventas:cotizacion:{cotizacion.pk}:site-survey:{site_survey.pk}",
             )
             if expediente_anterior != estado_expediente(expediente):
@@ -8573,6 +8836,7 @@ def site_survey_crear_cotizacion(request, pk):
         "titulo": "Nueva cotización desde Site Survey",
         "desde_site_survey": True,
         "sugerencias_asunto": sugerencias_asunto,
+        "fuera_asignacion": fuera_asignacion,
     }
 
     return render(request, "ventas/cotizaciones/form.html", context)
@@ -8754,11 +9018,17 @@ def _incorporar_propuesta_site_survey(*, site_survey, cotizacion, sugerencia, pr
 
 
 def _resolver_cotizacion_site_survey(site_survey, cotizacion_id=None):
-    """Resuelve y valida la versión de cotización sobre la que se revisa."""
+    """Resuelve la cotización autorizada, incluso para un vínculo antiguo pendiente.
+
+    La asociación pendiente solo se persiste ante un POST de usuario autorizado,
+    dentro de una transacción, nunca por abrir el detalle (GET).
+    """
     if not cotizacion_id:
         return site_survey.cotizacion
     cotizacion = get_object_or_404(
-        Cotizacion.objects.select_related("expediente"), pk=cotizacion_id
+        Cotizacion.objects.select_related("expediente"),
+        pk=cotizacion_id,
+        activo=True,
     )
     if cotizacion.pk == site_survey.cotizacion_id:
         return cotizacion
@@ -8769,10 +9039,27 @@ def _resolver_cotizacion_site_survey(site_survey, cotizacion_id=None):
         and cotizacion.expediente_id == site_survey.expediente_id
         and cotizacion.consecutivo == original.consecutivo
     )
-    if not misma_familia:
-        raise Http404("La cotización no corresponde a este Site Survey.")
-    return cotizacion
+    if misma_familia:
+        return cotizacion
 
+    if site_survey.cotizacion_id is None:
+        survey_valido = _site_survey_pendiente_de_vincular(cotizacion)
+        if survey_valido and survey_valido.pk == site_survey.pk:
+            # Los POST consumidores están bajo transaction.atomic. El bloqueo
+            # evita que un segundo POST reasigne silenciosamente el origen.
+            survey_bloqueado = SiteSurveyEntrada.objects.select_for_update().get(
+                pk=site_survey.pk
+            )
+            if survey_bloqueado.cotizacion_id is None:
+                survey_bloqueado.cotizacion = cotizacion
+                survey_bloqueado.estado = SiteSurveyEntrada.Estado.COTIZACION_GENERADA
+                survey_bloqueado.save(
+                    update_fields=["cotizacion", "estado", "actualizado_en"]
+                )
+                site_survey.cotizacion = cotizacion
+                site_survey.estado = survey_bloqueado.estado
+                return cotizacion
+    raise Http404("La cotización no corresponde a este Site Survey.")
 
 @login_required
 @permiso_modulo_required("VENTAS", "editar")
@@ -8789,18 +9076,11 @@ def site_survey_agregar_sugerencia_cotizacion(request, pk):
     )
 
     if request.method != "POST":
-        return redirect(
-            f"{reverse('ventas:cotizacion_detail', args=[site_survey.cotizacion.pk])}?embed=1&origen=site_survey&abrir_sugerencias=1"
-        )
-
-    if not site_survey.cotizacion_id:
-        messages.warning(
-            request,
-            "Primero debes crear la cotización base.",
-        )
-        return redirect(
-            f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
-        )
+        if site_survey.cotizacion_id:
+            return redirect(
+                f"{reverse('ventas:cotizacion_detail', args=[site_survey.cotizacion_id])}?embed=1&origen=site_survey&abrir_sugerencias=1"
+            )
+        return redirect("ventas:site_survey_detail", pk=site_survey.pk)
 
     cotizacion = _resolver_cotizacion_site_survey(
         site_survey, request.POST.get("cotizacion_id")
@@ -9063,6 +9343,11 @@ def site_survey_completar_revision_propuestas(request, pk):
     if not cotizacion or not cotizacion_puede_editar(cotizacion):
         messages.error(request, "La cotización no está disponible para completar esta revisión.")
         return redirect("ventas:site_survey_detail", pk=site_survey.pk)
+    if request.POST.get("confirmar_descarte") != "1":
+        messages.warning(request, "Confirma expresamente si deseas descartar las propuestas pendientes.")
+        return redirect(
+            f"{reverse('ventas:cotizacion_detail', args=[cotizacion.pk])}?embed=1&origen=site_survey&abrir_sugerencias=1"
+        )
     propuestas = presentar_propuestas(
         site_survey=site_survey,
         cotizacion=cotizacion,
@@ -9106,9 +9391,9 @@ def site_survey_recuperar_propuesta(request, pk, revision_pk):
         messages.error(request, "La cotización ya no se puede editar.")
     else:
         recuperar_propuesta(revision=revision, usuario=request.user)
-        messages.success(request, "La propuesta volvió a pendientes sin abrir automáticamente el modal.")
+        messages.success(request, "Propuesta recuperada. Ya puedes incorporarla a la cotización.")
     return redirect(
-        f"{reverse('ventas:cotizacion_detail', args=[cotizacion.pk])}?embed=1&origen=site_survey"
+        f"{reverse('ventas:cotizacion_detail', args=[cotizacion.pk])}?embed=1&origen=site_survey&abrir_sugerencias=1"
     )
 
 

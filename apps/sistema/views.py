@@ -40,7 +40,12 @@ from apps.sistema.services.permisos_service import (
     resumen_permisos_roles,
     roles_efectivos_perfil,
 )
-from apps.sistema.services.permisos_service import usuario_puede_ver_logs_operativos
+from apps.sistema.services.permisos_service import (
+    permisos_roles_efectivos,
+    usuario_puede_ver_logs_operativos,
+    usuario_tiene_permiso,
+)
+from apps.sistema.services.flujo_notificaciones_service import clave_evento_flujo
 from apps.sistema.services.auditoria_operativa import registrar_evento_operativo
 from apps.sistema.services.auditoria_administrativa import (
     clasificar_cambio_permisos,
@@ -682,6 +687,7 @@ def usuario_permisos_update(request, pk):
             'rol_puede_autorizar': resumen_roles['puede_autorizar'],
             'rol_puede_enviar': resumen_roles['puede_enviar'],
             'rol_puede_registrar_entrada_manual': resumen_roles['puede_registrar_entrada_manual'],
+            'rol_puede_registrar_pago': resumen_roles['puede_registrar_pago'],
             'rol_puede_ver_logs_operativos': resumen_roles['puede_ver_logs_operativos'],
             'rol_puede_administrar_folios': resumen_roles['puede_administrar_folios'],
         }
@@ -778,27 +784,22 @@ def obtener_modulos_destino_usuario(usuario):
     if not perfil or not perfil.activo:
         return destinos
 
-    permisos_rol = PermisoRolModulo.objects.none()
-
-    if perfil.rol_id:
-        permisos_rol = PermisoRolModulo.objects.select_related(
-            'modulo'
-        ).filter(
-            rol=perfil.rol
-        ).filter(
-            Q(puede_ver=True) |
-            Q(puede_crear=True) |
-            Q(puede_editar=True) |
-            Q(puede_eliminar=True) |
-            Q(puede_autorizar=True) |
-            Q(puede_enviar=True) |
-            Q(puede_registrar_entrada_manual=True)
-        )
+    # Considerar también roles adicionales efectivos y módulos activos.
+    permisos_rol = permisos_roles_efectivos(perfil).filter(
+        Q(puede_ver=True) |
+        Q(puede_crear=True) |
+        Q(puede_editar=True) |
+        Q(puede_eliminar=True) |
+        Q(puede_autorizar=True) |
+        Q(puede_enviar=True) |
+        Q(puede_registrar_entrada_manual=True)
+    )
 
     permisos_usuario = PermisoUsuarioModulo.objects.select_related(
         'modulo'
     ).filter(
-        perfil=perfil
+        perfil=perfil,
+        modulo__activo=True,
     ).filter(
         Q(puede_ver=True) |
         Q(puede_crear=True) |
@@ -819,24 +820,110 @@ def obtener_modulos_destino_usuario(usuario):
 
     return destinos
 
+# Las notificaciones de revisión requieren la misma facultad que las
+# pantallas de aprobación; pertenecer al área no es suficiente.
+EVENTOS_REVISION_COTIZACION = (
+    ("COTIZACION_REVISION_VENTAS", NotificacionSistema.ModuloDestino.VENTAS),
+    ("COTIZACION_REVISION_PROYECTOS", NotificacionSistema.ModuloDestino.PROYECTOS),
+    ("COTIZACION_REVISION_DIRECCION", NotificacionSistema.ModuloDestino.DIRECCION),
+)
+
+# Avisos operativos compartidos: ver el módulo no convierte al usuario en
+# responsable de ejecutar la tarea. La URL y la visibilidad exigen la misma
+# facultad que protege la operación de backend.
+EVENTOS_OPERATIVOS_POR_FACULTAD = (
+    ("REQUISICION_ENVIADA_ALMACEN", "ALMACEN", "preparar_material"),
+    ("DECISION_PROYECTOS_CONFIRMADA", "ALMACEN", "preparar_material"),
+    ("SERVICIO_ACTIVADO_POR_PAGO", "PROYECTOS", "crear"),
+)
+
+
+def usuario_jefatura_ventas_con_facultad(usuario, accion):
+    """Un aviso exclusivo de Jefatura requiere rol efectivo y facultad operativa.
+
+    Tener acceso al módulo, o incluso un permiso individual, no convierte a un
+    cotizador operativo/auxiliar en destinatario de una tarea de Jefatura.
+    """
+    if not usuario_tiene_permiso(usuario, "VENTAS", accion):
+        return False
+    perfil = getattr(usuario, "perfil_sistema", None)
+    return any(
+        rol.area == RolSistema.AreaSistema.VENTAS
+        and rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
+        for rol in roles_efectivos_perfil(perfil)
+    )
+
+
+def usuario_destinatario_revision_cotizacion(usuario, modulo):
+    if modulo == NotificacionSistema.ModuloDestino.VENTAS:
+        return usuario_jefatura_ventas_con_facultad(usuario, "autorizar")
+    return usuario_tiene_permiso(usuario, modulo, "autorizar")
+
+
 def obtener_notificaciones_visibles_usuario(usuario):
-    base = NotificacionSistema.objects.filter(
-        activo=True,
-        leida=False
-    )
+    base = NotificacionSistema.objects.filter(activo=True, leida=False)
 
+    if not usuario or not usuario.is_authenticated or not usuario.is_active:
+        return base.none()
     if usuario.is_superuser:
-        return base
-
-    modulos_destino = obtener_modulos_destino_usuario(usuario)
-
-    return base.filter(
-        Q(usuario_destino=usuario) |
-        Q(
-            usuario_destino__isnull=True,
-            modulo_destino__in=modulos_destino
+        # Conserva supervisión de avisos compartidos, pero una notificación
+        # personal solo puede ser leída por su destinatario.
+        visibles = base.filter(
+            Q(usuario_destino=usuario) | Q(usuario_destino__isnull=True)
         )
-    )
+    else:
+        modulos_destino = obtener_modulos_destino_usuario(usuario)
+        visibles = base.filter(
+            Q(usuario_destino=usuario) |
+            Q(usuario_destino__isnull=True, modulo_destino__in=modulos_destino)
+        )
+
+    # Las lecturas compartidas son independientes. El campo histórico `leida`
+    # sigue ocultando avisos antiguos que ya habían sido cerrados globalmente.
+    visibles = visibles.exclude(lecturas__usuario=usuario)
+
+    # La visibilidad administrativa no convierte al superusuario en receptor
+    # operativo. Los filtros siguientes determinan destinatarios ordinarios y
+    # requieren perfiles/roles institucionales, por lo que no deben recortar
+    # la consulta de auditoría.
+    if usuario.is_superuser:
+        return visibles
+
+    # Aplicar también a avisos ya existentes, sin alterar ni borrar registros.
+    # Incluye el caso donde un destinatario explícito carece de autorización.
+    for evento, modulo in EVENTOS_REVISION_COTIZACION:
+        if not usuario_destinatario_revision_cotizacion(usuario, modulo):
+            visibles = visibles.exclude(
+                referencia_modelo=clave_evento_flujo(evento),
+                modulo_destino=modulo,
+            )
+
+    # Una autorización final de Dirección genera un aviso para enviar al
+    # cliente (COTIZACION_APROBADA). Esa tarea es de Jefatura de Ventas y
+    # requiere VENTAS/enviar, no solo VENTAS/ver. Filtra también avisos previos
+    # y destinatarios individuales incorrectos sin alterar registros.
+    if not usuario_jefatura_ventas_con_facultad(usuario, "enviar"):
+        visibles = visibles.exclude(
+            referencia_modelo=clave_evento_flujo("COTIZACION_APROBADA"),
+            modulo_destino=NotificacionSistema.ModuloDestino.VENTAS,
+        )
+
+    for evento, modulo, accion in EVENTOS_OPERATIVOS_POR_FACULTAD:
+        if not usuario_tiene_permiso(usuario, modulo, accion):
+            visibles = visibles.exclude(
+                referencia_modelo=clave_evento_flujo(evento),
+                modulo_destino=modulo,
+            )
+
+    # La solicitud económica es una tarea para quienes pueden autorizar, no
+    # para cualquier cuenta con consulta general de Dirección.
+    if not usuario_tiene_permiso(usuario, "DIRECCION", "autorizar"):
+        visibles = visibles.exclude(
+            referencia_modelo="compras.SolicitudAutorizacionCompra",
+            modulo_destino=NotificacionSistema.ModuloDestino.DIRECCION,
+            usuario_destino__isnull=True,
+        )
+    return visibles
 
 @login_required
 def notificaciones_sistema(request):
@@ -868,6 +955,10 @@ def notificaciones_sistema(request):
             'tab_id': notificacion.tab_id or '',
             'tab_title': notificacion.tab_title or '',
             'tab_icon': notificacion.tab_icon or '',
+            'solo_auditoria': bool(
+                request.user.is_superuser
+                and notificacion.usuario_destino_id != request.user.pk
+            ),
         })
 
     return JsonResponse({
@@ -884,7 +975,10 @@ def notificacion_marcar_vista(request, pk):
         pk=pk,
     )
 
-    notificacion.marcar_como_leida()
+    # En avisos compartidos, incluso la lectura administrativa se registra
+    # únicamente para el usuario actual. No consume ni cierra la tarea de los
+    # destinatarios operativos.
+    notificacion.marcar_como_leida_por(request.user)
 
     return JsonResponse({
         'ok': True,

@@ -34,7 +34,8 @@
                     title="Notificaciones"
                     id="topbarNotificationBtn"
                     data-notificaciones-url="{% url 'sistema:notificaciones_sistema' %}"
-                    data-marcar-vista-base-url="/sistema/notificaciones/">
+                    data-marcar-vista-base-url="/sistema/notificaciones/"
+                    data-csrf-token="{{ csrf_token }}">
                 <i class="bi bi-bell"></i>
                 <span class="topbar-notification-count" id="topbarNotificationCount">0</span>
             </button>

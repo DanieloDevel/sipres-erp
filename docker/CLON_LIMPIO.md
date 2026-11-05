@@ -31,8 +31,8 @@ docker compose -p sipres-laboratorio exec web python manage.py \
   --settings=config.settings_docker
 ```
 
-Copiar el baseline y el informe CCTV a un directorio privado. No contienen
-contraseñas ni datos personales; usan conteos y huellas SHA-256.
+Copiar el baseline a un directorio privado. No contiene contraseñas ni datos
+personales; usa conteos y huellas SHA-256.
 
 ## Creación futura (requiere autorización)
 
@@ -81,14 +81,13 @@ docker compose --env-file /ruta/privada/limpio.env \
   --baseline-json /ruta/privada/baseline_sipres_docker.json \
   --settings=config.settings_docker_limpio
 
-docker compose --env-file /ruta/privada/limpio.env \
-  -f compose.limpio.yaml -p sipres-limpio run --rm web_limpio \
-  python manage.py auditar_limpieza_cctv_docker --dry-run \
-  --settings=config.settings_docker_limpio
 ```
 
-La herramienta de limpieza no forma parte de esta etapa. No debe diseñarse su
-modo `--aplicar` hasta aprobar el informe real del clon.
+La estrategia de auditoría y limpieza CCTV fue retirada. Sus comandos no
+forman parte del producto y no deben reconstruirse. La exportación de nuevos
+manifiestos mediante `transferir_institucional_curado` permanece bloqueada
+porque dependía de aquel informe. Los manifiestos privados que ya fueron
+generados conservan sus validaciones y guardas de destino.
 
 ## Medios
 

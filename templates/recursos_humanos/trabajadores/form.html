@@ -1,7 +1,20 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static navigation_tags %}
 
 {% block title %}{{ titulo }} | Recursos Humanos{% endblock %}
+{% block navigation_module %}recursos_humanos{% endblock %}
+{% block navigation_section %}trabajadores{% endblock %}
+{% block navigation_tab_id %}rrhh-trabajadores{% endblock %}
+{% block navigation_context_data %}
+    {% url 'recursos_humanos:rh_dashboard' as nav_module_url %}
+    {% url 'recursos_humanos:trabajadores' as nav_section_url %}
+    {% if trabajador %}
+        {% url 'recursos_humanos:trabajador_detail' trabajador.pk as nav_trabajador_url %}
+        {% sipres_navigation_context 'recursos_humanos' 'trabajadores' 'Editar' 'Recursos Humanos' nav_module_url 'Trabajadores' nav_section_url 'rrhh-trabajadores' trabajador.nombre_completo nav_trabajador_url %}
+    {% else %}
+        {% sipres_navigation_context 'recursos_humanos' 'trabajadores' 'Nuevo trabajador' 'Recursos Humanos' nav_module_url 'Trabajadores' nav_section_url 'rrhh-trabajadores' %}
+    {% endif %}
+{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">

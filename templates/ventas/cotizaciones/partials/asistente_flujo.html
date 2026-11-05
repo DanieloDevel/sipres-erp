@@ -428,8 +428,8 @@
                                         ¿Qué sigue?
                                     </strong>
                                     <div class="mt-1">
-                                        Si el cliente requiere ajustes,
-                                        puedes crear una nueva versión editable.
+                                        Si el cliente solicita ajustes, Jefatura debe avisar al cotizador responsable.
+                                        El cotizador creará la siguiente versión editable.
                                     </div>
                                 </div>
                             </div>
@@ -577,16 +577,19 @@
                         {% endif %}
                             <!-- RECHAZADA -->
                         {% elif cotizacion.estado == "RECHAZADA" %}
-                            <form method="post"
-                                  action="{% url 'ventas:cotizacion_copiar_nueva_version' cotizacion.pk %}"
-                                  data-sipres-confirm="true" data-confirm-title="Crear nueva versión"
-                                  data-confirm-message="¿Deseas crear una nueva versión editable?">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="bi bi-files"></i>
-                                    Crear nueva versión
+                            {% if acciones_ajuste.puede_avisar and acciones_ajuste.cotizador %}
+                                <button type="button" class="btn btn-warning" data-bs-dismiss="modal"
+                                        data-bs-toggle="modal" data-bs-target="#modalSolicitarAjusteCliente">
+                                    <i class="bi bi-bell"></i> Avisar al cotizador
                                 </button>
-                            </form>
+                            {% elif acciones_ajuste.puede_crear %}
+                                <form method="post" action="{% url 'ventas:cotizacion_copiar_nueva_version' cotizacion.pk %}"
+                                      data-sipres-confirm="true" data-confirm-title="Crear nueva versión"
+                                      data-confirm-message="¿Crear versión editable para atender el ajuste solicitado?">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-primary"><i class="bi bi-files"></i> Crear nueva versión</button>
+                                </form>
+                            {% endif %}
                         {% endif %}
                     </div>
                 </div>

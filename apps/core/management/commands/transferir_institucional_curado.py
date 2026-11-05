@@ -19,7 +19,6 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, models, transaction
 from django.db.models import Max
 
-from apps.almacen.management.commands.limpiar_cctv_docker_limpio import CONTEOS_APROBADOS
 from apps.core.management.commands.inventariar_clon_docker import construir_inventario
 
 
@@ -165,17 +164,12 @@ def _codigos_716():
 
 
 def _claves_cctv(reporte):
-    if reporte.get("auditoria") != "limpieza_cctv_docker" or reporte.get("conteos_por_modelo") != CONTEOS_APROBADOS:
-        raise CommandError("La auditoria CCTV no coincide con los 160 candidatos aprobados.")
-    filas = list(reporte.get("plan_limpieza_solo_diagnostico", {}).get("objetos", []))
-    filas += [
-        {"modelo": "almacen.ProductoAlmacen", "id": x.get("id")}
-        for x in reporte.get("productos_ids_1_a_10", [])
-    ]
-    claves = {(x.get("modelo"), x.get("id")) for x in filas}
-    if len(claves) != 160 or any(None in clave for clave in claves):
-        raise CommandError("La auditoria CCTV no contiene 160 claves explicitas.")
-    return claves
+    del reporte
+    raise CommandError(
+        "La exportacion curada dependia de la estrategia CCTV retirada y queda "
+        "bloqueada. Solo pueden validarse o cargarse manifiestos privados ya "
+        "generados y aprobados."
+    )
 
 
 def _queryset_institucional(etiqueta, codigos):
@@ -482,7 +476,10 @@ def _orden_registros(registros):
 
 
 class Command(BaseCommand):
-    help = "Exporta/valida/simula datos institucionales para sipres_docker_curado."
+    help = (
+        "Valida/simula/carga manifiestos institucionales curados ya aprobados. "
+        "La exportacion dependiente de CCTV esta retirada y bloqueada."
+    )
 
     def add_arguments(self, parser):
         modo = parser.add_mutually_exclusive_group(required=True)
@@ -498,12 +495,7 @@ class Command(BaseCommand):
     def handle(self, *args, **opciones):
         if opciones.get("exportar"):
             _proteger_origen()
-            if not opciones.get("auditoria_cctv"):
-                raise CommandError("La exportacion exige la auditoria CCTV aprobada.")
-            return self.exportar(
-                Path(opciones["exportar"]).expanduser().resolve(),
-                _leer_json(opciones["auditoria_cctv"], "la auditoria CCTV"),
-            )
+            _claves_cctv({})
         ruta = Path(opciones.get("validar") or opciones.get("dry_run") or opciones.get("aplicar")).expanduser().resolve()
         datos = _leer_json(ruta, "el manifiesto curado")
         _validar_manifiesto(datos)

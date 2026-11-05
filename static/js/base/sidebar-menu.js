@@ -214,6 +214,20 @@ document.addEventListener("DOMContentLoaded", () => {
         const pestanaActiva = document.querySelector(".workspace-tab.active");
         if (!pestanaActiva) return;
 
+        const moduloContexto = pestanaActiva.dataset.module;
+        if (moduloContexto) {
+            const etiquetas = {
+                almacen: "Almacén", compras: "Compras", direccion: "Dirección",
+                mi_espacio: "Mi espacio", proyectos: "Proyectos",
+                recursos_humanos: "RRHH", reglamento: "Reglamento",
+                sistema: "Sistema", ventas: "Ventas",
+            };
+            if (etiquetas[moduloContexto]) {
+                activarModuloSidebarPorNombre(etiquetas[moduloContexto]);
+                return;
+            }
+        }
+
         const tabId = pestanaActiva.dataset.tabId;
         const iframe = Array.from(document.querySelectorAll(".workspace-panel.active iframe"))
             .find((element) => element.dataset.tabId === tabId);
@@ -335,6 +349,14 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!clickDentroSidebar) {
             closeAllMenus();
         }
+    });
+
+    document.addEventListener("sipres:workspace-context-updated", () => {
+        sincronizarSidebarConPestanaActiva();
+    });
+
+    document.addEventListener("sipres:workspace-tab-activated", () => {
+        sincronizarSidebarConPestanaActiva();
     });
 
     /*

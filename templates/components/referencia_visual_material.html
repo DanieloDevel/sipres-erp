@@ -1,0 +1,16 @@
+<div class="material-visual" aria-label="{{ etiqueta|default:'Imagen de referencia' }}">
+  {% if url %}
+    <button type="button" class="material-visual__button" data-bs-toggle="modal" data-bs-target="#imagen-material-{{ prefijo|default:'ref' }}-{{ identificador }}" aria-label="Ampliar imagen">
+      <img class="material-visual__img" src="{{ url }}" alt="{{ etiqueta|default:'Imagen de referencia del material' }}" loading="lazy">
+    </button>
+    <div class="modal fade" id="imagen-material-{{ prefijo|default:'ref' }}-{{ identificador }}" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title fs-5">{{ etiqueta|default:'Imagen de referencia' }}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div class="modal-body text-center"><img class="material-visual__ampliada" src="{{ url }}" alt="{{ etiqueta|default:'Imagen de referencia del material' }}"></div>
+      </div></div>
+    </div>
+  {% else %}
+    <div class="material-visual__placeholder" title="Sin imagen disponible"><i class="bi bi-image" aria-hidden="true"></i><span>Sin imagen</span></div>
+  {% endif %}
+  {% if fuente %}<small class="material-visual__fuente">{{ fuente }}</small>{% endif %}
+</div>

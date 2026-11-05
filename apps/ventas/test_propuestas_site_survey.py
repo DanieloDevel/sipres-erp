@@ -182,7 +182,7 @@ class PropuestasSiteSurveyCotizacionTests(TestCase):
                 "ventas:site_survey_completar_revision_propuestas",
                 args=[self.site_survey.pk],
             ),
-            {"cotizacion_id": self.cotizacion.pk},
+            {"cotizacion_id": self.cotizacion.pk, "confirmar_descarte": "1"},
         )
         incorporada = RevisionPropuestaSiteSurvey.objects.get(
             cotizacion=self.cotizacion,
@@ -289,13 +289,13 @@ class PropuestasSiteSurveyCotizacionTests(TestCase):
             2,
         )
 
-    def test_todo_listo_persiste_y_recarga_no_reabre_modal(self):
+    def test_descarte_confirmado_persiste_y_recarga_no_reabre_modal(self):
         respuesta = self.client.post(
             reverse(
                 "ventas:site_survey_completar_revision_propuestas",
                 args=[self.site_survey.pk],
             ),
-            {"cotizacion_id": self.cotizacion.pk},
+            {"cotizacion_id": self.cotizacion.pk, "confirmar_descarte": "1"},
         )
         self.assertEqual(respuesta.status_code, 302)
         self.assertEqual(
@@ -318,7 +318,7 @@ class PropuestasSiteSurveyCotizacionTests(TestCase):
                 "ventas:site_survey_completar_revision_propuestas",
                 args=[self.site_survey.pk],
             ),
-            {"cotizacion_id": self.cotizacion.pk},
+            {"cotizacion_id": self.cotizacion.pk, "confirmar_descarte": "1"},
         )
         self.site_survey.materiales_sugeridos += "\n1 PZA Access point Wi-Fi 6"
         self.site_survey.save(update_fields=["materiales_sugeridos", "actualizado_en"])
@@ -333,13 +333,13 @@ class PropuestasSiteSurveyCotizacionTests(TestCase):
         self.assertEqual(len(pendientes), 1)
         self.assertIn("Wi-Fi 6", pendientes[0]["texto"])
 
-    def test_descartada_se_puede_recuperar_sin_abrir_modal_automaticamente(self):
+    def test_descartada_se_puede_recuperar_y_reabre_modal(self):
         self.client.post(
             reverse(
                 "ventas:site_survey_completar_revision_propuestas",
                 args=[self.site_survey.pk],
             ),
-            {"cotizacion_id": self.cotizacion.pk},
+            {"cotizacion_id": self.cotizacion.pk, "confirmar_descarte": "1"},
         )
         revision = RevisionPropuestaSiteSurvey.objects.filter(
             cotizacion=self.cotizacion,
@@ -354,7 +354,9 @@ class PropuestasSiteSurveyCotizacionTests(TestCase):
         )
         revision.refresh_from_db()
         self.assertEqual(revision.estado, RevisionPropuestaSiteSurvey.Estado.PENDIENTE)
-        self.assertNotIn("abrir_sugerencias=1", respuesta.url)
+        self.assertIn("abrir_sugerencias=1", respuesta.url)
+        detalle = self.client.get(respuesta.url)
+        self.assertTrue(detalle.context["abrir_modal_sugerencias"])
 
     def test_estado_de_revision_es_independiente_por_version(self):
         version_dos = Cotizacion.objects.create(
@@ -423,6 +425,59 @@ class PropuestasSiteSurveyCotizacionTests(TestCase):
         propuesta = self._propuestas()[0]
         self._post_individual(propuesta)
         self.assertFalse(self.cotizacion.detalles.exists())
+
+    def test_descartar_pendientes_exige_confirmacion_explicita(self):
+        respuesta = self.client.post(
+            reverse("ventas:site_survey_completar_revision_propuestas", args=[self.site_survey.pk]),
+            {"cotizacion_id": self.cotizacion.pk},
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertFalse(RevisionPropuestaSiteSurvey.objects.exists())
+        self.assertEqual(len([item for item in self._propuestas() if item["pendiente"]]), 2)
+
+    def test_cerrar_modal_no_descarta_ninguna_sugerencia(self):
+        detalle = self.client.get(reverse("ventas:cotizacion_detail", args=[self.cotizacion.pk]))
+        contenido = detalle.content.decode("utf-8")
+        self.assertIn("Cerrar sin descartar", contenido)
+        self.assertIn('data-bs-dismiss="modal"', contenido)
+        self.assertFalse(RevisionPropuestaSiteSurvey.objects.exists())
+
+    def test_detecta_cantidades_en_frases_operativas_sin_confundir_modelos(self):
+        casos = [
+            ("4 piezas de Cámara IP", 4, "PZA", "Cámara IP"),
+            ("Se requieren 4 piezas de Cámara IP", 4, "PZA", "Cámara IP"),
+            ("Cámara IP: 4 piezas", 4, "PZA", "Cámara IP"),
+            ("10 metros de cable UTP", 10, "MTS", "cable UTP"),
+            ("Instalar 3 cámaras IP", 3, "PZA", "cámaras IP"),
+            ("2 cajas de conectores", 2, "CAJA", "conectores"),
+            ("2,5 metros de cable UTP", 2.5, "MTS", "cable UTP"),
+            ("2.5 metros de cable UTP", 2.5, "MTS", "cable UTP"),
+            ("Se requieren 4 unidades de cámara IP", 4, "PZA", "cámara IP"),
+        ]
+        for texto, cantidad, unidad, concepto in casos:
+            with self.subTest(texto=texto):
+                datos = detectar_cantidad_unidad_texto(texto)
+                self.assertEqual(datos["cantidad"], cantidad)
+                self.assertEqual(datos["unidad"], unidad)
+                self.assertEqual(datos["texto"], concepto)
+                self.assertFalse(datos["requiere_confirmacion"])
+
+        for texto in ("Switch CAT6 48V", "Cámara 4K 2.4 GHz", "Switch DS-2CD 10/100/1000"):
+            with self.subTest(texto=texto):
+                datos = detectar_cantidad_unidad_texto(texto)
+                self.assertEqual(datos["cantidad"], 1)
+                self.assertEqual(datos["texto"], texto)
+
+    def test_propuesta_fraseada_se_incorpora_con_cantidad_reconocida(self):
+        self.site_survey.materiales_sugeridos = "Se requieren 4 piezas de Cámara IP"
+        self.site_survey.servicios_propuestos = ""
+        self.site_survey.save(update_fields=["materiales_sugeridos", "servicios_propuestos", "actualizado_en"])
+        propuesta = self._propuestas()[0]
+        self.assertEqual(propuesta["cantidad"], 4)
+        self._post_individual(propuesta)
+        detalle = self.cotizacion.detalles.get(activo=True)
+        self.assertEqual(detalle.cantidad, 4)
+        self.assertEqual(detalle.unidad, "PZA")
 
     def test_extrae_cantidad_final_inequivoca_sin_confundir_cat6(self):
         datos = detectar_cantidad_unidad_texto(

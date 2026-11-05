@@ -1,0 +1,60 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between gap-3 mb-4">
+    <div><div class="text-uppercase small text-muted">Almacén · Entrada física contextual</div>
+      <h1 class="h3 mb-1">Registrar alta</h1>
+      <p class="mb-0">{{ requisicion.folio }} · Partida {{ detalle.partida }}</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="{% url 'almacen:orden_preparacion_servicio' requisicion.pk %}?embed=1">Volver a la orden</a>
+  </div>
+
+  <div class="alert alert-warning"><strong>Validación física requerida.</strong> Una entrega logística o un registro de Paquetería no acredita por sí solo esta entrada. Registrar existencias tampoco reserva ni entrega el material.</div>
+  <div class="row g-3 mb-4">
+    <div class="col-lg-7"><div class="card h-100"><div class="card-body">
+      <h2 class="h5">Material solicitado</h2><p class="mb-2">{{ detalle.descripcion }}</p>
+      <dl class="row mb-0"><dt class="col-sm-5">Cantidad original</dt><dd class="col-sm-7">{{ detalle.cantidad_requerida }} {{ detalle.unidad }}</dd>
+        <dt class="col-sm-5">Autorizado para compra</dt><dd class="col-sm-7">{{ resumen.cantidad_autorizada }}</dd>
+        <dt class="col-sm-5">Ingresado por este flujo</dt><dd class="col-sm-7">{{ resumen.cantidad_ingresada }}</dd>
+        <dt class="col-sm-5">Pendiente máximo</dt><dd class="col-sm-7"><strong>{{ resumen.cantidad_pendiente }}</strong></dd></dl>
+    </div></div></div>
+    <div class="col-lg-5"><div class="card h-100"><div class="card-body"><h2 class="h5">Compra relacionada</h2>
+      {% for partida in ordenes %}<div class="mb-2"><strong>{{ partida.orden.folio }}</strong><br><span>{{ partida.orden.proveedor.nombre }}</span></div>{% empty %}<p class="text-muted mb-0">Aún no existe una orden de compra vinculada.</p>{% endfor %}
+    </div></div></div>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" class="card" data-loader="true">
+    {% csrf_token %}{{ form.clave_idempotencia }}
+    <div class="card-body">
+      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      <h2 class="h5">Producto e ingreso</h2>
+      {% if validacion.producto_exacto %}<div class="alert alert-info">Producto vinculado: <strong>{{ validacion.producto_exacto.codigo }} · {{ validacion.producto_exacto.nombre }}</strong></div>{% endif %}
+      <div class="row g-3">
+        <div class="col-lg-6"><label class="form-label">Producto existente verificado</label>{{ form.producto }}{{ form.producto.errors }}</div>
+        <div class="col-lg-6"><label class="form-label">Ubicación de almacenamiento</label>{{ form.ubicacion }}{{ form.ubicacion.errors }}</div>
+        <div class="col-lg-6"><label class="form-label">Recepción física formal (opcional)</label>{{ form.partida_recepcion }}{{ form.partida_recepcion.errors }}<div class="form-text">Si no existe un vínculo formal, déjalo vacío; no se inventará una conciliación.</div></div>
+        <div class="col-lg-3"><label class="form-label">Cantidad física a ingresar</label>{{ form.cantidad }}{{ form.cantidad.errors }}</div>
+        <div class="col-lg-3"><label class="form-label">Evidencia opcional</label>{{ form.evidencia }}{{ form.evidencia.errors }}</div>
+        <div class="col-12"><label class="form-label">Motivo y referencia</label>{{ form.motivo }}{{ form.motivo.errors }}</div>
+      </div>
+      {% if puede_crear_producto %}
+      <hr><div class="form-check mb-3">{{ form.crear_producto }} <label class="form-check-label" for="{{ form.crear_producto.id_for_label }}">El material no existe: crear producto nuevo</label></div>
+      <details id="altaContextualProductoNuevo" {% if form.crear_producto.value or producto_form.errors %}open{% endif %}>
+        <summary class="fw-semibold mb-3">Campos del nuevo producto</summary>
+        {% if producto_form.non_field_errors %}<div class="alert alert-danger">{{ producto_form.non_field_errors }}</div>{% endif %}
+        <fieldset id="altaContextualProductoNuevoCampos" {% if not form.crear_producto.value %}disabled{% endif %}>
+          <div class="row g-3">
+            {% for field in producto_form %}<div class="col-md-6"><label class="form-label">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+          </div>
+        </fieldset>
+      </details>
+      {% endif %}
+    </div>
+    <div class="card-footer d-flex justify-content-end"><button class="btn btn-primary" type="submit"><i class="bi bi-box-arrow-in-down"></i> Confirmar entrada física</button></div>
+  </form>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/modules/almacen/alta_contextual_compra.js' %}"></script>
+{% endblock %}

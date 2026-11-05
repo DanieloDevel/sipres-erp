@@ -7,6 +7,8 @@ from django.utils import timezone
 from apps.sistema.models import NotificacionSistema
 from apps.sistema.services.flujo_notificaciones_service import notificar_evento_flujo, resolver_evento_flujo
 from apps.sistema.services.auditoria_inventario import registrar_evento_inventario
+from apps.compras.models import OrdenCompra
+from django.urls import reverse
 from apps.core.validadores_archivos import validar_archivo_privado
 
 from ..models import (
@@ -75,6 +77,14 @@ def registrar_paquete(*, form, usuario):
     for nombre in ("evidencia_caja", "evidencia_etiqueta", "evidencia_contenido"):
         validar_evidencia_paquete(form.cleaned_data[nombre])
     paquete = form.save(commit=False)
+    if paquete.orden_compra_esperada_id:
+        orden = (OrdenCompra.objects.select_for_update()
+                 .select_related("confirmacion_proveedor", "proveedor")
+                 .get(pk=paquete.orden_compra_esperada_id))
+        if orden.estado == OrdenCompra.Estado.CANCELADA or not getattr(orden, "confirmacion_proveedor", None) or not orden.confirmacion_proveedor.pedido_confirmado:
+            raise ErrorPaqueteria("La orden ya no está confirmada y no puede identificarse como entrega esperada.")
+        if paquete.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
+            raise ErrorPaqueteria("Una entrega esperada de Compras debe ser reabastecimiento.")
     paquete.recibido_por = usuario
     paquete.estado = estado_operativo_paquete(paquete)
     paquete.save()
@@ -89,6 +99,23 @@ def registrar_paquete(*, form, usuario):
     _historial(paquete, usuario, "RECEPCION", "", "Paquete recibido con evidencias iniciales.")
     if paquete.clasificacion == PaqueteAlmacen.Clasificacion.TRABAJADOR:
         _notificar_trabajador(paquete)
+    if paquete.orden_compra_esperada_id:
+        notificar_evento_flujo(
+            evento="PAQUETE_ESPERADO_RECIBIDO_ALMACEN",
+            referencia_id=paquete.pk,
+            titulo=f"Paquete recibido en Almacén · {orden.folio}",
+            mensaje=(
+                f"Almacén registró el paquete {paquete.folio} correspondiente al pedido "
+                f"{orden.folio} de {orden.proveedor.nombre}. La llegada física está documentada, "
+                "pero falta cuantificar/validar el contenido. No se ha ingresado inventario."
+            ),
+            modulo_origen="ALMACEN",
+            modulo_destino=NotificacionSistema.ModuloDestino.COMPRAS,
+            url_destino=reverse("compras:orden_detalle", args=[orden.pk]) + "?embed=1",
+            tab_id=f"compras-orden-{orden.pk}",
+            tab_title=f"Orden {orden.folio}",
+            tab_icon="bi-box-seam",
+        )
     registrar_evento_inventario(
         accion="PAQUETE_RECIBIDO", descripcion="Almacén registró la recepción de un paquete.",
         entidad_tipo="PaqueteAlmacen", entidad_id=paquete.pk,
@@ -108,6 +135,11 @@ def actualizar_identificacion(*, paquete_id, form, usuario):
     anterior = paquete.estado
     actualizado = form.save(commit=False)
 
+    if paquete.orden_compra_esperada_id:
+        if actualizado.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
+            raise ErrorPaqueteria("No puedes reclasificar una entrega esperada de Compras.")
+        if actualizado.almacen_receptor_id != paquete.almacen_receptor_id:
+            raise ErrorPaqueteria("No puedes cambiar el almacén de esta entrega esperada.")
     if hasattr(paquete, "recepcion_compra"):
         if actualizado.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
             raise ErrorPaqueteria(

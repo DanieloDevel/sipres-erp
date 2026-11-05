@@ -1,0 +1,96 @@
+/* SiPREs — Cotizador: copiar dentro del campo y encabezados visibles.
+ * Afecta únicamente al detalle de cotización que importa esta hoja.
+ */
+.cotizador-page .cotizador-copy-field {
+    position: relative;
+    min-width: 0;
+    margin-bottom: 6px;
+}
+
+.cotizador-page .cotizador-copy-field > .form-control,
+.cotizador-page .cotizador-copy-field > .cotizador-servicio-nombre,
+.cotizador-page .cotizador-copy-field > .cotizador-servicio-descripcion {
+    width: 100%;
+    padding-right: 38px !important;
+    margin-bottom: 0;
+}
+
+.cotizador-page .cotizador-copy-field > strong,
+.cotizador-page .cotizador-copy-field > .text-muted.small {
+    display: block;
+    padding-right: 36px;
+    overflow-wrap: anywhere;
+}
+
+.cotizador-page .cotizador-copy-field > strong {
+    margin-bottom: 0;
+}
+
+.cotizador-page .cotizador-copy-btn {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 27px;
+    height: 27px;
+    padding: 0;
+    border: 1px solid var(--color-border, #d4dce6);
+    border-radius: 6px;
+    background: var(--color-surface, #fff);
+    color: var(--color-text-secondary, #475569);
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .09);
+}
+
+.cotizador-page .cotizador-copy-btn:hover,
+.cotizador-page .cotizador-copy-btn:focus-visible {
+    background: #eef5ff;
+    color: #0d6efd;
+    border-color: #6ea8fe;
+}
+
+.cotizador-page .cotizador-copy-btn:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: 2px;
+}
+
+/* Los controles quedan por encima del texto, sin añadir una nueva fila. */
+.cotizador-page .cotizador-copy-field > textarea {
+    resize: vertical;
+}
+
+/* Encabezado duplicado solo visualmente durante el desplazamiento.
+ * No reemplaza el thead semántico ni intercepta eventos del cotizador.
+ */
+.cotizador-encabezado-flotante {
+    position: fixed;
+    z-index: 1024; /* detrás de la barra superior y de los modales Bootstrap */
+    overflow: hidden;
+    box-sizing: border-box;
+    pointer-events: none;
+    background: var(--ventas-azul-tabla, #dbeafe);
+    border-bottom: 1px solid var(--ventas-azul-borde, #94a3b8);
+    box-shadow: 0 4px 9px rgba(15, 23, 42, .13);
+}
+
+.cotizador-encabezado-flotante .cotizador-encabezado-columna {
+    position: absolute;
+    top: 0;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: .45rem .5rem;
+    color: var(--color-black, #0f172a);
+    background: var(--ventas-azul-tabla, #dbeafe);
+    border-right: 1px solid rgba(255, 255, 255, .28);
+    font-size: .72rem;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: .025em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

@@ -26,22 +26,34 @@ ACCIONES = (
     "RESERVA_MATERIAL_REGISTRADA", "RESERVA_MATERIAL_LIBERADA",
 )
 
+REFERENCIAS_INVENTARIO = (
+    "producto_id", "existencia_id", "ubicacion_id",
+    "existencia_origen_id", "existencia_destino_id",
+    "ubicacion_origen_id", "ubicacion_destino_id", "movimiento_id",
+    "movimiento_origen_id", "movimiento_destino_id", "paquete_id",
+    "contenido_ids", "entrega_id", "cuarentena_id", "incidencia_id",
+    "baja_id", "historial_id", "correccion_id", "devolucion_id",
+    "detalle_devolucion_id", "detalle_vale_id", "vale_id",
+    "preparacion_id", "requisicion_id", "expediente_id",
+    "compra_externa_id", "reserva_ids", "existencia_ids",
+    "detalle_preparacion_id",
+)
+
+REFERENCIAS_ENTRADA_MANUAL = REFERENCIAS_INVENTARIO + (
+    "detalle_requisicion_id",
+    "validacion_id",
+    "partida_recepcion_id",
+)
+
 for accion in ACCIONES:
     registrar_politica_evento(
         accion,
         antes=("estado", "saldos", "atributos"),
         despues=("estado", "saldos", "atributos"),
         referencias=(
-            "producto_id", "existencia_id", "ubicacion_id",
-            "existencia_origen_id", "existencia_destino_id",
-            "ubicacion_origen_id", "ubicacion_destino_id", "movimiento_id",
-            "movimiento_origen_id", "movimiento_destino_id", "paquete_id",
-            "contenido_ids", "entrega_id", "cuarentena_id", "incidencia_id",
-            "baja_id", "historial_id",
-            "correccion_id", "devolucion_id", "detalle_devolucion_id",
-            "detalle_vale_id", "vale_id", "preparacion_id", "requisicion_id",
-            "expediente_id", "incidencia_id", "compra_externa_id",
-            "reserva_ids", "existencia_ids", "detalle_preparacion_id",
+            REFERENCIAS_ENTRADA_MANUAL
+            if accion == "ENTRADA_MANUAL_INVENTARIO"
+            else REFERENCIAS_INVENTARIO
         ),
         metadatos=(
             "cantidad", "delta", "tipo", "origen", "campos_modificados",

@@ -13,6 +13,7 @@ ACCIONES = (
     'CLIENTE_CREADO', 'CLIENTE_EDITADO',
     'EXPEDIENTE_CREADO', 'EXPEDIENTE_EDITADO', 'EXPEDIENTE_ESTADO_CAMBIADO',
     'COTIZACION_CREADA', 'COTIZACION_NUEVA_VERSION', 'COTIZACION_EDITADA',
+    'COTIZACION_AJUSTE_CLIENTE_SOLICITADO',
     'COTIZACION_PARTIDAS_MODIFICADAS', 'COTIZACION_ENVIADA_REVISION',
     'COTIZACION_REVISION_APROBADA', 'COTIZACION_CORRECCION_SOLICITADA',
     'COTIZACION_CORRECCION_ATENDIDA', 'COTIZACION_ENVIADA_CLIENTE',
@@ -48,6 +49,10 @@ for accion in ACCIONES:
             'sistema_origen', 'folio_externo', 'tipo_cotizacion',
             'numero_version', 'conceptos_ids', 'detalles_ids',
             'resultado_idempotente', 'origen_referencia',
+        ) + (
+            # Solo COTIZACION_CREADA registra la asignación al crear una cotización.
+            ('creacion_fuera_asignacion', 'cotizador_responsable_id')
+            if accion == 'COTIZACION_CREADA' else ()
         ),
         anidados={
             'antes': {

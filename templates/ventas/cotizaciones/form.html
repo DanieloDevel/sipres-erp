@@ -69,6 +69,16 @@
               data-loader-title="Guardando cotización"
               data-loader-text="Validando la información comercial.">
             {% csrf_token %}
+            {% if fuera_asignacion %}
+            <div class="alert alert-warning" role="alert">
+                <strong>Cotización asignada a otro usuario.</strong>
+                El responsable es {{ expediente.cotizador_responsable.get_full_name|default:expediente.cotizador_responsable.username }}.
+                <label class="d-block mt-2">
+                    <input class="form-check-input" type="checkbox" name="confirmar_fuera_asignacion" value="1">
+                    Confirmo que deseo crear esta cotización sin cambiar su responsable asignado.
+                </label>
+            </div>
+            {% endif %}
 
             <div class="cotizacion-form-grid">
 

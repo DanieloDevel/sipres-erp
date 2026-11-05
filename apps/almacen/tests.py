@@ -139,7 +139,10 @@ from apps.ventas.models import (
     SiteSurveyInstaladorAsignado,
 )
 from apps.ventas.services.pagos import registrar_pago_cotizacion
-from apps.almacen.views import generar_preparacion_servicio
+from apps.almacen.views import (
+    configurar_estado_operativo_requisicion,
+    generar_preparacion_servicio,
+)
 
 
 class FlujoDecisionProyectosTests(TestCase):
@@ -254,6 +257,48 @@ class FlujoDecisionProyectosTests(TestCase):
         partida = preparacion.detalles.get()
         self.assertEqual(partida.producto, self.alternativa)
         self.assertEqual(partida.cantidad_objetivo, Decimal("2.00"))
+
+    def test_visita_solicitada_muestra_orden_y_get_no_inicia_operacion(self):
+        self.decidir("ACEPTAR_ALTERNATIVA")
+        self.client.post(self.url_confirmar)
+        self.requisicion.refresh_from_db()
+        preparacion = self.requisicion.preparaciones_almacen.get(numero_visita=1)
+        self.assertEqual(preparacion.estado, PreparacionServicioAlmacen.Estado.PENDIENTE)
+        self.assertIsNotNone(preparacion.fecha_solicitud)
+
+        self.assertTrue(configurar_estado_operativo_requisicion(self.requisicion))
+        self.assertEqual(self.requisicion.asistente_estado, "ORDEN_PREPARACION")
+
+        self.client.force_login(self.admin_almacen)
+        listado = self.client.get(reverse("almacen:requisiciones_pendientes"))
+        self.assertContains(
+            listado,
+            reverse("almacen:orden_preparacion_servicio", args=[self.requisicion.pk]),
+        )
+        self.assertContains(listado, "Ver orden e iniciar preparación")
+
+        detalles_antes = preparacion.detalles.count()
+        reservas_antes = ReservaMaterialAlmacen.objects.count()
+        orden = self.client.get(
+            reverse("almacen:orden_preparacion_servicio", args=[self.requisicion.pk])
+        )
+        self.assertEqual(orden.status_code, 200)
+        self.assertContains(orden, "Iniciar preparación de materiales disponibles")
+        preparacion.refresh_from_db()
+        self.assertEqual(preparacion.estado, PreparacionServicioAlmacen.Estado.PENDIENTE)
+        self.assertEqual(preparacion.detalles.count(), detalles_antes)
+        self.assertEqual(ReservaMaterialAlmacen.objects.count(), reservas_antes)
+
+    def test_esperando_material_conserva_accion_de_continuar(self):
+        self.decidir("ACEPTAR_ALTERNATIVA")
+        self.client.post(self.url_confirmar)
+        self.requisicion.refresh_from_db()
+        preparacion = self.requisicion.preparaciones_almacen.get(numero_visita=1)
+        preparacion.estado = PreparacionServicioAlmacen.Estado.ESPERANDO_MATERIAL
+        preparacion.save(update_fields=["estado", "actualizado_en"])
+
+        self.assertTrue(configurar_estado_operativo_requisicion(self.requisicion))
+        self.assertEqual(self.requisicion.asistente_estado, "PREPARACION")
 
     def test_proyectos_descarta_alternativa_y_orienta_original_a_compra(self):
         self.decidir("COMPRAR_SOLICITADO")

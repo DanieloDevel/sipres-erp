@@ -964,6 +964,22 @@ class PersonalProgramadoRequisicionTests(TestCase):
         self.assertNotContains(respuesta, 'name="fecha_programada"')
         self.assertNotContains(respuesta, "Guardar reprogramación")
         self.assertEqual(self.client.post(url, {}).status_code, 405)
+        url_retorno = f"{reverse('proyectos:servicios_programados')}?embed=1"
+        self.assertEqual(respuesta.context["url_volver_programacion"], url_retorno)
+        self.assertContains(respuesta, f'href="{url_retorno}"')
+        self.assertEqual(self.client.get(url_retorno).status_code, 200)
+
+    def test_direccion_regresa_a_su_propia_bandeja_de_programacion(self):
+        self.client.force_login(self.usuario_direccion)
+        url = reverse(
+            "direccion:programar_servicio",
+            args=[self.requisicion.pk, self.programada.pk],
+        )
+        respuesta = self.client.get(url, {"embed": "1"})
+        self.assertEqual(respuesta.status_code, 200)
+        url_retorno = f"{reverse('direccion:programacion_servicios')}?embed=1"
+        self.assertEqual(respuesta.context["url_volver_programacion"], url_retorno)
+        self.assertContains(respuesta, f'href="{url_retorno}"')
 
     def test_usuario_proyectos_no_puede_invocar_programacion_direccion(self):
         self.client.force_login(self.usuario)

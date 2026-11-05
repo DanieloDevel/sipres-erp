@@ -1,0 +1,34 @@
+# Contexto de imagen local: NO copiar repositorios, claves, respaldos o datos privados.
+.git
+**/.git
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+*.sql
+**/*.sql
+*.sqlite3
+**/*.sqlite3
+venv
+.venv
+**/venv
+**/.venv
+__pycache__
+**/__pycache__
+*.pyc
+**/*.pyc
+node_modules
+**/node_modules
+media
+media-*
+backups
+**/backups
+.cache
+**/.cache
+
+# Artefactos locales de traslado/auditoría que no pertenecen a la imagen.
+/Codigo hasta la fecha 30 oct 2026.zip
+/Codigo hasta la fecha 4 nov 2026.zip
+/usuarios_trabajadores_recreados.csv

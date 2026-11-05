@@ -29,6 +29,11 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function obtenerCSRFToken() {
+        const tokenRenderizado = String(btn.dataset.csrfToken || "").trim();
+        if (tokenRenderizado && tokenRenderizado !== "NOTPROVIDED") {
+            return tokenRenderizado;
+        }
+
         const cookie = document.cookie
             .split("; ")
             .find(row => row.startsWith("csrftoken="));
@@ -222,12 +227,13 @@ document.addEventListener("DOMContentLoaded", function () {
             silent: false
         });
 
-        notificacionChrome.onclick = function () {
+        notificacionChrome.onclick = async function () {
             window.focus();
 
-            marcarVista(notificacion.id).then(function () {
-                cargarNotificaciones();
-            });
+            const marcada = await marcarVista(notificacion.id);
+            if (marcada) {
+                await cargarNotificaciones();
+            }
 
             abrirPestanaNotificacion(notificacion);
             notificacionChrome.close();

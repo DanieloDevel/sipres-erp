@@ -2,6 +2,7 @@ from django import template
 
 from apps.sistema.services.permisos_service import usuario_tiene_permiso
 from apps.sistema.services.permisos_service import usuario_puede_ver_logs_operativos
+from apps.almacen.services.acceso_submodulos import usuario_tiene_funcion_operativa_almacen
 
 
 register = template.Library()
@@ -17,3 +18,9 @@ def tiene_permiso(usuario, modulo, accion="ver"):
 @register.filter
 def puede_ver_logs_operativos(usuario):
     return usuario_puede_ver_logs_operativos(usuario)
+
+
+@register.simple_tag
+def acceso_operativo_almacen(usuario):
+    """Usa exactamente la política backend al construir navegación y acciones."""
+    return usuario_tiene_funcion_operativa_almacen(usuario)

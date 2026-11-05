@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="{% static 'css/base/topbar.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/global_messages.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/workspace.css' %}">
+    <link rel="stylesheet" href="{% static 'css/base/workspace-breadcrumbs.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/dashboard.css' %}">
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/loader.css' %}">
@@ -51,6 +52,11 @@
                         <span>Mi espacio</span>
                     </button>
                 </div>
+
+                <nav class="workspace-breadcrumbs" id="workspaceBreadcrumbs"
+                     aria-label="Ubicación actual" hidden>
+                    <ol class="workspace-breadcrumbs-list"></ol>
+                </nav>
 
                 <div class="workspace-body" id="workspaceBody">
 
@@ -83,8 +89,10 @@
     <script>
         window.SIPRES_CURRENT_USER_ID = "{{ request.user.id|default:'anon' }}";
     </script>
+    <script src="{% static 'js/base/navigation-context.js' %}"></script>
     <script src="{% static 'js/base/sidebar-menu.js' %}"></script>
     <script src="{% static 'js/base/workspace-tabs.js' %}"></script>
+    <script src="{% static 'js/base/workspace-breadcrumbs.js' %}"></script>
     <script src="{% static 'js/layout/topbar_notifications.js' %}"></script>
     <script src="{% static 'js/base/global_messages.js' %}"></script>
     {% include 'components/sipres_modal.html' %}

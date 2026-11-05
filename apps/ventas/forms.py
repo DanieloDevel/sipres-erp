@@ -777,8 +777,10 @@ class SiteSurveyJSONImportForm(forms.Form):
     )
 
     def __init__(self, *args, **kwargs):
+        usuario_actual = kwargs.pop("usuario_actual", None)
         super().__init__(*args, **kwargs)
         from apps.ventas.services.flujo_expediente import ESTADOS_LEVANTAMIENTO
+        from apps.ventas.services.bandeja_cotizador import es_jefatura_ventas
 
         self.fields["expediente"].queryset = (
             ExpedienteServicio.objects.select_related("cliente")
@@ -789,6 +791,13 @@ class SiteSurveyJSONImportForm(forms.Form):
             )
             .order_by("-creado_en", "-pk")
         )
+        if not es_jefatura_ventas(usuario_actual):
+            if usuario_actual and usuario_actual.is_authenticated and usuario_actual.is_active:
+                self.fields["expediente"].queryset = self.fields["expediente"].queryset.filter(
+                    cotizador_responsable=usuario_actual
+                )
+            else:
+                self.fields["expediente"].queryset = self.fields["expediente"].queryset.none()
         self.fields["expediente"].label_from_instance = self._etiqueta_expediente
 
     @staticmethod

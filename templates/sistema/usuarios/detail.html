@@ -1,7 +1,9 @@
 {% extends 'base/base_embed.html' %}
-{% load static permisos_tags %}
+{% load static permisos_tags navigation_tags %}
 
 {% block title %}{{ usuario_obj.username }} | Sistema{% endblock %}
+{% block navigation_module %}sistema{% endblock %}{% block navigation_section %}usuarios{% endblock %}{% block navigation_tab_id %}sistema-usuarios{% endblock %}
+{% block navigation_context_data %}{% url 'sistema:dashboard' as nav_module_url %}{% url 'sistema:usuarios' as nav_section_url %}{% sipres_navigation_context 'sistema' 'usuarios' usuario_obj.username 'Sistema' nav_module_url 'Usuarios' nav_section_url 'sistema-usuarios' %}{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">

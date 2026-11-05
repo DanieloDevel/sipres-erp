@@ -28,8 +28,17 @@ class SolicitudPagoCompraForm(forms.Form):
     observaciones = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 3}))
     instrucciones_documento = forms.FileField(required=False, help_text="PDF o imagen; no incluya credenciales bancarias.")
 
-    def __init__(self, *args, saldo_disponible=None, **kwargs):
+    def __init__(self, *args, saldo_disponible=None, flujo_nuevo=False, **kwargs):
         super().__init__(*args, **kwargs)
+        if flujo_nuevo:
+            # ALCANCE_V1: Compras no proporciona datos de cuentas ni beneficiarios.
+            # Permanecen los campos del modelo para preservar expedientes históricos.
+            self.fields.pop("beneficiario")
+            self.fields.pop("datos_bancarios_enmascarados")
+            self.fields["instrucciones_documento"].label = "Documento de soporte (opcional)"
+            self.fields["instrucciones_documento"].help_text = (
+                "Cotización o factura proforma. No adjuntes credenciales ni instrucciones bancarias."
+            )
         if saldo_disponible is not None:
             self.fields["importe"].max_value = saldo_disponible
             self.fields["importe"].widget.attrs["max"] = saldo_disponible
@@ -75,6 +84,38 @@ class PagoExternoCompraForm(forms.Form):
 class SolicitarAutorizacionCompraForm(forms.Form):
     clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput)
     observaciones = forms.CharField(required=False, max_length=2000, widget=forms.Textarea(attrs={"rows": 3}))
+
+
+class SolicitarValidacionAlcanceForm(forms.Form):
+    clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput)
+    justificacion = forms.CharField(
+        max_length=2000,
+        widget=forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
+        label="Justificación de la revisión de alcance",
+    )
+
+
+class DecisionValidacionAlcanceForm(forms.Form):
+    clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput)
+    decision = forms.ChoiceField(choices=(
+        ("AUTORIZAR", "Autorizar alcance"),
+        ("DEVOLVER", "Devolver para aclaración"),
+    ))
+    observaciones = forms.CharField(
+        required=False, max_length=2000,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["decision"].widget.attrs["class"] = "form-select"
+        self.fields["observaciones"].widget.attrs["class"] = "form-control"
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("decision") == "DEVOLVER" and not (datos.get("observaciones") or "").strip():
+            self.add_error("observaciones", "Indica la aclaración requerida.")
+        return datos
 
 
 class DecisionAutorizacionCompraForm(forms.Form):
@@ -280,8 +321,12 @@ class CotizacionProveedorForm(forms.ModelForm):
             "modalidad_entrega", "lugar_entrega", "observaciones", "condiciones_comerciales",
         )
         widgets = {
-            "fecha_cotizacion": forms.DateInput(attrs={"type": "date"}),
-            "vigencia_hasta": forms.DateInput(attrs={"type": "date"}),
+            "fecha_cotizacion": forms.DateInput(
+                format="%Y-%m-%d", attrs={"type": "date"}
+            ),
+            "vigencia_hasta": forms.DateInput(
+                format="%Y-%m-%d", attrs={"type": "date"}
+            ),
             "observaciones": forms.Textarea(attrs={"rows": 2}),
             "condiciones_comerciales": forms.Textarea(attrs={"rows": 2}),
         }
@@ -289,20 +334,83 @@ class CotizacionProveedorForm(forms.ModelForm):
     def __init__(self, *args, solicitud=None, **kwargs):
         self.solicitud = solicitud
         super().__init__(*args, **kwargs)
+        self.modo_simple = bool(
+            solicitud and solicitud.flujo_comercial_version == SolicitudCompra.FlujoComercial.ALCANCE_V1
+        )
         if not self.is_bound:
             self.fields["clave_idempotencia"].initial = uuid.uuid4()
             if self.instance and self.instance.pk:
                 self.fields["version_edicion"].initial = self.instance.version_edicion
         self.fields["proveedor"].queryset = Proveedor.objects.filter(activo=True).order_by("nombre")
-        self.fields["tiempo_entrega"].label = "Plazo general de la propuesta"
-        self.fields["costos_adicionales_confirmados"].label = "Confirmo que los costos registrados están completos y vigentes"
+        self.fields["tiempo_entrega"].label = "¿Cuánto tarda el proveedor en entregar?"
+        self.fields["tiempo_entrega"].widget.attrs["placeholder"] = "Ej. 2 días hábiles"
+        self.fields["descuento"].label = "Descuento total (MXN)"
+        self.fields["descuento"].help_text = "Es una cantidad fija en pesos, no un porcentaje. Ej.: 50 significa $50 menos."
+        self.fields["tratamiento_iva"].label = "¿Los precios incluyen IVA o hay que agregarlo?"
+        self.fields["costos_adicionales_confirmados"].label = "Confirmo que envío y otros cargos están incluidos en la captura, incluso si son $0"
+        if self.modo_simple:
+            self.fields["lugar_entrega"].widget.attrs.update({
+                "list": "domicilios-empresa", "autocomplete": "off",
+                "placeholder": "Elige un domicilio registrado o escribe el lugar real de entrega",
+            })
+            # Los campos se conservan en el modelo para expedientes históricos.
+            # No se confía en valores ocultos recibidos por POST.
+            for nombre in ("referencia", "moneda", "tasa_iva", "condiciones_comerciales"):
+                self.fields[nombre].widget = forms.HiddenInput()
+                self.fields[nombre].required = False
+            for nombre, predeterminado in (
+                ("referencia", ""), ("moneda", "MXN"),
+                ("tasa_iva", Decimal("16.00")), ("condiciones_comerciales", ""),
+            ):
+                self.fields[nombre].initial = (
+                    getattr(self.instance, nombre) if self.instance.pk else predeterminado
+                )
+            entregas = [
+                ("", "Selecciona una opción"),
+                (CotizacionProveedor.ModalidadEntrega.DOMICILIO, "Envío al domicilio (incluye paquetería)"),
+                (CotizacionProveedor.ModalidadEntrega.RECOLECCION, "Recoger con el proveedor"),
+                (CotizacionProveedor.ModalidadEntrega.OTRA, "Otra forma de entrega"),
+            ]
+            # La pantalla nueva no ofrece dos modalidades equivalentes. Sin embargo,
+            # formularios abiertos antes del cambio pueden enviar PAQUETERIA:
+            # aceptamos ese valor histórico, válido en el modelo, sin exponerlo
+            # como opción duplicada en una carga nueva del formulario.
+            if (
+                (self.instance.pk and self.instance.modalidad_entrega == CotizacionProveedor.ModalidadEntrega.PAQUETERIA)
+                or (
+                    self.is_bound
+                    and self.data.get(self.add_prefix("modalidad_entrega"))
+                    == CotizacionProveedor.ModalidadEntrega.PAQUETERIA
+                )
+            ):
+                entregas.insert(2, (
+                    CotizacionProveedor.ModalidadEntrega.PAQUETERIA,
+                    "Envío por paquetería (registro anterior)",
+                ))
+            self.fields["modalidad_entrega"].choices = entregas
         for field in self.fields.values():
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs["class"] = "form-check-input"
             else:
                 field.widget.attrs["class"] = "form-select" if isinstance(field.widget, forms.Select) else "form-control"
 
+    def clean(self):
+        datos = super().clean()
+        if self.modo_simple:
+            # No permitir manipulación de parámetros económicos ocultos.
+            # Los expedientes anteriores mantienen el valor almacenado al editarse.
+            for campo, predeterminado in (
+                ("referencia", ""), ("moneda", "MXN"),
+                ("tasa_iva", Decimal("16.00")), ("condiciones_comerciales", ""),
+            ):
+                datos[campo] = getattr(self.instance, campo) if self.instance.pk else predeterminado
+        return datos
+
     def clean_partidas_json(self):
+        # Import local para mantener desacoplada la construcción del formulario
+        # y evitar ciclos forms -> services -> models durante la carga de Django.
+        from .services.alcances import cantidades_autorizadas
+
         try:
             datos = json.loads(self.cleaned_data["partidas_json"])
         except (TypeError, ValueError, json.JSONDecodeError):
@@ -337,10 +445,17 @@ class CotizacionProveedorForm(forms.ModelForm):
         )}
         if len(partidas) != len(ids):
             raise forms.ValidationError("Solo pueden cotizarse partidas de esta solicitud que proceden.")
+        limites = cantidades_autorizadas(self.solicitud)
+        if limites is not None and any(partida_id not in limites for partida_id in ids):
+            raise forms.ValidationError("Solo pueden cotizarse partidas autorizadas previamente por Dirección.")
         for item in normalizadas:
             item["partida"] = partidas[item["partida_id"]]
-            if item["cantidad"] > item["partida"].cantidad_solicitada:
-                raise forms.ValidationError("Una cantidad ofertada excede la solicitada.")
+            limite = (
+                limites[item["partida_id"]]
+                if limites is not None else item["partida"].cantidad_solicitada
+            )
+            if item["cantidad"] > limite:
+                raise forms.ValidationError("Una cantidad ofertada excede el alcance autorizado por Dirección.")
             item["descripcion"] = item["descripcion"] or item["partida"].descripcion_snapshot
         return normalizadas
 
@@ -353,6 +468,71 @@ class SeleccionPropuestaForm(forms.Form):
     oferta_id = forms.IntegerField()
     cantidad = forms.DecimalField(min_value=Decimal("0.01"), max_digits=12, decimal_places=2)
     justificacion = forms.CharField(max_length=1000, widget=forms.Textarea(attrs={"rows": 2}))
+
+
+class CandidatoOfertaCompraForm(forms.Form):
+    oferta_id = forms.IntegerField(widget=forms.HiddenInput)
+    accion = forms.ChoiceField(choices=(("AGREGAR", "Agregar"), ("RETIRAR", "Retirar")))
+    justificacion = forms.CharField(
+        required=False, max_length=1000, widget=forms.Textarea(attrs={"rows": 2}),
+    )
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("accion") == "AGREGAR" and not (datos.get("justificacion") or "").strip():
+            self.add_error("justificacion", "Justifica la propuesta de este candidato.")
+        return datos
+
+
+class PresentarCandidatosCompraForm(forms.Form):
+    clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput)
+    observaciones = forms.CharField(
+        required=False, max_length=2000, widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+
+class DevolverCandidatosCompraForm(forms.Form):
+    clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput)
+    motivo = forms.CharField(
+        max_length=2000, widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+
+class DecisionAdjudicacionCompraForm(forms.Form):
+    clave_idempotencia = forms.UUIDField(widget=forms.HiddenInput)
+    accion = forms.ChoiceField(choices=(
+        ("GUARDAR", "Guardar decisión en preparación"),
+        ("AUTORIZAR", "Adjudicar y autorizar gasto"),
+        ("RECHAZAR", "Rechazar adjudicación"),
+    ))
+    observaciones = forms.CharField(
+        required=False, max_length=2000,
+        widget=forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
+    )
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("accion") == "RECHAZAR" and not (datos.get("observaciones") or "").strip():
+            self.add_error("observaciones", "Indica el motivo del rechazo.")
+        return datos
+
+
+class DelegacionAdjudicacionCompraForm(forms.Form):
+    delegado = forms.ModelChoiceField(queryset=get_user_model().objects.none())
+    alcance = forms.CharField(max_length=1000, widget=forms.Textarea(attrs={"rows": 2}))
+    vence_en = forms.DateTimeField(
+        required=False, widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        ids = [
+            usuario.pk for usuario in get_user_model().objects.filter(is_active=True)
+            if usuario_tiene_permiso(usuario, "COMPRAS", "autorizar")
+        ]
+        self.fields["delegado"].queryset = get_user_model().objects.filter(pk__in=ids)
+        for campo in self.fields.values():
+            campo.widget.attrs["class"] = "form-select" if isinstance(campo.widget, forms.Select) else "form-control"
 
 
 class ValidacionAlternativaForm(forms.Form):

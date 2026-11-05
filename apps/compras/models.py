@@ -23,6 +23,9 @@ def redondear_moneda(valor):
 
 
 class SolicitudCompra(models.Model):
+    class FlujoComercial(models.TextChoices):
+        ALCANCE_V1 = "ALCANCE_V1", "Validación previa de alcance"
+
     class Origen(models.TextChoices):
         SERVICIO = "SERVICIO", "Material para servicio"
         REABASTECIMIENTO = "REABASTECIMIENTO", "Reabastecimiento"
@@ -45,6 +48,10 @@ class SolicitudCompra(models.Model):
     origen = models.CharField(max_length=24, choices=Origen.choices)
     estado = models.CharField(max_length=24, choices=Estado.choices, default=Estado.RECIBIDA)
     prioridad = models.CharField(max_length=16, choices=Prioridad.choices, default=Prioridad.NORMAL)
+    flujo_comercial_version = models.CharField(
+        max_length=24, choices=FlujoComercial.choices, blank=True, null=True,
+        help_text="Vacío identifica expedientes históricos anteriores a la validación previa de alcance.",
+    )
     requisicion_origen = models.OneToOneField(
         "ventas.RequisicionMaterialVenta", on_delete=models.PROTECT,
         related_name="solicitud_compra", blank=True, null=True,
@@ -201,6 +208,173 @@ class DestinoSolicitudCompra(models.Model):
 
     def __str__(self):
         return f"{self.partida} → {self.get_tipo_display()}"
+
+
+class ValidacionAlcanceCompra(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente de Dirección"
+        AUTORIZADA = "AUTORIZADA", "Alcance autorizado"
+        DEVUELTA = "DEVUELTA", "Devuelta para aclaración"
+        SUSTITUIDA = "SUSTITUIDA", "Sustituida por una nueva versión"
+
+    uuid = models.UUIDField(default=uuid_lib.uuid4, unique=True, editable=False)
+    clave_idempotencia = models.UUIDField(unique=True, editable=False)
+    folio = models.CharField(max_length=36, unique=True, editable=False)
+    solicitud = models.ForeignKey(
+        SolicitudCompra, on_delete=models.PROTECT, related_name="validaciones_alcance",
+    )
+    version = models.PositiveIntegerField()
+    estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.PENDIENTE)
+    justificacion_revision = models.TextField()
+    solicitada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="validaciones_alcance_solicitadas",
+    )
+    solicitada_en = models.DateTimeField(auto_now_add=True)
+    decidida_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, blank=True, null=True,
+        related_name="validaciones_alcance_decididas",
+    )
+    decidida_en = models.DateTimeField(blank=True, null=True)
+    clave_decision_idempotencia = models.UUIDField(
+        unique=True, blank=True, null=True, editable=False,
+    )
+    decision_observaciones = models.TextField(blank=True)
+    sustituye_a = models.ForeignKey(
+        "self", on_delete=models.PROTECT, blank=True, null=True,
+        related_name="versiones_sustitutas",
+    )
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-solicitada_en", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["solicitud", "version"], name="compras_alcance_version_unica",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.version < 1:
+            raise ValidationError({"version": "La versión debe ser mayor que cero."})
+        if self.sustituye_a_id and self.sustituye_a.solicitud_id != self.solicitud_id:
+            raise ValidationError({"sustituye_a": "La versión anterior pertenece a otra solicitud."})
+
+    def save(self, *args, **kwargs):
+        if not self.folio:
+            self.folio = f"VA-{self.uuid.hex[:12].upper()}"
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class DecisionAlcancePartidaCompra(models.Model):
+    class Resolucion(models.TextChoices):
+        AUTORIZAR_TOTAL = "AUTORIZAR_TOTAL", "Autorizar cantidad completa"
+        AUTORIZAR_PARCIAL = "AUTORIZAR_PARCIAL", "Autorizar cantidad parcial"
+        EXCLUIR = "EXCLUIR", "Excluir de esta compra"
+
+    class TratamientoExclusion(models.TextChoices):
+        NO_ADQUIRIR = "NO_ADQUIRIR_EN_ESTA_SOLICITUD", "No adquirir en esta solicitud"
+        DIFERIR = "DIFERIR_A_NUEVA_SOLICITUD", "Diferir a una nueva solicitud"
+
+    validacion = models.ForeignKey(
+        ValidacionAlcanceCompra, on_delete=models.PROTECT, related_name="decisiones",
+    )
+    partida = models.ForeignKey(
+        PartidaSolicitudCompra, on_delete=models.PROTECT,
+        related_name="decisiones_alcance",
+    )
+    resolucion = models.CharField(max_length=24, choices=Resolucion.choices)
+    cantidad_solicitada_snapshot = models.DecimalField(max_digits=12, decimal_places=2)
+    cantidad_autorizada = models.DecimalField(max_digits=12, decimal_places=2)
+    cantidad_excluida = models.DecimalField(max_digits=12, decimal_places=2)
+    tratamiento_exclusion = models.CharField(
+        max_length=40, choices=TratamientoExclusion.choices, blank=True,
+    )
+    justificacion = models.TextField(blank=True)
+    decidida_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="decisiones_alcance_partida",
+    )
+    decidida_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["partida__orden", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["validacion", "partida"], name="compras_alcance_partida_unica",
+            ),
+            models.CheckConstraint(
+                condition=Q(cantidad_solicitada_snapshot__gt=0),
+                name="compras_alcance_solicitada_gt_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(cantidad_autorizada__gte=0),
+                name="compras_alcance_autorizada_gte_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(cantidad_excluida__gte=0),
+                name="compras_alcance_excluida_gte_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    cantidad_solicitada_snapshot=F("cantidad_autorizada") + F("cantidad_excluida")
+                ),
+                name="compras_alcance_cantidades_concilian",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.validacion_id and self.partida_id:
+            if self.partida.solicitud_id != self.validacion.solicitud_id:
+                raise ValidationError("La partida no pertenece a la solicitud validada.")
+            if self.cantidad_solicitada_snapshot != self.partida.cantidad_solicitada:
+                raise ValidationError("La cantidad original no coincide con la partida de la solicitud.")
+        if self.cantidad_autorizada < 0 or self.cantidad_excluida < 0:
+            raise ValidationError("Las cantidades no pueden ser negativas.")
+        if self.cantidad_autorizada + self.cantidad_excluida != self.cantidad_solicitada_snapshot:
+            raise ValidationError("La cantidad autorizada y excluida deben conciliar con la solicitada.")
+        if self.resolucion == self.Resolucion.AUTORIZAR_TOTAL:
+            if self.cantidad_excluida != 0 or self.cantidad_autorizada != self.cantidad_solicitada_snapshot:
+                raise ValidationError("La autorización total debe conservar toda la cantidad solicitada.")
+            if self.tratamiento_exclusion:
+                raise ValidationError("Una autorización total no requiere tratamiento de exclusión.")
+        elif self.resolucion == self.Resolucion.AUTORIZAR_PARCIAL:
+            if not (0 < self.cantidad_autorizada < self.cantidad_solicitada_snapshot):
+                raise ValidationError("La autorización parcial debe ser mayor que cero y menor que la solicitada.")
+        elif self.resolucion == self.Resolucion.EXCLUIR and self.cantidad_autorizada != 0:
+            raise ValidationError("Una partida excluida debe tener cantidad autorizada igual a cero.")
+        if self.cantidad_excluida:
+            if not self.tratamiento_exclusion:
+                raise ValidationError({"tratamiento_exclusion": "Indica el tratamiento de la cantidad excluida."})
+            if not (self.justificacion or "").strip():
+                raise ValidationError({"justificacion": "Justifica la reducción o exclusión."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class HistorialValidacionAlcanceCompra(models.Model):
+    class Accion(models.TextChoices):
+        ENVIADA = "ENVIADA", "Enviada a Dirección"
+        AUTORIZADA = "AUTORIZADA", "Alcance autorizado"
+        DEVUELTA = "DEVUELTA", "Devuelta para aclaración"
+        SUSTITUIDA = "SUSTITUIDA", "Versión sustituida"
+
+    validacion = models.ForeignKey(
+        ValidacionAlcanceCompra, on_delete=models.PROTECT, related_name="historial",
+    )
+    accion = models.CharField(max_length=20, choices=Accion.choices)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    observaciones = models.TextField(blank=True)
+    metadatos = models.JSONField(default=dict)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creado_en", "-pk"]
 
 
 class Proveedor(models.Model):
@@ -435,18 +609,46 @@ class PartidaCotizacionProveedor(models.Model):
     def subtotal(self):
         return redondear_moneda(self.cantidad_ofertada * self.precio_unitario)
 
+    @property
+    def iva_partida(self):
+        """IVA de esta línea antes de ajustes globales, solo informativo."""
+        tasa = self.cotizacion.tasa_iva
+        if self.cotizacion.tratamiento_iva == CotizacionProveedor.TratamientoIVA.ADICIONAL:
+            return redondear_moneda(self.subtotal * tasa / Decimal("100"))
+        if (
+            self.cotizacion.tratamiento_iva
+            == CotizacionProveedor.TratamientoIVA.INCLUIDO
+            and tasa
+        ):
+            return redondear_moneda(
+                self.subtotal * tasa / (Decimal("100") + tasa)
+            )
+        return Decimal("0.00")
+
     def costo_final_comparable(self):
         """Costo final de línea solo cuando no exige un prorrateo arbitrario."""
+        from .services.alcances import cantidad_objetivo_partida
+
         if not self.disponible:
             return None, "La oferta no está disponible."
         if not self.cotizacion.comparabilidad_completa:
             return None, "Faltan datos fiscales o confirmar costos adicionales."
-        if self.cantidad_ofertada != self.partida_solicitud.cantidad_solicitada:
-            return None, "La cantidad ofertada es parcial o distinta de la requerida."
-        if self.cotizacion.partidas.count() == 1:
+        if self.cantidad_ofertada != cantidad_objetivo_partida(self.partida_solicitud):
+            return None, "La cantidad ofertada es parcial o distinta del alcance autorizado."
+        numero_partidas = getattr(
+            self.cotizacion,
+            "_numero_partidas_comparativo",
+            None,
+        )
+        if numero_partidas is None:
+            numero_partidas = self.cotizacion.partidas.count()
+        if numero_partidas == 1:
             return self.cotizacion.total_final, "Total final de propuesta de una sola partida."
         if self.cotizacion.tiene_ajustes_globales:
-            return None, "La propuesta multiproducto contiene ajustes globales sin prorrateo autorizado."
+            return None, (
+                "La propuesta multiproducto contiene descuento, envío u otros "
+                "costos globales sin prorrateo ni distribución autorizada."
+            )
         total = self.subtotal
         if self.cotizacion.tratamiento_iva == CotizacionProveedor.TratamientoIVA.ADICIONAL:
             total += redondear_moneda(total * self.cotizacion.tasa_iva / Decimal("100"))
@@ -466,8 +668,17 @@ class PartidaCotizacionProveedor(models.Model):
                 raise ValidationError("La oferta no pertenece a la solicitud de la cotización.")
             if self.partida_solicitud.estado_revision != PartidaSolicitudCompra.EstadoRevision.PROCEDE:
                 raise ValidationError("Solo pueden cotizarse partidas que proceden.")
-            if self.cantidad_ofertada > self.partida_solicitud.cantidad_solicitada:
-                raise ValidationError({"cantidad_ofertada": "La cantidad ofertada excede la cantidad solicitada."})
+            limite = self.partida_solicitud.cantidad_solicitada
+            solicitud = self.partida_solicitud.solicitud
+            if solicitud.flujo_comercial_version == SolicitudCompra.FlujoComercial.ALCANCE_V1:
+                decision = self.partida_solicitud.decisiones_alcance.filter(
+                    validacion__estado=ValidacionAlcanceCompra.Estado.AUTORIZADA,
+                ).order_by("-validacion__version", "-pk").first()
+                if not decision or decision.cantidad_autorizada <= 0:
+                    raise ValidationError("La partida no está autorizada por Dirección para cotizarse.")
+                limite = decision.cantidad_autorizada
+            if self.cantidad_ofertada > limite:
+                raise ValidationError({"cantidad_ofertada": "La cantidad ofertada excede el alcance autorizado."})
         requiere_validacion = (
             self.es_alternativa
             and self.cotizacion_id
@@ -496,6 +707,7 @@ class DocumentoCotizacionProveedor(models.Model):
 class ComparativoCompra(models.Model):
     class Estado(models.TextChoices):
         EN_PREPARACION = "EN_PREPARACION", "En preparación"
+        CANDIDATOS_PRESENTADOS = "CANDIDATOS_PRESENTADOS", "Candidatos presentados a Dirección"
         PREPARADO = "PREPARADO", "Preparado para autorización"
 
     solicitud = models.OneToOneField(SolicitudCompra, on_delete=models.PROTECT, related_name="comparativo")
@@ -503,6 +715,388 @@ class ComparativoCompra(models.Model):
     preparado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True, related_name="comparativos_preparados")
     preparado_en = models.DateTimeField(blank=True, null=True)
     actualizado_en = models.DateTimeField(auto_now=True)
+
+
+class CandidatoOfertaCompra(models.Model):
+    comparativo = models.ForeignKey(
+        ComparativoCompra, on_delete=models.PROTECT, related_name="candidatos",
+    )
+    validacion_alcance = models.ForeignKey(
+        ValidacionAlcanceCompra, on_delete=models.PROTECT, related_name="candidatos",
+    )
+    partida_solicitud = models.ForeignKey(
+        PartidaSolicitudCompra, on_delete=models.PROTECT, related_name="candidatos_compra",
+    )
+    oferta = models.ForeignKey(
+        PartidaCotizacionProveedor, on_delete=models.PROTECT, related_name="candidaturas",
+    )
+    justificacion = models.TextField()
+    activo = models.BooleanField(default=True)
+    propuesto_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="candidatos_compra_propuestos",
+    )
+    propuesto_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["partida_solicitud__orden", "oferta__cotizacion__proveedor__nombre", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["comparativo", "validacion_alcance", "oferta"],
+                name="compras_candidato_oferta_contexto_unico",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.comparativo_id and self.validacion_alcance_id:
+            if self.comparativo.solicitud_id != self.validacion_alcance.solicitud_id:
+                raise ValidationError("El comparativo y el alcance pertenecen a solicitudes diferentes.")
+            if (
+                self.activo
+                and self.validacion_alcance.estado != ValidacionAlcanceCompra.Estado.AUTORIZADA
+            ):
+                raise ValidationError("La candidatura requiere una versión de alcance autorizada y vigente.")
+        if self.partida_solicitud_id and self.comparativo_id:
+            if self.partida_solicitud.solicitud_id != self.comparativo.solicitud_id:
+                raise ValidationError("La partida no pertenece al comparativo.")
+        if self.oferta_id and self.partida_solicitud_id:
+            if self.oferta.partida_solicitud_id != self.partida_solicitud_id:
+                raise ValidationError("La oferta candidata no corresponde a la partida.")
+            if self.activo and not self.oferta.seleccionable:
+                raise ValidationError("La oferta no es candidata mientras su validación técnica esté pendiente o rechazada.")
+            if self.activo and not self.oferta.disponible:
+                raise ValidationError("La oferta candidata debe estar disponible.")
+            if self.activo and not self.oferta.cotizacion.comparabilidad_completa:
+                raise ValidationError("La oferta candidata requiere costos completos y vigentes.")
+            if (
+                self.activo
+                and
+                self.oferta.cotizacion.vigencia_hasta
+                and self.oferta.cotizacion.vigencia_hasta < timezone.localdate()
+            ):
+                raise ValidationError("La cotización candidata perdió vigencia comercial.")
+        if self.activo and not (self.justificacion or "").strip():
+            raise ValidationError({"justificacion": "Indica por qué se propone este candidato."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class HistorialCandidatoOfertaCompra(models.Model):
+    class Accion(models.TextChoices):
+        AGREGADO = "AGREGADO", "Agregado como candidato"
+        ACTUALIZADO = "ACTUALIZADO", "Justificación actualizada"
+        RETIRADO = "RETIRADO", "Retirado de candidatos"
+        INVALIDADO = "INVALIDADO", "Invalidado por cambio de oferta o alcance"
+
+    candidato = models.ForeignKey(
+        CandidatoOfertaCompra, on_delete=models.PROTECT, related_name="historial",
+    )
+    accion = models.CharField(max_length=20, choices=Accion.choices)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    justificacion = models.TextField(blank=True)
+    metadatos = models.JSONField(default=dict)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creado_en", "-pk"]
+
+
+class PresentacionCandidatosCompra(models.Model):
+    class Estado(models.TextChoices):
+        PRESENTADA = "PRESENTADA", "Presentada a Dirección"
+        DEVUELTA = "DEVUELTA", "Devuelta para correcciones"
+        RECHAZADA = "RECHAZADA", "Rechazada por Dirección"
+        SUSTITUIDA = "SUSTITUIDA", "Sustituida por una nueva presentación"
+
+    uuid = models.UUIDField(default=uuid_lib.uuid4, unique=True, editable=False)
+    clave_idempotencia = models.UUIDField(unique=True, editable=False)
+    folio = models.CharField(max_length=36, unique=True, editable=False)
+    comparativo = models.ForeignKey(
+        ComparativoCompra, on_delete=models.PROTECT, related_name="presentaciones_candidatos",
+    )
+    validacion_alcance = models.ForeignKey(
+        ValidacionAlcanceCompra, on_delete=models.PROTECT,
+        related_name="presentaciones_candidatos",
+    )
+    version = models.PositiveIntegerField()
+    estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.PRESENTADA)
+    snapshot_candidatos = models.JSONField()
+    huella_snapshot = models.CharField(max_length=64, editable=False)
+    observaciones_compras = models.TextField(blank=True)
+    enviada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="presentaciones_candidatos_enviadas",
+    )
+    enviada_en = models.DateTimeField(auto_now_add=True)
+    devuelta_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, blank=True, null=True,
+        related_name="presentaciones_candidatos_devueltas",
+    )
+    devuelta_en = models.DateTimeField(blank=True, null=True)
+    motivo_devolucion = models.TextField(blank=True)
+    clave_devolucion_idempotencia = models.UUIDField(
+        unique=True, blank=True, null=True, editable=False,
+    )
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-enviada_en", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["comparativo", "version"],
+                name="compras_presentacion_candidatos_version_unica",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.comparativo_id and self.validacion_alcance_id:
+            if self.comparativo.solicitud_id != self.validacion_alcance.solicitud_id:
+                raise ValidationError("La presentación y el alcance pertenecen a solicitudes distintas.")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            original = type(self).objects.only(
+                "comparativo_id", "validacion_alcance_id", "version",
+                "snapshot_candidatos", "huella_snapshot",
+            ).get(pk=self.pk)
+            if any((
+                original.comparativo_id != self.comparativo_id,
+                original.validacion_alcance_id != self.validacion_alcance_id,
+                original.version != self.version,
+                original.snapshot_candidatos != self.snapshot_candidatos,
+                original.huella_snapshot != self.huella_snapshot,
+            )):
+                raise ValidationError("La presentación de candidatos es inmutable.")
+        if not self.folio:
+            self.folio = f"PC-{self.uuid.hex[:12].upper()}"
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class HistorialPresentacionCandidatosCompra(models.Model):
+    class Accion(models.TextChoices):
+        PRESENTADA = "PRESENTADA", "Presentada a Dirección"
+        DEVUELTA = "DEVUELTA", "Devuelta para correcciones"
+        SUSTITUIDA = "SUSTITUIDA", "Sustituida por una nueva versión"
+
+    presentacion = models.ForeignKey(
+        PresentacionCandidatosCompra, on_delete=models.PROTECT, related_name="historial",
+    )
+    accion = models.CharField(max_length=20, choices=Accion.choices)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    observaciones = models.TextField(blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creado_en", "-pk"]
+
+
+class EvidenciaPresentacionCandidatosCompra(models.Model):
+    presentacion = models.ForeignKey(
+        PresentacionCandidatosCompra, on_delete=models.PROTECT, related_name="evidencias",
+    )
+    documento = models.ForeignKey(
+        DocumentoCotizacionProveedor, on_delete=models.PROTECT,
+        related_name="presentaciones_candidatos",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["presentacion", "documento"],
+                name="compras_presentacion_candidato_evidencia_unica",
+            ),
+        ]
+
+
+class AdjudicacionCompra(models.Model):
+    class Estado(models.TextChoices):
+        EN_PREPARACION = "EN_PREPARACION", "En preparación"
+        AUTORIZADA = "AUTORIZADA", "Adjudicación autorizada"
+        RECHAZADA = "RECHAZADA", "Rechazada"
+        DEVUELTA = "DEVUELTA", "Devuelta a Compras"
+
+    uuid = models.UUIDField(default=uuid_lib.uuid4, unique=True, editable=False)
+    folio = models.CharField(max_length=36, unique=True, editable=False)
+    presentacion = models.OneToOneField(
+        PresentacionCandidatosCompra, on_delete=models.PROTECT,
+        related_name="adjudicacion",
+    )
+    validacion_alcance = models.ForeignKey(
+        ValidacionAlcanceCompra, on_delete=models.PROTECT,
+        related_name="adjudicaciones",
+    )
+    version = models.PositiveIntegerField()
+    estado = models.CharField(
+        max_length=20, choices=Estado.choices, default=Estado.EN_PREPARACION,
+    )
+    snapshot_economico = models.JSONField(default=dict, blank=True)
+    huella_snapshot = models.CharField(max_length=64, blank=True, editable=False)
+    totales_por_moneda = models.JSONField(default=dict, blank=True)
+    observaciones_direccion = models.TextField(blank=True)
+    preparada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="adjudicaciones_compra_preparadas",
+    )
+    preparada_en = models.DateTimeField(auto_now_add=True)
+    autorizada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, blank=True, null=True,
+        related_name="adjudicaciones_compra_autorizadas",
+    )
+    autorizada_en = models.DateTimeField(blank=True, null=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-actualizado_en", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["validacion_alcance", "version"],
+                name="compras_adjudicacion_alcance_version_unica",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            original = type(self).objects.only(
+                "presentacion_id", "validacion_alcance_id", "version",
+                "snapshot_economico", "huella_snapshot", "totales_por_moneda",
+                "estado",
+            ).get(pk=self.pk)
+            if original.estado == self.Estado.AUTORIZADA and any((
+                original.presentacion_id != self.presentacion_id,
+                original.validacion_alcance_id != self.validacion_alcance_id,
+                original.version != self.version,
+                original.snapshot_economico != self.snapshot_economico,
+                original.huella_snapshot != self.huella_snapshot,
+                original.totales_por_moneda != self.totales_por_moneda,
+                original.estado != self.estado,
+            )):
+                raise ValidationError("La adjudicación autorizada es inmutable.")
+        if not self.folio:
+            self.folio = f"ADJ-{self.uuid.hex[:12].upper()}"
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class AdjudicacionOfertaCompra(models.Model):
+    adjudicacion = models.ForeignKey(
+        AdjudicacionCompra, on_delete=models.PROTECT, related_name="ganadores",
+    )
+    partida_solicitud = models.ForeignKey(
+        PartidaSolicitudCompra, on_delete=models.PROTECT,
+        related_name="adjudicaciones_compra",
+    )
+    candidato = models.ForeignKey(
+        CandidatoOfertaCompra, on_delete=models.PROTECT,
+        related_name="adjudicaciones_ganadoras",
+    )
+    oferta = models.ForeignKey(
+        PartidaCotizacionProveedor, on_delete=models.PROTECT,
+        related_name="adjudicaciones_ganadoras",
+    )
+    proveedor = models.ForeignKey(
+        Proveedor, on_delete=models.PROTECT, related_name="adjudicaciones_compra",
+    )
+    cantidad = models.DecimalField(max_digits=12, decimal_places=2)
+    precio_unitario = models.DecimalField(max_digits=14, decimal_places=4)
+    moneda = models.CharField(max_length=3)
+    justificacion = models.TextField()
+    decidida_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="ofertas_compra_adjudicadas",
+    )
+    decidida_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["partida_solicitud__orden", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["adjudicacion", "partida_solicitud"],
+                name="compras_adjudicacion_partida_unica",
+            ),
+            models.CheckConstraint(
+                condition=Q(cantidad__gt=0), name="compras_adjudicacion_cantidad_gt_0",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.candidato_id:
+            if self.candidato.partida_solicitud_id != self.partida_solicitud_id:
+                raise ValidationError("El candidato no corresponde a la partida adjudicada.")
+            if self.candidato.oferta_id != self.oferta_id:
+                raise ValidationError("La oferta no corresponde al candidato presentado.")
+            if self.candidato.validacion_alcance_id != self.adjudicacion.validacion_alcance_id:
+                raise ValidationError("El candidato pertenece a otra versión de alcance.")
+
+    def save(self, *args, **kwargs):
+        if self.adjudicacion_id and self.adjudicacion.estado == AdjudicacionCompra.Estado.AUTORIZADA:
+            raise ValidationError("No se puede modificar una adjudicación autorizada.")
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class HistorialAdjudicacionCompra(models.Model):
+    class Accion(models.TextChoices):
+        BORRADOR = "BORRADOR", "Decisión guardada"
+        AUTORIZADA = "AUTORIZADA", "Adjudicación autorizada"
+        DEVUELTA = "DEVUELTA", "Devuelta a Compras"
+        RECHAZADA = "RECHAZADA", "Rechazada"
+        DELEGADA = "DELEGADA", "Decisión delegada"
+        DELEGACION_REVOCADA = "DELEGACION_REVOCADA", "Delegación revocada"
+
+    adjudicacion = models.ForeignKey(
+        AdjudicacionCompra, on_delete=models.PROTECT, related_name="historial",
+    )
+    accion = models.CharField(max_length=24, choices=Accion.choices)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    observaciones = models.TextField(blank=True)
+    clave_idempotencia = models.UUIDField(unique=True, blank=True, null=True)
+    huella_operacion = models.CharField(max_length=64, blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creado_en", "-pk"]
+
+
+class DelegacionAdjudicacionCompra(models.Model):
+    class Estado(models.TextChoices):
+        ACTIVA = "ACTIVA", "Activa"
+        REVOCADA = "REVOCADA", "Revocada"
+        VENCIDA = "VENCIDA", "Vencida"
+        UTILIZADA = "UTILIZADA", "Utilizada"
+
+    adjudicacion = models.ForeignKey(
+        AdjudicacionCompra, on_delete=models.PROTECT, related_name="delegaciones",
+    )
+    delegante = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="delegaciones_adjudicacion_otorgadas",
+    )
+    delegado = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="delegaciones_adjudicacion_recibidas",
+    )
+    alcance = models.TextField()
+    vence_en = models.DateTimeField(blank=True, null=True)
+    estado = models.CharField(max_length=16, choices=Estado.choices, default=Estado.ACTIVA)
+    creada_en = models.DateTimeField(auto_now_add=True)
+    revocada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, blank=True, null=True,
+        related_name="delegaciones_adjudicacion_revocadas",
+    )
+    revocada_en = models.DateTimeField(blank=True, null=True)
+
+    @property
+    def vigente(self):
+        return self.estado == self.Estado.ACTIVA and (
+            self.vence_en is None or self.vence_en > timezone.now()
+        )
 
 
 class SeleccionPropuestaCompra(models.Model):
@@ -516,14 +1110,19 @@ class SeleccionPropuestaCompra(models.Model):
 
     def clean(self):
         super().clean()
+        from .services.alcances import cantidad_objetivo_partida
+
         if self.partida_solicitud_id and self.comparativo_id and self.partida_solicitud.solicitud_id != self.comparativo.solicitud_id:
             raise ValidationError("La partida no pertenece al comparativo.")
         if self.oferta_id and self.partida_solicitud_id and self.oferta.partida_solicitud_id != self.partida_solicitud_id:
             raise ValidationError("La oferta no corresponde a la partida seleccionada.")
         if self.oferta_id and not self.oferta.seleccionable:
             raise ValidationError("La oferta no puede seleccionarse mientras su alternativa técnica no esté aprobada.")
-        if self.cantidad <= 0 or (self.partida_solicitud_id and self.cantidad > self.partida_solicitud.cantidad_solicitada):
-            raise ValidationError({"cantidad": "La cantidad seleccionada debe ser positiva y no exceder la solicitada."})
+        if self.cantidad <= 0 or (
+            self.partida_solicitud_id
+            and self.cantidad > cantidad_objetivo_partida(self.partida_solicitud)
+        ):
+            raise ValidationError({"cantidad": "La cantidad seleccionada debe ser positiva y no exceder el alcance autorizado."})
         if self.oferta_id and self.cantidad > self.oferta.cantidad_ofertada:
             raise ValidationError({"cantidad": "La cantidad seleccionada excede la ofertada."})
         if not (self.justificacion or "").strip():
@@ -716,7 +1315,19 @@ class OrdenCompra(models.Model):
     uuid = models.UUIDField(default=uuid_lib.uuid4, unique=True, editable=False)
     clave_idempotencia = models.UUIDField(unique=True, editable=False)
     folio = models.CharField(max_length=36, unique=True, editable=False)
-    autorizacion = models.ForeignKey(SolicitudAutorizacionCompra, on_delete=models.PROTECT, related_name="ordenes")
+    # Expedientes anteriores usan autorizacion; ALCANCE_V1 usa adjudicacion.
+    autorizacion = models.ForeignKey(
+        SolicitudAutorizacionCompra, on_delete=models.PROTECT, related_name="ordenes",
+        null=True, blank=True,
+    )
+    adjudicacion = models.ForeignKey(
+        AdjudicacionCompra, on_delete=models.PROTECT, related_name="ordenes",
+        null=True, blank=True,
+    )
+    cotizacion_origen = models.ForeignKey(
+        CotizacionProveedor, on_delete=models.PROTECT, related_name="ordenes_adjudicadas",
+        null=True, blank=True,
+    )
     proveedor = models.ForeignKey(Proveedor, on_delete=models.PROTECT, related_name="ordenes_compra")
     moneda = models.CharField(max_length=3)
     modalidad = models.CharField(max_length=20, choices=CotizacionProveedor.Modalidad.choices)
@@ -728,6 +1339,30 @@ class OrdenCompra(models.Model):
     creada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="ordenes_compra_creadas")
     creada_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(autorizacion__isnull=False, adjudicacion__isnull=True)
+                    | Q(autorizacion__isnull=True, adjudicacion__isnull=False)
+                ),
+                name="compras_oc_origen_exclusivo",
+            ),
+            models.UniqueConstraint(
+                fields=["adjudicacion", "cotizacion_origen"],
+                name="compras_oc_adjud_cotiz_unica",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if bool(self.autorizacion_id) == bool(self.adjudicacion_id):
+            raise ValidationError("La orden requiere autorización histórica o adjudicación, no ambas.")
+        if self.adjudicacion_id and not self.cotizacion_origen_id:
+            raise ValidationError("La orden adjudicada requiere la cotización ganadora.")
+        if self.autorizacion_id and self.cotizacion_origen_id:
+            raise ValidationError("La cotización de origen nueva no corresponde al expediente histórico.")
 
     def save(self, *args, **kwargs):
         if not self.folio:

@@ -920,7 +920,9 @@ def proyectos_resultado_almacen(request, pk):
 def proyectos_consultar_programacion(request, requisicion_pk, pk):
     """Consulta histórica para Proyectos; nunca habilita programación."""
     request.puede_editar_programacion = False
-    return _programar_servicio_direccion(request, requisicion_pk, pk)
+    return _programar_servicio_direccion(
+        request, requisicion_pk, pk, retorno_proyectos=True
+    )
 
 
 @login_required
@@ -1318,7 +1320,7 @@ def requisicion_material_confirmar_decisiones_proyectos(request, pk):
     )
 
 
-def _programar_servicio_direccion(request, requisicion_pk, pk):
+def _programar_servicio_direccion(request, requisicion_pk, pk, *, retorno_proyectos=False):
     preparacion = get_object_or_404(
         PreparacionServicioAlmacen.objects
         .select_related(
@@ -1631,6 +1633,11 @@ def _programar_servicio_direccion(request, requisicion_pk, pk):
         ),
         "solo_lectura": solo_lectura,
         "motivo_solo_lectura": motivo_solo_lectura,
+        "url_volver_programacion": (
+            f"{reverse('proyectos:servicios_programados')}?embed=1"
+            if retorno_proyectos
+            else f"{reverse('direccion:programacion_servicios')}?embed=1"
+        ),
         "solicitud_reprogramacion": solicitud_reprogramacion,
         "fecha_formulario": (
             horario_sugerido.date() if horario_sugerido else preparacion.fecha_programada

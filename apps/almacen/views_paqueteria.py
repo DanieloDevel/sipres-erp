@@ -1,11 +1,12 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.core.exceptions import ValidationError
 from decimal import Decimal, InvalidOperation
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 from uuid import uuid4
 
@@ -18,13 +19,16 @@ from .forms_paqueteria import (
     PaqueteIdentificacionForm,
     PaqueteRecepcionForm,
 )
-from .models import PaqueteAlmacen
+from .models import AlmacenFisico, PaqueteAlmacen
 from apps.compras.models import (
     AsignacionDestinoContenidoCompra,
     ConciliacionContenidoCompra,
     DestinoSolicitudCompra,
     EnvioOrdenCompra,
     RecepcionCompra,
+    ConfirmacionProveedorCompra,
+    OrdenCompra,
+    PartidaRecepcionCompra,
 )
 from apps.compras.services.recepciones import registrar_recepcion_compra
 from .services.paqueteria import (
@@ -46,7 +50,7 @@ def _detalle_url(paquete):
 @permiso_modulo_required("ALMACEN", "ver")
 def paqueteria_index(request):
     paquetes = PaqueteAlmacen.objects.select_related(
-        "almacen_receptor", "ubicacion_resguardo", "trabajador_destinatario",
+        "almacen_receptor", "ubicacion_resguardo", "trabajador_destinatario", "orden_compra_esperada",
     )
     q = request.GET.get("q", "").strip()
     estado = request.GET.get("estado", "").strip()
@@ -63,7 +67,60 @@ def paqueteria_index(request):
     if clasificacion:
         paquetes = paquetes.filter(clasificacion=clasificacion)
     pagina = Paginator(paquetes, 25).get_page(request.GET.get("page"))
+
+    # Lista de preavisos derivados de pedidos confirmados. No se crea un
+    # PaqueteAlmacen hasta que personal autorizado registra recepción física.
+    confirmaciones = list(
+        ConfirmacionProveedorCompra.objects.filter(pedido_confirmado=True)
+        .exclude(orden__estado=OrdenCompra.Estado.CANCELADA)
+        .select_related("orden__proveedor")
+        .prefetch_related("orden__partidas", "orden__envios")
+        .order_by("-registrado_en")[:150]
+    )
+    ordenes_ids = [c.orden_id for c in confirmaciones]
+    recibidas = {
+        fila["partida_envio__partida_orden_id"]: fila["total"]
+        for fila in (
+            PartidaRecepcionCompra.objects.filter(recepcion__envio__orden_id__in=ordenes_ids)
+            .values("partida_envio__partida_orden_id")
+            .annotate(total=Sum("cantidad_recibida"))
+        )
+    }
+    ids_almacen = set()
+    for confirmacion in confirmaciones:
+        for partida in confirmacion.orden.partidas.all():
+            ids_almacen.update(
+                item.get("almacen_id") for item in (partida.destino_snapshot or [])
+                if isinstance(item, dict) and item.get("almacen_id")
+            )
+    almacenes = AlmacenFisico.objects.in_bulk(ids_almacen) if ids_almacen else {}
+    proximas_entregas = []
+    for confirmacion in confirmaciones:
+        orden = confirmacion.orden
+        pendientes = []
+        for partida in orden.partidas.all():
+            falta = max(partida.cantidad - (recibidas.get(partida.pk) or Decimal("0")), Decimal("0"))
+            if falta > 0:
+                pendientes.append(f"{falta:g} {partida.unidad} · {partida.descripcion}")
+        if not pendientes:
+            continue
+        envios = list(orden.envios.all())
+        enviado = any(e.estado in (EnvioOrdenCompra.Estado.ENVIADO, EnvioOrdenCompra.Estado.ENTREGA_REPORTADA) for e in envios)
+        nombres_destino = sorted({
+            str(almacenes[destino["almacen_id"]])
+            for partida in orden.partidas.all()
+            for destino in (partida.destino_snapshot or [])
+            if isinstance(destino, dict) and destino.get("almacen_id") in almacenes
+        })
+        proximas_entregas.append({
+            "orden": orden, "confirmacion": confirmacion,
+            "materiales": pendientes, "almacenes": nombres_destino,
+            "envio_reportado": enviado,
+            "guias": [e.guia for e in envios if e.guia and e.estado != EnvioOrdenCompra.Estado.CANCELADO],
+        })
+    proximas_entregas.sort(key=lambda x: (x["confirmacion"].entrega_estimada is None, x["confirmacion"].entrega_estimada or timezone.localdate(), x["orden"].pk))
     return render(request, "almacen/paqueteria/index.html", {
+        "proximas_entregas": proximas_entregas,
         "pagina": pagina, "q": q, "estado": estado, "clasificacion": clasificacion,
         "estados": PaqueteAlmacen.Estado.choices,
         "clasificaciones": PaqueteAlmacen.Clasificacion.choices,
@@ -73,7 +130,29 @@ def paqueteria_index(request):
 @login_required
 @permiso_modulo_required("ALMACEN", "preparar_material")
 def paqueteria_registrar(request):
-    form = PaqueteRecepcionForm(request.POST or None, request.FILES or None)
+    initial = {}
+    if request.method == "GET":
+        orden_id = request.GET.get("orden_compra", "")
+        if orden_id.isdecimal():
+            orden = (OrdenCompra.objects.filter(pk=int(orden_id), confirmacion_proveedor__pedido_confirmado=True)
+                     .exclude(estado=OrdenCompra.Estado.CANCELADA)
+                     .prefetch_related("partidas").first())
+            if orden:
+                destinos = {
+                    int(item["almacen_id"])
+                    for partida in orden.partidas.all()
+                    for item in (partida.destino_snapshot or [])
+                    if isinstance(item, dict) and str(item.get("almacen_id", "")).isdigit()
+                }
+                materiales = ", ".join(f"{partida.cantidad:g} {partida.unidad} · {partida.descripcion}" for partida in orden.partidas.all())
+                initial = {
+                    "orden_compra_esperada": orden.pk,
+                    "clasificacion": PaqueteAlmacen.Clasificacion.REABASTECIMIENTO,
+                    "descripcion_contenido": materiales,
+                }
+                if len(destinos) == 1:
+                    initial["almacen_receptor"] = next(iter(destinos))
+    form = PaqueteRecepcionForm(request.POST or None, request.FILES or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
             paquete = registrar_paquete(form=form, usuario=request.user)
@@ -101,12 +180,24 @@ def paqueteria_detalle(request, pk):
     envio_id = request.GET.get("envio_compra", "")
     envio_seleccionado = None
     if envio_id.isdecimal() and not hasattr(paquete, "recepcion_compra"):
-        envio_seleccionado = EnvioOrdenCompra.objects.filter(pk=int(envio_id)).exclude(
+        consulta_envio = EnvioOrdenCompra.objects.filter(pk=int(envio_id)).exclude(
             estado=EnvioOrdenCompra.Estado.CANCELADO,
-        ).prefetch_related("partidas__partida_orden").first()
+        )
+        if paquete.orden_compra_esperada_id:
+            consulta_envio = consulta_envio.filter(orden_id=paquete.orden_compra_esperada_id)
+        envio_seleccionado = consulta_envio.prefetch_related("partidas__partida_orden").first()
     envios_compra = EnvioOrdenCompra.objects.exclude(
         estado=EnvioOrdenCompra.Estado.CANCELADO,
-    ).select_related("orden").order_by("-pk")[:100]
+    ).select_related("orden").order_by("-pk")
+    if paquete.orden_compra_esperada_id:
+        envios_compra = envios_compra.filter(orden_id=paquete.orden_compra_esperada_id)
+    else:
+        envios_compra = envios_compra[:100]
+    if not envio_id and paquete.orden_compra_esperada_id and not hasattr(paquete, "recepcion_compra"):
+        envios_existentes = list(envios_compra[:2])
+        if len(envios_existentes) == 1:
+            envio_seleccionado = (EnvioOrdenCompra.objects.filter(pk=envios_existentes[0].pk)
+                                  .prefetch_related("partidas__partida_orden").first())
     conciliaciones_destino = []
     if hasattr(paquete, "recepcion_compra"):
         conciliaciones = list(
@@ -263,6 +354,9 @@ def paqueteria_vincular_compra(request, pk):
         messages.error(request, "Selecciona un envío válido.")
         return redirect(_detalle_url(paquete))
     envio = get_object_or_404(EnvioOrdenCompra, pk=int(envio_id))
+    if paquete.orden_compra_esperada_id and envio.orden_id != paquete.orden_compra_esperada_id:
+        messages.error(request, "El envío no corresponde al pedido esperado al registrar la llegada.")
+        return redirect(_detalle_url(paquete))
     partidas = {}
     for item in envio.partidas.all():
         recibida = request.POST.get(f"recibida_{item.pk}", "0")

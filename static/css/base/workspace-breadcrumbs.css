@@ -1,0 +1,82 @@
+.workspace-breadcrumbs {
+    min-width: 0;
+    padding: 0 10px;
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+}
+
+.workspace-breadcrumbs[hidden] { display: none; }
+
+.workspace-breadcrumbs-list {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.workspace-breadcrumbs-item {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    flex: 0 0 auto;
+}
+
+.workspace-breadcrumbs-item:not(:last-child)::after {
+    content: "›";
+    margin: 0 8px;
+    color: var(--color-gray-normal);
+}
+
+.workspace-breadcrumbs a,
+.workspace-breadcrumbs-label,
+.workspace-breadcrumbs-current {
+    display: inline-block;
+    max-width: min(34vw, 300px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.workspace-breadcrumbs a {
+    color: var(--primary);
+    text-decoration: none;
+    border-radius: 5px;
+}
+
+.workspace-breadcrumbs a:hover { text-decoration: underline; }
+.workspace-breadcrumbs a:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+.workspace-breadcrumbs-current { color: var(--text-primary); font-weight: 650; }
+
+html[data-theme="dark"] .workspace-breadcrumbs,
+body.theme-dark .workspace-breadcrumbs { color: var(--color-gray-light); }
+html[data-theme="dark"] .workspace-breadcrumbs-current,
+body.theme-dark .workspace-breadcrumbs-current { color: var(--color-white); }
+html[data-theme="dark"] .workspace-breadcrumbs a,
+body.theme-dark .workspace-breadcrumbs a { color: var(--sipres-primary-soft); }
+
+@media (max-width: 768px) {
+    .workspace-breadcrumbs { padding: 0 6px; font-size: 0.73rem; }
+    .workspace-breadcrumbs a,
+    .workspace-breadcrumbs-label,
+    .workspace-breadcrumbs-current { max-width: 52vw; }
+    .workspace-breadcrumbs-item:not(:last-child)::after { margin: 0 6px; }
+    .workspace-body {
+        min-height: calc(100dvh - var(--topbar-height) - 82px) !important;
+        height: calc(100dvh - var(--topbar-height) - 82px) !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .workspace-body {
+        min-height: calc(100dvh - var(--topbar-height) - 78px) !important;
+        height: calc(100dvh - var(--topbar-height) - 78px) !important;
+    }
+}

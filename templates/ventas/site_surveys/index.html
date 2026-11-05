@@ -259,6 +259,16 @@
     </div>
 </div>
 <script src="{% static 'js/modules/ventas/cotizaciones/importar_site_survey.js' %}?v=2"></script>
+{% if abrir_importacion_site_survey %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var modal = document.getElementById('modalImportarSiteSurvey');
+    if (modal && window.bootstrap) {
+        window.bootstrap.Modal.getOrCreateInstance(modal).show();
+    }
+});
+</script>
+{% endif %}
 {% endif %}
 
 {% endblock %}

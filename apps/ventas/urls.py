@@ -271,6 +271,11 @@ urlpatterns = [
         name="proyectos_cotizaciones_aprobadas",
     ),
     path(
+        "cotizaciones/<int:pk>/solicitar-ajuste-cliente/",
+        views.cotizacion_solicitar_ajuste_cliente,
+        name="cotizacion_solicitar_ajuste_cliente",
+    ),
+    path(
         "cotizaciones/<int:pk>/copiar-version/",
         views.cotizacion_copiar_nueva_version,
         name="cotizacion_copiar_nueva_version",
@@ -446,3 +451,48 @@ urlpatterns = [
         name="cliente_opciones_ajax",
     ),
 ]
+
+# Defensa en profundidad para acceso directo: protege también POST/JSON y no
+# solo enlaces de las bandejas. Se excluyen deliberadamente las revisiones
+# de Dirección/Proyectos y las vistas de consulta transversal por expediente.
+from apps.ventas.services.bandeja_cotizador import (
+    proteger_cotizacion_trabajo,
+    proteger_site_survey_trabajo,
+)
+
+_RUTAS_COTIZACION_TRABAJO = {
+    "cotizacion_detail", "cotizacion_agregar_producto", "cotizacion_agregar_manual",
+    "cotizacion_enviar_revision", "cotizacion_agregar_servicio_sugerido",
+    "cotizacion_ignorar_servicio_sugerido", "cotizacion_preview",
+    "cotizacion_reordenar_detalles", "cotizacion_configuracion_ajax",
+    "cotizacion_validar_ajax", "cotizacion_detalles_guardar_cambios_ajax",
+    "cotizacion_duplicado_aceptar_ajax", "cotizacion_duplicado_eliminar_ajax",
+    "cotizacion_copiar_nueva_version",
+}
+_RUTAS_DETALLE_TRABAJO = {
+    "cotizacion_detalle_delete", "cotizacion_detalle_update",
+    "cotizacion_detalle_duplicar", "cotizacion_detalle_mejorar_titulo",
+    "cotizacion_detalle_guardar_catalogo", "cotizacion_detalle_inline_update",
+    "cotizacion_producto_imagen_guardar_ajax", "cotizacion_producto_imagen_eliminar_ajax",
+    "consultar_existencia_detalle_ajax", "guardar_clave_sat_detalle_ajax",
+}
+_RUTAS_SITE_SURVEY_TRABAJO = {
+    "site_survey_detail", "site_survey_marcar_revisado",
+    "site_survey_vincular_instalador", "site_survey_registrar_cliente",
+    "site_survey_vincular_cliente",
+    "site_survey_crear_expediente", "site_survey_crear_cotizacion",
+    "site_survey_sugerencias_cotizacion", "site_survey_agregar_sugerencia_cotizacion",
+    "site_survey_agregar_sugerencias_masivas",
+    "site_survey_completar_revision_propuestas", "site_survey_recuperar_propuesta",
+}
+for _patron in urlpatterns:
+    if _patron.name in _RUTAS_COTIZACION_TRABAJO:
+        _patron.callback = proteger_cotizacion_trabajo(_patron.callback)
+    elif _patron.name in _RUTAS_DETALLE_TRABAJO:
+        _patron.callback = proteger_cotizacion_trabajo(_patron.callback, tipo="detalle")
+    elif _patron.name in {"cotizacion_pdf", "cotizacion_revision_pdf"}:
+        _patron.callback = proteger_cotizacion_trabajo(_patron.callback, tipo="pdf")
+    elif _patron.name == "cotizacion_versiones":
+        _patron.callback = proteger_cotizacion_trabajo(_patron.callback, tipo="versiones")
+    elif _patron.name in _RUTAS_SITE_SURVEY_TRABAJO:
+        _patron.callback = proteger_site_survey_trabajo(_patron.callback)

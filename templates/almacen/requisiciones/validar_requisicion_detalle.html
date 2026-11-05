@@ -10,6 +10,7 @@
       href="{% static 'css/modules/almacen/pages/validar_requisicion_detalle_simple.css' %}?v=1">
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/pages/validar_requisicion_sipres.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/components/referencia_visual_material.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -31,7 +32,9 @@
         </div>
 
 
-        <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
+        <a data-loader-link="true" data-loader-title="Volviendo a materiales..."
+           data-loader-text="Cargando la relación de partidas."
+           href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
            class="sipres-btn sipres-btn-secondary">
 
             <i class="bi bi-arrow-left"></i>
@@ -130,20 +133,7 @@
 
                 <div class="validar-detalle-producto-img">
 
-                    {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
-
-                        <img src="{{ detalle.producto_cotizable.imagen_url_protegida }}"
-                             alt="{{ detalle.descripcion }}">
-
-                    {% else %}
-
-                        <div class="validar-detalle-img-placeholder">
-
-                            <i class="bi bi-box"></i>
-
-                        </div>
-
-                    {% endif %}
+                    {% include 'components/referencia_visual_material.html' with url=validacion.referencia_visual.imagen_cotizacion_url fuente='Partida original de cotización' etiqueta=detalle.descripcion identificador=validacion.pk %}
 
                 </div>
 
@@ -405,6 +395,12 @@
             {% if validacion.producto_resultado %}
 
                 <div class="validar-detalle-encontrado">
+
+                    {% if validacion.producto_exacto %}
+                        {% include 'components/referencia_visual_material.html' with url=validacion.referencia_visual.imagen_producto_almacen_url fuente='Producto encontrado' etiqueta=validacion.producto_exacto.nombre identificador='exacto' %}
+                    {% else %}
+                        {% include 'components/referencia_visual_material.html' with url=validacion.referencia_visual.imagen_alternativa_url fuente='Producto alternativo' etiqueta=validacion.producto_alternativo.nombre identificador='alternativa' %}
+                    {% endif %}
 
                     <div class="validar-detalle-encontrado-icono">
                         <i class="bi bi-box-seam"></i>

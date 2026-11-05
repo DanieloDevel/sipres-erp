@@ -147,20 +147,11 @@
                                 </a>
 
                                 {% if cotizacion.estado == "RECHAZADA" %}
-                                <form method="post"
-                                      action="{% url 'ventas:cotizacion_copiar_nueva_version' cotizacion.pk %}"
-                                      class="d-inline"
-                                      data-sipres-confirm="true" data-confirm-title="Crear nueva versión"
-                                      data-confirm-message="¿Deseas crear una nueva versión editable desde esta cotización rechazada?">
-                                    {% csrf_token %}
-
-                                    <button type="submit"
-                                            class="btn btn-sm btn-primary"
-                                            title="Copiar a nueva versión">
-                                        <i class="bi bi-files"></i>
-                                        Crear nueva versión
-                                    </button>
-                                </form>
+                                    <a href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=versiones"
+                                       class="btn btn-sm btn-outline-warning">
+                                        <i class="bi bi-arrow-repeat"></i>
+                                        {% if cotizacion.acciones_ajuste.puede_avisar %}Gestionar ajuste{% elif cotizacion.acciones_ajuste.puede_crear %}Crear nueva versión{% else %}Ver rechazo{% endif %}
+                                    </a>
                                 {% endif %}
                             </div>
                         </td>

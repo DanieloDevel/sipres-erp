@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 
 from apps.sistema.models import EventoOperativo
@@ -58,8 +59,26 @@ def _snapshot_cotizacion(cotizacion):
 
 def presentar_ofertas_comparables(partidas):
     """Anota ofertas para la UI sin persistir ni inferir compatibilidad técnica."""
+    partidas = list(partidas)
+    ofertas_por_partida = {
+        partida.pk: list(partida.ofertas_proveedor.all()) for partida in partidas
+    }
+    ofertas_todas = [
+        oferta for ofertas in ofertas_por_partida.values() for oferta in ofertas
+    ]
+    cotizaciones_ids = {oferta.cotizacion_id for oferta in ofertas_todas}
+    cantidades_por_cotizacion = {
+        fila["cotizacion_id"]: fila["total"]
+        for fila in PartidaCotizacionProveedor.objects.filter(
+            cotizacion_id__in=cotizaciones_ids
+        ).values("cotizacion_id").annotate(total=Count("pk"))
+    }
+    for oferta in ofertas_todas:
+        oferta.cotizacion._numero_partidas_comparativo = (
+            cantidades_por_cotizacion.get(oferta.cotizacion_id, 0)
+        )
     for partida in partidas:
-        ofertas = list(partida.ofertas_proveedor.all())
+        ofertas = ofertas_por_partida[partida.pk]
         partida.ofertas_presentadas = ofertas
         comparables = []
         for oferta in ofertas:
@@ -93,6 +112,8 @@ def presentar_ofertas_comparables(partidas):
 
 @transaction.atomic
 def crear_cotizacion_proveedor(*, solicitud, usuario, datos, partidas, clave_idempotencia, documento=None):
+    from .alcances import cantidades_autorizadas
+
     solicitud = SolicitudCompra.objects.select_for_update().get(pk=solicitud.pk, activo=True)
     existente = CotizacionProveedor.objects.filter(clave_idempotencia=clave_idempotencia).first()
     if existente:
@@ -101,6 +122,14 @@ def crear_cotizacion_proveedor(*, solicitud, usuario, datos, partidas, clave_ide
         return existente
     if not partidas:
         raise ValidationError("La propuesta requiere al menos una partida.")
+    limites = cantidades_autorizadas(solicitud)
+    if limites is not None:
+        for item in partidas:
+            limite = limites.get(item["partida"].pk)
+            if limite is None or limite <= 0:
+                raise ValidationError("La propuesta contiene una partida no autorizada para cotizar.")
+            if item["cantidad"] > limite:
+                raise ValidationError("La propuesta excede la cantidad autorizada por Dirección.")
     cotizacion = CotizacionProveedor.objects.create(
         solicitud=solicitud, capturada_por=usuario,
         clave_idempotencia=clave_idempotencia, **datos,
@@ -162,6 +191,12 @@ def actualizar_cotizacion_proveedor(*, cotizacion_id, usuario, datos, partidas, 
         for campo, valor in valores.items():
             setattr(linea, campo, valor)
         linea.save()
+    if cotizacion.solicitud.flujo_comercial_version == SolicitudCompra.FlujoComercial.ALCANCE_V1:
+        from .candidatos import invalidar_candidatos_por_cotizacion
+        invalidar_candidatos_por_cotizacion(
+            cotizacion=cotizacion, usuario=usuario,
+            motivo="La cotización cambió y debe volver a confirmarse como candidata.",
+        )
     if cotizacion.descuento > cotizacion.subtotal:
         raise ValidationError("El descuento global no puede exceder el subtotal de la propuesta.")
     if documento:
@@ -204,7 +239,13 @@ def actualizar_cotizacion_proveedor(*, cotizacion_id, usuario, datos, partidas, 
 
 @transaction.atomic
 def seleccionar_oferta(*, solicitud_id, partida_id, oferta_id, cantidad, justificacion, usuario):
+    from .alcances import cantidad_objetivo_partida
+
     solicitud = SolicitudCompra.objects.select_for_update().get(pk=solicitud_id, activo=True)
+    if solicitud.flujo_comercial_version == SolicitudCompra.FlujoComercial.ALCANCE_V1:
+        raise ValidationError(
+            "En ALCANCE_V1 Compras preselecciona candidatos; la oferta ganadora corresponde a Dirección."
+        )
     partida = PartidaSolicitudCompra.objects.select_for_update().get(
         pk=partida_id, solicitud=solicitud,
         estado_revision=PartidaSolicitudCompra.EstadoRevision.PROCEDE,
@@ -212,6 +253,8 @@ def seleccionar_oferta(*, solicitud_id, partida_id, oferta_id, cantidad, justifi
     oferta = PartidaCotizacionProveedor.objects.select_related("cotizacion").get(
         pk=oferta_id, partida_solicitud=partida, cotizacion__solicitud=solicitud,
     )
+    if cantidad > cantidad_objetivo_partida(partida):
+        raise ValidationError("La selección excede la cantidad autorizada por Dirección.")
     comparativo, _ = ComparativoCompra.objects.select_for_update().get_or_create(solicitud=solicitud)
     if comparativo.estado == ComparativoCompra.Estado.PREPARADO:
         raise ValidationError("El comparativo ya está preparado para autorización.")
@@ -268,9 +311,18 @@ def validar_alternativa(*, oferta_id, decision, observaciones, usuario):
 
 @transaction.atomic
 def preparar_comparativo(*, solicitud_id, usuario):
+    from .alcances import cantidades_autorizadas
+
     solicitud = SolicitudCompra.objects.select_for_update().get(pk=solicitud_id, activo=True)
+    if solicitud.flujo_comercial_version == SolicitudCompra.FlujoComercial.ALCANCE_V1:
+        raise ValidationError(
+            "En ALCANCE_V1 utiliza la presentación de proveedores candidatos a Dirección."
+        )
     comparativo, _ = ComparativoCompra.objects.select_for_update().get_or_create(solicitud=solicitud)
     partidas = list(solicitud.partidas.filter(estado_revision=PartidaSolicitudCompra.EstadoRevision.PROCEDE))
+    limites = cantidades_autorizadas(solicitud)
+    if limites is not None:
+        partidas = [partida for partida in partidas if limites.get(partida.pk, Decimal("0")) > 0]
     selecciones = list(comparativo.selecciones.select_related("oferta__cotizacion", "oferta").all())
     if not partidas or {s.partida_solicitud_id for s in selecciones} != {p.pk for p in partidas}:
         raise ValidationError("Selecciona una propuesta para cada partida que procede.")
@@ -278,8 +330,17 @@ def preparar_comparativo(*, solicitud_id, usuario):
         raise ValidationError("Todas las selecciones requieren información fiscal comparable y validaciones técnicas completas.")
     for seleccion in selecciones:
         seleccion.full_clean()
-        if seleccion.cantidad != seleccion.partida_solicitud.cantidad_solicitada:
-            raise ValidationError("Cada selección debe cubrir la cantidad requerida antes de preparar el comparativo.")
+        cantidad_objetivo = (
+            limites[seleccion.partida_solicitud_id]
+            if limites is not None else seleccion.partida_solicitud.cantidad_solicitada
+        )
+        if seleccion.cantidad != cantidad_objetivo:
+            raise ValidationError("Cada selección debe cubrir el alcance autorizado antes de preparar el comparativo.")
+    # Preparación, autorización y órdenes deben aceptar exactamente la misma
+    # combinación económica. Esta función agrupa cada propuesta una sola vez y
+    # rechaza subconjuntos con ajustes globales no distribuidos.
+    from .autorizaciones import construir_snapshot_autorizacion
+    construir_snapshot_autorizacion(comparativo)
     comparativo.estado = ComparativoCompra.Estado.PREPARADO
     comparativo.preparado_por = usuario
     comparativo.preparado_en = timezone.now()

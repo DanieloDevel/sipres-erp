@@ -1,0 +1,127 @@
+{% extends 'base/base_embed.html' %}{% load static %}
+{% block title %}{{ presentacion.folio }} | Dirección{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}"><link rel="stylesheet" href="{% static 'css/components/referencia_visual_material.css' %}">{% endblock %}
+{% block content %}
+<main class="compras-page container-fluid py-4">
+  <header class="compras-header mb-4"><div><span class="compras-kicker">Adjudicación económica · versión {{ presentacion.version }}</span><h1>{{ presentacion.folio }}</h1><p>{{ presentacion.comparativo.solicitud.folio }} · <span class="badge {% if presentacion.estado == 'PRESENTADA' %}text-bg-warning{% elif presentacion.estado == 'RECHAZADA' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ presentacion.get_estado_display }}</span></p></div><a class="btn btn-outline-secondary" href="{% url 'direccion:presentaciones_candidatos' %}?embed=1">Bandeja</a></header>
+  <div class="alert alert-info"><strong>Dirección elige ahora los proveedores ganadores.</strong> Esta decisión autoriza el gasto, pero no ejecuta pagos, pedidos, órdenes ni movimientos de inventario.</div>
+  <section class="card compras-card mb-3"><div class="card-body"><div class="row g-3"><div class="col-md-3"><span class="compras-label">Alcance autorizado</span><strong>{{ presentacion.validacion_alcance.folio }} · v{{ presentacion.validacion_alcance.version }}</strong></div><div class="col-md-3"><span class="compras-label">Presentada por</span><strong>{{ presentacion.enviada_por.get_full_name|default:presentacion.enviada_por.username }}</strong></div><div class="col-md-3"><span class="compras-label">Adjudicación</span><strong>{% if adjudicacion %}{{ adjudicacion.folio }} · {{ adjudicacion.get_estado_display }}{% else %}Sin decisión guardada{% endif %}</strong></div><div class="col-md-3"><span class="compras-label">Huella presentada</span><code>{{ presentacion.huella_snapshot|slice:':16' }}…</code></div></div></div></section>
+
+  {% if puede_editar_adjudicacion %}
+  <form method="post" action="{% url 'direccion:presentacion_candidatos_adjudicar' presentacion.pk %}">
+    {% csrf_token %}{{ decision_form.clave_idempotencia }}
+  {% endif %}
+  <section class="card compras-card mb-3" id="comparativo-direccion">
+    <div class="card-body">
+      <div class="d-flex flex-wrap gap-2 justify-content-between align-items-start mb-3">
+        <div>
+          <h2 class="h5 mb-1"><i class="bi bi-columns-gap" aria-hidden="true"></i> Comparativo para decisión de Dirección</h2>
+          <p class="text-muted small mb-0">Ofertas que Compras presentó en esta versión. La recomendación comercial no obliga a elegir el menor precio; Dirección decide y justifica la elección.</p>
+        </div>
+        <span class="badge text-bg-light border">Presentación v{{ presentacion.version }} · inmutable</span>
+      </div>
+      <div class="alert alert-secondary py-2 small" role="note">
+        <strong>Cómo comparar:</strong> contraste descripción, condición y calidad del artículo, disponibilidad, tiempos de entrega, evidencia comercial y costos. El <strong>total de propuesta completa</strong> puede incluir otras partidas o costos globales; no equivale necesariamente al costo aislado de esta partida.
+      </div>
+      {% regroup lineas_presentadas by partida_solicitud_id as partidas_candidatas %}
+      {% for grupo in partidas_candidatas %}
+        <div class="border rounded p-3 mb-3">
+          <div class="d-flex align-items-start gap-3 mb-3">
+            {% with referencia=grupo.list.0.referencia_visual %}
+              {% include 'components/referencia_visual_material.html' with url=referencia.imagen_principal_url fuente=referencia.imagen_principal_fuente etiqueta=grupo.list.0.descripcion_solicitada identificador=grupo.grouper prefijo='comparativo-direccion' only %}
+            {% endwith %}
+            <div>
+              <h3 class="h6 mb-1">Partida {{ grupo.list.0.orden }} · {{ grupo.list.0.descripcion_solicitada }}</h3>
+              <p class="mb-1">Cantidad autorizada: <strong>{{ grupo.list.0.cantidad_autorizada }}</strong> (no modificable).</p>
+              <span class="badge text-bg-secondary">{{ grupo.list|length }} candidato{{ grupo.list|length|pluralize }} presentado{{ grupo.list|length|pluralize }}</span>
+            </div>
+          </div>
+          {% if grupo.list|length == 1 and puede_editar_adjudicacion %}
+            <div class="alert alert-warning small py-2">
+              <strong>Solo se presentó un candidato para esta partida.</strong> Si deseas elegir otro proveedor, usa «Devolver comparativo» y solicita a Compras presentar más ofertas. No es posible adjudicar una cotización que no figure en esta presentación.
+            </div>
+          {% endif %}
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col" style="min-width:235px">Proveedor y artículo ofrecido</th>
+                  <th scope="col" style="min-width:170px">Precio de la partida</th>
+                  <th scope="col" style="min-width:205px">Total y cargos de la propuesta</th>
+                  <th scope="col" style="min-width:190px">Entrega y condiciones</th>
+                  <th scope="col" style="min-width:260px">Criterios y decisión</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in grupo.list %}
+                  <tr>
+                    <td>
+                      <strong>{{ item.proveedor }}</strong><div class="small mt-1">{{ item.descripcion_ofertada }}</div>
+                      {% if item.es_alternativa %}<span class="badge text-bg-warning mt-2">Sustitución técnica: {{ item.estado_tecnico }}</span>{% endif %}
+                    </td>
+                    <td>
+                      <div class="small text-muted">{{ item.cantidad_ofertada }} ofrecidas</div>
+                      <div><strong>{{ item.moneda }} ${{ item.precio_unitario }}</strong> / unidad</div>
+                      <div class="small">Subtotal de partida: <strong>{{ item.moneda }} ${{ item.subtotal_partida }}</strong></div>
+                    </td>
+                    <td>
+                      <strong>{{ item.moneda }} ${{ item.total_propuesta_completa }}</strong>
+                      <div class="small text-muted">Total de cotización completa</div>
+                      <div class="small mt-2">IVA: {{ item.tratamiento_iva }} ({{ item.tasa_iva }}%)</div>
+                      <div class="small">Descuento global: {{ item.moneda }} ${{ item.descuento_global }}</div>
+                      <div class="small">Envío global: {{ item.moneda }} ${{ item.envio_global }}</div>
+                      <div class="small">Otros costos globales: {{ item.moneda }} ${{ item.otros_costos_globales }}</div>
+                    </td>
+                    <td>
+                      <div><strong>Tiempo estimado:</strong> {{ item.tiempo_entrega_general|default:'No indicado' }}</div>
+                      {% if item.tiempo_entrega_partida %}<div class="small">Para esta partida: {{ item.tiempo_entrega_partida }}</div>{% endif %}
+                      <div class="small mt-1"><strong>Vigencia:</strong> {{ item.vigencia_hasta|default:'No indicada' }}</div>
+                      {% if item.condiciones_comerciales %}<div class="small mt-1"><strong>Condiciones:</strong> {{ item.condiciones_comerciales }}</div>{% endif %}
+                    </td>
+                    <td>
+                      <div class="small mb-2"><strong>Compras propone:</strong> {{ item.justificacion_compras|default:'Sin observación' }}</div>
+                      {% if puede_editar_adjudicacion %}
+                        <div class="form-check mb-2">
+                          <input class="form-check-input" type="radio" name="ganador_{{ grupo.grouper }}" value="{{ item.candidato_id }}" id="ganador-{{ item.candidato_id }}" {% if item.seleccionado %}checked{% endif %}>
+                          <label class="form-check-label fw-bold" for="ganador-{{ item.candidato_id }}">Elegir este proveedor</label>
+                        </div>
+                        <label class="form-label small" for="justificacion-{{ item.candidato_id }}">Motivo de Dirección si lo elige</label>
+                        <textarea class="form-control form-control-sm" id="justificacion-{{ item.candidato_id }}" name="justificacion_candidato_{{ item.candidato_id }}" rows="2" placeholder="Ej.: mejor calidad, producto nuevo o garantía verificada">{{ item.justificacion_direccion }}</textarea>
+                      {% elif item.seleccionado %}
+                        <span class="badge text-bg-success">Adjudicado por Dirección</span>
+                        {% if item.justificacion_direccion %}<div class="small mt-1"><strong>Motivo:</strong> {{ item.justificacion_direccion }}</div>{% endif %}
+                      {% else %}
+                        <span class="text-muted small">No adjudicado</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {% empty %}
+        <p class="text-muted">Esta presentación no contiene ofertas candidatas.</p>
+      {% endfor %}
+    </div>
+  </section>
+  {% if puede_editar_adjudicacion %}
+    <section class="card compras-card mb-3"><div class="card-body">
+      <label class="form-label" for="id_observaciones">Observaciones generales</label>
+      {{ decision_form.observaciones }}
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <button class="btn btn-outline-primary" name="accion" value="GUARDAR"><i class="bi bi-save"></i> Guardar en preparación</button>
+        <button class="btn btn-success" name="accion" value="AUTORIZAR"><i class="bi bi-award"></i> Adjudicar y autorizar gasto</button>
+        <button class="btn btn-outline-danger" name="accion" value="RECHAZAR"><i class="bi bi-x-circle"></i> Rechazar</button>
+      </div>
+    </div></section>
+  </form>
+  {% endif %}
+
+  {% if adjudicacion and adjudicacion.estado == 'AUTORIZADA' %}<section class="card compras-card mb-3 border-success"><div class="card-body"><h2 class="h5 text-success">Adjudicación autorizada</h2><p>Autorizada por {{ adjudicacion.autorizada_por.get_full_name|default:adjudicacion.autorizada_por.username }} el {{ adjudicacion.autorizada_en|date:'d/m/Y H:i' }}.</p><div class="d-flex gap-3 flex-wrap">{% for moneda, total in adjudicacion.totales_por_moneda.items %}<span class="badge text-bg-success fs-6">{{ moneda }} ${{ total }}</span>{% endfor %}</div><p class="small text-muted mt-2 mb-0">No se suman monedas distintas. Esto todavía no genera órdenes ni pagos.</p></div></section>{% endif %}
+  {% if presentacion.evidencias.all %}<section class="card compras-card mb-3"><div class="card-body"><h2 class="h5">Evidencias comerciales</h2><div class="d-flex flex-wrap gap-2">{% for evidencia in presentacion.evidencias.all %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'compras:documento_cotizacion' evidencia.documento_id %}" target="_blank" rel="noopener"><i class="bi bi-paperclip"></i> {{ evidencia.documento.nombre|default:'Documento de proveedor' }}</a>{% endfor %}</div></div></section>{% endif %}
+  {% if presentacion.estado == 'PRESENTADA' and adjudicacion.estado != 'AUTORIZADA' %}<section class="card compras-card mb-3"><div class="card-body"><h2 class="h5">Devolver a Compras</h2><form method="post" action="{% url 'direccion:presentacion_candidatos_devolver' presentacion.pk %}">{% csrf_token %}{{ devolver_form.clave_idempotencia }}<label class="form-label" for="id_motivo">Corrección requerida</label>{{ devolver_form.motivo }}<button class="btn btn-outline-danger mt-3">Devolver comparativo</button></form></div></section>{% endif %}
+  {% if puede_delegar and adjudicacion and adjudicacion.estado == 'EN_PREPARACION' %}<section class="card compras-card mb-3"><div class="card-body"><h2 class="h5">Delegación específica</h2><p class="text-muted">Solo habilita esta adjudicación; no concede autorización general ni pagos.</p>{% for delegacion in adjudicacion.delegaciones.all %}{% if delegacion.estado == 'ACTIVA' %}<div class="alert alert-secondary d-flex justify-content-between align-items-center"><span>{{ delegacion.delegado.get_full_name|default:delegacion.delegado.username }} · {{ delegacion.alcance }}</span><form method="post" action="{% url 'direccion:adjudicacion_delegacion_revocar' delegacion.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Revocar</button></form></div>{% endif %}{% endfor %}<form method="post" action="{% url 'direccion:adjudicacion_delegar' adjudicacion.pk %}">{% csrf_token %}{{ delegacion_form.as_p }}<button class="btn btn-outline-primary">Delegar esta operación</button></form></div></section>{% endif %}
+  {% if adjudicacion %}<section class="card compras-card"><div class="card-body"><h2 class="h5">Historial</h2>{% for evento in adjudicacion.historial.all %}<div class="border-start ps-3 mb-3"><strong>{{ evento.get_accion_display }}</strong> · {{ evento.creado_en|date:'d/m/Y H:i' }} · {{ evento.actor.get_full_name|default:evento.actor.username }}{% if evento.observaciones %}<div>{{ evento.observaciones }}</div>{% endif %}</div>{% empty %}<p class="text-muted">Sin eventos registrados.</p>{% endfor %}</div></section>{% endif %}
+</main>
+{% endblock %}

@@ -134,6 +134,7 @@ def recibir_site_survey_api(request):
             )
 
             if expediente:
+                expediente = ExpedienteServicio.objects.select_for_update().get(pk=expediente.pk)
                 cotizador = resolver_cotizador_por_nombre(
                     obtener_valor(payload, "cotizador_nombre", "personal.cotizador_nombre")
                 )
@@ -141,7 +142,7 @@ def recibir_site_survey_api(request):
                     site_survey=site_survey,
                     expediente=expediente,
                     exigir_expediente_elegible=False,
-                    cotizador=cotizador,
+                    cotizador=cotizador if expediente.cotizador_responsable_id is None else None,
                 )
                 site_survey = resultado_vinculacion["site_survey"]
                 expediente = resultado_vinculacion["expediente"]

@@ -93,6 +93,16 @@ class MediaCotizacionesProtegidaTests(TestCase):
         )
         self.assertEqual(respuesta.status_code, 404)
 
+    def test_archivo_referenciado_pero_inexistente_responde_404(self):
+        nombre = self.detalle.imagen_manual.name
+        Path(self.detalle.imagen_manual.path).unlink()
+        self.client.force_login(self.admin)
+
+        respuesta = self.client.get(self.detalle.imagen_manual_url_protegida)
+
+        self.assertEqual(respuesta.status_code, 404)
+        self.assertEqual(self.detalle.imagen_manual.name, nombre)
+
     def test_pdf_usa_uri_local_solo_para_imagen_comercial_permitida(self):
         uri = self.detalle.imagen_cotizacion_uri_pdf
         self.assertTrue(uri.startswith("file://"))

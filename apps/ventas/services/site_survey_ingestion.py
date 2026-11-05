@@ -303,7 +303,8 @@ def vincular_site_survey_a_expediente(
         if expediente.estado != ExpedienteServicio.EstadoExpediente.SITE_SURVEY_EN_PROCESO:
             expediente.estado = ExpedienteServicio.EstadoExpediente.SITE_SURVEY_EN_PROCESO
             campos_expediente.append("estado")
-        if cotizador and expediente.cotizador_responsable_id != cotizador.pk:
+        # El proveedor externo no puede sobrescribir una asignación vigente de Jefatura.
+        if cotizador and expediente.cotizador_responsable_id is None:
             expediente.cotizador_responsable = cotizador
             campos_expediente.append("cotizador_responsable")
         if campos_expediente:

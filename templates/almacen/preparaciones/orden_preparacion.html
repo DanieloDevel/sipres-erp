@@ -5,7 +5,8 @@
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet"
-      href="{% static 'css/modules/almacen/pages/orden_preparacion.css' %}?v=1">
+      href="{% static 'css/modules/almacen/pages/orden_preparacion.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'css/components/referencia_visual_material.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -231,10 +232,14 @@
                 {% for item in preparar_ahora %}
 
                     <article class="orden-material-card material-preparar">
-
-
-                        <div class="orden-material-numero">
-                            {{ item.detalle.partida }}
+                        <div class="orden-material-referencia">
+                            <div class="orden-material-numero">
+                                {{ item.detalle.partida }}
+                            </div>
+                            {% include 'components/referencia_visual_material.html' with url=item.validacion.referencia_visual.imagen_principal_url fuente=item.validacion.referencia_visual.imagen_principal_fuente etiqueta=item.detalle.descripcion identificador=item.validacion.pk prefijo='preparar' %}
+                            {% if item.validacion.referencia_visual.imagen_alternativa_url and item.producto == item.validacion.producto_alternativo %}
+                                <div class="text-center orden-material-alternativa"><span class="badge text-bg-info">Alternativa aceptada</span><img class="material-visual__img mt-1" src="{{ item.validacion.referencia_visual.imagen_alternativa_url }}" alt="Producto alternativo que se preparará" loading="lazy"></div>
+                            {% endif %}
                         </div>
 
 
@@ -397,10 +402,11 @@
                     {% for item in esperando_compra %}
 
                         <article class="orden-material-card material-compra">
-
-
-                            <div class="orden-material-numero">
-                                {{ item.detalle.partida }}
+                            <div class="orden-material-referencia">
+                                <div class="orden-material-numero">
+                                    {{ item.detalle.partida }}
+                                </div>
+                                {% include 'components/referencia_visual_material.html' with url=item.validacion.referencia_visual.imagen_principal_url fuente=item.validacion.referencia_visual.imagen_principal_fuente etiqueta=item.detalle.descripcion identificador=item.validacion.pk prefijo='compra' %}
                             </div>
 
 
@@ -471,6 +477,20 @@
                                     </span>
 
                                 </div>
+
+                                {% if puede_registrar_alta and item.alta_contextual.cantidad_pendiente > 0 %}
+                                    <div class="mt-3 d-flex flex-wrap align-items-center gap-2">
+                                        <a class="btn btn-outline-primary"
+                                           href="{% url 'almacen:registrar_alta_compra_requisicion' requisicion.pk item.validacion.pk %}?embed=1">
+                                            <i class="bi bi-box-arrow-in-down"></i>
+                                            Registrar alta
+                                        </a>
+                                        <small class="text-muted">
+                                            Pendiente de ingreso físico:
+                                            {{ item.alta_contextual.cantidad_pendiente|floatformat:2 }} {{ item.unidad }}
+                                        </small>
+                                    </div>
+                                {% endif %}
 
                             </div>
 
@@ -582,6 +602,8 @@
 
     <div class="orden-final-card">
 
+        {% if puede_iniciar_preparacion %}
+
         <div>
 
             <span class="orden-final-estado">
@@ -594,8 +616,12 @@
             </h3>
 
             <p>
-                Si continúas, SiPREs generará la preparación donde podrás
-                apartar cada material por ubicación antes de la entrega.
+                Si continúas, SiPREs creará la preparación y habilitará el
+                apartado de los materiales disponibles en sus ubicaciones.
+                {% if total_esperando_compra %}
+                    Las {{ total_esperando_compra }} partidas pendientes de
+                    compra permanecerán señaladas y no se apartarán todavía.
+                {% endif %}
             </p>
 
         </div>
@@ -604,8 +630,8 @@
         <form method="post"
               action="{% url 'almacen:iniciar_preparacion_servicio' requisicion.pk %}?embed=1"
               data-sipres-confirm="true"
-              data-confirm-title="Crear preparación"
-              data-confirm-message="¿Deseas crear la preparación y comenzar el apartado de materiales?">
+              data-confirm-title="Iniciar preparación"
+              data-confirm-message="Se creará la preparación y se habilitará el apartado por ubicación de los materiales disponibles. Los pendientes de compra conservarán su estado. ¿Deseas continuar?">
 
             {% csrf_token %}
 
@@ -613,11 +639,25 @@
                     class="btn btn-success btn-lg">
 
                 <i class="bi bi-play-fill"></i>
-                Crear preparación e iniciar apartado
+                Iniciar preparación de materiales disponibles
 
             </button>
 
         </form>
+
+        {% else %}
+            <div class="orden-final-icon" aria-hidden="true">
+                <i class="bi bi-eye"></i>
+            </div>
+            <div>
+                <h3>Consulta de seguimiento</h3>
+                <p>
+                    Esta vista es informativa. La creación de preparaciones,
+                    apartados y movimientos físicos corresponde al personal de
+                    Almacén con la facultad operativa correspondiente.
+                </p>
+            </div>
+        {% endif %}
 
     </div>
 

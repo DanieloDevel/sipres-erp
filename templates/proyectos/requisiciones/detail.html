@@ -1,5 +1,7 @@
 {% extends 'base/base_embed.html' %}
-{% load static humanize %}
+{% load static humanize navigation_tags %}
+{% block navigation_module %}proyectos{% endblock %}{% block navigation_section %}requisiciones{% endblock %}{% block navigation_tab_id %}proyectos-requisiciones{% endblock %}
+{% block navigation_context_data %}{% url 'proyectos:index' as nav_module_url %}{% sipres_navigation_context 'proyectos' 'requisiciones' requisicion.folio 'Proyectos' nav_module_url 'Requisiciones' '' 'proyectos-requisiciones' %}{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/proyectos/requisicion_material.css' %}?v=1">

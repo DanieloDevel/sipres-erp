@@ -4,6 +4,7 @@ from django import forms
 from django.db.models import Q
 
 from apps.core.validadores_archivos import validar_archivo_privado
+from apps.compras.models import PartidaRecepcionCompra
 
 from .models import (
     AlmacenFisico,
@@ -409,6 +410,59 @@ class EntradaProductoPredeterminadoForm(forms.Form):
     def clean_evidencia(self):
         return validar_archivo_privado(
             self.cleaned_data.get("evidencia"), permitir_pdf=True
+        )
+
+
+class AltaContextualCompraForm(EntradaProductoPredeterminadoForm):
+    crear_producto = forms.BooleanField(required=False)
+    producto = forms.ModelChoiceField(
+        queryset=ProductoAlmacen.objects.none(), required=False,
+        empty_label="Selecciona un producto existente",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    ubicacion = forms.ModelChoiceField(
+        queryset=UbicacionAlmacen.objects.none(), required=False,
+        empty_label="Selecciona la ubicación física",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    partida_recepcion = forms.ModelChoiceField(
+        queryset=PartidaRecepcionCompra.objects.none(), required=False,
+        empty_label="Sin recepción formal vinculada",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    def __init__(self, *args, validacion=None, recepciones=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.validacion = validacion
+        self.fields["producto"].queryset = ProductoAlmacen.objects.filter(
+            activo=True
+        ).select_related("unidad", "ubicacion_predeterminada").order_by("nombre", "codigo")
+        self.fields["ubicacion"].queryset = UbicacionAlmacen.objects.filter(
+            activo=True, almacen__activo=True
+        ).select_related("almacen").order_by("almacen__nombre", "nombre")
+        if recepciones is not None:
+            self.fields["partida_recepcion"].queryset = recepciones
+        if validacion and validacion.producto_exacto_id:
+            self.initial.setdefault("producto", validacion.producto_exacto_id)
+            self.initial.setdefault(
+                "ubicacion", validacion.producto_exacto.ubicacion_predeterminada_id
+            )
+
+    def clean(self):
+        cleaned = super().clean()
+        if not cleaned.get("crear_producto") and not cleaned.get("producto"):
+            self.add_error("producto", "Selecciona el producto verificado o crea uno nuevo.")
+        return cleaned
+
+
+class ProductoAltaContextualCompraForm(ProductoAlmacenForm):
+    """Alta normal del catálogo con ubicación visible en el flujo contextual."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["ubicacion_predeterminada"].widget = forms.Select(
+            attrs={"class": "form-select"},
+            choices=self.fields["ubicacion_predeterminada"].choices,
         )
 
 

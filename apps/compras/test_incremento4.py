@@ -159,7 +159,7 @@ class ComprasIncrementoCuatroTests(ComprasIncrementoTresTests):
             )
         self.assertEqual(MovimientoInventarioAlmacen.objects.count(), 0)
 
-    def test_editar_direccion_no_basta_para_registrar_pago(self):
+    def test_editar_y_autorizar_direccion_no_bastan_para_registrar_pago(self):
         orden = self.crear_orden()
         solicitud, _ = solicitar_pago(
             orden_id=orden.pk, usuario=self.compras, importe=Decimal("50"),
@@ -167,8 +167,11 @@ class ComprasIncrementoCuatroTests(ComprasIncrementoTresTests):
         )
         permiso = self.direccion.perfil_sistema.permisos_modulo_usuario.get(modulo__clave="DIRECCION")
         permiso.puede_editar = True
+        permiso.puede_autorizar = True
         permiso.puede_registrar_pago = False
-        permiso.save(update_fields=["puede_editar", "puede_registrar_pago"])
+        permiso.save(update_fields=[
+            "puede_editar", "puede_autorizar", "puede_registrar_pago",
+        ])
         with self.assertRaises(PermissionDenied):
             registrar_pago_externo(
                 solicitud_id=solicitud.pk, usuario=self.direccion,

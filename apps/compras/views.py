@@ -13,9 +13,13 @@ from django.views.decorators.http import require_http_methods
 from apps.sistema.decorators import permiso_modulo_required
 from apps.sistema.services.permisos_service import usuario_tiene_permiso
 from apps.almacen.models import AlmacenFisico, ProductoAlmacen, UnidadMedidaAlmacen
+from apps.almacen.services.imagenes_productos import asignar_referencias_visuales
 
-from .forms import RevisionPartidaSolicitudForm, SolicitudReabastecimientoForm
-from .models import PartidaSolicitudCompra, SolicitudCompra
+from .forms import (
+    RevisionPartidaSolicitudForm, SolicitarValidacionAlcanceForm,
+    SolicitudReabastecimientoForm,
+)
+from .models import PartidaSolicitudCompra, SolicitudCompra, ValidacionAlcanceCompra
 from .services import ErrorSolicitudCompra, crear_solicitud_reabastecimiento, revisar_partida_solicitud
 
 
@@ -68,14 +72,44 @@ def solicitud_detalle(request, pk):
             "solicitada_por", "requisicion_origen__expediente__cliente", "almacen_solicitante", "comparativo",
         ).prefetch_related(
             "partidas__producto", "partidas__unidad", "partidas__revisada_por",
+            "partidas__validacion_origen__producto_exacto",
+            "partidas__validacion_origen__producto_alternativo",
+            "partidas__validacion_origen__detalle_requisicion__cotizacion_detalle__producto_cotizable",
             "partidas__destinos__detalle_requisicion",
             "partidas__destinos__almacen_destino",
+            "validaciones_alcance__decisiones__partida",
         ), pk=pk, activo=True,
     )
+    asignar_referencias_visuales(solicitud.partidas.all())
+    validacion_alcance = solicitud.validaciones_alcance.order_by("-version", "-pk").first()
+    alcance_autorizado = (
+        validacion_alcance
+        and validacion_alcance.estado == ValidacionAlcanceCompra.Estado.AUTORIZADA
+    )
+    flujo_legado = not solicitud.flujo_comercial_version
+    puede_editar_compras = usuario_tiene_permiso(request.user, "COMPRAS", "editar")
     return render(request, "compras/solicitudes/detail.html", {
         "solicitud": solicitud,
-        "puede_revisar": usuario_tiene_permiso(request.user, "COMPRAS", "editar"),
-        "puede_cotizar": usuario_tiene_permiso(request.user, "COMPRAS", "crear"),
+        "puede_revisar": puede_editar_compras,
+        "puede_cotizar": usuario_tiene_permiso(request.user, "COMPRAS", "crear") and (
+            flujo_legado or alcance_autorizado
+        ),
+        # No mostrar un segundo envío rutinario si Dirección ya autorizó.
+        # Las rectificaciones posteriores requieren un circuito excepcional explícito.
+        "puede_solicitar_alcance": puede_editar_compras and solicitud.estado in {
+            SolicitudCompra.Estado.REVISADA, SolicitudCompra.Estado.NO_PROCEDE,
+        } and not (
+            validacion_alcance and validacion_alcance.estado in {
+                ValidacionAlcanceCompra.Estado.PENDIENTE,
+                ValidacionAlcanceCompra.Estado.AUTORIZADA,
+            }
+        ),
+        "validacion_alcance": validacion_alcance,
+        "alcance_autorizado": alcance_autorizado,
+        "flujo_legado": flujo_legado,
+        "solicitar_alcance_form": SolicitarValidacionAlcanceForm(initial={
+            "clave_idempotencia": uuid.uuid4(),
+        }),
         "puede_ver_proyectos": usuario_tiene_permiso(request.user, "PROYECTOS", "ver"),
         "puede_ver_ventas": usuario_tiene_permiso(request.user, "VENTAS", "ver"),
         "decisiones_revision": PartidaSolicitudCompra.EstadoRevision.choices,
@@ -167,7 +201,13 @@ def solicitud_documento(request, pk):
     solicitud = get_object_or_404(
         SolicitudCompra.objects.select_related(
             "solicitada_por", "requisicion_origen__expediente", "almacen_solicitante"
-        ).prefetch_related("partidas__producto", "partidas__revisada_por", "partidas__destinos"),
+        ).prefetch_related(
+            "partidas__producto", "partidas__revisada_por", "partidas__destinos",
+            "partidas__validacion_origen__producto_exacto",
+            "partidas__validacion_origen__producto_alternativo",
+            "partidas__validacion_origen__detalle_requisicion__cotizacion_detalle__producto_cotizable",
+        ),
         pk=pk, activo=True,
     )
+    asignar_referencias_visuales(solicitud.partidas.all())
     return render(request, "compras/solicitudes/documento.html", {"solicitud": solicitud})

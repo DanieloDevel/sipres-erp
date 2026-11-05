@@ -75,6 +75,7 @@ def notificar_evento_flujo(
         notificacion.activo = True
         notificacion.leida = False
         notificacion.fecha_leida = None
+        notificacion.lecturas.all().delete()
         modificados.extend(["activo", "leida", "fecha_leida"])
 
     if modificados:

@@ -55,6 +55,11 @@ urlpatterns = [
         views.requisicion_consulta,
         name="requisicion_consulta",
     ),
+    path(
+        "requisiciones/<int:pk>/orden-preparacion/partidas/<int:validacion_pk>/registrar-alta/",
+        views.registrar_alta_compra_requisicion,
+        name="registrar_alta_compra_requisicion",
+    ),
     path("productos/", views.productos_index, name="productos"),
     path("categorias/", views.categorias_index, name="categorias"),
     path("categorias/nueva/", views.categoria_create, name="categoria_create"),
@@ -137,6 +142,11 @@ urlpatterns = [
         "requisiciones/<int:pk>/validar/",
         views.validar_requisicion,
         name="validar_requisicion",
+    ),
+    path(
+        "requisiciones/<int:pk>/validar/<int:validacion_pk>/verificar-coincidencia/",
+        views.verificar_coincidencia_requisicion,
+        name="verificar_coincidencia_requisicion",
     ),
     path(
         "requisiciones/<int:pk>/validar/<int:validacion_pk>/detalle/",

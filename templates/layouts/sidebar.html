@@ -2,6 +2,7 @@
 {% load static permisos_tags %}
 {% tiene_permiso user "DIRECCION" "autorizar" as puede_autorizar_direccion %}
 {% tiene_permiso user "DIRECCION" "registrar_pago" as puede_registrar_pago_direccion %}
+{% acceso_operativo_almacen user as almacen_operativo %}
 
 <aside class="app-sidebar">
 
@@ -98,6 +99,8 @@
                 class="sidebar-sublink"
                 data-open-tab="true"
                 data-tab-id="seguimiento-servicios"
+                data-navigation-module="direccion"
+                data-navigation-module-url="{% url 'direccion:dashboard_ejecutivo' %}?embed=1"
                 data-tab-title="Seguimiento de servicios"
                 data-tab-icon="bi-signpost-split"
                 data-tab-url="{% url 'ventas:seguimiento_servicios' %}?embed=1">
@@ -149,6 +152,22 @@
                 data-tab-url="{% url 'direccion:autorizaciones' %}?embed=1">
                     <i class="bi bi-patch-check"></i>
                     <span>Autorizaciones</span>
+                </a>{% endif %}
+                {% if puede_autorizar_direccion %}<a href="{% url 'direccion:validaciones_alcance_compras' %}?embed=1"
+                class="sidebar-sublink" data-open-tab="true"
+                data-tab-id="direccion-validaciones-alcance-compras"
+                data-tab-title="Dirección - Alcance de compras"
+                data-tab-icon="bi-clipboard-check"
+                data-tab-url="{% url 'direccion:validaciones_alcance_compras' %}?embed=1">
+                    <i class="bi bi-clipboard-check"></i><span>Alcance de compras</span>
+                </a>{% endif %}
+                {% if puede_autorizar_direccion %}<a href="{% url 'direccion:presentaciones_candidatos' %}?embed=1"
+                class="sidebar-sublink" data-open-tab="true"
+                data-tab-id="direccion-candidatos-compras"
+                data-tab-title="Dirección - Candidatos de compras"
+                data-tab-icon="bi-people"
+                data-tab-url="{% url 'direccion:presentaciones_candidatos' %}?embed=1">
+                    <i class="bi bi-people"></i><span>Candidatos de compras</span>
                 </a>{% endif %}
                 {% if puede_autorizar_direccion %}<a href="{% url 'direccion:autorizaciones_compras' %}?embed=1"
                 class="sidebar-sublink" data-open-tab="true"
@@ -246,6 +265,8 @@
                 class="sidebar-sublink"
                 data-open-tab="true"
                 data-tab-id="seguimiento-servicios"
+                data-navigation-module="ventas"
+                data-navigation-module-url="{% url 'ventas:index' %}?embed=1"
                 data-tab-title="Seguimiento de servicios"
                 data-tab-icon="bi-signpost-split"
                 data-tab-url="{% url 'ventas:seguimiento_servicios' %}?embed=1">
@@ -372,6 +393,8 @@
                 class="sidebar-sublink"
                 data-open-tab="true"
                 data-tab-id="seguimiento-servicios"
+                data-navigation-module="proyectos"
+                data-navigation-module-url="{% url 'proyectos:index' %}?embed=1"
                 data-tab-title="Seguimiento de servicios"
                 data-tab-icon="bi-signpost-split"
                 data-tab-url="{% url 'ventas:seguimiento_servicios' %}?embed=1">
@@ -441,6 +464,12 @@
                    data-tab-url="{% url 'compras:cotizaciones_proveedor' %}?embed=1">
                     <i class="bi bi-receipt"></i><span>Cotizaciones de proveedores</span>
                 </a>
+                <a href="{% url 'compras:propuestas_autorizadas' %}?embed=1" class="sidebar-sublink"
+                   data-open-tab="true" data-tab-id="compras-capturar-propuestas"
+                   data-tab-title="Compras - Capturar propuestas" data-tab-icon="bi-clipboard2-plus"
+                   data-tab-url="{% url 'compras:propuestas_autorizadas' %}?embed=1">
+                    <i class="bi bi-clipboard2-plus"></i><span>Capturar propuestas</span>
+                </a>
                 <a href="{% url 'compras:comparativos_compra' %}?embed=1" class="sidebar-sublink"
                    data-open-tab="true" data-tab-id="compras-comparativos"
                    data-tab-title="Compras - Comparativos" data-tab-icon="bi-bar-chart"
@@ -466,6 +495,7 @@
 
             <div class="sidebar-submenu">
 
+                {% if almacen_operativo %}
                 <a href="{% url 'almacen:index' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -476,6 +506,7 @@
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard Almacén</span>
                 </a>
+                {% endif %}
 
                 <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
                 class="sidebar-sublink"
@@ -488,6 +519,7 @@
                     <span>Requisiciones</span>
                 </a>
 
+                {% if almacen_operativo %}
                 <a href="{% url 'almacen:solicitud_compra_nueva' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -509,6 +541,7 @@
                     <i class="bi bi-send-check"></i>
                     <span>Solicitudes enviadas</span>
                 </a>
+                {% endif %}
 
                 <a href="{% url 'almacen:productos' %}?embed=1"
                 class="sidebar-sublink"
@@ -520,6 +553,7 @@
                     <i class="bi bi-box"></i>
                     <span>Productos</span>
                 </a>
+                {% if almacen_operativo %}
                 <a href="{% url 'almacen:categorias' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
@@ -571,6 +605,7 @@
                     <i class="bi bi-box-seam"></i>
                     <span>Paquetería</span>
                 </a>
+                {% endif %}
 
                 <a href="{% url 'almacen:entregas_internas' %}?embed=1"
                 class="sidebar-sublink"

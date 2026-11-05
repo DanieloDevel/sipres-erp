@@ -1,6 +1,13 @@
 {% extends "base/base_embed.html" %}
-{% load static l10n humanize permisos_tags %}
+{% load static l10n humanize permisos_tags navigation_tags %}
 {% block title %}{{ cotizacion.folio_presentacion }}{% endblock %}
+{% block navigation_module %}ventas{% endblock %}
+{% block navigation_section %}cotizaciones{% endblock %}
+{% block navigation_tab_id %}ventas-cotizaciones{% endblock %}
+{% block navigation_context_data %}
+{% url 'ventas:index' as nav_module_url %}{% url 'ventas:cotizaciones' as nav_section_url %}
+{% sipres_navigation_context 'ventas' 'cotizaciones' cotizacion.folio_presentacion 'Ventas' nav_module_url 'Cotizaciones' nav_section_url 'ventas-cotizaciones' %}
+{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet"
           href="{% static 'css/modules/ventas/ventas.css' %}?v=reordenar-ghost-2">
@@ -21,6 +28,7 @@
 <link rel="stylesheet"
           href="{% static 'css/modules/ventas/pages/cotizacion_acciones.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_correcciones.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_campos_copiar_sticky.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
@@ -74,16 +82,28 @@
             <!-- Toolkit compacto -->
             <div class="cotizador-header-tools">
                 {% if cotizacion.estado == "RECHAZADA" %}
-                    <form method="post"
-                          action="{% url 'ventas:cotizacion_copiar_nueva_version' cotizacion.pk %}"
-                          data-sipres-confirm="true" data-confirm-title="Crear nueva versión"
-                          data-confirm-message="¿Deseas crear una nueva versión editable a partir de esta cotización rechazada?">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-primary cotizador-tool-primary">
-                            <i class="bi bi-files"></i>
-                            Nueva versión
-                        </button>
-                    </form>
+                    {% if acciones_ajuste.puede_avisar %}
+                        {% if acciones_ajuste.cotizador %}
+                            <button type="button" class="btn btn-warning cotizador-tool-primary"
+                                    data-bs-toggle="modal" data-bs-target="#modalSolicitarAjusteCliente">
+                                <i class="bi bi-bell"></i>
+                                {% if acciones_ajuste.solicitud %}Reenviar ajuste al cotizador{% else %}Avisar al cotizador{% endif %}
+                            </button>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">Asigna un cotizador para solicitar ajustes</span>
+                        {% endif %}
+                    {% elif acciones_ajuste.puede_crear %}
+                        <form method="post" action="{% url 'ventas:cotizacion_copiar_nueva_version' cotizacion.pk %}"
+                              data-sipres-confirm="true" data-confirm-title="Crear nueva versión"
+                              data-confirm-message="Se creará una versión editable con las partidas de la versión rechazada.">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-primary cotizador-tool-primary">
+                                <i class="bi bi-files"></i> Crear nueva versión
+                            </button>
+                        </form>
+                    {% else %}
+                        <span class="badge bg-secondary">Pendiente de instrucciones de Jefatura</span>
+                    {% endif %}
                 {% elif puede_editar_cotizacion %}
                     <form method="post"
                           action="{% url 'ventas:cotizacion_enviar_revision' cotizacion.pk %}"
@@ -1900,16 +1920,17 @@
                                 Agregar todas
                             </button>
                             <form method="post"
-                                  action="{% url 'ventas:site_survey_completar_revision_propuestas' site_survey_origen.pk %}">
+                                  action="{% url 'ventas:site_survey_completar_revision_propuestas' site_survey_origen.pk %}"
+                                  onsubmit="return confirm('Se descartarán {{ total_pendientes_site_survey }} sugerencia(s) pendientes. Podrás recuperarlas después. ¿Deseas continuar?');">
                                 {% csrf_token %}
                                 <input type="hidden" name="cotizacion_id" value="{{ cotizacion.pk }}">
-                                <button type="submit" class="btn btn-success">
-                                    <i class="bi bi-check2-circle"></i> Todo listo
+                                <input type="hidden" name="confirmar_descarte" value="1">
+                                <button type="submit" class="btn btn-outline-danger">
+                                    <i class="bi bi-x-circle"></i> Descartar pendientes
                                 </button>
                             </form>
-                        {% else %}
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
                         {% endif %}
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar sin descartar</button>
                     </div>
                 </div>
             </div>
@@ -1943,6 +1964,35 @@
         </div>
     </div>
 
+    {% if cotizacion.estado == "RECHAZADA" and acciones_ajuste.puede_avisar and acciones_ajuste.cotizador %}
+    <div class="modal fade" id="modalSolicitarAjusteCliente" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="post" action="{% url 'ventas:cotizacion_solicitar_ajuste_cliente' cotizacion.pk %}">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h5 class="modal-title">Solicitar ajuste al cotizador</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p>El aviso se enviará únicamente a
+                            <strong>{{ acciones_ajuste.cotizador.get_full_name|default:acciones_ajuste.cotizador.username }}</strong>.
+                        </p>
+                        <label for="indicacionesAjusteCliente" class="form-label">Ajuste solicitado por el cliente</label>
+                        <textarea id="indicacionesAjusteCliente" name="indicaciones_ajuste" class="form-control"
+                                  rows="4" maxlength="2000" required
+                                  placeholder="Ej. Ajustar precio de cámaras y reconsiderar descuento."></textarea>
+                        <div class="form-text">No se creará otra versión hasta que el cotizador atienda este aviso.</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-send"></i> Enviar al cotizador</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
     {% include "ventas/cotizaciones/partials/asistente_flujo.html" %}
 
     {% if abrir_modal_sugerencias and site_survey_origen %}
@@ -1967,7 +2017,8 @@ document.addEventListener("DOMContentLoaded", function () {
     <script src="{% static 'js/modules/ventas/cotizaciones/costos_vinculos.js' %}?v=2"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/producto_imagen.js' %}?v=csrf-1"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/sat_buscador.js' %}?v=csrf-1"></script>
-    <script src="{% static 'js/modules/ventas/cotizaciones/copiar_y_buscar_sat.js' %}?v=1"></script>
+    <script src="{% static 'js/modules/ventas/cotizaciones/copiar_y_buscar_sat.js' %}?v=2"></script>
+    <script src="{% static 'js/modules/ventas/cotizaciones/encabezados_flotantes.js' %}?v=1"></script>
     <script src="{% static 'js/modules/ventas/cotizacion_validacion.js' %}?v=csrf-1"></script>
     <script src="{% static 'js/modules/ventas/cotizacion_configuracion.js' %}?v=2"></script>
     <script src="{% static 'js/modules/ventas/cotizador.js' %}?v=reordenar-guardado-3"></script>

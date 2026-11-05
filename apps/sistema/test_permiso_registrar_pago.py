@@ -94,3 +94,52 @@ class PermisoRegistrarPagoFormularioTests(TestCase):
             puede_ver=True, puede_registrar_pago=True,
         )
         self.assertTrue(usuario_tiene_permiso(self.usuario, "DIRECCION", "registrar_pago"))
+
+    def test_permiso_individual_se_administra_solo_en_fila_direccion(self):
+        url = reverse("sistema:usuario_permisos_update", args=[self.usuario.pk])
+        respuesta = self.client.get(url)
+        self.assertEqual(respuesta.status_code, 200)
+        permiso_direccion = PermisoUsuarioModulo.objects.get(
+            perfil=self.perfil, modulo=self.mod_direccion
+        )
+        permiso_almacen = PermisoUsuarioModulo.objects.get(
+            perfil=self.perfil, modulo=self.mod_almacen
+        )
+        html = respuesta.content.decode()
+        self.assertIn(
+            f'name="permiso_{permiso_direccion.pk}_registrar_pago"', html
+        )
+        self.assertNotIn(
+            f'name="permiso_{permiso_almacen.pk}_registrar_pago"', html
+        )
+
+        guardado = self.client.post(url, {
+            f"permiso_{permiso_direccion.pk}_registrar_pago": "on",
+            f"permiso_{permiso_almacen.pk}_registrar_pago": "on",
+        })
+        self.assertEqual(guardado.status_code, 302)
+        permiso_direccion.refresh_from_db()
+        permiso_almacen.refresh_from_db()
+        self.assertTrue(permiso_direccion.puede_registrar_pago)
+        self.assertTrue(permiso_direccion.puede_ver)
+        self.assertFalse(permiso_almacen.puede_registrar_pago)
+
+    def test_permiso_individual_muestra_herencia_de_rol_sin_duplicarla(self):
+        self.perfil.rol = self.rol_representante
+        self.perfil.save(update_fields=["rol"])
+        self.perm_direccion.puede_registrar_pago = True
+        self.perm_direccion.save(update_fields=["puede_registrar_pago"])
+        url = reverse("sistema:usuario_permisos_update", args=[self.usuario.pk])
+        respuesta = self.client.get(url)
+        permiso = PermisoUsuarioModulo.objects.get(
+            perfil=self.perfil, modulo=self.mod_direccion
+        )
+        self.assertContains(
+            respuesta,
+            f'name="permiso_{permiso.pk}_registrar_pago"',
+        )
+        fila = respuesta.content.decode()
+        posicion = fila.index(f'name="permiso_{permiso.pk}_registrar_pago"')
+        control = fila[posicion:posicion + 400]
+        self.assertIn("checked", control)
+        self.assertIn("disabled", control)

@@ -127,6 +127,9 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
 
+    # ALMACEN/ver transversal solo habilita los submódulos de consulta aprobados.
+    'apps.almacen.middleware.AccesoSubmodulosAlmacenMiddleware',
+
     # Solo propaga contexto/correlación. No registra navegación ni peticiones.
     'apps.sistema.middleware.ContextoAuditoriaMiddleware',
 

@@ -435,6 +435,7 @@ class NotificacionSistema(models.Model):
         return f'{self.titulo} - {self.get_modulo_destino_display()}'
 
     def marcar_como_leida(self):
+        """Compatibilidad para avisos dirigidos a una sola persona."""
         if not self.leida:
             from django.utils import timezone as django_timezone
 
@@ -445,6 +446,51 @@ class NotificacionSistema(models.Model):
                 'fecha_leida',
                 'actualizado_en',
             ])
+
+    def marcar_como_leida_por(self, usuario):
+        """Registra lectura individual sin cerrar un aviso compartido."""
+        if self.usuario_destino_id:
+            if self.usuario_destino_id != getattr(usuario, "pk", None):
+                raise ValidationError("La notificación pertenece a otro usuario.")
+            self.marcar_como_leida()
+            return None
+        lectura, _ = LecturaNotificacionSistema.objects.get_or_create(
+            notificacion=self,
+            usuario=usuario,
+        )
+        return lectura
+
+
+class LecturaNotificacionSistema(models.Model):
+    """Lectura independiente de una notificación compartida por área."""
+
+    notificacion = models.ForeignKey(
+        NotificacionSistema,
+        on_delete=models.CASCADE,
+        related_name="lecturas",
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="lecturas_notificaciones_sistema",
+    )
+    leida_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Lectura de notificación del sistema"
+        verbose_name_plural = "Lecturas de notificaciones del sistema"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["notificacion", "usuario"],
+                name="sistema_lectura_notificacion_usuario_unica",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["usuario", "notificacion"],
+                name="sistema_lec_usuario_notif_idx",
+            ),
+        ]
 
 
 class EntregaCredencialInicial(models.Model):

@@ -4,6 +4,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/requisiciones_pendientes.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'css/components/referencia_visual_material.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -74,6 +75,7 @@
                 <thead>
                     <tr>
                         <th scope="col">Partida</th>
+                        <th scope="col">Imagen</th>
                         <th scope="col">Tipo</th>
                         <th scope="col">Descripción</th>
                         <th scope="col" class="text-end">Cantidad</th>
@@ -85,6 +87,7 @@
                     {% for detalle in detalles %}
                     <tr>
                         <td>{{ detalle.partida }}</td>
+                        <td>{% include 'components/referencia_visual_material.html' with url=detalle.referencia_visual.imagen_principal_url fuente=detalle.referencia_visual.imagen_principal_fuente etiqueta=detalle.descripcion identificador=detalle.pk prefijo='consulta' %}</td>
                         <td>{{ detalle.tipo }}</td>
                         <td>{{ detalle.descripcion }}</td>
                         <td class="text-end">{{ detalle.cantidad_requerida }}</td>
@@ -93,7 +96,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6" class="text-center text-muted py-4">
+                        <td colspan="7" class="text-center text-muted py-4">
                             No hay materiales activos en esta requisición.
                         </td>
                     </tr>

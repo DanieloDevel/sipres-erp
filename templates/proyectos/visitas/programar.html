@@ -26,7 +26,7 @@
         </div>
 
         <div class="sipres-page-actions">
-            <a href="{% url 'direccion:programacion_servicios' %}?embed=1"
+            <a href="{{ url_volver_programacion }}"
                class="sipres-btn sipres-btn-secondary">
                 <i class="bi bi-arrow-left"></i>
                 Volver
@@ -302,7 +302,7 @@
             </button>
             {% endif %}
 
-            <a href="{% url 'direccion:programacion_servicios' %}?embed=1"
+            <a href="{{ url_volver_programacion }}"
                class="sipres-btn sipres-btn-secondary">
 
                 Cancelar

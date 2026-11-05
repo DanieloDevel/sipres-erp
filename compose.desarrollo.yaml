@@ -1,0 +1,79 @@
+name: sipres-desarrollo-local
+
+services:
+  db_desarrollo:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: sipres_desarrollo_local
+      MARIADB_USER: sipres_desarrollo
+      MARIADB_PASSWORD: ${SIPRES_DEV_DB_PASSWORD:?Falta SIPRES_DEV_DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${SIPRES_DEV_ROOT_PASSWORD:?Falta SIPRES_DEV_ROOT_PASSWORD}
+    volumes:
+      - sipres_desarrollo_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [desarrollo_local]
+
+  web_desarrollo:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.desarrollo
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - >-
+        python manage.py collectstatic --noinput &&
+        exec gunicorn config.wsgi:application
+        --bind 0.0.0.0:8000 --workers 2 --timeout 120
+        --access-logfile - --error-logfile -
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings_docker_desarrollo
+      SECRET_KEY: ${SIPRES_DEV_SECRET_KEY:?Falta SIPRES_DEV_SECRET_KEY}
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      DB_NAME: sipres_desarrollo_local
+      DB_USER: sipres_desarrollo
+      DB_PASSWORD: ${SIPRES_DEV_DB_PASSWORD:?Falta SIPRES_DEV_DB_PASSWORD}
+      DB_HOST: db_desarrollo
+      DB_PORT: "3306"
+      SIPRES_DESARROLLO_CONFIRM_ISOLATION: SIPRES_DESARROLLO_LOCAL_AISLADO
+      SIPRES_DEV_ADMIN_USERNAME: ${SIPRES_DEV_ADMIN_USERNAME:-admin.dev}
+      SIPRES_DEV_ADMIN_PASSWORD: ${SIPRES_DEV_ADMIN_PASSWORD:?Falta SIPRES_DEV_ADMIN_PASSWORD}
+      SIPRES_DEV_USER_PASSWORD: ${SIPRES_DEV_USER_PASSWORD:?Falta SIPRES_DEV_USER_PASSWORD}
+    volumes:
+      - sipres_desarrollo_media:/app/media-desarrollo
+      - sipres_desarrollo_static:/app/staticfiles-desarrollo
+    depends_on:
+      db_desarrollo:
+        condition: service_healthy
+    networks: [desarrollo_local]
+
+  nginx_desarrollo:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8110:80"
+    volumes:
+      - ./docker/nginx/desarrollo.conf:/etc/nginx/conf.d/default.conf:ro
+      - sipres_desarrollo_static:/app/staticfiles:ro
+      - sipres_desarrollo_media:/app/mediafiles-desarrollo:ro
+    depends_on: [web_desarrollo]
+    networks: [desarrollo_local]
+
+networks:
+  desarrollo_local:
+    name: sipres_desarrollo_local_red
+    driver: bridge
+
+volumes:
+  sipres_desarrollo_db_data:
+    name: sipres_desarrollo_local_db_data
+  sipres_desarrollo_media:
+    name: sipres_desarrollo_local_media
+  sipres_desarrollo_static:
+    name: sipres_desarrollo_local_static

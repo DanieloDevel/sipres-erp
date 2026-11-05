@@ -443,6 +443,8 @@ class ProductoAlmacen(models.Model):
 
     @property
     def stock_total(self):
+        if hasattr(self, "_stock_total_catalogo"):
+            return self._stock_total_catalogo or Decimal("0.00")
         total = self.existencias.filter(
             activo=True,
             ubicacion__activo=True,
@@ -456,6 +458,8 @@ class ProductoAlmacen(models.Model):
 
     @property
     def stock_reservado(self):
+        if hasattr(self, "_stock_reservado_catalogo"):
+            return self._stock_reservado_catalogo or Decimal("0.00")
         total = self.existencias.filter(
             activo=True,
             ubicacion__activo=True,
@@ -469,6 +473,8 @@ class ProductoAlmacen(models.Model):
 
     @property
     def stock_disponible(self):
+        if hasattr(self, "_stock_disponible_catalogo"):
+            return self._stock_disponible_catalogo or Decimal("0.00")
         total = self.existencias.filter(
             activo=True,
             ubicacion__activo=True,
@@ -2697,6 +2703,12 @@ class PaqueteAlmacen(models.Model):
     )
     descripcion_contenido = models.TextField(blank=True)
     observaciones = models.TextField(blank=True)
+    # Identifica el pedido esperado desde la llegada. La recepción cuantificada
+    # sigue siendo RecepcionCompra y NO se crea de manera automática.
+    orden_compra_esperada = models.ForeignKey(
+        "compras.OrdenCompra", on_delete=models.PROTECT,
+        related_name="paquetes_esperados_recibidos", null=True, blank=True,
+    )
     recibido_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
         related_name="paquetes_almacen_recibidos",
@@ -2718,6 +2730,18 @@ class PaqueteAlmacen(models.Model):
                 errores["ubicacion_resguardo"] = "La ubicación de resguardo no está activa."
             elif self.ubicacion_resguardo.almacen_id != self.almacen_receptor_id:
                 errores["ubicacion_resguardo"] = "La ubicación no pertenece al almacén receptor."
+        if self.orden_compra_esperada_id:
+            if self.clasificacion != self.Clasificacion.REABASTECIMIENTO:
+                errores["clasificacion"] = "Un pedido esperado de Compras debe registrarse como reabastecimiento."
+            if self.almacen_receptor_id:
+                destinos = {
+                    int(item["almacen_id"])
+                    for partida in self.orden_compra_esperada.partidas.all()
+                    for item in (partida.destino_snapshot or [])
+                    if isinstance(item, dict) and str(item.get("almacen_id", "")).isdigit()
+                }
+                if not destinos or self.almacen_receptor_id not in destinos:
+                    errores["almacen_receptor"] = "Esta orden no tiene material autorizado para el almacén receptor seleccionado."
         if self.clasificacion == self.Clasificacion.TRABAJADOR and not self.trabajador_destinatario_id:
             errores["trabajador_destinatario"] = "Selecciona al trabajador destinatario."
         if self.clasificacion != self.Clasificacion.TRABAJADOR and self.trabajador_destinatario_id:

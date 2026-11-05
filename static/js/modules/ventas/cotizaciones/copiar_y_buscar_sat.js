@@ -58,33 +58,43 @@
         if (!elemento || elemento.dataset.sipresBotonCopiar === "1") return;
         elemento.dataset.sipresBotonCopiar = "1";
 
+        // Conservar el control original y sus atributos form=/name=; únicamente
+        // envolvemos el nodo. No se toca el modelo ni se modifica el valor.
+        const contenedor = document.createElement("div");
+        contenedor.className = "cotizador-copy-field";
+        elemento.parentNode.insertBefore(contenedor, elemento);
+        contenedor.appendChild(elemento);
+
         const boton = document.createElement("button");
         boton.type = "button";
-        boton.className = "btn btn-sm btn-outline-secondary ms-1 my-1 js-copiar-campo-partida";
+        boton.className = "cotizador-copy-btn js-copiar-campo-partida";
         boton.title = etiqueta;
         boton.setAttribute("aria-label", etiqueta);
-        boton.innerHTML = '<i class="bi bi-copy" aria-hidden="true"></i> ' + etiqueta;
-        elemento.insertAdjacentElement("afterend", boton);
+        boton.innerHTML = '<i class="bi bi-copy" aria-hidden="true"></i>';
+        contenedor.appendChild(boton);
 
+        let restauracion = null;
         boton.addEventListener("click", async function () {
             const texto = valorActual(elemento);
+            if (restauracion !== null) window.clearTimeout(restauracion);
             if (!texto) {
-                boton.textContent = "Campo vacío";
-                window.setTimeout(function () {
-                    boton.innerHTML = '<i class="bi bi-copy" aria-hidden="true"></i> ' + etiqueta;
-                }, 1600);
-                return;
-            }
-            const copiado = await copiarTexto(texto);
-            if (copiado) {
-                boton.innerHTML = '<i class="bi bi-check2" aria-hidden="true"></i> Copiado';
-                window.setTimeout(function () {
-                    boton.innerHTML = '<i class="bi bi-copy" aria-hidden="true"></i> ' + etiqueta;
-                }, 1600);
+                boton.title = "Campo vacío";
+                boton.setAttribute("aria-label", "Campo vacío");
+                boton.innerHTML = '<i class="bi bi-exclamation-circle" aria-hidden="true"></i>';
+            } else if (await copiarTexto(texto)) {
+                boton.title = "Copiado";
+                boton.setAttribute("aria-label", "Copiado");
+                boton.innerHTML = '<i class="bi bi-check2" aria-hidden="true"></i>';
             } else {
-                // Último recurso, si el navegador restringe el portapapeles.
+                // Conservamos el recurso de respaldo original.
                 window.prompt("El navegador impidió copiar automáticamente. Copia este texto:", texto);
             }
+            restauracion = window.setTimeout(function () {
+                boton.title = etiqueta;
+                boton.setAttribute("aria-label", etiqueta);
+                boton.innerHTML = '<i class="bi bi-copy" aria-hidden="true"></i>';
+                restauracion = null;
+            }, 1600);
         });
     }
 
@@ -98,8 +108,8 @@
             const descripcion = celda.querySelector('textarea[name="descripcion"]') ||
                 celda.querySelector(".text-muted.small");
 
-            insertarBotonCopiar(titulo, "");
-            insertarBotonCopiar(descripcion, "");
+            insertarBotonCopiar(titulo, "Copiar título");
+            insertarBotonCopiar(descripcion, "Copiar descripción");
         });
     }
 

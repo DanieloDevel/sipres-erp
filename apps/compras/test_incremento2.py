@@ -32,6 +32,9 @@ from .services.cotizaciones_proveedor import (
     validar_alternativa,
 )
 from .services import crear_solicitud_desde_requisicion
+from .services.alcances import decidir_validacion_alcance, solicitar_validacion_alcance
+from .services.candidatos import guardar_candidato
+from .services.autorizaciones import construir_snapshot_autorizacion
 
 
 PNG_MINIMO = (
@@ -192,6 +195,115 @@ class ComprasIncrementoDosTests(TestCase):
         self.assertFalse(historial.valores_anteriores["datos"]["costos_adicionales_confirmados"])
         self.assertTrue(historial.valores_nuevos["datos"]["costos_adicionales_confirmados"])
 
+    def test_fechas_persisten_y_se_renderizan_iso_sin_confirmar_costos(self):
+        datos = self.datos_propuesta(self.proveedor1, [{
+            "partida_id": self.partida1.pk,
+            "cantidad": "5",
+            "precio_unitario": "100",
+        }])
+        datos.pop("costos_adicionales_confirmados")
+        self.client.force_login(self.compras)
+
+        respuesta = self.client.post(
+            reverse("compras:cotizacion_nueva", args=[self.solicitud.pk]), datos,
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        cotizacion = CotizacionProveedor.objects.latest("pk")
+        self.assertEqual(cotizacion.fecha_cotizacion.isoformat(), "2026-10-26")
+        self.assertEqual(cotizacion.vigencia_hasta.isoformat(), "2026-11-26")
+        self.assertFalse(cotizacion.costos_adicionales_confirmados)
+
+        edicion = self.client.get(
+            reverse("compras:cotizacion_editar", args=[cotizacion.pk])
+        )
+        self.assertContains(
+            edicion,
+            'name="fecha_cotizacion" value="2026-10-26"',
+            html=False,
+        )
+        self.assertContains(
+            edicion,
+            'name="vigencia_hasta" value="2026-11-26"',
+            html=False,
+        )
+
+        datos_confirmados = self.datos_propuesta(self.proveedor1, [{
+            "partida_id": self.partida1.pk,
+            "cantidad": "5",
+            "precio_unitario": "100",
+        }])
+        datos_confirmados["version_edicion"] = cotizacion.version_edicion
+        respuesta = self.client.post(
+            reverse("compras:cotizacion_editar", args=[cotizacion.pk]),
+            datos_confirmados,
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        cotizacion.refresh_from_db()
+        self.assertTrue(cotizacion.costos_adicionales_confirmados)
+        self.assertEqual(cotizacion.fecha_cotizacion.isoformat(), "2026-10-26")
+        self.assertEqual(cotizacion.vigencia_hasta.isoformat(), "2026-11-26")
+
+    def test_post_invalido_conserva_fechas_y_no_altera_cotizacion(self):
+        cotizacion = self.crear_propuesta()
+        fecha_original = cotizacion.fecha_cotizacion
+        vigencia_original = cotizacion.vigencia_hasta
+        partidas_originales = list(
+            cotizacion.partidas.values_list(
+                "partida_solicitud_id", "cantidad_ofertada", "precio_unitario"
+            )
+        )
+        datos = self.datos_propuesta(self.proveedor1, [{
+            "partida_id": self.partida1.pk,
+            "cantidad": "5",
+            "precio_unitario": "100",
+        }])
+        datos.update({
+            "version_edicion": cotizacion.version_edicion,
+            "fecha_cotizacion": "2026-11-30",
+            "vigencia_hasta": "2026-11-01",
+        })
+        self.client.force_login(self.compras)
+
+        respuesta = self.client.post(
+            reverse("compras:cotizacion_editar", args=[cotizacion.pk]), datos,
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "La vigencia no puede ser anterior")
+        self.assertContains(
+            respuesta,
+            'name="fecha_cotizacion" value="2026-11-30"',
+            html=False,
+        )
+        self.assertContains(
+            respuesta,
+            'name="vigencia_hasta" value="2026-11-01"',
+            html=False,
+        )
+        cotizacion.refresh_from_db()
+        self.assertEqual(cotizacion.fecha_cotizacion, fecha_original)
+        self.assertEqual(cotizacion.vigencia_hasta, vigencia_original)
+        self.assertEqual(
+            list(cotizacion.partidas.values_list(
+                "partida_solicitud_id", "cantidad_ofertada", "precio_unitario"
+            )),
+            partidas_originales,
+        )
+
+    def test_vigencia_vacia_es_valida_y_se_distingue_de_fecha_no_renderizada(self):
+        cotizacion = self.crear_propuesta(ajustes={"vigencia_hasta": ""})
+        self.assertIsNone(cotizacion.vigencia_hasta)
+        self.client.force_login(self.compras)
+
+        respuesta = self.client.get(
+            reverse("compras:cotizacion_editar", args=[cotizacion.pk])
+        )
+        self.assertContains(respuesta, 'name="vigencia_hasta"', html=False)
+        self.assertNotContains(
+            respuesta,
+            'name="vigencia_hasta" value="2026-',
+            html=False,
+        )
+
     def test_edicion_rechaza_version_obsoleta_y_usuario_sin_permiso(self):
         cotizacion = self.crear_propuesta()
         linea = cotizacion.partidas.get()
@@ -229,6 +341,133 @@ class ComprasIncrementoDosTests(TestCase):
         self.assertEqual(cotizacion.subtotal, Decimal("580.00"))
         self.assertEqual(cotizacion.iva_calculado, Decimal("80.00"))
         self.assertEqual(cotizacion.total_final, Decimal("580.00"))
+
+    def test_propuesta_multiproducto_total_se_contabiliza_una_sola_vez(self):
+        cotizacion = self.crear_propuesta(
+            partidas=[
+                {"partida_id": self.partida1.pk, "cantidad": "5", "precio_unitario": "784"},
+                {"partida_id": self.partida2.pk, "cantidad": "3", "precio_unitario": "1066.6667"},
+            ],
+            ajustes={
+                "tratamiento_iva": "INCLUIDO", "descuento": "0",
+                "costo_envio": "150", "tratamiento_iva_envio": "NO_APLICA",
+                "otros_costos": "0", "tratamiento_iva_otros": "NO_APLICA",
+            },
+        )
+        # 3,920 + 3,200 + 150 = 7,270; no debe repetirse por cada línea.
+        self.assertEqual(cotizacion.total_final, Decimal("7270.00"))
+        for oferta in cotizacion.partidas.all():
+            seleccionar_oferta(
+                solicitud_id=self.solicitud.pk,
+                partida_id=oferta.partida_solicitud_id,
+                oferta_id=oferta.pk,
+                cantidad=oferta.cantidad_ofertada,
+                justificacion="Propuesta completa",
+                usuario=self.compras,
+            )
+        comparativo = preparar_comparativo(
+            solicitud_id=self.solicitud.pk, usuario=self.compras
+        )
+        snapshot, _, _ = construir_snapshot_autorizacion(comparativo)
+        self.assertEqual(snapshot["totales_por_moneda"], {"MXN": "7270.00"})
+        self.assertEqual(len(snapshot["propuestas"]), 1)
+        self.assertEqual(snapshot["propuestas"][0]["total_presentado"], "7270.00")
+
+        self.client.force_login(self.compras)
+        respuesta = self.client.get(
+            reverse("compras:comparativo", args=[self.solicitud.pk])
+        )
+        self.assertContains(respuesta, "Total de propuesta completa", count=1)
+        self.assertContains(respuesta, "7270.00", count=1)
+
+    def test_seleccion_parcial_con_costos_globales_no_puede_prepararse(self):
+        multiproducto = self.crear_propuesta(
+            partidas=[
+                {"partida_id": self.partida1.pk, "cantidad": "5", "precio_unitario": "100"},
+                {"partida_id": self.partida2.pk, "cantidad": "3", "precio_unitario": "50"},
+            ],
+            ajustes={"descuento": "0", "costo_envio": "150", "otros_costos": "0"},
+        )
+        alternativa = self.crear_propuesta(
+            proveedor=self.proveedor2,
+            partidas=[
+                {"partida_id": self.partida2.pk, "cantidad": "3", "precio_unitario": "55"},
+            ],
+            ajustes={"descuento": "0", "costo_envio": "0", "otros_costos": "0"},
+        )
+        oferta_1 = multiproducto.partidas.get(partida_solicitud=self.partida1)
+        oferta_2 = alternativa.partidas.get()
+        for oferta in (oferta_1, oferta_2):
+            seleccionar_oferta(
+                solicitud_id=self.solicitud.pk,
+                partida_id=oferta.partida_solicitud_id,
+                oferta_id=oferta.pk,
+                cantidad=oferta.cantidad_ofertada,
+                justificacion="Selección parcial controlada",
+                usuario=self.compras,
+            )
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "se seleccionó parcialmente y contiene ajustes globales: envío",
+        ):
+            preparar_comparativo(
+                solicitud_id=self.solicitud.pk, usuario=self.compras
+            )
+        comparativo = ComparativoCompra.objects.get(solicitud=self.solicitud)
+        self.assertEqual(comparativo.estado, ComparativoCompra.Estado.EN_PREPARACION)
+
+    def test_multiproducto_sin_ajustes_calcula_linea_con_iva_adicional(self):
+        cotizacion = self.crear_propuesta(
+            partidas=[
+                {"partida_id": self.partida1.pk, "cantidad": "5", "precio_unitario": "100"},
+                {"partida_id": self.partida2.pk, "cantidad": "3", "precio_unitario": "50"},
+            ],
+            ajustes={"descuento": "0", "costo_envio": "0", "otros_costos": "0"},
+        )
+        oferta = cotizacion.partidas.get(partida_solicitud=self.partida1)
+        costo, motivo = oferta.costo_final_comparable()
+        self.assertEqual(oferta.subtotal, Decimal("500.00"))
+        self.assertEqual(oferta.iva_partida, Decimal("80.00"))
+        self.assertEqual(costo, Decimal("580.00"))
+        self.assertIn("Costo de línea", motivo)
+
+    def test_seleccion_parcial_sin_ajustes_y_otro_proveedor_es_verificable(self):
+        multiproducto = self.crear_propuesta(
+            partidas=[
+                {"partida_id": self.partida1.pk, "cantidad": "5", "precio_unitario": "100"},
+                {"partida_id": self.partida2.pk, "cantidad": "3", "precio_unitario": "50"},
+            ],
+            ajustes={"descuento": "0", "costo_envio": "0", "otros_costos": "0"},
+        )
+        otro = self.crear_propuesta(
+            proveedor=self.proveedor2,
+            partidas=[
+                {"partida_id": self.partida2.pk, "cantidad": "3", "precio_unitario": "55"},
+            ],
+            ajustes={"descuento": "0", "costo_envio": "0", "otros_costos": "0"},
+        )
+        ofertas = (
+            multiproducto.partidas.get(partida_solicitud=self.partida1),
+            otro.partidas.get(),
+        )
+        for oferta in ofertas:
+            seleccionar_oferta(
+                solicitud_id=self.solicitud.pk,
+                partida_id=oferta.partida_solicitud_id,
+                oferta_id=oferta.pk,
+                cantidad=oferta.cantidad_ofertada,
+                justificacion="Condiciones verificadas para el subconjunto",
+                usuario=self.compras,
+            )
+        comparativo = preparar_comparativo(
+            solicitud_id=self.solicitud.pk, usuario=self.compras
+        )
+        snapshot, _, _ = construir_snapshot_autorizacion(comparativo)
+        self.assertEqual(snapshot["totales_por_moneda"], {"MXN": "771.40"})
+        propuestas = {item["cotizacion_id"]: item for item in snapshot["propuestas"]}
+        self.assertFalse(propuestas[multiproducto.pk]["seleccion_completa"])
+        self.assertTrue(propuestas[otro.pk]["seleccion_completa"])
 
     def test_costos_globales_multiproducto_no_se_prorratean_ni_duplican(self):
         cotizacion = self.crear_propuesta(partidas=[
@@ -347,17 +586,54 @@ class ComprasIncrementoDosTests(TestCase):
         partida_servicio = solicitud_servicio.partidas.get()
         partida_servicio.estado_revision = PartidaSolicitudCompra.EstadoRevision.PROCEDE
         partida_servicio.save(update_fields=["estado_revision"])
+        solicitud_servicio.estado = SolicitudCompra.Estado.REVISADA
+        solicitud_servicio.save(update_fields=["estado", "actualizado_en"])
+        direccion = get_user_model().objects.create_user(
+            "direccion-alternativa-inc2", password="test",
+        )
+        perfil_direccion = PerfilUsuarioSistema.objects.create(
+            usuario=direccion, activo=True,
+        )
+        modulo_direccion, _ = ModuloSistema.objects.get_or_create(
+            clave="DIRECCION", defaults={"nombre": "Dirección"},
+        )
+        PermisoUsuarioModulo.objects.create(
+            perfil=perfil_direccion, modulo=modulo_direccion,
+            puede_ver=True, puede_autorizar=True,
+        )
+        alcance, _ = solicitar_validacion_alcance(
+            solicitud_id=solicitud_servicio.pk, usuario=self.compras,
+            justificacion="Validar alcance técnico y comercial",
+            clave_idempotencia=uuid.uuid4(),
+        )
+        decidir_validacion_alcance(
+            validacion_id=alcance.pk, usuario=direccion,
+            decision="AUTORIZAR", observaciones="Cantidad autorizada para cotizar",
+            clave_idempotencia=uuid.uuid4(), decisiones=[{
+                "partida_id": partida_servicio.pk,
+                "cantidad_autorizada": "2",
+                "tratamiento_exclusion": "",
+                "justificacion": "",
+            }],
+        )
         self.solicitud = solicitud_servicio
         cotizacion = self.crear_propuesta(partidas=[{"partida_id": partida_servicio.pk, "cantidad": "2", "precio_unitario": "100", "descripcion": "Modelo alternativo", "es_alternativa": True}])
         oferta = cotizacion.partidas.get()
         self.assertEqual(oferta.estado_tecnico, "PENDIENTE")
         with self.assertRaises(ValidationError):
-            seleccionar_oferta(solicitud_id=solicitud_servicio.pk, partida_id=partida_servicio.pk, oferta_id=oferta.pk, cantidad=Decimal("2"), justificacion="Alternativa", usuario=self.compras)
+            guardar_candidato(
+                solicitud_id=solicitud_servicio.pk, oferta_id=oferta.pk,
+                justificacion="Alternativa", usuario=self.compras,
+            )
         self.client.force_login(self.proyectos)
         self.assertEqual(self.client.get(reverse("compras:comparativo", args=[solicitud_servicio.pk])).status_code, 200)
         validar_alternativa(oferta_id=oferta.pk, decision="APROBADA", observaciones="Compatible", usuario=self.proyectos)
-        seleccion = seleccionar_oferta(solicitud_id=solicitud_servicio.pk, partida_id=partida_servicio.pk, oferta_id=oferta.pk, cantidad=Decimal("2"), justificacion="Validada", usuario=self.compras)
-        self.assertEqual(seleccion.oferta, oferta)
+        candidato, creado = guardar_candidato(
+            solicitud_id=solicitud_servicio.pk, oferta_id=oferta.pk,
+            justificacion="Alternativa validada por Proyectos", usuario=self.compras,
+        )
+        self.assertTrue(creado)
+        self.assertEqual(candidato.oferta, oferta)
 
     def test_preparado_no_autoriza_gasto(self):
         cotizacion = self.crear_propuesta(partidas=[

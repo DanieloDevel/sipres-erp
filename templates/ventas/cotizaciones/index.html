@@ -26,10 +26,12 @@
 
     <div class="ui-card">
 
+        {% if es_jefatura_ventas %}
         <div class="btn-group mb-3" role="group" aria-label="Alcance de cotizaciones">
             <a class="btn {% if alcance != 'mias' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?embed=1&alcance=todas&q={{ q|urlencode }}&estado={{ estado|urlencode }}&tipo={{ tipo|urlencode }}">Todas</a>
             <a class="btn {% if alcance == 'mias' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?embed=1&alcance=mias&q={{ q|urlencode }}&estado={{ estado|urlencode }}&tipo={{ tipo|urlencode }}">Mías</a>
         </div>
+        {% endif %}
 
         <form method="get" class="ui-filters-form js-ventas-cotizaciones-filtros">
             <input type="hidden" name="alcance" value="{{ alcance }}">
@@ -76,6 +78,39 @@
             </div>
         </form>
 
+        <div class="mt-4">
+            <h3 class="h5">Pendientes de cotizar</h3>
+            <p class="text-muted small">Expedientes asignados sin cotización creada. No generan folio hasta comenzar.</p>
+            <div class="table-responsive">
+                <table class="table ui-table align-middle">
+                    <thead><tr><th>Expediente</th><th>Cliente</th><th>Responsable</th><th>Estado</th><th class="text-end">Acción</th></tr></thead>
+                    <tbody>
+                    {% for expediente in pendientes_cotizacion %}
+                        <tr>
+                            <td>{{ expediente.folio }}</td>
+                            <td>{{ expediente.cliente.nombre_comercial }}</td>
+                            <td>{{ expediente.cotizador_responsable.get_full_name|default:expediente.cotizador_responsable.username }}</td>
+                            <td>{{ expediente.get_estado_display }}</td>
+                            <td class="text-end">
+                                {% if expediente.estado == 'LISTO_PARA_COTIZAR' %}
+                                <a class="btn btn-sm btn-primary" href="{% url 'ventas:cotizacion_create' expediente.pk %}?embed=1">Crear cotización</a>
+                                {% elif expediente.requiere_site_survey and not expediente.site_survey_externo_id %}
+                                <a class="btn btn-sm btn-outline-primary" href="{% url 'ventas:site_surveys_index' %}?embed=1&amp;expediente={{ expediente.pk }}&amp;importar=1">Importar Site Survey JSON</a>
+                                {% elif expediente.requiere_site_survey %}
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1">Revisar Site Survey</a>
+                                {% else %}
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1">Revisar expediente</a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5" class="text-muted">No hay expedientes pendientes en este alcance.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <h3 class="h5 mt-4">Cotizaciones en seguimiento</h3>
         <div class="table-responsive mt-3">
             <table class="table ui-table align-middle">
                 <thead>

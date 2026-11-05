@@ -1,5 +1,5 @@
 {% extends 'base/base_embed.html' %}
-{% load static humanize %}
+{% load static humanize permisos_tags %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
@@ -8,6 +8,7 @@
 {% endblock %}
 
 {% block content %}
+{% acceso_operativo_almacen request.user as almacen_operativo %}
 <div class="almacen-page almacen-productos-page">
 
     <div class="almacen-productos-header">
@@ -28,6 +29,7 @@
             </p>
 
         </div>
+        {% if almacen_operativo %}
         <div class="almacen-productos-header-actions">
             <a href="{% url 'almacen:categorias' %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-tags"></i> Categorías</a>
             <a href="{% url 'almacen:unidades' %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-rulers"></i> Unidades</a>
@@ -37,10 +39,13 @@
                 Agregar producto
             </a>
         </div>
+        {% endif %}
     </div>
 
     <div class="almacen-productos-filter-card">
-        <form method="get" class="almacen-productos-filtros">
+        <form method="get" class="almacen-productos-filtros" data-loader="true"
+              data-loader-title="Consultando inventario"
+              data-loader-text="Estamos actualizando productos y existencias.">
             <input type="hidden" name="embed" value="1">
 
             <div>
@@ -59,8 +64,11 @@
                 </button>
 
                 <a href="{% url 'almacen:productos' %}?embed=1"
+                   data-loader-link="true"
+                   data-loader-title="Limpiando filtros"
+                   data-loader-text="Estamos recuperando el catálogo completo."
                    class="btn btn-outline-secondary">
-                    Limpiar
+                    <i class="bi bi-arrow-counterclockwise"></i> Limpiar
                 </a>
             </div>
         </form>
@@ -141,7 +149,9 @@
                         <td>
                             {% if producto.ubicacion_predeterminada %}
                                 {{ producto.ubicacion_predeterminada.nombre }}
+                                {% if almacen_operativo %}
                                 {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=producto.ubicacion_predeterminada producto=producto.nombre cantidad=producto.stock_disponible %}
+                                {% endif %}
                             {% else %}
                                 <span class="text-muted">Sin ubicación</span>
                             {% endif %}
@@ -187,19 +197,23 @@
                                    class="btn btn-sm btn-outline-secondary" title="Ver detalle">
                                     <i class="bi bi-eye"></i> Ver
                                 </a>
+                                {% if almacen_operativo %}
                                 <a href="{% url 'almacen:producto_update' producto.pk %}?embed=1"
                                    class="btn btn-sm btn-outline-primary"
                                    title="Editar producto">
                                     <i class="bi bi-pencil-square"></i>
                                     Editar
                                 </a>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="10" class="text-center text-muted py-4">
-                            No hay productos registrados en almacén.
+                        <td colspan="10" class="almacen-empty">
+                            <i class="bi bi-box-seam"></i>
+                            <strong>No encontramos productos</strong>
+                            <div>{% if q %}Prueba con otro código, nombre, marca o modelo.{% else %}Todavía no hay productos registrados en Almacén.{% endif %}</div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -207,6 +221,26 @@
             </table>
         </div>
     </div>
+
+    {% if pagina.paginator.num_pages > 1 %}
+    <nav class="almacen-productos-pagination" aria-label="Páginas del catálogo">
+        <span class="small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }} · {{ pagina.paginator.count }} productos</span>
+        <div class="btn-group" role="group">
+            {% if pagina.has_previous %}
+            <a class="btn btn-outline-secondary" data-loader-link="true"
+               href="?embed=1&q={{ q|urlencode }}&page={{ pagina.previous_page_number }}">
+                <i class="bi bi-chevron-left"></i><span>Anterior</span>
+            </a>
+            {% endif %}
+            {% if pagina.has_next %}
+            <a class="btn btn-outline-primary" data-loader-link="true"
+               href="?embed=1&q={{ q|urlencode }}&page={{ pagina.next_page_number }}">
+                <span>Siguiente</span><i class="bi bi-chevron-right"></i>
+            </a>
+            {% endif %}
+        </div>
+    </nav>
+    {% endif %}
 
 </div>
 {% include 'almacen/partials/modal_mapa_rack.html' %}

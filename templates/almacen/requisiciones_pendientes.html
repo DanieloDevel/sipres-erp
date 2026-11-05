@@ -1,5 +1,5 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 
 {% block extra_css %}
 <link rel="stylesheet"
@@ -9,6 +9,7 @@
 {% endblock %}
 
 {% block content %}
+{% acceso_operativo_almacen request.user as almacen_operativo %}
 
 <div class="almacen-page almacen-requisiciones-page">
 
@@ -503,6 +504,7 @@
 
                 <div class="almacen-requisicion-acciones">
 
+                    {% if almacen_operativo %}
 
                     <!-- ACCIÓN PRINCIPAL -->
 
@@ -528,7 +530,9 @@
 
                     {% elif requisicion.resultado_almacen_enviado %}
 
-                        <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
+                        <a data-loader-link="true" data-loader-title="Revisando materiales..."
+                           data-loader-text="Consultando existencias y validaciones."
+                           href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
                            class="btn btn-outline-success almacen-accion-principal">
 
                             <i class="bi bi-eye"></i>
@@ -539,7 +543,9 @@
 
                     {% elif requisicion.validaciones_almacen.exists %}
 
-                        <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
+                        <a data-loader-link="true" data-loader-title="Revisando materiales..."
+                           data-loader-text="Consultando existencias y validaciones."
+                           href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
                            class="btn btn-primary almacen-accion-principal">
 
                             <i class="bi bi-arrow-right-circle"></i>
@@ -550,7 +556,9 @@
 
                     {% else %}
 
-                        <a href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
+                        <a data-loader-link="true" data-loader-title="Revisando materiales..."
+                           data-loader-text="Consultando existencias y validaciones."
+                           href="{% url 'almacen:validar_requisicion' requisicion.pk %}?embed=1"
                            class="btn btn-primary almacen-accion-principal">
 
                             <i class="bi bi-search"></i>
@@ -570,6 +578,7 @@
                         <i class="bi bi-receipt"></i> Registrar material externo
                     </a>
                     {% endif %}
+                    {% endif %}
 
 
 
@@ -577,7 +586,7 @@
 
                     <div class="almacen-requisicion-secundarias">
 
-                        {% if requisicion.vale_operativo %}<a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-printer"></i> Reimprimir vale</a>{% endif %}
+                        {% if almacen_operativo and requisicion.vale_operativo %}<a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-printer"></i> Reimprimir vale</a>{% endif %}
 
 
                         <a href="{% url 'almacen:requisicion_consulta' requisicion.pk %}?embed=1"

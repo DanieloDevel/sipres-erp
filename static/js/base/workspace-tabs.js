@@ -5,6 +5,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!tabsContainer || !bodyContainer) return;
 
     const SUFIJO_TITULO = " | SiPREs";
+    const Navigation = window.SiPREsNavigationContext;
+    const STATE_KEY = Navigation?.STORAGE_KEY || "sipres_workspace_state_v2";
+    let activeTabId = "mi-espacio";
 
     function limpiarTitulo(value) {
         const titulo = String(value || "").replace(/\s+/g, " ").trim();
@@ -43,10 +46,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function normalizeTabId(value) {
-        return value
-            .toLowerCase()
-            .replaceAll("/", "-")
-            .replaceAll(" ", "-")
+        return Navigation?.normalizeTabId(value) || String(value || "")
+            .toLowerCase().replaceAll("/", "-").replaceAll(" ", "-")
             .replace(/[^a-z0-9-_]/g, "");
     }
 
@@ -59,25 +60,36 @@ document.addEventListener("DOMContentLoaded", () => {
             panel.classList.toggle("active", panel.dataset.panelId === tabId);
         });
 
-        sessionStorage.setItem("sipres_active_tab", tabId);
+        activeTabId = tabId;
         actualizarTituloDocumento(
             document.querySelector(`.workspace-tab[data-tab-id="${tabId}"]`)
         );
+        saveOpenTabs();
+        document.dispatchEvent(new CustomEvent("sipres:workspace-tab-activated", {
+            detail: { tabId }
+        }));
     }
 
     function saveOpenTabs() {
         const tabs = [];
 
         document.querySelectorAll(".workspace-tab[data-url]").forEach((tab) => {
+            let context = {};
+            try { context = JSON.parse(tab.dataset.navigationContext || "{}"); } catch (_) { context = {}; }
             tabs.push({
                 id: tab.dataset.tabId,
                 title: tab.dataset.title,
                 url: tab.dataset.url,
-                icon: tab.dataset.icon || "bi-circle"
+                currentUrl: tab.dataset.currentUrl || tab.dataset.url,
+                icon: tab.dataset.icon || "bi-circle",
+                context,
             });
         });
-
-        sessionStorage.setItem("sipres_open_tabs", JSON.stringify(tabs));
+        sessionStorage.setItem(STATE_KEY, JSON.stringify({
+            version: Navigation?.VERSION || 2,
+            activeTab: activeTabId,
+            tabs,
+        }));
     }
 
     function closeTab(tabId) {
@@ -111,7 +123,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     `.workspace-panel[data-panel-id="${tab.dataset.tabId}"]`
                 );
                 const iframe = panel?.querySelector("iframe");
-                if (iframe) iframe.src = tab.dataset.url;
+                if (iframe) iframe.src = tab.dataset.currentUrl || tab.dataset.url;
                 tab.dataset.stale = "false";
                 tab.classList.remove("is-stale");
             }
@@ -120,8 +132,37 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    function createTab({ id, title, url, icon, reload = false }) {
+    function sharedContextFromAuthorizedSidebar(url, tabId, preferredModule) {
+        if (!Navigation?.sharedFollowContext || tabId !== "seguimiento-servicios") return null;
+        const entries = Array.from(document.querySelectorAll(
+            '.sidebar-sublink[data-tab-id="seguimiento-servicios"][data-navigation-module]'
+        ));
+        // La lista procede del sidebar renderizado en servidor para los permisos del usuario.
+        // Para una URL directa sin origen previo se prefiere Ventas (dueña de la URL).
+        const link = entries.find((item) => item.dataset.navigationModule === preferredModule)
+            || entries.find((item) => item.dataset.navigationModule === "ventas") || entries[0];
+        if (!link) return null;
+        return Navigation.sharedFollowContext(
+            url, link.dataset.navigationModule, link.dataset.navigationModuleUrl,
+            tabId, window.location.origin
+        );
+    }
+
+    function createTab({ id, title, url, currentUrl = "", icon, context = null, reload = false }) {
+        const safeInitialUrl = Navigation?.safeUrl(url, window.location.origin) || url;
+        const safeCurrentUrl = Navigation?.safeUrl(currentUrl || safeInitialUrl, window.location.origin) || safeInitialUrl;
         const existingTab = document.querySelector(`.workspace-tab[data-tab-id="${id}"]`);
+        let previousModule = "";
+        if (existingTab && !context) {
+            try { previousModule = JSON.parse(existingTab.dataset.navigationContext || "{}").module || ""; }
+            catch (_) { /* estado previo no válido */ }
+        }
+        // Al restaurar sessionStorage no se confía en módulos o enlaces que hayan dejado
+        // de estar autorizados: se reconstruyen desde las opciones visibles del sidebar.
+        const sharedContext = sharedContextFromAuthorizedSidebar(
+            safeCurrentUrl, id, context?.module || previousModule
+        );
+        if (sharedContext) context = sharedContext;
 
         if (existingTab) {
             const existingPanel = document.querySelector(
@@ -129,8 +170,17 @@ document.addEventListener("DOMContentLoaded", () => {
             );
             const existingIframe = existingPanel?.querySelector("iframe");
 
-            if (existingTab.dataset.url !== url || reload) {
-                existingTab.dataset.url = url;
+            if (context) {
+                existingTab.dataset.navigationContext = JSON.stringify(context);
+                existingTab.dataset.module = context.module || "";
+                existingTab.dataset.section = context.section || "";
+                document.dispatchEvent(new CustomEvent("sipres:workspace-context-updated", {
+                    detail: { tabId: id, context }
+                }));
+            }
+            if (existingTab.dataset.currentUrl !== safeCurrentUrl || reload) {
+                existingTab.dataset.url = safeInitialUrl;
+                existingTab.dataset.currentUrl = safeCurrentUrl;
                 existingTab.dataset.title = title;
                 existingTab.dataset.icon = icon;
 
@@ -138,7 +188,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const iconNode = existingTab.querySelector("i");
                 if (titleNode) titleNode.textContent = title;
                 if (iconNode) iconNode.className = `bi ${icon}`;
-                if (existingIframe) existingIframe.src = url;
+                if (existingIframe) existingIframe.src = safeCurrentUrl;
 
                 existingTab.dataset.stale = "false";
                 existingTab.classList.remove("is-stale");
@@ -155,8 +205,14 @@ document.addEventListener("DOMContentLoaded", () => {
         tab.type = "button";
         tab.dataset.tabId = id;
         tab.dataset.title = title;
-        tab.dataset.url = url;
+        tab.dataset.url = safeInitialUrl;
+        tab.dataset.currentUrl = safeCurrentUrl;
         tab.dataset.icon = icon;
+        if (context) {
+            tab.dataset.navigationContext = JSON.stringify(context);
+            tab.dataset.module = context.module || "";
+            tab.dataset.section = context.section || "";
+        }
 
         const tabIcon = document.createElement("i");
         tabIcon.className = `bi ${icon}`;
@@ -175,7 +231,7 @@ document.addEventListener("DOMContentLoaded", () => {
         panel.dataset.panelId = id;
 
         const iframe = document.createElement("iframe");
-        iframe.src = url;
+        iframe.src = safeCurrentUrl;
         iframe.dataset.tabId = id;
 
         panel.appendChild(iframe);
@@ -222,6 +278,73 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     };
 
+    function iframeForSource(source) {
+        return Array.from(document.querySelectorAll(".workspace-panel iframe"))
+            .find((item) => item.contentWindow === source) || null;
+    }
+
+    function updateNavigationContext(iframe, rawContext) {
+        const tabId = iframe?.dataset.tabId;
+        const tab = tabId && document.querySelector(`.workspace-tab[data-tab-id="${tabId}"]`);
+        if (!tab || !tab.isConnected || !Navigation) return;
+        let context = Navigation.normalizeContext(rawContext, {
+            tabId,
+            title: tab.dataset.title,
+            canonicalUrl: tab.dataset.currentUrl || tab.dataset.url,
+        }, window.location.origin);
+        let iframeUrl = "";
+        try {
+            iframeUrl = Navigation.safeUrl(
+                `${iframe.contentWindow.location.pathname}${iframe.contentWindow.location.search}${iframe.contentWindow.location.hash}`,
+                window.location.origin
+            );
+        } catch (_) { return; }
+        if (!context.canonicalUrl || !iframeUrl || context.canonicalUrl !== iframeUrl) return;
+        let previous = null;
+        try { previous = JSON.parse(tab.dataset.navigationContext || "null"); } catch (_) { /* sin contexto previo */ }
+        // La vista transversal usa la misma URL para tres áreas. El origen de apertura
+        // pertenece a la pestaña; el iframe no puede deducirlo a partir del pathname.
+        if (previous && Navigation.retainSharedFollowContext) {
+            context = Navigation.retainSharedFollowContext(context, previous, window.location.origin);
+        }
+        context.tabId = tabId;
+        tab.dataset.navigationEpoch = String(context.navigationEpoch || Date.now());
+        tab.dataset.currentUrl = context.canonicalUrl;
+        tab.dataset.module = context.module;
+        tab.dataset.section = context.section;
+        tab.dataset.navigationContext = JSON.stringify(context);
+        if (context.title) actualizarTituloTab(tabId, context.title);
+        saveOpenTabs();
+        document.dispatchEvent(new CustomEvent("sipres:workspace-context-updated", {
+            detail: { tabId, context }
+        }));
+    }
+
+    window.sipresGetActiveNavigationContext = function () {
+        const tab = document.querySelector(".workspace-tab.active");
+        if (!tab) return null;
+        try { return JSON.parse(tab.dataset.navigationContext || "null"); } catch (_) { return null; }
+    };
+
+    window.sipresGetWorkspaceNavigationState = function () {
+        return Navigation?.parseState(sessionStorage.getItem(STATE_KEY), window.location.origin);
+    };
+
+    window.sipresNavigateActiveWorkspace = function (url) {
+        const safeUrl = Navigation?.safeUrl(url, window.location.origin);
+        const tab = document.querySelector(".workspace-tab.active");
+        if (!safeUrl || !tab || tab.dataset.tabId === "mi-espacio") return false;
+        const iframe = document.querySelector(
+            `.workspace-panel[data-panel-id="${tab.dataset.tabId}"] iframe`
+        );
+        if (!iframe) return false;
+
+        tab.dataset.currentUrl = safeUrl;
+        iframe.src = safeUrl;
+        saveOpenTabs();
+        return true;
+    };
+
     window.sipresMarkWorkspaceTabStale = function (tabId) {
         const safeId = normalizeTabId(tabId || "");
         const tab = document.querySelector(`.workspace-tab[data-tab-id="${safeId}"]`);
@@ -233,13 +356,22 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     window.addEventListener("message", function (event) {
-        if (event.origin !== window.location.origin) return;
+        const iframes = Array.from(document.querySelectorAll(".workspace-panel iframe"));
+        if (Navigation && !Navigation.isTrustedMessage(
+            event, window.location.origin, iframes.map((iframe) => iframe.contentWindow)
+        )) return;
+        if (!Navigation && event.origin !== window.location.origin) return;
+        const sourceIframe = iframeForSource(event.source);
+        if (!sourceIframe) return;
+
+        if (event.data?.type === "sipres:navigation-context") {
+            updateNavigationContext(sourceIframe, event.data.context);
+            return;
+        }
 
         if (event.data?.type === "sipres:embedded-title") {
-            const iframe = Array.from(document.querySelectorAll(".workspace-panel iframe"))
-                .find((item) => item.contentWindow === event.source);
-            if (iframe?.dataset.tabId) {
-                actualizarTituloTab(iframe.dataset.tabId, event.data.title);
+            if (sourceIframe.dataset.tabId) {
+                actualizarTituloTab(sourceIframe.dataset.tabId, event.data.title);
             }
             return;
         }
@@ -278,21 +410,37 @@ document.addEventListener("DOMContentLoaded", () => {
             const icon = link.dataset.tabIcon || "bi-circle";
             const id = normalizeTabId(link.dataset.tabId || title);
 
-            createTab({ id, title, url, icon, reload: true });
+            const module = link.dataset.navigationModule || "";
+            const home = link.dataset.navigationModuleUrl || "";
+            const context = Navigation?.sharedFollowContext?.(
+                url, module, home, id, window.location.origin
+            ) || null;
+            createTab({ id, title, url, icon, context, reload: true });
         });
     });
 
-    const savedTabs = JSON.parse(sessionStorage.getItem("sipres_open_tabs") || "[]");
+    let savedState = Navigation?.parseState(sessionStorage.getItem(STATE_KEY), window.location.origin);
+    if (!savedState) {
+        let legacyTabs = [];
+        try { legacyTabs = JSON.parse(sessionStorage.getItem("sipres_open_tabs") || "[]"); } catch (_) { legacyTabs = []; }
+        savedState = {
+            version: Navigation?.VERSION || 2,
+            activeTab: sessionStorage.getItem("sipres_active_tab") || "mi-espacio",
+            tabs: Array.isArray(legacyTabs) ? legacyTabs : [],
+        };
+    }
 
-    savedTabs.forEach((tab) => {
+    savedState.tabs.forEach((tab) => {
         createTab(tab);
     });
 
-    const activeTab = sessionStorage.getItem("sipres_active_tab");
+    const activeTab = savedState.activeTab;
 
     if (activeTab) {
         activateTab(activeTab);
     } else {
         activateTab("mi-espacio");
     }
+    sessionStorage.removeItem("sipres_open_tabs");
+    sessionStorage.removeItem("sipres_active_tab");
 });

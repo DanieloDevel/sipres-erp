@@ -50,6 +50,8 @@ def _huella(snapshot):
 
 
 def construir_snapshot_autorizacion(comparativo):
+    from .alcances import cantidades_autorizadas
+
     selecciones = list(
         comparativo.selecciones.select_related(
             "partida_solicitud", "oferta__cotizacion__proveedor",
@@ -59,6 +61,9 @@ def construir_snapshot_autorizacion(comparativo):
     partidas = list(comparativo.solicitud.partidas.filter(
         estado_revision=PartidaSolicitudCompra.EstadoRevision.PROCEDE,
     ).order_by("orden", "pk"))
+    limites = cantidades_autorizadas(comparativo.solicitud)
+    if limites is not None:
+        partidas = [partida for partida in partidas if limites.get(partida.pk, Decimal("0")) > 0]
     if not partidas or {s.partida_solicitud_id for s in selecciones} != {p.pk for p in partidas}:
         raise ValidationError("El comparativo no contiene una selección válida para cada partida que procede.")
 
@@ -67,10 +72,22 @@ def construir_snapshot_autorizacion(comparativo):
         oferta = seleccion.oferta
         cotizacion = oferta.cotizacion
         seleccion.full_clean()
-        if seleccion.cantidad != seleccion.partida_solicitud.cantidad_solicitada:
-            raise ValidationError("Cada selección debe cubrir la cantidad requerida.")
+        cantidad_objetivo = (
+            limites[seleccion.partida_solicitud_id]
+            if limites is not None else seleccion.partida_solicitud.cantidad_solicitada
+        )
+        if seleccion.cantidad != cantidad_objetivo:
+            raise ValidationError(
+                f"La partida {seleccion.partida_solicitud.orden} "
+                f"({seleccion.partida_solicitud.descripcion_snapshot}) no cubre "
+                "la cantidad requerida."
+            )
         if not oferta.seleccionable or not cotizacion.comparabilidad_completa:
-            raise ValidationError("Hay ofertas incompletas o sin validación técnica.")
+            raise ValidationError(
+                f"La oferta de {cotizacion.proveedor.nombre} para la partida "
+                f"{seleccion.partida_solicitud.orden} no tiene costos confirmados "
+                "o conserva una validación técnica pendiente."
+            )
         por_cotizacion[cotizacion.pk].append(seleccion)
 
     totales = defaultdict(lambda: Decimal("0"))
@@ -79,12 +96,25 @@ def construir_snapshot_autorizacion(comparativo):
         cotizacion = selecciones_cotizacion[0].oferta.cotizacion
         ids_seleccionados = {s.oferta_id for s in selecciones_cotizacion}
         ids_cotizacion = set(cotizacion.partidas.values_list("pk", flat=True))
-        if ids_seleccionados == ids_cotizacion:
+        seleccion_completa = ids_seleccionados == ids_cotizacion
+        if seleccion_completa:
             total_grupo = cotizacion.total_final
         else:
             if cotizacion.tiene_ajustes_globales:
+                ajustes = []
+                if cotizacion.descuento:
+                    ajustes.append("descuento")
+                if cotizacion.costo_envio:
+                    ajustes.append("envío")
+                if cotizacion.otros_costos:
+                    ajustes.append("otros costos")
+                referencia = cotizacion.referencia or f"cotización #{cotizacion.pk}"
                 raise ValidationError(
-                    "Una propuesta multiproducto parcialmente seleccionada tiene ajustes globales sin distribución autorizada."
+                    f"La propuesta {referencia} de {cotizacion.proveedor.nombre} "
+                    f"se seleccionó parcialmente y contiene ajustes globales: "
+                    f"{', '.join(ajustes)}. Solicita al proveedor una propuesta para el "
+                    "subconjunto elegido o registra una distribución documentada "
+                    "y autorizada antes de continuar."
                 )
             subtotal = sum(
                 (s.cantidad * s.oferta.precio_unitario for s in selecciones_cotizacion),
@@ -109,6 +139,8 @@ def construir_snapshot_autorizacion(comparativo):
             "otros_costos": _decimal(cotizacion.otros_costos),
             "tratamiento_iva_otros": cotizacion.tratamiento_iva_otros,
             "total_presentado": _decimal(total_grupo),
+            "seleccion_completa": seleccion_completa,
+            "condiciones_comerciales": cotizacion.condiciones_comerciales,
             "version_edicion": cotizacion.version_edicion,
         })
         for documento in cotizacion.documentos.all():
@@ -119,6 +151,7 @@ def construir_snapshot_autorizacion(comparativo):
             oferta = seleccion.oferta
             lineas.append({
                 "seleccion_id": seleccion.pk,
+                "cotizacion_id": cotizacion.pk,
                 "partida_solicitud_id": seleccion.partida_solicitud_id,
                 "orden": seleccion.partida_solicitud.orden,
                 "descripcion_solicitada": seleccion.partida_solicitud.descripcion_snapshot,
@@ -158,6 +191,10 @@ def snapshot_vigente(autorizacion):
 @transaction.atomic
 def enviar_autorizacion(*, comparativo_id, usuario, observaciones, clave_idempotencia):
     comparativo = ComparativoCompra.objects.select_for_update().select_related("solicitud").get(pk=comparativo_id)
+    if comparativo.solicitud.flujo_comercial_version == "ALCANCE_V1":
+        raise ValidationError(
+            "La autorización económica de ALCANCE_V1 requiere adjudicación previa de Dirección."
+        )
     if comparativo.estado != ComparativoCompra.Estado.PREPARADO:
         raise ValidationError("El comparativo debe estar preparado antes de solicitar autorización.")
     existente = SolicitudAutorizacionCompra.objects.filter(clave_idempotencia=clave_idempotencia).first()

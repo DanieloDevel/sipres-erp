@@ -25,6 +25,7 @@ def entrega_prueba(*, usuario, password_temporal, perfil):
     CREDENCIALES_ENTREGADAS.append((usuario.pk, bool(password_temporal), perfil.pk))
 
 
+@override_settings(SETTINGS_MODULE="config.settings_test")
 class PreparacionUsuariosGDSTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -85,6 +86,11 @@ class PreparacionUsuariosGDSTests(TestCase):
         self.assertTrue(user.perfil_sistema.debe_cambiar_password)
         self.assertFalse(user.is_staff)
 
+    @override_settings(SETTINGS_MODULE="config.settings")
+    def test_roles_rechaza_aplicar_si_no_es_entorno_autorizado(self):
+        with self.assertRaisesMessage(CommandError, "La aplicación solo se permite"):
+            call_command("preparar_roles_direccion_gds", aplicar=True)
+
     def test_rechaza_clave_especializada_asignada_a_clasificacion_ambigua(self):
         RolSistema.objects.create(
             clave="DIRECCION_GERENCIA_GENERAL", nombre="Conflicto",
@@ -94,6 +100,7 @@ class PreparacionUsuariosGDSTests(TestCase):
             call_command("preparar_roles_direccion_gds", validar=True)
 
     @override_settings(
+        SETTINGS_MODULE="config.settings_test",
         SIPRES_CREDENTIAL_DELIVERY_BACKEND=(
             "apps.sistema.test_preparacion_usuarios_gds.entrega_prueba"
         )
@@ -120,6 +127,7 @@ class PreparacionUsuariosGDSTests(TestCase):
         self.assertEqual(len(CREDENCIALES_ENTREGADAS), 1)
 
 
+@override_settings(SETTINGS_MODULE="config.settings_test")
 class CuentasLaboralesGDSTests(TestCase):
     def setUp(self):
         self.empresa = Empresa.objects.create(nombre_comercial="Empresa prueba", razon_social="Empresa prueba")
@@ -142,6 +150,16 @@ class CuentasLaboralesGDSTests(TestCase):
             "username": username, "rol_clave": self.rol.clave,
         }]), encoding="utf-8")
         return ruta
+
+    @override_settings(SETTINGS_MODULE="config.settings")
+    def test_cuentas_rechaza_aplicar_si_no_es_entorno_autorizado(self):
+        with self.assertRaisesMessage(CommandError, "Se prohíbe aplicar"):
+            call_command(
+                "preparar_cuentas_trabajadores_gds",
+                Path("/tmp/manifiesto-no-leer.json"),
+                aplicar=True,
+                esperados=1,
+            )
 
     def test_username_unicode_y_colision_determinista(self):
         propuestas = proponer_usernames([self.trabajador], {"angel.perez"})

@@ -1,0 +1,25 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Capturar propuestas | SiPREs{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}"><link rel="stylesheet" href="{% static 'css/components/referencia_visual_material.css' %}">{% endblock %}
+{% block content %}
+<main class="compras-page container-fluid py-4">
+  <header class="compras-header mb-4">
+    <div><span class="compras-kicker">Compras · Cotizaciones</span><h1>Capturar propuestas</h1><p>Requisiciones con cantidades autorizadas por Dirección. Aquí puedes crear cotizaciones y abrir el comparativo sin solicitar otra autorización.</p></div>
+    <a href="{% url 'compras:cotizaciones_proveedor' %}?embed=1" class="btn btn-outline-primary">Ver propuestas capturadas</a>
+  </header>
+  <form method="get" class="card compras-card mb-3"><div class="card-body input-group"><input type="search" class="form-control" name="q" value="{{ q }}" placeholder="Buscar por folio o motivo"><button type="submit" class="btn btn-primary">Buscar</button></div></form>
+  <section class="card compras-card"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th>Requisición</th><th>Partidas autorizadas</th><th>Propuestas registradas</th><th>Acciones</th></tr></thead>
+    <tbody>{% for item in pagina %}
+      <tr>
+        <td><a href="{% url 'compras:solicitud_detalle' item.pk %}?embed=1"><strong>{{ item.folio }}</strong></a><div class="text-muted small">{{ item.get_origen_display }} · {{ item.creado_en|date:'d/m/Y' }}</div><span class="badge text-bg-success">Alcance autorizado</span></td>
+        <td>{% for decision in item.partidas_autorizadas %}<div class="d-flex gap-2 align-items-center mb-2">{% include 'components/referencia_visual_material.html' with url=decision.partida.referencia_visual.imagen_principal_url fuente=decision.partida.referencia_visual.imagen_principal_fuente etiqueta=decision.partida.descripcion_snapshot identificador=decision.partida.pk %}<div><strong>{{ decision.cantidad_autorizada }} {{ decision.partida.unidad_snapshot }}</strong><div class="small">{{ decision.partida.descripcion_snapshot|truncatechars:90 }}</div></div></div>{% empty %}<span class="text-muted">Sin cantidad disponible para cotizar</span>{% endfor %}</td>
+        <td><span class="badge text-bg-secondary">{{ item.numero_propuestas }}</span></td>
+        <td><div class="d-flex flex-wrap gap-2">{% if puede_capturar and item.partidas_autorizadas %}<a href="{% url 'compras:cotizacion_nueva' item.pk %}?embed=1" class="btn btn-primary btn-sm">Capturar propuesta</a>{% endif %}<a href="{% url 'compras:comparativo' item.pk %}?embed=1" class="btn btn-outline-primary btn-sm">Ver comparativo</a></div></td>
+      </tr>
+    {% empty %}<tr><td colspan="4" class="text-muted text-center py-4">Todavía no hay alcances autorizados para cotizar.</td></tr>{% endfor %}</tbody>
+  </table></div></section>
+  {% if pagina.has_other_pages %}<nav class="mt-3" aria-label="Páginas"><div class="d-flex justify-content-center gap-3">{% if pagina.has_previous %}<a href="?q={{ q|urlencode }}&page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}<span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>{% if pagina.has_next %}<a href="?q={{ q|urlencode }}&page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}</div></nav>{% endif %}
+</main>
+{% endblock %}

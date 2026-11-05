@@ -3,8 +3,8 @@ import time
 from contextlib import nullcontext
 from unittest.mock import patch
 
-from django.db import IntegrityError
-from django.test import SimpleTestCase, TestCase
+from django.db import IntegrityError, connections
+from django.test import TestCase, TransactionTestCase
 
 from .forms import ProductoAlmacenForm
 from .models import CategoriaAlmacen, ProductoAlmacen, UnidadMedidaAlmacen
@@ -99,9 +99,10 @@ class CodigosProductoTests(TestCase):
             )
 
 
-class ConcurrenciaCodigoProductoTests(SimpleTestCase):
+class ConcurrenciaCodigoProductoTests(TransactionTestCase):
     def test_dos_altas_simultaneas_reciben_codigos_distintos(self):
         guardados = []
+        errores_hilos = []
         inicio = threading.Event()
 
         class Estado:
@@ -121,10 +122,16 @@ class ConcurrenciaCodigoProductoTests(SimpleTestCase):
             return f"PRD-{len(guardados) + 1:05d}"
 
         def crear():
-            inicio.wait()
-            producto = ProductoFalso()
-            with crear_producto_con_codigo_automatico(producto):
-                pass
+            try:
+                if not inicio.wait(timeout=5):
+                    raise TimeoutError("No se inició la prueba de concurrencia.")
+                producto = ProductoFalso()
+                with crear_producto_con_codigo_automatico(producto):
+                    pass
+            except Exception as exc:
+                errores_hilos.append(exc)
+            finally:
+                connections.close_all()
 
         with (
             patch(
@@ -141,6 +148,8 @@ class ConcurrenciaCodigoProductoTests(SimpleTestCase):
                 hilo.start()
             inicio.set()
             for hilo in hilos:
-                hilo.join(timeout=2)
+                hilo.join(timeout=10)
 
+        self.assertFalse(any(hilo.is_alive() for hilo in hilos), "Hilos de alta sin terminar")
+        self.assertEqual(errores_hilos, [], f"Errores en los hilos: {errores_hilos!r}")
         self.assertEqual(sorted(guardados), ["PRD-00001", "PRD-00002"])

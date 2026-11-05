@@ -83,6 +83,7 @@ def crear_solicitud_desde_requisicion(*, requisicion_id, usuario):
         requisicion_origen=requisicion,
         defaults={
             "origen": SolicitudCompra.Origen.SERVICIO,
+            "flujo_comercial_version": SolicitudCompra.FlujoComercial.ALCANCE_V1,
             "prioridad": SolicitudCompra.Prioridad.NORMAL,
             "motivo": f"Faltantes confirmados de {requisicion.folio}.",
             "solicitada_por": usuario,
@@ -165,6 +166,7 @@ def crear_solicitud_reabastecimiento(*, usuario, partidas, almacen, motivo, prio
         clave_idempotencia=clave_idempotencia,
         defaults={
             "origen": SolicitudCompra.Origen.REABASTECIMIENTO,
+            "flujo_comercial_version": SolicitudCompra.FlujoComercial.ALCANCE_V1,
             "prioridad": prioridad, "almacen_solicitante": almacen,
             "motivo": (motivo or "").strip(), "solicitada_por": usuario,
         },

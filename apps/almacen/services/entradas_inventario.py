@@ -59,12 +59,15 @@ def _uuid(valor):
         raise ErrorEntradaInventario("La clave de la operación no es válida.")
 
 
-def _validar_reintento(movimiento, *, producto_id, ubicacion_id, cantidad, motivo):
+def _validar_reintento(
+    movimiento, *, producto_id, ubicacion_id, cantidad, motivo, referencia_origen
+):
     if (
         movimiento.existencia.producto_id != producto_id
         or movimiento.existencia.ubicacion_id != ubicacion_id
         or movimiento.cantidad != cantidad
         or movimiento.motivo != motivo
+        or movimiento.referencia_origen != referencia_origen
     ):
         raise ErrorEntradaInventario(
             "La clave de esta operación ya fue utilizada con otros datos."
@@ -81,6 +84,8 @@ def registrar_entrada_manual(
     usuario,
     clave_idempotencia,
     evidencia=None,
+    referencia_origen="Entrada manual",
+    referencias_auditoria=None,
 ):
     """Suma una entrada sin alterar reservas y deja un movimiento inmutable."""
     if not usuario_puede_registrar_entrada_manual(usuario):
@@ -95,6 +100,8 @@ def registrar_entrada_manual(
     if not motivo:
         raise ErrorEntradaInventario("El motivo de la entrada es obligatorio.")
     clave = _uuid(clave_idempotencia)
+    referencia_origen = (referencia_origen or "Entrada manual").strip()[:180]
+    referencias_auditoria = referencias_auditoria or {}
 
     movimiento_existente = (
         MovimientoInventarioAlmacen.objects.select_for_update()
@@ -109,6 +116,7 @@ def registrar_entrada_manual(
             ubicacion_id=ubicacion_id,
             cantidad=cantidad,
             motivo=motivo,
+            referencia_origen=referencia_origen,
         )
         return ResultadoEntradaInventario(
             movimiento_existente,
@@ -142,6 +150,7 @@ def registrar_entrada_manual(
             ubicacion_id=ubicacion_id,
             cantidad=cantidad,
             motivo=motivo,
+            referencia_origen=referencia_origen,
         )
         return ResultadoEntradaInventario(
             movimiento_existente,
@@ -204,7 +213,7 @@ def registrar_entrada_manual(
         saldo_reservado=existencia.cantidad_reservada,
         saldo_disponible_posterior=existencia.cantidad_disponible,
         motivo=motivo,
-        referencia_origen="Entrada manual",
+        referencia_origen=referencia_origen,
         evidencia=evidencia,
         clave_idempotencia=clave,
         registrado_por=usuario,
@@ -217,7 +226,8 @@ def registrar_entrada_manual(
         antes={"saldos": {"total": saldo_anterior, "reservado": existencia.cantidad_reservada}},
         despues={"saldos": {"total": existencia.cantidad_total, "reservado": existencia.cantidad_reservada}},
         referencias={"producto_id": producto.pk, "existencia_id": existencia.pk,
-                     "ubicacion_id": ubicacion.pk, "movimiento_id": movimiento.pk},
+                     "ubicacion_id": ubicacion.pk, "movimiento_id": movimiento.pk,
+                     **referencias_auditoria},
         metadatos={"cantidad": cantidad, "origen": "MANUAL",
                    "posicion_creada": creada_posicion, "motivo_registrado": True},
         clave_deduplicacion=f"almacen:entrada-manual:{movimiento.pk}",

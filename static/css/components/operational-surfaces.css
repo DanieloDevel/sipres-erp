@@ -1,0 +1,10 @@
+/*
+ * Última capa de las superficies operativas corporativas.
+ *
+ * Se carga después de extra_css para que WorkTabs y la navegación directa
+ * compartan la misma cascada aun cuando el navegador conserve una copia
+ * anterior de la hoja modular declarada por una plantilla. Los archivos
+ * importados están encapsulados en .compras-page y .paqueteria-page.
+ */
+@import url("../modules/compras/compras.css?v=20261104.2");
+@import url("../modules/almacen/pages/paqueteria.css?v=20261104.2");

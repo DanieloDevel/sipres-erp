@@ -1,7 +1,14 @@
 {% extends "base/base_embed.html" %}
-{% load static permisos_tags %}
+{% load static permisos_tags navigation_tags %}
 
 {% block title %}{{ expediente.folio }}{% endblock %}
+{% block navigation_module %}ventas{% endblock %}
+{% block navigation_section %}expedientes{% endblock %}
+{% block navigation_tab_id %}ventas-expedientes{% endblock %}
+{% block navigation_context_data %}
+{% url 'ventas:index' as nav_module_url %}{% url 'ventas:expedientes' as nav_section_url %}
+{% sipres_navigation_context 'ventas' 'expedientes' expediente.folio 'Ventas' nav_module_url 'Expedientes' nav_section_url 'ventas-expedientes' %}
+{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
@@ -493,12 +500,15 @@
             {% elif puede_crear_ventas %}
                 {% if expediente.estado == 'LISTO_PARA_COTIZAR' or cotizaciones %}
                     <a href="{% url 'ventas:cotizacion_create' expediente.pk %}?embed=1"
+                       {% if expediente.cotizador_responsable_id != request.user.pk %}data-bs-toggle="modal" data-bs-target="#modalCotizadorAjeno"{% endif %}
                        class="btn btn-sm btn-primary"
+                       {% if expediente.cotizador_responsable_id == request.user.pk %}
                        data-open-tab="true"
                        data-tab-id="ventas-cotizacion-nueva-exp-{{ expediente.pk }}"
                        data-tab-title="Nueva cotización - {{ expediente.folio }}"
                        data-tab-icon="bi-receipt-cutoff"
-                       data-tab-url="{% url 'ventas:cotizacion_create' expediente.pk %}?embed=1">
+                       data-tab-url="{% url 'ventas:cotizacion_create' expediente.pk %}?embed=1"
+                       {% endif %}>
                         <i class="bi bi-plus-circle"></i>
                         Nueva cotización
                     </a>
@@ -565,4 +575,17 @@
 
 </div>
 
+
+{% if puede_crear_ventas and expediente.cotizador_responsable_id != request.user.pk %}
+<div class="modal fade" id="modalCotizadorAjeno" tabindex="-1" aria-labelledby="tituloCotizadorAjeno" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="tituloCotizadorAjeno">Cotización asignada a otra persona</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-body">La cotización corresponde a <strong>{{ expediente.cotizador_responsable.get_full_name|default:expediente.cotizador_responsable.username }}</strong>.
+      ¿Deseas abrir el formulario de todos modos? Se deberá confirmar también al guardar y se registrará quién la creó.</div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+      <a class="btn btn-primary" href="{% url 'ventas:cotizacion_create' expediente.pk %}?embed=1">Continuar</a></div>
+  </div></div>
+</div>
+{% endif %}
 {% endblock %}

@@ -10,6 +10,7 @@ from django.contrib.auth.hashers import identify_hasher
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ImproperlyConfigured
+from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection
@@ -96,13 +97,22 @@ class TransferenciaCuradaSeguridadTests(SimpleTestCase):
         ):
             _validar_manifiesto(datos)
 
-    def test_auditoria_cctv_debe_contener_160_claves(self):
+    def test_exportacion_dependiente_de_cctv_permanece_bloqueada(self):
         reporte = {
             "auditoria": "limpieza_cctv_docker", "conteos_por_modelo": {},
             "plan_limpieza_solo_diagnostico": {"objetos": []}, "productos_ids_1_a_10": [],
         }
-        with self.assertRaises(CommandError):
+        with self.assertRaisesMessage(CommandError, "estrategia CCTV retirada"):
             _claves_cctv(reporte)
+
+    def test_comando_no_permite_generar_nuevos_manifiestos_cctv(self):
+        with TemporaryDirectory() as carpeta, patch(
+            "apps.core.management.commands.transferir_institucional_curado._proteger_origen"
+        ), self.assertRaisesMessage(CommandError, "estrategia CCTV retirada"):
+            call_command(
+                "transferir_institucional_curado",
+                "--exportar", str(Path(carpeta) / "manifiesto.json"),
+            )
 
 
 class TransferenciaCuradaDatosTests(TestCase):

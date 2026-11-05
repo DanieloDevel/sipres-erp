@@ -16,7 +16,7 @@ from apps.sistema.services.permisos_service import usuario_tiene_permiso
 from .forms import PagoExternoCompraForm, SolicitudPagoCompraForm
 from .models import ConfirmacionProveedorCompra, EnvioOrdenCompra, OrdenCompra, PagoExternoCompra, SolicitudAutorizacionCompra, SolicitudPagoCompra
 from .services.adquisiciones import (
-    confirmar_proveedor, crear_ordenes_desde_autorizacion, devolver_solicitud_pago,
+    confirmar_proveedor, crear_ordenes_desde_adjudicacion, crear_ordenes_desde_autorizacion, devolver_solicitud_pago,
     registrar_envio, registrar_pago_externo, reportar_entrega_envio, solicitar_pago,
 )
 
@@ -25,11 +25,17 @@ def _error(exc):
     return " ".join(getattr(exc, "messages", None) or [str(exc)])
 
 
+def _puede_ver_pagos_direccion(usuario):
+    """El permiso específico de pagos permite consultar únicamente esta bandeja."""
+    return (usuario_tiene_permiso(usuario, "DIRECCION", "ver")
+            or usuario_tiene_permiso(usuario, "DIRECCION", "registrar_pago"))
+
+
 @login_required
 def ordenes(request):
     if not usuario_tiene_permiso(request.user, "COMPRAS", "ver"):
         raise PermissionDenied
-    qs = OrdenCompra.objects.select_related("proveedor", "autorizacion").order_by("-actualizado_en")
+    qs = OrdenCompra.objects.select_related("proveedor", "autorizacion", "adjudicacion").order_by("-actualizado_en")
     q, estado = request.GET.get("q", "").strip(), request.GET.get("estado", "").strip()
     if q:
         qs = qs.filter(Q(folio__icontains=q) | Q(proveedor__nombre__icontains=q) | Q(referencia_proveedor__icontains=q))
@@ -45,7 +51,7 @@ def ordenes(request):
 def orden_detalle(request, pk):
     if not usuario_tiene_permiso(request.user, "COMPRAS", "ver"):
         raise PermissionDenied
-    orden = get_object_or_404(OrdenCompra.objects.select_related("proveedor", "autorizacion").prefetch_related("partidas", "solicitudes_pago__pagos_reportados", "envios__partidas__partida_orden", "envios__recepciones_fisicas__paquete", "historial__actor"), pk=pk)
+    orden = get_object_or_404(OrdenCompra.objects.select_related("proveedor", "autorizacion", "adjudicacion").prefetch_related("partidas", "solicitudes_pago__pagos_reportados", "envios__partidas__partida_orden", "envios__recepciones_fisicas__paquete", "historial__actor"), pk=pk)
     comprometido = orden.solicitudes_pago.exclude(
         estado__in=[SolicitudPagoCompra.Estado.DEVUELTA, SolicitudPagoCompra.Estado.RECHAZADA],
     ).aggregate(total=Sum("importe"))["total"] or Decimal("0")
@@ -68,7 +74,10 @@ def orden_detalle(request, pk):
     for evento in orden.historial.all():
         evento.etiqueta_accion = evento.accion.replace("_", " ").title()
     puede_editar = usuario_tiene_permiso(request.user, "COMPRAS", "editar")
-    puede_solicitar_pago = puede_editar and saldo_solicitable > 0 and orden.estado in {
+    # En ALCANCE_V1 la solicitud de pago usa COMPRAS/enviar y no capta datos bancarios.
+    puede_pedir = (usuario_tiene_permiso(request.user, "COMPRAS", "enviar")
+                   if orden.adjudicacion_id else puede_editar)
+    puede_solicitar_pago = puede_pedir and saldo_solicitable > 0 and orden.estado in {
         OrdenCompra.Estado.PREPARACION, OrdenCompra.Estado.PAGO_SOLICITADO,
     }
     confirmacion = getattr(orden, "confirmacion_proveedor", None)
@@ -76,6 +85,7 @@ def orden_detalle(request, pk):
         "orden": orden,
         "pago_form": SolicitudPagoCompraForm(
             initial={"clave_idempotencia": uuid.uuid4()}, saldo_disponible=saldo_solicitable,
+            flujo_nuevo=bool(orden.adjudicacion_id),
         ),
         "puede_editar": puede_editar, "puede_solicitar_pago": puede_solicitar_pago,
         "saldo_solicitable": saldo_solicitable, "comprometido": comprometido,
@@ -101,18 +111,49 @@ def crear_ordenes(request, autorizacion_id):
 
 @login_required
 @require_POST
-def solicitar_pago_view(request, pk):
-    if not usuario_tiene_permiso(request.user, "COMPRAS", "editar"):
+def crear_ordenes_adjudicacion(request, adjudicacion_id):
+    if not usuario_tiene_permiso(request.user, "COMPRAS", "crear"):
         raise PermissionDenied
-    form = SolicitudPagoCompraForm(request.POST, request.FILES)
+    url = f"{reverse('compras:adjudicacion_detalle', args=[adjudicacion_id])}?embed=1"
+    try:
+        distribucion = {}
+        for campo, valor in request.POST.items():
+            if not campo.startswith("destino_"):
+                continue
+            partes = campo.split("_")
+            if len(partes) != 3 or not all(p.isdecimal() for p in partes[1:]):
+                raise ValidationError("La distribución de destinos contiene campos no válidos.")
+            distribucion.setdefault(partes[1], {})[partes[2]] = valor
+        ordenes, _ = crear_ordenes_desde_adjudicacion(
+            adjudicacion_id=adjudicacion_id, usuario=request.user,
+            clave_idempotencia=request.POST.get("clave_idempotencia"),
+            distribucion_destinos=distribucion,
+        )
+    except (ValidationError, ValueError) as exc:
+        messages.error(request, _error(exc))
+        return redirect(url)
+    messages.success(request, "Órdenes internas generadas desde los ganadores autorizados por Dirección.")
+    return redirect(f"{reverse('compras:orden_detalle', args=[ordenes[0].pk])}?embed=1")
+
+
+@login_required
+@require_POST
+def solicitar_pago_view(request, pk):
+    orden = get_object_or_404(OrdenCompra, pk=pk)
+    permiso = "enviar" if orden.adjudicacion_id else "editar"
+    if not usuario_tiene_permiso(request.user, "COMPRAS", permiso):
+        raise PermissionDenied
+    form = SolicitudPagoCompraForm(
+        request.POST, request.FILES, flujo_nuevo=bool(orden.adjudicacion_id),
+    )
     if form.is_valid():
         try:
             solicitar_pago(
                 orden_id=pk,
                 usuario=request.user,
                 importe=form.cleaned_data["importe"],
-                beneficiario=form.cleaned_data["beneficiario"],
-                datos_enmascarados=form.cleaned_data["datos_bancarios_enmascarados"],
+                beneficiario=form.cleaned_data.get("beneficiario"),
+                datos_enmascarados=form.cleaned_data.get("datos_bancarios_enmascarados", ""),
                 concepto=form.cleaned_data["concepto"],
                 vencimiento=form.cleaned_data["vencimiento"],
                 observaciones=form.cleaned_data["observaciones"],
@@ -210,7 +251,7 @@ def reportar_entrega_envio_view(request, envio_id):
 
 @login_required
 def pagos_direccion(request):
-    if not usuario_tiene_permiso(request.user, "DIRECCION", "ver"):
+    if not _puede_ver_pagos_direccion(request.user):
         raise PermissionDenied
     qs = SolicitudPagoCompra.objects.select_related("orden__proveedor", "solicitada_por").order_by("-solicitada_en")
     estado, q = request.GET.get("estado", "").strip(), request.GET.get("q", "").strip()
@@ -227,7 +268,7 @@ def pagos_direccion(request):
 
 @login_required
 def pago_direccion_detalle(request, pk):
-    if not usuario_tiene_permiso(request.user, "DIRECCION", "ver"):
+    if not _puede_ver_pagos_direccion(request.user):
         raise PermissionDenied
     solicitud = get_object_or_404(SolicitudPagoCompra.objects.select_related(
         "orden__proveedor", "orden__autorizacion", "orden__confirmacion_proveedor",
@@ -284,12 +325,12 @@ def devolver_pago_view(request, pk):
 @login_required
 def documento_pago(request, tipo, pk):
     if tipo == "instrucciones":
-        if not (usuario_tiene_permiso(request.user, "DIRECCION", "ver") or usuario_tiene_permiso(request.user, "COMPRAS", "ver")):
+        if not (_puede_ver_pagos_direccion(request.user) or usuario_tiene_permiso(request.user, "COMPRAS", "ver")):
             raise PermissionDenied
         obj = get_object_or_404(SolicitudPagoCompra, pk=pk)
         archivo = obj.instrucciones_documento
     elif tipo == "comprobante":
-        if not (usuario_tiene_permiso(request.user, "DIRECCION", "ver") or usuario_tiene_permiso(request.user, "COMPRAS", "ver")):
+        if not (_puede_ver_pagos_direccion(request.user) or usuario_tiene_permiso(request.user, "COMPRAS", "ver")):
             raise PermissionDenied
         obj = get_object_or_404(PagoExternoCompra, pk=pk)
         archivo = obj.comprobante

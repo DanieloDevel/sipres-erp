@@ -14,6 +14,7 @@ PERMISOS_LECTURA_IMAGENES = (
     ("PROYECTOS", "ver"),
     ("DIRECCION", "ver"),
     ("ALMACEN", "ver"),
+    ("COMPRAS", "ver"),
 )
 TIPOS_IMAGEN_PERMITIDOS = {
     "image/gif",

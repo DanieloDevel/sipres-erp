@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from apps.sistema.models import EventoOperativo
 from apps.sistema.services.auditoria_ventas import registrar_evento_ventas
+from apps.sistema.services.auditoria_operativa import ErrorAuditoriaOperativa
 from apps.ventas.models import (
     Cliente,
     ControlAnticipoCotizacion,
@@ -165,3 +166,43 @@ class AuditoriaOperativaVentasTests(TestCase):
         self.assertEqual(evento.actor_tipo, EventoOperativo.ActorTipo.API)
         self.assertNotIn("cliente", str(evento.metadatos).lower())
 
+    def test_creacion_cotizacion_registra_responsable_y_confirmacion(self):
+        """El flujo normal y el excepcional comparten auditoría restringida."""
+        cotizacion = self.cotizacion(estado=Cotizacion.EstadoCotizacion.BORRADOR)
+        for fuera_asignacion in (False, True):
+            with self.subTest(fuera_asignacion=fuera_asignacion):
+                evento, creado = registrar_evento_ventas(
+                    accion="COTIZACION_CREADA",
+                    descripcion="Cotización de prueba creada.",
+                    actor=self.usuario,
+                    cotizacion=cotizacion,
+                    entidad_tipo="ventas.Cotizacion",
+                    entidad_id=cotizacion.pk,
+                    despues={"estado": {"estado": "BORRADOR"}},
+                    metadatos={
+                        "tipo_cotizacion": cotizacion.tipo_cotizacion,
+                        "numero_version": cotizacion.version,
+                        "creacion_fuera_asignacion": fuera_asignacion,
+                        "cotizador_responsable_id": self.usuario.pk,
+                    },
+                    clave_deduplicacion=f"prueba-auditoria-asignacion-{fuera_asignacion}",
+                )
+                self.assertTrue(creado)
+                evento.refresh_from_db()
+                self.assertEqual(evento.metadatos["creacion_fuera_asignacion"], fuera_asignacion)
+                self.assertEqual(evento.metadatos["cotizador_responsable_id"], self.usuario.pk)
+
+    def test_metadatos_de_asignacion_no_se_admiten_en_otros_eventos(self):
+        """No ampliar la lista blanca de todos los eventos comerciales."""
+        with self.assertRaises(ErrorAuditoriaOperativa):
+            registrar_evento_ventas(
+                accion="CLIENTE_CREADO",
+                descripcion="Cliente ficticio creado.",
+                actor=self.usuario,
+                entidad_tipo="ventas.Cliente",
+                entidad_id=self.cliente.pk,
+                metadatos={"creacion_fuera_asignacion": True},
+            )
+        self.assertFalse(EventoOperativo.objects.filter(
+            accion="CLIENTE_CREADO",
+        ).exists())

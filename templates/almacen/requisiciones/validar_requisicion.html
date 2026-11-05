@@ -10,6 +10,7 @@
       href="{% static 'css/modules/almacen/pages/validar_requisicion_resumen.css' %}?v=1">
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/pages/validar_requisicion_sipres.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/components/referencia_visual_material.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/components/mapa_racks_selector.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/alta_producto_requisicion.css' %}?v=1">
 {% endblock %}
@@ -61,7 +62,8 @@
             {% endif %}
 
 
-            <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
+            <a data-loader-link="true" data-loader-title="Abriendo requisiciones..."
+               href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
                class="sipres-btn sipres-btn-secondary">
 
                 <i class="bi bi-arrow-left"></i>
@@ -249,24 +251,16 @@
                 {% with detalle=validacion.detalle_requisicion %}
 
 
-                    <article class="validar-material-card {% if validacion.estado == 'DISPONIBLE_EXACTO' %}material-ok{% else %}material-atencion{% endif %}">
+                    <article id="validacion-{{ validacion.pk }}" class="validar-material-card {% if validacion.estado == 'DISPONIBLE_EXACTO' %}material-ok{% else %}material-atencion{% endif %}">
 
 
                         <!-- IMAGEN -->
 
                         <div class="validar-material-imagen">
 
-                            {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
-
-                                <img src="{{ detalle.producto_cotizable.imagen_url_protegida }}"
-                                     alt="{{ detalle.descripcion }}">
-
-                            {% else %}
-
-                                <div class="validar-material-placeholder">
-                                    <i class="bi bi-box"></i>
-                                </div>
-
+                            {% include 'components/referencia_visual_material.html' with url=validacion.referencia_visual.imagen_principal_url fuente=validacion.referencia_visual.imagen_principal_fuente etiqueta=detalle.descripcion identificador=validacion.pk %}
+                            {% if validacion.referencia_visual.imagen_alternativa_url %}
+                                <div class="mt-2"><span class="badge text-bg-info">Alternativa</span><img class="material-visual__img mt-1" src="{{ validacion.referencia_visual.imagen_alternativa_url }}" alt="Producto alternativo propuesto" loading="lazy"></div>
                             {% endif %}
 
                         </div>
@@ -353,6 +347,27 @@
                               {% if validacion.producto_resultado %}
                                 {% url 'almacen:requisicion_agregar_existencias' requisicion.pk validacion.pk validacion.producto_resultado.pk as url_entrada %}
                                 {% include 'almacen/requisiciones/partials/producto_vinculado.html' with producto=validacion.producto_resultado url_entrada=url_entrada %}
+                                {% if not requisicion.resultado_almacen_enviado %}
+                                  <div class="d-flex flex-wrap align-items-center gap-2 my-2 ms-3">
+                                    <span>¿Es el producto correcto?</span>
+                                    <form class="d-inline-flex flex-wrap gap-2" method="post" action="{% url 'almacen:verificar_coincidencia_requisicion' requisicion.pk validacion.pk %}?embed=1"
+                                          data-loader="true" data-loader-title="Confirmando coincidencia...">
+                                      {% csrf_token %}
+                                      <input type="hidden" name="producto_id" value="{{ validacion.producto_resultado.pk }}">
+                                      <button type="submit" class="btn btn-sm btn-outline-success" name="accion" value="confirmar">
+                                        <i class="bi bi-check-lg"></i> Sí
+                                      </button>
+                                      <button type="submit" class="btn btn-sm btn-outline-danger" name="accion" value="descartar">
+                                        <i class="bi bi-x-lg"></i> No corresponde
+                                      </button>
+                                    </form>
+                                  </div>
+                                {% endif %}
+                              {% elif validacion.estado == 'PENDIENTE_VALIDAR' and not requisicion.resultado_almacen_enviado %}
+                                <div class="small text-muted my-2">
+                                  <i class="bi bi-shield-exclamation"></i>
+                                  Sin coincidencia confirmada. Usa <strong>Revisar situación</strong> para elegir el producto real o indicar que no está registrado.
+                                </div>
                               {% elif puede_crear_productos and puede_editar_productos and not requisicion.resultado_almacen_enviado %}
                                 <button type="button" class="btn btn-sm btn-outline-primary js-alta-producto-requisicion"
                                   data-bs-toggle="modal" data-bs-target="#modalAltaProductoRequisicion"
@@ -475,7 +490,8 @@
 
                             {% if not requisicion.resultado_almacen_enviado %}
 
-                                <a href="{% url 'almacen:validar_requisicion_detalle' requisicion.pk validacion.pk %}?embed=1{% if validacion.estado == 'DISPONIBLE_EXACTO' %}&amp;modo=diferencia_fisica{% endif %}"
+                                <a data-loader-link="true" data-loader-title="Abriendo material..." data-loader-text="Consultando datos de la partida."
+                                   href="{% url 'almacen:validar_requisicion_detalle' requisicion.pk validacion.pk %}?embed=1{% if validacion.estado == 'DISPONIBLE_EXACTO' %}&amp;modo=diferencia_fisica{% endif %}"
                                 class="sipres-btn {% if validacion.estado == 'DISPONIBLE_EXACTO' %}sipres-btn-secondary{% else %}sipres-btn-primary{% endif %}">
 
                                     <i class="bi {% if validacion.estado == 'DISPONIBLE_EXACTO' %}bi-exclamation-diamond{% else %}bi-search{% endif %}"></i>

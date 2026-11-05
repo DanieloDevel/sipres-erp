@@ -1,5 +1,9 @@
 {% extends 'base/base_embed.html' %}
-{% load static permisos_tags %}
+{% load static permisos_tags navigation_tags %}
+{% block navigation_module %}almacen{% endblock %}
+{% block navigation_section %}paqueteria{% endblock %}
+{% block navigation_tab_id %}almacen-paqueteria{% endblock %}
+{% block navigation_context_data %}{% url 'almacen:index' as nav_module_url %}{% url 'almacen:paqueteria' as nav_section_url %}{% sipres_navigation_context 'almacen' 'paqueteria' paquete.folio 'Almacén' nav_module_url 'Paquetería' nav_section_url 'almacen-paqueteria' %}{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/paqueteria.css' %}">{% endblock %}
 {% block content %}
 <main class="sipres-page paqueteria-page">
@@ -7,9 +11,16 @@
   <section class="sipres-card paqueteria-resumen">
     <div><span>Estado</span><strong><span class="sipres-badge">{{ paquete.get_estado_display }}</span></strong></div><div><span>Clasificación</span><strong>{{ paquete.get_clasificacion_display }}</strong></div><div><span>Almacén receptor</span><strong>{{ paquete.almacen_receptor }}</strong></div><div><span>Resguardo</span><strong>{{ paquete.ubicacion_resguardo|default:"Sin asignar" }}</strong></div><div><span>Destinatario</span><strong>{{ paquete.trabajador_destinatario.nombre_completo|default:"Sin identificar" }}</strong></div><div><span>Recibido</span><strong>{{ paquete.fecha_recepcion|date:"d/m/Y H:i" }}</strong></div>
   </section>
+  {% if paquete.orden_compra_esperada %}
+    <section class="sipres-card"><h2><i class="bi bi-cart-check"></i> Pedido esperado de Compras</h2>
+      <p>Orden <strong>{{ paquete.orden_compra_esperada.folio }}</strong> de <strong>{{ paquete.orden_compra_esperada.proveedor.nombre }}</strong>.</p>
+      {% if recepcion_compra %}<p class="sipres-alert sipres-alert-success">Recepción física vinculada y cuantificada. Inventario independiente.</p>
+      {% else %}<p class="sipres-alert sipres-alert-warning">Llegada registrada. Falta verificar las piezas y vincularlas con el envío de Compras, más abajo.</p>{% endif %}
+    </section>
+  {% endif %}
   <div class="paqueteria-columns">
-    <section class="sipres-card"><h2>Identificación y resguardo</h2><form method="post" action="{% url 'almacen:paqueteria_identificar' paquete.pk %}?embed=1" class="sipres-form">{% csrf_token %}{% for field in identificacion_form %}<div class="paqueteria-field"><label>{{ field.label }}</label>{{ field }}</div>{% endfor %}<button class="sipres-btn sipres-btn-primary" type="submit">Guardar identificación</button></form></section>
-    <section class="sipres-card"><h2>Evidencias</h2><div class="paqueteria-evidencias">{% for evidencia in paquete.evidencias.all %}<a href="{{ evidencia.archivo.url }}" target="_blank" rel="noopener"><img src="{{ evidencia.archivo.url }}" alt="{{ evidencia.get_tipo_display }}"><span>{{ evidencia.get_tipo_display }}</span></a>{% empty %}<p>Sin evidencias.</p>{% endfor %}</div><form method="post" enctype="multipart/form-data" action="{% url 'almacen:paqueteria_evidencia' paquete.pk %}?embed=1" class="sipres-form paqueteria-evidencia-form">{% csrf_token %}{{ evidencia_form.as_p }}<button class="sipres-btn sipres-btn-secondary" type="submit">Agregar evidencia</button></form></section>
+    <section class="sipres-card"><h2><i class="bi bi-upc-scan"></i> Identificación y resguardo</h2><form method="post" action="{% url 'almacen:paqueteria_identificar' paquete.pk %}?embed=1" class="sipres-form">{% csrf_token %}{% for field in identificacion_form %}<div class="paqueteria-field"><label>{{ field.label }}</label>{{ field }}</div>{% endfor %}<button class="sipres-btn sipres-btn-primary" type="submit">Guardar identificación</button></form></section>
+    <section class="sipres-card"><h2><i class="bi bi-images"></i> Evidencias</h2><div class="paqueteria-evidencias">{% for evidencia in paquete.evidencias.all %}<a href="{{ evidencia.archivo.url }}" target="_blank" rel="noopener"><img src="{{ evidencia.archivo.url }}" alt="{{ evidencia.get_tipo_display }}"><span>{{ evidencia.get_tipo_display }}</span></a>{% empty %}<p>Sin evidencias.</p>{% endfor %}</div><form method="post" enctype="multipart/form-data" action="{% url 'almacen:paqueteria_evidencia' paquete.pk %}?embed=1" class="sipres-form paqueteria-evidencia-form">{% csrf_token %}{{ evidencia_form.as_p }}<button class="sipres-btn sipres-btn-secondary" type="submit">Agregar evidencia</button></form></section>
   </div>
   {% if paquete.clasificacion == 'REABASTECIMIENTO' %}<section class="sipres-card"><h2>Reabastecimiento</h2><p class="paqueteria-help">Identificar contenido no modifica el inventario. La entrada requiere confirmación separada.</p><div class="sipres-table-wrap"><table class="sipres-table"><thead><tr><th>Producto</th><th>Cantidad</th><th>Destino</th><th>Estado</th></tr></thead><tbody>{% for item in paquete.contenidos_reabastecimiento.all %}<tr><td>{{ item.producto }}</td><td>{{ item.cantidad }}</td><td>{{ item.ubicacion_destino }}</td><td>{% if item.ingresado %}Ingresado{% else %}Pendiente{% endif %}</td></tr>{% empty %}<tr><td colspan="4">Todavía no se identifica contenido.</td></tr>{% endfor %}</tbody></table></div>
     {% if paquete.estado != 'INGRESADO_INVENTARIO' %}<form method="post" action="{% url 'almacen:paqueteria_contenido' paquete.pk %}?embed=1" class="sipres-form paqueteria-inline-form">{% csrf_token %}{{ contenido_form.as_p }}<button class="sipres-btn sipres-btn-secondary" type="submit">Agregar producto</button></form>{% tiene_permiso request.user 'ALMACEN' 'ajustar_inventario' as puede_autorizar %}{% if puede_autorizar %}<form method="post" action="{% url 'almacen:paqueteria_ingresar_inventario' paquete.pk %}?embed=1">{% csrf_token %}<button class="sipres-btn sipres-btn-success" type="submit"><i class="bi bi-box-arrow-in-down"></i> {% if recepcion_compra %}Confirmar ingreso protegido{% else %}Confirmar entrada a inventario{% endif %}</button></form>{% endif %}{% endif %}
@@ -17,7 +28,7 @@
   {% if paquete.clasificacion == 'TRABAJADOR' and paquete.estado != 'ENTREGADO' %}<section class="sipres-card"><h2>Entrega al destinatario</h2><form method="post" action="{% url 'almacen:paqueteria_entregar' paquete.pk %}?embed=1" class="sipres-form paqueteria-inline-form">{% csrf_token %}{{ entrega_form.as_p }}<button class="sipres-btn sipres-btn-success" type="submit"><i class="bi bi-person-check"></i> Registrar entrega</button></form></section>{% elif paquete.estado == 'ENTREGADO' %}<div class="sipres-alert sipres-alert-success">Entregado a {{ paquete.entrega.recibido_por_nombre }} el {{ paquete.entrega.fecha_entrega|date:"d/m/Y H:i" }}.</div>{% endif %}
   {% if paquete.clasificacion == 'REABASTECIMIENTO' %}
   <section class="sipres-card">
-    <h2>Vinculación con Compras · INC 5A</h2>
+    <h2>Recepción y vinculación con Compras</h2>
     <p class="paqueteria-help">Esta conciliación documental no crea existencias ni reservas.</p>
     {% if recepcion_compra %}
       <p>Envío #{{ recepcion_compra.envio_id }} de la orden
@@ -25,7 +36,7 @@
       <table class="sipres-table"><thead><tr><th>Material</th><th>Recibido</th><th>Aceptado</th><th>Rechazado</th></tr></thead><tbody>
       {% for partida in recepcion_compra.partidas.all %}<tr><td>{{ partida.partida_envio.partida_orden.descripcion }}</td><td>{{ partida.cantidad_recibida }}</td><td>{{ partida.cantidad_aceptada }}</td><td>{{ partida.cantidad_rechazada }}</td></tr>{% endfor %}
       </tbody></table>
-      <h3>Conciliación de contenidos · INC 5B</h3>
+      <h3>Conciliación de contenidos</h3>
       <p class="paqueteria-help">
         Relaciona cada producto físico con su partida aceptada de Compras.
         Conciliar no modifica el inventario.
@@ -79,7 +90,7 @@
           <p>Primero identifica el contenido del paquete.</p>
         {% endfor %}
       {% endif %}
-      <h3>Destinos de los contenidos · INC 5C</h3>
+      <h3>Destinos de los contenidos</h3>
       <p class="paqueteria-help">
         Distribuye cada cantidad conciliada entre los destinos autorizados antes de ingresar.
         Los destinos de servicio se reservarán en la misma transacción que la entrada.
