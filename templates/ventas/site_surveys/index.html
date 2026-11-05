@@ -1,274 +1,44 @@
 {% extends "base/base_embed.html" %}
-{% load static permisos_tags %}
-
+{% load static permisos_tags navigation_tags %}
 {% block title %}Site Surveys recibidos{% endblock %}
-
+{% block navigation_module %}ventas{% endblock %}{% block navigation_section %}site-surveys{% endblock %}{% block navigation_tab_id %}ventas-site-surveys{% endblock %}
+{% block navigation_context_data %}{% url 'ventas:index' as nav_module_url %}{% url 'ventas:site_surveys_index' as nav_section_url %}{% sipres_navigation_context 'ventas' 'site-surveys' 'Site Surveys recibidos' 'Ventas' nav_module_url 'Site Surveys' nav_section_url 'ventas-site-surveys' %}{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/site_surveys.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/site_surveys.css' %}?v=3">
 <link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_importar_site_survey.css' %}?v=2">
 {% endblock %}
-
 {% block content %}
+{% tiene_permiso request.user "VENTAS" "crear" as puede_importar_site_survey %}
+<main class="ui-page ventas-page site-surveys-page">
+  <header class="ui-header site-surveys-header"><div><span class="ui-eyebrow"><i class="bi bi-clipboard2-data"></i> Ventas</span><h1>Site Surveys recibidos</h1><p>Recepción de levantamientos y consulta de su seguimiento comercial.</p></div>{% if puede_importar_site_survey %}<div class="ui-header-actions"><button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalImportarSiteSurvey"><i class="bi bi-upload"></i> Importar Site Survey</button></div>{% endif %}</header>
 
-<div class="ui-page ventas-page site-surveys-page">
-    {% tiene_permiso request.user "VENTAS" "crear" as puede_importar_site_survey %}
+  <section class="site-survey-kpis" aria-label="Resumen de Site Surveys">
+    <article><i class="bi bi-file-earmark-text"></i><div><strong>{{ kpis.recibidos|default:0 }}</strong><span>Levantamientos recibidos</span></div></article>
+    <article class="is-warning"><i class="bi bi-clock"></i><div><strong>{{ kpis.sin_asignar|default:0 }}</strong><span>Sin asignar</span></div></article>
+    <article class="is-success"><i class="bi bi-person-check"></i><div><strong>{{ kpis.asignados|default:0 }}</strong><span>Asignados</span></div></article>
+    <article class="is-primary"><i class="bi bi-layers"></i><div><strong>{{ kpis.en_cotizacion|default:0 }}</strong><span>En proceso de cotización</span></div></article>
+  </section>
 
-    <div class="ui-header">
-        <div>
-            <span class="ui-eyebrow">
-                <i class="bi bi-clipboard-data"></i>
-                Ventas
-            </span>
-            <h1>Site Surveys recibidos</h1>
-            <p>
-                Levantamientos recibidos por API, Word, PDF o captura manual para iniciar el flujo comercial.
-            </p>
-        </div>
-        {% if puede_importar_site_survey %}
-            <div class="ui-header-actions">
-                <button type="button" class="btn btn-primary"
-                        data-bs-toggle="modal" data-bs-target="#modalImportarSiteSurvey">
-                    <i class="bi bi-filetype-json"></i>
-                    Importar Site Survey
-                </button>
-            </div>
-        {% endif %}
-    </div>
+  <section class="ui-card site-surveys-workspace">
+    <form method="get" class="site-survey-filters"><input type="hidden" name="embed" value="1"><div class="site-survey-search"><i class="bi bi-search"></i><input type="search" name="q" value="{{ q }}" class="form-control" aria-label="Buscar Site Surveys" placeholder="Buscar por folio, cliente, contacto o dirección"></div><select name="estado" class="form-select" aria-label="Filtrar por estado"><option value="">Todos los estados</option>{% for value, label in estados_asignacion %}<option value="{{ value }}" {% if estado == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><select name="cotizador" class="form-select" aria-label="Filtrar por cotizador"><option value="">Todos los cotizadores</option>{% for cotizador in cotizadores %}<option value="{{ cotizador.pk }}" {% if cotizador_id == cotizador.pk|stringformat:'s' %}selected{% endif %}>{{ cotizador.get_full_name|default:cotizador.username }}</option>{% endfor %}</select><input type="date" name="fecha" value="{{ fecha }}" class="form-control" aria-label="Filtrar por fecha de recepción"><button type="submit" class="btn btn-primary"><i class="bi bi-funnel"></i> Filtrar</button><a href="{% url 'ventas:site_surveys_index' %}?embed=1" class="btn btn-outline-secondary" aria-label="Limpiar filtros"><i class="bi bi-x-lg"></i></a></form>
 
-    <div class="ui-card">
-        <form method="get" class="ui-filters-form">
-            <input type="hidden" name="embed" value="1">
+    <div class="table-responsive site-survey-table-wrap"><table class="table ui-table site-surveys-table align-middle"><thead><tr><th>Folio externo</th><th>Cliente / Proyecto</th><th>Fecha</th><th>Estado</th><th>Cotizador asignado</th><th class="text-end">Acciones</th></tr></thead><tbody>
+    {% for site_survey in site_surveys %}<tr>
+      <td><strong><i class="bi bi-file-earmark-text me-1"></i>{{ site_survey.folio_externo }}</strong><small>{{ site_survey.sistema_origen }}</small></td>
+      <td><strong>{{ site_survey.cliente_nombre }}</strong><small>{{ site_survey.titulo_proyecto|truncatechars:85 }}</small><small>{{ site_survey.cliente_direccion|truncatechars:85 }}</small></td>
+      <td>{{ site_survey.fecha|date:"d/m/Y"|default:"Sin fecha" }}<small>Recibido {{ site_survey.recibido_en|date:"d/m/Y H:i" }}</small></td>
+      <td>{% if site_survey.estado_asignacion == 'SIN_ASIGNAR' %}<span class="site-status is-warning"><i class="bi bi-clock"></i> Sin asignar</span>{% elif site_survey.estado_asignacion == 'EN_COTIZACION' %}<span class="site-status is-primary"><i class="bi bi-gear"></i> En cotización</span>{% else %}<span class="site-status is-success"><i class="bi bi-check-circle"></i> Asignado</span>{% endif %}<small>{{ site_survey.get_estado_display }}</small></td>
+      <td>{% if site_survey.cotizador_asignado %}<span class="site-assignee"><i class="bi bi-person-fill"></i>{{ site_survey.cotizador_asignado.get_full_name|default:site_survey.cotizador_asignado.username }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+      <td class="text-end"><div class="site-row-actions"><a href="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1" class="btn btn-sm btn-outline-secondary" data-open-tab="true" data-tab-id="site-survey-{{ site_survey.pk }}" data-tab-title="Site Survey {{ site_survey.folio_externo }}" data-tab-icon="bi-clipboard-data" data-tab-url="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1"><i class="bi bi-box-arrow-up-right"></i> Abrir</a></div></td>
+    </tr>{% empty %}<tr><td colspan="6"><div class="ui-empty"><i class="bi bi-clipboard-data"></i><h4>No hay Site Surveys en esta bandeja</h4><p>Ajusta los filtros o espera una nueva recepción autorizada.</p></div></td></tr>{% endfor %}
+    </tbody></table></div>
+    {% if site_surveys.paginator.num_pages > 1 %}<nav class="site-survey-pagination" aria-label="Páginas de Site Surveys"><span>Mostrando {{ site_surveys.start_index }}–{{ site_surveys.end_index }} de {{ site_surveys.paginator.count }}</span><div>{% if site_surveys.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?embed=1&page={{ site_surveys.previous_page_number }}&q={{ q|urlencode }}&estado={{ estado|urlencode }}&cotizador={{ cotizador_id|urlencode }}&fecha={{ fecha|urlencode }}" aria-label="Página anterior"><i class="bi bi-chevron-left"></i></a>{% endif %}<span class="site-page-current">{{ site_surveys.number }}</span>{% if site_surveys.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?embed=1&page={{ site_surveys.next_page_number }}&q={{ q|urlencode }}&estado={{ estado|urlencode }}&cotizador={{ cotizador_id|urlencode }}&fecha={{ fecha|urlencode }}" aria-label="Página siguiente"><i class="bi bi-chevron-right"></i></a>{% endif %}</div></nav>{% endif %}
+  </section>
+</main>
 
-            <div class="row g-2 align-items-end">
-                <div class="col-12 col-lg-5">
-                    <label class="form-label">Buscar</label>
-                    <input type="search"
-                           name="q"
-                           value="{{ q }}"
-                           class="form-control"
-                           placeholder="Folio, cliente, contacto, teléfono o dirección">
-                </div>
 
-                <div class="col-12 col-lg-3">
-                    <label class="form-label">Estado</label>
-                    <select name="estado" class="form-select">
-                        <option value="">Todos</option>
-                        {% for value, label in estados_site_survey %}
-                            <option value="{{ value }}" {% if estado == value %}selected{% endif %}>
-                                {{ label }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
 
-                <div class="col-12 col-lg-2">
-                    <label class="form-label">Origen</label>
-                    <select name="origen" class="form-select">
-                        <option value="">Todos</option>
-                        {% for value, label in origenes_site_survey %}
-                            <option value="{{ value }}" {% if origen == value %}selected{% endif %}>
-                                {{ label }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-12 col-lg-2 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary w-100">
-                        <i class="bi bi-search"></i>
-                        Filtrar
-                    </button>
-                    <a href="{% url 'ventas:site_surveys_index' %}?embed=1"
-                       class="btn btn-outline-secondary">
-                        <i class="bi bi-x-circle"></i>
-                    </a>
-                </div>
-            </div>
-        </form>
-
-        <div class="table-responsive mt-3">
-            <table class="table ui-table site-surveys-table align-middle">
-                <thead>
-                    <tr>
-                        <th>Folio externo</th>
-                        <th>Cliente / Proyecto</th>
-                        <th>Fecha</th>
-                        <th>Origen</th>
-                        <th>Estado</th>
-                        <th>¿Qué sigue?</th>
-                        <th class="text-end">Acciones</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    {% for site_survey in site_surveys %}
-                    <tr>
-                        <td>
-                            <strong>{{ site_survey.folio_externo }}</strong>
-                            <div class="small text-muted">
-                                {{ site_survey.sistema_origen }}
-                            </div>
-                        </td>
-
-                        <td>
-                            <strong>{{ site_survey.cliente_nombre }}</strong>
-                            <div class="small text-muted">
-                                {{ site_survey.titulo_proyecto|truncatechars:95 }}
-                            </div>
-                            <div class="small text-muted">
-                                {{ site_survey.cliente_direccion|truncatechars:95 }}
-                            </div>
-                        </td>
-
-                        <td>
-                            {% if site_survey.fecha %}
-                                {{ site_survey.fecha|date:"d/m/Y" }}
-                            {% else %}
-                                <span class="text-muted">Sin fecha</span>
-                            {% endif %}
-                            <div class="small text-muted">
-                                Recibido: {{ site_survey.recibido_en|date:"d/m/Y H:i" }}
-                            </div>
-                        </td>
-
-                        <td>
-                            <span class="badge bg-light text-dark">
-                                {{ site_survey.get_origen_display }}
-                            </span>
-                        </td>
-
-                        <td>
-                            <span class="badge bg-info text-dark">
-                                {{ site_survey.get_estado_display }}
-                            </span>
-                        </td>
-
-                        <td>
-                            <div class="site-next-action is-{{ site_survey.siguiente_accion.tipo }}">
-                                <span>
-                                    <i class="bi {{ site_survey.siguiente_accion.icono }}"></i>
-                                    {{ site_survey.siguiente_accion.titulo }}
-                                </span>
-                                <p>{{ site_survey.siguiente_accion.descripcion }}</p>
-                            </div>
-                        </td>
-
-                        <td class="text-end">
-                            <a href="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1"
-                               class="btn btn-sm btn-outline-primary"
-                               data-open-tab="true"
-                               data-tab-id="site-survey-{{ site_survey.pk }}"
-                               data-tab-title="Site Survey {{ site_survey.folio_externo }}"
-                               data-tab-icon="bi-clipboard-data"
-                               data-tab-url="{% url 'ventas:site_survey_detail' site_survey.pk %}?embed=1">
-                                Ver
-                            </a>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="7">
-                            <div class="ui-empty">
-                                <i class="bi bi-clipboard-data"></i>
-                                <h4>No hay Site Surveys recibidos</h4>
-                                <p>Cuando el sistema externo envíe datos por API, aparecerán aquí.</p>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-
-    </div>
-
-</div>
-
-{% if puede_importar_site_survey %}
-<div class="modal fade" id="modalImportarSiteSurvey" tabindex="-1"
-     aria-labelledby="modalImportarSiteSurveyLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-4 border-0">
-            <form method="post" enctype="multipart/form-data"
-                  class="js-site-survey-import-form"
-                  action="{% url 'ventas:site_survey_importar_archivo' %}"
-                  data-max-bytes="{{ site_survey_import_max_bytes }}">
-                {% csrf_token %}
-                <input type="hidden" name="embed" value="{% if request.GET.embed == '1' %}1{% else %}0{% endif %}">
-                <div class="modal-header">
-                    <div>
-                        <h5 class="modal-title" id="modalImportarSiteSurveyLabel">
-                            <i class="bi bi-filetype-json"></i>
-                            Importar Site Survey
-                        </h5>
-                        <small class="text-muted">Registrar un levantamiento para iniciar su revisión comercial</small>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="text-muted small">
-                        La carga solo registra el levantamiento. No crea clientes, expedientes,
-                        cotizaciones, productos ni movimientos de inventario.
-                    </p>
-                    <label class="form-label" for="siteSurveyArchivo">Archivo JSON</label>
-                    <input class="form-control js-site-survey-file" id="siteSurveyArchivo"
-                           type="file" name="archivo" accept=".json,application/json"
-                           aria-describedby="siteSurveyArchivoAyuda" required>
-                    <div id="siteSurveyArchivoAyuda" class="form-text">
-                        Archivo UTF-8 con tamaño máximo de {{ site_survey_import_max_bytes|filesizeformat }}.
-                    </div>
-                    <div class="site-survey-file-summary js-site-survey-file-summary d-none"
-                         role="status" aria-live="polite">
-                        <i class="bi bi-file-earmark-code"></i>
-                        <span class="js-site-survey-file-name"></span>
-                        <small class="js-site-survey-file-size"></small>
-                    </div>
-
-                    <hr class="my-4">
-                    <label class="form-label" for="{{ site_survey_import_form.expediente.id_for_label }}">
-                        Expediente existente <span class="text-muted">(opcional)</span>
-                    </label>
-                    {{ site_survey_import_form.expediente }}
-                    <div id="siteSurveyExpedienteAyuda" class="form-text">
-                        Selecciona un expediente solamente cuando confirmes que este levantamiento
-                        le corresponde. Si el JSON ya contiene una referencia diferente, SiPREs
-                        bloqueará la importación.
-                    </div>
-                    <div class="alert alert-info d-none mt-3 mb-0 js-site-survey-expediente-summary"
-                         role="status" aria-live="polite"></div>
-                    <div class="form-check d-none mt-3 js-site-survey-confirmacion-wrap">
-                        {{ site_survey_import_form.confirmar_vinculacion }}
-                        <label class="form-check-label"
-                               for="{{ site_survey_import_form.confirmar_vinculacion.id_for_label }}">
-                            {{ site_survey_import_form.confirmar_vinculacion.label }}
-                        </label>
-                    </div>
-                    <div class="alert d-none mt-3 mb-0 js-site-survey-import-message"
-                         role="alert" aria-live="assertive"></div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary js-site-survey-import-submit">
-                        <i class="bi bi-upload js-site-survey-import-icon"></i>
-                        <span class="js-site-survey-import-text">Validar e importar</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-<script src="{% static 'js/modules/ventas/cotizaciones/importar_site_survey.js' %}?v=2"></script>
-{% if abrir_importacion_site_survey %}
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var modal = document.getElementById('modalImportarSiteSurvey');
-    if (modal && window.bootstrap) {
-        window.bootstrap.Modal.getOrCreateInstance(modal).show();
-    }
-});
-</script>
-{% endif %}
-{% endif %}
+{% if puede_importar_site_survey %}<div class="modal fade" id="modalImportarSiteSurvey" tabindex="-1" aria-labelledby="modalImportarSiteSurveyLabel" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content rounded-4 border-0"><form method="post" enctype="multipart/form-data" class="js-site-survey-import-form" action="{% url 'ventas:site_survey_importar_archivo' %}" data-max-bytes="{{ site_survey_import_max_bytes }}">{% csrf_token %}<input type="hidden" name="embed" value="{% if request.GET.embed == '1' %}1{% else %}0{% endif %}"><div class="modal-header"><div><h5 class="modal-title" id="modalImportarSiteSurveyLabel"><i class="bi bi-filetype-json"></i> Importar Site Survey</h5><small class="text-muted">Registrar un levantamiento para iniciar su distribución comercial</small></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body"><p class="text-muted small">La carga registra el levantamiento; no crea cotizaciones ni movimientos de inventario.</p><label class="form-label" for="siteSurveyArchivo">Archivo JSON</label><input class="form-control js-site-survey-file" id="siteSurveyArchivo" type="file" name="archivo" accept=".json,application/json" aria-describedby="siteSurveyArchivoAyuda" required><div id="siteSurveyArchivoAyuda" class="form-text">Archivo UTF-8 con tamaño máximo de {{ site_survey_import_max_bytes|filesizeformat }}.</div><div class="site-survey-file-summary js-site-survey-file-summary d-none" role="status" aria-live="polite"><i class="bi bi-file-earmark-code"></i><span class="js-site-survey-file-name"></span><small class="js-site-survey-file-size"></small></div><hr class="my-4"><label class="form-label" for="{{ site_survey_import_form.expediente.id_for_label }}">Expediente existente <span class="text-muted">(opcional)</span></label>{{ site_survey_import_form.expediente }}<div id="siteSurveyExpedienteAyuda" class="form-text">Si el JSON contiene una referencia diferente, SiPREs bloqueará la importación.</div><div class="alert alert-info d-none mt-3 mb-0 js-site-survey-expediente-summary" role="status" aria-live="polite"></div><div class="form-check d-none mt-3 js-site-survey-confirmacion-wrap">{{ site_survey_import_form.confirmar_vinculacion }}<label class="form-check-label" for="{{ site_survey_import_form.confirmar_vinculacion.id_for_label }}">{{ site_survey_import_form.confirmar_vinculacion.label }}</label></div><div class="alert d-none mt-3 mb-0 js-site-survey-import-message" role="alert" aria-live="assertive"></div></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary js-site-survey-import-submit"><i class="bi bi-upload js-site-survey-import-icon"></i><span class="js-site-survey-import-text">Validar e importar</span></button></div></form></div></div></div><script src="{% static 'js/modules/ventas/cotizaciones/importar_site_survey.js' %}?v=2"></script>{% if abrir_importacion_site_survey %}<script>document.addEventListener('DOMContentLoaded',function(){var modal=document.getElementById('modalImportarSiteSurvey');if(modal&&window.bootstrap){window.bootstrap.Modal.getOrCreateInstance(modal).show();}});</script>{% endif %}{% endif %}
 
 {% endblock %}

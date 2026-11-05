@@ -1,5 +1,5 @@
 {% extends "base/base_embed.html" %}
-{% load static %}
+{% load static permisos_tags %}
 {% block title %}Ventas{% endblock %}
 
 {% block extra_css %}
@@ -71,6 +71,18 @@
         </div>
 
         <div class="ui-actions-grid">
+            {% if request.user|puede_asignar_site_surveys %}
+            <a href="{% url 'ventas:site_surveys_asignacion_index' %}?embed=1"
+               class="ui-action-card" data-open-tab="true"
+               data-tab-id="ventas-asignacion-sitesurveys"
+               data-tab-title="Ventas - Asignación de cotizaciones"
+               data-tab-icon="bi-person-check"
+               data-tab-url="{% url 'ventas:site_surveys_asignacion_index' %}?embed=1">
+                <i class="bi bi-person-check"></i>
+                <strong>Asignación de cotizaciones</strong>
+                <span>Preparar levantamientos, crear expedientes y distribuir cotizadores.</span>
+            </a>
+            {% endif %}
 
             <a href="{% url 'ventas:adicionales_por_cotizar' %}?embed=1" class="ui-action-card" data-open-tab="true" data-tab-id="ventas-adicionales" data-tab-title="Ventas - Adicionales por cotizar" data-tab-icon="bi-plus-square" data-tab-url="{% url 'ventas:adicionales_por_cotizar' %}?embed=1"><i class="bi bi-plus-square"></i><strong>Adicionales por cotizar</strong><span>Conceptos conciliados y validados por Proyectos.</span></a>
 

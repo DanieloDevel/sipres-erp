@@ -371,6 +371,16 @@ urlpatterns = [
         name="guardar_clave_sat_detalle_ajax",
     ),
     path(
+        "asignacion-site-surveys/",
+        views.site_surveys_asignacion_index,
+        name="site_surveys_asignacion_index",
+    ),
+    path(
+        "asignacion-site-surveys/<int:pk>/reasignar/",
+        views.site_survey_reasignar_expediente,
+        name="site_survey_reasignar_expediente",
+    ),
+    path(
         "site-surveys/",
         views.site_surveys_index,
         name="site_surveys_index",
@@ -384,6 +394,11 @@ urlpatterns = [
         "site-surveys/<int:pk>/",
         views.site_survey_detail,
         name="site_survey_detail",
+    ),
+    path(
+        "site-surveys/<int:pk>/asignar-cotizador/",
+        views.site_survey_asignar_cotizador,
+        name="site_survey_asignar_cotizador",
     ),
     path(
         "site-surveys/<int:pk>/consulta/",

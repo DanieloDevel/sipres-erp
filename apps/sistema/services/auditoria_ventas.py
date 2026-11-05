@@ -12,6 +12,7 @@ from apps.sistema.services.auditoria_operativa import (
 ACCIONES = (
     'CLIENTE_CREADO', 'CLIENTE_EDITADO',
     'EXPEDIENTE_CREADO', 'EXPEDIENTE_EDITADO', 'EXPEDIENTE_ESTADO_CAMBIADO',
+    'EXPEDIENTE_COTIZADOR_REASIGNADO',
     'COTIZACION_CREADA', 'COTIZACION_NUEVA_VERSION', 'COTIZACION_EDITADA',
     'COTIZACION_AJUSTE_CLIENTE_SOLICITADO',
     'COTIZACION_PARTIDAS_MODIFICADAS', 'COTIZACION_ENVIADA_REVISION',
@@ -24,7 +25,7 @@ ACCIONES = (
     'SITE_SURVEY_RECIBIDO', 'SITE_SURVEY_REVISADO',
     'SITE_SURVEY_VINCULADO_EXPEDIENTE',
     'SITE_SURVEY_IMPORTADO_ARCHIVO', 'SITE_SURVEY_PROPUESTA_IMPORTADA',
-    'SITE_SURVEY_PROPUESTA_LIBERADA',
+    'SITE_SURVEY_PROPUESTA_LIBERADA', 'SITE_SURVEY_COTIZADOR_ASIGNADO',
     'ADICIONAL_OPERATIVO_GENERADO',
     'ADICIONAL_PROYECTOS_REVISADO', 'ADICIONAL_COTIZACION_IMPORTADO',
     'COTIZACION_ADICIONAL_CREADA',
@@ -42,6 +43,9 @@ for accion in ACCIONES:
             'requisicion_id', 'site_survey_id', 'expediente_anterior_id',
             'expediente_nuevo_id', 'concepto_adicional_id',
             'detalle_id', 'preparacion_id', 'visita_id',
+        ) + (
+            ('cotizador_anterior_id', 'cotizador_nuevo_id')
+            if accion in ('SITE_SURVEY_COTIZADOR_ASIGNADO', 'EXPEDIENTE_COTIZADOR_REASIGNADO') else ()
         ),
         metadatos=(
             'campos_modificados', 'causa', 'etapa', 'decision', 'medio',
@@ -53,18 +57,27 @@ for accion in ACCIONES:
             # Solo COTIZACION_CREADA registra la asignación al crear una cotización.
             ('creacion_fuera_asignacion', 'cotizador_responsable_id')
             if accion == 'COTIZACION_CREADA' else ()
+        ) + (
+            ('tipo_asignacion',)
+            if accion == 'SITE_SURVEY_COTIZADOR_ASIGNADO' else (('comentario',) if accion == 'EXPEDIENTE_COTIZADOR_REASIGNADO' else ())
         ),
         anidados={
             'antes': {
                 'estado': ('codigo', 'estado', 'estado_envio', 'version', 'tipo'),
                 'atributos': ('tipo', 'activo', 'estado_control', 'monto_recibido',
-                              'porcentaje_requerido', 'cantidad', 'unidad', 'sin_costo'),
+                              'porcentaje_requerido', 'cantidad', 'unidad', 'sin_costo') + (
+                                  ('cotizador_id',)
+                                  if accion in ('SITE_SURVEY_COTIZADOR_ASIGNADO', 'EXPEDIENTE_COTIZADOR_REASIGNADO') else ()
+                              ),
                 'totales': ('subtotal', 'iva', 'total', 'costo_total', 'ganancia_total'),
             },
             'despues': {
                 'estado': ('codigo', 'estado', 'estado_envio', 'version', 'tipo'),
                 'atributos': ('tipo', 'activo', 'estado_control', 'monto_recibido',
-                              'porcentaje_requerido', 'cantidad', 'unidad', 'sin_costo'),
+                              'porcentaje_requerido', 'cantidad', 'unidad', 'sin_costo') + (
+                                  ('cotizador_id',)
+                                  if accion in ('SITE_SURVEY_COTIZADOR_ASIGNADO', 'EXPEDIENTE_COTIZADOR_REASIGNADO') else ()
+                              ),
                 'totales': ('subtotal', 'iva', 'total', 'costo_total', 'ganancia_total'),
             },
         },

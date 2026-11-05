@@ -1,6 +1,62 @@
 /* =========================
    VENTAS - SITE SURVEYS
 ========================= */
+.site-surveys-page { max-width: 1600px; margin-inline: auto; }
+.site-surveys-header { margin-bottom: 16px; }
+.site-survey-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.site-survey-kpis article { display: flex; align-items: center; gap: 14px; min-height: 82px; padding: 16px 18px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; box-shadow: var(--sipres-shadow-card); }
+.site-survey-kpis article>i { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 42px; color: var(--color-primary); background: var(--color-primary-soft); border-radius: 13px; font-size: 1.15rem; }
+.site-survey-kpis article.is-warning>i { color: #b45309; background: #fef3c7; }
+.site-survey-kpis article.is-success>i { color: var(--color-success); background: var(--color-success-muted); }
+.site-survey-kpis article.is-primary>i { color: #6d28d9; background: #ede9fe; }
+.site-survey-kpis strong,.site-survey-kpis span { display: block; }
+.site-survey-kpis strong { color: var(--color-text); font-size: 1.35rem; line-height: 1; }
+.site-survey-kpis span { margin-top: 5px; color: var(--color-text-muted); font-size: .8rem; }
+.site-surveys-workspace { padding: 12px; }
+.site-survey-filters { display: grid; grid-template-columns: minmax(260px, 1.8fr) minmax(150px, .8fr) minmax(180px, 1fr) minmax(145px, .7fr) auto auto; gap: 10px; align-items: center; margin-bottom: 12px; }
+.site-survey-search { position: relative; }
+.site-survey-search>i { position: absolute; z-index: 1; left: 13px; top: 50%; color: var(--color-text-muted); transform: translateY(-50%); }
+.site-survey-search .form-control { padding-left: 38px; }
+.site-survey-table-wrap { border: 1px solid var(--color-border); border-radius: 14px; }
+.site-surveys-table { margin: 0; }
+.site-surveys-table thead th { padding: 12px; background: var(--color-surface-muted); color: var(--color-text-strong); font-size: .7rem; letter-spacing: .025em; text-transform: uppercase; }
+.site-surveys-table tbody td { padding: 11px 12px; }
+.site-surveys-table td strong,.site-surveys-table td small { display: block; }
+.site-surveys-table td small { margin-top: 2px; color: var(--color-text-muted); font-size: .72rem; }
+.site-status { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 999px; font-size: .73rem; font-weight: 800; white-space: nowrap; }
+.site-status.is-warning { color: #a16207; background: #fef3c7; }
+.site-status.is-success { color: #166534; background: #dcfce7; }
+.site-status.is-primary { color: #1d4ed8; background: #dbeafe; }
+.site-assignee { display: inline-flex; align-items: center; gap: 7px; color: var(--color-text); font-size: .82rem; font-weight: 700; }
+.site-assignee i { color: var(--color-primary); }
+.site-row-actions { display: inline-flex; justify-content: flex-end; gap: 7px; white-space: nowrap; }
+.site-survey-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 4px 0; color: var(--color-text-muted); font-size: .78rem; }
+.site-survey-pagination>div { display: flex; align-items: center; gap: 6px; }
+.site-page-current { display: grid; place-items: center; min-width: 32px; height: 32px; color: #fff; background: var(--color-primary); border-radius: 8px; font-weight: 800; }
+
+.site-survey-drawer-backdrop { position: fixed; inset: 0; z-index: 1070; background: rgba(15, 23, 42, .24); }
+.site-survey-drawer { position: fixed; z-index: 1080; top: 0; right: 0; width: min(440px, 94vw); height: 100dvh; background: var(--color-surface); border-left: 1px solid var(--color-border); box-shadow: -18px 0 48px rgba(15, 23, 42, .18); transform: translateX(105%); transition: transform .2s ease; visibility: hidden; }
+.site-survey-drawer.is-open { transform: translateX(0); visibility: visible; }
+.site-survey-drawer form { display: grid; grid-template-rows: auto 1fr auto; height: 100%; }
+.site-survey-drawer header,.site-survey-drawer footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--color-border); }
+.site-survey-drawer footer { justify-content: flex-end; border-top: 1px solid var(--color-border); border-bottom: 0; }
+.site-survey-drawer header span { color: var(--color-primary); font-size: .72rem; font-weight: 850; text-transform: uppercase; }
+.site-survey-drawer h2 { margin: 4px 0 0; color: var(--color-text); font-size: 1.18rem; font-weight: 850; }
+.site-survey-drawer-body { padding: 20px; overflow-y: auto; }
+.site-survey-drawer-summary { display: grid; grid-template-columns: 42px 1fr; gap: 14px; margin: 16px 0 18px; padding: 15px; background: var(--color-info-soft); border-radius: 14px; }
+.site-survey-drawer-summary>i { display: grid; place-items: center; width: 42px; height: 42px; color: var(--color-primary); background: #fff; border-radius: 11px; font-size: 1.15rem; }
+.site-survey-drawer-summary dl { display: grid; grid-template-columns: 72px 1fr; gap: 5px 10px; margin: 0; }
+.site-survey-drawer-summary dt { color: var(--color-text-muted); font-size: .74rem; }
+.site-survey-drawer-summary dd { margin: 0; color: var(--color-text); font-size: .8rem; font-weight: 750; }
+.site-survey-current-assignment { margin-bottom: 18px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; }
+.site-survey-current-assignment span,.site-survey-current-assignment strong,.site-survey-current-assignment small { display: block; }
+.site-survey-current-assignment>span { color: var(--color-text-muted); font-size: .7rem; text-transform: uppercase; }
+.site-survey-current-assignment strong { margin: 3px 0; color: var(--color-text); }
+.site-survey-current-assignment small { color: var(--color-text-muted); }
+body.site-survey-drawer-open { overflow: hidden; }
+
+@media (max-width: 1100px) { .site-survey-kpis { grid-template-columns: repeat(2, 1fr); } .site-survey-filters { grid-template-columns: 1fr 1fr 1fr; } .site-survey-search { grid-column: span 2; } }
+@media (max-width: 640px) { .site-survey-kpis { grid-template-columns: 1fr; } .site-survey-filters { grid-template-columns: 1fr; } .site-survey-search { grid-column: auto; } .site-survey-pagination { align-items: flex-start; flex-direction: column; } }
 
 .site-surveys-table thead th {
     white-space: nowrap;

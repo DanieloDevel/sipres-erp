@@ -2559,6 +2559,23 @@ class SiteSurveyEntrada(models.Model):
     tecnico_nombre = models.CharField(max_length=180, blank=True, null=True)
     cotizador_nombre = models.CharField(max_length=180, blank=True, null=True)
 
+    cotizador_asignado = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="site_surveys_asignados",
+    )
+    asignado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="site_surveys_distribuidos",
+    )
+    asignado_en = models.DateTimeField(blank=True, null=True)
+    comentario_asignacion = models.TextField(blank=True)
+
     lluvia_ideas = models.TextField(blank=True, null=True)
     descripcion = models.TextField(blank=True, null=True)
 
@@ -2627,6 +2644,7 @@ class SiteSurveyEntrada(models.Model):
         verbose_name = "Site Survey recibido"
         verbose_name_plural = "Site Surveys recibidos"
         ordering = ["-recibido_en"]
+        permissions = [("gestionar_site_surveys", "Puede importar y asignar Site Surveys")]
         constraints = [
             models.UniqueConstraint(
                 fields=["sistema_origen", "folio_externo"],
@@ -2638,6 +2656,7 @@ class SiteSurveyEntrada(models.Model):
             models.Index(fields=["sistema_origen"]),
             models.Index(fields=["cliente_nombre"]),
             models.Index(fields=["estado"]),
+            models.Index(fields=["cotizador_asignado", "-recibido_en"], name="ventas_site_cotizad_68b06d_idx"),
             models.Index(fields=["recibido_en"]),
         ]
 

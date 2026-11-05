@@ -154,6 +154,7 @@ from .forms import (
     ExpedienteServicioForm,
     PrecioProductoCotizableForm,
     ProductoCotizableForm,
+    SiteSurveyAsignacionForm,
     SiteSurveyJSONImportForm,
 )
 
@@ -210,10 +211,14 @@ from .services.ajustes_cliente import (
     EVENTO_AJUSTE_CLIENTE, acciones_ajuste_cliente, solicitud_ajuste_cliente,
 )
 from .services.bandeja_cotizador import (
+    es_coordinacion_ventas,
     es_jefatura_ventas,
+    puede_gestionar_site_surveys,
     cotizaciones_alcance,
     puede_ver_expediente_cotizador,
 )
+from .services.asignaciones_site_survey import asignar_cotizador_site_survey
+from .services.responsables import obtener_cotizadores_ventas
 from apps.ventas.services.propuestas_site_survey import (
     liberar_revisiones_de_detalle,
     presentar_propuestas,
@@ -3930,9 +3935,12 @@ def _respuesta_importacion_site_survey_error(message, *, status=400, errors=None
 
 
 @login_required
-@permiso_modulo_required("VENTAS", "crear")
 @require_POST
 def site_survey_importar_archivo(request):
+    if not usuario_tiene_permiso(request.user, "VENTAS", "crear"):
+        return _respuesta_importacion_site_survey_error(
+            "No tienes autorización para importar Site Surveys.", status=403
+        )
     form = SiteSurveyJSONImportForm(request.POST, request.FILES, usuario_actual=request.user)
     if not form.is_valid():
         errores = {
@@ -4007,10 +4015,13 @@ def site_survey_importar_archivo(request):
         )
 
     expediente = expediente_json or expediente_seleccionado
-    if not es_jefatura_ventas(request.user):
-        # Las cargas de operativos/auxiliares deben pertenecer al trabajo asignado.
+    if not puede_gestionar_site_surveys(request.user):
+        # Los cotizadores sin permiso puntual solo importan para su expediente.
         if not expediente or expediente.cotizador_responsable_id != request.user.pk:
-            raise PermissionDenied("Solo puedes importar JSON al expediente que tienes asignado.")
+            return _respuesta_importacion_site_survey_error(
+                "No tienes autorización para importar Site Surveys sin expediente asignado.",
+                status=403,
+            )
     origen_referencia = (
         "JSON" if expediente_json else "SELECCION_MANUAL" if expediente else "SIN_REFERENCIA"
     )
@@ -7939,17 +7950,140 @@ def obtener_siguiente_partida_cotizacion(cotizacion):
 
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
+@require_GET
+def site_surveys_asignacion_index(request):
+    """Bandeja privada de preparación: se asigna al crear el expediente.
+
+    No es una bandeja de edición de cotizaciones ni otorga jefatura.
+    """
+    if not puede_gestionar_site_surveys(request.user):
+        raise PermissionDenied("Se requiere el permiso específico de gestión de Site Surveys.")
+
+    q = request.GET.get("q", "").strip()[:150]
+    etapa = request.GET.get("etapa", "").strip()
+    queryset = (
+        SiteSurveyEntrada.objects.filter(activo=True)
+        .exclude(estado=SiteSurveyEntrada.Estado.DESCARTADO)
+        .select_related("expediente__cotizador_responsable", "cotizador_asignado")
+        .order_by("-recibido_en", "-pk")
+    )
+    resumen = {
+        "recibidos": queryset.count(),
+        "pendientes_revision": queryset.filter(fecha_revision__isnull=True, expediente__isnull=True).count(),
+        "por_preparar": queryset.filter(fecha_revision__isnull=False, expediente__isnull=True).count(),
+        "con_expediente": queryset.filter(expediente__isnull=False).count(),
+    }
+    if q:
+        queryset = queryset.filter(
+            Q(folio_externo__icontains=q)
+            | Q(cliente_nombre__icontains=q)
+            | Q(titulo_proyecto__icontains=q)
+            | Q(cliente_direccion__icontains=q)
+            | Q(expediente__folio__icontains=q)
+        )
+    if etapa == "PENDIENTE_REVISION":
+        queryset = queryset.filter(fecha_revision__isnull=True, expediente__isnull=True)
+    elif etapa == "PREPARACION":
+        queryset = queryset.filter(fecha_revision__isnull=False, expediente__isnull=True)
+    elif etapa == "ASIGNADO":
+        queryset = queryset.filter(expediente__isnull=False)
+    pagina = Paginator(queryset, 25).get_page(request.GET.get("page"))
+    return render(request, "ventas/site_surveys/asignacion.html", {
+        "site_surveys": pagina,
+        "resumen": resumen,
+        "q": q,
+        "etapa": etapa,
+        "cotizadores": obtener_cotizadores_ventas(),
+    })
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "editar")
+@require_POST
+@transaction.atomic
+def site_survey_reasignar_expediente(request, pk):
+    """Reasignación acotada de un expediente originado por Site Survey."""
+    if not puede_gestionar_site_surveys(request.user):
+        raise PermissionDenied("Se requiere autorización específica de asignación comercial.")
+
+    survey = get_object_or_404(
+        SiteSurveyEntrada.objects.select_for_update().filter(activo=True), pk=pk
+    )
+    if survey.estado == SiteSurveyEntrada.Estado.DESCARTADO:
+        messages.error(request, "Un Site Survey descartado no admite reasignación.")
+        return redirect("ventas:site_surveys_asignacion_index")
+    if not survey.expediente_id:
+        messages.error(request, "Primero debes crear el expediente del Site Survey.")
+        return redirect("ventas:site_surveys_asignacion_index")
+    expediente = get_object_or_404(
+        ExpedienteServicio.objects.select_for_update(), pk=survey.expediente_id, activo=True
+    )
+    if expediente.estado in {
+        ExpedienteServicio.EstadoExpediente.CERRADO,
+        ExpedienteServicio.EstadoExpediente.CANCELADO,
+    }:
+        messages.error(request, "El expediente está cerrado o cancelado; no admite reasignación ordinaria.")
+        return redirect("ventas:site_surveys_asignacion_index")
+    cotizador_id = str(request.POST.get("cotizador", "")).strip()
+    cotizador = (
+        obtener_cotizadores_ventas().filter(pk=int(cotizador_id)).first()
+        if len(cotizador_id) <= 18 and cotizador_id.isascii() and cotizador_id.isdigit()
+        else None
+    )
+    if not cotizador:
+        messages.error(request, "Selecciona un cotizador activo de Ventas.")
+        return redirect("ventas:site_surveys_asignacion_index")
+    anterior = expediente.cotizador_responsable_id
+    if anterior == cotizador.pk:
+        messages.info(request, "El expediente ya está asignado a este cotizador.")
+        return redirect("ventas:site_surveys_asignacion_index")
+
+    comentario = str(request.POST.get("comentario", "")).strip()
+    if len(comentario) > 500:
+        messages.error(request, "El comentario supera los 500 caracteres.")
+        return redirect("ventas:site_surveys_asignacion_index")
+    expediente.cotizador_responsable = cotizador
+    expediente.save(update_fields=["cotizador_responsable", "actualizado_en"])
+    survey.cotizador_asignado = cotizador
+    survey.asignado_por = request.user
+    survey.asignado_en = timezone.now()
+    survey.comentario_asignacion = comentario
+    survey.save(update_fields=["cotizador_asignado", "asignado_por", "asignado_en", "comentario_asignacion", "actualizado_en"])
+    registrar_evento_ventas(
+        accion="EXPEDIENTE_COTIZADOR_REASIGNADO",
+        descripcion=f"Se reasignó el expediente {expediente.folio} a otro cotizador.",
+        actor=request.user,
+        expediente=expediente,
+        entidad_tipo="ventas.ExpedienteServicio",
+        entidad_id=expediente.pk,
+        entidad_etiqueta=expediente.folio,
+        antes={"atributos": {"cotizador_id": anterior}},
+        despues={"atributos": {"cotizador_id": cotizador.pk}},
+        referencias={"site_survey_id": survey.pk, "cotizador_anterior_id": anterior,
+                     "cotizador_nuevo_id": cotizador.pk},
+        metadatos={"causa": "REASIGNACION_SITE_SURVEY", "comentario": comentario},
+    )
+    messages.success(request, f"Expediente {expediente.folio} reasignado correctamente.")
+    return redirect("ventas:site_surveys_asignacion_index")
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
 def site_surveys_index(request):
     q = request.GET.get("q", "").strip()
     estado = request.GET.get("estado", "").strip()
-    origen = request.GET.get("origen", "").strip()
+    cotizador_id = request.GET.get("cotizador", "").strip()
+    fecha = request.GET.get("fecha", "").strip()
+    coordinacion = puede_gestionar_site_surveys(request.user)
 
-    site_surveys = (
+    base_queryset = (
         SiteSurveyEntrada.objects.select_related(
             "cliente_vinculado",
             "expediente",
             "cotizacion",
             "revisado_por",
+            "cotizador_asignado",
+            "asignado_por",
         )
         .filter(
             activo=True,
@@ -7957,11 +8091,34 @@ def site_surveys_index(request):
         .order_by("-recibido_en")
     )
 
-    if not es_jefatura_ventas(request.user):
-        site_surveys = site_surveys.filter(
-            Q(expediente__cotizador_responsable=request.user)
+    if not coordinacion:
+        base_queryset = base_queryset.filter(
+            Q(cotizador_asignado=request.user)
+            | Q(expediente__cotizador_responsable=request.user)
             | Q(expediente__cotizaciones__creada_por=request.user)
         ).distinct()
+
+    kpis = base_queryset.aggregate(
+        recibidos=Count("pk", distinct=True),
+        sin_asignar=Count(
+            "pk",
+            filter=(
+                Q(cotizador_asignado__isnull=True, cotizacion__isnull=True)
+                & ~Q(estado=SiteSurveyEntrada.Estado.COTIZACION_GENERADA)
+            ),
+            distinct=True,
+        ),
+        en_cotizacion=Count(
+            "pk",
+            filter=Q(cotizacion__isnull=False) | Q(estado=SiteSurveyEntrada.Estado.COTIZACION_GENERADA),
+            distinct=True,
+        ),
+    )
+    kpis["asignados"] = base_queryset.filter(
+        cotizador_asignado__isnull=False,
+        cotizacion__isnull=True,
+    ).exclude(estado=SiteSurveyEntrada.Estado.COTIZACION_GENERADA).distinct().count()
+    site_surveys = base_queryset
 
     if q:
         site_surveys = site_surveys.filter(
@@ -7973,31 +8130,104 @@ def site_surveys_index(request):
             | Q(cliente_direccion__icontains=q)
         )
 
-    if estado:
-        site_surveys = site_surveys.filter(estado=estado)
+    if estado == "SIN_ASIGNAR":
+        site_surveys = site_surveys.filter(
+            cotizador_asignado__isnull=True,
+            cotizacion__isnull=True,
+        ).exclude(estado=SiteSurveyEntrada.Estado.COTIZACION_GENERADA)
+    elif estado == "ASIGNADO":
+        site_surveys = site_surveys.filter(
+            cotizador_asignado__isnull=False, cotizacion__isnull=True,
+        ).exclude(estado=SiteSurveyEntrada.Estado.COTIZACION_GENERADA)
+    elif estado == "EN_COTIZACION":
+        site_surveys = site_surveys.filter(
+            Q(cotizacion__isnull=False) | Q(estado=SiteSurveyEntrada.Estado.COTIZACION_GENERADA)
+        )
 
-    if origen:
-        site_surveys = site_surveys.filter(origen=origen)
+    if cotizador_id.isdigit():
+        site_surveys = site_surveys.filter(cotizador_asignado_id=int(cotizador_id))
+    fecha_valida = parse_date(fecha) if fecha else None
+    if fecha_valida:
+        site_surveys = site_surveys.filter(recibido_en__date=fecha_valida)
 
-    for site_survey in site_surveys:
+    pagina = Paginator(site_surveys.distinct(), 25).get_page(request.GET.get("page"))
+    for site_survey in pagina:
         site_survey.siguiente_accion = obtener_siguiente_accion_site_survey(site_survey)
+        if site_survey.cotizacion_id or site_survey.estado == SiteSurveyEntrada.Estado.COTIZACION_GENERADA:
+            site_survey.estado_asignacion = "EN_COTIZACION"
+        elif site_survey.cotizador_asignado_id:
+            site_survey.estado_asignacion = "ASIGNADO"
+        else:
+            site_survey.estado_asignacion = "SIN_ASIGNAR"
 
     context = {
-        "site_surveys": site_surveys,
+        "site_surveys": pagina,
         "q": q,
         "estado": estado,
-        "origen": origen,
-        "estados_site_survey": SiteSurveyEntrada.Estado.choices,
-        "origenes_site_survey": SiteSurveyEntrada.Origen.choices,
+        "cotizador_id": cotizador_id,
+        "fecha": fecha,
+        "estados_asignacion": (
+            ("SIN_ASIGNAR", "Sin asignar"),
+            ("ASIGNADO", "Asignado"),
+            ("EN_COTIZACION", "En cotización"),
+        ),
+        "cotizadores": obtener_cotizadores_ventas(),
+        "es_coordinacion_ventas": coordinacion,
+        "kpis": kpis,
         "site_survey_import_max_bytes": limites_site_survey().max_bytes,
         "site_survey_import_form": SiteSurveyJSONImportForm(
             usuario_actual=request.user,
             initial={"expediente": request.GET.get("expediente", "")},
         ),
+        "site_survey_asignacion_form": SiteSurveyAsignacionForm(),
         "abrir_importacion_site_survey": request.GET.get("importar") == "1",
     }
 
     return render(request, "ventas/site_surveys/index.html", context)
+
+
+@login_required
+@require_POST
+def site_survey_asignar_cotizador(request, pk):
+    if (
+        not usuario_tiene_permiso(request.user, "VENTAS", "ver")
+        or not puede_gestionar_site_surveys(request.user)
+    ):
+        return JsonResponse(
+            {"ok": False, "message": "Solo la coordinación de Ventas puede asignar Site Surveys."},
+            status=403,
+        )
+    form = SiteSurveyAsignacionForm(request.POST)
+    if not form.is_valid():
+        return JsonResponse(
+            {
+                "ok": False,
+                "message": "Revisa los datos de la asignación.",
+                "errors": {
+                    campo: [str(error) for error in errores]
+                    for campo, errores in form.errors.items()
+                },
+            },
+            status=400,
+        )
+    try:
+        resultado = asignar_cotizador_site_survey(
+            site_survey_id=pk,
+            cotizador_id=form.cleaned_data["cotizador"].pk,
+            actor=request.user,
+            comentario=form.cleaned_data["comentario"],
+        )
+    except (ValidationError, PermissionDenied) as exc:
+        mensajes = exc.messages if isinstance(exc, ValidationError) else [str(exc)]
+        return JsonResponse({"ok": False, "message": "; ".join(mensajes)}, status=409)
+    return JsonResponse({
+        "ok": True,
+        "changed": resultado.cambiado,
+        "message": (
+            "Cotizador asignado correctamente."
+            if resultado.cambiado else "El Site Survey ya estaba asignado a ese cotizador."
+        ),
+    })
 
 
 @login_required
@@ -8009,6 +8239,8 @@ def site_survey_detail(request, pk):
             "expediente",
             "cotizacion",
             "revisado_por",
+            "cotizador_asignado",
+            "asignado_por",
         ).prefetch_related(
             "instaladores_asignados__trabajador",
             "instaladores_asignados__persona_operativa",
@@ -8017,9 +8249,12 @@ def site_survey_detail(request, pk):
         activo=True,
     )
 
-    if not es_jefatura_ventas(request.user):
+    if not puede_gestionar_site_surveys(request.user):
         expediente = site_survey.expediente
-        if not expediente or not puede_ver_expediente_cotizador(request.user, expediente):
+        if (
+            site_survey.cotizador_asignado_id != request.user.pk
+            and (not expediente or not puede_ver_expediente_cotizador(request.user, expediente))
+        ):
             raise PermissionDenied("El Site Survey no pertenece a tus trabajos.")
 
     siguiente_accion = obtener_siguiente_accion_site_survey(site_survey)
@@ -8036,6 +8271,16 @@ def site_survey_detail(request, pk):
 
     context = {
         "site_survey": site_survey,
+        "solo_consulta_coordinacion": bool(
+            puede_gestionar_site_surveys(request.user)
+            and not es_jefatura_ventas(request.user)
+            and site_survey.expediente_id is not None
+            and not (
+                site_survey.expediente
+                and puede_ver_expediente_cotizador(request.user, site_survey.expediente)
+            )
+        ),
+        "puede_ver_asignaciones": puede_gestionar_site_surveys(request.user),
         "siguiente_accion": siguiente_accion,
         "tecnicos_instaladores": personas_responsables_tecnicos_activas(),
         "origen": origen,

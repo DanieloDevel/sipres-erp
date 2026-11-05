@@ -402,6 +402,16 @@ class ExpedienteServicioForm(forms.ModelForm):
 
         if (
             site_survey
+            and getattr(site_survey, "cotizador_asignado_id", None)
+            and not self.is_bound
+            and not getattr(self.instance, "cotizador_responsable_id", None)
+        ):
+            self.fields["cotizador_responsable"].initial = site_survey.cotizador_asignado_id
+            self.fields["cotizador_responsable"].help_text = (
+                "Responsable asignado formalmente desde la bandeja de Site Surveys."
+            )
+        elif (
+            site_survey
             and getattr(site_survey, "cotizador_nombre", None)
             and not self.is_bound
             and not getattr(self.instance, "cotizador_responsable_id", None)
@@ -831,6 +841,34 @@ class SiteSurveyJSONImportForm(forms.Form):
         if not archivo.name.lower().endswith(".json"):
             raise forms.ValidationError("Selecciona un archivo con extensión .json.")
         return archivo
+
+
+class SiteSurveyAsignacionForm(forms.Form):
+    cotizador = forms.ModelChoiceField(
+        label="Cotizador responsable",
+        queryset=User.objects.none(),
+        widget=forms.Select(attrs={"class": "form-select js-site-survey-assignee"}),
+    )
+    comentario = forms.CharField(
+        label="Comentario de asignación (opcional)",
+        required=False,
+        max_length=500,
+        widget=forms.Textarea(attrs={
+            "class": "form-control",
+            "rows": 4,
+            "maxlength": 500,
+            "placeholder": "Contexto comercial útil para el cotizador.",
+        }),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["cotizador"].queryset = obtener_cotizadores_ventas()
+        self.fields["cotizador"].label_from_instance = self._etiqueta_cotizador
+
+    @staticmethod
+    def _etiqueta_cotizador(usuario):
+        return usuario.get_full_name() or usuario.username
 
 class CotizacionDetalleManualForm(forms.ModelForm):
     guardar_en_catalogo = forms.BooleanField(

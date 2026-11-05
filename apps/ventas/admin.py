@@ -954,9 +954,10 @@ class SiteSurveyEntradaAdmin(admin.ModelAdmin):
         "titulo_proyecto",
         "origen",
         "estado",
+        "cotizador_asignado",
         "recibido_en",
     )
-    list_filter = ("origen", "estado", "sistema_origen", "activo")
+    list_filter = ("origen", "estado", "cotizador_asignado", "sistema_origen", "activo")
     search_fields = (
         "folio_externo",
         "titulo_proyecto",
@@ -965,4 +966,7 @@ class SiteSurveyEntradaAdmin(admin.ModelAdmin):
         "cliente_telefono",
         "cliente_direccion",
     )
-    readonly_fields = ("recibido_en", "actualizado_en")
+    readonly_fields = (
+        "cotizador_asignado", "asignado_por", "asignado_en",
+        "comentario_asignacion", "recibido_en", "actualizado_en",
+    )

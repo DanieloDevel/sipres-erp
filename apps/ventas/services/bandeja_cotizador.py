@@ -11,11 +11,13 @@ from apps.sistema.models import RolSistema
 from apps.sistema.services.permisos_service import (
     obtener_perfil_usuario,
     roles_efectivos_perfil,
+    usuario_tiene_permiso,
 )
 from apps.ventas.models import Cotizacion, CotizacionDetalle, ExpedienteServicio
 
 
-def es_jefatura_ventas(usuario):
+def es_coordinacion_ventas(usuario):
+    """Coordinación comercial derivada de la jerarquía efectiva, no de usuarios."""
     if not usuario or not usuario.is_authenticated or not usuario.is_active:
         return False
     if usuario.is_superuser:
@@ -28,13 +30,30 @@ def es_jefatura_ventas(usuario):
     )
 
 
+def es_jefatura_ventas(usuario):
+    """Alias histórico conservado para consumidores existentes."""
+    return es_coordinacion_ventas(usuario)
+
+
+def puede_gestionar_site_surveys(usuario):
+    """Permiso puntual de recepción y reparto; NO implica jefatura de Ventas."""
+    if not usuario or not usuario.is_authenticated or not usuario.is_active:
+        return False
+    if es_coordinacion_ventas(usuario):
+        return True
+    return bool(
+        usuario_tiene_permiso(usuario, "VENTAS", "ver")
+        and usuario.has_perm("ventas.gestionar_site_surveys")
+    )
+
+
 def cotizaciones_alcance(usuario, queryset=None):
     queryset = queryset if queryset is not None else Cotizacion.objects.all()
     if es_jefatura_ventas(usuario):
         return queryset
     if not usuario or not usuario.is_authenticated or not usuario.is_active:
         return queryset.none()
-    # El creador conserva seguimiento de su serie aunque Mariel reasigne
+    # El creador conserva seguimiento de su serie aunque coordinación reasigne
     # el expediente o se hayan producido versiones posteriores.
     series_creadas = Cotizacion.objects.filter(
         creada_por=usuario, activo=True
@@ -101,13 +120,35 @@ def proteger_site_survey_trabajo(vista):
     def protegida(request, *args, **kwargs):
         if not request.user.is_authenticated:
             return vista(request, *args, **kwargs)
-        if not es_jefatura_ventas(request.user):
+        if not es_coordinacion_ventas(request.user):
             survey = SiteSurveyEntrada.objects.select_related("expediente").filter(
                 pk=kwargs.get("pk"), activo=True
             ).first()
-            if not survey or not survey.expediente or not puede_ver_expediente_cotizador(
-                request.user, survey.expediente
-            ):
-                raise PermissionDenied("El Site Survey no pertenece a tus trabajos.")
+            es_gestor = puede_gestionar_site_surveys(request.user)
+            propio = bool(
+                survey and (
+                    puede_ver_expediente_cotizador(request.user, survey.expediente)
+                    if survey.expediente_id
+                    else survey.cotizador_asignado_id == request.user.pk
+                )
+            )
+            # El gestor prepara levantamientos SIN expediente hasta asignarlos al
+            # crear uno. Un permiso de reparto NO habilita cotizar ni modificar
+            # expedientes de terceros después de su distribución.
+            preparacion = {
+                "site_survey_marcar_revisado", "site_survey_registrar_cliente",
+                "site_survey_vincular_cliente", "site_survey_crear_expediente",
+            }
+            preparable = bool(
+                survey and es_gestor and survey.expediente_id is None
+                and survey.estado != SiteSurveyEntrada.Estado.DESCARTADO
+                and vista.__name__ in preparacion
+            )
+            consulta = bool(
+                survey and es_gestor and vista.__name__ == "site_survey_detail"
+                and request.method in {"GET", "HEAD"}
+            )
+            if not (propio or preparable or consulta):
+                raise PermissionDenied("El Site Survey no pertenece a tus trabajos ni a tu bandeja de preparación.")
         return vista(request, *args, **kwargs)
     return protegida
