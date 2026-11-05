@@ -395,8 +395,8 @@ class ProductoAlmacenForm(forms.ModelForm):
 
 class EntradaProductoPredeterminadoForm(forms.Form):
     seleccion_producto = forms.CharField(required=False, widget=forms.HiddenInput())
-    cantidad = forms.DecimalField(max_digits=12, decimal_places=2, min_value=0.01,
-        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': '0.01', 'step': '0.01'}))
+    cantidad = forms.DecimalField(max_digits=13, decimal_places=3, min_value=0.001,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': '0.001', 'step': '0.001'}))
     motivo = forms.CharField(widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3,
         'placeholder': 'Motivo y referencia de la entrada'}))
     evidencia = forms.FileField(required=False,
@@ -569,10 +569,10 @@ class ExistenciaAlmacenMetadataForm(forms.ModelForm):
 class AjusteInventarioForm(forms.Form):
     conteo_fisico = forms.DecimalField(
         label="Conteo físico final",
-        max_digits=12,
-        decimal_places=2,
+        max_digits=13,
+        decimal_places=3,
         min_value=0,
-        widget=forms.NumberInput(attrs={"class": "form-control", "min": "0", "step": "0.01"}),
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": "0", "step": "0.001"}),
     )
     motivo = forms.CharField(
         label="Motivo del ajuste",
@@ -612,10 +612,10 @@ class TrasladoInventarioForm(forms.Form):
         widget=forms.HiddenInput(),
     )
     cantidad = forms.DecimalField(
-        max_digits=12,
-        decimal_places=2,
-        min_value=0.01,
-        widget=forms.NumberInput(attrs={"class": "form-control", "min": "0.01", "step": "0.01"}),
+        max_digits=13,
+        decimal_places=3,
+        min_value=0.001,
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": "0.001", "step": "0.001"}),
     )
     motivo = forms.CharField(
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
@@ -691,11 +691,11 @@ class EntradaManualInventarioForm(forms.Form):
         widget=forms.HiddenInput(),
     )
     cantidad = forms.DecimalField(
-        max_digits=12,
-        decimal_places=2,
-        min_value=0.01,
+        max_digits=13,
+        decimal_places=3,
+        min_value=0.001,
         widget=forms.NumberInput(
-            attrs={'class': 'form-control', 'min': '0.01', 'step': '0.01'}
+            attrs={'class': 'form-control', 'min': '0.001', 'step': '0.001'}
         ),
     )
     motivo = forms.CharField(

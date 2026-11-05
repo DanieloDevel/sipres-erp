@@ -116,6 +116,14 @@ class EntradaManualInventarioTests(BaseEntradaInventario, TestCase):
         existencia.refresh_from_db()
         self.assertEqual(existencia.cantidad_total, Decimal("3.25"))
 
+    def test_entrada_conserva_milesimas_para_unidades_fraccionarias(self):
+        resultado = self.entrada(cantidad="0.163")
+        resultado.existencia.refresh_from_db()
+        resultado.movimiento.refresh_from_db()
+        self.assertEqual(resultado.existencia.cantidad_total, Decimal("0.163"))
+        self.assertEqual(resultado.existencia.cantidad_disponible, Decimal("0.163"))
+        self.assertEqual(resultado.movimiento.cantidad, Decimal("0.163"))
+
     def test_entrada_no_modifica_reservas_activas(self):
         existencia = ExistenciaAlmacen.objects.create(
             producto=self.producto,

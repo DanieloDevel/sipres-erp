@@ -7,7 +7,7 @@ Usa exclusivamente la base `sipres_docker_curado`, tres volúmenes con prefijo
 ## 1. Preparar el servidor
 
 ```bash
-git clone --branch release/sipres-piloto-2026-10-26 \
+git clone --branch release/sipres-nephos-20261105 \
   https://github.com/DanieloDevel/sipres-erp.git /opt/sipres
 cd /opt/sipres
 
@@ -45,15 +45,14 @@ comprobar las sumas recibidas:
 
 ```bash
 cd /var/backups/sipres
-sha256sum -c sipres_docker_curado.sql.sha256
-sha256sum -c media_curado.tar.gz.sha256
+sha256sum -c sipres_nephos_definitivo_20261105.sql.sha256
 ```
 
 El SQL debe corresponder a `sipres_docker_curado`. Antes de restaurarlo,
 rechazar volcados que intenten crear o seleccionar otra base:
 
 ```bash
-grep -nE '^(CREATE DATABASE|USE )' sipres_docker_curado.sql
+grep -nE '^(CREATE DATABASE|USE )' sipres_nephos_definitivo_20261105.sql
 ```
 
 Si aparece una base diferente, detener el procedimiento. No editar el respaldo
@@ -84,13 +83,18 @@ docker compose --env-file /etc/sipres/servidor.env \
   -f compose.servidor.yaml -p sipres-servidor exec -T db_servidor \
   sh -eu -c 'test "$MARIADB_DATABASE" = sipres_docker_curado; \
     exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' \
-  < /var/backups/sipres/sipres_docker_curado.sql
+  < /var/backups/sipres/sipres_nephos_definitivo_20261105.sql
 ```
 
 No ejecutar `transferir_institucional_curado`, importadores de trabajadores ni
 importadores de Almacén: esos datos ya forman parte del respaldo.
 
-## 4. Restaurar medios privados
+## 4. Restaurar medios privados, solo si se entregó un archivo independiente
+
+El paquete de liberación 2026-11-05 se validó a partir de SQL y Excel; esos
+archivos no incluyen el contenido binario de `MEDIA_ROOT`. No crear medios
+ficticios ni reutilizar un archivo histórico sin validarlo por separado. Si se
+entrega un `media_curado.tar.gz` autorizado, aplicar estas comprobaciones:
 
 Primero comprobar que el archivo no contiene rutas absolutas ni `..`:
 

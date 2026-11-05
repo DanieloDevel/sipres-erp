@@ -44,7 +44,7 @@ def usuario_puede_registrar_entrada_manual(usuario):
 
 def _decimal_positivo(valor):
     try:
-        cantidad = Decimal(str(valor)).quantize(Decimal("0.01"))
+        cantidad = Decimal(str(valor)).quantize(Decimal("0.001"))
     except (InvalidOperation, TypeError, ValueError):
         raise ErrorEntradaInventario("La cantidad indicada no es válida.")
     if cantidad <= Decimal("0.00"):
@@ -177,8 +177,8 @@ def registrar_entrada_manual(
                 existencia = ExistenciaAlmacen.objects.create(
                     producto=producto,
                     ubicacion=ubicacion,
-                    cantidad_total=Decimal("0.00"),
-                    cantidad_reservada=Decimal("0.00"),
+                    cantidad_total=Decimal("0.000"),
+                    cantidad_reservada=Decimal("0.000"),
                     activo=True,
                 )
             creada_posicion = True

@@ -49,7 +49,7 @@ def usuario_puede_editar_inventario(usuario):
 
 def _decimal_no_negativo(valor, etiqueta):
     try:
-        cantidad = Decimal(str(valor)).quantize(Decimal("0.01"))
+        cantidad = Decimal(str(valor)).quantize(Decimal("0.001"))
     except (InvalidOperation, TypeError, ValueError):
         raise ErrorMovimientoInventario(f"{etiqueta} no es válido.")
     if cantidad < Decimal("0.00"):
