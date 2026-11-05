@@ -501,15 +501,15 @@ class ExistenciaAlmacen(models.Model):
     )
 
     cantidad_total = models.DecimalField(
-        max_digits=12, decimal_places=2, default=Decimal("0.00")
+        max_digits=13, decimal_places=3, default=Decimal("0.000")
     )
 
     cantidad_reservada = models.DecimalField(
-        max_digits=12, decimal_places=2, default=Decimal("0.00")
+        max_digits=13, decimal_places=3, default=Decimal("0.000")
     )
 
     cantidad_disponible = models.DecimalField(
-        max_digits=12, decimal_places=2, default=Decimal("0.00")
+        max_digits=13, decimal_places=3, default=Decimal("0.000")
     )
 
     observaciones = models.TextField(blank=True, null=True)
@@ -665,11 +665,11 @@ class MovimientoInventarioAlmacen(models.Model):
         choices=Origen.choices,
         default=Origen.MANUAL,
     )
-    cantidad = models.DecimalField(max_digits=12, decimal_places=2)
-    saldo_total_anterior = models.DecimalField(max_digits=12, decimal_places=2)
-    saldo_total_posterior = models.DecimalField(max_digits=12, decimal_places=2)
-    saldo_reservado = models.DecimalField(max_digits=12, decimal_places=2)
-    saldo_disponible_posterior = models.DecimalField(max_digits=12, decimal_places=2)
+    cantidad = models.DecimalField(max_digits=13, decimal_places=3)
+    saldo_total_anterior = models.DecimalField(max_digits=13, decimal_places=3)
+    saldo_total_posterior = models.DecimalField(max_digits=13, decimal_places=3)
+    saldo_reservado = models.DecimalField(max_digits=13, decimal_places=3)
+    saldo_disponible_posterior = models.DecimalField(max_digits=13, decimal_places=3)
     motivo = models.TextField()
     referencia_origen = models.CharField(max_length=180, blank=True)
     evidencia = models.FileField(
@@ -2671,6 +2671,8 @@ class PaqueteAlmacen(models.Model):
     class Clasificacion(models.TextChoices):
         TRABAJADOR = "TRABAJADOR", "Compra para trabajador"
         REABASTECIMIENTO = "REABASTECIMIENTO", "Reabastecimiento"
+        SERVICIO = "SERVICIO", "Material para servicio"
+        MIXTO = "MIXTO", "Material para servicio y stock"
         POR_IDENTIFICAR = "POR_IDENTIFICAR", "Por identificar"
 
     class Estado(models.TextChoices):
@@ -2730,18 +2732,10 @@ class PaqueteAlmacen(models.Model):
                 errores["ubicacion_resguardo"] = "La ubicación de resguardo no está activa."
             elif self.ubicacion_resguardo.almacen_id != self.almacen_receptor_id:
                 errores["ubicacion_resguardo"] = "La ubicación no pertenece al almacén receptor."
-        if self.orden_compra_esperada_id:
-            if self.clasificacion != self.Clasificacion.REABASTECIMIENTO:
-                errores["clasificacion"] = "Un pedido esperado de Compras debe registrarse como reabastecimiento."
-            if self.almacen_receptor_id:
-                destinos = {
-                    int(item["almacen_id"])
-                    for partida in self.orden_compra_esperada.partidas.all()
-                    for item in (partida.destino_snapshot or [])
-                    if isinstance(item, dict) and str(item.get("almacen_id", "")).isdigit()
-                }
-                if not destinos or self.almacen_receptor_id not in destinos:
-                    errores["almacen_receptor"] = "Esta orden no tiene material autorizado para el almacén receptor seleccionado."
+        # El almacén físico de llegada es independiente de los destinos
+        # comerciales STOCK/SERVICIO almacenados en Compras.
+        if self.orden_compra_esperada_id and self.clasificacion == self.Clasificacion.TRABAJADOR:
+            errores["clasificacion"] = "Una entrega esperada de Compras no es una compra para trabajador."
         if self.clasificacion == self.Clasificacion.TRABAJADOR and not self.trabajador_destinatario_id:
             errores["trabajador_destinatario"] = "Selecciona al trabajador destinatario."
         if self.clasificacion != self.Clasificacion.TRABAJADOR and self.trabajador_destinatario_id:

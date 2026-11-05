@@ -9,9 +9,11 @@
     <section class="sipres-card paqueteria-form-section"><h2><i class="bi bi-cart-check"></i> ¿Es una entrega esperada de Compras?</h2>
       <p class="paqueteria-help">Selecciona la orden confirmada para identificar el paquete desde que llega. La selección no cuenta piezas, no confirma contenidos y no modifica inventario.</p>
       <div class="paqueteria-field"><label for="{{ form.orden_compra_esperada.id_for_label }}">{{ form.orden_compra_esperada.label }}</label>{{ form.orden_compra_esperada }}{{ form.orden_compra_esperada.errors }}</div>
-      {% if form.orden_compra_esperada.value %}<p class="paqueteria-help"><strong>Pedido identificado.</strong> Verifica el almacén receptor, registra la caja y después vincula las cantidades realmente recibidas en el detalle.</p>{% endif %}
+      {% if form.orden_compra_esperada.value %}<p class="paqueteria-help"><strong>Pedido identificado.</strong> Registra la caja y después vincula las cantidades realmente recibidas en el detalle. El destino comercial de Compras no cambia.</p>{% endif %}
     </section>
-    <section class="sipres-card paqueteria-form-section"><h2><i class="bi bi-upc-scan"></i> Identificación y resguardo</h2><div class="paqueteria-grid">
+    <section class="sipres-card paqueteria-form-section"><h2><i class="bi bi-upc-scan"></i> Identificación y resguardo</h2>
+      <p class="paqueteria-help"><strong>Recepción física fija:</strong> {% if almacen_receptor_fijo %}{{ almacen_receptor_fijo }}{% else %}No configurada; comunícate con el administrador.{% endif %}. No modifica el destino final de Compras.</p>
+      <div class="paqueteria-grid">
       {% for field in form %}{% if field.name != 'orden_compra_esperada' and field.name != 'evidencia_caja' and field.name != 'evidencia_etiqueta' and field.name != 'evidencia_contenido' %}<div class="paqueteria-field"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
     </div><p class="paqueteria-help">La ubicación es opcional hasta que exista un espacio de resguardo confirmado.</p></section>
     <section class="sipres-card paqueteria-form-section"><h2><i class="bi bi-camera"></i> Evidencias de recepción</h2><div class="paqueteria-grid paqueteria-grid--3">
@@ -19,17 +21,7 @@
       <div class="paqueteria-field"><label>Etiqueta *</label>{{ form.evidencia_etiqueta }}{{ form.evidencia_etiqueta.errors }}</div>
       <div class="paqueteria-field"><label>Contenido *</label>{{ form.evidencia_contenido }}{{ form.evidencia_contenido.errors }}</div>
     </div></section>
-    <p class="paqueteria-help">Para pedidos esperados, clasifica como <strong>Reabastecimiento</strong> y selecciona el almacén de destino indicado en la orden.</p>
-    <script>
-      (() => {
-        const pedido = document.getElementById("id_orden_compra_esperada");
-        const clasificacion = document.getElementById("id_clasificacion");
-        if (!pedido || !clasificacion) return;
-        pedido.addEventListener("change", () => {
-          if (pedido.value) clasificacion.value = "REABASTECIMIENTO";
-        });
-      })();
-    </script>
+    <p class="paqueteria-help">Si seleccionas un pedido de Compras, el servidor asigna su clasificación según sus destinos (servicio, stock o mixto), sin cambiar el lugar físico de recepción.</p>
     <div class="paqueteria-actions"><a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:paqueteria' %}?embed=1">Cancelar</a><button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-check2-circle"></i> Registrar recepción</button></div>
   </form>
 </main>

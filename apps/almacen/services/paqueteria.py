@@ -11,6 +11,11 @@ from apps.compras.models import OrdenCompra
 from django.urls import reverse
 from apps.core.validadores_archivos import validar_archivo_privado
 
+from .recepcion_fisica import (
+    clasificacion_pedido_esperado,
+    obtener_almacen_receptor_paqueteria,
+)
+
 from ..models import (
     ContenidoReabastecimientoPaquete,
     EntregaPaqueteAlmacen,
@@ -77,14 +82,20 @@ def registrar_paquete(*, form, usuario):
     for nombre in ("evidencia_caja", "evidencia_etiqueta", "evidencia_contenido"):
         validar_evidencia_paquete(form.cleaned_data[nombre])
     paquete = form.save(commit=False)
+    receptor = obtener_almacen_receptor_paqueteria()
+    if receptor is None:
+        raise ErrorPaqueteria("No está disponible GDS – Almacén Principal para recibir paquetería.")
+    paquete.almacen_receptor = receptor
+    if paquete.ubicacion_resguardo_id and paquete.ubicacion_resguardo.almacen_id != receptor.pk:
+        raise ErrorPaqueteria("La ubicación de resguardo no pertenece al almacén de recepción.")
     if paquete.orden_compra_esperada_id:
         orden = (OrdenCompra.objects.select_for_update()
                  .select_related("confirmacion_proveedor", "proveedor")
                  .get(pk=paquete.orden_compra_esperada_id))
         if orden.estado == OrdenCompra.Estado.CANCELADA or not getattr(orden, "confirmacion_proveedor", None) or not orden.confirmacion_proveedor.pedido_confirmado:
             raise ErrorPaqueteria("La orden ya no está confirmada y no puede identificarse como entrega esperada.")
-        if paquete.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
-            raise ErrorPaqueteria("Una entrega esperada de Compras debe ser reabastecimiento.")
+        if paquete.clasificacion != clasificacion_pedido_esperado(orden):
+            raise ErrorPaqueteria("La clasificación del paquete no coincide con los destinos de la orden de Compras.")
     paquete.recibido_por = usuario
     paquete.estado = estado_operativo_paquete(paquete)
     paquete.save()
@@ -136,12 +147,12 @@ def actualizar_identificacion(*, paquete_id, form, usuario):
     actualizado = form.save(commit=False)
 
     if paquete.orden_compra_esperada_id:
-        if actualizado.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
+        if actualizado.clasificacion != paquete.clasificacion:
             raise ErrorPaqueteria("No puedes reclasificar una entrega esperada de Compras.")
         if actualizado.almacen_receptor_id != paquete.almacen_receptor_id:
             raise ErrorPaqueteria("No puedes cambiar el almacén de esta entrega esperada.")
     if hasattr(paquete, "recepcion_compra"):
-        if actualizado.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
+        if actualizado.clasificacion != paquete.clasificacion:
             raise ErrorPaqueteria(
                 "No puedes cambiar la clasificación de un paquete vinculado a Compras."
             )
@@ -214,15 +225,22 @@ def agregar_contenido_reabastecimiento(*, paquete_id, form, usuario):
         raise ErrorPaqueteria(
             "No se pueden agregar contenidos a un paquete finalizado."
         )
-    if paquete.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
-        raise ErrorPaqueteria("El paquete no está clasificado como reabastecimiento.")
+    if paquete.clasificacion not in {
+        PaqueteAlmacen.Clasificacion.REABASTECIMIENTO,
+        PaqueteAlmacen.Clasificacion.SERVICIO,
+        PaqueteAlmacen.Clasificacion.MIXTO,
+    }:
+        raise ErrorPaqueteria("El paquete no tiene material de Compras identificable para conciliación.")
     contenido = form.save(commit=False)
     contenido.paquete = paquete
     if contenido.ubicacion_destino.almacen_id != paquete.almacen_receptor_id:
         raise ErrorPaqueteria("La ubicación destino no pertenece al almacén receptor.")
     contenido.full_clean()
     contenido.save()
-    if paquete.estado != PaqueteAlmacen.Estado.PENDIENTE_INVENTARIO:
+    # Identificar contenido para un SERVICIO permite la conciliación con
+    # Compras, pero NO implica que quede pendiente de ingreso a existencias.
+    if (paquete.clasificacion != PaqueteAlmacen.Clasificacion.SERVICIO
+            and paquete.estado != PaqueteAlmacen.Estado.PENDIENTE_INVENTARIO):
         anterior = paquete.estado
         paquete.estado = PaqueteAlmacen.Estado.PENDIENTE_INVENTARIO
         paquete.save(update_fields=["estado", "actualizado_en"])
@@ -233,6 +251,10 @@ def agregar_contenido_reabastecimiento(*, paquete_id, form, usuario):
 @transaction.atomic
 def ingresar_reabastecimiento(*, paquete_id, usuario):
     paquete = PaqueteAlmacen.objects.select_for_update().get(pk=paquete_id)
+    # Una orden esperada nunca debe usar la ruta libre de entrada. Primero
+    # hay que conciliar cantidades y destinos; luego ingreso protegido.
+    if paquete.orden_compra_esperada_id and not hasattr(paquete, "recepcion_compra"):
+        raise ErrorPaqueteria("Vincula y cuantifica la recepción de Compras antes de ingresar inventario.")
     if hasattr(paquete, "recepcion_compra"):
         from .ingresos_compras import (
             ErrorIngresoCompraProtegido,

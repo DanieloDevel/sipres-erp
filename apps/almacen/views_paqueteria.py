@@ -31,6 +31,7 @@ from apps.compras.models import (
     PartidaRecepcionCompra,
 )
 from apps.compras.services.recepciones import registrar_recepcion_compra
+from .services.recepcion_fisica import clasificacion_pedido_esperado
 from .services.paqueteria import (
     ErrorPaqueteria,
     actualizar_identificacion,
@@ -138,20 +139,12 @@ def paqueteria_registrar(request):
                      .exclude(estado=OrdenCompra.Estado.CANCELADA)
                      .prefetch_related("partidas").first())
             if orden:
-                destinos = {
-                    int(item["almacen_id"])
-                    for partida in orden.partidas.all()
-                    for item in (partida.destino_snapshot or [])
-                    if isinstance(item, dict) and str(item.get("almacen_id", "")).isdigit()
-                }
                 materiales = ", ".join(f"{partida.cantidad:g} {partida.unidad} · {partida.descripcion}" for partida in orden.partidas.all())
                 initial = {
                     "orden_compra_esperada": orden.pk,
-                    "clasificacion": PaqueteAlmacen.Clasificacion.REABASTECIMIENTO,
+                    "clasificacion": clasificacion_pedido_esperado(orden),
                     "descripcion_contenido": materiales,
                 }
-                if len(destinos) == 1:
-                    initial["almacen_receptor"] = next(iter(destinos))
     form = PaqueteRecepcionForm(request.POST or None, request.FILES or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
@@ -161,7 +154,10 @@ def paqueteria_registrar(request):
         else:
             messages.success(request, "Paquete recibido y evidencias registradas.")
             return redirect(_detalle_url(paquete))
-    return render(request, "almacen/paqueteria/form.html", {"form": form})
+    return render(request, "almacen/paqueteria/form.html", {
+        "form": form,
+        "almacen_receptor_fijo": form.almacen_receptor_fijo,
+    })
 
 
 @login_required

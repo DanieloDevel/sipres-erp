@@ -12,6 +12,7 @@ from PIL import Image
 from apps.almacen.models import (
     AlmacenFisico, PaqueteAlmacen, ExistenciaAlmacen,
 )
+from apps.almacen.services.paqueteria import ErrorPaqueteria, ingresar_reabastecimiento
 from apps.compras.models import EnvioOrdenCompra, RecepcionCompra
 from apps.sistema.models import (
     ModuloSistema, NotificacionSistema, PerfilUsuarioSistema,
@@ -49,9 +50,12 @@ class PaqueteEsperadoLlegadaTests(TestCase):
         self.media.enable()
         self.addCleanup(self.media.disable)
         self.addCleanup(self.temporal.cleanup)
-        self.almacen_receptor = AlmacenFisico.objects.create(
-            empresa="GDS", nombre="Almacén entrega esperada",
+        self.almacen_receptor, _ = AlmacenFisico.objects.get_or_create(
+            empresa="GDS", nombre="Almacén Principal", defaults={"activo": True},
         )
+        if not self.almacen_receptor.activo:
+            self.almacen_receptor.activo = True
+            self.almacen_receptor.save(update_fields=["activo", "actualizado_en"])
         self.otro_almacen = AlmacenFisico.objects.create(
             empresa="GDS", nombre="Almacén ajeno",
         )
@@ -90,7 +94,6 @@ class PaqueteEsperadoLlegadaTests(TestCase):
         return {
             "orden_compra_esperada": str(orden.pk),
             "clasificacion": clasificacion,
-            "almacen_receptor": str(almacen_id or self.almacen_receptor.pk),
             "ubicacion_resguardo": "",
             "trabajador_destinatario": "",
             "descripcion_contenido": "Material identificado físicamente",
@@ -113,7 +116,9 @@ class PaqueteEsperadoLlegadaTests(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, orden.folio)
         self.assertEqual(respuesta.context["form"]["clasificacion"].value(), "REABASTECIMIENTO")
-        self.assertEqual(respuesta.context["form"]["almacen_receptor"].value(), self.almacen_receptor.pk)
+        self.assertEqual(respuesta.context["almacen_receptor_fijo"].pk, self.almacen_receptor.pk)
+        self.assertNotIn("almacen_receptor", respuesta.context["form"].fields)
+        self.assertNotContains(respuesta, 'id="id_almacen_receptor"')
 
     def test_paquete_vinculado_desde_llegada_avisa_a_compras_sin_inventario(self):
         orden, envio = self.crear_pedido_esperado()
@@ -143,19 +148,58 @@ class PaqueteEsperadoLlegadaTests(TestCase):
             self.datos(orden, clasificacion="TRABAJADOR"),
         )
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, "Selecciona Reabastecimiento")
+        self.assertContains(respuesta, "no se registra como compra para trabajador")
         self.assertFalse(PaqueteAlmacen.objects.exists())
 
-    def test_almacen_distinto_no_puede_identificar_orden_esperada(self):
+    def test_destino_stock_ajeno_y_post_manipulado_no_alteran_receptor(self):
         orden, _ = self.crear_pedido_esperado()
+        partida = orden.partidas.get()
+        partida.destino_snapshot = [{
+            "tipo": "STOCK", "almacen_id": self.otro_almacen.pk,
+            "cantidad": "1.00", "detalle_requisicion_id": None,
+        }]
+        partida.save(update_fields=["destino_snapshot"])
         self.client.force_login(self.almacenista)
-        respuesta = self.client.post(
-            reverse("almacen:paqueteria_registrar"),
-            self.datos(orden, almacen_id=self.otro_almacen.pk),
+        datos = self.datos(orden, almacen_id=self.otro_almacen.pk)
+        datos["almacen_receptor"] = str(self.otro_almacen.pk)  # POST falsificado
+        respuesta = self.client.post(reverse("almacen:paqueteria_registrar"), datos)
+        self.assertEqual(respuesta.status_code, 302)
+        paquete = PaqueteAlmacen.objects.get(orden_compra_esperada=orden)
+        self.assertEqual(paquete.almacen_receptor_id, self.almacen_receptor.pk)
+        self.assertEqual(paquete.clasificacion, PaqueteAlmacen.Clasificacion.REABASTECIMIENTO)
+        self.assertFalse(ExistenciaAlmacen.objects.exists())
+
+    def test_destino_servicio_llega_a_gds_sin_crear_existencias(self):
+        orden, _ = self.crear_pedido_esperado()
+        partida = orden.partidas.get()
+        partida.destino_snapshot = [{
+            "tipo": "SERVICIO", "almacen_id": None,
+            "detalle_requisicion_id": 1, "cantidad": "1.00",
+        }]
+        partida.save(update_fields=["destino_snapshot"])
+        self.client.force_login(self.almacenista)
+        precarga = self.client.get(
+            reverse("almacen:paqueteria_registrar"), {"orden_compra": orden.pk},
         )
-        self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, "no tiene entrega destinada")
-        self.assertFalse(PaqueteAlmacen.objects.exists())
+        self.assertEqual(precarga.status_code, 200)
+        self.assertEqual(precarga.context["form"]["clasificacion"].value(), "SERVICIO")
+        # Aunque el navegador mande 'REABASTECIMIENTO', el servidor clasifica
+        # el paquete según el snapshot real, sin tocar la orden.
+        respuesta = self.client.post(reverse("almacen:paqueteria_registrar"), self.datos(orden))
+        self.assertEqual(respuesta.status_code, 302)
+        paquete = PaqueteAlmacen.objects.get(orden_compra_esperada=orden)
+        self.assertEqual(paquete.clasificacion, PaqueteAlmacen.Clasificacion.SERVICIO)
+        self.assertEqual(paquete.almacen_receptor_id, self.almacen_receptor.pk)
+        self.assertEqual(paquete.estado, PaqueteAlmacen.Estado.RECIBIDO)
+        self.assertEqual(paquete.evidencias.count(), 3)
+        self.assertFalse(RecepcionCompra.objects.filter(paquete=paquete).exists())
+        self.assertFalse(ExistenciaAlmacen.objects.exists())
+        partida.refresh_from_db()
+        self.assertEqual(partida.destino_snapshot[0]["tipo"], "SERVICIO")
+        self.assertIsNone(partida.destino_snapshot[0]["almacen_id"])
+        with self.assertRaisesRegex(ErrorPaqueteria, "Vincula"):
+            ingresar_reabastecimiento(paquete_id=paquete.pk, usuario=self.almacenista)
+        self.assertFalse(ExistenciaAlmacen.objects.exists())
 
     def test_no_admite_asociacion_a_orden_sin_pedido_confirmado(self):
         orden = self.crear_orden()

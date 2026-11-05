@@ -11,7 +11,7 @@ from PIL import Image
 from apps.recursos_humanos.models import Area, Puesto, Trabajador
 from apps.sistema.models import NotificacionSistema
 
-from .forms_paqueteria import PaqueteRecepcionForm
+from .forms_paqueteria import PaqueteIdentificacionForm, PaqueteRecepcionForm
 from .models import (
     AlmacenFisico,
     CategoriaAlmacen,
@@ -78,7 +78,6 @@ class PaqueteriaAlmacenTests(TestCase):
         almacen = almacen or self.principal
         datos = {
             "clasificacion": clasificacion,
-            "almacen_receptor": almacen.pk,
             "ubicacion_resguardo": ubicacion.pk if ubicacion else "",
             "trabajador_destinatario": trabajador.pk if trabajador else "",
             "descripcion_contenido": "Contenido de prueba",
@@ -99,6 +98,44 @@ class PaqueteriaAlmacenTests(TestCase):
         self.assertEqual(set(paquete.evidencias.values_list("tipo", flat=True)), {"CAJA", "ETIQUETA", "CONTENIDO"})
         self.assertTrue(paquete.folio.startswith("PAQ-"))
 
+    def test_almacen_receptor_es_fijo_incluso_con_post_manipulado(self):
+        datos = {
+            "clasificacion": "POR_IDENTIFICAR",
+            "almacen_receptor": str(self.trasero.pk),  # POST falsificado; debe ignorarse.
+            "ubicacion_resguardo": str(self.ubicacion_principal.pk),
+            "descripcion_contenido": "Caja física",
+        }
+        form = PaqueteRecepcionForm(datos, {
+            "evidencia_caja": imagen("a.jpg"),
+            "evidencia_etiqueta": imagen("b.jpg"),
+            "evidencia_contenido": imagen("c.jpg"),
+        })
+        self.assertNotIn("almacen_receptor", form.fields)
+        self.assertEqual(form.almacen_receptor_fijo.pk, self.principal.pk)
+        self.assertTrue(form.is_valid(), form.errors)
+        paquete = registrar_paquete(form=form, usuario=self.usuario)
+        self.assertEqual(paquete.almacen_receptor_id, self.principal.pk)
+        self.assertEqual(paquete.ubicacion_resguardo_id, self.ubicacion_principal.pk)
+
+    def test_ubicaciones_filtradas_y_edicion_sin_selector_receptor(self):
+        form = PaqueteRecepcionForm()
+        self.assertIn(self.ubicacion_principal, form.fields["ubicacion_resguardo"].queryset)
+        self.assertNotIn(self.ubicacion_trasero, form.fields["ubicacion_resguardo"].queryset)
+        paquete = self._registrar(ubicacion=self.ubicacion_principal)
+        identificacion = PaqueteIdentificacionForm(instance=paquete)
+        self.assertNotIn("almacen_receptor", identificacion.fields)
+        self.assertNotIn(self.ubicacion_trasero, identificacion.fields["ubicacion_resguardo"].queryset)
+
+    @override_settings(PAQUETERIA_RECEPCION_ALMACEN="Inexistente")
+    def test_almacen_receptor_ausente_bloquea_recepcion(self):
+        form = PaqueteRecepcionForm({"clasificacion": "POR_IDENTIFICAR"}, {
+            "evidencia_caja": imagen("a.jpg"),
+            "evidencia_etiqueta": imagen("b.jpg"),
+            "evidencia_contenido": imagen("c.jpg"),
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn("No está disponible", str(form.non_field_errors()))
+
     def test_trabajador_con_resguardo_notifica_una_sola_vez(self):
         paquete = self._registrar("TRABAJADOR", self.trabajador, self.ubicacion_principal)
         self.assertEqual(paquete.estado, PaqueteAlmacen.Estado.EN_RESGUARDO)
@@ -115,7 +152,7 @@ class PaqueteriaAlmacenTests(TestCase):
 
     def test_no_acepta_ubicacion_de_otro_almacen(self):
         datos = {
-            "clasificacion": "POR_IDENTIFICAR", "almacen_receptor": self.principal.pk,
+            "clasificacion": "POR_IDENTIFICAR",
             "ubicacion_resguardo": self.ubicacion_trasero.pk, "trabajador_destinatario": "",
             "descripcion_contenido": "", "observaciones": "",
         }

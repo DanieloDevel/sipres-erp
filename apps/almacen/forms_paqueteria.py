@@ -3,8 +3,12 @@ from django import forms
 from apps.recursos_humanos.models import Trabajador
 from apps.compras.models import OrdenCompra
 
+from .services.recepcion_fisica import (
+    clasificacion_pedido_esperado,
+    obtener_almacen_receptor_paqueteria,
+)
+
 from .models import (
-    AlmacenFisico,
     ContenidoReabastecimientoPaquete,
     PaqueteAlmacen,
     ProductoAlmacen,
@@ -20,7 +24,7 @@ class PaqueteRecepcionForm(forms.ModelForm):
     class Meta:
         model = PaqueteAlmacen
         fields = [
-            "orden_compra_esperada", "clasificacion", "almacen_receptor", "ubicacion_resguardo",
+            "orden_compra_esperada", "clasificacion", "ubicacion_resguardo",
             "trabajador_destinatario", "descripcion_contenido", "observaciones",
         ]
         widgets = {
@@ -41,12 +45,14 @@ class PaqueteRecepcionForm(forms.ModelForm):
         self.fields["orden_compra_esperada"].label_from_instance = (
             lambda orden: f"{orden.folio} · {orden.proveedor.nombre}"
         )
-        self.fields["almacen_receptor"].queryset = AlmacenFisico.objects.filter(
-            activo=True,
-        ).order_by("empresa", "nombre")
+        self.almacen_receptor_fijo = obtener_almacen_receptor_paqueteria()
+        if self.almacen_receptor_fijo is not None:
+            # El campo no existe en el POST; el servidor fija el FK antes de
+            # que Django valide el modelo (ModelForm._post_clean).
+            self.instance.almacen_receptor = self.almacen_receptor_fijo
         self.fields["ubicacion_resguardo"].queryset = UbicacionAlmacen.objects.filter(
-            activo=True, almacen__activo=True,
-        ).select_related("almacen").order_by("almacen__empresa", "almacen__nombre", "nombre")
+            activo=True, almacen_id=getattr(self.almacen_receptor_fijo, "pk", None),
+        ).select_related("almacen").order_by("nombre")
         self.fields["ubicacion_resguardo"].required = False
         self.fields["trabajador_destinatario"].queryset = Trabajador.objects.filter(
             activo=True,
@@ -62,6 +68,8 @@ class PaqueteRecepcionForm(forms.ModelForm):
 
     def clean(self):
         datos = super().clean()
+        if self.almacen_receptor_fijo is None:
+            self.add_error(None, "No está disponible GDS – Almacén Principal para recibir paquetería. Contacta al administrador.")
         orden = datos.get("orden_compra_esperada")
         if orden is not None:
             if not (datos.get("descripcion_contenido") or "").strip():
@@ -69,19 +77,13 @@ class PaqueteRecepcionForm(forms.ModelForm):
                     f"{partida.cantidad:g} {partida.unidad} · {partida.descripcion}"
                     for partida in orden.partidas.all()
                 )
-            if datos.get("clasificacion") != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
-                self.add_error("clasificacion", "Selecciona Reabastecimiento para una entrega esperada de Compras.")
+            if datos.get("clasificacion") == PaqueteAlmacen.Clasificacion.TRABAJADOR:
+                self.add_error("clasificacion", "Una orden esperada de Compras no se registra como compra para trabajador.")
+            else:
+                # El POST no determina la finalidad de una orden de Compras.
+                datos["clasificacion"] = clasificacion_pedido_esperado(orden)
             if datos.get("trabajador_destinatario") is not None:
-                self.add_error("trabajador_destinatario", "Esta entrega es para Almacén, no para un trabajador.")
-            destinos = {
-                int(item["almacen_id"])
-                for partida in orden.partidas.all()
-                for item in (partida.destino_snapshot or [])
-                if isinstance(item, dict) and str(item.get("almacen_id", "")).isdigit()
-            }
-            almacen = datos.get("almacen_receptor")
-            if almacen is not None and (not destinos or almacen.pk not in destinos):
-                self.add_error("almacen_receptor", "La orden seleccionada no tiene entrega destinada a este almacén.")
+                self.add_error("trabajador_destinatario", "El destinatario de Compras se determina en su destino comercial, no en la recepción física.")
         return datos
 
 
@@ -89,7 +91,7 @@ class PaqueteIdentificacionForm(forms.ModelForm):
     class Meta:
         model = PaqueteAlmacen
         fields = [
-            "clasificacion", "trabajador_destinatario", "almacen_receptor",
+            "clasificacion", "trabajador_destinatario",
             "ubicacion_resguardo", "descripcion_contenido", "observaciones",
         ]
 
@@ -97,8 +99,9 @@ class PaqueteIdentificacionForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["trabajador_destinatario"].queryset = Trabajador.objects.filter(activo=True)
         self.fields["trabajador_destinatario"].required = False
+        # Nunca se modifica el almacén histórico al editar identificación.
         self.fields["ubicacion_resguardo"].queryset = UbicacionAlmacen.objects.filter(
-            activo=True, almacen__activo=True,
+            activo=True, almacen_id=self.instance.almacen_receptor_id,
         ).select_related("almacen")
         self.fields["ubicacion_resguardo"].required = False
         for field in self.fields.values():
