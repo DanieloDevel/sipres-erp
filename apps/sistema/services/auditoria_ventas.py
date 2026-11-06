@@ -122,6 +122,14 @@ registrar_politica_evento(
     metadatos=('observaciones',),
 )
 
+registrar_politica_evento(
+    'FOLIO_SERIE_FORMATO_CORREGIDO',
+    antes=('ancho_numerico', 'siguiente_consecutivo', 'siguiente_folio'),
+    despues=('ancho_numerico', 'siguiente_consecutivo', 'siguiente_folio'),
+    referencias=('serie_folio_id',),
+    metadatos=('motivo',),
+)
+
 
 def decimal_seguro(valor):
     return format(Decimal(valor or '0.00'), 'f')

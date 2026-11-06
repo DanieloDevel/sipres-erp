@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.sistema.models import (
+    EventoOperativo,
     ModuloSistema,
     PerfilUsuarioSistema,
     PermisoRolModulo,
@@ -31,6 +32,7 @@ from apps.ventas.services.folios_cotizacion import (
     cancelar_folio,
     confirmar_conciliacion_serie,
     consultar_disponibilidad,
+    corregir_ancho_numerico_serie,
     diagnosticar_conciliacion_serie,
     registrar_folio_historico,
     reservar_folio_excel,
@@ -193,6 +195,97 @@ class RegistroFolioCotizacionTests(TestCase):
             siguiente_consecutivo=10001, conciliada=False,
         )
         self.assertFalse(consultar_disponibilidad()["disponible"])
+
+    @override_settings(COTIZACION_FOLIO_MODO="DESHABILITADO")
+    def test_correccion_a_cuatro_digitos_es_auditada_antes_de_operar(self):
+        self.serie.delete()
+        self.serie = SerieFolioCotizacion.objects.create(
+            clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
+            ancho_numerico=5, siguiente_consecutivo=9841,
+            ultimo_consecutivo_protegido=9840, conciliada=True,
+            confirmacion_administrativa=True, conciliada_en=timezone.now(),
+            conciliada_por=self.usuario,
+        )
+
+        serie, modificada = corregir_ancho_numerico_serie(
+            usuario=self.usuario,
+            serie_clave=self.serie.clave,
+            ancho_actual=5,
+            ancho_nuevo=4,
+            motivo="La libreta institucional usa cuatro dígitos.",
+            confirmacion="GDS_XAL:5->4",
+        )
+
+        self.assertTrue(modificada)
+        self.assertEqual(serie.ancho_numerico, 4)
+        self.assertEqual(serie.formar_folio(9841), "GDS/XAL-9841")
+        self.assertTrue(EventoOperativo.objects.filter(
+            entidad_tipo="ventas.SerieFolioCotizacion",
+            entidad_id=str(serie.pk),
+            accion="FOLIO_SERIE_FORMATO_CORREGIDO",
+        ).exists())
+
+    def test_correccion_de_ancho_bloquea_si_registro_esta_habilitado(self):
+        with self.assertRaises(ValidationError):
+            corregir_ancho_numerico_serie(
+                usuario=self.usuario,
+                serie_clave=self.serie.clave,
+                ancho_actual=5,
+                ancho_nuevo=4,
+                motivo="Intento con registro activo.",
+                confirmacion="GDS_XAL:5->4",
+            )
+
+    @override_settings(COTIZACION_FOLIO_MODO="DESHABILITADO")
+    def test_correccion_de_ancho_bloquea_si_ya_hay_folios_centrales(self):
+        with override_settings(**REGISTRO):
+            reservar_folio_excel(
+                descripcion="Reserva previa",
+                cotizador=self.usuario,
+                usuario=self.usuario,
+            )
+        with self.assertRaises(ValidationError):
+            corregir_ancho_numerico_serie(
+                usuario=self.usuario,
+                serie_clave=self.serie.clave,
+                ancho_actual=5,
+                ancho_nuevo=4,
+                motivo="Intento posterior a una reserva.",
+                confirmacion="GDS_XAL:5->4",
+            )
+
+    @override_settings(COTIZACION_FOLIO_MODO="DESHABILITADO")
+    def test_comando_de_correccion_diagnostica_sin_escribir(self):
+        salida = StringIO()
+        call_command(
+            "corregir_ancho_serie_folios",
+            serie=self.serie.clave,
+            ancho_actual=5,
+            ancho_nuevo=4,
+            stdout=salida,
+        )
+        self.serie.refresh_from_db()
+        self.assertEqual(self.serie.ancho_numerico, 5)
+        self.assertIn("APLICABLE=SI", salida.getvalue())
+        self.assertIn("SOLO_DIAGNOSTICO=1", salida.getvalue())
+
+    @override_settings(COTIZACION_FOLIO_MODO="DESHABILITADO")
+    def test_comando_de_correccion_aplica_con_modo_deshabilitado(self):
+        salida = StringIO()
+        call_command(
+            "corregir_ancho_serie_folios",
+            serie=self.serie.clave,
+            ancho_actual=5,
+            ancho_nuevo=4,
+            usuario_id=self.usuario.pk,
+            motivo="Corrección de formato validada en prueba aislada.",
+            confirmar="GDS_XAL:5->4",
+            aplicar=True,
+            stdout=salida,
+        )
+        self.serie.refresh_from_db()
+        self.assertEqual(self.serie.ancho_numerico, 4)
+        self.assertIn("RESULTADO=CORREGIDO", salida.getvalue())
 
     def test_confirmacion_administrativa_es_obligatoria(self):
         self.serie.delete()

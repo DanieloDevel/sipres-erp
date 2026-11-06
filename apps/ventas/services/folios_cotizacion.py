@@ -227,11 +227,17 @@ def _registrar_historial(registro, accion, actor, *, antes=None, observaciones="
 
 def _tomar_siguiente_consecutivo(serie):
     """Consume hacia delante; nunca interpreta huecos historicos como libres."""
+    from django.db.models import Max, Q
     from apps.ventas.models import Cotizacion, RegistroFolioCotizacion
 
+    maximo_cotizacion = (
+        Cotizacion.objects.filter(version=1).aggregate(valor=Max("consecutivo"))["valor"]
+        or 0
+    )
     consecutivo = max(
         serie.siguiente_consecutivo,
         (serie.ultimo_consecutivo_protegido or 0) + 1,
+        maximo_cotizacion + 1,
     )
     while (
         RegistroFolioCotizacion.objects.filter(
@@ -239,7 +245,9 @@ def _tomar_siguiente_consecutivo(serie):
             sucursal=serie.sucursal,
             consecutivo=consecutivo,
         ).exists()
-        or Cotizacion.objects.filter(consecutivo=consecutivo).exists()
+        or Cotizacion.objects.filter(
+            Q(consecutivo=consecutivo) | Q(folio=serie.formar_folio(consecutivo))
+        ).exists()
     ):
         consecutivo += 1
     serie.siguiente_consecutivo = consecutivo + 1
@@ -465,6 +473,118 @@ def confirmar_conciliacion_serie(
         ),
     )
     return serie, diagnostico
+
+
+@transaction.atomic
+def corregir_ancho_numerico_serie(
+    *, usuario, serie_clave, ancho_actual, ancho_nuevo, motivo, confirmacion,
+):
+    """Corrige, de forma excepcional y auditada, el formato de una serie vacía.
+
+    La operación solo se admite antes de habilitar el registro conciliado y
+    cuando todavía no existe ningún folio central asociado a la serie. Los
+    folios históricos de ``Cotizacion`` no se reescriben.
+    """
+    from django.db.models import Max, Q
+    from apps.ventas.models import (
+        Cotizacion, RegistroFolioCotizacion, SerieFolioCotizacion,
+    )
+
+    _exigir_permiso(usuario, "administrar_folios")
+    modo, _ = _configuracion()
+    if modo != MODO_DESHABILITADO:
+        raise ValidationError(
+            "Deshabilita el registro conciliado antes de corregir el formato de la serie."
+        )
+
+    clave = (serie_clave or "").strip().upper()
+    motivo = (motivo or "").strip()
+    try:
+        esperado = int(ancho_actual)
+        nuevo = int(ancho_nuevo)
+    except (TypeError, ValueError) as error:
+        raise ValidationError("Los anchos numéricos deben ser enteros válidos.") from error
+    if esperado <= 0 or nuevo <= 0 or nuevo > 12:
+        raise ValidationError("El ancho numérico debe estar entre 1 y 12.")
+    confirmacion_esperada = f"{clave}:{esperado}->{nuevo}"
+    if confirmacion != confirmacion_esperada:
+        raise ValidationError(
+            f"La confirmación literal requerida es {confirmacion_esperada}."
+        )
+    if not motivo:
+        raise ValidationError("Documenta el motivo de la corrección de formato.")
+
+    serie = SerieFolioCotizacion.objects.select_for_update().get(clave=clave)
+    if not (
+        serie.activa
+        and serie.conciliada
+        and serie.confirmacion_administrativa
+        and serie.ultimo_consecutivo_protegido is not None
+    ):
+        raise ValidationError("La serie no está conciliada y confirmada correctamente.")
+    if serie.ancho_numerico == nuevo:
+        return serie, False
+    if serie.ancho_numerico != esperado:
+        raise ValidationError(
+            f"El ancho vigente es {serie.ancho_numerico}, no {esperado}; no se modificó."
+        )
+    if RegistroFolioCotizacion.objects.filter(serie_folio=serie).exists():
+        raise ValidationError(
+            "La serie ya tiene folios centrales; su formato no puede modificarse."
+        )
+
+    antes = {
+        "ancho_numerico": serie.ancho_numerico,
+        "siguiente_consecutivo": serie.siguiente_consecutivo,
+        "siguiente_folio": serie.formar_folio(serie.siguiente_consecutivo),
+    }
+    siguiente_folio = f"{serie.prefijo}{serie.siguiente_consecutivo:0{nuevo}d}"
+    maximo_cotizacion = (
+        Cotizacion.objects.filter(version=1).aggregate(valor=Max("consecutivo"))["valor"]
+        or 0
+    )
+    if maximo_cotizacion >= serie.siguiente_consecutivo:
+        raise ValidationError(
+            "Existen cotizaciones posteriores al siguiente consecutivo configurado; "
+            "reconcilia nuevamente antes de corregir el formato."
+        )
+    if Cotizacion.objects.filter(
+        Q(consecutivo=serie.siguiente_consecutivo) | Q(folio=siguiente_folio)
+    ).exists():
+        raise ValidationError(
+            "El siguiente consecutivo o su representación ya existe en cotizaciones; "
+            "reconcilia nuevamente antes de corregir el formato."
+        )
+
+    # ``SerieFolioCotizacion.save()`` protege la identidad ya conciliada. Esta
+    # excepción queda encerrada en este servicio, bajo bloqueo y sin registros
+    # dependientes, y su auditoría participa en la misma transacción.
+    SerieFolioCotizacion.objects.filter(
+        pk=serie.pk,
+        ancho_numerico=esperado,
+    ).update(ancho_numerico=nuevo, actualizado_en=timezone.now())
+    serie.refresh_from_db()
+    despues = {
+        "ancho_numerico": serie.ancho_numerico,
+        "siguiente_consecutivo": serie.siguiente_consecutivo,
+        "siguiente_folio": siguiente_folio,
+    }
+    registrar_evento_ventas(
+        accion="FOLIO_SERIE_FORMATO_CORREGIDO",
+        descripcion=f"Se corrigió el formato numérico de la serie {serie.clave}.",
+        actor=usuario,
+        entidad_tipo="ventas.SerieFolioCotizacion",
+        entidad_id=serie.pk,
+        entidad_etiqueta=serie.clave,
+        antes=antes,
+        despues=despues,
+        referencias={"serie_folio_id": serie.pk},
+        metadatos={"motivo": motivo},
+        clave_deduplicacion=(
+            f"ventas:folio-serie-formato:{serie.pk}:{esperado}:{nuevo}"
+        ),
+    )
+    return serie, True
 
 
 @transaction.atomic
