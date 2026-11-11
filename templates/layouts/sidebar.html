@@ -687,7 +687,15 @@
             </button>
 
             <div class="sidebar-submenu">
-                <a href="#" class="sidebar-sublink">
+                <a href="{% url 'finanzas:index' %}?embed=1"
+                   class="sidebar-sublink"
+                   data-open-tab="true"
+                   data-tab-id="finanzas-dashboard"
+                   data-navigation-module="finanzas"
+                   data-navigation-module-url="{% url 'finanzas:index' %}?embed=1"
+                   data-tab-title="Área Contable - Finanzas"
+                   data-tab-icon="bi-wallet2"
+                   data-tab-url="{% url 'finanzas:index' %}?embed=1">
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard Contable</span>
                 </a>

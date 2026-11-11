@@ -8,6 +8,7 @@
     const MODULE_ALIASES = Object.freeze({
         accounts: "accounts", almacen: "almacen", auditoria: "auditoria",
         catalogos: "catalogos", compras: "compras", direccion: "direccion",
+        finanzas: "finanzas",
         "mi-espacio": "mi_espacio", mi_espacio: "mi_espacio",
         notificaciones: "notificaciones", proyectos: "proyectos",
         "recursos-humanos": "recursos_humanos", recursos_humanos: "recursos_humanos",

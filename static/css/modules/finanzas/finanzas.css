@@ -1,0 +1,299 @@
+/* Finanzas Fase 1.2 — estilo operativo SiPREs, sin datos fiscales simulados. */
+.embed-main:has(.finanzas-page) {
+    min-height: 100vh;
+    padding: 0;
+    background:
+        radial-gradient(circle at 100% 0, rgba(15, 98, 255, .045), transparent 30rem),
+        var(--sipres-bg);
+}
+
+.finanzas-page {
+    max-width: 1640px;
+    margin: 0 auto;
+    padding: clamp(1.15rem, 2.25vw, 2.25rem);
+    color: var(--bs-body-color);
+}
+
+/* Encabezado ligero: evita un segundo banner dentro de WorkTabs. */
+.finanzas-header {
+    margin-bottom: 1.15rem;
+}
+
+.finanzas-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    color: var(--sipres-primary);
+    font-size: .78rem;
+    font-weight: 800;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+}
+
+.finanzas-header h1 {
+    margin: .18rem 0 .16rem;
+    color: var(--bs-body-color);
+    font-size: clamp(1.6rem, 2.15vw, 2.15rem);
+    font-weight: 800;
+    letter-spacing: -.025em;
+    line-height: 1.2;
+}
+
+.finanzas-header p {
+    margin: 0;
+    color: var(--bs-secondary-color);
+    font-size: .9rem;
+}
+
+/* Indicadores compactos, sin cifras inventadas antes del backend fiscal. */
+.finanzas-indicadores {
+    margin-bottom: 1rem;
+}
+
+.finanzas-metric,
+.finanzas-filters,
+.finanzas-card {
+    border: 1px solid var(--bs-border-color);
+    border-radius: .8rem;
+    background: var(--bs-body-bg);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.finanzas-metric {
+    min-height: 95px;
+    padding: .9rem 1rem .8rem;
+}
+
+.finanzas-metric--pending {
+    border-color: rgba(245, 158, 11, .45);
+}
+
+.finanzas-metric-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .55rem;
+}
+
+.finanzas-metric-heading span {
+    color: var(--bs-secondary-color);
+    font-size: .79rem;
+    font-weight: 600;
+}
+
+.finanzas-metric-heading i {
+    flex-shrink: 0;
+    color: #a9b7cf;
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.finanzas-metric strong {
+    display: block;
+    margin-top: .23rem;
+    color: var(--bs-body-color);
+    font-size: 1.65rem;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+/* Controles presentes solo como estructura visual hasta contar con consultas reales. */
+.finanzas-filters {
+    margin-bottom: 1rem;
+    padding: .85rem 1rem;
+}
+
+.finanzas-filters-grid {
+    display: grid;
+    grid-template-columns: minmax(250px, 2fr) repeat(3, minmax(130px, 1fr));
+    gap: .85rem;
+    align-items: end;
+}
+
+.finanzas-filter-field {
+    min-width: 0;
+}
+
+.finanzas-filter-field label {
+    display: block;
+    margin-bottom: .3rem;
+    color: var(--bs-body-color);
+    font-size: .79rem;
+    font-weight: 700;
+}
+
+.finanzas-filter-field .form-control,
+.finanzas-filter-field .form-select {
+    min-height: 38px;
+    border-radius: .5rem;
+    border-color: var(--bs-border-color);
+    font-size: .84rem;
+}
+
+.finanzas-filter-field :is(.form-control, .form-select):disabled {
+    color: var(--bs-secondary-color);
+    background-color: var(--bs-body-bg);
+    opacity: 1;
+    cursor: not-allowed;
+}
+
+.finanzas-filter-field .form-control::placeholder {
+    color: var(--bs-secondary-color);
+    opacity: .85;
+}
+
+.finanzas-search-field {
+    position: relative;
+}
+
+.finanzas-search-field > i {
+    position: absolute;
+    top: 50%;
+    left: .75rem;
+    z-index: 1;
+    color: var(--bs-secondary-color);
+    font-size: .95rem;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.finanzas-search-field .form-control {
+    padding-left: 2.25rem;
+}
+
+/* Tabla institucional: encabezados neutros en vez de una franja azul dominante. */
+.finanzas-card {
+    overflow: hidden;
+}
+
+.finanzas-card-header {
+    padding: .85rem 1rem .65rem;
+}
+
+.finanzas-card h2 {
+    margin: 0;
+    color: var(--bs-body-color);
+    font-size: 1.03rem;
+    font-weight: 800;
+}
+
+.finanzas-card-header p {
+    margin: .14rem 0 0;
+    color: var(--bs-secondary-color);
+    font-size: .79rem;
+}
+
+.finanzas-card .finanzas-documents-table {
+    --bs-table-bg: transparent;
+    min-width: 1080px;
+}
+
+.finanzas-card .finanzas-documents-table thead th {
+    padding: .72rem .85rem;
+    color: var(--bs-secondary-color);
+    background: var(--bs-tertiary-bg);
+    border-top: 1px solid var(--bs-border-color);
+    border-bottom: 1px solid var(--bs-border-color);
+    font-size: .69rem;
+    font-weight: 800;
+    letter-spacing: .025em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.finanzas-card .finanzas-documents-table tbody td {
+    padding: 0;
+    border: 0;
+}
+
+.finanzas-empty {
+    min-height: 265px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+    text-align: center;
+}
+
+.finanzas-empty-icon {
+    width: 50px;
+    height: 50px;
+    display: grid;
+    place-items: center;
+    margin-bottom: .7rem;
+    border-radius: 50%;
+    color: var(--sipres-primary);
+    background: var(--bs-primary-bg-subtle);
+    font-size: 1.3rem;
+}
+
+.finanzas-empty strong {
+    color: var(--bs-body-color);
+    font-size: .88rem;
+}
+
+.finanzas-empty p {
+    margin: .25rem 0 0;
+    color: var(--bs-secondary-color);
+    font-size: .8rem;
+}
+
+@media (max-width: 991.98px) {
+    .finanzas-filters-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 575.98px) {
+    .finanzas-page {
+        padding: .95rem .75rem;
+    }
+
+    .finanzas-header p {
+        font-size: .84rem;
+    }
+
+    .finanzas-filters-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .finanzas-card .finanzas-documents-table {
+        min-width: 940px;
+    }
+
+    .finanzas-empty {
+        min-height: 200px;
+    }
+}
+
+[data-bs-theme="dark"] .embed-main:has(.finanzas-page) {
+    background:
+        radial-gradient(circle at 100% 0, rgba(15, 98, 255, .1), transparent 30rem),
+        var(--bs-body-bg);
+}
+
+[data-bs-theme="dark"] .finanzas-metric,
+[data-bs-theme="dark"] .finanzas-filters,
+[data-bs-theme="dark"] .finanzas-card {
+    border-color: rgba(148, 163, 184, .25);
+}
+
+[data-bs-theme="dark"] .finanzas-metric--pending {
+    border-color: rgba(245, 158, 11, .5);
+}
+
+[data-bs-theme="dark"] .finanzas-kicker {
+    color: #8ab4ff;
+}
+
+[data-bs-theme="dark"] .finanzas-metric-heading i {
+    color: #8fa3c7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .finanzas-page * {
+        scroll-behavior: auto !important;
+        transition: none !important;
+    }
+}
