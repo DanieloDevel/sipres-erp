@@ -66,6 +66,7 @@
                         <th>Entrada manual</th>
                         <th>Registrar pago</th>
                         <th>Administrar folios</th>
+                        <th>Administración fiscal</th>
                         <th>Operación Almacén</th>
                         <th>Logs operativos</th>
                     </tr>
@@ -83,7 +84,7 @@
                             <small class="text-muted">{{ item.permiso.modulo.clave }}</small>
 
                             {% if item.permiso_rol %}
-                                {% if item.rol_puede_ver or item.rol_puede_crear or item.rol_puede_editar or item.rol_puede_eliminar or item.rol_puede_autorizar or item.rol_puede_enviar or item.rol_puede_registrar_entrada_manual or item.rol_puede_registrar_pago or item.rol_puede_ver_logs_operativos %}
+                                {% if item.rol_puede_ver or item.rol_puede_crear or item.rol_puede_editar or item.rol_puede_eliminar or item.rol_puede_autorizar or item.rol_puede_enviar or item.rol_puede_registrar_entrada_manual or item.rol_puede_registrar_pago or item.rol_puede_ver_logs_operativos or item.rol_puede_administrar_emisores or item.rol_puede_administrar_configuracion_fiscal %}
                                     <br>
                                     <span class="ui-badge muted">Permiso institucional</span>
                                     {% for rol in item.roles_origen %}<small>{{ rol.nombre }}</small>{% endfor %}
@@ -169,6 +170,14 @@
                                    data-ver-name="permiso_{{ item.permiso.id }}_ver"
                                    {% if item.permiso.puede_administrar_folios or item.rol_puede_administrar_folios %}checked{% endif %}
                                    {% if item.rol_puede_administrar_folios %}disabled title="Esta facultad viene del rol base"{% endif %}>
+                            {% else %}<span class="text-muted">—</span>{% endif %}
+                        </td>
+                        <td>
+                            {% if item.permiso.modulo.clave == 'FINANZAS' %}
+                            <div class="d-grid gap-1 text-start small">
+                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_administrar_emisores" class="permiso-extra" data-ver-name="permiso_{{ item.permiso.id }}_ver" {% if item.permiso.puede_administrar_emisores or item.rol_puede_administrar_emisores %}checked{% endif %} {% if item.rol_puede_administrar_emisores %}disabled{% endif %}> Emisores</label>
+                                <label><input type="checkbox" name="permiso_{{ item.permiso.id }}_administrar_configuracion_fiscal" class="permiso-extra" data-ver-name="permiso_{{ item.permiso.id }}_ver" {% if item.permiso.puede_administrar_configuracion_fiscal or item.rol_puede_administrar_configuracion_fiscal %}checked{% endif %} {% if item.rol_puede_administrar_configuracion_fiscal %}disabled{% endif %}> Configuración</label>
+                            </div>
                             {% else %}<span class="text-muted">—</span>{% endif %}
                         </td>
                         <td>

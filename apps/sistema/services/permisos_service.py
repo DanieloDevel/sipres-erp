@@ -14,6 +14,7 @@ CAMPOS_PERMISO = (
     'puede_ajustar_inventario', 'puede_trasladar_inventario',
     'puede_resolver_incidencias', 'puede_administrar_catalogos', 'puede_registrar_pago',
     'puede_administrar_folios',
+    'puede_administrar_emisores', 'puede_administrar_configuracion_fiscal',
 )
 
 
@@ -96,6 +97,8 @@ def permiso_tiene_accion(permiso, accion):
         'administrar_catalogos': permiso.puede_administrar_catalogos,
         'registrar_pago': permiso.puede_registrar_pago,
         'administrar_folios': permiso.puede_administrar_folios,
+        'administrar_emisores': permiso.puede_administrar_emisores,
+        'administrar_configuracion_fiscal': permiso.puede_administrar_configuracion_fiscal,
     }
 
     return mapa_permisos.get(accion, False)
@@ -144,6 +147,8 @@ def usuario_tiene_permiso(user, clave_modulo, accion='ver'):
         'administrar_catalogos': 'puede_administrar_catalogos',
         'registrar_pago': 'puede_registrar_pago',
         'administrar_folios': 'puede_administrar_folios',
+        'administrar_emisores': 'puede_administrar_emisores',
+        'administrar_configuracion_fiscal': 'puede_administrar_configuracion_fiscal',
     }.get(accion)
     return bool(
         campo
@@ -284,6 +289,7 @@ def obtener_accesos_efectivos_usuario(user):
             'puede_trasladar_inventario', 'puede_resolver_incidencias',
             'puede_administrar_catalogos', 'puede_registrar_pago',
             'puede_administrar_folios',
+            'puede_administrar_emisores', 'puede_administrar_configuracion_fiscal',
         )}
 
         puede_ver_individual = permiso_individual.puede_ver if permiso_individual else False

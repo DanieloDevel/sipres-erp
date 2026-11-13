@@ -302,7 +302,7 @@ El adaptador debe devolver DTOs inmutables y no exponer métodos de escritura de
 #### `EmisorFiscal` — Fase 1.3A
 
 - responsabilidad: catálogo estable de RFC emisores seleccionables;
-- relación opcional `OneToOne/ForeignKey(PROTECT)` con `direccion.Empresa`;
+- relación opcional 1:N mediante `ForeignKey(PROTECT)` con `direccion.Empresa`;
 - campos: UUID, RFC normalizado único, nombre fiscal, tipo persona, activo, orden, creado/actualizado por y timestamps;
 - no almacenar CSD, clave privada ni contraseña;
 - inactivar, no eliminar, si tiene configuración/documentos.
@@ -546,7 +546,7 @@ Solo inspección estática, Git y versiones del host. No se ejecutaron tests, `m
 **`EmisorFiscal`**
 
 - `id` bigint y `uuid` único;
-- `empresa` opcional `OneToOneField/ForeignKey(PROTECT)` según auditoría de datos;
+- `empresa` opcional mediante `ForeignKey(PROTECT)` con `direccion.Empresa` (relación 1:N);
 - `rfc` normalizado, único y validado (12/13 caracteres conforme tipo);
 - `nombre_fiscal`, `tipo_persona`, `activo`, `orden`;
 - `creado_por`, `actualizado_por` con `SET_NULL`; timestamps;
@@ -590,12 +590,12 @@ Solo inspección estática, Git y versiones del host. No se ejecutaron tests, `m
 
 ## 17. Decisiones pendientes que realmente bloquean
 
-### Bloquean Fase 1.3A
+### Estado de decisiones Fase 1.3A
 
-1. ¿La relación `Empresa`–`EmisorFiscal` será uno a uno opcional o una empresa organizacional puede representar varios RFC? Debe confirmarse con datos reales.
-2. ¿Qué catálogo exacto de regímenes/CP iniciales se cargará y quién valida su corrección? No deben inventarse.
-3. ¿La administración exige simultáneamente rol `DIRECCION_REPRESENTANTE_LEGAL` y permiso granular (recomendado), o el rol exacto será por sí solo la autoridad?
-4. ¿Se permite corregir una configuración aún no usada o toda modificación crea versión desde el primer día? Se recomienda versionar siempre al activarse.
+1. **RESUELTO:** Una `Empresa` puede asociarse con varios emisores mediante `ForeignKey(PROTECT)` opcional. Cada `EmisorFiscal` conserva un RFC único e independiente.
+2. **PENDIENTE OPERATIVO:** Validar los datos fiscales reales de cada emisor y las claves SAT aplicables antes de utilizarlos. No bloquea la implementación técnica de Fase 1.3A.
+3. **RESUELTO:** La administración exige simultáneamente el rol efectivo `DIRECCION_REPRESENTANTE_LEGAL` y el permiso fiscal granular correspondiente.
+4. **RESUELTO:** Los borradores pueden editarse; una configuración activada es inmutable y las correcciones posteriores requieren una nueva versión.
 
 ### No bloquean Fase 1.3A, pero sí fases posteriores
 

@@ -220,6 +220,8 @@ class Command(BaseCommand):
             'puede_autorizar', 'puede_enviar', 'puede_registrar_entrada_manual',
             'puede_registrar_pago',
             'puede_administrar_folios',
+            'puede_administrar_emisores',
+            'puede_administrar_configuracion_fiscal',
             'puede_ver_logs_operativos', 'puede_preparar_material',
             'puede_entregar_material', 'puede_conciliar_devolucion',
             'puede_ajustar_inventario', 'puede_trasladar_inventario',

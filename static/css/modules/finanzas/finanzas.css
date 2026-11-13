@@ -19,6 +19,15 @@
     margin-bottom: 1.15rem;
 }
 
+.finanzas-header--actions { display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; }
+.finanzas-dashboard-actions { margin: -.35rem 0 1rem; }
+.finanzas-catalog-table { min-width: 850px; }
+.finanzas-catalog-table th { color:var(--bs-secondary-color); background:var(--bs-tertiary-bg); font-size:.72rem; text-transform:uppercase; letter-spacing:.025em; white-space:nowrap; }
+.finanzas-catalog-table td, .finanzas-catalog-table th { padding:.75rem .9rem; border-color:var(--bs-border-color); }
+.finanzas-form-page { max-width: 920px; }
+.finanzas-form { padding:1.2rem; }
+@media (max-width: 767.98px) { .finanzas-header--actions { align-items:flex-start; flex-direction:column; } }
+
 .finanzas-kicker {
     display: inline-flex;
     align-items: center;

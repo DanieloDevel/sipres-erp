@@ -120,6 +120,8 @@ class PermisoRolModulo(models.Model):
     puede_administrar_catalogos = models.BooleanField(default=False)
     puede_registrar_pago = models.BooleanField(default=False)
     puede_administrar_folios = models.BooleanField(default=False)
+    puede_administrar_emisores = models.BooleanField(default=False)
+    puede_administrar_configuracion_fiscal = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = 'Permiso por rol y módulo'
@@ -221,6 +223,8 @@ class PerfilUsuarioSistema(models.Model):
             'administrar_catalogos': 'puede_administrar_catalogos',
             'registrar_pago': 'puede_registrar_pago',
             'administrar_folios': 'puede_administrar_folios',
+            'administrar_emisores': 'puede_administrar_emisores',
+            'administrar_configuracion_fiscal': 'puede_administrar_configuracion_fiscal',
         }.get(permiso)
 
         if not campo_permiso:
@@ -284,6 +288,8 @@ class PermisoUsuarioModulo(models.Model):
     puede_administrar_catalogos = models.BooleanField(default=False)
     puede_registrar_pago = models.BooleanField(default=False)
     puede_administrar_folios = models.BooleanField(default=False)
+    puede_administrar_emisores = models.BooleanField(default=False)
+    puede_administrar_configuracion_fiscal = models.BooleanField(default=False)
     puede_registrar_entrada_manual = models.BooleanField(
         default=False,
         verbose_name='Puede registrar entradas manuales de inventario',

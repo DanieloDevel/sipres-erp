@@ -3,7 +3,7 @@
 **Proyecto:** SiPREs (GDS)
 **Módulo:** `apps/finanzas/`
 **Rama de trabajo:** `feat/finanzas`
-**Última actualización:** 12 de noviembre de 2026
+**Última actualización:** 13 de noviembre de 2026
 **Documento:** Registro vivo de decisiones funcionales (levantamiento ampliado a nueve entrevistas)
 **Estado general:** Definición funcional en curso; **no** habilita timbrado fiscal en producción.
 
@@ -72,7 +72,9 @@
 - Cambiar datos maestros no altera CFDI ya emitidos.
 - Registrar auditoría de altas, cambios y desactivaciones.
 
-**Pendiente técnico:** confirmar en el código/BD el rol efectivo (referencia histórica `DIRECCION_REPRESENTANTE_LEGAL`); confirmar catálogo inicial y reglas de custodia de certificados/secretos.
+**Ratificación técnica y de diseño — 13 de noviembre de 2026:** la clave real confirmada en código es `DIRECCION_REPRESENTANTE_LEGAL`. La administración exige simultáneamente ese rol efectivo (principal o adicional legítimo) y la facultad granular explícita correspondiente. Cada emisor puede vincularse opcionalmente con una `Empresa`, y una empresa puede agrupar varios emisores sin convertir la identidad organizacional en identidad fiscal. Las configuraciones se editan únicamente en borrador, quedan inmutables al activarse y cualquier cambio posterior crea una versión nueva. No se precargan datos fiscales sin verificación documental.
+
+**Pendiente posterior:** catálogo inicial y reglas de custodia de certificados/secretos. No forman parte de la Fase 1.3A.
 
 ### DF-FIN-004 — Prefactura, envío, aceptación y timbrado
 
@@ -279,7 +281,7 @@
 | DF-FIN-010 | Series, folios y continuidad Aspel | Secuencias por RFC/tipo, folios concurrentes, separación de folio interno y UUID | Timbrado |
 | DF-FIN-011 | PAC y CSD | Identificar proveedor real, contrato, API, pruebas, custodio y rotación | Timbrado real |
 | DF-FIN-012 | Reportes e históricos | Alcance de exportaciones, consulta/importación de XML de Aspel | Reportes/migración histórica |
-| Técnico | Roles/autoría | Confirmar clave del Representante Legal, jefaturas con consulta global, cambios de facturador responsable | RBAC y consultas |
+| Técnico | Roles/autoría posterior | Confirmar jefaturas con consulta global y cambios de facturador responsable | RBAC de prefacturas |
 | Técnico | Estado de cancelación | Tratamiento de rechazos SAT, respuestas del receptor y sustitución | Cancelación fiscal |
 
 > **Regla de gobierno:** ninguna fila pendiente debe asumirse como aprobada. Antes de incorporar una regla nueva al código, documentar la opción elegida, restricciones, excepciones y fecha de aprobación.
@@ -303,5 +305,6 @@
 | 2026-11-11 | DF-FIN-016 aprobada: facturar únicamente desde la cotización vigente y válida de la cadena padre-hijas; no permitir padre cancelada, bloquear timbrado de prefacturas desactualizadas, respetar CFDI históricos y evitar duplicidad entre versiones. |
 | 2026-11-11 | DF-FIN-017 aprobada: IVA general fijo del 16 % para conceptos gravados del alcance inicial; sin selector libre de tasas, sin forzar 16 % en operaciones que exijan otro tratamiento fiscal; pendientes retenciones y conciliación de importes. |
 | 2026-11-12 | DF-FIN-002 **ratificada** tras ampliar el levantamiento a nueve entrevistas: el facturador sigue consultando solamente las facturas propias; las jefaturas expresamente autorizadas, Dirección y Contabilidad mantienen consulta global. No se habilita consulta por área para facturadores ordinarios. |
+| 2026-11-13 | DF-FIN-003 ratificada para Fase 1.3A: relación organizacional opcional muchos-a-uno desde emisores hacia `Empresa`, RFC único, configuración versionada e inmutable tras activación y defensa doble por rol efectivo exacto más facultad granular. |
 
 **Mantenimiento:** editar este mismo documento en nuevos ciclos, preservar identificadores y registrar correcciones de decisiones sin reescribir silenciosamente su historial.
