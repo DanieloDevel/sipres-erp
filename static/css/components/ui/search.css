@@ -29,3 +29,68 @@
     color: var(--text-primary);
     font-size: 0.92rem;
 }
+
+/* Búsqueda local reusable para tablas ya renderizadas. */
+.sipres-table-header-tools {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--sipres-space-2);
+    flex-wrap: wrap;
+}
+
+.sipres-table-search {
+    position: relative;
+    min-width: min(100%, 250px);
+    max-width: 360px;
+    flex: 1 1 280px;
+}
+
+.sipres-table-search__icon {
+    position: absolute;
+    top: 50%;
+    left: 0.75rem;
+    z-index: 1;
+    color: var(--sipres-muted);
+    font-size: 0.9rem;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.sipres-table-search__input {
+    width: 100%;
+    min-height: var(--sipres-control-md);
+    padding: 0.48rem 0.78rem 0.48rem 2.2rem;
+    color: var(--sipres-text);
+    background: var(--sipres-surface);
+    border: 1px solid var(--sipres-border-strong);
+    border-radius: var(--sipres-radius-button);
+    font: inherit;
+    font-size: 0.82rem;
+    line-height: 1.2;
+    transition: border-color var(--sipres-transition-fast), box-shadow var(--sipres-transition-fast);
+}
+
+.sipres-table-search__input::placeholder {
+    color: var(--sipres-muted);
+    opacity: 1;
+}
+
+.sipres-table-search__input:hover {
+    border-color: var(--sipres-primary-border);
+}
+
+.sipres-table-search__input:focus {
+    border-color: var(--sipres-primary);
+    box-shadow: var(--sipres-focus-ring);
+    outline: 0;
+}
+
+@media (max-width: 720px) {
+    .sipres-table-header-tools,
+    .sipres-table-search {
+        width: 100%;
+        max-width: none;
+    }
+}

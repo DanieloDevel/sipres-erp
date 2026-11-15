@@ -12,6 +12,8 @@ document.addEventListener("DOMContentLoaded", () => {
     let messageQueue = [];
     let activeMessage = false;
     let activeTimeout = null;
+    let modalQueue = [];
+    let activeModal = false;
 
     function normalizeLevel(tags) {
         const value = String(tags || "info").toLowerCase();
@@ -33,9 +35,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const messages = Array.from(
             container.querySelectorAll("[data-sipres-message='true']")
         ).map((item) => {
+            const rawTags = String(item.dataset.messageLevel || "info").toLowerCase();
+            const level = normalizeLevel(rawTags);
             return {
-                level: normalizeLevel(item.dataset.messageLevel),
+                level,
                 text: item.textContent.trim(),
+                blocking: level === "error" || /\b(modal|blocking|bloqueante|requires-action)\b/.test(rawTags),
             };
         }).filter((message) => message.text.length > 0);
 
@@ -146,19 +151,49 @@ document.addEventListener("DOMContentLoaded", () => {
         renderMessage(nextMessage);
     }
 
+    async function showNextModal() {
+        if (activeModal) return;
+        const nextMessage = modalQueue.shift();
+        if (!nextMessage) return;
+
+        if (!window.SiPREsModal?.informar) {
+            messageQueue.unshift(nextMessage);
+            showNextMessage();
+            return;
+        }
+
+        activeModal = true;
+        const isError = nextMessage.level === "error";
+        await window.SiPREsModal.informar({
+            titulo: isError ? "No fue posible completar la operación" : "Revisa esta advertencia",
+            mensaje: nextMessage.text,
+            variante: isError ? "danger" : "warning",
+            icono: isError ? "bi-exclamation-octagon" : "bi-exclamation-triangle",
+        });
+        activeModal = false;
+        showNextModal();
+    }
+
     function enqueueMessages(messages) {
         if (!Array.isArray(messages) || !messages.length) return;
 
         messages.forEach((message) => {
             if (!message || !message.text) return;
 
-            messageQueue.push({
+            const normalized = {
                 level: normalizeLevel(message.level),
                 text: String(message.text),
-            });
+                blocking: Boolean(message.blocking),
+            };
+            if (normalized.level === "error" || normalized.blocking) {
+                modalQueue.push(normalized);
+            } else {
+                messageQueue.push(normalized);
+            }
         });
 
         showNextMessage();
+        showNextModal();
     }
 
     const initialMessages = readDjangoMessages();
@@ -172,6 +207,12 @@ document.addEventListener("DOMContentLoaded", () => {
         if (event.origin !== window.location.origin) {
             return;
         }
+
+        const sourceIsWorkspace = Array.from(
+            document.querySelectorAll(".workspace-panel iframe")
+        ).some((iframe) => iframe.contentWindow === event.source);
+
+        if (!sourceIsWorkspace) return;
 
         if (!event.data || event.data.type !== MESSAGE_EVENT_TYPE) {
             return;

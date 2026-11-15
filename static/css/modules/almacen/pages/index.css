@@ -7,6 +7,36 @@
     padding-bottom: 36px;
 }
 
+/* UI-2C: densidad y superficies institucionales del panel principal. */
+.almacen-home.sipres-page { gap: 16px; padding-bottom: 24px; }
+.almacen-home .almacen-home-header,
+.almacen-home .almacen-operacion { margin-bottom: 0; }
+.almacen-home .almacen-modulo-label {
+    margin-bottom: 6px;
+    padding: 0;
+    color: var(--sipres-primary-dark);
+    background: transparent;
+    border: 0;
+}
+.almacen-home .almacen-operacion-grid { gap: 10px; }
+.almacen-home .almacen-operacion-card {
+    min-height: 108px;
+    padding: 14px;
+    background: var(--sipres-surface);
+    border-color: var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: none;
+    transform: none;
+}
+.almacen-home .almacen-operacion-card:hover {
+    border-color: var(--sipres-primary-border);
+    background: var(--sipres-surface-hover);
+    box-shadow: none;
+    transform: none;
+}
+.almacen-home .almacen-operacion-principal { background: var(--sipres-primary-subtle); }
+.almacen-home .almacen-panel-grid { gap: 14px; }
+
 
 /* ============================================================
    HEADER

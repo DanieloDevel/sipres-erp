@@ -1,7 +1,7 @@
 {% extends "base/base_embed.html" %}{% load static %}
 {% block title %}Emisores fiscales | SiPREs{% endblock %}
 {% block navigation_module %}finanzas{% endblock %}{% block navigation_section %}emisores{% endblock %}{% block navigation_tab_id %}finanzas-emisores{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261113.1">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261114.1">{% endblock %}
 {% block content %}
 <main class="finanzas-page">
   <header class="finanzas-header finanzas-header--actions"><div><span class="finanzas-kicker"><i class="bi bi-building"></i> Área Contable</span><h1>Emisores fiscales</h1><p>Catálogo de identidades fiscales y configuraciones versionadas.</p></div>{% if puede_administrar %}<a class="btn btn-primary" href="{% url 'finanzas:emisor_nuevo' %}?embed=1"><i class="bi bi-plus-lg"></i> Registrar emisor</a>{% endif %}</header>

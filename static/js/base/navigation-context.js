@@ -40,13 +40,23 @@
     }
 
     function moduleFromPath(value, origin) {
-        const segment = safeUrl(value, origin).split(/[/?#]/).filter(Boolean)[0] || "";
-        return MODULE_ALIASES[segment] || "";
+        const safe = safeUrl(value, origin);
+        if (!safe) return "";
+        try {
+            const base = origin || global.location?.origin || "http://localhost";
+            const segment = new URL(safe, base).pathname.split("/").filter(Boolean)[0] || "";
+            return MODULE_ALIASES[segment] || "";
+        } catch (_) { return ""; }
     }
 
     function sectionFromPath(value, origin) {
-        const parts = safeUrl(value, origin).split(/[/?#]/).filter(Boolean);
-        return text(parts[1] || "", 80).toLowerCase().replace(/[^a-z0-9_-]/g, "-");
+        const safe = safeUrl(value, origin);
+        if (!safe) return "";
+        try {
+            const base = origin || global.location?.origin || "http://localhost";
+            const parts = new URL(safe, base).pathname.split("/").filter(Boolean);
+            return text(parts[1] || "", 80).toLowerCase().replace(/[^a-z0-9_-]/g, "-");
+        } catch (_) { return ""; }
     }
 
     function normalizeModule(value, fallbackUrl, origin) {

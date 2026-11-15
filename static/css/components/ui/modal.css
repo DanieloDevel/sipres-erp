@@ -3,12 +3,12 @@
     background: var(--sipres-surface);
     border: 0;
     border-radius: var(--sipres-radius-modal);
-    box-shadow: 0 24px 70px rgba(15, 23, 42, 0.22);
+    box-shadow: var(--sipres-shadow-popover);
 }
 .sipres-modal .modal-header,
 .sipres-modal .modal-footer {
     padding: 14px 16px;
-    background: #f8fafc;
+    background: var(--sipres-surface-muted);
     border-color: var(--sipres-border);
 }
 .sipres-modal .modal-body { padding: 20px 16px; }
@@ -42,6 +42,22 @@
     line-height: 1.5;
     white-space: pre-line;
 }
+.sipres-modal__description {
+    margin: var(--sipres-space-3) 0 0;
+    color: var(--sipres-text);
+    font-size: 0.88rem;
+    line-height: 1.5;
+    white-space: pre-line;
+}
+.sipres-modal__details {
+    margin: var(--sipres-space-3) 0 0;
+    padding-left: 1.25rem;
+    color: var(--sipres-muted);
+    font-size: 0.84rem;
+}
+.sipres-modal { --bs-modal-zindex: var(--sipres-z-modal); }
+.sipres-modal .btn-close { filter: none; }
+[data-bs-theme="dark"] .sipres-modal .btn-close { filter: invert(1) grayscale(100%); }
 .sipres-modal--warning .sipres-modal__icon {
     color: var(--sipres-warning);
     background: var(--sipres-warning-soft);

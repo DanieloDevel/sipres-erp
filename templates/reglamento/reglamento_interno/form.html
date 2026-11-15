@@ -5,28 +5,26 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/reglamento/reglamento_interno.css' %}?v=20261114.1">
 {% endblock %}
 
 {% block content %}
 
-<section class="ui-page">
+<section class="ui-page sipres-page reglamento-page">
 
-    <div class="ui-header">
-        <div>
-            <span class="ui-eyebrow">
-                <i class="bi bi-upload"></i>
-                Reglamento
-            </span>
-            <h1>{{ titulo }}</h1>
-            <p>
+    <header class="sipres-page-header">
+        <div class="sipres-page-header__content">
+            <span class="sipres-page-eyebrow">Reglamento</span>
+            <h1 class="sipres-page-title"><i class="bi bi-upload"></i> {{ titulo }}</h1>
+            <p class="sipres-page-subtitle">
                 Carga el archivo oficial del reglamento interno para que pueda visualizarse
                 desde el submódulo Reglamento interno y desde Mi espacio.
             </p>
         </div>
 
-        <div class="ui-header-actions">
+        <div class="sipres-page-actions">
             <a href="{% url 'reglamento:reglamento_interno' %}?embed=1"
-               class="ui-btn ui-btn-secondary"
+               class="sipres-btn sipres-btn-secondary"
                data-open-tab="true"
                data-tab-id="reglamento-interno"
                data-tab-title="Reglamento interno"
@@ -36,7 +34,7 @@
                 Volver
             </a>
         </div>
-    </div>
+    </header>
 
     <div class="ui-card">
 
@@ -128,7 +126,7 @@
 
             <div class="ui-form-actions">
                 <a href="{% url 'reglamento:reglamento_interno' %}?embed=1"
-                   class="ui-btn ui-btn-secondary"
+                   class="sipres-btn sipres-btn-secondary"
                    data-open-tab="true"
                    data-tab-id="reglamento-interno"
                    data-tab-title="Reglamento interno"
@@ -137,7 +135,7 @@
                     Cancelar
                 </a>
 
-                <button type="submit" class="ui-btn ui-btn-primary">
+                <button type="submit" class="sipres-btn sipres-btn-primary">
                     <i class="bi bi-upload"></i>
                     Importar reglamento
                 </button>

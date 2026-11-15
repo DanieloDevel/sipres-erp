@@ -1,7 +1,7 @@
 {% extends "base/base_embed.html" %}{% load static %}
 {% block title %}{{ emisor.alias }} | SiPREs{% endblock %}
 {% block navigation_module %}finanzas{% endblock %}{% block navigation_section %}emisores{% endblock %}{% block navigation_tab_id %}finanzas-emisores{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261113.1">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261114.1">{% endblock %}
 {% block content %}<main class="finanzas-page">
 <header class="finanzas-header finanzas-header--actions"><div><span class="finanzas-kicker"><i class="bi bi-building"></i> Emisor fiscal</span><h1>{{ emisor.alias }}</h1><p><code>{{ emisor.rfc }}</code> · {{ emisor.get_tipo_persona_display }}</p></div><div class="d-flex gap-2 flex-wrap">{% if puede_administrar_emisor %}<a class="btn btn-outline-primary" href="{% url 'finanzas:emisor_editar' emisor.pk %}?embed=1">Editar</a>{% if emisor.activo %}<form method="post" action="{% url 'finanzas:emisor_desactivar' emisor.pk %}">{% csrf_token %}<button class="btn btn-outline-danger">Desactivar</button></form>{% endif %}{% endif %}{% if puede_administrar_configuracion and emisor.activo %}<a class="btn btn-primary" href="{% url 'finanzas:configuracion_nueva' emisor.pk %}?embed=1">Nueva versión</a>{% endif %}</div></header>
 {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}{% endif %}

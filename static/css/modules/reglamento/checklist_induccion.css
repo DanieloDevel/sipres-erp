@@ -350,3 +350,208 @@
             padding: 12px;
         }
     }
+
+/* UI 2A: capa institucional acotada al listado principal. */
+.checklist-page {
+    gap: 18px;
+    padding: 8px;
+    background: var(--sipres-surface-canvas);
+}
+
+.checklist-page-header {
+    margin-bottom: 0;
+}
+
+.checklist-page .ui-grid {
+    gap: 16px;
+    margin-bottom: 0;
+}
+
+.checklist-page .ui-card {
+    margin-bottom: 0;
+    padding: 18px;
+    background: var(--sipres-surface);
+    border-color: var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: none;
+}
+
+.checklist-page .checklist-card--form {
+    border-top: 3px solid var(--sipres-primary);
+}
+
+.checklist-page .checklist-card--process {
+    background: var(--sipres-surface-muted);
+    border-color: var(--sipres-border-strong);
+}
+
+.checklist-page .ui-card-header {
+    border-bottom-color: var(--sipres-border);
+}
+
+.checklist-page .ui-card-header h2 {
+    color: var(--sipres-text);
+}
+
+.checklist-page .ui-card-header p,
+.checklist-page .ui-muted {
+    color: var(--sipres-muted);
+}
+
+.checklist-page .ui-form {
+    gap: 14px;
+}
+
+.checklist-page .ui-form-group {
+    gap: 6px;
+}
+
+.checklist-page .ui-form-group input,
+.checklist-page .ui-form-group select,
+.checklist-page .ui-form-group textarea {
+    padding: 10px 12px;
+    color: var(--sipres-text);
+    background: var(--sipres-surface);
+    border-color: var(--sipres-border-strong);
+    border-radius: var(--sipres-radius-field);
+}
+
+.checklist-page .ui-form-group input:focus,
+.checklist-page .ui-form-group select:focus,
+.checklist-page .ui-form-group textarea:focus {
+    border-color: var(--sipres-primary);
+    box-shadow: var(--sipres-focus-ring);
+}
+
+.checklist-page .ui-info-list {
+    gap: 12px;
+}
+
+.checklist-page .ui-info-item {
+    gap: 12px;
+    padding: 12px;
+    color: var(--sipres-text);
+    background: var(--sipres-surface);
+    border-color: var(--sipres-border);
+    border-radius: var(--sipres-radius-md);
+}
+
+.checklist-page .ui-info-item i { color: var(--sipres-primary-dark); }
+
+.checklist-form-actions {
+    margin-top: 6px;
+}
+
+.checklist-step {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--sipres-primary);
+    font-size: .7rem;
+    font-weight: 800;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+}
+
+.checklist-institution {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 12px;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-field);
+    background: var(--sipres-surface-muted);
+}
+
+.checklist-institution > i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border-radius: var(--sipres-radius-field);
+    background: var(--sipres-primary-subtle);
+    color: var(--sipres-primary);
+}
+
+.checklist-institution span,
+.checklist-institution small,
+.checklist-institution strong {
+    display: block;
+}
+
+.checklist-institution span,
+.checklist-institution small {
+    color: var(--sipres-muted);
+    font-size: .75rem;
+}
+
+.checklist-institution strong {
+    color: var(--sipres-text);
+    font-size: .9rem;
+}
+
+.checklist-row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.checklist-page .checklist-table-panel {
+    padding: 0;
+    border-color: var(--sipres-border);
+}
+
+.checklist-page .checklist-table-panel .ui-card-header {
+    margin: 0;
+    padding: 0.85rem 1rem 0.72rem;
+    background: var(--sipres-surface);
+}
+
+.checklist-page .checklist-table-panel .sipres-table-wrap {
+    border: 0;
+    border-radius: 0;
+}
+
+.checklist-page .sipres-table td {
+    vertical-align: middle;
+}
+
+.checklist-page .sipres-table td:first-child strong {
+    color: var(--sipres-text);
+    font-weight: 800;
+}
+
+.checklist-linked-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--sipres-success);
+    font-size: .75rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.checklist-detail-page .ui-card {
+    margin-bottom: 0;
+}
+
+.checklist-detail-page .ui-actions {
+    gap: 10px;
+}
+
+@media (max-width: 700px) {
+    .checklist-page {
+        padding: 8px;
+    }
+
+    .checklist-page .ui-card {
+        padding: 14px;
+    }
+
+    .checklist-row-actions {
+        justify-content: flex-start;
+    }
+}

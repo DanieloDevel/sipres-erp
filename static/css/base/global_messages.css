@@ -20,7 +20,7 @@
     position: fixed;
     top: 18px;
     left: 50%;
-    z-index: 999999;
+    z-index: var(--sipres-z-toast);
     transform: translateX(-50%);
     width: min(620px, calc(100% - 32px));
 }
@@ -32,9 +32,9 @@
     align-items: center;
     gap: 10px;
     padding: 9px 12px;
-    border-radius: 14px;
+    border-radius: var(--sipres-radius-card);
     border: 1px solid transparent;
-    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    box-shadow: var(--sipres-shadow-popover);
     animation: sipresMessageIn 0.22s ease-out;
 }
 
@@ -56,9 +56,8 @@
     font-size: 13px;
     font-weight: 750;
     line-height: 1.25;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 .sipres-global-message__close {
@@ -82,43 +81,43 @@
 }
 
 .sipres-global-message--success {
-    color: #05603a;
-    background: #d1fadf;
-    border-color: #75e0a7;
+    color: var(--sipres-success);
+    background: var(--sipres-success-soft);
+    border-color: color-mix(in srgb, var(--sipres-success) 32%, transparent);
 }
 
 .sipres-global-message--success .sipres-global-message__icon {
-    background: #a6f4c5;
+    background: color-mix(in srgb, var(--sipres-success) 14%, transparent);
 }
 
 .sipres-global-message--error {
-    color: #912018;
-    background: #fee4e2;
-    border-color: #fda29b;
+    color: var(--sipres-danger);
+    background: var(--sipres-danger-soft);
+    border-color: color-mix(in srgb, var(--sipres-danger) 32%, transparent);
 }
 
 .sipres-global-message--error .sipres-global-message__icon {
-    background: #fecdca;
+    background: color-mix(in srgb, var(--sipres-danger) 14%, transparent);
 }
 
 .sipres-global-message--warning {
-    color: #93370d;
-    background: #fef0c7;
-    border-color: #fdb022;
+    color: var(--sipres-warning);
+    background: var(--sipres-warning-soft);
+    border-color: color-mix(in srgb, var(--sipres-warning) 32%, transparent);
 }
 
 .sipres-global-message--warning .sipres-global-message__icon {
-    background: #fedf89;
+    background: color-mix(in srgb, var(--sipres-warning) 14%, transparent);
 }
 
 .sipres-global-message--info {
-    color: #00359e;
-    background: #dbeafe;
-    border-color: #93c5fd;
+    color: var(--sipres-info);
+    background: var(--sipres-info-soft);
+    border-color: color-mix(in srgb, var(--sipres-info) 32%, transparent);
 }
 
 .sipres-global-message--info .sipres-global-message__icon {
-    background: #bfdbfe;
+    background: color-mix(in srgb, var(--sipres-info) 14%, transparent);
 }
 
 @keyframes sipresMessageIn {
@@ -148,4 +147,8 @@
     .topbar-message-slot {
         display: none;
     }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sipres-global-message { animation: none; }
 }

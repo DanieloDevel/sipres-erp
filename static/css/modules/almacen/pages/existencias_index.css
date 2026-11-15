@@ -154,3 +154,34 @@
         justify-content: flex-end;
     }
 }
+
+/* UI-2C: adopción institucional limitada al listado de existencias. */
+.almacen-existencias-page.sipres-page { gap: 14px; }
+.almacen-existencias-page .almacen-existencias-header { margin-bottom: 0; }
+.almacen-existencias-page .almacen-modulo-label {
+    margin-bottom: 6px;
+    padding: 0;
+    color: var(--sipres-primary-dark);
+    background: transparent;
+    border: 0;
+}
+.almacen-existencias-page .almacen-existencias-filter-card,
+.almacen-existencias-page .almacen-existencias-table-card,
+.almacen-existencias-page .almacen-existencias-summary > div,
+.almacen-existencias-page .almacen-existencias-summary > p {
+    margin-bottom: 0;
+    border-color: var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: none;
+}
+.almacen-existencias-page .almacen-existencias-summary { margin-bottom: 0; gap: 10px; }
+.almacen-existencias-page .almacen-existencias-table-card { padding: 0; overflow: hidden; }
+.almacen-existencias-page .almacen-existencias-table-card > .sipres-table-wrap { border: 0; border-radius: inherit; }
+.almacen-existencias-page .almacen-existencias-table thead th {
+    padding: 0.68rem 0.72rem;
+    background: var(--sipres-primary-dark);
+    font-weight: 750;
+}
+.almacen-existencias-page .almacen-existencias-table tbody td { padding: 0.68rem 0.72rem; }
+.almacen-existencias-page .almacen-existencias-table tbody tr:hover { background: var(--sipres-surface-hover); }
+.almacen-existencias-page .almacen-empty { padding: 1.6rem 1rem !important; }

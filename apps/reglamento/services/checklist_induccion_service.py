@@ -1,4 +1,9 @@
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
+
+from apps.direccion.models import Empresa
 from apps.sistema.services.auditoria_rrhh import registrar_evento_rrhh
 
 from apps.reglamento.models import ChecklistInduccion, ChecklistInduccionDetalle
@@ -108,6 +113,42 @@ CHECKLIST_INDUCCION_ITEMS = [
         'orden': 17,
     },
 ]
+
+
+def obtener_empresa_induccion_gds():
+    """Resuelve la entidad institucional de GDS sin confiar en el navegador.
+
+    El nombre puede ajustarse por configuración, pero la resolución siempre exige
+    una única empresa activa del catálogo organizacional existente.
+    """
+    nombre_configurado = str(
+        getattr(settings, 'CHECKLIST_INDUCCION_EMPRESA_NOMBRE', 'GDS')
+    ).strip()
+    nombres_admitidos = {
+        nombre_configurado,
+        'GDS',
+        'Grupo Desarrollador de Sistemas',
+    }
+    nombres_admitidos.discard('')
+
+    filtro = Q()
+    for nombre in nombres_admitidos:
+        filtro |= Q(nombre_comercial__iexact=nombre)
+
+    empresas = list(
+        Empresa.objects.filter(filtro, activa=True).order_by('pk')[:2]
+    )
+    if not empresas:
+        raise ValidationError(
+            'No se encontró la empresa activa de GDS en el catálogo institucional. '
+            'Solicita a Dirección revisar el registro antes de crear la inducción.'
+        )
+    if len(empresas) > 1:
+        raise ValidationError(
+            'Hay más de una empresa activa que podría representar a GDS. '
+            'Dirección debe conservar una identificación institucional inequívoca.'
+        )
+    return empresas[0]
 
 
 @transaction.atomic

@@ -1,12 +1,16 @@
 import shutil
 import tempfile
-from datetime import date
+from datetime import date, datetime
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
+from apps.direccion.models import Empresa
+from apps.recursos_humanos.models import Area, Puesto
 from apps.sistema.models import ModuloSistema, PerfilUsuarioSistema, PermisoUsuarioModulo
 
 from .models import ChecklistInduccion
@@ -28,6 +32,13 @@ class ChecklistInduccionFlujoTests(TestCase):
         super().tearDownClass()
 
     def setUp(self):
+        self.empresa_gds = Empresa.objects.create(
+            nombre_comercial='GDS',
+            razon_social='Grupo Desarrollador de Sistemas',
+            activa=True,
+        )
+        self.area = Area.objects.create(nombre='Proyectos', activa=True)
+        self.puesto = Puesto.objects.create(nombre='Auxiliar', activo=True)
         self.modulo = ModuloSistema.objects.create(clave='REGLAMENTO', nombre='Reglamento')
         self.usuario_editor = self._crear_usuario_con_permisos(
             'editor-reglamento', puede_ver=True, puede_crear=True, puede_editar=True,
@@ -195,12 +206,80 @@ class ChecklistInduccionFlujoTests(TestCase):
         self.client.force_login(self.usuario_editor)
         response = self.client.post(
             reverse('reglamento:checklist_induccion_create'),
-            {'nombre_persona': 'Nombre', 'empresa_texto': 'GDS', 'fecha_induccion': '2026-10-05'},
+            {
+                'nombre_persona': 'Nombre',
+                'area': self.area.pk,
+                'puesto': self.puesto.pk,
+                'fecha_induccion': '2026-10-05',
+            },
         )
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context['puede_crear_checklist'])
         self.assertContains(response, 'Escribe el nombre completo, no solo el nombre.')
         self.assertNotContains(response, 'No tienes permiso para crear checklists')
+
+    def test_formulario_nuevo_evalua_fecha_local_al_construirse(self):
+        from .forms import ChecklistInduccionCreateForm
+
+        with patch(
+            'apps.reglamento.forms.timezone.localdate',
+            return_value=date(2026, 11, 14),
+        ) as localdate:
+            form = ChecklistInduccionCreateForm()
+
+        self.assertEqual(form.initial['fecha_induccion'], date(2026, 11, 14))
+        localdate.assert_called_once_with()
+
+    def test_fecha_inicial_se_renderiza_en_formato_html_date(self):
+        from .forms import ChecklistInduccionCreateForm
+
+        form = ChecklistInduccionCreateForm(
+            initial={'fecha_induccion': date(2026, 11, 14)},
+        )
+
+        self.assertIn('value="2026-11-14"', form['fecha_induccion'].as_widget())
+
+    def test_fecha_explicita_se_conserva_como_valor_de_edicion(self):
+        from .forms import ChecklistInduccionCreateForm
+
+        fecha_historica = date(2026, 8, 20)
+        form = ChecklistInduccionCreateForm(
+            initial={'fecha_induccion': fecha_historica},
+        )
+
+        self.assertEqual(form.initial['fecha_induccion'], fecha_historica)
+        self.assertIn('value="2026-08-20"', form['fecha_induccion'].as_widget())
+
+    def test_formulario_invalido_conserva_fecha_enviada(self):
+        self.client.force_login(self.usuario_editor)
+        response = self.client.post(
+            reverse('reglamento:checklist_induccion_create'),
+            {
+                'nombre_persona': 'Nombre',
+                'area': self.area.pk,
+                'puesto': self.puesto.pk,
+                'fecha_induccion': '2026-08-21',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'value="2026-08-21"', html=False)
+
+    def test_fecha_inicial_respeta_la_fecha_local_activa(self):
+        from .forms import ChecklistInduccionCreateForm
+
+        instante = timezone.make_aware(
+            datetime(2026, 11, 15, 1, 30),
+            timezone.get_fixed_timezone(0),
+        )
+        with timezone.override('America/Mexico_City'):
+            with patch(
+                'apps.reglamento.forms.timezone.now',
+                return_value=instante,
+            ):
+                form = ChecklistInduccionCreateForm()
+
+        self.assertEqual(form.initial['fecha_induccion'], date(2026, 11, 14))
 
     def test_crear_checklist_sin_trabajador_sigue_funcionando(self):
         self.client.force_login(self.usuario_editor)
@@ -208,11 +287,90 @@ class ChecklistInduccionFlujoTests(TestCase):
             reverse('reglamento:checklist_induccion_create'),
             {
                 'nombre_persona': 'Nueva Persona Prueba',
-                'empresa_texto': 'Grupo Desarrollador de Sistemas',
+                'area': self.area.pk,
+                'puesto': self.puesto.pk,
                 'fecha_induccion': '2026-10-05',
             },
         )
         self.assertEqual(response.status_code, 302)
         checklist = ChecklistInduccion.objects.get(nombre_persona='Nueva Persona Prueba')
         self.assertIsNone(checklist.trabajador)
+        self.assertEqual(checklist.empresa_texto, 'GDS')
+        self.assertEqual(checklist.area_texto, self.area.nombre)
+        self.assertEqual(checklist.puesto_texto, self.puesto.nombre)
         self.assertEqual(checklist.detalles.count(), 17)
+
+    def test_creacion_bloquea_resolucion_ambigua_de_empresa_gds(self):
+        Empresa.objects.create(
+            nombre_comercial='Grupo Desarrollador de Sistemas',
+            razon_social='Otra identidad institucional por depurar',
+            activa=True,
+        )
+        self.client.force_login(self.usuario_editor)
+
+        response = self.client.post(
+            reverse('reglamento:checklist_induccion_create'),
+            {
+                'nombre_persona': 'Nueva Persona Ambigüedad',
+                'area': self.area.pk,
+                'puesto': self.puesto.pk,
+                'fecha_induccion': '2026-10-05',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            'Hay más de una empresa activa que podría representar a GDS.',
+        )
+        self.assertFalse(
+            ChecklistInduccion.objects.filter(
+                nombre_persona='Nueva Persona Ambigüedad',
+            ).exists()
+        )
+
+    def test_accion_registrar_trabajador_exige_permiso_rrhh_crear(self):
+        self.client.force_login(self.usuario_editor)
+        detalle_url = reverse(
+            'reglamento:checklist_induccion_detail',
+            args=[self.checklist.pk],
+        )
+        sin_permiso = self.client.get(detalle_url)
+        self.assertNotContains(sin_permiso, 'Registrar trabajador')
+
+        modulo_rrhh = ModuloSistema.objects.create(
+            clave='RRHH',
+            nombre='Recursos Humanos',
+        )
+        PermisoUsuarioModulo.objects.create(
+            perfil=self.usuario_editor.perfil_sistema,
+            modulo=modulo_rrhh,
+            puede_ver=True,
+            puede_crear=True,
+        )
+        con_permiso = self.client.get(detalle_url)
+        self.assertContains(con_permiso, 'Registrar trabajador')
+        self.assertContains(
+            con_permiso,
+            reverse('recursos_humanos:trabajador_create'),
+        )
+
+    def test_creacion_bloquea_si_gds_no_existe_en_catalogo(self):
+        self.empresa_gds.delete()
+        self.client.force_login(self.usuario_editor)
+        response = self.client.post(
+            reverse('reglamento:checklist_induccion_create'),
+            {
+                'nombre_persona': 'Nueva Persona Sin Empresa',
+                'area': self.area.pk,
+                'puesto': self.puesto.pk,
+                'fecha_induccion': '2026-10-05',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No se encontró la empresa activa de GDS')
+        self.assertFalse(
+            ChecklistInduccion.objects.filter(
+                nombre_persona='Nueva Persona Sin Empresa',
+            ).exists()
+        )

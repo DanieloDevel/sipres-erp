@@ -18,7 +18,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}?v=20261114.2">
 {% endblock %}
 
 {% block content %}
@@ -42,6 +42,28 @@
 
     <form method="post" enctype="multipart/form-data" class="ui-card ui-form-card" novalidate>
         {% csrf_token %}
+        {% if induccion_origen %}
+        <input type="hidden" name="induccion" value="{{ induccion_origen.id }}">
+        <div class="rrhh-induccion-origin" role="status">
+            <i class="bi bi-clipboard2-check"></i>
+            <div>
+                <strong>Alta iniciada desde la inducción #{{ induccion_origen.id }}</strong>
+                <p>
+                    Se precargaron únicamente los datos con una coincidencia inequívoca.
+                    Confirma nombres, apellidos y catálogos antes de guardar. La fecha de
+                    inducción {{ induccion_origen.fecha_induccion|date:"d/m/Y" }} es
+                    informativa y no sustituye la fecha laboral de ingreso.
+                </p>
+                {% if advertencias_precarga %}
+                <ul class="mb-0">
+                    {% for advertencia in advertencias_precarga %}
+                    <li>{{ advertencia }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
         {% if form.historial_previo %}
         <div class="alert alert-warning" role="alert">
             <strong>Esta persona tiene historial laboral previo.</strong>

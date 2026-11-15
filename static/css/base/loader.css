@@ -1,12 +1,11 @@
 .sipres-loader-overlay {
     position: fixed;
     inset: 0;
-    z-index: 999999;
+    z-index: var(--sipres-z-loader);
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(248, 251, 255, 0.72);
-    backdrop-filter: blur(4px);
+    background: color-mix(in srgb, var(--sipres-surface-canvas) 88%, transparent);
 }
 
 .sipres-loader-overlay.d-none {
@@ -15,11 +14,11 @@
 
 .sipres-loader-card {
     width: min(90%, 390px);
-    padding: 34px 30px;
-    border-radius: 24px;
-    background: rgba(255, 255, 255, 0.96);
-    border: 1px solid rgba(219, 231, 255, 0.95);
-    box-shadow: 0 28px 70px rgba(7, 31, 115, 0.17);
+    padding: var(--sipres-space-6);
+    border-radius: var(--sipres-radius-card);
+    background: var(--sipres-surface);
+    border: 1px solid var(--sipres-border);
+    box-shadow: var(--sipres-shadow-popover);
     text-align: center;
 }
 
@@ -32,22 +31,18 @@
 
 .sipres-loader-card h5 {
     margin: 0;
-    color: #071f73;
+    color: var(--sipres-primary-dark);
     font-size: 1.25rem;
     font-weight: 800;
 }
 
 .sipres-loader-card p {
     margin: 8px 0 0;
-    color: #667085;
+    color: var(--sipres-muted);
     font-size: 0.95rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .sipres-loader-overlay {
-        backdrop-filter: none;
-    }
-
     .sipres-loader-gif {
         display: none;
     }

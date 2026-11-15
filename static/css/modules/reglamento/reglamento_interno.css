@@ -1,0 +1,99 @@
+.reglamento-page {
+    gap: 16px;
+    min-width: 0;
+}
+
+.reglamento-page .ui-card {
+    margin: 0;
+    border-color: var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.reglamento-page .ui-card-header {
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+}
+
+.reglamento-page .ui-card-header h3 {
+    color: var(--sipres-text);
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.reglamento-page .ui-card-header p,
+.reglamento-description p {
+    color: var(--sipres-muted);
+    font-family: inherit;
+}
+
+.reglamento-current-card {
+    border-left: 3px solid var(--sipres-primary);
+}
+
+.reglamento-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+}
+
+.reglamento-actions-column {
+    width: 112px;
+}
+
+.reglamento-documents-card .ui-table td {
+    vertical-align: middle;
+}
+
+.reglamento-empty {
+    min-height: 150px;
+    padding: 24px 16px;
+}
+
+.reglamento-empty > i {
+    font-size: 1.8rem;
+}
+
+.reglamento-description {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--sipres-border);
+}
+
+.reglamento-description p {
+    margin: 5px 0 0;
+    line-height: 1.55;
+}
+
+.reglamento-document-preview {
+    height: min(70vh, 720px);
+    min-height: 420px;
+    overflow: hidden;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    background: var(--sipres-surface-muted);
+}
+
+.reglamento-document-preview iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+@media (max-width: 700px) {
+    .reglamento-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .reglamento-actions .sipres-btn {
+        width: 100%;
+    }
+
+    .reglamento-document-preview {
+        min-height: 360px;
+    }
+}

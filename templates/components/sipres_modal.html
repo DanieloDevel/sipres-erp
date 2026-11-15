@@ -1,5 +1,6 @@
 <div class="modal fade sipres-modal" id="sipresCommonModal" tabindex="-1"
-     aria-labelledby="sipresCommonModalTitle" aria-hidden="true">
+     aria-labelledby="sipresCommonModalTitle"
+     aria-describedby="sipresCommonModalMessage" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
@@ -13,7 +14,12 @@
                         aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
-                <p class="sipres-modal__message" data-sipres-modal-message></p>
+                <p class="sipres-modal__message" id="sipresCommonModalMessage"
+                   data-sipres-modal-message></p>
+                <p class="sipres-modal__description d-none"
+                   data-sipres-modal-description></p>
+                <ul class="sipres-modal__details d-none"
+                    data-sipres-modal-details></ul>
                 <div class="mt-3 d-none" data-sipres-modal-input-wrap>
                     <label class="form-label" data-sipres-modal-input-label></label>
                     <textarea class="form-control" rows="4"

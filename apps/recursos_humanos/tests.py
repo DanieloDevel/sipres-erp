@@ -3401,6 +3401,22 @@ class TrabajadorCreateCuentaIntegrationTests(TestCase):
             "estado_laboral": (Trabajador.EstadoLaboral.REGISTRADO),
         }
 
+    def crear_induccion(self, **cambios):
+        from apps.reglamento.services.checklist_induccion_service import (
+            crear_checklist_induccion,
+        )
+
+        datos = {
+            "nombre_persona": "Daniel Vázquez Roque",
+            "empresa_texto": "GDS",
+            "area_texto": self.area.nombre,
+            "puesto_texto": self.puesto.nombre,
+            "fecha_induccion": date(2026, 9, 15),
+            "usuario": self.usuario_rh,
+        }
+        datos.update(cambios)
+        return crear_checklist_induccion(**datos)
+
     def test_alta_trabajador_crea_cuenta_y_muestra_credenciales(self):
         url = reverse("recursos_humanos:trabajador_create")
 
@@ -3480,6 +3496,188 @@ class TrabajadorCreateCuentaIntegrationTests(TestCase):
             response,
             escape(password_temporal),
         )
+
+    def test_alta_desde_induccion_precarga_y_vincula_sin_duplicar(self):
+        induccion = self.crear_induccion()
+        url = (
+            reverse("recursos_humanos:trabajador_create")
+            + f"?induccion={induccion.pk}"
+        )
+
+        formulario = self.client.get(url)
+        self.assertEqual(formulario.status_code, 200)
+        self.assertEqual(formulario.context["induccion_origen"].pk, induccion.pk)
+        self.assertEqual(formulario.context["form"].initial["area"], self.area)
+        self.assertEqual(formulario.context["form"].initial["puesto"], self.puesto)
+        self.assertNotIn("fecha_ingreso", formulario.context["form"].initial)
+
+        datos = self.datos_trabajador()
+        datos["fecha_ingreso"] = "2026-09-20"
+        datos["induccion"] = str(induccion.pk)
+        respuesta = self.client.post(url, datos)
+        self.assertTemplateUsed(
+            respuesta,
+            "recursos_humanos/trabajadores/credenciales.html",
+        )
+        induccion.refresh_from_db()
+        self.assertIsNotNone(induccion.trabajador_id)
+        self.assertEqual(
+            induccion.trabajador.curp,
+            "CUEN000101HVZNTA01",
+        )
+        self.assertEqual(
+            induccion.trabajador.fecha_ingreso,
+            date(2026, 9, 20),
+        )
+
+        total_trabajadores = Trabajador.objects.count()
+        repeticion = self.client.post(
+            url,
+            {
+                **self.datos_trabajador(
+                    curp="CUEN000101HVZNTA02",
+                    rfc="CUEN000101ABD",
+                ),
+                "induccion": str(induccion.pk),
+            },
+        )
+        self.assertEqual(repeticion.status_code, 302)
+        self.assertEqual(Trabajador.objects.count(), total_trabajadores)
+
+    def test_induccion_cancelada_no_inicia_alta(self):
+        from apps.reglamento.models import ChecklistInduccion
+
+        induccion = self.crear_induccion()
+        induccion.estado = ChecklistInduccion.EstadoChecklist.CANCELADO
+        induccion.save(update_fields=["estado", "actualizado_en"])
+
+        response = self.client.get(
+            reverse("recursos_humanos:trabajador_create")
+            + f"?induccion={induccion.pk}"
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Trabajador.objects.exists())
+
+    def test_induccion_inactiva_no_inicia_alta(self):
+        induccion = self.crear_induccion()
+        induccion.activo = False
+        induccion.save(update_fields=["activo", "actualizado_en"])
+
+        response = self.client.get(
+            reverse("recursos_humanos:trabajador_create")
+            + f"?induccion={induccion.pk}"
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Trabajador.objects.exists())
+
+    def test_induccion_ya_vinculada_no_ofrece_una_nueva_alta(self):
+        induccion = self.crear_induccion()
+        url = (
+            reverse("recursos_humanos:trabajador_create")
+            + f"?induccion={induccion.pk}"
+        )
+        datos = self.datos_trabajador()
+        datos["induccion"] = str(induccion.pk)
+        self.client.post(url, datos)
+        induccion.refresh_from_db()
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(
+            f"/recursos-humanos/trabajadores/{induccion.trabajador_id}/",
+            response.url,
+        )
+        self.assertEqual(Trabajador.objects.count(), 1)
+
+    def test_post_no_puede_cambiar_la_induccion_del_get(self):
+        induccion_get = self.crear_induccion()
+        induccion_post = self.crear_induccion(
+            nombre_persona="Otra Persona Inducción",
+        )
+        url = (
+            reverse("recursos_humanos:trabajador_create")
+            + f"?induccion={induccion_get.pk}"
+        )
+        datos = self.datos_trabajador()
+        datos["induccion"] = str(induccion_post.pk)
+
+        response = self.client.post(url, datos)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(
+            response,
+            "recursos_humanos/trabajadores/form.html",
+        )
+        self.assertContains(response, "La referencia de inducción cambió")
+        self.assertFalse(Trabajador.objects.exists())
+        induccion_get.refresh_from_db()
+        induccion_post.refresh_from_db()
+        self.assertIsNone(induccion_get.trabajador_id)
+        self.assertIsNone(induccion_post.trabajador_id)
+
+    def test_fallo_en_cuenta_revierte_trabajador_y_vinculo_de_induccion(self):
+        induccion = self.crear_induccion()
+        url = (
+            reverse("recursos_humanos:trabajador_create")
+            + f"?induccion={induccion.pk}"
+        )
+        datos = self.datos_trabajador()
+        datos["induccion"] = str(induccion.pk)
+
+        with patch(
+            "apps.recursos_humanos.views.crear_cuenta_trabajador",
+            side_effect=ValidationError("Fallo de negocio controlado"),
+        ):
+            response = self.client.post(url, datos)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Fallo de negocio controlado")
+        self.assertFalse(Trabajador.objects.exists())
+        induccion.refresh_from_db()
+        self.assertIsNone(induccion.trabajador_id)
+
+    def test_conflicto_de_integridad_revierte_alta_desde_induccion(self):
+        from django.db import IntegrityError
+
+        induccion = self.crear_induccion()
+        url = (
+            reverse("recursos_humanos:trabajador_create")
+            + f"?induccion={induccion.pk}"
+        )
+        datos = self.datos_trabajador()
+        datos["induccion"] = str(induccion.pk)
+
+        with patch(
+            "apps.recursos_humanos.views.crear_cuenta_trabajador",
+            side_effect=IntegrityError("conflicto concurrente simulado"),
+        ):
+            response = self.client.post(url, datos)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "existe un conflicto de identidad o de cuenta")
+        self.assertFalse(Trabajador.objects.exists())
+        induccion.refresh_from_db()
+        self.assertIsNone(induccion.trabajador_id)
+
+    def test_usuario_sin_permiso_rrhh_crear_no_abre_alta_desde_induccion(self):
+        induccion = self.crear_induccion()
+        usuario_sin_permiso = get_user_model().objects.create_user(
+            username="rrhh-sin-crear",
+            password="Temporal123!",
+        )
+        PerfilUsuarioSistema.objects.create(usuario=usuario_sin_permiso)
+        self.client.force_login(usuario_sin_permiso)
+
+        response = self.client.get(
+            reverse("recursos_humanos:trabajador_create")
+            + f"?induccion={induccion.pk}"
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Trabajador.objects.exists())
 
     def test_si_no_existe_rol_revierte_toda_el_alta(self):
         area_sin_rol = Area.objects.create(

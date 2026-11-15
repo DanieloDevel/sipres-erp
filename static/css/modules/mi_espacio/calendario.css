@@ -20,7 +20,7 @@ body {
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    padding: 0 0 28px;
+    padding: 3px 3px 31px;
     box-sizing: border-box;
 }
 
@@ -48,7 +48,7 @@ body {
 .mi-dashboard-layout {
     display: grid;
     grid-template-columns: 290px minmax(0, 1fr);
-    gap: 18px;
+    gap: 20px;
     align-items: start;
     width: 100%;
     min-width: 0;
@@ -57,7 +57,7 @@ body {
 .mi-sidebar-column {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 18px;
     min-width: 0;
 }
 
@@ -350,8 +350,8 @@ button.mi-action-card {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 16px;
+    gap: 14px;
+    margin-bottom: 18px;
 }
 
 .mi-calendar-eyebrow {
@@ -400,8 +400,8 @@ button.mi-action-card {
 }
 
 #miEspacioCalendar .fc-toolbar.fc-header-toolbar {
-    margin-bottom: 13px;
-    gap: 8px;
+    margin-bottom: 15px;
+    gap: 10px;
 }
 
 #miEspacioCalendar .fc-toolbar-title {
@@ -412,28 +412,34 @@ button.mi-action-card {
 }
 
 #miEspacioCalendar .fc-button-primary {
-    background: #001d6c;
-    border-color: #001d6c;
-    border-radius: 9px;
+    min-height: 34px;
+    background: var(--sipres-surface-muted);
+    border-color: var(--sipres-border-strong);
+    border-radius: var(--sipres-radius-button);
     box-shadow: none;
-    font-size: .78rem;
+    color: var(--sipres-text);
+    font-size: .8rem;
     font-weight: 800;
-    padding: 6px 10px;
+    padding: 7px 11px;
 }
 
 #miEspacioCalendar .fc-button-primary:hover {
-    background: #0f61ff;
-    border-color: #0f61ff;
+    background: var(--sipres-surface-hover);
+    border-color: var(--sipres-primary-border);
+    color: var(--sipres-primary-dark);
 }
 
 #miEspacioCalendar .fc-button-primary:not(:disabled).fc-button-active {
-    background: #0f61ff;
-    border-color: #0f61ff;
+    background: var(--sipres-primary);
+    border-color: var(--sipres-primary);
+    color: #fff;
 }
 
 #miEspacioCalendar .fc-button-primary:disabled {
-    background: #a1a9af;
-    border-color: #a1a9af;
+    background: var(--sipres-surface-muted);
+    border-color: var(--sipres-border);
+    color: var(--sipres-muted);
+    opacity: .6;
 }
 
 #miEspacioCalendar .fc-scrollgrid {
@@ -505,6 +511,81 @@ button.mi-action-card {
     text-decoration: none;
 }
 
+/* Agenda semanal: presentación institucional acotada a Mi Espacio. */
+#miEspacioCalendar .fc-list {
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    overflow: hidden;
+    background: var(--sipres-surface);
+}
+
+#miEspacioCalendar .fc-list-table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+#miEspacioCalendar .fc-list-day-cushion {
+    padding: 9px 12px;
+    border-top: 1px solid var(--sipres-border);
+    border-bottom: 1px solid var(--sipres-border);
+    background: var(--sipres-surface-muted);
+}
+
+#miEspacioCalendar .fc-list-day:first-child .fc-list-day-cushion {
+    border-top: 0;
+}
+
+#miEspacioCalendar .fc-list-day-text,
+#miEspacioCalendar .fc-list-day-side-text {
+    color: var(--sipres-primary-dark);
+    font-size: .78rem;
+    font-weight: 800;
+    text-decoration: none;
+    text-transform: capitalize;
+}
+
+#miEspacioCalendar .fc-list-event > td {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    border-color: var(--sipres-border);
+    background: var(--sipres-surface);
+    color: var(--sipres-text);
+    font-size: .78rem;
+    line-height: 1.35;
+}
+
+#miEspacioCalendar .fc-list-event:hover > td {
+    background: var(--sipres-surface-hover);
+}
+
+#miEspacioCalendar .fc-list-event:focus-within > td {
+    outline: var(--sipres-focus-width) solid var(--sipres-focus-color);
+    outline-offset: calc(-1 * var(--sipres-focus-width));
+}
+
+#miEspacioCalendar .fc-list-event-time {
+    width: 92px;
+    color: var(--sipres-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+#miEspacioCalendar .fc-list-event-dot {
+    border-width: 5px;
+}
+
+#miEspacioCalendar .fc-list-event-title a {
+    color: inherit;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+#miEspacioCalendar .fc-list-empty {
+    padding: 28px 16px;
+    background: var(--sipres-surface-muted);
+    color: var(--sipres-muted);
+}
+
 
 /* =========================================================
    MODAL RENUNCIA
@@ -570,7 +651,7 @@ button.mi-action-card {
 .mi-admin-layout {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 18px;
 }
 
 .mi-summary-card-admin {
@@ -631,8 +712,8 @@ button.mi-action-card {
 @media (max-width: 900px) {
 
     .mi-espacio-page {
-        padding: 14px;
-        padding-bottom: 30px;
+        padding: 17px;
+        padding-bottom: 33px;
     }
 
     .mi-dashboard-layout {
@@ -677,6 +758,16 @@ button.mi-action-card {
 
     .mi-card {
         padding: 15px;
+    }
+
+    .mi-card-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .mi-card-header .sipres-btn {
+        align-self: flex-start;
     }
 
     #miEspacioCalendar {
@@ -726,8 +817,8 @@ button.mi-action-card {
 @media (max-width: 480px) {
 
     .mi-espacio-page {
-        padding: 10px;
-        padding-bottom: 26px;
+        padding: 13px;
+        padding-bottom: 29px;
     }
 
     .mi-summary-card {

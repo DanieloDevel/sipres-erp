@@ -1,15 +1,15 @@
 :root {
     /* API visual pública de SiPREs */
-    --sipres-primary: #0f61ff;
-    --sipres-primary-dark: #001d6c;
-    --sipres-primary-alt: #201dfd;
-    --sipres-primary-soft: #d0e1ff;
+    --sipres-primary: #2563eb;
+    --sipres-primary-dark: #0a2472;
+    --sipres-primary-alt: #3127f5;
+    --sipres-primary-soft: rgba(174, 193, 223, 0.48);
     --sipres-attention: #f5b700;
-    --sipres-bg: #f8fafc;
+    --sipres-bg: #f5f7fa;
     --sipres-surface: #ffffff;
-    --sipres-text: #0f172a;
-    --sipres-muted: #64748b;
-    --sipres-border: #e5e7eb;
+    --sipres-text: #0b1220;
+    --sipres-muted: #767e87;
+    --sipres-border: #d1d5db;
     --sipres-success: #15803d;
     --sipres-success-soft: #ecfdf5;
     --sipres-warning: #92400e;
@@ -25,24 +25,65 @@
     --sipres-radius-modal: 16px;
     --sipres-shadow-card: 0 8px 24px rgba(15, 23, 42, 0.055);
 
+    /* SiPREs UI 2.0: contrato institucional para nuevos desarrollos. */
+    --sipres-space-1: 0.25rem;
+    --sipres-space-2: 0.5rem;
+    --sipres-space-3: 0.75rem;
+    --sipres-space-4: 1rem;
+    --sipres-space-5: 1.25rem;
+    --sipres-space-6: 1.5rem;
+    --sipres-control-sm: 2rem;
+    --sipres-control-md: 2.375rem;
+    --sipres-control-lg: 2.75rem;
+    --sipres-control-height-sm: var(--sipres-control-sm);
+    --sipres-control-height-md: var(--sipres-control-md);
+    --sipres-control-height-lg: var(--sipres-control-lg);
+    --sipres-radius-sm: 6px;
+    --sipres-radius-md: 8px;
+    --sipres-radius-pill: 999px;
+    --sipres-surface-canvas: var(--sipres-bg);
+    --sipres-surface-muted: #f3f4f6;
+    --sipres-surface-hover: rgba(174, 193, 223, 0.32);
+    --sipres-border-strong: #b0b7c1;
+    --sipres-primary-subtle: rgba(174, 193, 223, 0.28);
+    --sipres-primary-border: rgba(37, 99, 235, 0.38);
+    --sipres-shadow-shell: 0 1px 3px rgba(15, 23, 42, 0.08);
+    --sipres-shadow-popover: 0 12px 28px rgba(15, 23, 42, 0.14);
+    --sipres-focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.22);
+    --sipres-focus-ring-width: 2px;
+    --sipres-focus-ring-color: var(--sipres-primary);
+    --sipres-focus-ring-offset: 2px;
+    --sipres-transition-fast: 140ms ease;
+    --sipres-transition-normal: 200ms ease;
+
+    /* Escala semántica de capas. Los módulos heredados migrarán gradualmente. */
+    --sipres-z-content: 1;
+    --sipres-z-sticky: 100;
+    --sipres-z-dropdown: 1000;
+    --sipres-z-overlay: 1030;
+    --sipres-z-sidebar: 1040;
+    --sipres-z-modal: 1060;
+    --sipres-z-toast: 1070;
+    --sipres-z-loader: 1080;
+
     /* Identidad GDS / SiPREs */
     --color-black: #000000;
-    --color-brand-dark: #001d6c;
-    --color-brand-strong: #201dfd;
-    --color-brand-primary: #0f61ff;
-    --color-brand-soft: #d0e1ff;
+    --color-brand-dark: #0a2472;
+    --color-brand-strong: #3127f5;
+    --color-brand-primary: #2563eb;
+    --color-brand-soft: #aec1df;
     --color-white: #ffffff;
 
     /* Neutros */
-    --color-ink: #121518;
-    --color-gray-dark: #20272a;
-    --color-gray-strong: #4d5257;
-    --color-gray-real: #696f77;
-    --color-gray-regular: #868d95;
-    --color-gray-normal: #a1a9af;
-    --color-gray-light: #c1c6cd;
-    --color-gray-pale: #dde0e6;
-    --color-gray-bone: #f1f4f8;
+    --color-ink: #0b1220;
+    --color-gray-dark: #1f2933;
+    --color-gray-strong: #555c63;
+    --color-gray-real: #767e87;
+    --color-gray-regular: #8e96a3;
+    --color-gray-normal: #a5adb7;
+    --color-gray-light: #b0b7c1;
+    --color-gray-pale: #d1d5db;
+    --color-gray-bone: #f3f4f6;
 
     /* Uso funcional */
     --bg-app: var(--sipres-bg);
@@ -58,8 +99,8 @@
     --primary: var(--sipres-primary);
     --primary-hover: var(--sipres-primary-dark);
 
-    --sidebar-width: 86px;
-    --topbar-height: 58px;
+    --sidebar-width: 88px;
+    --topbar-height: 64px;
 
     --radius-sm: 8px;
     --radius-md: 12px;
@@ -70,16 +111,16 @@
     /* Tokens semánticos compartidos */
     --color-background: var(--bg-app);
     --color-surface: var(--bg-card);
-    --color-surface-muted: #f8fafc;
-    --color-surface-subtle: #f1f5f9;
+    --color-surface-muted: #f5f7fa;
+    --color-surface-subtle: #f3f4f6;
 
-    --color-text: #0f172a;
-    --color-text-strong: #334155;
-    --color-text-secondary: #475569;
-    --color-text-muted: #64748b;
-    --color-text-subtle: #94a3b8;
-    --color-border: #e2e8f0;
-    --color-border-strong: #cbd5e1;
+    --color-text: #0b1220;
+    --color-text-strong: #1f2933;
+    --color-text-secondary: #555c63;
+    --color-text-muted: #767e87;
+    --color-text-subtle: #8e96a3;
+    --color-border: #d1d5db;
+    --color-border-strong: #b0b7c1;
 
     --color-primary: var(--primary);
     --color-primary-hover: var(--primary-hover);
@@ -101,4 +142,46 @@
     --color-info-strong: #1d4ed8;
     --color-info-soft: #eff6ff;
     --color-info-muted: #dbeafe;
+}
+
+/* El atributo canónico de tema es el de Bootstrap. Los alias heredados se
+   sincronizan desde theme-sync.js mientras los módulos terminan de migrar. */
+[data-bs-theme="dark"] {
+    --sipres-bg: #0f172a;
+    --sipres-surface: #172033;
+    --sipres-text: #f1f5f9;
+    --sipres-muted: #a8b3c7;
+    --sipres-border: #334155;
+    --sipres-primary-soft: #173b73;
+    --sipres-success-soft: #123524;
+    --sipres-warning-soft: #422a12;
+    --sipres-danger-soft: #421b1f;
+    --sipres-info-soft: #172f57;
+    --sipres-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.22);
+    --sipres-shadow-shell: 0 1px 3px rgba(0, 0, 0, 0.28);
+    --sipres-shadow-popover: 0 12px 28px rgba(0, 0, 0, 0.34);
+    --sipres-surface-canvas: var(--sipres-bg);
+    --sipres-surface-muted: #1e293b;
+    --sipres-surface-hover: #29364a;
+    --sipres-border-strong: #475569;
+    --sipres-primary-subtle: #172f57;
+    --sipres-primary-border: rgba(96, 165, 250, 0.42);
+
+    --bg-app: var(--sipres-bg);
+    --bg-topbar: #111827;
+    --bg-card: var(--sipres-surface);
+    --text-primary: var(--sipres-text);
+    --text-secondary: var(--sipres-muted);
+    --border-color: var(--sipres-border);
+    --color-background: var(--sipres-bg);
+    --color-surface: var(--sipres-surface);
+    --color-surface-muted: #1e293b;
+    --color-surface-subtle: #253247;
+    --color-text: var(--sipres-text);
+    --color-text-strong: #e2e8f0;
+    --color-text-secondary: #cbd5e1;
+    --color-text-muted: var(--sipres-muted);
+    --color-text-subtle: #94a3b8;
+    --color-border: var(--sipres-border);
+    --color-border-strong: #475569;
 }

@@ -7,7 +7,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 18px;
+    padding: 0 20px;
     z-index: 10;
     box-shadow: 0 1px 0 rgba(18, 21, 24, 0.04);
 }
@@ -16,7 +16,7 @@
 .topbar-right {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
 }
 
 .topbar-menu-btn,
@@ -326,5 +326,200 @@
         width: 36px;
         height: 36px;
         border-radius: 11px;
+    }
+}
+
+/* ============================================================
+   SiPREs UI 2.0 — shell institucional
+   Esta capa conserva los selectores/contratos del topbar existente.
+============================================================ */
+.app-topbar {
+    min-width: 0;
+    gap: var(--sipres-space-3);
+    padding: 0 calc(var(--sipres-space-3) + 2px);
+    background: var(--bg-topbar);
+    border-bottom-color: var(--border-color);
+    box-shadow: var(--sipres-shadow-shell);
+    z-index: var(--sipres-z-sticky);
+}
+
+.topbar-left { display: none; }
+
+.topbar-workspace {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+}
+
+.topbar-right {
+    flex: 0 0 auto;
+    gap: calc(var(--sipres-space-2) + 2px);
+}
+
+.topbar-icon-btn,
+.topbar-mobile-menu-btn {
+    width: var(--sipres-control-md);
+    height: var(--sipres-control-md);
+    flex: 0 0 var(--sipres-control-md);
+    color: var(--text-primary);
+    background: var(--sipres-surface);
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-button);
+    transition: color var(--sipres-transition-fast),
+        background-color var(--sipres-transition-fast),
+        border-color var(--sipres-transition-fast);
+}
+
+.topbar-icon-btn:hover,
+.topbar-mobile-menu-btn:hover {
+    color: var(--sipres-primary);
+    background: var(--color-surface-muted);
+    border-color: var(--color-border-strong);
+}
+
+.topbar-user {
+    min-width: 0;
+    gap: var(--sipres-space-2);
+    padding-left: var(--sipres-space-3);
+}
+
+.topbar-user-avatar {
+    width: var(--sipres-control-md);
+    height: var(--sipres-control-md);
+    border-radius: 50%;
+    color: var(--sipres-primary);
+    background: var(--sipres-primary-soft);
+}
+
+.topbar-user-name {
+    max-width: 15rem;
+    overflow: hidden;
+    font-size: 0.82rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.topbar-notification-count {
+    position: absolute;
+    top: -0.22rem;
+    right: -0.28rem;
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding: 0 0.28rem;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-white);
+    background: var(--sipres-danger);
+    border: 2px solid var(--bg-topbar);
+    border-radius: var(--sipres-radius-badge);
+    font-size: 0.62rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.topbar-notification-btn.has-notifications .topbar-notification-count {
+    display: inline-flex;
+}
+
+.topbar-notification-panel {
+    top: calc(100% + var(--sipres-space-2));
+    width: min(23rem, calc(100vw - 2rem));
+    color: var(--sipres-text);
+    background: var(--sipres-surface);
+    border-color: var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-popover);
+    z-index: var(--sipres-z-dropdown);
+}
+
+.topbar-notification-panel[hidden] { display: none; }
+.topbar-notification-panel.show { display: block; }
+
+.topbar-notification-header {
+    padding: var(--sipres-space-3) var(--sipres-space-4);
+    border-bottom-color: var(--sipres-border);
+}
+
+.topbar-notification-header strong,
+.topbar-notification-item-body strong { color: var(--sipres-text); }
+
+.topbar-notification-header small,
+.topbar-notification-item-body span,
+.topbar-notification-empty { color: var(--sipres-muted); }
+
+.topbar-notification-item {
+    padding: var(--sipres-space-3) var(--sipres-space-4);
+    color: var(--sipres-text);
+    background: var(--sipres-surface);
+    border-bottom-color: var(--sipres-border);
+}
+
+.topbar-notification-item:hover,
+.topbar-notification-item:focus-visible { background: var(--color-surface-muted); }
+
+.topbar-notification-item-icon {
+    color: var(--sipres-warning);
+    background: var(--sipres-warning-soft);
+}
+
+.topbar-notification-footer {
+    color: var(--sipres-primary);
+    background: var(--color-surface-muted);
+    border-top-color: var(--sipres-border);
+}
+
+.topbar-notification-footer:hover { background: var(--sipres-primary-soft); }
+
+@keyframes sipresNotificationNudge {
+    0%, 100% { transform: rotate(0); }
+    30% { transform: rotate(-12deg); }
+    65% { transform: rotate(10deg); }
+}
+
+.topbar-notification-btn.has-new-notifications .topbar-notification-bell {
+    animation: sipresNotificationNudge 480ms ease-in-out 1;
+    transform-origin: 50% 10%;
+}
+
+@media (max-width: 1000px) {
+    .topbar-user-info { display: none; }
+    .topbar-user { padding-left: 0; border-left: 0; }
+}
+
+@media (max-width: 768px) {
+    .app-topbar {
+        grid-column: 1;
+        gap: var(--sipres-space-2);
+        padding: 0 var(--sipres-space-2);
+    }
+
+    .topbar-left { display: flex; flex: 0 0 auto; }
+    .topbar-mobile-menu-btn { display: inline-flex; }
+    .topbar-right { gap: var(--sipres-space-1); }
+    .topbar-user { display: none; }
+
+    .topbar-notification-panel {
+        top: calc(var(--topbar-height) + var(--sipres-space-2));
+        right: var(--sipres-space-2);
+        left: var(--sipres-space-2);
+        width: auto;
+        max-width: none;
+    }
+}
+
+@media (max-width: 520px) {
+    .topbar-right > .topbar-icon-btn[title="Buscar"] { display: none; }
+    .topbar-icon-btn,
+    .topbar-mobile-menu-btn {
+        width: var(--sipres-control-sm);
+        height: var(--sipres-control-sm);
+        flex-basis: var(--sipres-control-sm);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .topbar-notification-btn.has-new-notifications .topbar-notification-bell {
+        animation: none;
     }
 }

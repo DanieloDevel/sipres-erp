@@ -5,27 +5,28 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}?v=20261114.2">
 {% endblock %}
 
 {% block content %}
 
-<section class="ui-page">
+<section class="ui-page direccion-dashboard-page">
 
-    <div class="ui-header">
-        <div>
-            <h2>
+    <header class="sipres-page-header">
+        <div class="sipres-page-header__content">
+            <span class="sipres-page-eyebrow">Dirección</span>
+            <h1 class="sipres-page-title">
                 <i class="bi bi-speedometer2"></i>
                 Dashboard Ejecutivo
-            </h2>
-            <p>Indicadores calculados con base en el periodo importado o filtros seleccionados.</p>
+            </h1>
+            <p class="sipres-page-subtitle">Indicadores calculados con base en el periodo importado o filtros seleccionados.</p>
         </div>
 
-        <a href="{% url 'direccion:asistencias_diarias' %}?embed=1" class="ui-btn-light">
+        <a href="{% url 'direccion:asistencias_diarias' %}?embed=1" class="sipres-btn sipres-btn-outline">
             <i class="bi bi-calendar-week"></i>
             Ver asistencias
         </a>
-    </div>
+    </header>
     {% if usando_ultimo_periodo and ultima_importacion %}
     <div class="alert alert-info mt-3">
         <strong>Periodo automático:</strong>
@@ -36,8 +37,8 @@
     </div>
     {% endif %}
 
-    <div class="ui-card mt-3">
-        <form method="get" class="row g-3" data-loader="true" data-loader-title="Cargando dashboard..."
+    <div class="ui-card direccion-dashboard-filter-card">
+        <form method="get" class="row g-3 direccion-dashboard-filters" data-loader="true" data-loader-title="Cargando dashboard..."
             data-loader-text="Consultando indicadores ejecutivos.">
 
             <input type="hidden" name="embed" value="1">
@@ -65,7 +66,7 @@
             </div>
 
             <div class="col-md-2 d-flex align-items-end">
-                <button type="submit" class="ui-btn-primary w-100">
+                <button type="submit" class="sipres-btn sipres-btn-primary w-100">
                     <i class="bi bi-funnel"></i>
                     Filtrar
                 </button>
@@ -74,7 +75,7 @@
         </form>
     </div>
 
-    <div class="ui-dashboard-grid mt-3">
+    <div class="ui-dashboard-grid direccion-dashboard-kpis">
 
         <div class="ui-kpi-card">
             <i class="bi bi-people"></i>
@@ -111,10 +112,6 @@
                 <small>Requieren revisión</small>
             </div>
         </div>
-
-    </div>
-
-    <div class="ui-dashboard-grid mt-3">
 
         <div class="ui-kpi-card">
             <i class="bi bi-calendar-x"></i>

@@ -28,6 +28,10 @@ from .forms import ReglamentoInternoForm
 from .models import ReglamentoInterno
 
 
+def _puede_registrar_trabajador(usuario):
+    return usuario_tiene_permiso(usuario, 'RRHH', 'crear')
+
+
 @transaction.atomic
 def guardar_documento_generado_checklist(checklist, usuario):
     nombre_archivo, contenido_docx = generar_checklist_induccion_docx(checklist)
@@ -90,6 +94,7 @@ def checklist_induccion_index(request):
             hasattr(request.user, 'perfil_sistema')
             and request.user.perfil_sistema.tiene_permiso('REGLAMENTO', 'crear')
         ),
+        'puede_registrar_trabajador': _puede_registrar_trabajador(request.user),
     })
 
 
@@ -104,9 +109,9 @@ def checklist_induccion_create(request):
     if form.is_valid():
         checklist = crear_checklist_induccion(
             nombre_persona=form.cleaned_data['nombre_persona'],
-            empresa_texto=form.cleaned_data['empresa_texto'],
-            area_texto=form.cleaned_data.get('area_texto', ''),
-            puesto_texto=form.cleaned_data.get('puesto_texto', ''),
+            empresa_texto=form.empresa_institucional.nombre_comercial,
+            area_texto=form.cleaned_data['area'].nombre,
+            puesto_texto=form.cleaned_data['puesto'].nombre,
             fecha_induccion=form.cleaned_data['fecha_induccion'],
             usuario=request.user,
             observaciones=form.cleaned_data.get('observaciones', '')
@@ -141,6 +146,7 @@ def checklist_induccion_create(request):
         'form': form,
         'checklists': checklists,
         'puede_crear_checklist': True,
+        'puede_registrar_trabajador': _puede_registrar_trabajador(request.user),
     })
 
 @login_required
@@ -172,6 +178,12 @@ def checklist_induccion_detail(request, pk):
             request.user,
             'REGLAMENTO',
             'editar',
+        ),
+        'puede_registrar_trabajador': _puede_registrar_trabajador(request.user),
+        'puede_ver_trabajador': usuario_tiene_permiso(
+            request.user,
+            'RRHH',
+            'ver',
         ),
     })
 

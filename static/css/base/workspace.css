@@ -207,6 +207,153 @@
     }
 }
 
+/* ==========================================================
+   SiPREs UI 2.0 · WorkTabs integradas en el topbar
+   Esta capa conserva las clases y contratos históricos.
+========================================================== */
+.workspace {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    gap: 0;
+    padding: 0;
+}
+
+.topbar-workspace .workspace-tabs {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: var(--sipres-control-height-md);
+    height: var(--sipres-control-height-md);
+    padding: 3px;
+    gap: 6px;
+    border: 0;
+    border-radius: var(--sipres-radius-md, 8px);
+    background: transparent;
+    box-shadow: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--sipres-border-strong, #c1c7cd) transparent;
+}
+
+.topbar-workspace .workspace-tabs::-webkit-scrollbar { height: 4px; }
+.topbar-workspace .workspace-tabs::-webkit-scrollbar-track { background: transparent; }
+.topbar-workspace .workspace-tabs::-webkit-scrollbar-thumb {
+    background: var(--sipres-border-strong, #c1c7cd);
+    border-radius: var(--sipres-radius-pill, 999px);
+}
+
+.topbar-workspace .workspace-tab {
+    flex: 0 1 auto;
+    min-width: 112px;
+    max-width: 240px;
+    height: 34px;
+    padding: 0 var(--sipres-space-2);
+    gap: var(--sipres-space-2);
+    border: 1px solid transparent;
+    border-radius: var(--sipres-radius-md, 8px);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: background-color var(--sipres-transition-fast),
+                border-color var(--sipres-transition-fast),
+                color var(--sipres-transition-fast);
+}
+
+.topbar-workspace .workspace-tab > span:not(.workspace-tab-close) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.topbar-workspace .workspace-tab:hover {
+    background: var(--sipres-surface-muted);
+    color: var(--text-primary);
+}
+
+.topbar-workspace .workspace-tab.active {
+    border-color: var(--sipres-primary-border, rgba(15, 98, 255, 0.3));
+    background: var(--sipres-primary-subtle, #edf5ff);
+    color: var(--primary);
+}
+
+.topbar-workspace .workspace-tab:focus-visible {
+    outline: var(--sipres-focus-ring-width) solid var(--sipres-focus-ring-color);
+    outline-offset: var(--sipres-focus-ring-offset);
+}
+
+.topbar-workspace .workspace-tab-close {
+    flex: 0 0 auto;
+    margin-left: auto;
+    cursor: pointer;
+}
+
+.topbar-workspace .workspace-tab-close:hover {
+    background: var(--sipres-surface-hover);
+}
+
+.workspace-body {
+    min-height: 0;
+    height: auto;
+    overflow: hidden;
+}
+
+.workspace-panel iframe {
+    border-radius: 0;
+    background: var(--sipres-surface-canvas);
+}
+
+@media (max-width: 768px) {
+    .workspace {
+        min-height: 0 !important;
+        height: 100% !important;
+        padding: 0 !important;
+        gap: 0 !important;
+        overflow: hidden !important;
+    }
+
+    .topbar-workspace .workspace-tabs {
+        min-height: var(--sipres-control-height-sm) !important;
+        height: var(--sipres-control-height-sm) !important;
+        padding: 1px !important;
+        border-radius: var(--sipres-radius-sm, 6px) !important;
+        scroll-snap-type: x proximity;
+    }
+
+    .topbar-workspace .workspace-tab {
+        min-width: 104px !important;
+        max-width: 178px !important;
+        height: 30px !important;
+        padding: 0 7px !important;
+        border-radius: var(--sipres-radius-sm, 6px) !important;
+        font-size: 0.75rem !important;
+        scroll-snap-align: nearest;
+    }
+
+    .workspace-body {
+        min-height: 0 !important;
+        height: auto !important;
+        overflow: hidden !important;
+    }
+
+    .workspace-panel {
+        overflow: hidden !important;
+    }
+
+    .workspace-panel.workspace-panel--scrollable {
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+    }
+
+    .workspace-panel iframe {
+        border-radius: 0 !important;
+        overflow: auto !important;
+    }
+}
+
 @media (max-width: 480px) {
     .workspace {
         padding: 6px !important;
@@ -264,4 +411,25 @@
         overflow-x: hidden !important;
         overflow-y: auto !important;
     }
+}
+
+/* Corrección final de precedencia para las reglas móviles heredadas. */
+@media (max-width: 768px) {
+    .workspace {
+        min-height: 0 !important;
+        height: 100% !important;
+        padding: 0 !important;
+        gap: 0 !important;
+        overflow: hidden !important;
+    }
+
+    .workspace-body {
+        min-height: 0 !important;
+        height: auto !important;
+        overflow: hidden !important;
+    }
+
+    .workspace-panel { overflow: hidden !important; }
+    .workspace-panel.workspace-panel--scrollable { overflow-y: auto !important; }
+    .workspace-panel iframe { border-radius: 0 !important; }
 }

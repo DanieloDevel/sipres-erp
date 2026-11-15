@@ -21,6 +21,7 @@ check(() => assert.equal(
 check(() => assert.equal(Navigation.moduleFromPath("/ventas/expedientes/1/", origin), "ventas"));
 check(() => assert.equal(Navigation.moduleFromPath("/recursos-humanos/trabajadores/", origin), "recursos_humanos"));
 check(() => assert.equal(Navigation.sectionFromPath("/almacen/paqueteria/3/", origin), "paqueteria"));
+check(() => assert.equal(Navigation.sectionFromPath("/ventas/?embed=1", origin), ""));
 
 const seguimiento = "/ventas/seguimiento-servicios/?embed=1";
 const navDireccion = Navigation.sharedFollowContext(

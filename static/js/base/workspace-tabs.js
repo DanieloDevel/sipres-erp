@@ -53,11 +53,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function activateTab(tabId) {
         document.querySelectorAll(".workspace-tab").forEach((tab) => {
-            tab.classList.toggle("active", tab.dataset.tabId === tabId);
+            const isActive = tab.dataset.tabId === tabId;
+            tab.classList.toggle("active", isActive);
+            tab.setAttribute("aria-selected", String(isActive));
+            tab.tabIndex = isActive ? 0 : -1;
+            if (isActive) {
+                tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
         });
 
         document.querySelectorAll(".workspace-panel").forEach((panel) => {
-            panel.classList.toggle("active", panel.dataset.panelId === tabId);
+            const isActive = panel.dataset.panelId === tabId;
+            panel.classList.toggle("active", isActive);
+            panel.setAttribute("aria-hidden", String(!isActive));
         });
 
         activeTabId = tabId;
@@ -129,6 +137,28 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             activateTab(tab.dataset.tabId);
+        });
+
+        tab.addEventListener("keydown", (event) => {
+            const tabs = Array.from(tabsContainer.querySelectorAll(".workspace-tab"));
+            const index = tabs.indexOf(tab);
+            let destination = null;
+
+            if (event.key === "ArrowRight") destination = tabs[(index + 1) % tabs.length];
+            if (event.key === "ArrowLeft") destination = tabs[(index - 1 + tabs.length) % tabs.length];
+            if (event.key === "Home") destination = tabs[0];
+            if (event.key === "End") destination = tabs[tabs.length - 1];
+            if ((event.key === "Delete" || event.key === "Backspace") && tab.dataset.tabId !== "mi-espacio") {
+                event.preventDefault();
+                closeTab(tab.dataset.tabId);
+                document.querySelector(".workspace-tab.active")?.focus();
+                return;
+            }
+
+            if (!destination) return;
+            event.preventDefault();
+            activateTab(destination.dataset.tabId);
+            destination.focus();
         });
     }
 
@@ -203,6 +233,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const tab = document.createElement("button");
         tab.className = "workspace-tab";
         tab.type = "button";
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-selected", "false");
+        tab.setAttribute("aria-keyshortcuts", "Delete Backspace");
+        tab.tabIndex = -1;
         tab.dataset.tabId = id;
         tab.dataset.title = title;
         tab.dataset.url = safeInitialUrl;
@@ -221,6 +255,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const closeButton = document.createElement("span");
         closeButton.className = "workspace-tab-close";
         closeButton.title = "Cerrar";
+        closeButton.setAttribute("aria-hidden", "true");
         const closeIcon = document.createElement("i");
         closeIcon.className = "bi bi-x";
         closeButton.appendChild(closeIcon);
@@ -229,10 +264,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const panel = document.createElement("section");
         panel.className = "workspace-panel";
         panel.dataset.panelId = id;
+        panel.id = `workspace-panel-${id}`;
+        panel.setAttribute("role", "tabpanel");
+        tab.setAttribute("aria-controls", panel.id);
 
         const iframe = document.createElement("iframe");
         iframe.src = safeCurrentUrl;
         iframe.dataset.tabId = id;
+        iframe.title = title;
 
         panel.appendChild(iframe);
 

@@ -4,52 +4,52 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
-<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_index.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_index.css' %}?v=20261114.1">
 {% endblock %}
 
 {% block content %}
 {% acceso_operativo_almacen request.user as almacen_operativo %}
-<div class="almacen-page almacen-productos-page">
+<div class="almacen-page almacen-productos-page sipres-page">
 
-    <div class="almacen-productos-header">
-        <div>
+    <header class="almacen-productos-header sipres-page-header">
+        <div class="sipres-page-header__content">
 
-            <div class="almacen-modulo-label">
+            <div class="almacen-modulo-label sipres-page-eyebrow">
                 <i class="bi bi-box-seam-fill"></i>
                 Almacén
             </div>
 
-            <h1 class="almacen-page-title">
+            <h1 class="almacen-page-title sipres-page-title">
                 Inventario
             </h1>
 
-            <p class="almacen-page-description">
+            <p class="almacen-page-description sipres-page-subtitle">
                 Consulta los productos registrados, su disponibilidad
                 y la información necesaria para identificar cada material.
             </p>
 
         </div>
         {% if almacen_operativo %}
-        <div class="almacen-productos-header-actions">
-            <a href="{% url 'almacen:categorias' %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-tags"></i> Categorías</a>
-            <a href="{% url 'almacen:unidades' %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-rulers"></i> Unidades</a>
+        <div class="almacen-productos-header-actions sipres-page-actions">
+            <a href="{% url 'almacen:categorias' %}?embed=1" class="sipres-btn sipres-btn-secondary"><i class="bi bi-tags"></i> Categorías</a>
+            <a href="{% url 'almacen:unidades' %}?embed=1" class="sipres-btn sipres-btn-secondary"><i class="bi bi-rulers"></i> Unidades</a>
             <a href="{% url 'almacen:producto_create' %}?embed=1"
-               class="btn btn-primary">
+               class="sipres-btn sipres-btn-primary">
                <i class="bi bi-plus-circle"></i>
                 Agregar producto
             </a>
         </div>
         {% endif %}
-    </div>
+    </header>
 
-    <div class="almacen-productos-filter-card">
-        <form method="get" class="almacen-productos-filtros" data-loader="true"
+    <div class="almacen-productos-filter-card sipres-card sipres-card--compact">
+        <form method="get" class="almacen-productos-filtros sipres-form" data-loader="true"
               data-loader-title="Consultando inventario"
               data-loader-text="Estamos actualizando productos y existencias.">
             <input type="hidden" name="embed" value="1">
 
             <div>
-                <label>¿Que producto buscas?</label>
+                <label>¿Qué producto buscas?</label>
                 <input type="text"
                        name="q"
                        value="{{ q }}"
@@ -58,7 +58,7 @@
             </div>
 
             <div class="almacen-productos-filter-actions">
-                <button type="submit" class="btn btn-primary">
+                <button type="submit" class="sipres-btn sipres-btn-primary">
                     <i class="bi bi-search"></i>
                     Filtrar
                 </button>
@@ -67,7 +67,7 @@
                    data-loader-link="true"
                    data-loader-title="Limpiando filtros"
                    data-loader-text="Estamos recuperando el catálogo completo."
-                   class="btn btn-outline-secondary">
+                   class="sipres-btn sipres-btn-secondary">
                     <i class="bi bi-arrow-counterclockwise"></i> Limpiar
                 </a>
             </div>
@@ -75,8 +75,8 @@
     </div>
 
     <div class="almacen-productos-table-card">
-        <div class="table-responsive">
-            <table class="table almacen-productos-table align-middle">
+        <div class="table-responsive sipres-table-wrap">
+            <table class="table almacen-productos-table sipres-table align-middle">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -194,12 +194,12 @@
                         <td>
                             <div class="almacen-actions">
                                 <a href="{% url 'almacen:producto_detail' producto.pk %}?embed=1"
-                                   class="btn btn-sm btn-outline-secondary" title="Ver detalle">
+                                   class="sipres-btn sipres-btn-secondary sipres-btn-sm" title="Ver detalle">
                                     <i class="bi bi-eye"></i> Ver
                                 </a>
                                 {% if almacen_operativo %}
                                 <a href="{% url 'almacen:producto_update' producto.pk %}?embed=1"
-                                   class="btn btn-sm btn-outline-primary"
+                                   class="sipres-btn sipres-btn-outline sipres-btn-sm"
                                    title="Editar producto">
                                     <i class="bi bi-pencil-square"></i>
                                     Editar
@@ -210,7 +210,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="10" class="almacen-empty">
+                        <td colspan="10" class="almacen-empty" role="status">
                             <i class="bi bi-box-seam"></i>
                             <strong>No encontramos productos</strong>
                             <div>{% if q %}Prueba con otro código, nombre, marca o modelo.{% else %}Todavía no hay productos registrados en Almacén.{% endif %}</div>
@@ -227,13 +227,13 @@
         <span class="small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }} · {{ pagina.paginator.count }} productos</span>
         <div class="btn-group" role="group">
             {% if pagina.has_previous %}
-            <a class="btn btn-outline-secondary" data-loader-link="true"
+            <a class="sipres-btn sipres-btn-secondary" data-loader-link="true"
                href="?embed=1&q={{ q|urlencode }}&page={{ pagina.previous_page_number }}">
                 <i class="bi bi-chevron-left"></i><span>Anterior</span>
             </a>
             {% endif %}
             {% if pagina.has_next %}
-            <a class="btn btn-outline-primary" data-loader-link="true"
+            <a class="sipres-btn sipres-btn-outline" data-loader-link="true"
                href="?embed=1&q={{ q|urlencode }}&page={{ pagina.next_page_number }}">
                 <span>Siguiente</span><i class="bi bi-chevron-right"></i>
             </a>

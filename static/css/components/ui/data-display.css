@@ -92,7 +92,9 @@
     width: 100%;
     overflow-x: auto;
     border: 1px solid var(--sipres-border);
-    border-radius: var(--sipres-radius-card);
+    border-radius: var(--sipres-radius-md);
+    background: var(--sipres-surface);
+    scrollbar-gutter: stable;
 }
 .sipres-table {
     width: 100%;
@@ -104,9 +106,9 @@
 }
 .sipres-table th {
     padding: 0.68rem 0.72rem;
-    color: #fff;
-    background: var(--sipres-primary-dark);
-    border-bottom: 1px solid var(--sipres-primary-dark);
+    color: var(--sipres-primary-dark);
+    background: var(--sipres-primary-subtle);
+    border-bottom: 1px solid var(--sipres-primary-border);
     font-size: 0.74rem;
     font-weight: 750;
     letter-spacing: 0.025em;
@@ -119,7 +121,60 @@
     vertical-align: middle;
 }
 .sipres-table tbody tr:last-child td { border-bottom: 0; }
-.sipres-table tbody tr:hover { background: #f8fbff; }
+.sipres-table tbody tr:hover { background: var(--sipres-surface-muted); }
+
+/* Modificador de migración: permite que tablas .ui-* adopten el patrón
+   institucional sin romper consumidores históricos. */
+.ui-table.sipres-table {
+    border: 0;
+    border-radius: 0;
+    background: var(--sipres-surface);
+    border-collapse: collapse;
+}
+.ui-table.sipres-table th {
+    color: var(--sipres-primary-dark);
+    background: var(--sipres-primary-subtle);
+    border-bottom: 1px solid var(--sipres-primary-border);
+}
+.ui-table.sipres-table td {
+    color: var(--sipres-text);
+    border-bottom-color: var(--sipres-border);
+}
+.ui-table.sipres-table tbody tr:hover { background: var(--sipres-surface-muted); }
+
+.sipres-table-panel {
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    background: var(--sipres-surface);
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+.sipres-table-panel__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--sipres-space-3);
+    padding: 0.85rem 1rem 0.72rem;
+    background: var(--sipres-surface);
+    border-bottom: 1px solid var(--sipres-border);
+}
+.sipres-table-panel__header h2 {
+    margin: 0;
+    color: var(--sipres-text);
+    font-size: 1.03rem;
+    font-weight: 800;
+}
+.sipres-table-panel__header p {
+    margin: 0.16rem 0 0;
+    color: var(--sipres-muted);
+    font-size: 0.79rem;
+}
+.sipres-table-panel > .sipres-table-wrap {
+    border: 0;
+    border-radius: 0;
+}
 .sipres-badge {
     min-height: 24px;
     padding: 0.22rem 0.58rem;

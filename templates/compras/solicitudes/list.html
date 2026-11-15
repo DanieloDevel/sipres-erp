@@ -1,15 +1,41 @@
-{% extends 'base/base_embed.html' %}{% load static %}
+{% extends 'base/base_embed.html' %}
+{% load static %}
 {% block title %}Solicitudes de compra | SiPREs{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}
-{% block content %}<main class="compras-page container-fluid py-4">
-<header class="compras-header mb-4"><div><span class="compras-kicker">Compras</span><h1>Solicitudes</h1><p>Necesidades recibidas; todavía no representan compras autorizadas.</p></div></header>
-<form method="get" class="card compras-card mb-3"><div class="card-body row g-3 align-items-end">
-<div class="col-lg-6"><label class="form-label" for="q">Buscar</label><input class="form-control" id="q" name="q" value="{{ busqueda }}" placeholder="Folio, requisición, material o motivo"></div>
-<div class="col-md-3"><label class="form-label" for="origen">Origen</label><select class="form-select" id="origen" name="origen"><option value="">Todos</option>{% for valor, etiqueta in origenes %}<option value="{{ valor }}" {% if origen == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div>
-<div class="col-md-2"><label class="form-label" for="estado">Estado</label><select class="form-select" id="estado" name="estado"><option value="">Todos</option>{% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div>
-<div class="col-md-1 d-grid"><button class="btn btn-primary" type="submit"><i class="bi bi-search"></i></button></div></div></form>
-<section class="card compras-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Folio</th><th>Origen</th><th>Referencia de origen</th><th>Almacén destino</th><th>Partidas</th><th>Prioridad</th><th>Revisión</th><th>Comparativo comercial</th><th>Acciones</th></tr></thead><tbody>
-{% for item in pagina %}<tr><td><a href="{% url 'compras:solicitud_detalle' item.pk %}?embed=1"><strong>{{ item.folio }}</strong></a></td><td>{{ item.get_origen_display }}</td><td>{% if item.requisicion_origen %}{{ item.requisicion_origen.folio }}{% else %}Reabastecimiento{% endif %}</td><td>{% if item.almacen_solicitante %}{{ item.almacen_solicitante }}{% else %}Definido por el servicio{% endif %}</td><td>{{ item.partidas.count }}</td><td><span class="badge text-bg-{% if item.prioridad == 'URGENTE' %}danger{% elif item.prioridad == 'ALTA' %}warning{% else %}secondary{% endif %}">{{ item.get_prioridad_display }}</span></td><td>{{ item.get_estado_display }}</td><td>{% if item.comparativo %}<a href="{% url 'compras:comparativo' item.pk %}?embed=1" class="badge text-decoration-none {% if item.comparativo.estado == 'PREPARADO' %}text-bg-success{% else %}text-bg-warning{% endif %}">{{ item.comparativo.get_estado_display }}</a>{% else %}<span class="text-muted">Sin iniciar</span>{% endif %}</td><td><div class="d-flex flex-wrap gap-1"><a class="btn btn-sm btn-outline-primary" href="{% url 'compras:solicitud_detalle' item.pk %}?embed=1"><i class="bi bi-eye"></i> Ver requisición</a>{% if item.comparativo %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'compras:comparativo' item.pk %}?embed=1"><i class="bi bi-bar-chart"></i> Ver comparativo</a>{% endif %}</div></td></tr>{% empty %}<tr><td colspan="9" class="text-center text-muted py-5">No hay resultados.</td></tr>{% endfor %}
-</tbody></table></div></section>
-{% if pagina.has_other_pages %}<nav class="mt-3" aria-label="Paginación"><ul class="pagination">{% if pagina.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ pagina.previous_page_number }}&q={{ busqueda|urlencode }}&origen={{ origen }}&estado={{ estado }}">Anterior</a></li>{% endif %}<li class="page-item active"><span class="page-link">{{ pagina.number }} de {{ pagina.paginator.num_pages }}</span></li>{% if pagina.has_next %}<li class="page-item"><a class="page-link" href="?page={{ pagina.next_page_number }}&q={{ busqueda|urlencode }}&origen={{ origen }}&estado={{ estado }}">Siguiente</a></li>{% endif %}</ul></nav>{% endif %}
-</main>{% endblock %}
+{% block content %}
+<main class="compras-page compras-ui2c sipres-page container-fluid">
+  <header class="compras-header sipres-page-header">
+    <div class="sipres-page-header__content">
+      <span class="compras-kicker sipres-page-eyebrow"><i class="bi bi-inbox"></i> Compras</span>
+      <h1 class="sipres-page-title">Solicitudes</h1>
+      <p class="sipres-page-subtitle">Necesidades recibidas; todavía no representan compras autorizadas.</p>
+    </div>
+  </header>
+
+  <form method="get" class="card compras-card compras-filter-card sipres-card sipres-form" role="search">
+    <div class="compras-filter-grid">
+      <div class="compras-filter-search"><label class="form-label" for="q">Buscar</label><input class="form-control" id="q" name="q" value="{{ busqueda }}" placeholder="Folio, requisición, material o motivo"></div>
+      <div><label class="form-label" for="origen">Origen</label><select class="form-select" id="origen" name="origen"><option value="">Todos</option>{% for valor, etiqueta in origenes %}<option value="{{ valor }}" {% if origen == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div>
+      <div><label class="form-label" for="estado">Estado</label><select class="form-select" id="estado" name="estado"><option value="">Todos</option>{% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div>
+      <div class="compras-filter-actions"><button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-search"></i><span>Filtrar</span></button></div>
+    </div>
+  </form>
+
+  <section class="card compras-card sipres-card">
+    <div class="table-responsive sipres-table-wrap">
+      <table class="table sipres-table align-middle mb-0">
+        <thead><tr><th>Folio</th><th>Origen</th><th>Referencia de origen</th><th>Almacén destino</th><th>Partidas</th><th>Prioridad</th><th>Revisión</th><th>Comparativo comercial</th><th>Acciones</th></tr></thead>
+        <tbody>
+        {% for item in pagina %}
+          <tr><td><a href="{% url 'compras:solicitud_detalle' item.pk %}?embed=1"><strong>{{ item.folio }}</strong></a></td><td>{{ item.get_origen_display }}</td><td>{% if item.requisicion_origen %}{{ item.requisicion_origen.folio }}{% else %}Reabastecimiento{% endif %}</td><td>{% if item.almacen_solicitante %}{{ item.almacen_solicitante }}{% else %}Definido por el servicio{% endif %}</td><td>{{ item.partidas.count }}</td><td><span class="badge text-bg-{% if item.prioridad == 'URGENTE' %}danger{% elif item.prioridad == 'ALTA' %}warning{% else %}secondary{% endif %}">{{ item.get_prioridad_display }}</span></td><td>{{ item.get_estado_display }}</td><td>{% if item.comparativo %}<a href="{% url 'compras:comparativo' item.pk %}?embed=1" class="badge text-decoration-none {% if item.comparativo.estado == 'PREPARADO' %}text-bg-success{% else %}text-bg-warning{% endif %}">{{ item.comparativo.get_estado_display }}</a>{% else %}<span class="text-muted">Sin iniciar</span>{% endif %}</td><td><div class="compras-table-actions"><a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'compras:solicitud_detalle' item.pk %}?embed=1"><i class="bi bi-eye"></i> Ver requisición</a>{% if item.comparativo %}<a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="{% url 'compras:comparativo' item.pk %}?embed=1"><i class="bi bi-bar-chart"></i> Ver comparativo</a>{% endif %}</div></td></tr>
+        {% empty %}
+          <tr><td colspan="9" class="compras-empty" role="status"><i class="bi bi-search"></i><strong>No hay resultados</strong><span>Ajusta los filtros para consultar otras solicitudes.</span></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if pagina.has_other_pages %}<nav class="compras-pagination" aria-label="Paginación">{% if pagina.has_previous %}<a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?page={{ pagina.previous_page_number }}&q={{ busqueda|urlencode }}&origen={{ origen }}&estado={{ estado }}"><i class="bi bi-chevron-left"></i> Anterior</a>{% endif %}<span aria-current="page">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>{% if pagina.has_next %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="?page={{ pagina.next_page_number }}&q={{ busqueda|urlencode }}&origen={{ origen }}&estado={{ estado }}">Siguiente <i class="bi bi-chevron-right"></i></a>{% endif %}</nav>{% endif %}
+</main>
+{% endblock %}

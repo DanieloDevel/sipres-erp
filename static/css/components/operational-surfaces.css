@@ -7,4 +7,5 @@
  * importados están encapsulados en .compras-page y .paqueteria-page.
  */
 @import url("../modules/compras/compras.css?v=20261104.2");
+@import url("../modules/compras/ui2c.css?v=20261114.1");
 @import url("../modules/almacen/pages/paqueteria.css?v=20261104.2");

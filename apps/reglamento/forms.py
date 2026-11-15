@@ -1,7 +1,10 @@
 from django import forms
 from django.utils import timezone
 
+from apps.recursos_humanos.models import Area, Puesto
+
 from .models import ChecklistInduccion, ReglamentoInterno
+from .services.checklist_induccion_service import obtener_empresa_induccion_gds
 
 
 class ChecklistInduccionCreateForm(forms.Form):
@@ -15,46 +18,27 @@ class ChecklistInduccionCreateForm(forms.Form):
         })
     )
 
-    empresa_texto = forms.CharField(
-        label='Empresa',
-        max_length=180,
-        initial='Grupo Desarrollador de Sistemas',
-        widget=forms.TextInput(attrs={
-            'class': 'form-control',
-            'placeholder': 'Ej. Grupo Desarrollador de Sistemas',
-            'autocomplete': 'off',
-        })
-    )
-
-    area_texto = forms.CharField(
+    area = forms.ModelChoiceField(
         label='Área',
-        max_length=180,
-        required=False,
-        widget=forms.TextInput(attrs={
-            'class': 'form-control',
-            'placeholder': 'Ej. Soporte, Administración, Proyectos',
-            'autocomplete': 'off',
-        })
+        queryset=Area.objects.none(),
+        empty_label='Selecciona un área',
+        widget=forms.Select(attrs={'class': 'form-select'}),
     )
 
-    puesto_texto = forms.CharField(
+    puesto = forms.ModelChoiceField(
         label='Puesto',
-        max_length=180,
-        required=False,
-        widget=forms.TextInput(attrs={
-            'class': 'form-control',
-            'placeholder': 'Ej. Auxiliar, Operativo, Jefe',
-            'autocomplete': 'off',
-        })
+        queryset=Puesto.objects.none(),
+        empty_label='Selecciona un puesto',
+        widget=forms.Select(attrs={'class': 'form-select'}),
     )
 
     fecha_induccion = forms.DateField(
         label='Fecha de inducción',
-        initial=timezone.localdate,
         widget=forms.DateInput(attrs={
             'class': 'form-control',
             'type': 'date',
-        })
+        }, format='%Y-%m-%d'),
+        input_formats=['%Y-%m-%d'],
     )
 
     observaciones = forms.CharField(
@@ -66,6 +50,20 @@ class ChecklistInduccionCreateForm(forms.Form):
             'placeholder': 'Observaciones internas sobre la inducción, si aplica.',
         })
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound and 'fecha_induccion' not in self.initial:
+            # Se evalúa al construir cada formulario, respetando la zona horaria
+            # activa de Django y el formato requerido por input[type="date"].
+            self.initial['fecha_induccion'] = timezone.localdate()
+        self.fields['area'].queryset = Area.objects.filter(
+            activa=True,
+        ).order_by('nombre')
+        self.fields['puesto'].queryset = Puesto.objects.filter(
+            activo=True,
+        ).order_by('nombre')
+        self.empresa_institucional = None
 
     def clean_nombre_persona(self):
         nombre_persona = self.cleaned_data.get('nombre_persona', '').strip()
@@ -91,21 +89,13 @@ class ChecklistInduccionCreateForm(forms.Form):
 
         return nombre_persona
 
-    def clean_empresa_texto(self):
-        empresa_texto = self.cleaned_data.get('empresa_texto', '').strip()
-
-        if not empresa_texto:
-            raise forms.ValidationError('Debes escribir la empresa.')
-
-        return empresa_texto
-
-    def clean_area_texto(self):
-        area_texto = self.cleaned_data.get('area_texto', '').strip()
-        return area_texto
-
-    def clean_puesto_texto(self):
-        puesto_texto = self.cleaned_data.get('puesto_texto', '').strip()
-        return puesto_texto
+    def clean(self):
+        cleaned_data = super().clean()
+        try:
+            self.empresa_institucional = obtener_empresa_induccion_gds()
+        except forms.ValidationError as error:
+            self.add_error(None, error)
+        return cleaned_data
 
 
 class ChecklistInduccionFirmadoForm(forms.ModelForm):

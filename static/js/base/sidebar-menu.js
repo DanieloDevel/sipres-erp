@@ -20,10 +20,14 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!isMobileSidebarMode()) return;
 
         document.body.classList.add("mobile-sidebar-open");
+        mobileSidebarToggle?.setAttribute("aria-expanded", "true");
+        mobileSidebarToggle?.setAttribute("aria-label", "Cerrar menú principal");
     }
 
     function closeMobileSidebar() {
         document.body.classList.remove("mobile-sidebar-open");
+        mobileSidebarToggle?.setAttribute("aria-expanded", "false");
+        mobileSidebarToggle?.setAttribute("aria-label", "Abrir menú principal");
         closeAllMenus();
     }
 
@@ -204,6 +208,9 @@ document.addEventListener("DOMContentLoaded", () => {
             if (url.pathname.startsWith("/compras/")) return "Compras";
             if (url.pathname.startsWith("/direccion/")) return "Dirección";
             if (url.pathname.startsWith("/ventas/")) return "Ventas";
+            if (url.pathname.startsWith("/finanzas/")) return "Finanzas";
+            if (url.pathname.startsWith("/sistema/")) return "Sistema";
+            if (url.pathname.startsWith("/rh/") || url.pathname.startsWith("/rrhh/")) return "RRHH";
             return null;
         } catch (_) {
             return null;
@@ -218,6 +225,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (moduloContexto) {
             const etiquetas = {
                 almacen: "Almacén", compras: "Compras", direccion: "Dirección",
+                finanzas: "Finanzas", licitaciones: "Licitaciones", mesa_ayuda: "Mesa",
                 mi_espacio: "Mi espacio", proyectos: "Proyectos",
                 recursos_humanos: "RRHH", reglamento: "Reglamento",
                 sistema: "Sistema", ventas: "Ventas",
@@ -429,10 +437,19 @@ document.addEventListener("DOMContentLoaded", () => {
         bindIframeCloseEvents();
     });
 
-    iframeObserver.observe(document.body, {
-        childList: true,
-        subtree: true,
-    });
+    const observarIframes = () => {
+        if (!document.body) return;
+        iframeObserver.observe(document.body, {
+            childList: true,
+            subtree: true,
+        });
+    };
+
+    if (document.body) {
+        observarIframes();
+    } else {
+        document.addEventListener("DOMContentLoaded", observarIframes, { once: true });
+    }
 
     /*
  * Sincronizar sidebar cuando el usuario cambia de pestaña.

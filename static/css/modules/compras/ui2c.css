@@ -1,0 +1,173 @@
+/* UI-2C: puente institucional limitado a las tres vistas marcadas .compras-ui2c. */
+.compras-ui2c {
+    max-width: 1500px;
+    padding: 0 0 1.5rem !important;
+}
+
+.compras-ui2c.compras-page {
+    gap: 14px;
+}
+
+.compras-ui2c .compras-header {
+    min-height: 0;
+    padding: 2px 3px;
+    align-items: flex-start;
+    overflow: visible;
+    color: var(--sipres-text);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.compras-ui2c .compras-header::after { display: none; }
+.compras-ui2c .compras-header > * { position: static; }
+.compras-ui2c .compras-header h1 { color: var(--sipres-text); }
+.compras-ui2c .compras-header p { color: var(--sipres-muted); }
+.compras-ui2c .compras-header .compras-kicker { color: var(--sipres-primary-dark); }
+.compras-ui2c .compras-header .badge { border: 0; }
+
+.compras-ui2c .compras-header-status {
+    display: flex;
+    margin-top: 8px;
+}
+
+.compras-ui2c .compras-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.compras-ui2c .compras-metric {
+    min-height: 82px;
+    padding: 0.8rem 1rem;
+    background: var(--sipres-surface);
+    border-color: var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: none;
+}
+
+.compras-ui2c .compras-metric::after { display: none; }
+.compras-ui2c .compras-metric strong { font-size: 1.45rem; }
+
+.compras-ui2c .compras-card {
+    border-color: var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: none;
+}
+
+.compras-ui2c .compras-card.sipres-card { padding: 0; }
+.compras-ui2c .compras-card > .card-body { padding: 0.9rem; }
+.compras-ui2c .compras-section-header { margin-bottom: 0.75rem; }
+
+.compras-ui2c .sipres-table-wrap {
+    border-radius: calc(var(--sipres-radius-card) - 1px);
+}
+
+.compras-ui2c .compras-card .table thead th,
+.compras-ui2c .sipres-table thead th {
+    padding: 0.68rem 0.72rem;
+    color: #fff;
+    background: var(--sipres-primary-dark);
+    border-color: var(--sipres-primary-dark);
+}
+
+.compras-ui2c .compras-card .table tbody td,
+.compras-ui2c .sipres-table tbody td {
+    padding: 0.68rem 0.72rem;
+}
+
+.compras-ui2c .compras-card .table tbody tr:hover,
+.compras-ui2c .sipres-table tbody tr:hover {
+    background: var(--sipres-surface-hover);
+}
+
+.compras-ui2c .compras-filter-card.sipres-card { padding: 12px; }
+.compras-ui2c .compras-filter-grid {
+    display: grid;
+    grid-template-columns: minmax(260px, 2fr) minmax(150px, 1fr) minmax(150px, 1fr) auto;
+    gap: 10px;
+    align-items: end;
+}
+
+.compras-ui2c .compras-filter-actions,
+.compras-ui2c .compras-table-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.compras-ui2c .compras-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    color: var(--sipres-muted);
+    font-size: 0.82rem;
+}
+
+.compras-ui2c .compras-card > .sipres-table-wrap {
+    border: 0;
+    border-radius: inherit;
+}
+
+.compras-ui2c .compras-empty {
+    padding: 1.6rem 1rem !important;
+    color: var(--sipres-muted) !important;
+    text-align: center;
+}
+
+.compras-ui2c .compras-empty i,
+.compras-ui2c .compras-empty strong,
+.compras-ui2c .compras-empty span { display: block; }
+.compras-ui2c .compras-empty i { margin-bottom: 0.4rem; color: var(--sipres-primary); font-size: 1.5rem; }
+.compras-ui2c .compras-empty strong { color: var(--sipres-text); }
+.compras-ui2c .compras-empty span { margin-top: 0.2rem; font-size: 0.82rem; }
+.compras-ui2c .compras-empty--compact { padding: 1.1rem !important; }
+
+.compras-ui2c .alert {
+    margin-bottom: 0;
+    border: 1px solid currentColor;
+    border-left-width: 4px;
+    border-radius: var(--sipres-radius-field);
+    box-shadow: none;
+}
+
+/* Compatibilidad visual para acciones densas que aún conservan markup Bootstrap. */
+.compras-ui2c .btn {
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: var(--sipres-radius-button);
+    font-size: 0.8rem;
+    font-weight: 750;
+    box-shadow: none;
+}
+
+.compras-ui2c .btn-primary { background: var(--sipres-primary); border-color: var(--sipres-primary); }
+.compras-ui2c .btn-outline-primary { color: var(--sipres-primary); border-color: var(--sipres-primary-border); }
+.compras-ui2c .btn-outline-secondary { color: var(--sipres-text); background: var(--sipres-surface-muted); border-color: var(--sipres-border-strong); }
+.compras-ui2c .btn:focus-visible { outline: var(--sipres-focus-ring-width) solid var(--sipres-focus-ring-color); outline-offset: var(--sipres-focus-ring-offset); }
+
+.compras-ui2c.compras-comparativo .compras-card > .card-body { padding: 0.85rem; }
+.compras-ui2c.compras-comparativo .compras-card article { box-shadow: none; }
+.compras-ui2c.compras-comparativo .table { min-width: 980px; }
+
+@media (max-width: 1024px) {
+    .compras-ui2c .compras-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .compras-ui2c .compras-filter-search { grid-column: 1 / -1; }
+}
+
+@media (max-width: 767.98px) {
+    .embed-main:has(.compras-ui2c) { padding: 0.75rem; }
+    .compras-ui2c .compras-header { padding: 0; }
+    .compras-ui2c .compras-header .sipres-btn { width: 100%; }
+    .compras-ui2c .compras-metrics,
+    .compras-ui2c .compras-filter-grid { grid-template-columns: 1fr; }
+    .compras-ui2c .compras-filter-search { grid-column: auto; }
+    .compras-ui2c .compras-filter-actions .sipres-btn { width: 100%; }
+    .compras-ui2c .compras-pagination { justify-content: space-between; flex-wrap: wrap; }
+}

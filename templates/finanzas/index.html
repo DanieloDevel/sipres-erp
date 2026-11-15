@@ -8,20 +8,27 @@
 
 {% block extra_css %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261111.3">
+<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261115.1">
 {% endblock %}
 
 {% block content %}
-<div class="finanzas-page container-fluid" data-page-title="Finanzas">
-    <header class="finanzas-header">
-        <span class="finanzas-kicker">
-            <i class="bi bi-folder2" aria-hidden="true"></i>
-            Área Contable
-        </span>
-        <h1>Finanzas</h1>
-        <p>Gestión de prefacturas, comprobantes fiscales y seguimiento documental.</p>
+<div class="sipres-page finanzas-page container-fluid" data-page-title="Finanzas">
+    <header class="sipres-page-header finanzas-header">
+        <div class="sipres-page-header__content">
+            <span class="sipres-page-eyebrow finanzas-kicker">
+                <i class="bi bi-folder2" aria-hidden="true"></i>
+                Área Contable
+            </span>
+            <h1 class="sipres-page-title">Finanzas</h1>
+            <p class="sipres-page-subtitle">Gestión de prefacturas, comprobantes fiscales y seguimiento documental.</p>
+        </div>
+        <div class="sipres-page-actions">
+            <a class="sipres-btn sipres-btn-outline" href="{% url 'finanzas:emisores' %}?embed=1">
+                <i class="bi bi-building" aria-hidden="true"></i>
+                Consultar emisores fiscales
+            </a>
+        </div>
     </header>
-    <div class="finanzas-dashboard-actions"><a class="btn btn-outline-primary" href="{% url 'finanzas:emisores' %}?embed=1"><i class="bi bi-building"></i> Consultar emisores fiscales</a></div>
 
     <section class="finanzas-indicadores" aria-labelledby="finanzas-indicadores-titulo">
         <h2 id="finanzas-indicadores-titulo" class="visually-hidden">Indicadores fiscales</h2>
@@ -104,13 +111,13 @@
         </div>
     </section>
 
-    <section class="finanzas-card" aria-labelledby="documentos-fiscales-title">
-        <div class="finanzas-card-header">
+    <section class="finanzas-card sipres-table-panel" aria-labelledby="documentos-fiscales-title">
+        <div class="finanzas-card-header sipres-table-panel__header">
             <h2 id="documentos-fiscales-title">Documentos fiscales</h2>
             <p>Sin documentos registrados</p>
         </div>
-        <div class="table-responsive">
-            <table class="table align-middle mb-0 finanzas-documents-table">
+        <div class="table-responsive sipres-table-wrap">
+            <table class="table align-middle mb-0 sipres-table finanzas-documents-table">
                 <thead>
                     <tr>
                         <th scope="col">Documento</th>
@@ -127,7 +134,7 @@
                 <tbody>
                     <tr>
                         <td colspan="9">
-                            <div class="finanzas-empty">
+                            <div class="finanzas-empty sipres-empty-state">
                                 <span class="finanzas-empty-icon" aria-hidden="true">
                                     <i class="bi bi-folder2-open"></i>
                                 </span>

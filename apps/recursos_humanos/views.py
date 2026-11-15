@@ -780,7 +780,7 @@ def _contexto_catalogos_trabajadores(request, trabajadores, *, solo_bajas=False)
     parametros_orden["orden"] = (
         "antiguedad_desc" if orden_actual == "antiguedad_asc" else "antiguedad_asc"
     )
-    return {
+    contexto = {
         "trabajadores": trabajadores,
         "empresas": Empresa.objects.filter(activa=True).order_by("nombre_comercial"),
         "areas": Area.objects.filter(activa=True).order_by("nombre"),
@@ -796,6 +796,162 @@ def _contexto_catalogos_trabajadores(request, trabajadores, *, solo_bajas=False)
         "orden_antiguedad": orden_actual,
         "url_orden_antiguedad": parametros_orden.urlencode(),
     }
+    if (
+        not solo_bajas
+        and usuario_tiene_permiso(request.user, "RRHH", "crear")
+    ):
+        from apps.reglamento.models import ChecklistInduccion
+
+        contexto["inducciones_pendientes_alta"] = (
+            ChecklistInduccion.objects.select_related("registrado_por")
+            .filter(activo=True, trabajador__isnull=True)
+            .exclude(estado=ChecklistInduccion.EstadoChecklist.CANCELADO)
+            .order_by("-fecha_induccion", "-pk")
+        )
+    return contexto
+
+
+def _normalizar_referencia_induccion(valor):
+    if valor in (None, ""):
+        return None
+
+    texto = str(valor).strip()
+    if not texto.isdigit() or int(texto) <= 0:
+        raise ValidationError("La referencia de inducción no es válida.")
+    return int(texto)
+
+
+def _referencia_induccion_para_alta(request):
+    """Exige que GET y POST conserven la misma inducción durante el alta."""
+    referencia_get = _normalizar_referencia_induccion(
+        request.GET.get("induccion")
+    )
+    if request.method != "POST":
+        return referencia_get
+
+    referencia_post = _normalizar_referencia_induccion(
+        request.POST.get("induccion")
+    )
+    if referencia_get is None and referencia_post is None:
+        return None
+    if (
+        referencia_get is None
+        or referencia_post is None
+        or referencia_get != referencia_post
+    ):
+        raise ValidationError(
+            "La referencia de inducción cambió durante el alta. "
+            "Vuelve a abrir el registro desde la bandeja de RRHH."
+        )
+    return referencia_get
+
+
+def _induccion_para_alta(request, *, bloquear=False):
+    induccion_id = _referencia_induccion_para_alta(request)
+    if induccion_id is None:
+        return None
+
+    from apps.reglamento.models import ChecklistInduccion
+
+    # En la sección atómica se bloquea únicamente esta tabla. Evitamos
+    # select_related() para no intentar bloquear relaciones anulables en MariaDB.
+    queryset = ChecklistInduccion.objects.all()
+    if bloquear:
+        queryset = queryset.select_for_update()
+    try:
+        induccion = queryset.get(pk=induccion_id)
+    except ChecklistInduccion.DoesNotExist as error:
+        raise ValidationError(
+            "La inducción indicada no existe o dejó de estar disponible."
+        ) from error
+
+    if not induccion.activo:
+        raise ValidationError(
+            "La inducción está inactiva y no puede iniciar un alta de trabajador."
+        )
+    if induccion.estado == ChecklistInduccion.EstadoChecklist.CANCELADO:
+        raise ValidationError(
+            "La inducción está cancelada y no puede iniciar un alta de trabajador."
+        )
+    return induccion
+
+
+def _nombre_inicial_desde_induccion(nombre_completo):
+    """Separa solo para precarga editable; RRHH conserva la decisión final."""
+    partes = " ".join((nombre_completo or "").split()).split(" ")
+    if len(partes) >= 3:
+        return {
+            "nombre": " ".join(partes[:-2]),
+            "apellido_paterno": partes[-2],
+            "apellido_materno": partes[-1],
+        }
+    if len(partes) == 2:
+        return {"nombre": partes[0], "apellido_paterno": partes[1]}
+    return {"nombre": partes[0]} if partes and partes[0] else {}
+
+
+def _coincidencia_catalogo_unica(queryset, *, etiqueta, valor):
+    coincidencias = list(queryset.order_by("pk")[:2])
+    if len(coincidencias) == 1:
+        return coincidencias[0], None
+    if not coincidencias:
+        return None, (
+            f"No se encontró una opción activa de {etiqueta} para “{valor}”. "
+            "RRHH debe seleccionarla manualmente."
+        )
+    return None, (
+        f"Hay más de una opción activa de {etiqueta} para “{valor}”. "
+        "RRHH debe seleccionar la correcta manualmente."
+    )
+
+
+def _datos_iniciales_desde_induccion(induccion):
+    if not induccion:
+        return {}, []
+
+    iniciales = _nombre_inicial_desde_induccion(induccion.nombre_mostrado)
+    advertencias = [
+        "La fecha de inducción es solo una referencia; confirma por separado "
+        "la fecha laboral de ingreso."
+    ]
+
+    empresa, advertencia = _coincidencia_catalogo_unica(
+        Empresa.objects.filter(
+            activa=True,
+            nombre_comercial__iexact=induccion.empresa_mostrada,
+        ),
+        etiqueta="empresa",
+        valor=induccion.empresa_mostrada,
+    )
+    if advertencia:
+        advertencias.append(advertencia)
+    area, advertencia = _coincidencia_catalogo_unica(
+        Area.objects.filter(
+            activa=True,
+            nombre__iexact=induccion.area_mostrada,
+        ),
+        etiqueta="área",
+        valor=induccion.area_mostrada,
+    )
+    if advertencia:
+        advertencias.append(advertencia)
+    puesto, advertencia = _coincidencia_catalogo_unica(
+        Puesto.objects.filter(
+            activo=True,
+            nombre__iexact=induccion.puesto_mostrado,
+        ),
+        etiqueta="puesto",
+        valor=induccion.puesto_mostrado,
+    )
+    if advertencia:
+        advertencias.append(advertencia)
+    if empresa:
+        iniciales["empresa"] = empresa
+    if area:
+        iniciales["area"] = area
+    if puesto:
+        iniciales["puesto"] = puesto
+    return iniciales, advertencias
 
 
 @login_required
@@ -904,12 +1060,48 @@ def trabajadores_exportar(request):
 @login_required
 @permiso_modulo_required("RRHH", "crear")
 def trabajador_create(request):
+    error_referencia_induccion = None
+    try:
+        induccion = _induccion_para_alta(request)
+    except ValidationError as error:
+        induccion = None
+        error_referencia_induccion = error
+
+    if error_referencia_induccion and request.method != "POST":
+        for mensaje in error_referencia_induccion.messages:
+            messages.error(request, mensaje)
+        return redirect("recursos_humanos:trabajadores")
+
+    if induccion and induccion.trabajador_id:
+        messages.info(
+            request,
+            "Esta inducción ya está vinculada a un trabajador registrado.",
+        )
+        return redirect(
+            f"/recursos-humanos/trabajadores/{induccion.trabajador_id}/?embed=1"
+        )
+
     if request.method == "POST":
         form = TrabajadorForm(request.POST, request.FILES)
-
-        if form.is_valid():
+        if error_referencia_induccion:
+            form.is_valid()
+            for mensaje in error_referencia_induccion.messages:
+                form.add_error(None, mensaje)
+        elif form.is_valid():
             try:
                 with transaction.atomic():
+                    induccion_bloqueada = _induccion_para_alta(
+                        request,
+                        bloquear=True,
+                    )
+                    if (
+                        induccion_bloqueada
+                        and induccion_bloqueada.trabajador_id
+                    ):
+                        raise ValidationError(
+                            "La inducción ya fue utilizada para registrar a otro trabajador."
+                        )
+
                     trabajador = form.save(commit=False)
                     trabajador.estado_laboral = Trabajador.EstadoLaboral.ACTIVO
                     trabajador.activo = True
@@ -940,6 +1132,41 @@ def trabajador_create(request):
                         clave_deduplicacion=f"rrhh:trabajador:creado:{trabajador.pk}",
                     )
 
+                    if induccion_bloqueada:
+                        induccion_bloqueada.trabajador = trabajador
+                        induccion_bloqueada.save(update_fields=[
+                            "trabajador", "actualizado_en",
+                        ])
+                        registrar_evento_rrhh(
+                            accion="CHECKLIST_INDUCCION_ACTUALIZADO",
+                            descripcion=(
+                                "Se vinculó un checklist de inducción con el alta "
+                                "formal de un trabajador."
+                            ),
+                            entidad_tipo="ChecklistInduccion",
+                            entidad_id=induccion_bloqueada.pk,
+                            entidad_etiqueta=(
+                                f"Checklist {induccion_bloqueada.pk}"
+                            ),
+                            actor=request.user,
+                            referencias={
+                                "checklist_id": induccion_bloqueada.pk,
+                                "trabajador_id": trabajador.pk,
+                                "empresa_id": trabajador.empresa_id,
+                                "area_id": trabajador.area_id,
+                                "puesto_id": trabajador.puesto_id,
+                            },
+                            metadatos={
+                                "campos_modificados": ["trabajador"],
+                                "canal": "ALTA_RRHH_DESDE_INDUCCION",
+                            },
+                            modulo="REGLAMENTO",
+                            clave_deduplicacion=(
+                                "reglamento:checklist:"
+                                f"{induccion_bloqueada.pk}:trabajador:{trabajador.pk}"
+                            ),
+                        )
+
             except IntegrityError:
                 form.add_error(
                     None,
@@ -963,8 +1190,14 @@ def trabajador_create(request):
                     },
                 )
 
+        advertencias_precarga = []
     else:
-        form = TrabajadorForm()
+        iniciales, advertencias_precarga = _datos_iniciales_desde_induccion(
+            induccion
+        )
+        form = TrabajadorForm(
+            initial=iniciales,
+        )
 
     return render(
         request,
@@ -973,6 +1206,8 @@ def trabajador_create(request):
             "form": form,
             "modo": "crear",
             "titulo": "Nuevo trabajador",
+            "induccion_origen": induccion,
+            "advertencias_precarga": advertencias_precarga,
         },
     )
 

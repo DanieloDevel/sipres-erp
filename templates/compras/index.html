@@ -3,22 +3,41 @@
 {% block title %}Compras | SiPREs{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}
 {% block content %}
-<main class="compras-page container-fluid py-4">
-  <header class="compras-header mb-4">
-    <div><span class="compras-kicker"><i class="bi bi-cart-check"></i> Compras</span><h1>Panel principal</h1><p>Necesidades de material recibidas desde servicios y reabastecimiento.</p></div>
-    <div class="d-flex gap-2 flex-wrap">
-      <a class="btn btn-primary" href="{% url 'compras:propuestas_autorizadas' %}?embed=1"><i class="bi bi-file-earmark-plus"></i> Capturar propuestas</a>
-      <a class="btn btn-outline-primary" href="{% url 'compras:solicitudes' %}?embed=1"><i class="bi bi-inbox"></i> Ver solicitudes</a>
+<main class="compras-page compras-ui2c sipres-page container-fluid">
+  <header class="compras-header sipres-page-header">
+    <div class="sipres-page-header__content">
+      <span class="compras-kicker sipres-page-eyebrow"><i class="bi bi-cart-check"></i> Compras</span>
+      <h1 class="sipres-page-title">Panel principal</h1>
+      <p class="sipres-page-subtitle">Necesidades de material recibidas desde servicios y reabastecimiento.</p>
+    </div>
+    <div class="sipres-page-actions">
+      <a class="sipres-btn sipres-btn-primary" href="{% url 'compras:propuestas_autorizadas' %}?embed=1"><i class="bi bi-file-earmark-plus"></i> Capturar propuestas</a>
+      <a class="sipres-btn sipres-btn-outline" href="{% url 'compras:solicitudes' %}?embed=1"><i class="bi bi-inbox"></i> Ver solicitudes</a>
     </div>
   </header>
-  <section class="row g-3 mb-4">
-    <div class="col-md-4"><div class="compras-metric"><span>Total recibidas</span><strong>{{ resumen.total|default:0 }}</strong></div></div>
-    <div class="col-md-4"><div class="compras-metric"><span>Servicios</span><strong>{{ resumen.servicios|default:0 }}</strong></div></div>
-    <div class="col-md-4"><div class="compras-metric"><span>Reabastecimiento</span><strong>{{ resumen.reabastecimientos|default:0 }}</strong></div></div>
+
+  <section class="compras-metrics" aria-label="Resumen de solicitudes">
+    <div class="compras-metric"><span>Total recibidas</span><strong>{{ resumen.total|default:0 }}</strong></div>
+    <div class="compras-metric"><span>Servicios</span><strong>{{ resumen.servicios|default:0 }}</strong></div>
+    <div class="compras-metric"><span>Reabastecimiento</span><strong>{{ resumen.reabastecimientos|default:0 }}</strong></div>
   </section>
-  <section class="card compras-card"><div class="card-body"><div class="d-flex justify-content-between align-items-center mb-3"><h2 class="h5 mb-0">Solicitudes recientes</h2></div>
-    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Folio</th><th>Origen</th><th>Prioridad</th><th>Responsable</th><th>Fecha</th></tr></thead><tbody>
-    {% for item in recientes %}<tr><td><a href="{% url 'compras:solicitud_detalle' item.pk %}?embed=1">{{ item.folio }}</a></td><td>{{ item.get_origen_display }}</td><td>{{ item.get_prioridad_display }}</td><td>{{ item.solicitada_por.get_full_name|default:item.solicitada_por.username }}</td><td>{{ item.creado_en|date:'d/m/Y H:i' }}</td></tr>{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">No hay solicitudes de compra.</td></tr>{% endfor %}
-    </tbody></table></div></div></section>
+
+  <section class="card compras-card sipres-card">
+    <div class="card-body">
+      <div class="compras-section-header"><h2 class="sipres-card__title">Solicitudes recientes</h2></div>
+      <div class="table-responsive sipres-table-wrap">
+        <table class="table sipres-table align-middle">
+          <thead><tr><th>Folio</th><th>Origen</th><th>Prioridad</th><th>Responsable</th><th>Fecha</th></tr></thead>
+          <tbody>
+          {% for item in recientes %}
+            <tr><td><a href="{% url 'compras:solicitud_detalle' item.pk %}?embed=1">{{ item.folio }}</a></td><td>{{ item.get_origen_display }}</td><td>{{ item.get_prioridad_display }}</td><td>{{ item.solicitada_por.get_full_name|default:item.solicitada_por.username }}</td><td>{{ item.creado_en|date:'d/m/Y H:i' }}</td></tr>
+          {% empty %}
+            <tr><td colspan="5" class="compras-empty" role="status"><i class="bi bi-inbox"></i><strong>No hay solicitudes de compra</strong><span>Las solicitudes recibidas aparecerán en esta bandeja.</span></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
 </main>
 {% endblock %}

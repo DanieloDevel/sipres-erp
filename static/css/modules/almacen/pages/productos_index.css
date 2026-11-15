@@ -167,3 +167,31 @@
         flex-direction: column;
     }
 }
+
+/* UI-2C: adopción institucional limitada al catálogo de productos. */
+.almacen-productos-page.sipres-page { gap: 14px; }
+.almacen-productos-page .almacen-productos-header { margin-bottom: 0; }
+.almacen-productos-page .almacen-modulo-label {
+    margin-bottom: 6px;
+    padding: 0;
+    color: var(--sipres-primary-dark);
+    background: transparent;
+    border: 0;
+}
+.almacen-productos-page .almacen-productos-filter-card,
+.almacen-productos-page .almacen-productos-table-card {
+    margin-bottom: 0;
+    border-color: var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: none;
+}
+.almacen-productos-page .almacen-productos-table-card { padding: 0; overflow: hidden; }
+.almacen-productos-page .almacen-productos-table-card > .sipres-table-wrap { border: 0; border-radius: inherit; }
+.almacen-productos-page .almacen-productos-table thead th {
+    padding: 0.68rem 0.72rem;
+    background: var(--sipres-primary-dark);
+    font-weight: 750;
+}
+.almacen-productos-page .almacen-productos-table tbody td { padding: 0.68rem 0.72rem; }
+.almacen-productos-page .almacen-productos-table tbody tr:hover { background: var(--sipres-surface-hover); }
+.almacen-productos-page .almacen-empty { padding: 1.6rem 1rem !important; }

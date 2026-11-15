@@ -1,24 +1,28 @@
 .ui-page {
     display: flex;
     flex-direction: column;
-    gap: 15px;
+    gap: 18px;
 }
 
 .ui-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 2px 3px;
 }
 
 .ui-header h2 {
     margin: 0;
-    font-size: 1.25rem;
-    font-weight: 850;
+    font-size: 1.3rem;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
 }
 
 .ui-header p {
-    margin: 4px 0 0;
+    margin: 6px 0 0;
     color: var(--text-secondary);
     font-size: 0.9rem;
 }
@@ -36,7 +40,7 @@
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 18px;
     color: var(--sipres-text);
     font-size: 0.9rem;
 }
@@ -45,10 +49,25 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 18px;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 2px 3px;
 }
 
 .sipres-page-header__content { min-width: 0; }
+
+.sipres-page-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    color: var(--sipres-primary-dark);
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    text-transform: uppercase;
+}
 
 .sipres-page-title {
     margin: 0;
@@ -59,9 +78,15 @@
     letter-spacing: -0.025em;
 }
 
+.sipres-page-title i {
+    margin-right: 0.35rem;
+    color: var(--sipres-primary);
+    font-size: 0.86em;
+}
+
 .sipres-page-subtitle {
     max-width: 760px;
-    margin: 6px 0 0;
+    margin: 8px 0 0;
     color: var(--sipres-muted);
     font-size: 0.88rem;
     line-height: 1.45;
@@ -71,7 +96,29 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.sipres-toolbar {
+    min-width: 0;
+    padding: 14px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: var(--sipres-surface);
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.sipres-toolbar__group {
+    min-width: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
     flex-wrap: wrap;
 }
 
@@ -114,5 +161,9 @@
     .sipres-page-actions {
         width: 100%;
         justify-content: flex-start;
+    }
+    .sipres-toolbar,
+    .sipres-toolbar__group {
+        align-items: stretch;
     }
 }

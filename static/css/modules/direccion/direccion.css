@@ -189,3 +189,113 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Dashboard ejecutivo: el scroll horizontal pertenece a las tablas, no a la vista. */
+.direccion-dashboard-page {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+}
+
+.direccion-dashboard-page > *,
+.direccion-dashboard-page .ui-dashboard-grid,
+.direccion-dashboard-page .ui-kpi-card,
+.direccion-dashboard-page .ui-card {
+    min-width: 0;
+}
+
+.direccion-dashboard-page > .row {
+    width: 100%;
+    margin-right: 0;
+    margin-left: 0;
+}
+
+.direccion-dashboard-page canvas {
+    max-width: 100% !important;
+}
+
+.direccion-dashboard-filter-card {
+    padding: 17px;
+}
+
+.direccion-dashboard-filters {
+    margin-right: 0;
+    margin-left: 0;
+}
+
+.direccion-dashboard-filters > :first-child {
+    padding-left: 0;
+}
+
+.direccion-dashboard-filters > :last-child {
+    padding-right: 0;
+}
+
+.direccion-dashboard-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.direccion-dashboard-kpis .ui-kpi-card {
+    min-height: 78px;
+    gap: 11px;
+    padding: 12px 13px;
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.direccion-dashboard-kpis .ui-kpi-card:hover {
+    transform: none;
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.direccion-dashboard-kpis .ui-kpi-card > i {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    border-radius: 10px;
+    font-size: 1rem;
+}
+
+.direccion-dashboard-kpis .ui-kpi-card > div {
+    min-width: 0;
+}
+
+.direccion-dashboard-kpis .ui-kpi-card span {
+    font-size: .74rem;
+    line-height: 1.2;
+}
+
+.direccion-dashboard-kpis .ui-kpi-card strong {
+    margin: 2px 0;
+    font-size: 1.35rem;
+    line-height: 1;
+}
+
+.direccion-dashboard-kpis .ui-kpi-card small {
+    display: block;
+    color: var(--sipres-muted);
+    font-size: .68rem;
+    line-height: 1.25;
+}
+
+@media (max-width: 1199.98px) {
+    .direccion-dashboard-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .direccion-dashboard-filters > * {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .direccion-dashboard-kpis {
+        grid-template-columns: 1fr;
+        gap: 9px;
+    }
+
+}

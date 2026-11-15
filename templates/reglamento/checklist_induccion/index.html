@@ -4,40 +4,41 @@
 {% block title %}Checklist de inducción{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/reglamento/checklist_induccion.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/reglamento/checklist_induccion.css' %}?v=20261115.1">
 {% endblock %}
 
 {% block content %}
-<div class="ui-page">
+<div class="ui-page sipres-page checklist-page">
 
-    <div class="ui-header">
-        <div>
-            <span class="ui-kicker">Reglamento</span>
-            <h1>Checklist de inducción</h1>
-            <p>
-                Registra la inducción inicial del personal de nuevo ingreso, genera el archivo Word
-                con las casillas marcadas y conserva el documento firmado como evidencia.
+    <header class="sipres-page-header checklist-page-header">
+        <div class="sipres-page-header__content">
+            <span class="sipres-page-eyebrow">Reglamento</span>
+            <h1 class="sipres-page-title">Checklist de inducción</h1>
+            <p class="sipres-page-subtitle">
+                Registra el nuevo ingreso, realiza la inducción y prepara la evidencia que RRHH
+                podrá utilizar para completar el alta laboral formal.
             </p>
         </div>
 
-        <div class="ui-header-actions">
+        <div class="sipres-page-actions">
             <a href="{% url 'reglamento:checklist_induccion' %}?embed=1"
-               class="btn btn-light"
+               class="sipres-btn sipres-btn-secondary"
                data-sipres-page-loader="true">
                 <i class="bi bi-arrow-clockwise"></i>
                 Actualizar
             </a>
         </div>
-    </div>
+    </header>
 
     <div class="ui-grid ui-grid-2">
 
             {% if puede_crear_checklist %}
-        <section class="ui-card">
+        <section class="ui-card sipres-card checklist-card checklist-card--form">
             <div class="ui-card-header">
                 <div>
-                    <h2>Nuevo checklist</h2>
-                    <p>Captura los datos básicos de la persona que recibirá la inducción.</p>
+                    <span class="checklist-step">Paso 1</span>
+                    <h2>Datos del nuevo ingreso</h2>
+                    <p>Captura la información inicial. La empresa se asigna internamente a GDS.</p>
                 </div>
             </div>
 
@@ -46,6 +47,12 @@
                 class="ui-form"
                 data-sipres-page-loader="true">
                 {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    <div class="sipres-alert sipres-alert-danger" role="alert">
+                        {{ form.non_field_errors }}
+                    </div>
+                {% endif %}
 
                 <div class="ui-form-group">
                     <label for="{{ form.nombre_persona.id_for_label }}">Nombre completo</label>
@@ -58,35 +65,33 @@
                     {% endif %}
                 </div>
 
-                <div class="ui-form-group">
-                    <label for="{{ form.empresa_texto.id_for_label }}">Empresa</label>
-                    {{ form.empresa_texto }}
+                <div class="checklist-institution" aria-label="Empresa asignada">
+                    <i class="bi bi-building-check"></i>
+                    <div>
+                        <span>Empresa</span>
+                        <strong>GDS</strong>
+                        <small>Se valida contra el catálogo institucional al guardar.</small>
+                    </div>
+                </div>
 
-                    {% if form.empresa_texto.errors %}
+                <div class="ui-form-group">
+                    <label for="{{ form.area.id_for_label }}">Área</label>
+                    {{ form.area }}
+
+                    {% if form.area.errors %}
                         <div class="ui-field-error">
-                            {{ form.empresa_texto.errors.0 }}
+                            {{ form.area.errors.0 }}
                         </div>
                     {% endif %}
                 </div>
 
                 <div class="ui-form-group">
-                    <label for="{{ form.area_texto.id_for_label }}">Área</label>
-                    {{ form.area_texto }}
+                    <label for="{{ form.puesto.id_for_label }}">Puesto</label>
+                    {{ form.puesto }}
 
-                    {% if form.area_texto.errors %}
+                    {% if form.puesto.errors %}
                         <div class="ui-field-error">
-                            {{ form.area_texto.errors.0 }}
-                        </div>
-                    {% endif %}
-                </div>
-
-                <div class="ui-form-group">
-                    <label for="{{ form.puesto_texto.id_for_label }}">Puesto</label>
-                    {{ form.puesto_texto }}
-
-                    {% if form.puesto_texto.errors %}
-                        <div class="ui-field-error">
-                            {{ form.puesto_texto.errors.0 }}
+                            {{ form.puesto.errors.0 }}
                         </div>
                     {% endif %}
                 </div>
@@ -113,8 +118,8 @@
                     {% endif %}
                 </div>
 
-                <div class="ui-actions">
-                    <button type="submit" class="btn btn-primary">
+                <div class="ui-actions checklist-form-actions">
+                    <button type="submit" class="sipres-btn sipres-btn-primary">
                         <i class="bi bi-plus-circle"></i>
                         Crear checklist
                     </button>
@@ -122,7 +127,7 @@
             </form>
         </section>
         {% else %}
-        <section class="ui-card">
+        <section class="ui-card sipres-card checklist-card checklist-card--form">
             <div class="ui-card-header">
                 <div>
                     <h2>Nuevo checklist</h2>
@@ -137,58 +142,58 @@
         </section>
         {% endif %}
 
-        <section class="ui-card">
+        <section class="ui-card sipres-card checklist-card checklist-card--process">
             <div class="ui-card-header">
                 <div>
-                    <h2>Indicaciones</h2>
-                    <p>Flujo recomendado para el primer día de ingreso.</p>
+                    <span class="checklist-step">Proceso</span>
+                    <h2>De la inducción al alta</h2>
+                    <p>Cada etapa conserva su responsabilidad y sus permisos actuales.</p>
                 </div>
             </div>
 
             <div class="ui-info-list">
                 <div class="ui-info-item">
                     <i class="bi bi-person-plus"></i>
-                    <span>Captura el nombre de la persona, aunque todavía no esté registrada en RH.</span>
+                    <span><strong>1. Registrar.</strong> Captura los datos disponibles del nuevo ingreso.</span>
                 </div>
 
                 <div class="ui-info-item">
                     <i class="bi bi-check2-square"></i>
-                    <span>Marca todos los puntos de inducción.</span>
+                    <span><strong>2. Realizar.</strong> Marca los temas conforme se expliquen.</span>
                 </div>
 
                 <div class="ui-info-item">
                     <i class="bi bi-printer"></i>
-                    <span>Genera el archivo Word con las casillas marcadas y línea de firma.</span>
+                    <span><strong>3. Evidenciar.</strong> Genera el Word y conserva la firma física.</span>
                 </div>
 
                 <div class="ui-info-item">
                     <i class="bi bi-pen"></i>
-                    <span>La persona firma físicamente el documento.</span>
+                    <span><strong>4. Enviar a RRHH.</strong> El registro queda disponible para el alta laboral.</span>
                 </div>
 
                 <div class="ui-info-item">
                     <i class="bi bi-folder-check"></i>
-                    <span>El Word impreso se firma físicamente y el archivo firmado se guarda como evidencia.</span>
+                    <span><strong>5. Completar.</strong> RRHH valida, complementa y confirma al trabajador.</span>
                 </div>
             </div>
         </section>
 
     </div>
 
-    <section class="ui-card">
-        <div class="ui-card-header">
+    <section class="ui-card sipres-table-panel checklist-table-panel">
+        <div class="ui-card-header sipres-table-panel__header">
             <div>
                 <h2>Checklists registrados</h2>
                 <p>Consulta el avance y estado de cada inducción.</p>
             </div>
         </div>
 
-        <div class="ui-table-responsive">
-            <table class="ui-table">
+        <div class="ui-table-responsive sipres-table-wrap">
+            <table class="ui-table sipres-table">
                 <thead>
                     <tr>
                         <th>Persona</th>
-                        <th>Empresa</th>
                         <th>Área / Puesto</th>
                         <th>Fecha</th>
                         <th>Avance</th>
@@ -215,10 +220,6 @@
                             </td>
 
                             <td>
-                                {{ checklist.empresa_mostrada }}
-                            </td>
-
-                            <td>
                                 {{ checklist.area_mostrada }}
 
                                 <span class="ui-muted d-block">
@@ -237,31 +238,49 @@
 
                             <td>
                                 {% if checklist.estado == 'EN_PROCESO' %}
-                                    <span class="badge bg-warning text-dark">En proceso</span>
+                                    <span class="sipres-badge sipres-badge--warning">En proceso</span>
                                 {% elif checklist.estado == 'LISTO_PARA_FIRMA' %}
-                                    <span class="badge bg-primary">Listo para firma</span>
+                                    <span class="sipres-badge sipres-badge--info">Listo para firma</span>
                                 {% elif checklist.estado == 'FIRMADO_FISICO' %}
-                                    <span class="badge bg-success">Firmado físico</span>
+                                    <span class="sipres-badge sipres-badge--success">Firmado físico</span>
                                 {% elif checklist.estado == 'CANCELADO' %}
-                                    <span class="badge bg-secondary">Cancelado</span>
+                                    <span class="sipres-badge sipres-badge--danger">Cancelado</span>
                                 {% else %}
-                                    <span class="badge bg-light text-dark">{{ checklist.get_estado_display }}</span>
+                                    <span class="sipres-badge sipres-badge--muted">{{ checklist.get_estado_display }}</span>
                                 {% endif %}
                             </td>
 
                             <td class="text-end">
-                                <a href="{% url 'reglamento:checklist_induccion_detail' checklist.id %}?embed=1"
-                                   class="btn btn-sm btn-primary"
-                                   data-sipres-page-loader="true">
-                                    <i class="bi bi-eye"></i>
-                                    Abrir
-                                </a>
+                                <div class="checklist-row-actions">
+                                    <a href="{% url 'reglamento:checklist_induccion_detail' checklist.id %}?embed=1"
+                                       class="sipres-btn sipres-btn-outline sipres-btn-sm"
+                                       data-sipres-page-loader="true">
+                                        <i class="bi bi-eye"></i>
+                                        Abrir
+                                    </a>
+                                    {% if checklist.trabajador_id %}
+                                        <span class="checklist-linked-label">
+                                            <i class="bi bi-person-check"></i> Alta vinculada
+                                        </span>
+                                    {% elif puede_registrar_trabajador %}
+                                        <a href="{% url 'recursos_humanos:trabajador_create' %}?embed=1&amp;induccion={{ checklist.id }}"
+                                           class="sipres-btn sipres-btn-primary sipres-btn-sm"
+                                           data-sipres-page-loader="true">
+                                            <i class="bi bi-person-plus"></i>
+                                            Registrar trabajador
+                                        </a>
+                                    {% endif %}
+                                </div>
                             </td>
                         </tr>
                     {% empty %}
                         <tr>
-                            <td colspan="7" class="text-center ui-muted">
-                                Todavía no hay checklists de inducción registrados.
+                            <td colspan="6">
+                                <div class="ui-empty sipres-empty-state">
+                                    <i class="bi bi-clipboard2-check" aria-hidden="true"></i>
+                                    <h4>Sin checklists registrados</h4>
+                                    <p>Todavía no hay procesos de inducción disponibles para consultar.</p>
+                                </div>
                             </td>
                         </tr>
                     {% endfor %}

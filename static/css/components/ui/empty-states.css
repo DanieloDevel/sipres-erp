@@ -21,3 +21,29 @@
 .ui-empty p {
     margin: 6px 0 0;
 }
+
+.sipres-empty-state {
+    min-height: 150px;
+    margin: 0.7rem;
+    padding: 1.35rem;
+    color: var(--sipres-muted);
+    background: var(--sipres-surface-muted);
+    border: 1px dashed var(--sipres-border-strong);
+    border-radius: var(--sipres-radius-md);
+}
+
+.sipres-empty-state i {
+    color: var(--sipres-primary);
+    font-size: 1.75rem;
+}
+
+.sipres-empty-state h4 {
+    color: var(--sipres-text);
+    font-size: 0.92rem;
+    font-weight: 800;
+}
+
+.sipres-empty-state p {
+    max-width: 520px;
+    font-size: 0.8rem;
+}

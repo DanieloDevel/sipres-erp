@@ -1,30 +1,35 @@
-<header class="app-topbar">
+<header class="app-topbar" aria-label="Barra principal">
 
     <div class="topbar-left">
 
         <button class="topbar-mobile-menu-btn"
                 type="button"
                 id="mobileSidebarToggle"
-                title="Abrir menú">
-            <i class="bi bi-list"></i>
+                title="Abrir menú"
+                aria-label="Abrir menú principal"
+                aria-controls="appSidebar"
+                aria-expanded="false">
+            <i class="bi bi-list" aria-hidden="true"></i>
         </button>
-
-        <div>
-            <h1 class="topbar-title">SiPREs - Sistema de Planeación de Recursos Empresariales</h1>
-        </div>
     </div>
 
-    <div class="topbar-message-slot">
-        <div id="sipresGlobalMessages"
-             class="sipres-global-messages"
-             aria-live="polite"
-             aria-atomic="true">
+    <div class="topbar-workspace" aria-label="Pestañas de trabajo">
+        <div class="workspace-tabs" id="workspaceTabs" role="tablist"
+             aria-label="Módulos y registros abiertos">
+            <button class="workspace-tab active" type="button"
+                    role="tab" aria-selected="true" tabindex="0"
+                    aria-controls="workspace-panel-mi-espacio"
+                    data-tab-id="mi-espacio" data-title="Mi Espacio">
+                <i class="bi bi-person-circle" aria-hidden="true"></i>
+                <span>Mi espacio</span>
+            </button>
         </div>
     </div>
 
     <div class="topbar-right">
-        <button class="topbar-icon-btn" type="button" title="Buscar">
-            <i class="bi bi-search"></i>
+        <button class="topbar-icon-btn" type="button" title="Buscar"
+                aria-label="Buscar en SiPREs">
+            <i class="bi bi-search" aria-hidden="true"></i>
         </button>
 
         <div class="topbar-notification-wrapper">
@@ -32,18 +37,24 @@
             <button class="topbar-icon-btn topbar-notification-btn"
                     type="button"
                     title="Notificaciones"
+                    aria-label="Notificaciones"
+                    aria-haspopup="true"
+                    aria-expanded="false"
+                    aria-controls="topbarNotificationPanel"
                     id="topbarNotificationBtn"
                     data-notificaciones-url="{% url 'sistema:notificaciones_sistema' %}"
                     data-marcar-vista-base-url="/sistema/notificaciones/"
                     data-csrf-token="{{ csrf_token }}">
-                <i class="bi bi-bell"></i>
-                <span class="topbar-notification-count" id="topbarNotificationCount">0</span>
+                <i class="bi bi-bell topbar-notification-bell" aria-hidden="true"></i>
+                <span class="topbar-notification-count" id="topbarNotificationCount"
+                      aria-hidden="true">0</span>
             </button>
 
-            <div class="topbar-notification-panel" id="topbarNotificationPanel">
+            <div class="topbar-notification-panel" id="topbarNotificationPanel"
+                 role="dialog" aria-label="Notificaciones pendientes" hidden>
                 <div class="topbar-notification-header">
                     <strong>Notificaciones</strong>
-                    <small id="topbarNotificationSummary">Sin pendientes</small>
+                    <small id="topbarNotificationSummary" aria-live="polite">Sin pendientes</small>
                 </div>
 
                 <div class="topbar-notification-list" id="topbarNotificationList">
@@ -58,7 +69,7 @@
 
         <div class="topbar-user">
             <div class="topbar-user-avatar">
-                <i class="bi bi-person-fill"></i>
+                <i class="bi bi-person-fill" aria-hidden="true"></i>
             </div>
             <div class="topbar-user-info">
                 <span class="topbar-user-name">
@@ -80,8 +91,9 @@
             {% csrf_token %}
             <button class="topbar-icon-btn js-sipres-logout-btn"
                     type="submit"
-                    title="Cerrar sesión">
-                <i class="bi bi-box-arrow-right"></i>
+                    title="Cerrar sesión"
+                    aria-label="Cerrar sesión">
+                <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
             </button>
         </form>
     </div>

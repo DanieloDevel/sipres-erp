@@ -108,3 +108,31 @@
         justify-content: flex-end;
     }
 }
+
+/* UI-2C: adopción institucional limitada al listado de ubicaciones. */
+.almacen-ubicaciones-page.sipres-page { gap: 14px; }
+.almacen-ubicaciones-page .almacen-ubicaciones-header { margin-bottom: 0; }
+.almacen-ubicaciones-page .almacen-modulo-label {
+    margin-bottom: 6px;
+    padding: 0;
+    color: var(--sipres-primary-dark);
+    background: transparent;
+    border: 0;
+}
+.almacen-ubicaciones-page .almacen-ubicaciones-filter-card,
+.almacen-ubicaciones-page .almacen-ubicaciones-table-card {
+    margin-bottom: 0;
+    border-color: var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: none;
+}
+.almacen-ubicaciones-page .almacen-ubicaciones-table-card { padding: 0; overflow: hidden; }
+.almacen-ubicaciones-page .almacen-ubicaciones-table-card > .sipres-table-wrap { border: 0; border-radius: inherit; }
+.almacen-ubicaciones-page .almacen-ubicaciones-table thead th {
+    padding: 0.68rem 0.72rem;
+    background: var(--sipres-primary-dark);
+    font-weight: 750;
+}
+.almacen-ubicaciones-page .almacen-ubicaciones-table tbody td { padding: 0.68rem 0.72rem; }
+.almacen-ubicaciones-page .almacen-ubicaciones-table tbody tr:hover { background: var(--sipres-surface-hover); }
+.almacen-ubicaciones-page .almacen-empty { padding: 1.6rem 1rem !important; }

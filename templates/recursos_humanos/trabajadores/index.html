@@ -16,44 +16,109 @@
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}?v=20261115.2">
 {% endblock %}
 
 {% block content %}
 {% tiene_permiso user "RRHH" "crear" as puede_crear_rh %}
 {% tiene_permiso user "RRHH" "editar" as puede_editar_rh %}
 
-<section class="ui-page">
+<section class="ui-page trabajadores-page">
 
-    <div class="ui-header">
-        <div>
-            <h2>
+    <header class="sipres-page-header trabajadores-page-header">
+        <div class="sipres-page-header__content">
+            <span class="sipres-page-eyebrow">Recursos Humanos</span>
+            <h1 class="sipres-page-title">
                 <i class="bi bi-person-lines-fill"></i>
                 {% if solo_bajas %}Trabajadores dados de baja{% else %}Trabajadores{% endif %}
-            </h2>
-            <p>{% if solo_bajas %}Historial de personal que ya no se encuentra activo.{% else %}Registro y administración de trabajadores activos de la empresa.{% endif %}</p>
+            </h1>
+            <p class="sipres-page-subtitle">{% if solo_bajas %}Historial de personal que ya no se encuentra activo.{% else %}Registro y administración de trabajadores activos de la empresa.{% endif %}</p>
         </div>
 
-        <div class="d-flex gap-2 flex-wrap">
-            <a href="{% url 'recursos_humanos:personal_externo' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="ui-btn-light"><i class="bi bi-person-badge"></i> Personal externo</a>
-            <button type="button" class="ui-btn-light" data-bs-toggle="modal" data-bs-target="#modalFiltrosTrabajadores">
+        <div class="sipres-page-actions sipres-table-header-tools trabajadores-header-tools" aria-label="Búsqueda y acciones del listado de trabajadores">
+            <div class="sipres-table-search trabajadores-live-search">
+                <i class="bi bi-search sipres-table-search__icon" aria-hidden="true"></i>
+                <label class="visually-hidden" for="trabajadorSearch">Buscar en los trabajadores visibles</label>
+                <input id="trabajadorSearch"
+                       class="sipres-table-search__input"
+                       type="search"
+                       placeholder="Buscar por nombre, CURP, RFC, área..."
+                       autocomplete="off"
+                       spellcheck="false"
+                       aria-controls="trabajadoresTable"
+                       data-sipres-live-search
+                       data-sipres-live-search-target="#trabajadoresTable"
+                       data-sipres-live-search-empty="#trabajadoresLiveSearchEmpty"
+                       data-sipres-live-search-status="#trabajadoresLiveSearchStatus"
+                       data-sipres-live-search-label="trabajadores">
+            </div>
+            <a href="{% url 'recursos_humanos:personal_externo' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="sipres-btn sipres-btn-secondary"><i class="bi bi-person-badge"></i> Personal externo</a>
+            <button type="button" class="sipres-btn sipres-btn-secondary" data-bs-toggle="modal" data-bs-target="#modalFiltrosTrabajadores">
                 <i class="bi bi-funnel"></i> Filtros
                 {% if cantidad_filtros_activos %}<span class="trabajadores-filter-count" aria-label="{{ cantidad_filtros_activos }} filtros activos">{{ cantidad_filtros_activos }}</span>{% endif %}
             </button>
             {% if solo_bajas %}
-            <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="ui-btn-light"><i class="bi bi-people"></i> Ver activos</a>
+            <a href="{% url 'recursos_humanos:trabajadores' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="sipres-btn sipres-btn-secondary"><i class="bi bi-people"></i> Ver activos</a>
             {% else %}
-            <a href="{% url 'recursos_humanos:trabajadores_bajas' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="ui-btn-light"><i class="bi bi-person-x"></i> Ver bajas</a>
+            <a href="{% url 'recursos_humanos:trabajadores_bajas' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="sipres-btn sipres-btn-secondary"><i class="bi bi-person-x"></i> Ver bajas</a>
             {% endif %}
             {% if puede_editar_rh %}
-            <a href="{% url 'recursos_humanos:trabajadores_exportar' %}?{{ request.GET.urlencode }}" class="ui-btn-light" title="Incluye activos y bajas en hojas separadas. Conserva los filtros de búsqueda, sexo, empresa, área y puesto, no el filtro de estado laboral."><i class="bi bi-file-earmark-excel"></i> Excel: activos y bajas</a>
+            <a href="{% url 'recursos_humanos:trabajadores_exportar' %}?{{ request.GET.urlencode }}" class="sipres-btn sipres-btn-outline" title="Incluye activos y bajas en hojas separadas. Conserva los filtros de búsqueda, sexo, empresa, área y puesto, no el filtro de estado laboral."><i class="bi bi-file-earmark-excel"></i> Excel: activos y bajas</a>
             {% endif %}
             {% if puede_crear_rh and not solo_bajas %}
-            <a href="{% url 'recursos_humanos:trabajador_create' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="ui-btn-primary"><i class="bi bi-plus-circle"></i> Nuevo trabajador</a>
+            <a href="{% url 'recursos_humanos:trabajador_create' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" class="sipres-btn sipres-btn-primary"><i class="bi bi-plus-circle"></i> Nuevo trabajador</a>
             {% endif %}
         </div>
-    </div>
+    </header>
+
+    <p id="trabajadoresLiveSearchStatus" class="visually-hidden" role="status" aria-live="polite"></p>
+
+    {% if inducciones_pendientes_alta %}
+    <section class="ui-card rrhh-inducciones-pendientes" aria-labelledby="induccionesPendientesTitulo">
+        <div class="rrhh-inducciones-pendientes__header">
+            <div>
+                <span class="sipres-page-eyebrow">Inducción</span>
+                <h2 id="induccionesPendientesTitulo">Nuevos ingresos pendientes de alta</h2>
+                <p>Registros de inducción disponibles para precargar el alta formal en RRHH.</p>
+            </div>
+            <span class="sipres-badge sipres-badge--warning">{{ inducciones_pendientes_alta|length }} pendientes</span>
+        </div>
+        <div class="ui-table-wrap sipres-table-wrap">
+            <table class="ui-table sipres-table rrhh-inducciones-table">
+                <thead>
+                    <tr>
+                        <th>Persona</th>
+                        <th>Área / Puesto</th>
+                        <th>Inducción</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for induccion in inducciones_pendientes_alta %}
+                    <tr>
+                        <td><strong>{{ induccion.nombre_mostrado }}</strong></td>
+                        <td>
+                            {{ induccion.area_mostrada }}
+                            <small>{{ induccion.puesto_mostrado }}</small>
+                        </td>
+                        <td>{{ induccion.fecha_induccion|date:"d/m/Y" }}</td>
+                        <td><span class="sipres-badge sipres-badge--muted">{{ induccion.get_estado_display }}</span></td>
+                        <td class="text-end">
+                            <a href="{% url 'recursos_humanos:trabajador_create' %}?embed=1&amp;induccion={{ induccion.id }}{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}"
+                               class="sipres-btn sipres-btn-primary sipres-btn-sm"
+                               data-sipres-page-loader="true">
+                                <i class="bi bi-person-plus"></i>
+                                Registrar trabajador
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
 
     <div class="modal fade trabajadores-filter-modal" id="modalFiltrosTrabajadores" tabindex="-1" aria-labelledby="modalFiltrosTrabajadoresTitulo" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -80,17 +145,23 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <a class="ui-btn-light" href="{% if solo_bajas %}{% url 'recursos_humanos:trabajadores_bajas' %}{% else %}{% url 'recursos_humanos:trabajadores' %}{% endif %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}">Limpiar filtros</a>
-                        <button class="ui-btn-primary" type="submit"><i class="bi bi-funnel"></i> Aplicar filtros</button>
+                        <a class="sipres-btn sipres-btn-secondary" href="{% if solo_bajas %}{% url 'recursos_humanos:trabajadores_bajas' %}{% else %}{% url 'recursos_humanos:trabajadores' %}{% endif %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}">Limpiar filtros</a>
+                        <button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-funnel"></i> Aplicar filtros</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <div class="ui-card">
-        <div class="ui-table-wrap">
-            <table class="ui-table trabajadores-table" id="trabajadoresTable">
+    <section class="ui-card sipres-table-panel trabajadores-table-panel" aria-labelledby="trabajadoresTableTitle">
+        <div class="sipres-table-panel__header trabajadores-table-header">
+            <div>
+                <h2 id="trabajadoresTableTitle">Directorio de trabajadores</h2>
+                <p>Consulta la información laboral, documental y el estado de cada registro.</p>
+            </div>
+        </div>
+        <div class="ui-table-wrap sipres-table-wrap">
+            <table class="ui-table sipres-table trabajadores-table" id="trabajadoresTable">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
@@ -109,8 +180,8 @@
                 <tbody>
                     {% for trabajador in trabajadores %}
                     <tr
-                        data-search="{{ trabajador.nombre_completo }} {{ trabajador.telefono }} {{ trabajador.curp }} {{ trabajador.rfc }} {{ trabajador.nss }} {{ trabajador.area.nombre }} {{ trabajador.puesto.nombre }} {{ trabajador.get_estado_laboral_display }} {{ trabajador.get_estado_cartilla_militar_display }}">
-                        <td>
+                        data-search="{{ trabajador.nombre_completo }} {{ trabajador.telefono }} {{ trabajador.curp }} {{ trabajador.rfc }} {{ trabajador.area.nombre }} {{ trabajador.puesto.nombre }} {{ trabajador.antiguedad_texto }} {{ trabajador.get_estado_laboral_display }} {{ trabajador.get_estado_expediente_display }} {{ trabajador.get_estado_cartilla_militar_display }}">
+                        <td class="trabajador-name-cell">
                             <strong>{{ trabajador.nombre_completo }}</strong>
                             <small>{{ trabajador.telefono|default:"Sin teléfono" }}</small>
                         </td>
@@ -126,28 +197,33 @@
                         <td class="trabajador-antiguedad">{{ trabajador.antiguedad_texto }}</td>
 
                         <td>
-                            <span class="ui-badge">
+                            <span class="sipres-badge sipres-badge--info">
                                 {{ trabajador.get_estado_laboral_display }}
                             </span>
                         </td>
 
-                        <td><span class="ui-badge {% if trabajador.estado_expediente == 'PENDIENTE' %}warning{% else %}success{% endif %}">{{ trabajador.get_estado_expediente_display }}</span></td>
+                        <td><span class="sipres-badge {% if trabajador.estado_expediente == 'PENDIENTE' %}sipres-badge--warning{% else %}sipres-badge--success{% endif %}">{{ trabajador.get_estado_expediente_display }}</span></td>
 
                         <td>
-                            <span class="ui-badge muted">
+                            <span class="sipres-badge sipres-badge--muted">
                                 {{ trabajador.get_estado_cartilla_militar_display }}
                             </span>
                         </td>
 
                         <td class="ui-actions">
                             <div class="ui-actions-inner">
-                                <a href="{% url 'recursos_humanos:trabajador_detail' trabajador.id %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}" title="Ver">
+                                <a href="{% url 'recursos_humanos:trabajador_detail' trabajador.id %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}"
+                                   class="sipres-btn sipres-btn-outline sipres-btn-sm trabajadores-table-action"
+                                   title="Ver trabajador" aria-label="Ver {{ trabajador.nombre_completo }}">
                                     <i class="bi bi-eye"></i>
+                                    <span>Ver</span>
                                 </a>
 
                                 {% if puede_editar_rh %}<a href="{% url 'recursos_humanos:trabajador_update' trabajador.id %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}"
-                                    title="Editar">
+                                    class="sipres-btn sipres-btn-secondary sipres-btn-sm trabajadores-table-action"
+                                    title="Editar trabajador" aria-label="Editar {{ trabajador.nombre_completo }}">
                                     <i class="bi bi-pencil-square"></i>
+                                    <span>Editar</span>
                                 </a>{% endif %}
                             </div>
                         </td>
@@ -155,7 +231,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="10">
-                            <div class="ui-empty">
+                            <div class="ui-empty sipres-empty-state">
                                 <i class="bi bi-person-x"></i>
                                 <h4>Sin trabajadores registrados</h4>
                                 <p>No hay trabajadores que coincidan con los filtros seleccionados.</p>
@@ -163,14 +239,23 @@
                         </td>
                     </tr>
                     {% endfor %}
+                    <tr id="trabajadoresLiveSearchEmpty" hidden>
+                        <td colspan="10">
+                            <div class="ui-empty sipres-empty-state trabajadores-live-search-empty">
+                                <i class="bi bi-search" aria-hidden="true"></i>
+                                <h4>No se encontraron trabajadores con ese criterio</h4>
+                                <p>Prueba con otro nombre, identificador, área, puesto o estado.</p>
+                            </div>
+                        </td>
+                    </tr>
                 </tbody>
             </table>
         </div>
 
-    </div>
+    </section>
 
 </section>
 
-<script src="{% static 'js/modules/recursos_humanos/trabajadores.js' %}"></script>
+<script src="{% static 'js/modules/recursos_humanos/trabajadores.js' %}?v=20261115.1"></script>
 
 {% endblock %}

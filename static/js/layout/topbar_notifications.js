@@ -15,6 +15,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const STORAGE_NOTIFICACIONES_CHROME = "sipres_notificaciones_chrome_mostradas";
 
     let primeraCargaNotificaciones = true;
+    let temporizadorAnimacionCampana = null;
 
     const sonidoNotificacion = new Audio(
         "/static/sounds/notificacion.mp3"
@@ -169,13 +170,30 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
+    function establecerPanelAbierto(abierto, devolverFoco = false) {
+        panel.classList.toggle("show", abierto);
+        panel.hidden = !abierto;
+        btn.setAttribute("aria-expanded", String(abierto));
+        if (devolverFoco) btn.focus();
+    }
+
+    function animarCampanaNueva() {
+        window.clearTimeout(temporizadorAnimacionCampana);
+        btn.classList.remove("has-new-notifications");
+        void btn.offsetWidth;
+        btn.classList.add("has-new-notifications");
+        temporizadorAnimacionCampana = window.setTimeout(function () {
+            btn.classList.remove("has-new-notifications");
+        }, 650);
+    }
+
     function abrirPestanaNotificacion(notificacion) {
         const tabUrl = notificacion.url_destino || "";
         const tabId = notificacion.tab_id || "notificacion-sistema";
         const tabTitle = notificacion.tab_title || notificacion.titulo || "Notificación";
         const tabIcon = notificacion.tab_icon || "bi-bell";
 
-        panel.classList.remove("show");
+        establecerPanelAbierto(false);
 
         if (!tabUrl) {
             return;
@@ -295,6 +313,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (hayNotificacionesNuevas) {
             reproducirSonidoNotificacion();
+            animarCampanaNueva();
         }
 
         primeraCargaNotificaciones = false;
@@ -309,11 +328,13 @@ document.addEventListener("DOMContentLoaded", function () {
             countBadge.textContent = total > 99 ? "99+" : total;
             summary.textContent = total === 1 ? "1 pendiente" : `${total} pendientes`;
             btn.title = total === 1 ? "1 notificación pendiente" : `${total} notificaciones pendientes`;
+            btn.setAttribute("aria-label", btn.title);
         } else {
             btn.classList.remove("has-notifications");
             countBadge.textContent = "0";
             summary.textContent = "Sin pendientes";
             btn.title = "Notificaciones";
+            btn.setAttribute("aria-label", "Notificaciones. Sin pendientes");
         }
 
         if (!notificaciones.length) {
@@ -378,8 +399,6 @@ document.addEventListener("DOMContentLoaded", function () {
             });
 
             if (!response.ok) {
-                btn.classList.remove("has-notifications");
-                countBadge.textContent = "0";
                 summary.textContent = "Sin acceso";
                 return;
             }
@@ -390,8 +409,6 @@ document.addEventListener("DOMContentLoaded", function () {
             renderizarNotificaciones(data);
 
         } catch (error) {
-            btn.classList.remove("has-notifications");
-            countBadge.textContent = "0";
             summary.textContent = "Sin conexión";
         }
     }
@@ -413,7 +430,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         await solicitarPermisoNotificacionesChrome();
 
-        panel.classList.toggle("show");
+        establecerPanelAbierto(panel.hidden);
         cargarNotificaciones();
     });
 
@@ -422,7 +439,13 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     document.addEventListener("click", function () {
-        panel.classList.remove("show");
+        establecerPanelAbierto(false);
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape" || panel.hidden) return;
+        event.preventDefault();
+        establecerPanelAbierto(false, true);
     });
 
     cargarNotificaciones();

@@ -4,7 +4,8 @@
     const Navigation = global.SiPREsNavigationContext;
     const MODULE_LABELS = Object.freeze({
         almacen: "Almacén", compras: "Compras", direccion: "Dirección",
-        mi_espacio: "Mi espacio", proyectos: "Proyectos",
+        finanzas: "Finanzas", licitaciones: "Licitaciones", mesa_ayuda: "Mesa de Ayuda",
+        mi_espacio: "Mi espacio", proyectos: "Proyectos", reglamento: "Reglamento",
         recursos_humanos: "Recursos Humanos", sistema: "Sistema", ventas: "Ventas",
     });
 

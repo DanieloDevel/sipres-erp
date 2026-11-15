@@ -23,10 +23,14 @@
             mostrarCancelar: true,
             campo: null,
             editor: null,
+            descripcion: "",
+            detalles: [],
         }, opciones || {});
         const variante = VARIANTES[configuracion.variante] || VARIANTES.info;
         const titulo = elemento.querySelector(".sipres-modal__title");
         const mensaje = elemento.querySelector("[data-sipres-modal-message]");
+        const descripcion = elemento.querySelector("[data-sipres-modal-description]");
+        const detalles = elemento.querySelector("[data-sipres-modal-details]");
         const icono = elemento.querySelector(".sipres-modal__icon i");
         const cancelar = elemento.querySelector("[data-sipres-modal-cancelar]");
         const confirmar = elemento.querySelector("[data-sipres-modal-confirmar]");
@@ -48,6 +52,18 @@
 
         titulo.textContent = configuracion.titulo;
         mensaje.textContent = configuracion.mensaje;
+        descripcion.textContent = String(configuracion.descripcion || "");
+        descripcion.classList.toggle("d-none", !descripcion.textContent);
+        detalles.replaceChildren();
+        const listaDetalles = Array.isArray(configuracion.detalles)
+            ? configuracion.detalles
+            : [];
+        listaDetalles.forEach(function (detalle) {
+            const item = document.createElement("li");
+            item.textContent = String(detalle);
+            detalles.appendChild(item);
+        });
+        detalles.classList.toggle("d-none", listaDetalles.length === 0);
         cancelar.textContent = configuracion.textoCancelar;
         cancelar.classList.toggle("d-none", !configuracion.mostrarCancelar);
         confirmar.textContent = configuracion.textoConfirmar;

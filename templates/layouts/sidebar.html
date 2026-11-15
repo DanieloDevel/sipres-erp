@@ -4,11 +4,11 @@
 {% tiene_permiso user "DIRECCION" "registrar_pago" as puede_registrar_pago_direccion %}
 {% acceso_operativo_almacen user as almacen_operativo %}
 
-<aside class="app-sidebar">
+<aside class="app-sidebar" id="appSidebar" aria-label="Navegación principal">
 
     <div class="sidebar-brand">
         <div class="sidebar-logo">
-            <img src="{% static 'img/logo/sipres_icon.png' %}" alt="SiPREs">
+            <img src="{% static 'img/logo/sipres_icon.png' %}" alt="">
         </div>
 
         <span class="sidebar-title">SiPREs</span>
@@ -19,8 +19,9 @@
             {% csrf_token %}
             <button class="sidebar-mobile-logout-btn"
                     type="submit"
-                    title="Cerrar sesión">
-                <i class="bi bi-box-arrow-right"></i>
+                    title="Cerrar sesión"
+                    aria-label="Cerrar sesión">
+                <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
             </button>
         </form>
     </div>

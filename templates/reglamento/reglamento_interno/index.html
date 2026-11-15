@@ -5,27 +5,25 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/reglamento/reglamento_interno.css' %}?v=20261114.1">
 {% endblock %}
 
 {% block content %}
 
-<section class="ui-page">
+<section class="ui-page sipres-page reglamento-page">
 
-    <div class="ui-header">
-        <div>
-            <span class="ui-eyebrow">
-                <i class="bi bi-journal-text"></i>
-                Reglamento
-            </span>
-            <h1>Reglamento interno</h1>
-            <p>
+    <header class="sipres-page-header">
+        <div class="sipres-page-header__content">
+            <span class="sipres-page-eyebrow">Reglamento</span>
+            <h1 class="sipres-page-title"><i class="bi bi-journal-text"></i> Reglamento interno</h1>
+            <p class="sipres-page-subtitle">
                 Importa, consulta y administra el reglamento interno vigente de la empresa.
             </p>
         </div>
 
-        <div class="ui-header-actions">
+        <div class="sipres-page-actions">
             <a href="{% url 'reglamento:reglamento_interno_create' %}?embed=1"
-               class="ui-btn ui-btn-primary"
+               class="sipres-btn sipres-btn-primary"
                data-open-tab="true"
                data-tab-id="reglamento-interno-nuevo"
                data-tab-title="Importar reglamento interno"
@@ -35,10 +33,10 @@
                 Importar reglamento
             </a>
         </div>
-    </div>
+    </header>
 
     {% if reglamento_vigente %}
-        <div class="ui-card" style="margin-bottom: 18px;">
+        <div class="ui-card reglamento-current-card">
             <div class="ui-card-header">
                 <div>
                     <h3>
@@ -71,9 +69,9 @@
                 </div>
             </div>
 
-            <div class="ui-actions-row" style="margin-top: 16px;">
+            <div class="ui-actions-row reglamento-actions">
                 <a href="{% url 'reglamento:reglamento_interno_detail' reglamento_vigente.id %}?embed=1"
-                   class="ui-btn ui-btn-secondary"
+                   class="sipres-btn sipres-btn-secondary"
                    data-open-tab="true"
                    data-tab-id="reglamento-interno-{{ reglamento_vigente.id }}"
                    data-tab-title="Reglamento interno"
@@ -84,7 +82,7 @@
                 </a>
 
                 <a href="{% url 'reglamento:reglamento_interno_archivo' reglamento_vigente.id %}"
-                   class="ui-btn ui-btn-primary"
+                   class="sipres-btn sipres-btn-primary"
                    target="_blank">
                     <i class="bi bi-file-earmark-text"></i>
                     Abrir archivo
@@ -93,7 +91,7 @@
         </div>
     {% endif %}
 
-    <div class="ui-card">
+    <div class="ui-card reglamento-documents-card">
         <div class="ui-card-header">
             <div>
                 <h3>
@@ -114,7 +112,7 @@
                             <th>Vigencia</th>
                             <th>Estado</th>
                             <th>Archivo</th>
-                            <th style="width: 170px;">Acciones</th>
+                            <th class="reglamento-actions-column">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -144,7 +142,7 @@
                                 <td>
                                     <div class="ui-table-actions">
                                         <a href="{% url 'reglamento:reglamento_interno_detail' reglamento.id %}?embed=1"
-                                           class="ui-icon-btn"
+                                           class="sipres-btn sipres-btn-icon sipres-btn-table-action"
                                            title="Ver detalle"
                                            data-open-tab="true"
                                            data-tab-id="reglamento-interno-{{ reglamento.id }}"
@@ -155,7 +153,7 @@
                                         </a>
 
                                         <a href="{% url 'reglamento:reglamento_interno_archivo' reglamento.id %}"
-                                           class="ui-icon-btn"
+                                           class="sipres-btn sipres-btn-icon sipres-btn-table-action"
                                            title="Abrir archivo"
                                            target="_blank">
                                             <i class="bi bi-box-arrow-up-right"></i>
@@ -168,7 +166,7 @@
                 </table>
             </div>
         {% else %}
-            <div class="ui-empty">
+            <div class="ui-empty reglamento-empty">
                 <i class="bi bi-journal-x"></i>
                 <h4>No hay reglamentos importados</h4>
                 <p>Importa el reglamento interno oficial para que pueda visualizarse en Mi espacio.</p>

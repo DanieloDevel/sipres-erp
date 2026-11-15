@@ -1,47 +1,69 @@
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 html,
 body {
+    width: 100%;
     min-height: 100%;
 }
 
 body {
     margin: 0;
-    background: var(--bg-app);
+    overflow: hidden;
     color: var(--text-primary);
+    background: var(--bg-app);
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--sipres-primary);
+    outline-offset: 2px;
+}
+
 .app-shell {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
     display: grid;
-    grid-template-columns: var(--sidebar-width) 1fr;
-    grid-template-rows: var(--topbar-height) 1fr;
-    min-height: 100vh;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    grid-template-rows: var(--topbar-height) minmax(0, 1fr);
+    overflow: hidden;
     background: var(--bg-app);
 }
 
 .app-main {
+    min-width: 0;
+    min-height: 0;
     grid-column: 2;
     grid-row: 2;
-    padding: 14px;
-    overflow: auto;
+    overflow: hidden;
 }
 
 .btn-primary-sipres {
+    min-height: var(--sipres-control-md);
+    padding: 0 var(--sipres-space-4);
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    background: var(--primary);
+    justify-content: center;
+    gap: var(--sipres-space-2);
     color: var(--color-white);
-    border: none;
-    border-radius: 12px;
-    padding: 10px 14px;
-    font-weight: 600;
+    background: var(--sipres-primary);
+    border: 1px solid var(--sipres-primary);
+    border-radius: var(--sipres-radius-button);
+    font-weight: 700;
+    text-decoration: none;
 }
 
 .btn-primary-sipres:hover {
-    background: var(--primary-hover);
     color: var(--color-white);
+    background: var(--sipres-primary-dark);
+    border-color: var(--sipres-primary-dark);
+}
+
+@media (max-width: 768px) {
+    .app-shell {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: var(--topbar-height) minmax(0, 1fr);
+    }
+
+    .app-main { grid-column: 1; }
 }
