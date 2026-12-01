@@ -2252,6 +2252,12 @@ def generar_vale_salida(request, pk):
             pk,
             request.user,
             request.POST.get("observaciones"),
+            observaciones_partidas=(
+                [(k.removeprefix("observacion_reserva_"), v)
+                 for k in request.POST if k.startswith("observacion_reserva_")
+                 for v in request.POST.getlist(k)]
+                if "observaciones_partidas" in request.POST else None
+            ),
         )
         if existente:
             messages.info(request, f"El vale {vale.folio} ya estaba generado.")
@@ -2274,7 +2280,11 @@ def generar_salida_adicional(request, pk):
         "cantidad"
     )
 
-    if len(producto_ids) != len(cantidades):
+    notas = request.POST.getlist("observaciones_partida")
+    if not notas and "observaciones_partidas" not in request.POST:
+        notas = [""] * len(producto_ids)
+
+    if len(producto_ids) != len(cantidades) or len(notas) != len(producto_ids):
 
         messages.error(
             request,
@@ -2287,9 +2297,10 @@ def generar_salida_adicional(request, pk):
 
     partidas = []
 
-    for producto_id, cantidad in zip(
+    for producto_id, cantidad, nota in zip(
         producto_ids,
         cantidades,
+        notas,
     ):
 
         if not producto_id and not cantidad:
@@ -2299,6 +2310,7 @@ def generar_salida_adicional(request, pk):
             {
                 "producto_id": producto_id,
                 "cantidad": cantidad,
+                "observaciones": nota,
             }
         )
 
@@ -3775,6 +3787,8 @@ def productos_index(request):
             | Q(numero_parte__icontains=q)
             | Q(descripcion__icontains=q)
             | Q(categoria__nombre__icontains=q)
+            | Q(sku__icontains=q)
+            | Q(codigo_barras__icontains=q)
         )
 
     pagina = Paginator(productos, 50).get_page(request.GET.get("page"))

@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -71,7 +72,7 @@ class AltaProductoDesdeRequisicionTests(TestCase):
         expediente = ExpedienteServicio.objects.create(
             cliente=cliente, descripcion_solicitud="Servicio alta contextual"
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=expediente, cliente=cliente, asunto="Alta contextual"
         )
         cls.producto_cotizable = ProductoCotizable.objects.create(
@@ -124,7 +125,8 @@ class AltaProductoDesdeRequisicionTests(TestCase):
             reverse("almacen:validar_requisicion", args=[self.requisicion.pk])
         )
         self.assertContains(inicial, "Dar de alta producto")
-        self.assertContains(inicial, "modal-dialog modal-xl modal-dialog-scrollable")
+        self.assertContains(inicial, 'id="modalAltaProductoRequisicion"')
+        self.assertContains(inicial, "modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable")
         self.assertContains(
             inicial,
             'id="formAltaProductoRequisicion" class="modal-content"',

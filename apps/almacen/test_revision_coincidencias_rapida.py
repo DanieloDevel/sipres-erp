@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 """Validación rápida de coincidencias; ejecutar solo con settings_test aislado."""
 from decimal import Decimal
 from datetime import timedelta
@@ -53,7 +54,7 @@ class RevisionRapidaCoincidenciasTests(TestCase):
         )
         cliente = Cliente.objects.create(nombre_comercial="Cliente test")
         expediente = ExpedienteServicio.objects.create(cliente=cliente, descripcion_solicitud="Prueba")
-        cotizacion = Cotizacion.objects.create(expediente=expediente, cliente=cliente, asunto="Prueba")
+        cotizacion = crear_cotizacion_con_folio_prueba(expediente=expediente, cliente=cliente, asunto="Prueba")
         cls.requisicion = RequisicionMaterialVenta.objects.create(
             cotizacion=cotizacion, expediente=expediente, cliente=cliente,
             estado=RequisicionMaterialVenta.EstadoRequisicion.ENVIADA_ALMACEN,

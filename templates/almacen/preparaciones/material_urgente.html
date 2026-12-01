@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/adicionales_servicio.css' %}?v=1">
-<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/adicionales_servicio_ui2.css' %}?v=20261124.1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/adicionales_servicio_ui2.css' %}?v=20261201.2">
 {% endblock %}
 
 {% block content %}
@@ -32,20 +32,20 @@
     <div class="ad2-panel-titulo"><div><h2><i class="bi bi-list-check" aria-hidden="true"></i> Materiales para la salida adicional</h2><p>Agrega una partida por cada material o herramienta que necesitas entregar.</p></div><span class="ad2-contador">{{ productos|length }} productos disponibles para seleccionar</span></div>
 
     <form method="post" action="{% url 'almacen:generar_salida_adicional' preparacion.pk %}?embed=1" class="urgente-form ad2-form" id="formSalidaUrgente">
-      {% csrf_token %}
-      <div class="ad2-tabla-encabezado" aria-hidden="true"><span>#</span><span>MATERIAL O HERRAMIENTA</span><span>CANTIDAD</span><span>QUITAR</span></div>
+      {% csrf_token %}<input type="hidden" name="observaciones_partidas" value="1">
+      <div class="ad2-tabla-encabezado" aria-hidden="true"><span>#</span><span>MATERIAL O HERRAMIENTA</span><span>CANTIDAD</span><span>OBSERVACIONES</span><span>QUITAR</span></div>
       <div id="partidasUrgentes" class="urgente-partidas ad2-partidas">
         <div class="urgente-partida ad2-partida" data-partida-urgente>
           <div class="ad2-partida-numero" aria-hidden="true"></div>
           <div class="urgente-partida-producto">
             <label class="form-label">Material o herramienta</label>
-            <select name="producto_id" class="form-select" required>
+            <input type="search" class="form-control mb-1" data-buscar-material aria-label="Buscar material" placeholder="Código, barras, modelo o descripción"><select name="producto_id" class="form-select" required>
               <option value="">Selecciona material o herramienta</option>
-              {% for producto in productos %}<option value="{{ producto.pk }}">{{ producto.nombre }} · disponible {{ producto.disponible_visual }}</option>{% endfor %}
+              {% for producto in productos %}<option value="{{ producto.pk }}" data-busqueda="{{ producto.codigo }} {{ producto.sku|default:'' }} {{ producto.codigo_barras|default:'' }} {{ producto.nombre }} {{ producto.descripcion|default:'' }} {{ producto.marca|default:'' }} {{ producto.modelo|default:'' }} {{ producto.numero_parte|default:'' }}">{{ producto.codigo }} · {{ producto.nombre }}{% if producto.modelo %} · {{ producto.modelo }}{% endif %} · disponible {{ producto.disponible_visual }}</option>{% endfor %}
             </select>
           </div>
           <div class="urgente-partida-cantidad"><label class="form-label">Cantidad</label><input type="number" name="cantidad" min="0.01" step="0.01" class="form-control" placeholder="0.00" required></div>
-          <div class="urgente-partida-accion"><button type="button" class="btn btn-outline-danger" data-quitar-partida title="Quitar partida" aria-label="Quitar esta partida"><i class="bi bi-trash" aria-hidden="true"></i></button></div>
+          <div class="urgente-partida-nota"><label class="form-label">Observaciones</label><input type="text" name="observaciones_partida" class="form-control" maxlength="250" placeholder="Sin observaciones"></div><div class="urgente-partida-accion"><button type="button" class="btn btn-outline-danger" data-quitar-partida title="Quitar partida" aria-label="Quitar esta partida"><i class="bi bi-trash" aria-hidden="true"></i></button></div>
         </div>
       </div>
 
@@ -68,10 +68,10 @@
 <template id="templatePartidaUrgente">
   <div class="urgente-partida ad2-partida" data-partida-urgente>
     <div class="ad2-partida-numero" aria-hidden="true"></div>
-    <div class="urgente-partida-producto"><label class="form-label">Material o herramienta</label><select name="producto_id" class="form-select" required><option value="">Selecciona material o herramienta</option>{% for producto in productos %}<option value="{{ producto.pk }}">{{ producto.nombre }} · disponible {{ producto.disponible_visual }}</option>{% endfor %}</select></div>
+    <div class="urgente-partida-producto"><label class="form-label">Material o herramienta</label><input type="search" class="form-control mb-1" data-buscar-material aria-label="Buscar material" placeholder="Código, barras, modelo o descripción"><select name="producto_id" class="form-select" required><option value="">Selecciona material o herramienta</option>{% for producto in productos %}<option value="{{ producto.pk }}" data-busqueda="{{ producto.codigo }} {{ producto.sku|default:'' }} {{ producto.codigo_barras|default:'' }} {{ producto.nombre }} {{ producto.descripcion|default:'' }} {{ producto.marca|default:'' }} {{ producto.modelo|default:'' }} {{ producto.numero_parte|default:'' }}">{{ producto.codigo }} · {{ producto.nombre }}{% if producto.modelo %} · {{ producto.modelo }}{% endif %} · disponible {{ producto.disponible_visual }}</option>{% endfor %}</select></div>
     <div class="urgente-partida-cantidad"><label class="form-label">Cantidad</label><input type="number" name="cantidad" min="0.01" step="0.01" class="form-control" placeholder="0.00" required></div>
-    <div class="urgente-partida-accion"><button type="button" class="btn btn-outline-danger" data-quitar-partida title="Quitar partida" aria-label="Quitar esta partida"><i class="bi bi-trash" aria-hidden="true"></i></button></div>
+    <div class="urgente-partida-nota"><label class="form-label">Observaciones</label><input type="text" name="observaciones_partida" class="form-control" maxlength="250" placeholder="Sin observaciones"></div><div class="urgente-partida-accion"><button type="button" class="btn btn-outline-danger" data-quitar-partida title="Quitar partida" aria-label="Quitar esta partida"><i class="bi bi-trash" aria-hidden="true"></i></button></div>
   </div>
 </template>
-<script src="{% static 'js/modules/almacen/material_urgente.js' %}?v=1"></script>
+<script src="{% static 'js/modules/almacen/material_urgente.js' %}?v=20261201.1"></script>
 {% endblock %}

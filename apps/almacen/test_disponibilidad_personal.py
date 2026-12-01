@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from datetime import datetime, time, timedelta
 from unittest.mock import patch
 
@@ -48,7 +49,7 @@ class DisponibilidadPersonalServicioTests(TestCase):
         expediente = ExpedienteServicio.objects.create(
             cliente=cliente, descripcion_solicitud="Servicio de agenda"
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=expediente, cliente=cliente, asunto="Agenda"
         )
         cls.requisicion = RequisicionMaterialVenta.objects.create(
@@ -269,7 +270,7 @@ class HistorialParticipacionPreparacionRenderTests(TestCase):
             cliente=cliente,
             descripcion_solicitud="Render de historial de participación",
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=expediente,
             cliente=cliente,
             asunto="Historial de participación",

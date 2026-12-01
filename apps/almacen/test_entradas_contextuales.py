@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -86,7 +87,7 @@ class EntradasContextualesAlmacenTests(TestCase):
             cliente=cliente,
             descripcion_solicitud="Servicio contextual",
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=expediente,
             cliente=cliente,
             asunto="Cotización contextual",

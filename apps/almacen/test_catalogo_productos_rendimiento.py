@@ -60,3 +60,11 @@ class CatalogoProductosRendimientoTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual([producto.codigo for producto in response.context["productos"]], ["CAT-054"])
+
+    def test_busqueda_por_barras_sku_modelo_descripcion(self):
+        ProductoAlmacen.objects.filter(codigo="CAT-054").update(
+            codigo_barras="000123456789", sku="SKU-UNICOCAT", modelo="MOD-UNICOCAT", descripcion="Texto distintivo catálogo")
+        for q in ("000123456789", "SKU-UNICOCAT", "MOD-UNICOCAT", "Texto distintivo"):
+            with self.subTest(q=q):
+                response = self.client.get(reverse("almacen:productos"), {"q": q})
+                self.assertEqual([p.codigo for p in response.context["productos"]], ["CAT-054"])

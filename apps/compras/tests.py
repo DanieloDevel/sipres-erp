@@ -278,6 +278,19 @@ class ComprasIncrementoUnoTests(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.json()["resultados"][0]["id"], self.producto.pk)
 
+    def test_busqueda_reabastecimiento_por_campos_ampliados(self):
+        self.producto.codigo_barras = "000123456789"
+        self.producto.sku = "SKU-UNICO-COMP"
+        self.producto.modelo = "MOD-UNICO-COMP"
+        self.producto.descripcion = "Texto distintivo reabastecimiento"
+        self.producto.save()
+        self.client.force_login(self.usuario_almacen)
+        for q in ("000123456789", "SKU-UNICO-COMP", "MOD-UNICO-COMP", "Texto distintivo"):
+            with self.subTest(q=q):
+                respuesta = self.client.get(reverse("compras:buscar_productos"), {"q": q, "almacen": self.almacen.pk})
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertEqual([r["id"] for r in respuesta.json()["resultados"]], [self.producto.pk])
+
     def test_catalogo_ajax_incluye_producto_sin_posicion_y_no_escribe_datos(self):
         self.client.force_login(self.usuario_almacen)
         conteos_antes = (

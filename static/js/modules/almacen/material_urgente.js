@@ -14,6 +14,17 @@ document.addEventListener("DOMContentLoaded", function () {
         container.appendChild(template.content.cloneNode(true));
         updateRemoveButtons();
     });
+    const normalizar = valor => String(valor || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    container.addEventListener("input", function (event) {
+        if (!event.target.matches("[data-buscar-material]")) return;
+        const select = event.target.closest("[data-partida-urgente]").querySelector("select[name=producto_id]");
+        const tokens = normalizar(event.target.value).split(/\s+/).filter(Boolean);
+        for (const option of select.options) {
+            const mostrar = !option.value || option.selected || tokens.every(t => normalizar(option.dataset.busqueda).includes(t));
+            option.hidden = !mostrar;
+            option.disabled = !mostrar;
+        }
+    });
     container.addEventListener("click", function (event) {
         const button = event.target.closest("[data-quitar-partida]");
         if (!button || container.querySelectorAll("[data-partida-urgente]").length <= 1) return;

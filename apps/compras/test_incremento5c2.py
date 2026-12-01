@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 """INC 5C.2: ingreso y reservas protegidas para destinos de servicio."""
 
 from decimal import Decimal
@@ -73,7 +74,7 @@ class ComprasIncrementoCincoC2Tests(TestCase):
         expediente = ExpedienteServicio.objects.create(
             cliente=cliente, descripcion_solicitud="Servicio protegido INC 5C.2"
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=expediente, cliente=cliente, asunto="Material protegido"
         )
         requisicion = RequisicionMaterialVenta.objects.create(

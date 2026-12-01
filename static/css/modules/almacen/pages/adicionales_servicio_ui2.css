@@ -70,3 +70,27 @@
 .adicionales-ui2 .ad2-historial .table tbody td { padding:11px 14px; font-size:.78rem; vertical-align:middle; }
 @media (max-width:1100px) { .adicionales-ui2 .ad2-contexto { grid-template-columns:repeat(2,minmax(0,1fr)); } .adicionales-ui2 .ad2-contexto > div:nth-child(2) { border-right:0; } .adicionales-ui2 .ad2-contexto > div:nth-child(-n+2) { border-bottom:1px solid var(--ad2-stroke); padding-bottom:10px; } .adicionales-ui2 .ad2-contexto > div:nth-child(n+3) { padding-top:10px; } }
 @media (max-width:700px) { .adicionales-ui2 { padding:8px 8px 22px; } .adicionales-ui2 .ad2-hero { grid-template-columns:1fr; align-items:start; } .adicionales-ui2 .ad2-volver { justify-self:start; } .adicionales-ui2 .ad2-panel-titulo { align-items:flex-start; flex-direction:column; } .adicionales-ui2 .ad2-contexto { grid-template-columns:1fr; } .adicionales-ui2 .ad2-contexto > div { border-right:0!important; border-bottom:1px solid var(--ad2-stroke); padding:10px 14px!important; } .adicionales-ui2 .ad2-contexto > div:last-child { border-bottom:0; } .adicionales-ui2 .ad2-tabla-encabezado { display:none; } .adicionales-ui2 .ad2-partida { grid-template-columns:30px minmax(0,1fr) 44px; align-items:start; } .adicionales-ui2 .ad2-partida-numero { grid-column:1; grid-row:1; } .adicionales-ui2 .ad2-partida .urgente-partida-producto { grid-column:2/4; grid-row:1; } .adicionales-ui2 .ad2-partida .urgente-partida-cantidad { grid-column:2; grid-row:2; } .adicionales-ui2 .ad2-partida .urgente-partida-accion { grid-column:3; grid-row:2; align-self:end; } .adicionales-ui2 .ad2-campos--2,.adicionales-ui2 .ad2-campos--3 { grid-template-columns:1fr; } .adicionales-ui2 .ad2-form-acciones { align-items:stretch; flex-direction:column; } .adicionales-ui2 .ad2-form-acciones .btn { width:100%; } }
+
+/* ALM-RC1.2-UI1: cinco columnas exclusivamente en salida urgente. */
+.adicionales-ui2.adicionales-ui2--urgente .ad2-form,
+.adicionales-ui2.adicionales-ui2--urgente .ad2-partidas { min-width:0; grid-template-columns:minmax(0,1fr); }
+.adicionales-ui2.adicionales-ui2--urgente .ad2-tabla-encabezado,
+.adicionales-ui2.adicionales-ui2--urgente .ad2-partida {
+  grid-template-columns:34px minmax(0,1.7fr) minmax(80px,110px) minmax(0,1fr) 48px;
+  gap:10px; min-width:0; width:100%; padding-inline:12px;
+}
+.adicionales-ui2.adicionales-ui2--urgente .ad2-tabla-encabezado { border:1px solid transparent; align-items:center; }
+.adicionales-ui2.adicionales-ui2--urgente .ad2-partida > div { min-width:0; }
+.adicionales-ui2.adicionales-ui2--urgente .ad2-partida .form-control,
+.adicionales-ui2.adicionales-ui2--urgente .ad2-partida .form-select { width:100%; min-width:0; max-width:100%; }
+.adicionales-ui2.adicionales-ui2--urgente .ad2-partida .urgente-partida-accion { display:flex; justify-content:center; align-self:end; }
+.adicionales-ui2.adicionales-ui2--urgente .ad2-tabla-encabezado > span:last-child { text-align:center; }
+@media (max-width:900px) {
+  .adicionales-ui2.adicionales-ui2--urgente .ad2-tabla-encabezado { display:none; }
+  .adicionales-ui2.adicionales-ui2--urgente .ad2-partida { grid-template-columns:30px minmax(0,1fr) 44px; align-items:start; }
+  .adicionales-ui2.adicionales-ui2--urgente .ad2-partida-numero { grid-column:1; grid-row:1; }
+  .adicionales-ui2.adicionales-ui2--urgente .urgente-partida-producto { grid-column:2/4; grid-row:1; }
+  .adicionales-ui2.adicionales-ui2--urgente .urgente-partida-cantidad { grid-column:2; grid-row:2; }
+  .adicionales-ui2.adicionales-ui2--urgente .urgente-partida-accion { grid-column:3; grid-row:2; }
+  .adicionales-ui2.adicionales-ui2--urgente .urgente-partida-nota { grid-column:2/4; grid-row:3; }
+}

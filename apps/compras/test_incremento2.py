@@ -1,7 +1,10 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 import json
 import tempfile
 import uuid
 from decimal import Decimal
+from datetime import timedelta
+from django.utils import timezone
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -545,7 +548,8 @@ class ComprasIncrementoDosTests(TestCase):
         self.client.force_login(self.compras)
         respuesta = self.client.get(reverse("compras:comparativo", args=[self.solicitud.pk]))
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, "Comparativo de proveedores")
+        self.assertContains(respuesta, "Bandeja de comparativos")
+        self.assertContains(respuesta, self.solicitud.folio)
         self.assertContains(respuesta, "Mejor precio")
 
     def test_alternativa_reabastecimiento_no_reabre_decision_tecnica(self):
@@ -558,7 +562,7 @@ class ComprasIncrementoDosTests(TestCase):
     def test_alternativa_servicio_bloqueada_hasta_validacion_proyectos(self):
         cliente = Cliente.objects.create(nombre_comercial="Cliente técnico inc2")
         expediente = ExpedienteServicio.objects.create(cliente=cliente, descripcion_solicitud="Servicio técnico")
-        cotizacion_venta = Cotizacion.objects.create(expediente=expediente, cliente=cliente, asunto="Alternativa técnica")
+        cotizacion_venta = crear_cotizacion_con_folio_prueba(expediente=expediente, cliente=cliente, asunto="Alternativa técnica")
         requisicion = RequisicionMaterialVenta.objects.create(
             cotizacion=cotizacion_venta, expediente=expediente, cliente=cliente,
             estado=RequisicionMaterialVenta.EstadoRequisicion.LISTA_PARA_COMPRAS,
@@ -617,7 +621,12 @@ class ComprasIncrementoDosTests(TestCase):
             }],
         )
         self.solicitud = solicitud_servicio
-        cotizacion = self.crear_propuesta(partidas=[{"partida_id": partida_servicio.pk, "cantidad": "2", "precio_unitario": "100", "descripcion": "Modelo alternativo", "es_alternativa": True}])
+        hoy = timezone.localdate()
+        cotizacion = self.crear_propuesta(
+            partidas=[{"partida_id": partida_servicio.pk, "cantidad": "2", "precio_unitario": "100", "descripcion": "Modelo alternativo", "es_alternativa": True}],
+            ajustes={"fecha_cotizacion": hoy.isoformat(),
+                     "vigencia_hasta": (hoy + timedelta(days=30)).isoformat()},
+        )
         oferta = cotizacion.partidas.get()
         self.assertEqual(oferta.estado_tecnico, "PENDIENTE")
         with self.assertRaises(ValidationError):

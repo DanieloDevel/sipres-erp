@@ -269,6 +269,20 @@
                 </div>
             </div>
 
+            <input type="hidden" name="observaciones_partidas" value="1">
+            <div class="table-responsive mb-3">
+              <table class="table table-sm align-middle">
+                <thead><tr><th>Material</th><th>Ubicación</th><th>Cantidad</th><th>Observaciones / condición de salida</th></tr></thead>
+                <tbody>
+                {% for detalle in detalles %}{% for reserva in detalle.reservas_activas_visual %}
+                  <tr><td>{{ detalle.producto.nombre }}<br><small>{{ detalle.producto.codigo }}</small></td>
+                    <td>{{ reserva.existencia.ubicacion.etiqueta_completa }}</td>
+                    <td>{{ reserva.cantidad }} {{ detalle.producto.unidad.nombre }}</td>
+                    <td><input type="text" class="form-control" name="observacion_reserva_{{ reserva.pk }}" maxlength="250" aria-label="Observaciones de {{ detalle.producto.nombre }} reserva {{ reserva.pk }}" placeholder="Sin observaciones"></td></tr>
+                {% endfor %}{% endfor %}
+                </tbody>
+              </table>
+            </div>
             <div class="entrega-vale-notas">
                 <label for="entrega-observaciones-vale-{{ preparacion.pk }}">Observaciones o condición de salida <span>(opcional)</span></label>
                 <textarea id="entrega-observaciones-vale-{{ preparacion.pk }}"
@@ -1108,7 +1122,7 @@
                             <input type="search"
                                    id="buscarProductoPreparacion"
                                    class="form-control"
-                                   placeholder="Buscar nombre, código, marca o modelo...">
+                                   placeholder="Código, SKU, barras, nombre, marca, modelo o descripción...">
 
                         </div>
 
@@ -1154,7 +1168,7 @@
 
                             <article class="preparacion-producto-modal"
                                      data-tipo="{{ producto.tipo_control }}"
-                                     data-busqueda="{{ producto.codigo }} {{ producto.nombre }} {{ producto.marca|default:'' }} {{ producto.modelo|default:'' }}">
+                                     data-busqueda="{{ producto.codigo }} {{ producto.nombre }} {{ producto.marca|default:'' }} {{ producto.modelo|default:'' }} {{ producto.codigo_barras|default:'' }} {{ producto.sku|default:'' }} {{ producto.numero_parte|default:'' }} {{ producto.descripcion|default:'' }}">
 
                                      <form method="post"
                                         action="{% url 'almacen:agregar_elemento_preparacion' preparacion.pk %}?embed=1"
@@ -1410,7 +1424,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const coincideTexto = (
                 !texto
-                || busqueda.includes(texto)
+                || texto.split(/\s+/).every(termino => busqueda.includes(termino))
             );
 
 

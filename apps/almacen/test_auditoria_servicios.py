@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -35,7 +36,7 @@ class AuditoriaCicloServicioTests(TestCase):
         cls.expediente = ExpedienteServicio.objects.create(
             cliente=cliente, descripcion_solicitud="Servicio auditado"
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=cls.expediente, cliente=cliente, asunto="Servicio"
         )
         cls.requisicion = RequisicionMaterialVenta.objects.create(

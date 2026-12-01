@@ -255,7 +255,11 @@ class MovimientosInventarioTests(BaseMovimientosInventario, TestCase):
         PerfilUsuarioSistema.objects.create(usuario=usuario, rol=rol)
         self.client.force_login(usuario)
         detalle = self.client.get(reverse("almacen:existencia_detail", args=[self.existencia.pk]))
-        self.assertNotContains(detalle, "Ajustar inventario")
+        self.assertEqual(detalle.status_code, 403)
+        # La consulta transversal no incluye el detalle de existencias.
+        producto = self.client.get(reverse("almacen:producto_detail", args=[self.producto.pk]))
+        self.assertEqual(producto.status_code, 200)
+        self.assertNotContains(producto, "Ajustar inventario")
         for nombre in ("existencia_ajustar", "existencia_trasladar", "existencia_restaurar_visibilidad"):
             url = reverse(f"almacen:{nombre}", args=[self.existencia.pk])
             if nombre != "existencia_restaurar_visibilidad":

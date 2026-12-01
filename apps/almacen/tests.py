@@ -567,9 +567,13 @@ class RelacionCompletaValidacionAlmacenTests(TestCase):
         self.assertEqual(len(respuesta.context["validaciones"]), 5)
         for partida in range(1, 6):
             self.assertContains(respuesta, f"Material relación {partida}")
-        self.assertContains(respuesta, "Completo", count=4)
-        self.assertContains(respuesta, "Reportar diferencia física", count=4)
-        self.assertContains(respuesta, self.ubicacion.nombre)
+        self.assertContains(respuesta, "almacen-partidas__row-ok", count=4)
+        self.assertContains(respuesta, "almacen-partidas__row-pending", count=1)
+        self.assertContains(respuesta, "modo=diferencia_fisica", count=4)
+        for validacion in self.validaciones[:4]:
+            detalle = self.client.get(self._url_detalle(validacion), {"embed": "1", "modal": "1", "modo": "diferencia_fisica"})
+            self.assertContains(detalle, "Guardar diferencia física")
+            self.assertContains(detalle, self.ubicacion.nombre)
 
     def test_diferencia_fisica_exige_observacion(self):
         validacion = self.validaciones[0]
@@ -1886,6 +1890,28 @@ class ReservaMaterialServiceTests(TestCase):
         )
         return vale
 
+    def test_observaciones_vale_por_reserva_y_reimpresion(self):
+        reservar_material_detalle(self.detalle.pk, self.usuario)
+        cerrar_preparacion_para_entrega(self.preparacion.pk, self.usuario)
+        reservas = list(self.detalle.reservas.filter(estado=ReservaMaterialAlmacen.Estado.ACTIVA).order_by("pk"))
+        self.assertEqual(len(reservas), 2)
+        with self.assertRaises(ErrorEntregaAlmacen):
+            generar_vale_preparacion(self.preparacion.pk, self.usuario, observaciones_partidas=[(reservas[0].pk, "Solo una")])
+        self.assertFalse(self.preparacion.vales_salida.exists())
+        notas = [(r.pk, f"Condición prueba {i}") for i, r in enumerate(reservas)]
+        vale, repetido = generar_vale_preparacion(self.preparacion.pk, self.usuario, observaciones_partidas=notas)
+        self.assertFalse(repetido)
+        self.assertEqual(dict(vale.detalles.values_list("reserva_id", "observaciones_salida")), dict(notas))
+        otro, repetido = generar_vale_preparacion(self.preparacion.pk, self.usuario, observaciones_partidas=[])
+        self.assertTrue(repetido)
+        self.assertEqual(otro.pk, vale.pk)
+        self.assertEqual(dict(otro.detalles.values_list("reserva_id", "observaciones_salida")), dict(notas))
+        self.client.force_login(self.usuario)
+        response = self.client.get(reverse("almacen:imprimir_vale_salida", args=[vale.pk]))
+        self.assertContains(response, "Condición prueba 0")
+        self.assertContains(response, "Condición prueba 1")
+        self.assertNotContains(response, "Cantidad<br>Regresada")
+
     def test_generar_vale_no_descuenta_inventario(self):
         vale = self._generar_vale_listo()
         self.existencia_preferida.refresh_from_db()
@@ -2051,10 +2077,10 @@ class ReservaMaterialServiceTests(TestCase):
         vale_adicional = generar_salida_adicional_visita(
             self.preparacion.pk,
             self.usuario,
-            self.producto.pk,
-            Decimal("1.00"),
-            "Material solicitado durante la instalación.",
+            partidas=[{"producto_id": self.producto.pk, "cantidad": "1.00", "observaciones": "Material en buen estado"}],
+            observaciones="Material solicitado durante la instalación.",
         )
+        self.assertEqual(set(vale_adicional.detalles.values_list("observaciones_salida", flat=True)), {"Material en buen estado"})
         self.assertEqual(vale_adicional.numero_salida, 2)
         self.assertEqual(
             vale_adicional.tipo_salida,

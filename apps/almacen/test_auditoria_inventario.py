@@ -50,7 +50,7 @@ class AuditoriaMovimientosInventarioTests(BaseMovimientosInventario, TestCase):
             clave_idempotencia=uuid.uuid4(),
         )
         evento = EventoOperativo.objects.get(accion="AJUSTE_INVENTARIO")
-        self.assertEqual(evento.metadatos["delta"], "2.00")
+        self.assertEqual(evento.metadatos["delta"], "2.000")
         self.assertNotIn("Texto privado", str(evento.metadatos))
 
     def test_traslado_crea_un_evento_resumen_no_dos(self):

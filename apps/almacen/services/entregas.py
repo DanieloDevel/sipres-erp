@@ -159,8 +159,17 @@ def vales_preparacion_terminados(preparacion):
     return True
 
 
+def _nota_salida(valor):
+    if not isinstance(valor, str):
+        raise ErrorEntregaAlmacen("Observación de partida inválida.")
+    valor = valor.strip()
+    if len(valor) > 250:
+        raise ErrorEntregaAlmacen("Cada observación admite hasta 250 caracteres.")
+    return valor or "Sin observaciones"
+
+
 @transaction.atomic
-def generar_vale_preparacion(preparacion_id, usuario, observaciones=None):
+def generar_vale_preparacion(preparacion_id, usuario, observaciones=None, observaciones_partidas=None):
     """Congela el vale para impresión sin consumir reservas ni existencias."""
     preparacion = (
         PreparacionServicioAlmacen.objects.select_for_update()
@@ -226,6 +235,18 @@ def generar_vale_preparacion(preparacion_id, usuario, observaciones=None):
     if not reservas:
         raise ErrorEntregaAlmacen("No existen reservas activas para generar el vale.")
 
+    notas = {}
+    if observaciones_partidas is not None:
+        for clave, valor in observaciones_partidas:
+            if not str(clave).isascii() or not str(clave).isdigit():
+                raise ErrorEntregaAlmacen("Partida de salida inválida.")
+            clave = int(clave)
+            if clave in notas:
+                raise ErrorEntregaAlmacen("Observación de partida duplicada.")
+            notas[clave] = _nota_salida(valor)
+        if set(notas) != {r.pk for r in reservas}:
+            raise ErrorEntregaAlmacen("Las reservas cambiaron. Recarga la preparación antes de generar el vale.")
+
     vale = ValeSalidaAlmacen.objects.create(
         preparacion=preparacion,
         folio=f"VS-{preparacion.pk:08d}",
@@ -253,6 +274,7 @@ def generar_vale_preparacion(preparacion_id, usuario, observaciones=None):
             producto_nombre=producto.nombre,
             producto_codigo=producto.codigo or None,
             unidad=_unidad_snapshot(producto),
+            observaciones_salida=notas.get(reserva.pk, "Sin observaciones"),
         )
     registrar_evento_servicio(
         modulo="ALMACEN", accion="VALE_GENERADO",
@@ -314,6 +336,7 @@ def generar_salida_adicional_visita(
     # Agrupamos productos repetidos para evitar dos partidas
     # del mismo producto dentro del mismo vale.
     solicitudes = {}
+    notas_productos = {}
 
     for partida in partidas:
 
@@ -334,11 +357,15 @@ def generar_salida_adicional_visita(
                 "Todas las cantidades deben ser válidas."
             )
 
-        if cantidad_partida <= CERO:
+        if not cantidad_partida.is_finite() or cantidad_partida <= CERO:
             raise ErrorEntregaAlmacen(
                 "Todas las cantidades deben ser mayores que cero."
             )
 
+        nota = _nota_salida(partida.get("observaciones", ""))
+        if producto_partida_id in notas_productos and notas_productos[producto_partida_id] != nota:
+            raise ErrorEntregaAlmacen("Un producto repetido debe tener las mismas observaciones; unifica sus partidas.")
+        notas_productos[producto_partida_id] = nota
         solicitudes.setdefault(
             producto_partida_id,
             CERO,
@@ -604,6 +631,7 @@ def generar_salida_adicional_visita(
                 producto_nombre=producto.nombre,
                 producto_codigo=producto.codigo or None,
                 unidad=_unidad_snapshot(producto),
+                observaciones_salida=notas_productos[producto.pk],
             )
 
     return vale

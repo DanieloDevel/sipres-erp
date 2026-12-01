@@ -200,6 +200,8 @@ def buscar_productos(request):
                 | Q(marca__iregex=patron)
                 | Q(modelo__iregex=patron)
                 | Q(numero_parte__iregex=patron)
+                | Q(codigo_barras__iregex=patron)
+                | Q(sku__iregex=patron)
             )
     if categoria:
         consulta = consulta.filter(categoria_id=categoria, categoria__activo=True)

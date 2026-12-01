@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -43,7 +44,7 @@ class AltaContextualCompraTests(TestCase):
         )
         cliente = Cliente.objects.create(nombre_comercial="Cliente compra contextual")
         expediente = ExpedienteServicio.objects.create(cliente=cliente, descripcion_solicitud="Servicio")
-        cotizacion = Cotizacion.objects.create(expediente=expediente, cliente=cliente, asunto="Compra")
+        cotizacion = crear_cotizacion_con_folio_prueba(expediente=expediente, cliente=cliente, asunto="Compra")
         cls.requisicion = RequisicionMaterialVenta.objects.create(
             cotizacion=cotizacion, expediente=expediente, cliente=cliente,
             estado=RequisicionMaterialVenta.EstadoRequisicion.LISTA_PARA_COMPRAS,
