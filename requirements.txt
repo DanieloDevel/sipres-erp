@@ -23,3 +23,4 @@ sentence-transformers==5.7.0
 torch==2.13.0+cpu
 gunicorn==26.2.0
 weasyprint==69.0
+cryptography==50.0.2
