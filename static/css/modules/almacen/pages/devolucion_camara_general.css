@@ -1,0 +1,33 @@
+/* SiPREs | Captura de fotografía general, aislada a la página de devoluciones. */
+.devolucion-page .dv-cam-file-row { display:flex; align-items:stretch; gap:8px; min-width:0; }
+.devolucion-page .dv-cam-file-row .form-control { flex:1 1 auto; min-width:0; }
+.devolucion-page .dv-cam-launch { display:inline-flex; align-items:center; justify-content:center; gap:7px; flex:0 0 auto; white-space:nowrap; min-height:38px; font-size:.82rem; font-weight:650; }
+.devolucion-page .dv-cam-file-status { padding-top:7px; font-size:.73rem; color:#5b6e89; line-height:1.4; overflow-wrap:anywhere; }
+.devolucion-page .dv-cam-file-success { color:#116b34; font-weight:650; }
+.devolucion-page .dv-cam-dialog { position:fixed; inset:0; width:min(980px,95vw); max-width:95vw; max-height:94dvh; padding:0; border:1px solid #c9d7eb; border-radius:13px; background:#fff; color:#182c4d; box-shadow:0 20px 64px rgba(0,24,70,.28); overflow:hidden; }
+.devolucion-page .dv-cam-dialog::backdrop { background:rgba(8,17,36,.72); }
+.devolucion-page .dv-cam-head { display:flex; align-items:center; justify-content:space-between; gap:15px; background:#001D6C; color:#fff; padding:13px 16px; }
+.devolucion-page .dv-cam-head strong { display:block; font-size:1.02rem; }
+.devolucion-page .dv-cam-head small { display:block; color:#cbdcff; font-size:.76rem; margin-top:3px; }
+.devolucion-page .dv-cam-x { display:grid; place-items:center; border:0; width:34px; height:34px; flex:0 0 34px; border-radius:7px; background:transparent; color:#fff; font-size:1rem; }
+.devolucion-page .dv-cam-x:hover,.devolucion-page .dv-cam-x:focus-visible { background:rgba(255,255,255,.17); outline:2px solid rgba(255,255,255,.7); }
+.devolucion-page .dv-cam-body { padding:14px; overflow-y:auto; max-height:calc(94dvh - 138px); }
+.devolucion-page .dv-cam-visor { position:relative; min-height:260px; height:min(57dvh,550px); border-radius:9px; overflow:hidden; background:#101827; display:flex; align-items:center; justify-content:center; }
+.devolucion-page .dv-cam-visor video,.devolucion-page .dv-cam-visor img { height:100%; width:100%; object-fit:contain; display:block; }
+.devolucion-page .dv-cam-visor [hidden] { display:none!important; }
+.devolucion-page .dv-cam-loading { position:absolute; inset:0; display:grid; place-items:center; padding:20px; color:#eaf1ff; font-size:.88rem; text-align:center; background:rgba(10,21,44,.65); }
+.devolucion-page .dv-cam-message { margin:11px 2px 0; font-size:.81rem; color:#4e6080; }
+.devolucion-page .dv-cam-message.dv-cam-error { color:#aa3030; }
+.devolucion-page .dv-cam-native { margin-top:9px; font-size:.8rem; }
+.devolucion-page .dv-cam-actions { padding:12px 15px; border-top:1px solid #dce5f1; display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; background:#f8faff; }
+.devolucion-page .dv-cam-actions [hidden],.devolucion-page .dv-cam-native[hidden] { display:none!important; }
+.devolucion-page .dv-cam-actions .btn { font-size:.83rem; }
+@media(max-width:680px) {
+ .devolucion-page .dv-cam-file-row { flex-wrap:wrap; }
+ .devolucion-page .dv-cam-file-row .form-control { flex-basis:100%; }
+ .devolucion-page .dv-cam-launch { flex:1 1 100%; }
+ .devolucion-page .dv-cam-dialog { width:97vw; max-width:97vw; max-height:95dvh; }
+ .devolucion-page .dv-cam-body { padding:9px; max-height:calc(95dvh - 165px); }
+ .devolucion-page .dv-cam-visor { min-height:200px; height: min(48dvh,430px); }
+ .devolucion-page .dv-cam-actions .btn { flex:1 1 auto; }
+}

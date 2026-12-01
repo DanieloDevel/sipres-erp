@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/proyectos/programar_visita.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/programar_visita.css' %}?v=20261124.ui2">
 {% endblock %}
 
 {% block content %}
@@ -10,8 +10,9 @@
 <div class="sipres-page programar-visita-page"
      data-disponibilidad-url="{{ disponibilidad_url }}">
 
-    <header class="sipres-page-header">
+    <header class="sipres-page-header visita-page-header">
         <div class="sipres-page-header__content">
+            <span class="visita-kicker"><i class="bi bi-calendar2-check" aria-hidden="true"></i> DIRECCIÓN · SERVICIOS</span>
             <h1 class="sipres-page-title">
                 {% if solo_lectura %}
                     Consultar servicio {{ preparacion.numero_visita }}
@@ -95,6 +96,7 @@
 
         {% csrf_token %}
 
+        <div class="visita-setup-grid">
         <section class="sipres-card visita-form-section visita-schedule-section">
             <div class="visita-section-heading">
                 <span class="visita-section-icon"><i class="bi bi-calendar3"></i></span>
@@ -146,6 +148,21 @@
             </div>
         </section>
 
+        <aside class="sipres-card visita-assignment-summary" aria-labelledby="resumen-programacion-title">
+            <div class="visita-section-heading visita-summary-heading">
+                <span class="visita-section-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
+                <div><h2 id="resumen-programacion-title">Resumen de programación</h2><p>Vista previa de la asignación.</p></div>
+            </div>
+            <div class="visita-summary-stats">
+                <div><span>Responsables técnicos</span><strong data-visita-responsables-count>0</strong></div>
+                <div><span>Personal adicional</span><strong data-visita-adicionales-count>0</strong></div>
+            </div>
+            <div class="visita-summary-line"><i class="bi bi-calendar-event" aria-hidden="true"></i><span data-visita-fecha-resumen>Fecha por definir</span></div>
+            <div class="visita-summary-line"><i class="bi bi-clock" aria-hidden="true"></i><span data-visita-hora-resumen>Horario por definir</span></div>
+            <div class="visita-summary-selected" data-visita-responsables-resumen aria-live="polite">Selecciona al menos un responsable técnico.</div>
+        </aside>
+        </div>
+
         <section class="sipres-card visita-form-section visita-technicians-section">
             <div class="visita-section-heading">
                 <span class="visita-section-icon"><i class="bi bi-people"></i></span>
@@ -154,7 +171,12 @@
                     <p>Incluye instaladores y personal con autorización técnica.</p>
                 </div>
             </div>
-            <div class="visita-technicians-grid">
+            <div class="visita-people-tools">
+                <label class="visually-hidden" for="visita-buscar-responsable">Buscar responsables técnicos</label>
+                <div class="visita-search-field"><i class="bi bi-search" aria-hidden="true"></i><input id="visita-buscar-responsable" type="search" placeholder="Buscar por nombre o puesto..." autocomplete="off" data-visita-search="responsables"></div>
+                <span class="visita-visible-count" data-visita-visible="responsables" aria-live="polite"></span>
+            </div>
+            <div class="visita-technicians-grid" data-visita-group="responsables">
 
                         {% for tecnico in tecnicos %}
                                 <label class="visita-technician-card js-trabajador-card {% if tecnico.sugerido_site_survey %}is-suggested{% endif %}"
@@ -211,6 +233,7 @@
                         {% endfor %}
 
             </div>
+            <p class="visita-search-empty" data-visita-empty="responsables" hidden>No se encontraron responsables con ese nombre o puesto.</p>
         </section>
 
         <section class="sipres-card visita-form-section visita-technicians-section visita-additional-section">
@@ -234,7 +257,12 @@
             </button>
             <div id="personalAdicionalServicio"
                  class="collapse{% if expandir_participantes_adicionales %} show{% endif %}">
-            <div class="visita-technicians-grid visita-additional-grid">
+            <div class="visita-people-tools visita-additional-tools">
+                <label class="visually-hidden" for="visita-buscar-adicional">Buscar personal adicional</label>
+                <div class="visita-search-field"><i class="bi bi-search" aria-hidden="true"></i><input id="visita-buscar-adicional" type="search" placeholder="Buscar personal adicional..." autocomplete="off" data-visita-search="adicionales"></div>
+                <span class="visita-visible-count" data-visita-visible="adicionales" aria-live="polite"></span>
+            </div>
+            <div class="visita-technicians-grid visita-additional-grid" data-visita-group="adicionales">
                 {% for participante in participantes_adicionales %}
                     <label class="visita-technician-card js-trabajador-card"
                            data-trabajador-id="{{ participante.selector_formulario }}">
@@ -261,6 +289,7 @@
                     </div>
                 {% endfor %}
             </div>
+            <p class="visita-search-empty" data-visita-empty="adicionales" hidden>No se encontraron participantes adicionales.</p>
             </div>
         </section>
 
@@ -290,6 +319,7 @@
 
 
         <div class="sipres-form-actions visita-form-actions">
+            <span class="visita-actions-help"><i class="bi bi-shield-check" aria-hidden="true"></i> Dirección validará fecha y disponibilidad al guardar.</span>
 
             {% if solicitud_reprogramacion %}
             <button type="submit"
@@ -344,4 +374,5 @@
 
 {% block extra_js %}
 <script src="{% static 'js/modules/proyectos-programar-visita.js' %}?v=2"></script>
+<script src="{% static 'js/modules/proyectos/programar_visita_ui2.js' %}?v=20261124.ui2"></script>
 {% endblock %}

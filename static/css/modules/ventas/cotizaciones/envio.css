@@ -1,157 +1,183 @@
-/* =========================================================
-   VENTAS - ENVÍO DE COTIZACIONES
-   ========================================================= */
-
-
-/* ---------------------------------------------------------
-   CABECERA
-   --------------------------------------------------------- */
-
-.ventas-envio-header-compacto {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 24px;
-    margin-bottom: 14px;
+/* UI-3D.19 · Listado Enviar cotizaciones.
+   Hoja exclusiva de ventas/cotizaciones/envio/index.html. */
+.ventas-page.ventas-envio-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
 }
 
-.ventas-envio-header-title {
-    flex: 1 1 auto;
+.ventas-envio-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ventas-envio-header {
+    width: 100%;
+    padding: 2px 0;
+}
+
+.ventas-envio-filter-indicator {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    display: inline-block;
+    background: #0d6efd;
+    border-radius: 50%;
+}
+
+.ventas-envio-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: #ffffff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.ventas-envio-search__field {
+    position: relative;
+    grid-column: 1 / -1;
     min-width: 0;
 }
 
-.ventas-envio-header-title h1 {
-    margin-bottom: 2px;
+.ventas-envio-search__field > i {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 13px;
+    color: var(--sipres-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
 }
 
-.ventas-envio-header-title p {
+.ventas-envio-search__field .form-control {
+    width: 100%;
+    padding-left: 38px;
+}
+
+.ventas-envio-search__help,
+.ventas-envio-search__status {
     margin: 0;
-    color: #64748b;
+    color: var(--sipres-muted);
+    font-size: .75rem;
+    line-height: 1.35;
 }
 
+.ventas-envio-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
 
-/* ---------------------------------------------------------
-   FILTROS
-   --------------------------------------------------------- */
+.ventas-envio-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
 
-.ventas-envio-filtros-compactos {
+.ventas-envio-panel > .sipres-panel__body {
+    overflow: visible;
+}
+
+.ventas-envio-panel__header {
     display: flex;
-    align-items: flex-end;
-    gap: 10px;
-    flex: 0 1 850px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
 }
 
-.ventas-envio-filter-field {
-    min-width: 190px;
+.ventas-envio-count {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 800;
+    white-space: nowrap;
 }
 
-.ventas-envio-filter-search {
-    flex: 1 1 380px;
+.ventas-envio-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
 }
-
-.ventas-envio-filter-field label {
-    display: block;
-    margin-bottom: 5px;
-    font-size: 0.78rem;
-    font-weight: 700;
-}
-
-.ventas-envio-filter-actions {
-    display: flex;
-    gap: 7px;
-    flex-shrink: 0;
-}
-
-
-/* =========================================================
-   TABLA
-   ========================================================= */
 
 .ventas-envio-table {
     width: 100%;
-    table-layout: fixed;
+    min-width: 1600px;
+    table-layout: auto;
 }
 
-.ventas-envio-table th,
-.ventas-envio-table td {
+.ventas-envio-table thead th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom: 1px solid #d1d5db;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.ventas-envio-table tbody td {
+    padding-top: 11px;
+    padding-bottom: 11px;
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom: 1px solid #e5e7eb;
     vertical-align: middle;
 }
 
-/*
-   Redistribuimos el ancho.
-
-   La prioridad es darle bastante espacio a ACCIONES.
-*/
-
-.ventas-envio-table th:nth-child(1),
-.ventas-envio-table td:nth-child(1) {
-    width: 3%;
+.ventas-envio-table tbody tr:hover td {
+    background: #f8fafc;
 }
 
-.ventas-envio-table th:nth-child(2),
-.ventas-envio-table td:nth-child(2) {
-    width: 18%;
-}
+.ventas-envio-table th:nth-child(1) { width: 46px; }
+.ventas-envio-table th:nth-child(2) { min-width: 190px; }
+.ventas-envio-table th:nth-child(3) { min-width: 160px; }
+.ventas-envio-table th:nth-child(4) { min-width: 225px; }
+.ventas-envio-table th:nth-child(5) { min-width: 135px; }
+.ventas-envio-table th:nth-child(6) { min-width: 165px; }
+.ventas-envio-table th:nth-child(7) { min-width: 155px; }
+.ventas-envio-table th:nth-child(8) { min-width: 225px; }
+.ventas-envio-table th:nth-child(9) { min-width: 390px; }
 
-.ventas-envio-table th:nth-child(3),
-.ventas-envio-table td:nth-child(3) {
-    width: 12%;
-}
-
-.ventas-envio-table th:nth-child(4),
-.ventas-envio-table td:nth-child(4) {
-    width: 13%;
-}
-
-.ventas-envio-table th:nth-child(5),
-.ventas-envio-table td:nth-child(5) {
-    width: 8%;
-}
-
-.ventas-envio-table th:nth-child(6),
-.ventas-envio-table td:nth-child(6) {
-    width: 11%;
-}
-
-.ventas-envio-table th:nth-child(7),
-.ventas-envio-table td:nth-child(7) {
-    width: 10%;
-}
-
-.ventas-envio-table th:nth-child(8),
-.ventas-envio-table td:nth-child(8) {
-    width: 7%;
-}
-
-.ventas-envio-table th:nth-child(9),
-.ventas-envio-table td:nth-child(9) {
-    width: 18%;
-    min-width: 320px;
-}
-
-
-/* ---------------------------------------------------------
-   INFORMACIÓN
-   --------------------------------------------------------- */
-
-.ventas-envio-table td {
-    overflow-wrap: anywhere;
-}
-
-.ventas-envio-table td:nth-child(2) strong {
+.ventas-list-folio {
+    display: block;
+    color: #001d6c;
+    font-size: .88rem;
+    font-weight: 850;
     white-space: nowrap;
 }
 
-.ventas-envio-table .badge {
-    white-space: nowrap;
+.ventas-list-secondary {
+    max-width: 240px;
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: .74rem;
+    line-height: 1.35;
 }
 
+.ventas-list-contact {
+    display: block;
+    margin-bottom: 4px;
+}
 
-/* =========================================================
-   BOTONES
-   ========================================================= */
+.ventas-envio-table .sipres-badge {
+    white-space: nowrap;
+}
 
 .ventas-envio-actions {
+    min-width: 0;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -159,174 +185,69 @@
 }
 
 .ventas-envio-actions form {
+    width: auto;
     margin: 0;
+    display: inline-flex;
 }
 
-.ventas-envio-actions .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-
-    min-height: 34px;
-
+.ventas-envio-actions .sipres-btn {
+    flex: 0 0 auto;
+    min-height: 32px;
     white-space: nowrap;
 }
 
-
-/* Enviar por WhatsApp / correo */
 .ventas-envio-table td:nth-child(8) .ventas-envio-actions {
     flex-wrap: nowrap;
 }
 
-.ventas-envio-table td:nth-child(8) .btn {
-    width: 36px;
-    min-width: 36px;
-    padding-left: 0;
-    padding-right: 0;
+.ventas-envio-empty {
+    margin: .5rem;
 }
 
-
-/* ---------------------------------------------------------
-   COLUMNA DE ACCIONES
-   --------------------------------------------------------- */
-
-.ventas-envio-table td:nth-child(9) .ventas-envio-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
+.ventas-envio-filter-modal .modal-header {
+    color: #ffffff;
+    background: #001d6c;
+    border-bottom-color: #001d6c;
 }
 
-
-/*
-   Ver PDF y Descargar conservan texto.
-*/
-
-.ventas-envio-table td:nth-child(9) .btn {
-    min-width: 38px;
+.ventas-envio-filter-modal .modal-header .sipres-modal__icon {
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
 }
 
-/* Fase visual 2: composición específica sobre componentes SiPREs. */
-.ventas-list-page { padding: 14px 16px; }
-.ventas-list-filters {
-    display: grid;
-    grid-template-columns: minmax(260px, 1fr) minmax(190px, 260px) auto;
-    align-items: end;
-    gap: 10px;
+.ventas-envio-filter-modal .modal-header .sipres-modal__title,
+.ventas-envio-filter-modal .modal-header i {
+    color: #ffffff;
 }
-.ventas-list-filter-actions { display: flex; gap: 8px; }
-.ventas-list-card { padding: 0; overflow: hidden; }
-.ventas-envio-table { min-width: 1320px; table-layout: auto; }
-.ventas-envio-table th:nth-child(1) { width: 46px; }
-.ventas-envio-table th:nth-child(2) { width: 185px; }
-.ventas-envio-table th:nth-child(3) { width: 150px; }
-.ventas-envio-table th:nth-child(4) { width: 210px; }
-.ventas-envio-table th:nth-child(5) { width: 125px; }
-.ventas-envio-table th:nth-child(6) { width: 155px; }
-.ventas-envio-table th:nth-child(7) { width: 145px; }
-.ventas-envio-table th:nth-child(8) { width: 220px; }
-.ventas-envio-table th:nth-child(9) { min-width: 330px; }
-.ventas-envio-table td { overflow-wrap: anywhere; }
-.ventas-list-folio {
-    display: block;
-    color: var(--sipres-primary-dark);
-    font-size: 0.92rem;
-    font-weight: 850;
-    white-space: nowrap;
-}
-.ventas-list-secondary {
-    margin-top: 3px;
-    color: var(--sipres-muted);
-    font-size: 0.76rem;
+
+.ventas-envio-filter-modal__subtitle {
+    margin: .15rem 0 0;
+    color: #dfe7fa;
+    font-size: .76rem;
     line-height: 1.35;
 }
-.ventas-list-contact { display: block; margin-bottom: 4px; }
-.ventas-envio-actions .sipres-btn { flex: 0 0 auto; white-space: nowrap; }
-.ventas-list-empty {
-    min-height: 120px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    color: var(--sipres-muted);
-}
-.ventas-list-empty i { color: var(--sipres-primary); font-size: 1.25rem; }
 
-@media (max-width: 900px) {
-    .ventas-list-page { padding: 12px; }
-    .ventas-list-filters { grid-template-columns: 1fr 1fr; }
-    .ventas-list-filter-actions { grid-column: 1 / -1; }
-}
-@media (max-width: 620px) {
-    .ventas-list-filters { grid-template-columns: 1fr; }
-    .ventas-list-filter-actions { grid-column: auto; }
-    .ventas-list-filter-actions .sipres-btn { flex: 1; }
-}
-
-
-/*
-   Evita que Bootstrap o estilos globales
-   hagan crecer los formularios.
-*/
-
-.ventas-envio-table td:nth-child(9) form {
-    width: auto;
-}
-
-
-/* =========================================================
-   FILAS
-   ========================================================= */
-
-.ventas-envio-table tbody td {
-    padding-top: 13px;
-    padding-bottom: 13px;
-}
-
-
-/* =========================================================
-   RESPONSIVE
-   ========================================================= */
-
-@media (max-width: 1200px) {
-
-    .ventas-envio-table {
-        min-width: 1450px;
-        table-layout: auto;
-    }
-
-    .ventas-envio-header-compacto {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    .ventas-envio-filtros-compactos {
-        flex: 1 1 auto;
-        width: 100%;
-    }
-}
-
-
-@media (max-width: 768px) {
-
-    .ventas-envio-filtros-compactos {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .ventas-envio-filter-field,
-    .ventas-envio-filter-search {
+@media (max-width: 760px) {
+    .ventas-envio-header,
+    .ventas-envio-header .sipres-page-actions {
         width: 100%;
     }
 
-    .ventas-envio-filter-actions {
-        justify-content: flex-end;
+    .ventas-envio-header .sipres-btn {
+        flex: 1 1 100%;
     }
-}
 
-.ventas-envio-table td:nth-child(9) .btn {
-    flex: 0 0 auto;
-    white-space: nowrap;
+    .ventas-envio-search {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-envio-search__status {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .ventas-envio-panel__header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
 }

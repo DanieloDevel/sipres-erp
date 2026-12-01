@@ -5,213 +5,73 @@
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/adicionales_servicio.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/adicionales_servicio_ui2.css' %}?v=20261124.1">
 {% endblock %}
 
 {% block content %}
-<main class="urgente-page">
-  <header class="urgente-header">
-    <div>
-      <span class="almacen-modulo-label">Almacén · Visita {{ preparacion.numero_visita }}</span>
+<main class="urgente-page adicionales-ui2 adicionales-ui2--urgente">
+  <header class="urgente-header ad2-hero">
+    <div class="ad2-hero-copy">
+      <span class="ad2-kicker"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> ALMACÉN · VISITA {{ preparacion.numero_visita }}</span>
       <h1>Material urgente en sitio</h1>
-      <p>{{ preparacion.requisicion.folio }} · {{ preparacion.requisicion.cliente.nombre_comercial }}</p>
+      <p>Entrega material adicional durante el servicio y genera un vale independiente para documentar su salida.</p>
     </div>
-    <a class="btn btn-outline-secondary" href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"><i class="bi bi-arrow-left"></i> Volver a requisiciones</a>
+    <a class="btn btn-outline-secondary ad2-volver" href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a requisiciones</a>
   </header>
 
-  <div class="urgente-grid">
-    <section class="urgente-panel" id="salida-almacen">
-      <h2><i class="bi bi-box-arrow-right"></i> Entregar desde Almacén</h2>
-      <p>Usa existencia disponible y genera un vale adicional para esta misma visita.</p>
-      <form method="post"
-            action="{% url 'almacen:generar_salida_adicional' preparacion.pk %}?embed=1"
-            class="urgente-form"
-            id="formSalidaUrgente">
+  <section class="ad2-contexto" aria-label="Datos de la visita">
+    <div><span class="ad2-etiqueta">REQUISICIÓN</span><strong>{{ preparacion.requisicion.folio }}</strong></div>
+    <div><span class="ad2-etiqueta">CLIENTE</span><strong>{{ preparacion.requisicion.cliente.nombre_comercial }}</strong></div>
+    <div><span class="ad2-etiqueta">VISITA</span><strong>Visita {{ preparacion.numero_visita }}</strong></div>
+    <div><span class="ad2-etiqueta">TIPO DE MOVIMIENTO</span><strong class="ad2-estado ad2-estado--azul"><i class="bi bi-truck" aria-hidden="true"></i> Salida adicional desde Almacén</strong></div>
+  </section>
 
-          {% csrf_token %}
+  <div class="ad2-aviso ad2-aviso--azul" role="note"><i class="bi bi-info-circle" aria-hidden="true"></i><div><strong>Esta operación utiliza existencias de Almacén.</strong><span>Selecciona los productos y sus cantidades. Al generar el vale adicional deberás imprimirlo y completar las evidencias de entrega correspondientes.</span></div></div>
 
-          <div id="partidasUrgentes"
-              class="urgente-partidas">
+  <section class="urgente-panel ad2-panel" id="salida-almacen">
+    <div class="ad2-panel-titulo"><div><h2><i class="bi bi-list-check" aria-hidden="true"></i> Materiales para la salida adicional</h2><p>Agrega una partida por cada material o herramienta que necesitas entregar.</p></div><span class="ad2-contador">{{ productos|length }} productos disponibles para seleccionar</span></div>
 
-              <div class="urgente-partida"
-                  data-partida-urgente>
-
-                  <div class="urgente-partida-producto">
-
-                      <label class="form-label">
-                          Material o herramienta
-                      </label>
-
-                      <select name="producto_id"
-                              class="form-select"
-                              required>
-
-                          <option value="">
-                              Selecciona material o herramienta
-                          </option>
-
-                          {% for producto in productos %}
-
-                              <option value="{{ producto.pk }}">
-                                  {{ producto.nombre }}
-                                  · disponible {{ producto.disponible_visual }}
-                              </option>
-
-                          {% endfor %}
-
-                      </select>
-
-                  </div>
-
-
-                  <div class="urgente-partida-cantidad">
-
-                      <label class="form-label">
-                          Cantidad
-                      </label>
-
-                      <input type="number"
-                            name="cantidad"
-                            min="0.01"
-                            step="0.01"
-                            class="form-control"
-                            placeholder="Cantidad"
-                            required>
-
-                  </div>
-
-
-                  <div class="urgente-partida-accion">
-
-                      <button type="button"
-                              class="btn btn-outline-danger"
-                              data-quitar-partida
-                              title="Quitar partida">
-
-                          <i class="bi bi-trash"></i>
-
-                      </button>
-
-                  </div>
-
-              </div>
-
+    <form method="post" action="{% url 'almacen:generar_salida_adicional' preparacion.pk %}?embed=1" class="urgente-form ad2-form" id="formSalidaUrgente">
+      {% csrf_token %}
+      <div class="ad2-tabla-encabezado" aria-hidden="true"><span>#</span><span>MATERIAL O HERRAMIENTA</span><span>CANTIDAD</span><span>QUITAR</span></div>
+      <div id="partidasUrgentes" class="urgente-partidas ad2-partidas">
+        <div class="urgente-partida ad2-partida" data-partida-urgente>
+          <div class="ad2-partida-numero" aria-hidden="true"></div>
+          <div class="urgente-partida-producto">
+            <label class="form-label">Material o herramienta</label>
+            <select name="producto_id" class="form-select" required>
+              <option value="">Selecciona material o herramienta</option>
+              {% for producto in productos %}<option value="{{ producto.pk }}">{{ producto.nombre }} · disponible {{ producto.disponible_visual }}</option>{% endfor %}
+            </select>
           </div>
+          <div class="urgente-partida-cantidad"><label class="form-label">Cantidad</label><input type="number" name="cantidad" min="0.01" step="0.01" class="form-control" placeholder="0.00" required></div>
+          <div class="urgente-partida-accion"><button type="button" class="btn btn-outline-danger" data-quitar-partida title="Quitar partida" aria-label="Quitar esta partida"><i class="bi bi-trash" aria-hidden="true"></i></button></div>
+        </div>
+      </div>
 
+      <div class="ad2-agregar"><button type="button" class="btn btn-outline-primary" id="agregarPartidaUrgente"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar otro material o herramienta</button></div>
 
-          <div>
+      <div class="ad2-observaciones"><label class="form-label" for="observacionesUrgentes">Motivo u observaciones <span class="ad2-opcional">(opcional)</span></label><textarea name="observaciones" id="observacionesUrgentes" class="form-control" rows="3" placeholder="Ej. Los instaladores solicitaron material adicional para continuar el servicio"></textarea></div>
 
-              <button type="button"
-                      class="btn btn-outline-primary"
-                      id="agregarPartidaUrgente">
+      <footer class="ad2-form-acciones"><div><strong><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Vale adicional</strong><span>La salida quedará vinculada a esta visita.</span></div><button class="btn btn-primary" type="submit"><i class="bi bi-file-earmark-plus" aria-hidden="true"></i> Generar vale adicional</button></footer>
+    </form>
+  </section>
 
-                  <i class="bi bi-plus-lg"></i>
-                  Agregar otro material o herramienta
-
-              </button>
-
-          </div>
-
-
-          <div>
-
-              <label class="form-label"
-                    for="observacionesUrgentes">
-
-                  Motivo / observaciones
-
-              </label>
-
-              <textarea name="observaciones"
-                        id="observacionesUrgentes"
-                        class="form-control"
-                        rows="3"
-                        placeholder="Ej. Material adicional solicitado por los instaladores para continuar el servicio"></textarea>
-
-          </div>
-
-
-          <button class="btn btn-primary"
-                  type="submit">
-
-              <i class="bi bi-file-earmark-plus"></i>
-              Generar vale adicional
-
-          </button>
-
-      </form>
-
-
-      <template id="templatePartidaUrgente">
-
-          <div class="urgente-partida"
-              data-partida-urgente>
-
-              <div class="urgente-partida-producto">
-
-                  <label class="form-label">
-                      Material o herramienta
-                  </label>
-
-                  <select name="producto_id"
-                          class="form-select"
-                          required>
-
-                      <option value="">
-                          Selecciona material o herramienta
-                      </option>
-
-                      {% for producto in productos %}
-
-                          <option value="{{ producto.pk }}">
-                              {{ producto.nombre }}
-                              · disponible {{ producto.disponible_visual }}
-                          </option>
-
-                      {% endfor %}
-
-                  </select>
-
-              </div>
-
-
-              <div class="urgente-partida-cantidad">
-
-                  <label class="form-label">
-                      Cantidad
-                  </label>
-
-                  <input type="number"
-                        name="cantidad"
-                        min="0.01"
-                        step="0.01"
-                        class="form-control"
-                        placeholder="Cantidad"
-                        required>
-
-              </div>
-
-
-              <div class="urgente-partida-accion">
-
-                  <button type="button"
-                          class="btn btn-outline-danger"
-                          data-quitar-partida
-                          title="Quitar partida">
-
-                      <i class="bi bi-trash"></i>
-
-                  </button>
-
-              </div>
-
-          </div>
-
-      </template>
-      {% if vales_adicionales %}<div class="urgente-lista">{% for vale in vales_adicionales %}<div class="urgente-item"><strong>{{ vale.folio }}</strong><div class="urgente-meta">Salida {{ vale.numero_salida }} · {{ vale.get_estado_display }}</div><a target="_blank" href="{% url 'almacen:imprimir_vale_salida' vale.pk %}">Ver vale</a></div>{% endfor %}</div>{% endif %}
-    </section>
-
-  </div>
+  {% if vales_adicionales %}
+  <section class="urgente-panel ad2-panel ad2-historial">
+    <div class="ad2-panel-titulo"><div><h2><i class="bi bi-file-earmark-check" aria-hidden="true"></i> Vales adicionales generados</h2><p>Consulta o reimprime los documentos de esta misma visita.</p></div><span class="ad2-contador">{{ vales_adicionales|length }} vales</span></div>
+    <div class="ad2-tabla-scroll"><table class="table table-hover mb-0"><thead><tr><th>FOLIO</th><th>SALIDA</th><th>ESTADO</th><th class="text-end">ACCIÓN</th></tr></thead><tbody>{% for vale in vales_adicionales %}<tr><td><strong>{{ vale.folio }}</strong></td><td>{{ vale.numero_salida }}</td><td><span class="ad2-estado ad2-estado--gris">{{ vale.get_estado_display }}</span></td><td class="text-end"><a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener" href="{% url 'almacen:imprimir_vale_salida' vale.pk %}"><i class="bi bi-printer" aria-hidden="true"></i> Ver vale</a></td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  {% endif %}
 </main>
 
+<template id="templatePartidaUrgente">
+  <div class="urgente-partida ad2-partida" data-partida-urgente>
+    <div class="ad2-partida-numero" aria-hidden="true"></div>
+    <div class="urgente-partida-producto"><label class="form-label">Material o herramienta</label><select name="producto_id" class="form-select" required><option value="">Selecciona material o herramienta</option>{% for producto in productos %}<option value="{{ producto.pk }}">{{ producto.nombre }} · disponible {{ producto.disponible_visual }}</option>{% endfor %}</select></div>
+    <div class="urgente-partida-cantidad"><label class="form-label">Cantidad</label><input type="number" name="cantidad" min="0.01" step="0.01" class="form-control" placeholder="0.00" required></div>
+    <div class="urgente-partida-accion"><button type="button" class="btn btn-outline-danger" data-quitar-partida title="Quitar partida" aria-label="Quitar esta partida"><i class="bi bi-trash" aria-hidden="true"></i></button></div>
+  </div>
+</template>
 <script src="{% static 'js/modules/almacen/material_urgente.js' %}?v=1"></script>
 {% endblock %}

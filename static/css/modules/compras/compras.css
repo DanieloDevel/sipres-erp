@@ -10,7 +10,7 @@
 
 /* Capa corporativa 2026: visible y limitada al circuito Compras/Dirección. */
 .embed-main:has(.compras-page){padding:clamp(.75rem,1.8vw,1.5rem);background:radial-gradient(circle at 100% 0,rgba(15,98,255,.08),transparent 26rem),var(--sipres-bg)}
-.compras-page{--compras-accent:var(--sipres-primary);--compras-navy:var(--sipres-primary-dark);padding-top:0!important;padding-bottom:2rem!important}
+.compras-page{--compras-accent:var(--sipres-primary);--compras-navy:var(--sipres-primary-dark);padding-top:0;padding-bottom:2rem}
 .compras-header{position:relative;min-height:128px;align-items:center;overflow:hidden;color:#fff;background:linear-gradient(118deg,rgba(0,29,108,.98),rgba(15,98,255,.94));border:0;border-left:0;box-shadow:0 18px 42px rgba(0,29,108,.2)}
 .compras-header::after{position:absolute;width:190px;height:190px;right:-65px;bottom:-105px;content:"";border:28px solid rgba(255,255,255,.1);border-radius:50%;pointer-events:none}
 .compras-header>*{position:relative;z-index:1}.compras-header h1{color:#fff}.compras-header p{color:rgba(255,255,255,.8)}.compras-header .compras-kicker{color:#dbeafe}.compras-header .badge{border:1px solid rgba(255,255,255,.28)}
@@ -33,3 +33,765 @@
 [data-bs-theme="dark"] .embed-main:has(.compras-page){background:radial-gradient(circle at 100% 0,rgba(15,98,255,.12),transparent 26rem),var(--bs-body-bg)}
 [data-bs-theme="dark"] .compras-card,[data-bs-theme="dark"] .compras-metric,[data-bs-theme="dark"] .compras-flow{border-color:rgba(148,163,184,.25)}
 [data-bs-theme="dark"] .compras-metric strong{color:#8ab4ff}
+
+/* Dirección · Solicitudes de pago. La raíz propia evita heredar el ancho,
+   centrado, padding y banner decorativo de las pantallas históricas de Compras. */
+.direccion-pagos-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.direccion-pagos-page > form {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    gap: 10px;
+}
+
+.direccion-pagos-page__header {
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+}
+
+.direccion-pagos-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: var(--sipres-surface);
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.direccion-pagos-search__field {
+    width: 100%;
+    max-width: none;
+    grid-column: 1 / -1;
+}
+
+.direccion-pagos-search__help,
+.direccion-pagos-search__status {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+.direccion-pagos-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.direccion-pagos-notice {
+    width: 100%;
+    margin: 0;
+    border-radius: var(--sipres-radius-md);
+}
+
+.direccion-pagos-filter-modal .modal-header {
+    color: #ffffff;
+    background: #001d6c;
+    border-color: #001d6c;
+}
+
+.direccion-pagos-filter-modal .sipres-modal__icon {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.direccion-pagos-filter-modal .sipres-modal__title,
+.direccion-pagos-filter-modal .sipres-filter-modal__subtitle {
+    color: #ffffff;
+}
+
+.direccion-pagos-filter-modal .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+.direccion-pagos-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.direccion-pagos-panel__count {
+    align-self: center;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 0.78rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.direccion-pagos-table {
+    min-width: 920px;
+}
+
+.direccion-pagos-table th,
+.direccion-pagos-table.sipres-table th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.direccion-pagos-table td {
+    background: #ffffff;
+}
+
+.direccion-pagos-table td > small {
+    display: block;
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: 0.73rem;
+}
+
+.direccion-pagos-amount {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.direccion-pagos-actions {
+    min-width: 138px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.direccion-pagos-actions .sipres-btn-table-action {
+    padding: 0.38rem 0.68rem;
+}
+
+.direccion-pagos-empty {
+    margin: 0.45rem;
+}
+
+.direccion-pagos-pagination {
+    min-width: 0;
+    padding: 0.75rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--sipres-muted);
+    background: #ffffff;
+    border-top: 1px solid var(--sipres-border);
+    font-size: 0.8rem;
+}
+
+.direccion-pagos-pagination > div {
+    display: flex;
+    gap: 8px;
+}
+
+@media (max-width: 720px) {
+    .direccion-pagos-page__header,
+    .direccion-pagos-page__header .sipres-page-actions,
+    .direccion-pagos-page__header .sipres-btn {
+        width: 100%;
+    }
+
+    .direccion-pagos-search {
+        grid-template-columns: 1fr;
+    }
+
+    .direccion-pagos-search__status {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .direccion-pagos-panel > .sipres-panel__header {
+        flex-direction: column;
+    }
+
+    .direccion-pagos-pagination {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .direccion-pagos-pagination > div,
+    .direccion-pagos-pagination .sipres-btn {
+        width: 100%;
+    }
+
+    .direccion-pagos-pagination .sipres-btn {
+        flex: 1;
+    }
+}
+
+/* Dirección · Validación de alcance. Esta raíz evita heredar el ancho,
+   centrado, padding y encabezado decorativo de .compras-page. */
+.direccion-alcances-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+    overflow-x: hidden;
+}
+
+.direccion-alcances-page > form {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    gap: 10px;
+}
+
+.direccion-alcances-page__header {
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+}
+
+.direccion-alcances-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: var(--sipres-surface);
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.direccion-alcances-search__field {
+    width: 100%;
+    max-width: none;
+    grid-column: 1 / -1;
+}
+
+.direccion-alcances-search__help,
+.direccion-alcances-search__status {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: .75rem;
+    line-height: 1.35;
+}
+
+.direccion-alcances-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.sipres-ui2-approved .direccion-alcances-filter-modal .modal-content > .modal-header {
+    color: #ffffff;
+    background-color: #001d6c;
+    border-color: #001d6c;
+}
+
+.sipres-ui2-approved .direccion-alcances-filter-modal .modal-header .sipres-modal__icon {
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
+}
+
+.sipres-ui2-approved .direccion-alcances-filter-modal .modal-header .sipres-modal__title {
+    color: #ffffff;
+}
+
+.sipres-ui2-approved .direccion-alcances-filter-modal .modal-header .sipres-filter-modal__subtitle {
+    color: #dfe7fa;
+}
+
+.sipres-ui2-approved .direccion-alcances-filter-modal .modal-header .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+.direccion-alcances-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.direccion-alcances-panel__count {
+    align-self: center;
+    color: rgba(255, 255, 255, .9);
+    font-size: .78rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.direccion-alcances-table {
+    min-width: 850px;
+}
+
+.direccion-alcances-table th,
+.direccion-alcances-table.sipres-table th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.direccion-alcances-table td,
+.direccion-alcances-table.sipres-table td {
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom-color: #e5e7eb;
+}
+
+.direccion-alcances-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.direccion-alcances-actions {
+    min-width: 94px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.direccion-alcances-actions .sipres-btn-table-action {
+    padding: .38rem .68rem;
+}
+
+.direccion-alcances-empty {
+    margin: .45rem;
+}
+
+.direccion-alcances-pagination {
+    min-width: 0;
+    padding: .75rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--sipres-muted);
+    background: #ffffff;
+    border-top: 1px solid var(--sipres-border);
+    font-size: .8rem;
+}
+
+.direccion-alcances-pagination > div {
+    display: flex;
+    gap: 8px;
+}
+
+@media (max-width: 720px) {
+    .direccion-alcances-page__header,
+    .direccion-alcances-page__header .sipres-page-actions,
+    .direccion-alcances-page__header .sipres-btn {
+        width: 100%;
+    }
+
+    .direccion-alcances-search {
+        grid-template-columns: 1fr;
+    }
+
+    .direccion-alcances-search__status {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .direccion-alcances-panel > .sipres-panel__header {
+        flex-direction: column;
+    }
+
+    .direccion-alcances-pagination {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .direccion-alcances-pagination > div,
+    .direccion-alcances-pagination .sipres-btn {
+        width: 100%;
+    }
+
+    .direccion-alcances-pagination .sipres-btn {
+        flex: 1;
+    }
+}
+
+/* Dirección · segunda intervención y autorizaciones económicas.
+   La raíz propia conserva el gutter de .embed-main y evita el max-width,
+   centrado, padding adicional y banner degradado de .compras-page. */
+.direccion-compras-review-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+    overflow-x: hidden;
+}
+
+.direccion-compras-review-page > form {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    gap: 10px;
+}
+
+.direccion-compras-review-page__header {
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+}
+
+.direccion-compras-review-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: var(--sipres-surface);
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.direccion-compras-review-search__field {
+    width: 100%;
+    max-width: none;
+    grid-column: 1 / -1;
+}
+
+.direccion-compras-review-search__help,
+.direccion-compras-review-search__status {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: .75rem;
+    line-height: 1.35;
+}
+
+.direccion-compras-review-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.sipres-ui2-approved .direccion-compras-review-filter-modal .modal-content > .modal-header {
+    color: #ffffff;
+    background-color: #001d6c;
+    border-color: #001d6c;
+}
+
+.sipres-ui2-approved .direccion-compras-review-filter-modal .modal-header .sipres-modal__icon {
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
+}
+
+.sipres-ui2-approved .direccion-compras-review-filter-modal .modal-header .sipres-modal__title {
+    color: #ffffff;
+}
+
+.sipres-ui2-approved .direccion-compras-review-filter-modal .modal-header .sipres-filter-modal__subtitle {
+    color: #ffffff;
+}
+
+.sipres-ui2-approved .direccion-compras-review-filter-modal .modal-header .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+.direccion-compras-review-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.direccion-compras-review-panel__count {
+    align-self: center;
+    color: rgba(255, 255, 255, .9);
+    font-size: .78rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.direccion-compras-review-table {
+    width: 100%;
+}
+
+.direccion-candidatos-table {
+    min-width: 980px;
+}
+
+.direccion-autorizaciones-compras-table {
+    min-width: 1240px;
+}
+
+.direccion-compras-review-table th,
+.direccion-compras-review-table.sipres-table th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.direccion-compras-review-table td,
+.direccion-compras-review-table.sipres-table td {
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom-color: #e5e7eb;
+}
+
+.direccion-compras-review-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.direccion-compras-review-table td > small {
+    display: block;
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: .73rem;
+}
+
+.direccion-compras-review-amount {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.direccion-compras-review-actions {
+    min-width: 104px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.direccion-compras-review-actions .sipres-btn-table-action {
+    padding: .38rem .68rem;
+}
+
+.direccion-compras-review-empty {
+    margin: .45rem;
+}
+
+.direccion-compras-review-pagination {
+    min-width: 0;
+    padding: .75rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--sipres-muted);
+    background: #ffffff;
+    border-top: 1px solid var(--sipres-border);
+    font-size: .8rem;
+}
+
+.direccion-compras-review-pagination > div {
+    display: flex;
+    gap: 8px;
+}
+
+@media (max-width: 720px) {
+    .direccion-compras-review-page__header,
+    .direccion-compras-review-page__header .sipres-page-actions,
+    .direccion-compras-review-page__header .sipres-btn {
+        width: 100%;
+    }
+
+    .direccion-compras-review-search {
+        grid-template-columns: 1fr;
+    }
+
+    .direccion-compras-review-search__status {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .direccion-compras-review-panel > .sipres-panel__header {
+        flex-direction: column;
+    }
+
+    .direccion-compras-review-pagination {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .direccion-compras-review-pagination > div,
+    .direccion-compras-review-pagination .sipres-btn {
+        width: 100%;
+    }
+
+    .direccion-compras-review-pagination .sipres-btn {
+        flex: 1;
+    }
+}
+
+/* UI-3D.25 · Dashboard principal de Compras. */
+.embed-main:has(.compras-dashboard-page) {
+    padding: var(--sipres-embed-gutter, 10px);
+    background: var(--sipres-bg);
+}
+
+.compras-page.compras-dashboard-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.compras-dashboard-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.compras-dashboard-page .compras-dashboard-header {
+    width: 100%;
+    min-height: 0;
+    padding: 2px 0;
+    align-items: flex-start;
+    overflow: visible;
+    color: var(--sipres-text);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.compras-dashboard-page .compras-dashboard-header::after {
+    display: none;
+}
+
+.compras-dashboard-page .compras-dashboard-header > * {
+    position: static;
+}
+
+.compras-dashboard-page .compras-dashboard-header .sipres-page-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--sipres-text);
+}
+
+.compras-dashboard-page .compras-dashboard-header .sipres-page-title i,
+.compras-dashboard-page .compras-dashboard-header .sipres-page-eyebrow,
+.compras-dashboard-page .compras-dashboard-header .sipres-page-eyebrow i {
+    color: var(--sipres-primary);
+}
+
+.compras-dashboard-page .compras-dashboard-header .sipres-page-subtitle {
+    color: var(--sipres-muted);
+}
+
+.compras-dashboard-page .compras-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.compras-dashboard-kpi.sipres-panel--kpi {
+    height: 100%;
+    min-height: 0;
+}
+
+.compras-dashboard-kpi.sipres-panel--kpi > .sipres-panel__header {
+    min-height: 40px;
+    padding: 9px 12px;
+}
+
+.compras-dashboard-kpi.sipres-panel--kpi > .sipres-panel__header span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.compras-dashboard-kpi.sipres-panel--kpi > .sipres-panel__body {
+    min-height: 68px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+}
+
+.compras-dashboard-kpi.sipres-panel--kpi > .sipres-panel__body strong {
+    color: var(--sipres-primary-dark);
+    font-size: clamp(1.4rem, 2vw, 1.75rem);
+    font-weight: 850;
+    line-height: 1;
+}
+
+.compras-dashboard-recent {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+}
+
+.compras-dashboard-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.compras-dashboard-table {
+    width: 100%;
+    min-width: 720px;
+}
+
+.compras-dashboard-table thead th,
+.compras-dashboard-table.sipres-table thead th {
+    padding: 0.7rem 0.75rem;
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+}
+
+.compras-dashboard-table tbody td,
+.compras-dashboard-table.sipres-table tbody td {
+    padding: 0.72rem 0.75rem;
+    color: #1f2933;
+    background: #fff;
+    border-bottom-color: #e5e7eb;
+    vertical-align: middle;
+}
+
+.compras-dashboard-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.compras-dashboard-folio {
+    color: var(--sipres-primary-dark);
+    font-weight: 850;
+    white-space: nowrap;
+}
+
+.compras-dashboard-table .sipres-badge {
+    white-space: nowrap;
+}
+
+.compras-dashboard-empty {
+    min-height: 0;
+    margin: 0;
+    padding: 28px 20px;
+}
+
+@media (max-width: 820px) {
+    .compras-dashboard-page .compras-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .compras-dashboard-page .compras-dashboard-header,
+    .compras-dashboard-page .compras-dashboard-header .sipres-page-actions {
+        width: 100%;
+    }
+}
+
+@media (max-width: 560px) {
+    .compras-dashboard-page .compras-metrics {
+        grid-template-columns: 1fr;
+    }
+
+    .compras-dashboard-page .compras-dashboard-header .sipres-page-actions,
+    .compras-dashboard-page .compras-dashboard-header .sipres-btn {
+        width: 100%;
+    }
+}

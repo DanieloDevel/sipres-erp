@@ -1,0 +1,114 @@
+{% extends "base/base_embed.html" %}{% load static %}
+{% block title %}{{ titulo }} | SiPREs{% endblock %}
+{% block navigation_module %}finanzas{% endblock %}{% block navigation_section %}prefacturas{% endblock %}{% block navigation_tab_id %}finanzas-prefacturas{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261124.facturadorv2"><link rel="stylesheet" href="{% static 'css/modules/finanzas/mesa_unificada_ui2.css' %}?v=20261130.receptor1">{% endblock %}
+{% block content %}
+<main class="finanzas-page finanzas-form-page finanzas-prefactura-editor finanzas-facturador finanzas-facturador-v2 finanzas-mesa-unificada sipres-ui2-approved" data-prefactura-editor>
+  <form method="post" class="finanzas-prefactura-editor__form" novalidate data-prefactura-form data-sat-search-url="{% url 'finanzas:buscar_claves_sat' %}">
+    {% csrf_token %}
+    {{ form.clave_idempotencia }}
+    {{ form.version_contenido }}
+
+    {% include "finanzas/prefacturas/partials/mesa_cabecera.html" with modo="independiente" %}
+
+    <section class="finanzas-facturador-origen" aria-label="Documento de origen">
+      <div class="finanzas-facturador-origen__info">
+        <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+        <div><strong>Documento de origen: captura independiente</strong><span>Esta prefactura no está vinculada a una cotización. Puedes guardar un borrador sin emitir CFDI.</span></div>
+      </div>
+    </section>
+
+    <div class="finanzas-prefactura-editor__notice" role="note">
+      <i class="bi bi-info-circle" aria-hidden="true"></i>
+      <div><strong>Documento preliminar.</strong> Los importes se validan y calculan nuevamente en el servidor al guardar. No se realiza timbrado ni se emite un CFDI.</div>
+    </div>
+
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger finanzas-prefactura-editor__errors" role="alert">
+        <strong>No fue posible guardar el borrador.</strong> {{ form.non_field_errors }}
+      </div>
+    {% endif %}
+
+    {% include "finanzas/prefacturas/partials/mesa_identidad.html" with modo="independiente" %}
+
+    <section class="finanzas-prefactura-panel finanzas-prefactura-concepts" aria-labelledby="conceptos-title">
+      <header class="finanzas-prefactura-panel__header finanzas-prefactura-panel__header--actions">
+        <div class="finanzas-prefactura-panel__heading">
+          <div><i class="bi bi-list-check" aria-hidden="true"></i><h2 id="conceptos-title">Conceptos de la prefactura</h2></div>
+          <span>Revisa cada partida antes de generar el PDF preliminar.</span>
+        </div>
+        <button type="button" class="sipres-btn sipres-btn-outline sipres-btn-sm" data-add-concepto>
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar partida
+        </button>
+      </header>
+      <div class="finanzas-prefactura-panel__body finanzas-prefactura-concepts__body">
+        {{ formset.management_form }}
+        {% if formset.non_form_errors %}<div class="alert alert-danger" role="alert">{{ formset.non_form_errors }}</div>{% endif %}
+        <div class="finanzas-prefactura-table-wrap" role="region" aria-label="Conceptos de la prefactura" tabindex="0">
+          <table class="finanzas-prefactura-concepts-table">
+            <thead><tr><th scope="col">#</th><th scope="col">Clave SAT</th><th scope="col">Descripción</th><th scope="col">Cantidad</th><th scope="col">Unidad</th><th scope="col">Precio unitario</th><th scope="col">IVA</th><th scope="col">Importe</th><th scope="col">Acción</th></tr></thead>
+            <tbody data-conceptos-list>
+              {% for concepto_form in formset %}{% include "finanzas/prefacturas/partials/concepto_form.html" with concepto_form=concepto_form numero=forloop.counter %}{% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <template data-concepto-template>{% include "finanzas/prefacturas/partials/concepto_form.html" with concepto_form=formset.empty_form numero="__NUM__" %}</template>
+        <p class="finanzas-v2-table-hint"><i class="bi bi-pencil-square" aria-hidden="true"></i> Selecciona el lápiz para editar la partida. La tabla muestra sus valores sin campos de captura permanentes.</p>
+      </div>
+    </section>
+
+    <dialog class="finanzas-v2-dialog" data-concepto-dialog aria-labelledby="finanzas-v2-dialog-title" aria-modal="true">
+      <div class="finanzas-v2-dialog__heading">
+        <div>
+          <span class="finanzas-v2-dialog__kicker">Mesa de prefacturación</span>
+          <h2 id="finanzas-v2-dialog-title">Editar concepto</h2>
+        </div>
+        <button type="button" class="finanzas-v2-icon finanzas-v2-dialog__close" data-cancelar-edicion aria-label="Cerrar editor de concepto" title="Cerrar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      </div>
+      <div class="finanzas-v2-dialog__body">
+        <p class="finanzas-v2-dialog__lead">Selecciona la clave SAT y verifica descripción, unidad, cantidad y precio.</p>
+        <div data-editor-slot></div>
+        <p class="finanzas-v2-dialog__error" data-dialog-error role="alert" hidden></p>
+      </div>
+      <div class="finanzas-v2-dialog__footer">
+        <button type="button" class="sipres-btn sipres-btn-secondary" data-cancelar-edicion>Cancelar cambios</button>
+        <button type="button" class="sipres-btn sipres-btn-primary" data-guardar-concepto><i class="bi bi-check-lg" aria-hidden="true"></i> Guardar concepto</button>
+      </div>
+    </dialog>
+
+    <div class="finanzas-facturador-resumen">
+      <section class="finanzas-prefactura-panel" aria-labelledby="notas-title">
+        <header class="finanzas-prefactura-panel__header"><div><i class="bi bi-chat-left-text" aria-hidden="true"></i><h2 id="notas-title">Observaciones / notas internas</h2></div></header>
+        <div class="finanzas-prefactura-panel__body">
+          <div class="finanzas-prefactura-field finanzas-prefactura-field--wide">
+            <label for="{{ form.observaciones.id_for_label }}">Notas de la prefactura</label>
+            {{ form.observaciones }}
+            {% for error in form.observaciones.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+        </div>
+      </section>
+      <section class="finanzas-prefactura-panel" aria-labelledby="totales-title">
+        <header class="finanzas-prefactura-panel__header"><div><i class="bi bi-calculator" aria-hidden="true"></i><h2 id="totales-title">Totales</h2></div></header>
+        <div class="finanzas-prefactura-panel__body">
+          <dl class="finanzas-prefactura-totals" aria-label="Resumen monetario" aria-live="polite">
+            <div><dt>Subtotal</dt><dd data-prefactura-subtotal>{% if prefactura %}${{ prefactura.subtotal|floatformat:2 }}{% else %}$0.00{% endif %}</dd></div>
+            <div><dt>IVA trasladado 16 %</dt><dd data-prefactura-iva>{% if prefactura %}${{ prefactura.total_impuestos_trasladados|floatformat:2 }}{% else %}$0.00{% endif %}</dd></div>
+            <div class="finanzas-prefactura-totals__total"><dt>Total</dt><dd data-prefactura-total>{% if prefactura %}${{ prefactura.total|floatformat:2 }}{% else %}$0.00{% endif %}</dd></div>
+          </dl>
+          <p class="finanzas-facturador-calculo"><i class="bi bi-shield-check" aria-hidden="true"></i> Cálculo informativo; el servidor confirma importes al guardar.</p>
+        </div>
+      </section>
+    </div>
+
+    <footer class="finanzas-facturador-acciones">
+      <a class="sipres-btn sipres-btn-secondary" href="{% url 'finanzas:index' %}?embed=1"><i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar</a>
+      <button class="sipres-btn sipres-btn-outline" type="submit" name="accion" value="guardar"><i class="bi bi-save" aria-hidden="true"></i> {% if prefactura.lista_revision %}Guardar cambios de prefactura{% else %}Guardar borrador{% endif %}</button>
+      <button class="sipres-btn sipres-btn-outline" type="submit" name="accion" value="pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Guardar y ver PDF preliminar</button>
+      {% if not prefactura.lista_revision %}<button class="sipres-btn sipres-btn-primary" type="submit" name="accion" value="finalizar"><i class="bi bi-check2-circle" aria-hidden="true"></i> Completar prefactura</button>{% endif %}
+    </footer>
+  </form>
+  {% include "finanzas/prefacturas/partials/mesa_identidad.html" with modal_only=True %}
+  {{ receptores_fiscales_formulario|json_script:"prefactura-receptores-fiscales" }}
+</main>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/modules/finanzas/condiciones_pago.js' %}?v=20261130.1" defer></script><script src="{% static 'js/modules/finanzas/receptor_modal.js' %}?v=20261130.1" defer></script><script src="{% static 'js/modules/finanzas/prefactura_form.js' %}?v=20261130.ui233"></script>{% endblock %}

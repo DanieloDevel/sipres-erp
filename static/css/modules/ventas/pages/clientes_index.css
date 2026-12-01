@@ -1,0 +1,221 @@
+/* UI-3D.15 · Directorio de Clientes de Ventas.
+   La hoja se carga únicamente en ventas/clientes/index.html. */
+.ventas-page.ventas-clientes-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.ventas-clientes-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ventas-clientes-header {
+    width: 100%;
+    padding: 2px 0;
+}
+
+.ventas-clientes-filter-indicator {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    display: inline-block;
+    background: #0d6efd;
+    border-radius: 50%;
+}
+
+.ventas-clientes-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: #ffffff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.ventas-clientes-search__field {
+    position: relative;
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+.ventas-clientes-search__field > i {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 13px;
+    color: var(--sipres-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.ventas-clientes-search__field .form-control {
+    width: 100%;
+    padding-left: 38px;
+}
+
+.ventas-clientes-search__help,
+.ventas-clientes-search__status {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: .75rem;
+    line-height: 1.35;
+}
+
+.ventas-clientes-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.ventas-clientes-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.ventas-clientes-panel > .sipres-panel__body {
+    overflow: visible;
+}
+
+.ventas-clientes-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.ventas-clientes-table {
+    width: 100%;
+    min-width: 1080px;
+}
+
+.ventas-clientes-table thead th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom: 1px solid #d1d5db;
+    font-weight: 800;
+}
+
+.ventas-clientes-table tbody td {
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.ventas-clientes-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.ventas-clientes-table td > strong,
+.ventas-clientes-table td > small {
+    display: block;
+}
+
+.ventas-clientes-table td > small {
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: .72rem;
+    line-height: 1.35;
+}
+
+.ventas-clientes-badge {
+    white-space: nowrap;
+}
+
+.ventas-clientes-badge--type {
+    color: #1e3a8a;
+    background: #dfe7fa;
+}
+
+.ventas-clientes-badge--success {
+    color: #166534;
+    background: #dcfce7;
+}
+
+.ventas-clientes-badge--warning {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.ventas-clientes-badge--muted {
+    color: #475569;
+    background: #e2e8f0;
+}
+
+.ventas-clientes-actions {
+    min-width: 105px;
+    white-space: nowrap;
+}
+
+.ventas-clientes-actions .sipres-btn-table-action {
+    width: auto;
+    min-width: 0;
+}
+
+.ventas-clientes-empty {
+    margin: .5rem;
+}
+
+.ventas-clientes-filter-modal .modal-header {
+    color: #ffffff;
+    background: #001D6C;
+    border-bottom-color: #001D6C;
+}
+
+.ventas-clientes-filter-modal .modal-header .sipres-modal__icon {
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
+}
+
+.ventas-clientes-filter-modal .modal-header .sipres-modal__title,
+.ventas-clientes-filter-modal .modal-header i {
+    color: #ffffff;
+}
+
+.ventas-clientes-filter-modal__subtitle {
+    margin: .15rem 0 0;
+    color: #dfe7fa;
+    font-size: .76rem;
+    line-height: 1.35;
+}
+
+.ventas-clientes-filter-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+@media (max-width: 700px) {
+    .ventas-clientes-header,
+    .ventas-clientes-header .sipres-page-actions {
+        width: 100%;
+    }
+
+    .ventas-clientes-header .sipres-btn {
+        flex: 1 1 100%;
+    }
+
+    .ventas-clientes-search {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-clientes-search__status {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .ventas-clientes-filter-fields {
+        grid-template-columns: 1fr;
+    }
+}

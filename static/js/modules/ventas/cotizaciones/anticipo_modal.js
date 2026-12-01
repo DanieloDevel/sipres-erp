@@ -143,6 +143,9 @@ document.addEventListener("DOMContentLoaded", function () {
         );
 
 
+        const notaEfectivo = formulario.querySelector(".js-efectivo-nota");
+        const notaEfectivoCheck = formulario.querySelector(".js-efectivo-nota-checkbox");
+
         const fechaPago =
             formulario.querySelector(
                 ".js-anticipo-fecha-pago"
@@ -209,6 +212,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 datosPago.classList.add(
                     "d-none"
                 );
+                if (notaEfectivo) notaEfectivo.classList.add("d-none");
+                if (notaEfectivoCheck) notaEfectivoCheck.disabled = true;
+
 
 
                 botonAnticipoCompleto.disabled = true;
@@ -273,6 +279,12 @@ document.addEventListener("DOMContentLoaded", function () {
              * una referencia bancaria.
              */
             const esEfectivo = formaPago.value === "Efectivo";
+            if (notaEfectivo) {
+                const habilitarNota = esEfectivo && hayPago && !noRequiere.checked;
+                notaEfectivo.classList.toggle("d-none", !habilitarNota);
+                if (notaEfectivoCheck) notaEfectivoCheck.disabled = !habilitarNota;
+            }
+
             if (referenciaGrupo) {
                 referenciaGrupo.classList.toggle("d-none", esEfectivo);
             }

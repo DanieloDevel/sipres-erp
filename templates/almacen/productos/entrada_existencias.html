@@ -1,20 +1,85 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}"><link rel="stylesheet" href="{% static 'css/modules/almacen/pages/existencias_form.css' %}">{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/existencias_form.css' %}?v=20261124.ui2entrada">
+{% endblock %}
 {% block content %}
-<div class="almacen-page almacen-existencia-form-page">
-  <div class="almacen-existencia-form-header"><div><span class="almacen-modulo-label">Almacén{% if contexto_origen %} · {{ contexto_origen }}{% endif %}</span><h1>Agregar existencias</h1><p>La ficha del producto determina la posición; solo captura los datos de la entrada.</p></div><a class="btn btn-outline-secondary" href="{{ url_retorno|default_if_none:'#' }}"><i class="bi bi-arrow-left"></i> Volver</a></div>
-  <form method="post" enctype="multipart/form-data" class="almacen-existencia-form"
+<div class="almacen-page almacen-existencia-form-page almacen-producto-entrada-page sipres-ui2-approved">
+  <header class="producto-entrada-encabezado">
+    <div>
+      <span class="producto-entrada-eyebrow"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Almacén{% if contexto_origen %} / {{ contexto_origen }}{% endif %}</span>
+      <h1>Agregar existencias</h1>
+      <p>Registra una entrada en la ubicación predeterminada del producto.</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_retorno|default_if_none:'#' }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver</a>
+  </header>
+
+  <section class="producto-entrada-contexto" aria-labelledby="productoEntradaContextoTitulo">
+    <div class="producto-entrada-contexto__icono"><i class="bi bi-box-seam" aria-hidden="true"></i></div>
+    <div class="producto-entrada-contexto__producto">
+      <span id="productoEntradaContextoTitulo">Producto seleccionado</span>
+      <strong>{{ producto.nombre }}</strong>
+      <small>{{ producto.codigo }}</small>
+    </div>
+    <div class="producto-entrada-contexto__ubicacion">
+      <span><i class="bi bi-geo-alt" aria-hidden="true"></i> Ubicación de entrada</span>
+      <strong>{{ ubicacion.etiqueta_completa }}</strong>
+    </div>
+  </section>
+
+  <form method="post" enctype="multipart/form-data" class="almacen-existencia-form producto-entrada-form"
         data-loader="true" data-loader-title="Registrando existencias"
-        data-loader-text="Aplicando la entrada al inventario.">{% csrf_token %}{{ form.clave_idempotencia }}
-    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-    <div class="almacen-form-card"><h5>Posición de entrada</h5><div class="row g-3">
-      <div class="col-md-6"><label class="form-label">Producto</label><input class="form-control" readonly value="{{ producto.codigo }} · {{ producto.nombre }}"></div>
-      <div class="col-md-6"><label class="form-label">Ubicación</label><input class="form-control" readonly value="{{ ubicacion.etiqueta_completa }}"></div>
-      <div class="col-md-4"><label class="form-label">Cantidad</label>{{ form.cantidad }}{{ form.cantidad.errors }}</div>
-      <div class="col-md-8"><label class="form-label">Motivo</label>{{ form.motivo }}{{ form.motivo.errors }}</div>
-      <div class="col-12"><label class="form-label">Evidencia opcional</label>{{ form.evidencia }}{{ form.evidencia.errors }}</div>
-    </div></div><div class="almacen-form-footer"><button class="btn btn-primary" type="submit"><i class="bi bi-box-arrow-in-down"></i> Registrar entrada</button></div>
+        data-loader-text="Aplicando la entrada al inventario.">
+    {% csrf_token %}{{ form.clave_idempotencia }}
+    {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+
+    <div class="producto-entrada-grid">
+      <section class="producto-entrada-panel" aria-labelledby="productoEntradaCapturaTitulo">
+        <div class="producto-entrada-panel__cabecera">
+          <h2 id="productoEntradaCapturaTitulo"><i class="bi bi-pencil-square" aria-hidden="true"></i> Datos de la entrada</h2>
+          <span>Campos obligatorios *</span>
+        </div>
+        <div class="producto-entrada-panel__cuerpo">
+          <div class="producto-entrada-campos">
+            <div class="producto-entrada-campo producto-entrada-campo--cantidad">
+              <label for="{{ form.cantidad.id_for_label }}" class="form-label">Cantidad a ingresar <span aria-hidden="true">*</span></label>
+              {{ form.cantidad }}
+              {{ form.cantidad.errors }}
+              <small>Indica la cantidad que ingresará físicamente a Almacén.</small>
+            </div>
+            <div class="producto-entrada-campo producto-entrada-campo--motivo">
+              <label for="{{ form.motivo.id_for_label }}" class="form-label">Motivo o referencia de la entrada <span aria-hidden="true">*</span></label>
+              {{ form.motivo }}
+              {{ form.motivo.errors }}
+            </div>
+            <div class="producto-entrada-campo producto-entrada-campo--evidencia">
+              <label for="{{ form.evidencia.id_for_label }}" class="form-label"><i class="bi bi-paperclip" aria-hidden="true"></i> Evidencia (opcional)</label>
+              {{ form.evidencia }}
+              {{ form.evidencia.errors }}
+              <small>Puedes adjuntar un comprobante o imagen si corresponde.</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="producto-entrada-panel producto-entrada-panel--resumen" aria-labelledby="productoEntradaResumenTitulo">
+        <div class="producto-entrada-panel__cabecera"><h2 id="productoEntradaResumenTitulo"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Resumen de la operación</h2></div>
+        <div class="producto-entrada-panel__cuerpo">
+          <dl class="producto-entrada-resumen">
+            <div><dt>Movimiento</dt><dd><span class="producto-entrada-movimiento"><i class="bi bi-arrow-down-circle" aria-hidden="true"></i> Entrada de inventario</span></dd></div>
+            <div><dt>Producto</dt><dd>{{ producto.codigo }}</dd></div>
+            <div><dt>Ubicación de destino</dt><dd>{{ ubicacion.etiqueta_completa }}</dd></div>
+          </dl>
+          <p class="producto-entrada-ayuda"><i class="bi bi-info-circle" aria-hidden="true"></i><span>Al registrar, la cantidad ingresada se sumará a las existencias de esta ubicación. Comprueba la cantidad y el motivo antes de continuar.</span></p>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="almacen-form-footer producto-entrada-acciones">
+      <a class="btn btn-outline-secondary" href="{{ url_retorno|default_if_none:'#' }}"><i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar</a>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Registrar entrada</button>
+    </footer>
   </form>
 </div>
 {% endblock %}

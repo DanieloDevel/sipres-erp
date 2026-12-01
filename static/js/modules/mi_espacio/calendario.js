@@ -2,6 +2,8 @@
 
     let calendar = null;
     let resizeTimer = null;
+    let calendarResizeObserver = null;
+    let lastObservedCalendarWidth = null;
 
 
     function actualizarReloj() {
@@ -76,6 +78,10 @@
                 initialView: 'dayGridMonth',
 
                 firstDay: 1,
+
+                dayHeaderFormat: {
+                    weekday: 'short'
+                },
 
 
                 height: 'auto',
@@ -192,6 +198,33 @@
             calendar.updateSize();
 
         }, 250);
+
+        if (window.ResizeObserver) {
+            calendarResizeObserver = new ResizeObserver(function (entries) {
+                const calendarEntry = entries.find(function (entry) {
+                    return entry.target === calendarEl;
+                });
+
+                if (!calendarEntry) {
+                    return;
+                }
+
+                const observedWidth = Math.round(calendarEntry.contentRect.width);
+                const widthChanged = observedWidth !== lastObservedCalendarWidth;
+                lastObservedCalendarWidth = observedWidth;
+
+                if (!widthChanged || observedWidth <= 0) {
+                    return;
+                }
+
+                window.clearTimeout(resizeTimer);
+                resizeTimer = window.setTimeout(
+                    actualizarCalendarioResponsive,
+                    80
+                );
+            });
+            calendarResizeObserver.observe(calendarEl);
+        }
 
     }
 

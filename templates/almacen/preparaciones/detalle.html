@@ -8,12 +8,15 @@
       href="{% static 'css/modules/almacen/pages/preparacion_servicio.css' %}?v=2">
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/pages/preparacion_servicio_sipres.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/preparacion_apartados_ui2.css' %}?v=20261124.1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/vale_salida_ui2.css' %}?v=20261124.1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/entrega_confirmacion_ui2.css' %}?v=20261124.1">
 {% endblock %}
 
 {% block content %}
 
 <div class="sipres-page almacen-page preparacion-page"
-     data-enfoque-inicial="{{ enfoque_inicial }}">
+     data-enfoque-inicial="{{ enfoque_inicial }}"{% if preparacion.estado == "LISTA_ENTREGA" or preparacion.estado == "ENTREGADA" %} data-entrega-ui2="true"{% endif %}>
 
 
     <!-- =========================================================
@@ -26,7 +29,7 @@
 
             {% if preparacion.estado == "LISTA_ENTREGA" or preparacion.estado == "ENTREGADA" %}
             <h1 class="sipres-page-title">Entrega de material</h1>
-            <p class="sipres-page-subtitle">Confirma el material preparado antes de realizar la entrega.</p>
+            <p class="sipres-page-subtitle">Revisa el vale, documenta las evidencias y registra la entrega física del material.</p>
             {% else %}
             <h1 class="sipres-page-title">Preparación del servicio</h1>
             <p class="sipres-page-subtitle">Prepara y verifica los materiales necesarios para la visita programada.</p>
@@ -65,6 +68,29 @@
     </header>
 
 
+
+    {% if preparacion.estado == "LISTA_ENTREGA" or preparacion.estado == "ENTREGADA" %}
+    <nav class="entrega-flujo-ui2" aria-label="Progreso de la entrega de material">
+      <ol class="entrega-flujo-ui2__pasos">
+        <li class="entrega-flujo-ui2__paso is-done">
+          <span class="entrega-flujo-ui2__numero"><i class="bi bi-check-lg" aria-hidden="true"></i></span>
+          <span class="entrega-flujo-ui2__texto"><strong>Apartado de material</strong><small>Preparación cerrada y material apartado</small></span>
+        </li>
+        <li class="entrega-flujo-ui2__paso {% if vale_salida %}is-done{% else %}is-current{% endif %}" {% if not vale_salida %}aria-current="step"{% endif %}>
+          <span class="entrega-flujo-ui2__numero">{% if vale_salida %}<i class="bi bi-check-lg" aria-hidden="true"></i>{% else %}2{% endif %}</span>
+          <span class="entrega-flujo-ui2__texto"><strong>Generación de vale de salida</strong><small>{% if vale_salida %}{{ vale_salida.folio }} generado{% else %}Pendiente de generar{% endif %}</small></span>
+        </li>
+        <li class="entrega-flujo-ui2__paso {% if vale_salida.estado == 'ENTREGADO' or vale_salida.estado == 'VISITA_TERMINADA' %}is-done{% elif vale_salida %}is-current{% else %}is-pending{% endif %}" {% if vale_salida and vale_salida.estado != 'ENTREGADO' and vale_salida.estado != 'VISITA_TERMINADA' %}aria-current="step"{% endif %}>
+          <span class="entrega-flujo-ui2__numero">{% if vale_salida.estado == 'ENTREGADO' or vale_salida.estado == 'VISITA_TERMINADA' %}<i class="bi bi-check-lg" aria-hidden="true"></i>{% else %}3{% endif %}</span>
+          <span class="entrega-flujo-ui2__texto"><strong>Confirmación de entrega</strong><small>{% if vale_salida.estado == 'ENTREGADO' or vale_salida.estado == 'VISITA_TERMINADA' %}Entrega registrada{% elif vale_salida %}{% if faltantes_evidencia %}Completar las evidencias{% else %}Evidencias completas; falta confirmar salida{% endif %}{% else %}Después de generar el vale{% endif %}</small></span>
+        </li>
+        <li class="entrega-flujo-ui2__paso {% if vale_salida.estado == 'ENTREGADO' or vale_salida.estado == 'VISITA_TERMINADA' %}is-done{% else %}is-pending{% endif %}">
+          <span class="entrega-flujo-ui2__numero">{% if vale_salida.estado == 'ENTREGADO' or vale_salida.estado == 'VISITA_TERMINADA' %}<i class="bi bi-check-lg" aria-hidden="true"></i>{% else %}4{% endif %}</span>
+          <span class="entrega-flujo-ui2__texto"><strong>Dar material físicamente a instaladores</strong><small>{% if vale_salida.estado == 'ENTREGADO' or vale_salida.estado == 'VISITA_TERMINADA' %}Salida física registrada{% else %}Se registra al confirmar la salida{% endif %}</small></span>
+        </li>
+      </ol>
+    </nav>
+    {% endif %}
 
     <!-- =========================================================
          REFERENCIA
@@ -178,43 +204,50 @@
 
     {% if preparacion.estado == "LISTA_ENTREGA" %}
 
-    <section class="sipres-card preparacion-cierre listo entrega-panel">
+    <section class="sipres-card preparacion-cierre listo entrega-panel entrega-panel--vale-ui2" aria-label="Generación de vale de salida">
 
-        <div class="entrega-panel-status">
-
-            <span class="entrega-panel-icon"><i class="bi bi-box-arrow-right"></i></span>
-
-            <div>
+        <div class="entrega-panel-status entrega-panel-status--vale-ui2">
+            <span class="entrega-panel-icon" aria-hidden="true"><i class="bi bi-box-arrow-right"></i></span>
+            <div class="entrega-status-copy">
                 <span class="entrega-eyebrow">Estado de la entrega</span>
                 <strong>Preparación cerrada y lista para entregar</strong>
-
                 {% if vale_salida %}
-                <span>Revisa el vale y completa las evidencias para confirmar la salida física.</span>
+                <span>El vale ya fue generado. Consulta el documento y continúa con las evidencias de la salida física.</span>
                 {% else %}
-                <span>Genera el vale antes de documentar y confirmar la salida física.</span>
+                <span>El material está preparado. El siguiente paso es generar el vale de salida correspondiente a esta visita.</span>
                 {% endif %}
             </div>
-
+            <div class="entrega-secuencia" aria-label="Etapas de entrega">
+                <div class="entrega-secuencia-item is-current">
+                    <span class="entrega-secuencia-icon" aria-hidden="true"><i class="bi bi-file-earmark-text"></i></span>
+                    <span>1. Generar vale de salida</span>
+                    {% if vale_salida %}<i class="bi bi-check-circle-fill entrega-secuencia-check" aria-label="Completado"></i>{% endif %}
+                </div>
+                <div class="entrega-secuencia-item">
+                    <span class="entrega-secuencia-icon" aria-hidden="true"><i class="bi bi-clipboard-check"></i></span>
+                    <span>2. Documentar y confirmar la entrega</span>
+                </div>
+            </div>
         </div>
 
-
         {% if not vale_salida %}
-        <form method="post" action="{% url 'almacen:generar_vale_salida' preparacion.pk %}" class="sipres-form vale-form entrega-vale-form"
+        <form method="post" action="{% url 'almacen:generar_vale_salida' preparacion.pk %}"
+              class="sipres-form vale-form entrega-vale-form entrega-vale-form--ui2"
               data-loader="true" data-loader-title="Generando vale"
               data-loader-text="Preparando el documento de salida de materiales.">
-
             {% csrf_token %}
 
             <div class="entrega-vale-heading">
                 <div>
-                    <span class="entrega-eyebrow">Vale de salida</span>
-                    <strong>Visita {{ preparacion.numero_visita }}</strong>
+                    <span class="entrega-eyebrow">Documento de salida</span>
+                    <strong>Vale de salida · Visita {{ preparacion.numero_visita }}</strong>
                 </div>
                 <span class="sipres-badge sipres-badge--warning">Pendiente de generar</span>
             </div>
+
             <div class="entrega-programacion">
                 <div>
-                    <span>Fecha y horario</span>
+                    <span>Fecha y horario programados</span>
                     <strong>
                     {% if preparacion.fecha_programada %}
                         {{ preparacion.fecha_programada|date:"d/m/Y" }}
@@ -235,20 +268,29 @@
                     </strong>
                 </div>
             </div>
-            <textarea name="observaciones" class="sipres-textarea" rows="2" placeholder="Observaciones o condición de salida"></textarea>
 
-            <button type="submit"
-                    class="sipres-btn sipres-btn-success"
-                    {% if not programacion_vale_completa %}disabled{% endif %}>
+            <div class="entrega-vale-notas">
+                <label for="entrega-observaciones-vale-{{ preparacion.pk }}">Observaciones o condición de salida <span>(opcional)</span></label>
+                <textarea id="entrega-observaciones-vale-{{ preparacion.pk }}"
+                          name="observaciones" class="sipres-textarea" rows="3"
+                          placeholder="Indicaciones para la entrega del material..."></textarea>
+            </div>
 
-                <i class="bi bi-printer"></i>
-                Generar e imprimir vale
-
-            </button>
-
+            <div class="entrega-vale-actions">
+                <span><i class="bi bi-info-circle" aria-hidden="true"></i> Generar el documento no confirma todavía la entrega física.</span>
+                <button type="submit" class="sipres-btn sipres-btn-success"
+                        {% if not programacion_vale_completa %}disabled{% endif %}>
+                    <i class="bi bi-printer" aria-hidden="true"></i>
+                    Generar e imprimir vale
+                </button>
+            </div>
         </form>
         {% else %}
-        <div class="entrega-vale-resumen">
+        <div class="entrega-vale-resumen entrega-vale-resumen--ui2">
+            <div class="entrega-vale-resumen-title">
+                <span class="entrega-eyebrow">Documento de salida</span>
+                <strong>Vale generado</strong>
+            </div>
             <div>
                 <span>Vale de salida</span>
                 <strong>{{ vale_salida.folio }}</strong>
@@ -265,8 +307,9 @@
                 <span>Estado</span>
                 <span class="sipres-badge sipres-badge--info">{{ vale_salida.get_estado_display }}</span>
             </div>
-            <a class="sipres-btn sipres-btn-secondary" target="_blank" href="{% url 'almacen:imprimir_vale_salida' vale_salida.pk %}">
-                <i class="bi bi-printer"></i> Reimprimir vale
+            <a class="sipres-btn sipres-btn-secondary" target="_blank"
+               href="{% url 'almacen:imprimir_vale_salida' vale_salida.pk %}">
+                <i class="bi bi-printer" aria-hidden="true"></i> Reimprimir vale
             </a>
         </div>
         {% endif %}
@@ -291,7 +334,7 @@
         <div class="entrega-confirmada-acciones">
             <a class="sipres-btn sipres-btn-secondary" target="_blank" href="{% url 'almacen:imprimir_vale_salida' vale_salida.pk %}"><i class="bi bi-file-earmark-text"></i> Ver vale generado</a>
             {% if evidencia_vale_firmado_actual %}
-            <a class="sipres-btn sipres-btn-primary" target="_blank" rel="noopener" href="{{ evidencia_vale_firmado_actual.archivo.url }}">
+            <a class="sipres-btn sipres-btn-primary" target="_blank" rel="noopener" href="{% url 'almacen:ver_evidencia_entrega' evidencia_vale_firmado_actual.pk %}">
                 <i class="bi bi-file-earmark-check"></i> Ver vale firmado
             </a>
             {% endif %}
@@ -398,14 +441,34 @@
          CHECKLIST
     ========================================================== -->
 
-    <section class="sipres-card preparacion-tabla-card">
+    <section class="sipres-card preparacion-tabla-card" id="partidas-preparacion">
 
         <div class="preparacion-materials-heading">
             <div>
                 <h2>Materiales de la preparación</h2>
-                <p>Verifica cantidades, reservas y ubicación antes de cerrar la preparación.</p>
+                <p>Consulta cada partida, aparta existencias y revisa su ubicación.</p>
             </div>
             <span class="sipres-badge sipres-badge--info">{{ total_partidas }} material{{ total_partidas|pluralize:"es" }}</span>
+        </div>
+
+        <div class="prep-apartados-toolbar">
+            <label class="prep-apartados-search" for="prepBuscarPartidas">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input id="prepBuscarPartidas" class="form-control" type="search"
+                       placeholder="Buscar por material, producto, estado o ubicación…"
+                       autocomplete="off" aria-label="Buscar en las partidas">
+            </label>
+            <button type="button" class="sipres-btn sipres-btn-secondary" data-bs-toggle="modal"
+                    data-bs-target="#modalFiltrosPreparacion" aria-controls="modalFiltrosPreparacion">
+                <i class="bi bi-funnel" aria-hidden="true"></i> Filtros
+            </button>
+            <span class="prep-apartados-visible" id="prepPartidasVisibles" aria-live="polite">—</span>
+        </div>
+
+        <div class="prep-apartados-aviso" role="note">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <span><strong>Apartado inmediato:</strong> al marcar una casilla se registra la reserva; al desmarcarla se libera.
+            Revisa la cantidad y ubicación antes de utilizarla. El cierre de preparación es una acción distinta.</span>
         </div>
 
         <div class="sipres-table-wrap">
@@ -417,7 +480,7 @@
                     <tr>
 
                         <th class="col-check">
-                            Listo
+                            Apartado
                         </th>
 
                         <th class="col-imagen">
@@ -429,7 +492,7 @@
                         </th>
 
                         <th>
-                            Objetivo
+                            A preparar
                         </th>
 
                         <th>
@@ -437,7 +500,7 @@
                         </th>
 
                         <th>
-                            Quedará
+                            Saldo
                         </th>
 
                         <th>
@@ -464,6 +527,9 @@
 
                             <tr id="detalle-{{ detalle.pk }}"
                                 data-preparacion-detalle="{{ detalle.pk }}"
+                                data-estado-preparacion="{{ detalle.estado }}"
+                                data-tipo-preparacion="{{ detalle.producto.tipo_control|default:'' }}"
+                                data-origen-preparacion="{{ detalle.origen }}"
                                 tabindex="-1"
                                 class="
                                 {% if detalle.estado == 'APARTADO' %}
@@ -503,11 +569,13 @@
                                                        value="{% if detalle.esta_apartado %}liberar{% else %}reservar{% endif %}">
 
                                                 <input type="checkbox"
+                                                       id="prep-check-{{ detalle.pk }}"
                                                        class="form-check-input preparacion-check js-apartado-check"
                                                        aria-label="{% if detalle.esta_apartado %}Liberar material{% else %}Apartar material{% endif %}"
                                                        {% if detalle.esta_apartado %}checked{% endif %}
                                                        {% if detalle.tiene_reserva_parcial %}data-indeterminate="true"{% endif %}
                                                        onchange="this.disabled=true; this.form.submit();">
+                                                <label for="prep-check-{{ detalle.pk }}" class="prep-accion-casilla prep-accion-clickable">{% if detalle.esta_apartado %}Liberar{% else %}Apartar{% endif %}</label>
 
                                             </form>
 
@@ -537,6 +605,7 @@
                                                class="form-check-input preparacion-check"
                                                {% if detalle.esta_apartado %}checked{% endif %}
                                                disabled>
+                                        <span class="prep-accion-casilla">Solo consulta</span>
 
                                     {% endif %}
 
@@ -549,21 +618,24 @@
 
                                         <img src="{{ detalle.producto.imagen_url_protegida }}"
                                             alt="{{ detalle.producto.nombre }}"
-                                            class="preparacion-producto-img">
+                                            class="preparacion-producto-img js-prep-imagen"
+                                            role="button" tabindex="0" title="Ampliar imagen del material">
 
 
                                     {% elif detalle.detalle_requisicion and detalle.detalle_requisicion.producto_cotizable and detalle.detalle_requisicion.producto_cotizable.imagen %}
 
                                         <img src="{{ detalle.detalle_requisicion.producto_cotizable.imagen_url_protegida }}"
                                             alt="{{ detalle.detalle_requisicion.descripcion }}"
-                                            class="preparacion-producto-img">
+                                            class="preparacion-producto-img js-prep-imagen"
+                                            role="button" tabindex="0" title="Ampliar imagen del material">
 
 
                                     {% elif detalle.detalle_requisicion and detalle.detalle_requisicion.cotizacion_detalle and detalle.detalle_requisicion.cotizacion_detalle.imagen_manual %}
 
                                         <img src="{{ detalle.detalle_requisicion.cotizacion_detalle.imagen_manual_url_protegida }}"
                                             alt="{{ detalle.detalle_requisicion.descripcion }}"
-                                            class="preparacion-producto-img">
+                                            class="preparacion-producto-img js-prep-imagen"
+                                            role="button" tabindex="0" title="Ampliar imagen del material">
 
 
                                     {% else %}
@@ -656,9 +728,10 @@
 
                                         {% if detalle.observaciones %}
 
-                                            <span class="preparacion-observacion">
-                                                {{ detalle.observaciones }}
-                                            </span>
+                                            <details class="prep-observacion-desplegable">
+                                                <summary><i class="bi bi-chat-left-text" aria-hidden="true"></i> Ver observaciones</summary>
+                                                <div>{{ detalle.observaciones }}</div>
+                                            </details>
 
                                         {% endif %}
 
@@ -890,10 +963,47 @@
             </table>
 
         </div>
+        <div class="prep-partidas-vacias" id="prepPartidasVacias" hidden>
+            <i class="bi bi-inbox" aria-hidden="true"></i>
+            <strong>No hay partidas con esos criterios</strong>
+            <span>Prueba otra búsqueda o limpia los filtros.</span>
+        </div>
 
     </section>
 
-
+    <div class="modal fade sipres-modal prep-filtros-modal" id="modalFiltrosPreparacion" tabindex="-1"
+         aria-labelledby="prepFiltrosTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="prepFiltrosTitulo"><i class="bi bi-funnel"></i> Filtrar partidas</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label" for="prepFiltroEstado">Estado del apartado</label>
+                    <select class="form-select" id="prepFiltroEstado">
+                        <option value="">Todos los estados</option>
+                        <option value="APARTADO">Apartado completo</option>
+                        <option value="PARCIAL">Apartado parcial</option>
+                        <option value="PENDIENTE_MATERIAL">Pendiente de material</option>
+                        <option value="OTRO">Otros pendientes</option>
+                    </select>
+                    <label class="form-label mt-3" for="prepFiltroTipo">Tipo de producto</label>
+                    <select class="form-select" id="prepFiltroTipo">
+                        <option value="">Todos los tipos</option>
+                        <option value="CONSUMIBLE">Consumibles</option>
+                        <option value="RETORNABLE">Herramientas retornables</option>
+                        <option value="OTRO">Sin clasificar</option>
+                    </select>
+                    <p class="prep-filtros-ayuda mb-0">Estos filtros solo cambian las filas visibles; no modifican ninguna reserva.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" id="prepLimpiarFiltros">Limpiar</button>
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Ver resultados</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- =========================================================
          MATERIAL OMITIDO
@@ -950,7 +1060,7 @@
 
     {% if preparacion_modificable %}
 
-        <div class="modal fade sipres-modal"
+        <div class="modal fade sipres-modal prep-modal-catalogo"
              id="modalAgregarPreparacion"
              tabindex="-1"
              aria-hidden="true">
@@ -969,16 +1079,15 @@
                         </h5>
 
                         <small class="text-muted">
-                            Agrega elementos adicionales necesarios
-                            para realizar el servicio.
+                            Selecciona productos con existencia disponible. La incorporación se guarda al pulsar Agregar.
                         </small>
 
                     </div>
 
 
                     <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal">
+                            class="btn-close btn-close-white"
+                            data-bs-dismiss="modal" aria-label="Cerrar">
                     </button>
 
                 </div>
@@ -1036,6 +1145,7 @@
 
 
 
+                    <div class="prep-catalogo-indicador" id="prepCatalogoVisibles" aria-live="polite"></div>
                     <div class="preparacion-productos-modal">
 
 
@@ -1236,6 +1346,19 @@
 
     {% endif %}
 
+    <div class="modal fade sipres-modal prep-modal-imagen" id="modalImagenPreparacion" tabindex="-1"
+         aria-labelledby="prepImagenTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="prepImagenTitulo">Imagen del material</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body"><div class="prep-imagen-ampliada"><img id="prepImagenPrincipal" alt="Imagen ampliada del material"></div></div>
+            </div>
+        </div>
+    </div>
+
     {% include "almacen/preparaciones/partials/liberar_personal.html" %}
 
 </div>
@@ -1422,4 +1545,5 @@ document.querySelectorAll(".js-ver-evidencia").forEach(boton => {
 
 {% block extra_js %}
 <script src="{% static 'js/modules/almacen/preparacion_servicio_sipres.js' %}?v=1"></script>
+<script src="{% static 'js/modules/almacen/preparacion_apartados_ui2.js' %}?v=20261124.1"></script>
 {% endblock %}

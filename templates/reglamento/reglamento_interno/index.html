@@ -10,7 +10,7 @@
 
 {% block content %}
 
-<section class="ui-page sipres-page reglamento-page">
+<section class="ui-page sipres-page reglamento-page sipres-ui2-approved">
 
     <header class="sipres-page-header">
         <div class="sipres-page-header__content">
@@ -91,8 +91,8 @@
         </div>
     {% endif %}
 
-    <div class="ui-card reglamento-documents-card">
-        <div class="ui-card-header">
+    <div class="ui-card reglamento-documents-card sipres-table-panel">
+        <div class="ui-card-header sipres-table-panel__header">
             <div>
                 <h3>
                     <i class="bi bi-folder2-open"></i>
@@ -103,8 +103,8 @@
         </div>
 
         {% if reglamentos %}
-            <div class="ui-table-responsive">
-                <table class="ui-table">
+            <div class="ui-table-responsive sipres-table-wrap">
+                <table class="ui-table sipres-table">
                     <thead>
                         <tr>
                             <th>Título</th>

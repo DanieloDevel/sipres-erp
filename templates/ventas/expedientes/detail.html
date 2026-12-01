@@ -12,12 +12,12 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/ventas/expedientes/trazabilidad.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/expedientes/trazabilidad.css' %}?v=20261120.1">
 {% endblock %}
 
 {% block content %}
 
-<div class="ui-page ventas-page">
+<div class="ui-page ventas-page expediente-detail-page sipres-ui2-approved">
     {% tiene_permiso user "VENTAS" "editar" as puede_editar_ventas %}
     {% tiene_permiso user "VENTAS" "crear" as puede_crear_ventas %}
     {% tiene_permiso user "VENTAS" "ver" as puede_ver_ventas %}
@@ -68,8 +68,8 @@
     </div>
     {% endif %}
 
-    <section class="service-trace" aria-labelledby="service-trace-title">
-        <div class="service-trace-heading">
+    <section class="service-trace sipres-panel" aria-labelledby="service-trace-title">
+        <div class="service-trace-heading sipres-panel__header">
             <div>
                 <span class="ui-eyebrow">
                     <i class="bi bi-signpost-split"></i>
@@ -88,6 +88,8 @@
                 {% endif %}
             </span>
         </div>
+
+        <div class="service-trace-body sipres-panel__body">
 
         <div class="service-trace-summary">
             <article>
@@ -150,14 +152,15 @@
         {% endif %}
 
         <div class="service-trace-layout">
-            <div class="service-trace-panel">
-                <div class="service-trace-panel-heading">
+            <div class="service-trace-panel sipres-panel">
+                <div class="service-trace-panel-heading sipres-panel__header">
                     <div>
                         <h3>Proceso general</h3>
                         <p>Recepción, comercialización y entrega operativa del servicio.</p>
                     </div>
                 </div>
 
+                <div class="service-trace-panel-body sipres-panel__body">
                 <ol class="service-timeline">
                     {% for hito in trazabilidad.hitos %}
                         <li class="is-{{ hito.estado|lower }}">
@@ -215,10 +218,11 @@
                         </li>
                     {% endif %}
                 </ol>
+                </div>
             </div>
 
-            <div class="service-trace-panel service-visits-panel">
-                <div class="service-trace-panel-heading">
+            <div class="service-trace-panel service-visits-panel sipres-panel">
+                <div class="service-trace-panel-heading sipres-panel__header">
                     <div>
                         <h3>Visitas</h3>
                         <p>Cada visita conserva su programación, vales, conciliación y resultado.</p>
@@ -226,6 +230,7 @@
                     <span>{{ trazabilidad.visitas|length }}</span>
                 </div>
 
+                <div class="service-trace-panel-body sipres-panel__body">
                 <div class="service-visits">
                     {% for visita in trazabilidad.visitas %}
                         <article class="service-visit {% if visita.operativa %}is-operativa{% endif %} {% if visita.cancelada %}is-cancelada{% endif %}">
@@ -306,26 +311,39 @@
                         </div>
                     {% endfor %}
                 </div>
+                </div>
             </div>
+        </div>
         </div>
     </section>
 
-    <div class="ui-kpi-grid">
-        <div class="ui-kpi-card">
-            <span>Estado</span>
-            <strong>{{ expediente.get_estado_display }}</strong>
-            <i class="bi bi-flag"></i>
+    <div class="ui-kpi-grid expediente-kpi-grid">
+        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header">
+                <i class="bi bi-flag" aria-hidden="true"></i>
+                <span>Estado</span>
+            </div>
+            <div class="sipres-panel__body">
+                <strong>{{ expediente.get_estado_display }}</strong>
+            </div>
         </div>
 
-        <div class="ui-kpi-card">
-            <span>Origen</span>
-            <strong>{{ expediente.get_origen_solicitud_display }}</strong>
-            <i class="bi bi-inbox"></i>
+        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header">
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                <span>Origen</span>
+            </div>
+            <div class="sipres-panel__body">
+                <strong>{{ expediente.get_origen_solicitud_display }}</strong>
+            </div>
         </div>
 
-        <div class="ui-kpi-card service-site-survey-kpi">
-            <div class="service-site-survey-kpi__content">
+        <div class="ui-kpi-card service-site-survey-kpi sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header">
+                <i class="bi bi-clipboard-data" aria-hidden="true"></i>
                 <span>Site Survey registrado</span>
+            </div>
+            <div class="service-site-survey-kpi__content sipres-panel__body">
                 <strong>
                     {% if site_survey or expediente.site_survey_externo_id %}
                         Sí
@@ -338,24 +356,28 @@
                     {% if expediente.requiere_site_survey %}Sí{% else %}No{% endif %}
                 </small>
             </div>
-            <i class="bi bi-clipboard-data"></i>
         </div>
 
-        <div class="ui-kpi-card">
-            <span>Cotizaciones</span>
-            <strong>{{ cotizaciones|length }}</strong>
-            <i class="bi bi-receipt"></i>
+        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header">
+                <i class="bi bi-receipt" aria-hidden="true"></i>
+                <span>Cotizaciones</span>
+            </div>
+            <div class="sipres-panel__body">
+                <strong>{{ cotizaciones|length }}</strong>
+            </div>
         </div>
     </div>
 
-    <div class="ui-card">
-        <div class="ui-section-header">
+    <section class="ui-card sipres-panel expediente-detail-panel">
+        <div class="ui-section-header sipres-panel__header">
             <div>
-                <h2>Datos del cliente</h2>
+                <h2><i class="bi bi-person-vcard" aria-hidden="true"></i> Datos del cliente</h2>
                 <p>Información comercial relacionada con este expediente.</p>
             </div>
         </div>
 
+        <div class="sipres-panel__body">
         <div class="row g-3">
             <div class="col-12 col-lg-4">
                 <span class="text-muted small">Cliente</span>
@@ -403,17 +425,19 @@
             <span class="badge bg-secondary ms-1">Jefatura de Ventas</span>
             <span class="small ms-1">{% if expediente.responsable_ventas %}{{ expediente.responsable_ventas.get_full_name|default:expediente.responsable_ventas.username }}{% else %}Sin jefatura asignada{% endif %}</span>
         </div>
-    </div>
+        </div>
+    </section>
 
-    <div class="ui-card">
-        <div class="ui-section-header">
+    <section class="ui-card sipres-panel expediente-detail-panel">
+        <div class="ui-section-header sipres-panel__header">
             <div>
-                <h2>Solicitud</h2>
+                <h2><i class="bi bi-card-text" aria-hidden="true"></i> Solicitud</h2>
                 <p>Descripción recibida por ventas.</p>
             </div>
         </div>
 
-        <p>{{ expediente.descripcion_solicitud }}</p>
+        <div class="sipres-panel__body">
+        <p class="expediente-request-text">{{ expediente.descripcion_solicitud }}</p>
 
         {% if expediente.documento_requerimientos %}
             <a href="{{ expediente.documento_requerimientos.url }}"
@@ -423,16 +447,18 @@
                 Ver documento de requerimientos
             </a>
         {% endif %}
-    </div>
+        </div>
+    </section>
 
-    <div class="ui-card">
-        <div class="ui-section-header">
+    <section class="ui-card sipres-panel expediente-detail-panel">
+        <div class="ui-section-header sipres-panel__header">
             <div>
-                <h2>Site Survey</h2>
+                <h2><i class="bi bi-clipboard-data" aria-hidden="true"></i> Site Survey</h2>
                 <p>Solicitud y referencia del levantamiento técnico de este servicio.</p>
             </div>
         </div>
 
+        <div class="sipres-panel__body">
         <div class="row g-3">
             <div class="col-12 col-lg-6">
                 <span class="text-muted small">Referencia para solicitar el levantamiento</span>
@@ -482,17 +508,18 @@
             El documento del Site Survey {{ expediente.site_survey_externo_id }} está resguardado por Proyectos.
         </div>
         {% endif %}
-    </div>
+        </div>
+    </section>
 
-    <div class="ui-card">
-        <div class="ui-section-header">
+    <section class="ui-card sipres-panel sipres-panel--table expediente-detail-panel expediente-quotes-panel">
+        <div class="ui-section-header sipres-panel__header">
             <div>
-                <h2>Cotizaciones</h2>
+                <h2><i class="bi bi-receipt" aria-hidden="true"></i> Cotizaciones</h2>
                 <p>Cotizaciones generadas desde este expediente.</p>
             </div>
 
             {% if expediente_cerrado %}
-            <button type="button" class="btn btn-sm btn-secondary" disabled
+            <button type="button" class="btn btn-sm btn-secondary sipres-btn sipres-btn-secondary sipres-btn-sm" disabled
                     title="El servicio está cerrado y no admite nuevas cotizaciones">
                 <i class="bi bi-lock-fill"></i>
                 Nueva cotización deshabilitada
@@ -501,7 +528,7 @@
                 {% if expediente.estado == 'LISTO_PARA_COTIZAR' or cotizaciones %}
                     <a href="{% url 'ventas:cotizacion_create' expediente.pk %}?embed=1"
                        {% if expediente.cotizador_responsable_id != request.user.pk %}data-bs-toggle="modal" data-bs-target="#modalCotizadorAjeno"{% endif %}
-                       class="btn btn-sm btn-primary"
+                       class="btn btn-sm btn-primary sipres-btn sipres-btn-primary sipres-btn-sm"
                        {% if expediente.cotizador_responsable_id == request.user.pk %}
                        data-open-tab="true"
                        data-tab-id="ventas-cotizacion-nueva-exp-{{ expediente.pk }}"
@@ -518,8 +545,8 @@
             {% endif %}
         </div>
 
-        <div class="table-responsive">
-            <table class="table ui-table align-middle">
+        <div class="table-responsive sipres-panel__body sipres-panel__body--flush">
+            <table class="table ui-table sipres-table align-middle">
                 <thead>
                     <tr>
                         <th>Folio</th>
@@ -536,7 +563,9 @@
                     <tr>
                         <td><strong>{{ cotizacion.folio_presentacion }}</strong></td>
                         <td>{{ cotizacion.get_tipo_formato_display }}</td>
-                        <td>{{ cotizacion.get_estado_display }}</td>
+                        <td>
+                            <span class="sipres-badge {% if cotizacion.estado == 'APROBADA' or cotizacion.estado == 'ACEPTADA' %}sipres-badge--success{% elif cotizacion.estado == 'RECHAZADA' or cotizacion.estado == 'CANCELADA' %}sipres-badge--danger{% elif cotizacion.estado == 'EN_REVISION_VENTAS' or cotizacion.estado == 'EN_REVISION_PROYECTOS' or cotizacion.estado == 'EN_REVISION_DIRECCION' or cotizacion.estado == 'CORRECCION_SOLICITADA' %}sipres-badge--warning{% else %}sipres-badge--info{% endif %}">{{ cotizacion.get_estado_display }}</span>
+                        </td>
                         <td>${{ cotizacion.total }}</td>
                         <td>{{ cotizacion.creado_en|date:"d/m/Y" }}</td>
                         <td>
@@ -563,15 +592,19 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6" class="text-muted">
-                            Todavía no hay cotizaciones para este expediente.
+                        <td colspan="6">
+                            <div class="ui-empty expediente-quotes-empty">
+                                <i class="bi bi-receipt" aria-hidden="true"></i>
+                                <h4>Sin cotizaciones</h4>
+                                <p>Todavía no hay cotizaciones para este expediente.</p>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 
 </div>
 

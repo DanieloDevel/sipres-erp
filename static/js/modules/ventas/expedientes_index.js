@@ -1,24 +1,66 @@
-document.addEventListener("DOMContentLoaded", function () {
-    const form = document.querySelector(".js-ventas-expedientes-filtros");
-    const inputs = document.querySelectorAll(".js-ventas-expedientes-auto-submit");
+(function initExpedientesIndex(globalScope) {
+    "use strict";
 
-    if (!form || !inputs.length) {
-        return;
+    const DESCRIPTION_LIMIT = 150;
+    const DESCRIPTION_SELECTOR = ".ventas-expedientes-origin-summary[title]";
+
+    function normalizeDescription(value) {
+        return String(value ?? "")
+            .replace(/\s+/g, " ")
+            .trim();
     }
 
-    let timer = null;
+    function summarizeDescription(value, limit = DESCRIPTION_LIMIT) {
+        const full = normalizeDescription(value);
+        const characters = Array.from(full);
+        const truncated = characters.length > limit;
 
-    inputs.forEach(function (input) {
-        input.addEventListener("input", function () {
-            clearTimeout(timer);
+        return {
+            full,
+            truncated,
+            visible: truncated
+                ? `${characters.slice(0, limit).join("")}...`
+                : full,
+        };
+    }
 
-            timer = setTimeout(function () {
-                form.submit();
-            }, 450);
+    function applyDescriptionSummaries(rootDocument) {
+        const root = rootDocument || document;
+        const descriptions = Array.from(root.querySelectorAll(DESCRIPTION_SELECTOR));
+
+        descriptions.forEach((description) => {
+            const summary = summarizeDescription(description.getAttribute("title"));
+            description.textContent = summary.visible;
+            description.setAttribute("title", summary.full);
         });
 
-        input.addEventListener("change", function () {
-            form.submit();
-        });
+        return descriptions.length;
+    }
+
+    const publicApi = Object.freeze({
+        DESCRIPTION_LIMIT,
+        normalizeDescription,
+        summarizeDescription,
+        applyDescriptionSummaries,
     });
-});
+
+    if (typeof module !== "undefined" && module.exports) {
+        module.exports = publicApi;
+    }
+
+    if (globalScope && typeof globalScope === "object") {
+        globalScope.SipresExpedientesIndex = publicApi;
+    }
+
+    if (typeof document !== "undefined") {
+        if (document.readyState === "loading") {
+            document.addEventListener(
+                "DOMContentLoaded",
+                () => applyDescriptionSummaries(document),
+                { once: true }
+            );
+        } else {
+            applyDescriptionSummaries(document);
+        }
+    }
+}(typeof window !== "undefined" ? window : globalThis));

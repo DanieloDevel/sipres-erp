@@ -2,6 +2,8 @@ from django.urls import path
 
 from apps.proyectos import views as proyectos_views
 from . import views
+from . import views_evidencias_devolucion_privadas
+from . import views_evidencias_privadas
 from . import views_paqueteria
 from . import views_entregas_internas
 from . import views_solicitudes_compra
@@ -242,6 +244,16 @@ urlpatterns = [
         "vales/<int:vale_id>/evidencias/",
         views.cargar_evidencia_entrega,
         name="cargar_evidencia_entrega",
+    ),
+    path(
+        "vales/evidencias/<int:evidencia_id>/archivo/",
+        views_evidencias_privadas.ver_evidencia_entrega,
+        name="ver_evidencia_entrega",
+    ),
+    path(
+        "devoluciones/evidencias/<int:evidencia_id>/archivo/",
+        views_evidencias_devolucion_privadas.ver_evidencia_devolucion,
+        name="ver_evidencia_devolucion",
     ),
     path(
         "vales/<int:vale_id>/devoluciones/registrar/",

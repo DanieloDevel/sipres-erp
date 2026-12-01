@@ -122,6 +122,12 @@ class PermisoRolModulo(models.Model):
     puede_administrar_folios = models.BooleanField(default=False)
     puede_administrar_emisores = models.BooleanField(default=False)
     puede_administrar_configuracion_fiscal = models.BooleanField(default=False)
+    puede_crear_prefactura = models.BooleanField(default=False)
+    puede_editar_prefactura = models.BooleanField(default=False)
+    puede_consultar_todas_prefacturas = models.BooleanField(default=False)
+    puede_reasignar_prefactura = models.BooleanField(default=False)
+    puede_confirmar_envio_prefactura = models.BooleanField(default=False)
+    puede_registrar_aceptacion_prefactura = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = 'Permiso por rol y módulo'
@@ -225,6 +231,12 @@ class PerfilUsuarioSistema(models.Model):
             'administrar_folios': 'puede_administrar_folios',
             'administrar_emisores': 'puede_administrar_emisores',
             'administrar_configuracion_fiscal': 'puede_administrar_configuracion_fiscal',
+            'crear_prefactura': 'puede_crear_prefactura',
+            'editar_prefactura': 'puede_editar_prefactura',
+            'consultar_todas_prefacturas': 'puede_consultar_todas_prefacturas',
+            'reasignar_prefactura': 'puede_reasignar_prefactura',
+            'confirmar_envio_prefactura': 'puede_confirmar_envio_prefactura',
+            'registrar_aceptacion_prefactura': 'puede_registrar_aceptacion_prefactura',
         }.get(permiso)
 
         if not campo_permiso:
@@ -290,6 +302,12 @@ class PermisoUsuarioModulo(models.Model):
     puede_administrar_folios = models.BooleanField(default=False)
     puede_administrar_emisores = models.BooleanField(default=False)
     puede_administrar_configuracion_fiscal = models.BooleanField(default=False)
+    puede_crear_prefactura = models.BooleanField(default=False)
+    puede_editar_prefactura = models.BooleanField(default=False)
+    puede_consultar_todas_prefacturas = models.BooleanField(default=False)
+    puede_reasignar_prefactura = models.BooleanField(default=False)
+    puede_confirmar_envio_prefactura = models.BooleanField(default=False)
+    puede_registrar_aceptacion_prefactura = models.BooleanField(default=False)
     puede_registrar_entrada_manual = models.BooleanField(
         default=False,
         verbose_name='Puede registrar entradas manuales de inventario',

@@ -1,35 +1,329 @@
-{% extends 'base/base_embed.html' %}{% load static %}
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
 {% block title %}Almacén - Solicitar reabastecimiento | SiPREs{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/compras/reabastecimiento.css' %}?v=20261124.2">
+{% endblock %}
+
 {% block content %}
-<main class="compras-page container-fluid py-4">
-  <header class="compras-header mb-4"><div><span class="compras-kicker">Almacén → Compras</span><h1>Solicitar reabastecimiento</h1><p>Reúne varios materiales en una sola requisición, sin modificar existencias ni reservas.</p></div></header>
-  <form method="post" id="reabastecimiento-form" class="card compras-card" data-search-url="{% url 'compras:buscar_productos' %}" data-sipres-loader-title="Enviando solicitud" data-sipres-loader-message="Registrando la necesidad para Compras.">
-    <div class="card-body">{% csrf_token %}{{ form.clave_idempotencia }}{{ form.partidas_json }}
-      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-      {% for error in form.partidas_json.errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
-      <div class="row g-3 mb-4">
-        <div class="col-md-6"><label class="form-label" for="{{ form.almacen.id_for_label }}">Almacén destino</label>{{ form.almacen }}{% for error in form.almacen.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>
-        <div class="col-md-6"><label class="form-label" for="{{ form.prioridad.id_for_label }}">Prioridad</label>{{ form.prioridad }}{% for error in form.prioridad.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>
-        <div class="col-12"><label class="form-label" for="{{ form.motivo.id_for_label }}">Motivo</label>{{ form.motivo }}{% for error in form.motivo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>
+<main class="compras-page reabastecimiento-page sipres-page sipres-ui2-approved">
+  <header class="sipres-page-header reabastecimiento-page__header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow">
+        <i class="bi bi-box-seam-fill" aria-hidden="true"></i>
+        Almacén → Compras
+      </span>
+      <h1 class="sipres-page-title">Solicitar reabastecimiento</h1>
+      <p class="sipres-page-subtitle">
+        Reúne varios materiales en una sola requisición, sin modificar existencias ni reservas.
+      </p>
+    </div>
+  </header>
+
+  <form method="post"
+        id="reabastecimiento-form"
+        class="reabastecimiento-form"
+        data-search-url="{% url 'compras:buscar_productos' %}"
+        data-sipres-loader-title="Enviando solicitud"
+        data-sipres-loader-message="Registrando la necesidad para Compras.">
+    {% csrf_token %}
+    {{ form.clave_idempotencia }}
+    {{ form.partidas_json }}
+
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+    {% endif %}
+    {% for error in form.partidas_json.errors %}
+      <div class="alert alert-danger">{{ error }}</div>
+    {% endfor %}
+
+    <div class="reabastecimiento-workspace">
+      <section class="sipres-panel sipres-panel--form reabastecimiento-panel reabastecimiento-panel--datos"
+               aria-labelledby="reabastecimientoDatosTitulo">
+      <div class="sipres-panel__header">
+        <div>
+          <h2 id="reabastecimientoDatosTitulo">
+            <i class="bi bi-clipboard2-check" aria-hidden="true"></i>
+            Datos de la solicitud
+          </h2>
+          <p>Define el destino, prioridad y motivo operativo del reabastecimiento.</p>
+        </div>
       </div>
-
-      <section class="compras-builder border rounded-3 p-3 mb-3" aria-labelledby="catalogo-heading">
-        <h2 class="h5" id="catalogo-heading">Agregar productos del catálogo</h2>
-        <div class="input-group"><span class="input-group-text"><i class="bi bi-search"></i></span><input type="search" id="producto-search" class="form-control" placeholder="Código PRD, nombre, descripción, marca, modelo o número de parte" autocomplete="off"></div>
-        <div id="producto-search-status" class="form-text">Selecciona primero el almacén y escribe al menos dos caracteres.</div>
-        <div id="producto-search-results" class="list-group mt-2" role="listbox"></div>
+      <div class="sipres-panel__body">
+        <div class="reabastecimiento-fields">
+          <div>
+            <label class="form-label" for="{{ form.almacen.id_for_label }}">Almacén destino</label>
+            {{ form.almacen }}
+            {% for error in form.almacen.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+          <div>
+            <label class="form-label" for="{{ form.prioridad.id_for_label }}">Prioridad</label>
+            {{ form.prioridad }}
+            {% for error in form.prioridad.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="reabastecimiento-fields__wide">
+            <label class="form-label" for="{{ form.motivo.id_for_label }}">Motivo</label>
+            {{ form.motivo }}
+            {% for error in form.motivo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+        </div>
+      </div>
       </section>
 
-      <section class="compras-builder border rounded-3 p-3 mb-4" aria-labelledby="manual-heading">
-        <div class="d-flex justify-content-between align-items-center gap-2"><div><h2 class="h5 mb-1" id="manual-heading">Material no catalogado</h2><p class="small text-muted mb-0">Se registra como necesidad descriptiva; no crea un producto.</p></div><button type="button" class="btn btn-outline-primary" id="agregar-manual"><i class="bi bi-plus-circle"></i> Agregar descriptivo</button></div>
+      <section class="sipres-panel reabastecimiento-panel reabastecimiento-panel--materiales"
+               aria-labelledby="reabastecimientoMaterialesTitulo">
+      <div class="sipres-panel__header reabastecimiento-materiales-header">
+        <div>
+          <h2 id="reabastecimientoMaterialesTitulo">
+            <i class="bi bi-boxes" aria-hidden="true"></i>
+            Selección de materiales
+          </h2>
+          <p>Agrega productos del catálogo físico o captura una necesidad descriptiva.</p>
+        </div>
+        <div class="reabastecimiento-materiales-actions">
+          <button type="button"
+                  class="sipres-btn sipres-btn--light"
+                  data-bs-toggle="modal"
+                  data-bs-target="#buscarProductoModal">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            Buscar producto
+          </button>
+          <button type="button"
+                  class="sipres-btn sipres-btn--light"
+                  data-bs-toggle="modal"
+                  data-bs-target="#stockBajoModal">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            Ver productos con stock bajo
+          </button>
+        </div>
+      </div>
+      <div class="sipres-panel__body reabastecimiento-materiales-body">
+        <div class="reabastecimiento-manual">
+          <div>
+            <h3 id="manual-heading">Material no catalogado</h3>
+            <p>Se registra como necesidad descriptiva; no crea un producto de Almacén.</p>
+          </div>
+          <button type="button" class="sipres-btn sipres-btn--outline" id="agregar-manual">
+            <i class="bi bi-plus-circle" aria-hidden="true"></i>
+            Agregar descriptivo
+          </button>
+        </div>
+      </div>
       </section>
+    </div>
 
-      <section aria-labelledby="partidas-heading"><div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h5 mb-0" id="partidas-heading">Partidas de la requisición</h2><span class="badge text-bg-primary" id="partidas-count">0</span></div><div id="partidas-empty" class="alert alert-light border">Todavía no hay partidas.</div><div id="partidas-list" class="vstack gap-2"></div></section>
-      <div class="d-flex gap-2 justify-content-end mt-4"><a class="btn btn-outline-secondary" href="{% url 'almacen:solicitudes_compra_enviadas' %}?embed=1">Cancelar</a><button class="btn btn-primary" type="submit"><i class="bi bi-send"></i> Enviar requisición a Compras</button></div>
+    <section class="sipres-panel reabastecimiento-panel"
+             aria-labelledby="partidas-heading">
+      <div class="sipres-panel__header reabastecimiento-partidas-header">
+        <div>
+          <h2 id="partidas-heading">
+            <i class="bi bi-list-check" aria-hidden="true"></i>
+            Partidas de la requisición
+          </h2>
+          <p>Revisa cantidades, unidades y orden antes de enviar a Compras.</p>
+        </div>
+        <span class="reabastecimiento-partidas-count" id="partidas-count">0</span>
+      </div>
+      <div class="sipres-panel__body reabastecimiento-partidas-body">
+        <div id="partidas-empty" class="sipres-empty-state sipres-empty-state--compact reabastecimiento-partidas-empty">
+          <i class="bi bi-inbox" aria-hidden="true"></i>
+          <h4>Todavía no hay partidas</h4>
+          <p>Busca un producto o agrega un material descriptivo.</p>
+        </div>
+        <div id="partidas-list" class="reabastecimiento-partidas-list"></div>
+      </div>
+    </section>
+
+    <div class="reabastecimiento-form-actions">
+      <div class="reabastecimiento-form-actions__hint">
+        <i class="bi bi-shield-check" aria-hidden="true"></i>
+        <span>Verifica el almacén, la prioridad y las partidas antes de continuar.</span>
+      </div>
+      <div class="reabastecimiento-form-actions__buttons">
+        <a class="sipres-btn sipres-btn--secondary"
+           href="{% url 'almacen:solicitudes_compra_enviadas' %}?embed=1">
+          Cancelar
+        </a>
+        <button class="sipres-btn sipres-btn--primary" type="submit">
+          <i class="bi bi-send" aria-hidden="true"></i>
+          Enviar requisición a Compras
+        </button>
+      </div>
     </div>
   </form>
-  <template id="manual-template"><div class="compras-partida card"><div class="card-body row g-2 align-items-end"><div class="col-md-5"><label class="form-label">Descripción</label><input class="form-control partida-descripcion" maxlength="500" required></div><div class="col-md-2"><label class="form-label">Unidad</label><select class="form-select partida-unidad" required><option value="">Seleccionar</option>{% for unidad in unidades %}<option value="{{ unidad.pk }}" data-clave="{{ unidad.clave }}">{{ unidad }}</option>{% endfor %}</select></div><div class="col-md-2"><label class="form-label">Cantidad</label><input type="number" class="form-control partida-cantidad" min="0.01" step="0.01" required></div><div class="col-md-3 compras-partida-actions"><button type="button" class="btn btn-outline-secondary partida-arriba" aria-label="Mover arriba"><i class="bi bi-arrow-up"></i></button><button type="button" class="btn btn-outline-secondary partida-abajo" aria-label="Mover abajo"><i class="bi bi-arrow-down"></i></button><button type="button" class="btn btn-outline-danger partida-quitar"><i class="bi bi-trash"></i> Quitar</button></div></div></div></template>
+
+  <template id="manual-template">
+    <div>
+      <select class="form-select partida-unidad" required>
+        <option value="">Seleccionar unidad</option>
+        {% for unidad in unidades %}
+          <option value="{{ unidad.pk }}" data-clave="{{ unidad.clave }}">{{ unidad }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </template>
+
+  <div class="modal fade reabastecimiento-catalog-modal"
+       id="buscarProductoModal"
+       tabindex="-1"
+       aria-labelledby="buscarProductoModalTitulo"
+       aria-hidden="true"
+       data-product-modal
+       data-stock-low="false">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-sm-down">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="reabastecimiento-modal-heading">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <div>
+              <h2 class="modal-title" id="buscarProductoModalTitulo">Buscar producto</h2>
+              <p>Selecciona un material del catálogo de Almacén.</p>
+            </div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="reabastecimiento-modal-toolbar">
+            <label class="reabastecimiento-modal-search">
+              <i class="bi bi-search" aria-hidden="true"></i>
+              <input type="search"
+                     class="form-control"
+                     data-product-search
+                     autocomplete="off"
+                     placeholder="Código PRD, nombre, descripción, marca, modelo o número de parte">
+            </label>
+            <button type="button"
+                    class="sipres-btn sipres-btn--outline"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#buscarProductoFiltros"
+                    aria-expanded="false"
+                    aria-controls="buscarProductoFiltros">
+              <i class="bi bi-funnel" aria-hidden="true"></i>
+              Filtros
+            </button>
+          </div>
+          <div class="collapse reabastecimiento-modal-filters" id="buscarProductoFiltros">
+            <div>
+              <label class="form-label">Categoría</label>
+              <select class="form-select" data-product-category><option value="">Todas</option></select>
+            </div>
+            <div>
+              <label class="form-label">Almacén</label>
+              <select class="form-select" data-product-warehouse><option value="">Seleccionar</option></select>
+            </div>
+            <div>
+              <label class="form-label">Rack</label>
+              <select class="form-select" data-product-rack><option value="">Todos</option></select>
+            </div>
+            <button type="button" class="sipres-btn sipres-btn--secondary" data-product-clear>Limpiar filtros</button>
+          </div>
+          <div class="reabastecimiento-modal-summary">
+            <strong data-product-count>0 productos</strong>
+            <span data-product-status aria-live="polite">Preparando catálogo…</span>
+          </div>
+          <div class="reabastecimiento-product-list" data-product-results></div>
+          <div class="sipres-empty-state sipres-empty-state--compact reabastecimiento-product-empty"
+               data-product-empty hidden>
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <h4>No hay productos con estos criterios</h4>
+            <p>Prueba con otra búsqueda o limpia los filtros.</p>
+          </div>
+        </div>
+        <div class="modal-footer reabastecimiento-modal-pagination">
+          <span data-product-page>0 de 0</span>
+          <div>
+            <button type="button" class="sipres-btn sipres-btn--secondary" data-product-previous>Anterior</button>
+            <button type="button" class="sipres-btn sipres-btn--secondary" data-product-next>Siguiente</button>
+            <button type="button" class="sipres-btn sipres-btn--primary" data-bs-dismiss="modal">Cerrar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade reabastecimiento-catalog-modal"
+       id="stockBajoModal"
+       tabindex="-1"
+       aria-labelledby="stockBajoModalTitulo"
+       aria-hidden="true"
+       data-product-modal
+       data-stock-low="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-sm-down">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="reabastecimiento-modal-heading">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <div>
+              <h2 class="modal-title" id="stockBajoModalTitulo">Productos con stock bajo</h2>
+              <p>Materiales cuya disponibilidad está por debajo del mínimo registrado.</p>
+            </div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="reabastecimiento-modal-toolbar">
+            <label class="reabastecimiento-modal-search">
+              <i class="bi bi-search" aria-hidden="true"></i>
+              <input type="search"
+                     class="form-control"
+                     data-product-search
+                     autocomplete="off"
+                     placeholder="Buscar producto con stock bajo…">
+            </label>
+            <button type="button"
+                    class="sipres-btn sipres-btn--outline"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#stockBajoFiltros"
+                    aria-expanded="false"
+                    aria-controls="stockBajoFiltros">
+              <i class="bi bi-funnel" aria-hidden="true"></i>
+              Filtros
+            </button>
+          </div>
+          <div class="collapse reabastecimiento-modal-filters" id="stockBajoFiltros">
+            <div>
+              <label class="form-label">Categoría</label>
+              <select class="form-select" data-product-category><option value="">Todas</option></select>
+            </div>
+            <div>
+              <label class="form-label">Almacén</label>
+              <select class="form-select" data-product-warehouse><option value="">Seleccionar</option></select>
+            </div>
+            <div>
+              <label class="form-label">Rack</label>
+              <select class="form-select" data-product-rack><option value="">Todos</option></select>
+            </div>
+            <button type="button" class="sipres-btn sipres-btn--secondary" data-product-clear>Limpiar filtros</button>
+          </div>
+          <div class="reabastecimiento-modal-summary">
+            <strong data-product-count>0 productos</strong>
+            <span data-product-status aria-live="polite">Selecciona un almacén para evaluar mínimos.</span>
+          </div>
+          <div class="reabastecimiento-product-list" data-product-results></div>
+          <div class="sipres-empty-state sipres-empty-state--compact reabastecimiento-product-empty"
+               data-product-empty hidden>
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            <h4>No hay productos por debajo del mínimo</h4>
+            <p>Cambia el almacén o los filtros para revisar otro conjunto.</p>
+          </div>
+        </div>
+        <div class="modal-footer reabastecimiento-modal-pagination">
+          <span data-product-page>0 de 0</span>
+          <div>
+            <button type="button" class="sipres-btn sipres-btn--secondary" data-product-previous>Anterior</button>
+            <button type="button" class="sipres-btn sipres-btn--secondary" data-product-next>Siguiente</button>
+            <button type="button" class="sipres-btn sipres-btn--primary" data-bs-dismiss="modal">Cerrar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 </main>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/modules/compras/reabastecimiento.js' %}"></script>{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/compras/reabastecimiento.js' %}?v=20261124.1"></script>
+{% endblock %}

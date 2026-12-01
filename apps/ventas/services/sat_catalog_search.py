@@ -799,6 +799,7 @@ def buscar_claves_sat_local(
     limite=20,
     descripcion="",
     categoria="",
+    usar_semantica=True,
 ):
     texto_busqueda = str(
         texto_busqueda or ""
@@ -870,10 +871,11 @@ def buscar_claves_sat_local(
     # -----------------------------------------------------
 
     try:
-        aplicar_busqueda_semantica(
-            contexto["texto"],
-            resultados,
-        )
+        if usar_semantica:
+            aplicar_busqueda_semantica(
+                contexto["texto"],
+                resultados,
+            )
     except Exception as exc:
         # El buscador textual y el aprendizaje
         # deben seguir funcionando aunque falle

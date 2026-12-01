@@ -1,1 +1,119 @@
-{% extends 'base/base_embed.html' %}{% load static %}{% block title %}Compras - {{ titulo }} | SiPREs{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}{% block content %}<main class="compras-page container-fluid py-4"><header class="compras-header mb-4"><div><span class="compras-kicker">Compras · Proveedores</span><h1>{{ titulo }}</h1></div></header><form method="post" class="card compras-card"><div class="card-body">{% csrf_token %}{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}<div class="alert alert-warning py-2">No captures contraseñas de portales, datos bancarios ni otros secretos.</div><div class="row g-3">{% for field in form %}<div class="{% if field.name == 'direccion' or field.name == 'observaciones' %}col-12{% else %}col-md-6{% endif %}">{% if field.name == 'activo' %}<div class="form-check mt-4">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>{% else %}<label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}{% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>{% endfor %}</div><div class="d-flex justify-content-end gap-2 mt-4"><a class="btn btn-outline-secondary" href="{% url 'compras:proveedores' %}?embed=1">Cancelar</a><button class="btn btn-primary">Guardar proveedor</button></div></div></form></main>{% endblock %}
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Compras - {{ titulo }} | SiPREs{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}?v=20261123.1">
+<link rel="stylesheet" href="{% static 'css/modules/compras/proveedores.css' %}?v=20261123.1">
+{% endblock %}
+{% block content %}
+<main class="compras-page compras-proveedor-form-page sipres-page sipres-ui2-approved">
+    <header class="compras-header compras-proveedores-header sipres-page-header">
+        <div class="sipres-page-header__content">
+            <span class="compras-kicker sipres-page-eyebrow"><i class="bi bi-cart-check" aria-hidden="true"></i> Compras · Proveedores</span>
+            <h1 class="sipres-page-title"><i class="bi bi-truck" aria-hidden="true"></i> {{ titulo }}</h1>
+            <p class="sipres-page-subtitle">
+                {% if proveedor %}Actualiza la información comercial y de contacto del proveedor.{% else %}Captura la información comercial y de contacto del proveedor.{% endif %}
+            </p>
+        </div>
+        <div class="sipres-page-actions">
+            <a class="sipres-btn sipres-btn-secondary" href="{% url 'compras:proveedores' %}?embed=1">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver
+            </a>
+        </div>
+    </header>
+
+    <section class="sipres-panel sipres-panel--form compras-proveedor-form-panel" aria-labelledby="comprasProveedorFormTitle">
+        <div class="sipres-panel__header">
+            <div>
+                <h2 id="comprasProveedorFormTitle"><i class="bi bi-card-list" aria-hidden="true"></i> Información del proveedor</h2>
+                <p>Datos generales, contacto y referencias comerciales.</p>
+            </div>
+        </div>
+        <div class="sipres-panel__body">
+            <form method="post" class="compras-proveedor-form">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger compras-proveedor-form__errors" role="alert">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                <div class="compras-proveedor-security" role="note">
+                    <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+                    <span>No captures contraseñas de portales, datos bancarios ni otros secretos.</span>
+                </div>
+
+                <div class="compras-proveedor-grid">
+                    <div class="compras-proveedor-field">
+                        <label class="form-label" for="{{ form.nombre.id_for_label }}">{{ form.nombre.label }}{% if form.nombre.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                        {{ form.nombre }}
+                        {% for error in form.nombre.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+
+                    <div class="compras-proveedor-field compras-proveedor-field--compact">
+                        <label class="form-label" for="{{ form.rfc.id_for_label }}">{{ form.rfc.label }}{% if form.rfc.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                        {{ form.rfc }}
+                        {% for error in form.rfc.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+
+                    <div class="compras-proveedor-field">
+                        <label class="form-label" for="{{ form.contacto.id_for_label }}">{{ form.contacto.label }}{% if form.contacto.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                        {{ form.contacto }}
+                        {% for error in form.contacto.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+
+                    <div class="compras-proveedor-field compras-proveedor-field--compact">
+                        <label class="form-label" for="{{ form.telefono.id_for_label }}">{{ form.telefono.label }}{% if form.telefono.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                        {{ form.telefono }}
+                        {% for error in form.telefono.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+
+                    <div class="compras-proveedor-field">
+                        <label class="form-label" for="{{ form.correo.id_for_label }}">{{ form.correo.label }}{% if form.correo.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                        {{ form.correo }}
+                        {% for error in form.correo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+
+                    <div class="compras-proveedor-field">
+                        <label class="form-label" for="{{ form.sitio_web.id_for_label }}">{{ form.sitio_web.label }}{% if form.sitio_web.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                        {{ form.sitio_web }}
+                        {% for error in form.sitio_web.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+
+                    <div class="compras-proveedor-field compras-proveedor-field--compact">
+                        <label class="form-label" for="{{ form.numero_cliente.id_for_label }}">{{ form.numero_cliente.label }}{% if form.numero_cliente.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                        {{ form.numero_cliente }}
+                        {% for error in form.numero_cliente.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+
+                    <div class="compras-proveedor-field compras-proveedor-field--active">
+                        <div class="form-check">
+                            {{ form.activo }}
+                            <label class="form-check-label" for="{{ form.activo.id_for_label }}">{{ form.activo.label }}</label>
+                        </div>
+                        {% for error in form.activo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+
+                    <div class="compras-proveedor-field compras-proveedor-field--full">
+                        <label class="form-label" for="{{ form.direccion.id_for_label }}">{{ form.direccion.label }}{% if form.direccion.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                        {{ form.direccion }}
+                        {% for error in form.direccion.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+
+                    <div class="compras-proveedor-field compras-proveedor-field--full">
+                        <label class="form-label" for="{{ form.observaciones.id_for_label }}">{{ form.observaciones.label }}{% if form.observaciones.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+                        {{ form.observaciones }}
+                        {% for error in form.observaciones.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+                </div>
+
+                <div class="compras-proveedor-actions">
+                    <a class="sipres-btn sipres-btn-secondary" href="{% url 'compras:proveedores' %}?embed=1">Cancelar</a>
+                    <button class="sipres-btn sipres-btn-primary" type="submit">
+                        <i class="bi bi-check2-circle" aria-hidden="true"></i> Guardar proveedor
+                    </button>
+                </div>
+            </form>
+        </div>
+    </section>
+</main>
+{% endblock %}

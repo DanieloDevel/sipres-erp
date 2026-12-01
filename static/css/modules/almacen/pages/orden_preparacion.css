@@ -54,7 +54,7 @@
     display: block;
     color: var(--color-text-muted);
     font-size: .72rem;
-    margin-bottom: 3px;
+    margin-bottom: var(--sipres-space-compact);
 }
 
 .orden-referencia strong {
@@ -202,7 +202,7 @@
 
 .orden-seccion-header h2,
 .orden-seccion-summary h2 {
-    margin: 0 0 3px;
+    margin: 0 0 var(--sipres-space-compact);
     color: var(--color-text);
     font-size: .98rem;
 }
@@ -515,7 +515,7 @@
 }
 
 .orden-final-card h3 {
-    margin: 5px 0 3px;
+    margin: 5px 0 var(--sipres-space-compact);
     color: var(--color-text);
     font-size: .95rem;
 }
@@ -572,4 +572,211 @@
         grid-template-columns: 1fr;
     }
 
+}
+
+/* ===============================================================
+   UI 2.0: orden de preparación, tabla y detalle de partidas.
+   Selectores acotados; no alteran otras páginas del Almacén.
+   =============================================================== */
+.orden-preparacion-ui2 { gap: 12px; padding: 10px; }
+.orden-preparacion-ui2 .orden-header { background: #fff; border-left: 4px solid #001d6c; border-radius: 10px; padding: 15px 18px; align-items: center; }
+.orden-preparacion-ui2 .orden-header h1 { font-size: 1.7rem; line-height: 1.2; font-weight: 750; color: #001d6c; }
+.orden-preparacion-ui2 .orden-referencia > div { padding: 10px 14px; }
+.orden-preparacion-ui2 .orden-resumen-item { padding: 12px 14px; }
+.orden-preparacion-ui2 .orden-aviso { padding: 10px 14px; }
+.orden-ui2-panel { border: 1px solid #d1d9e6; background: #fff; border-radius: 12px; box-shadow: 0 2px 7px rgba(17,30,60,.06); overflow: hidden; }
+.orden-ui2-panel-title { background: #001d6c; color:#fff; display:flex; align-items:center; justify-content:space-between; padding: 13px 16px; gap:14px; }
+.orden-ui2-panel-title h2 { margin:0; color:#fff; font-size: 1rem; font-weight:750; }
+.orden-ui2-panel-title p { margin:3px 0 0; font-size:.75rem; color:#edf3ff; }
+.orden-ui2-results { flex-shrink:0; color:#001d6c; background:#fff; font-size:.72rem; padding:6px 10px; border-radius:99px; font-weight:700; }
+.orden-ui2-toolbar { display:flex; align-items:center; gap:9px; padding:12px 13px; }
+.orden-ui2-search-wrap { max-width: 460px; flex: 1; position:relative; }
+.orden-ui2-search-wrap > i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#6b7e98; }
+.orden-ui2-search { padding-left:34px; }
+.orden-ui2-filter-badge { display:inline-grid; place-items:center; width:17px; height:17px; border-radius:99px; color:#fff; background:#001d6c; font-size:10px; }
+.orden-ui2-table-scroll { overflow-x:auto; }
+.orden-ui2-table { width:100%; min-width:980px; border-collapse:collapse; font-size:.82rem; }
+.orden-ui2-table thead th { background:#001d6c; color:#fff; font-weight:750; font-size:.68rem; text-transform:uppercase; letter-spacing:.02em; padding:10px 11px; white-space:nowrap; border-bottom:1px solid #d7dfeb; }
+.orden-ui2-row { border-bottom:1px solid #e0e6f0; }
+.orden-ui2-row:last-child { border-bottom:0; }
+.orden-ui2-row[hidden] { display:none !important; }
+.orden-ui2-row:hover { background:#f7faff; }
+.orden-ui2-row > td { padding:10px 11px; vertical-align:middle; }
+.orden-ui2-row .orden-ui2-number { font-weight:800; text-align:center; color:#001d6c; width:38px; }
+.orden-ui2-material { display:flex; min-width:260px; gap:12px; align-items:center; }
+.orden-ui2-visual { width:52px; height:55px; border-radius:7px; border:1px solid #dce2ed; background:#f8faff; display:grid; place-items:center; flex:0 0 52px; overflow:hidden; }
+.orden-ui2-visual .material-visual { max-width:50px; margin:0 !important; }
+.orden-ui2-visual img, .orden-ui2-visual .material-visual__img { max-width:49px !important; max-height:51px !important; width:auto !important; height:auto !important; object-fit:contain; }
+.orden-ui2-material-copy { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.orden-ui2-material-copy strong { color:#17243b; font-size:.79rem; font-weight:750; overflow-wrap:anywhere; }
+.orden-ui2-material-copy span { color:#4b617c; font-size:.7rem; overflow-wrap:anywhere; }
+.orden-ui2-material-copy small { color:#73859e; font-size:.65rem; }
+.orden-ui2-number-cell { font-weight:750; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.orden-ui2-number-cell small { font-weight:500; color:#64748b; font-size:.68rem; }
+.orden-ui2-ready { color:#087840 !important; }
+.orden-ui2-pending { color:#c45212 !important; }
+.orden-ui2-chip { display:inline-flex; align-items:center; padding:5px 8px; border-radius:999px; font-size:.7rem; font-weight:750; white-space:nowrap; }
+.orden-ui2-chip-success { color:#0a7541; background:#e3f8ec; }
+.orden-ui2-chip-warning { color:#8d4c00; background:#fff0d1; }
+.orden-ui2-chip-mixed { color:#004b85; background:#dff1ff; }
+.orden-ui2-chip-muted { color:#4f6175; background:#edf1f5; }
+.orden-ui2-actions { display:flex; gap:5px; flex-wrap:wrap; }
+.orden-ui2-actions .btn { white-space:nowrap; }
+.orden-ui2-empty { text-align:center; padding:22px; color:#60738f; font-size:.82rem; }
+.orden-ui2-empty[hidden] { display:none !important; }
+.orden-ui2-item-modal .modal-dialog { max-width:min(1220px,calc(100vw - 32px)); }
+.orden-ui2-item-modal .modal-content { border:0; overflow:hidden; border-radius:13px; }
+.orden-ui2-item-header { background:#001d6c; color:#fff; }
+.orden-ui2-item-header .modal-title { color:#fff; font-weight:750; overflow-wrap:anywhere; }
+.orden-ui2-item-kicker { display:block; color:#cfe1ff; font-size:.64rem; font-weight:700; margin-bottom:4px; }
+.orden-ui2-item-body { background:#f4f7fb; padding:16px; }
+.orden-ui2-item-grid { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap:12px; }
+.orden-ui2-item-box { background:#fff; border:1px solid #d7deea; border-radius:11px; padding:16px; min-width:0; }
+.orden-ui2-item-box h3 { font-size:.9rem; font-weight:750; color:#001d6c; margin:0 0 12px; }
+.orden-ui2-item-box h3 i { margin-right:5px; }
+.orden-ui2-modal-visual .material-visual { max-width:160px; }
+.orden-ui2-modal-visual img { max-width:145px; max-height:135px; object-fit:contain; }
+.orden-ui2-big-name { font-weight:750; color:#12213a; margin:10px 0; }
+.orden-ui2-details-line { display:flex; flex-direction:column; background:#f1f5fa; border-radius:7px; padding:10px; gap:3px; overflow-wrap:anywhere; }
+.orden-ui2-details-line span, .orden-ui2-details-line small { color:#73849d; font-size:.69rem; }
+.orden-ui2-alternative { display:flex; flex-direction:column; align-items:flex-start; gap:8px; margin-top:12px; }
+.orden-ui2-alternative img { max-width:130px; max-height:130px; object-fit:contain; }
+.orden-ui2-mini-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.orden-ui2-mini-grid > div { background:#f3f6fa; border:1px solid #dee5ef; padding:12px; border-radius:8px; display:flex; flex-direction:column; }
+.orden-ui2-mini-grid span { font-size:.66rem; color:#657993; }
+.orden-ui2-mini-grid strong { font-size:1.05rem; color:#10223c; }
+.orden-ui2-mini-grid small { font-size:.65rem; color:#63738a; }
+.orden-ui2-decision { display:flex; gap:9px; align-items:flex-start; padding:12px; margin-top:12px; background:#eaf1ff; color:#001d6c; border-radius:8px; }
+.orden-ui2-decision > div { display:flex; flex-direction:column; gap:4px; }
+.orden-ui2-decision span { font-size:.67rem; }
+.orden-ui2-decision strong { font-size:.8rem; }
+.orden-ui2-note { background:#f1f4f8; border-radius:7px; padding:10px; font-size:.76rem; margin-top:9px; color:#435976; overflow-wrap:anywhere; }
+.orden-preparacion-ui2 .orden-final-card { border-top:4px solid #001d6c; }
+.orden-preparacion-ui2 .orden-final-card button.btn-success { background:#0f62ff; border-color:#0f62ff; font-size:.9rem; }
+@media (max-width:900px) {
+  .orden-ui2-item-grid { grid-template-columns:1fr; }
+  .orden-ui2-panel-title { align-items:flex-start; flex-direction:column; }
+  .orden-preparacion-ui2 .orden-header { flex-direction:column; align-items:stretch; }
+}
+@media (max-width:580px) {
+  .orden-preparacion-ui2 { padding:7px; }
+  .orden-ui2-toolbar { flex-wrap:wrap; }
+  .orden-ui2-search-wrap { flex-basis:100%; max-width:none; }
+  .orden-ui2-item-body { padding:10px; }
+  .orden-ui2-item-box { padding:12px; }
+  .orden-ui2-mini-grid { grid-template-columns:1fr; }
+}
+
+.orden-preparacion-ui2 .orden-ui2-clear[hidden],
+.orden-preparacion-ui2 .orden-ui2-filter-badge[hidden] { display:none !important; }
+
+/* ============================================================
+   VISOR GRANDE DE IMÁGENES · Orden de preparación
+   No altera el componente global utilizado por otros módulos.
+============================================================ */
+.orden-preparacion-ui2 .orden-ui2-image-trigger {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    cursor: zoom-in;
+}
+.orden-preparacion-ui2 .orden-ui2-image-trigger:focus-visible {
+    outline: 3px solid #0f62ff;
+    outline-offset: 2px;
+}
+.orden-preparacion-ui2 .orden-ui2-image-trigger img {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 49px !important;
+    max-height: 51px !important;
+    object-fit: contain;
+}
+/* El modal Bootstrap se representa en la misma zona de WorkTabs. */
+.orden-ui2-image-modal .modal-dialog {
+    width: min(1040px, calc(100vw - 36px));
+    max-width: min(1040px, calc(100vw - 36px));
+    margin-left: auto;
+    margin-right: auto;
+}
+.orden-ui2-image-modal .modal-content {
+    border: 0;
+    border-radius: 13px;
+    overflow: hidden;
+    box-shadow: 0 18px 60px rgba(0, 20, 60, .25);
+}
+.orden-ui2-image-modal__header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: #001d6c;
+    color: white;
+    padding: 15px 20px;
+}
+.orden-ui2-image-modal__header > div { flex: 1; min-width: 0; }
+.orden-ui2-image-modal__header .modal-title {
+    font-size: 1.02rem;
+    line-height: 1.3;
+    font-weight: 750;
+    color: #fff;
+    overflow-wrap: anywhere;
+    margin: 0;
+}
+.orden-ui2-image-modal__header small { color: #cbdfff; display:block; margin-top: 4px; }
+.orden-ui2-image-modal__kicker {
+    display: block;
+    margin-bottom: 4px;
+    font-size: .67rem;
+    font-weight: 750;
+    color: #bdd4ff;
+}
+.orden-ui2-image-modal__body { background: #f5f7fb; padding: 16px 20px 10px; }
+.orden-ui2-image-modal__canvas {
+    height: min(550px, 60vh);
+    min-height: min(390px, 60vh);
+    max-height: 62vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    border: 1px solid #dce4ef;
+    border-radius: 10px;
+    background: #fff;
+    overflow: hidden;
+}
+.orden-ui2-image-modal__canvas img {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    min-width: 0;
+    object-fit: contain !important;
+    flex: 0 1 auto;
+}
+.orden-ui2-image-modal__hint {
+    margin: 10px 0 0;
+    color: #64748b;
+    text-align: center;
+    font-size: .73rem;
+}
+.orden-ui2-image-modal__footer { background: white; padding: 10px 20px; }
+@media (max-width: 600px) {
+    .orden-ui2-image-modal .modal-dialog {
+        width: calc(100vw - 20px);
+        max-width: calc(100vw - 20px);
+    }
+    .orden-ui2-image-modal__header { padding: 12px 14px; }
+    .orden-ui2-image-modal__body { padding: 10px; }
+    .orden-ui2-image-modal__canvas {
+        height: min(350px, 45vh);
+        min-height: 210px;
+        max-height: 50vh;
+        padding: 8px;
+    }
+    .orden-ui2-image-modal__canvas img { max-height: 100% !important; }
 }

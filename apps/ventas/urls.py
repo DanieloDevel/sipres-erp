@@ -261,6 +261,11 @@ urlpatterns = [
         name="cotizacion_registrar_anticipo",
     ),
     path(
+        "cotizaciones/<int:pk>/nota-remision/<int:pago_id>/",
+        views.cotizacion_nota_remision_pdf,
+        name="cotizacion_nota_remision_pdf",
+    ),
+    path(
         "cotizaciones/<int:pk>/enviar-proyectos/",
         views.cotizacion_enviar_proyectos,
         name="cotizacion_enviar_proyectos",

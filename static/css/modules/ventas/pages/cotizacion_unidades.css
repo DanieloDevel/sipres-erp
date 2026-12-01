@@ -1,0 +1,17 @@
+/* SiPREs · Ventas / Cotizador · campo de unidad comercial */
+.cotizador-page .cotizador-unidad-cell { min-width: 76px; width: 82px; }
+.cotizador-page .cotizador-unidad-input {
+    width: 100%; min-width: 0; max-width: 100%;
+    text-transform: uppercase;
+    text-align: center;
+    padding-inline: .35rem;
+    font-size: .75rem;
+    font-weight: 600;
+}
+.cotizador-page .cotizador-unidad-input[readonly] {
+    background-color: transparent; border-color: transparent;
+    box-shadow: none; opacity: 1; cursor: default;
+}
+.cotizador-page .js-cotizador-cliente-row.is-dirty .cotizador-unidad-input:not([readonly]) {
+    border-color: #0f62ff;
+}

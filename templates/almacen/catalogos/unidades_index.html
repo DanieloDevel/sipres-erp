@@ -1,10 +1,210 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}"><link rel="stylesheet" href="{% static 'css/modules/almacen/pages/catalogos.css' %}">{% endblock %}
+
+{% block title %}Almacén - Unidades de medida | SiPREs{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/categorias.css' %}?v=20261124.2">
+{% endblock %}
+
 {% block content %}
-<main class="almacen-page almacen-catalogo-page">
-  <header class="almacen-catalogo-header"><div><span class="almacen-modulo-label"><i class="bi bi-rulers"></i> Almacén · Catálogos</span><h1>Unidades de medida</h1><p>Administra las unidades usadas para cantidades, requisiciones y existencias.</p></div><div class="d-flex flex-wrap gap-2"><a href="{% url 'almacen:productos' %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Productos</a>{% if puede_crear %}<a href="{% url 'almacen:unidad_create' %}?embed=1" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Nueva unidad</a>{% endif %}</div></header>
-  <section class="almacen-catalogo-card"><form method="get" class="almacen-catalogo-filtros" data-busqueda-manual="true"><input type="hidden" name="embed" value="1"><div><label for="id_q">Buscar</label><input id="id_q" class="form-control" name="q" value="{{ q }}" placeholder="Nombre, clave o descripción"></div><div><label for="id_estado">Estado</label><select id="id_estado" class="form-select" name="estado"><option value="">Todos</option><option value="ACTIVA" {% if estado == 'ACTIVA' %}selected{% endif %}>Activas</option><option value="INACTIVA" {% if estado == 'INACTIVA' %}selected{% endif %}>Inactivas</option></select></div><div class="almacen-catalogo-filter-actions"><button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Buscar</button><a class="btn btn-outline-secondary" href="{% url 'almacen:unidades' %}?embed=1">Limpiar</a></div></form></section>
-  <section class="almacen-catalogo-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Unidad</th><th>Clave</th><th>Descripción</th><th>Productos</th><th>Estado</th><th class="text-end">Acciones</th></tr></thead><tbody>{% for unidad in unidades %}<tr><td><strong>{{ unidad.nombre }}</strong></td><td><span class="badge text-bg-light border">{{ unidad.clave }}</span></td><td>{{ unidad.descripcion|default:'—'|truncatechars:100 }}</td><td>{{ unidad.total_productos }}</td><td>{% if unidad.activo %}<span class="badge bg-success">Activa</span>{% else %}<span class="badge bg-secondary">Inactiva</span>{% endif %}</td><td class="text-end">{% if puede_editar %}<a href="{% url 'almacen:unidad_update' unidad.pk %}?embed=1" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil-square"></i> Editar</a>{% else %}<span class="text-muted">Solo lectura</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="almacen-catalogo-empty"><i class="bi bi-inbox"></i><span>No hay unidades que coincidan con la búsqueda.</span></td></tr>{% endfor %}</tbody></table></div></section>
+<main class="almacen-page almacen-categorias-page almacen-unidades-page sipres-page sipres-ui2-approved">
+  <header class="sipres-page-header almacen-categorias-page__header almacen-unidades-page__header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow">
+        <i class="bi bi-rulers" aria-hidden="true"></i>
+        Almacén
+      </span>
+      <h1 class="sipres-page-title">Unidades de medida</h1>
+      <p class="sipres-page-subtitle">
+        Administra las unidades utilizadas para cantidades, requisiciones y existencias.
+      </p>
+    </div>
+    <div class="sipres-page-actions almacen-categorias-page__actions almacen-unidades-page__actions">
+      <a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:productos' %}?embed=1">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Volver a productos
+      </a>
+      <button type="button"
+              class="sipres-btn sipres-btn-outline"
+              data-bs-toggle="modal"
+              data-bs-target="#unidadesFiltrosModal">
+        <i class="bi bi-funnel" aria-hidden="true"></i>
+        Filtros
+        {% if estado %}<span class="sipres-filter-indicator" aria-label="Filtros activos"></span>{% endif %}
+      </button>
+      {% if puede_crear %}
+        <a class="sipres-btn sipres-btn-primary" href="{% url 'almacen:unidad_create' %}?embed=1">
+          <i class="bi bi-plus-circle" aria-hidden="true"></i>
+          Nueva unidad
+        </a>
+      {% endif %}
+    </div>
+  </header>
+
+  <form method="get"
+        class="almacen-categorias-search almacen-unidades-search"
+        id="unidadesSearchForm"
+        data-global-search-form>
+    <input type="hidden" name="embed" value="1">
+    <input type="hidden" name="estado" value="{{ estado }}">
+    <label class="almacen-categorias-search__field" for="unidadesSearch">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search"
+             class="form-control"
+             id="unidadesSearch"
+             name="q"
+             value="{{ q }}"
+             autocomplete="off"
+             placeholder="Buscar por nombre, clave o descripción..."
+             data-live-search>
+    </label>
+    <p class="almacen-categorias-search__help">
+      Filtra instantáneamente los registros cargados. Presiona Enter para repetir la búsqueda en el servidor.
+    </p>
+  </form>
+
+  <section class="sipres-panel sipres-panel--table almacen-categorias-panel almacen-unidades-panel"
+           aria-labelledby="unidadesPanelTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="unidadesPanelTitulo">
+          <i class="bi bi-rulers" aria-hidden="true"></i>
+          Catálogo de unidades de medida
+        </h2>
+        <p>Consulta las unidades registradas y su utilización en el catálogo de productos.</p>
+      </div>
+      <span class="almacen-categorias-panel__count almacen-unidades-panel__count"
+            data-visible-count
+            aria-live="polite">
+        {{ unidades|length }} visibles
+      </span>
+    </div>
+    <div class="sipres-panel__body">
+      <div class="sipres-table-wrap">
+        <table class="sipres-table almacen-categorias-table almacen-unidades-table">
+          <thead>
+            <tr>
+              <th>Unidad</th>
+              <th>Clave</th>
+              <th>Descripción</th>
+              <th class="text-center">Productos</th>
+              <th>Estado</th>
+              <th class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for unidad in unidades %}
+              <tr data-unidad-row
+                  data-search-text="{{ unidad.nombre }} {{ unidad.clave }} {{ unidad.descripcion|default:'' }}">
+                <td><strong class="almacen-categorias-table__name">{{ unidad.nombre }}</strong></td>
+                <td><span class="sipres-badge sipres-badge--info">{{ unidad.clave }}</span></td>
+                <td>
+                  <span class="almacen-categorias-table__description"
+                        title="{{ unidad.descripcion|default:'Sin descripción' }}">
+                    {{ unidad.descripcion|default:'—'|truncatechars:140 }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <span class="almacen-categorias-table__products">{{ unidad.total_productos }}</span>
+                </td>
+                <td>
+                  {% if unidad.activo %}
+                    <span class="sipres-badge sipres-badge--success">Activa</span>
+                  {% else %}
+                    <span class="sipres-badge sipres-badge--muted">Inactiva</span>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  {% if puede_editar %}
+                    <a href="{% url 'almacen:unidad_update' unidad.pk %}?embed=1"
+                       class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action">
+                      <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                      Editar
+                    </a>
+                  {% else %}
+                    <span class="text-muted">Solo lectura</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr data-server-empty>
+                <td colspan="6">
+                  <div class="sipres-empty-state almacen-categorias-empty almacen-unidades-empty">
+                    <i class="bi bi-rulers" aria-hidden="true"></i>
+                    {% if q or estado %}
+                      <h3>No se encontraron unidades</h3>
+                      <p>Prueba con otro nombre, clave o modifica los filtros.</p>
+                    {% else %}
+                      <h3>No hay unidades de medida registradas</h3>
+                      <p>Las unidades del catálogo aparecerán aquí cuando sean registradas.</p>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            <tr data-local-empty hidden>
+              <td colspan="6">
+                <div class="sipres-empty-state almacen-categorias-empty almacen-unidades-empty">
+                  <i class="bi bi-search" aria-hidden="true"></i>
+                  <h3>No se encontraron unidades</h3>
+                  <p>Prueba con otro nombre, clave o modifica los filtros.</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <div class="modal fade almacen-categorias-filter-modal almacen-unidades-filter-modal"
+       id="unidadesFiltrosModal"
+       tabindex="-1"
+       aria-labelledby="unidadesFiltrosTitulo"
+       aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form method="get" class="modal-content" id="unidadesFiltrosForm">
+        <input type="hidden" name="embed" value="1">
+        <input type="hidden" name="q" value="{{ q }}" data-filter-search-value>
+        <div class="modal-header">
+          <div class="almacen-categorias-filter-modal__heading">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            <div>
+              <h2 class="modal-title" id="unidadesFiltrosTitulo">Filtros de unidades de medida</h2>
+              <p>Consulta unidades activas, inactivas o todo el catálogo.</p>
+            </div>
+          </div>
+          <button type="button"
+                  class="btn-close btn-close-white"
+                  data-bs-dismiss="modal"
+                  aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label" for="unidadesEstado">Estado</label>
+          <select id="unidadesEstado" class="form-select" name="estado">
+            <option value="">Todos</option>
+            <option value="ACTIVA" {% if estado == 'ACTIVA' %}selected{% endif %}>Activas</option>
+            <option value="INACTIVA" {% if estado == 'INACTIVA' %}selected{% endif %}>Inactivas</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <a class="sipres-btn sipres-btn-secondary"
+             href="{% url 'almacen:unidades' %}?embed=1{% if q %}&amp;q={{ q|urlencode }}{% endif %}">
+            Limpiar filtros
+          </a>
+          <button type="submit" class="sipres-btn sipres-btn-primary">
+            <i class="bi bi-check2" aria-hidden="true"></i>
+            Aplicar filtros
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 </main>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/almacen/unidades_index.js' %}?v=20261124.1"></script>
 {% endblock %}

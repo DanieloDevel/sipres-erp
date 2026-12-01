@@ -33,6 +33,22 @@ document.addEventListener("DOMContentLoaded", function () {
         "productoImagenZoom"
     );
 
+    const zoomValor = document.getElementById(
+        "productoImagenZoomValor"
+    );
+
+    const rotacionInput = document.getElementById(
+        "productoImagenRotacion"
+    );
+
+    const rotacionValor = document.getElementById(
+        "productoImagenRotacionValor"
+    );
+
+    const btnRestablecer = document.getElementById(
+        "btnProductoImagenRestablecer"
+    );
+
     const btnSeleccionar = document.getElementById(
         "btnProductoImagenSeleccionar"
     );
@@ -57,7 +73,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
     let baseScale = 1;
     let zoom = 1;
+    let rotacion = 0;
 
+    // Posición del centro de la imagen respecto del centro del lienzo.
     let offsetX = 0;
     let offsetY = 0;
 
@@ -148,108 +166,124 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
 
-    function resetEditor() {
-        input.value = "";
+    function actualizarEtiquetas() {
+        zoomValor.textContent = `${Math.round(zoom * 100)} %`;
+        rotacionValor.textContent = `${rotacion}°`;
+    }
 
-        image = null;
 
-        baseScale = 1;
-        zoom = 1;
+    function configurarZoomMinimo() {
+        if (!image) return;
 
-        offsetX = 0;
-        offsetY = 0;
-
-        zoomInput.value = "1";
-
-        ctx.clearRect(
-            0,
-            0,
+        // La diagonal es el peor caso de dimensiones para CUALQUIER ángulo.
+        // De este modo el usuario siempre podrá alejar hasta mostrar la
+        // imagen completa, incluso si se rota 45° o es muy alargada.
+        const diagonal = Math.hypot(image.naturalWidth, image.naturalHeight);
+        const zoomParaEncajar = Math.min(
             canvas.width,
             canvas.height
-        );
+        ) / (baseScale * diagonal);
 
+        // 90 % de la escala de encaje deja un pequeño margen blanco.
+        const minimo = Math.min(1, zoomParaEncajar * 0.9);
+        zoomInput.min = String(minimo);
+        zoomInput.max = "3";
+        zoomInput.step = "any";
+    }
+
+
+    function resetEditor() {
+        input.value = "";
+        image = null;
+        baseScale = 1;
+        zoom = 1;
+        rotacion = 0;
+        offsetX = 0;
+        offsetY = 0;
+        dragging = false;
+        zoomInput.min = "0.1";
+        zoomInput.value = "1";
+        rotacionInput.value = "0";
+        actualizarEtiquetas();
+        canvas.classList.remove("is-dragging");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
         dropzone.style.display = "";
         stage.classList.remove("is-active");
-
         setStatus("");
     }
 
 
     function constrainOffsets() {
-        if (!image) {
-            return;
-        }
+        if (!image) return;
 
         const scale = baseScale * zoom;
-
+        const angle = rotacion * Math.PI / 180;
         const width = image.naturalWidth * scale;
         const height = image.naturalHeight * scale;
+        const cos = Math.abs(Math.cos(angle));
+        const sin = Math.abs(Math.sin(angle));
+        const rotatedWidth = width * cos + height * sin;
+        const rotatedHeight = width * sin + height * cos;
 
-        const minX = canvas.width - width;
-        const minY = canvas.height - height;
-
-        offsetX = Math.min(
-            0,
-            Math.max(minX, offsetX)
-        );
-
-        offsetY = Math.min(
-            0,
-            Math.max(minY, offsetY)
-        );
+        // Si la imagen cabe, mantenerla centrada. Si es mayor, permitir
+        // desplazarla hasta el borde sin perderla fuera del lienzo.
+        const maxX = Math.max(0, (rotatedWidth - canvas.width) / 2);
+        const maxY = Math.max(0, (rotatedHeight - canvas.height) / 2);
+        offsetX = Math.max(-maxX, Math.min(maxX, offsetX));
+        offsetY = Math.max(-maxY, Math.min(maxY, offsetY));
     }
 
 
     function draw() {
-        if (!image) {
-            return;
-        }
-
+        if (!image) return;
         constrainOffsets();
 
-        ctx.clearRect(
-            0,
-            0,
-            canvas.width,
-            canvas.height
-        );
+        // El canvas que se ve es exactamente el que se exporta como PNG.
+        // Blanco opaco en zonas descubiertas al alejar o girar.
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        const scale = baseScale * zoom;
-
-        const width = image.naturalWidth * scale;
-        const height = image.naturalHeight * scale;
-
+        ctx.save();
+        ctx.translate(canvas.width / 2 + offsetX, canvas.height / 2 + offsetY);
+        ctx.rotate(rotacion * Math.PI / 180);
+        ctx.scale(baseScale * zoom, baseScale * zoom);
         ctx.drawImage(
             image,
-            offsetX,
-            offsetY,
-            width,
-            height
+            -image.naturalWidth / 2,
+            -image.naturalHeight / 2
         );
+        ctx.restore();
+    }
+
+
+    function restablecerEncuadre() {
+        if (!image) return;
+        zoom = 1;
+        rotacion = 0;
+        offsetX = 0;
+        offsetY = 0;
+        zoomInput.value = "1";
+        rotacionInput.value = "0";
+        actualizarEtiquetas();
+        draw();
     }
 
 
     function initializeImage(img) {
         image = img;
 
+        // Mantener el encuadre inicial anterior: cubrir el cuadrado al 100 %.
+        // El nuevo mínimo del slider permite después alejar hasta encajar.
         baseScale = Math.max(
             canvas.width / image.naturalWidth,
             canvas.height / image.naturalHeight
         );
-
-        zoom = 1;
-        zoomInput.value = "1";
-
-        const width = image.naturalWidth * baseScale;
-        const height = image.naturalHeight * baseScale;
-
-        offsetX = (canvas.width - width) / 2;
-        offsetY = (canvas.height - height) / 2;
+        configurarZoomMinimo();
+        restablecerEncuadre();
 
         dropzone.style.display = "none";
         stage.classList.add("is-active");
-
-        draw();
     }
 
 
@@ -498,34 +532,40 @@ document.addEventListener("DOMContentLoaded", function () {
     zoomInput.addEventListener(
         "input",
         function () {
-            if (!image) {
-                return;
-            }
+            if (!image) return;
 
-            const oldScale = baseScale * zoom;
+            const nuevoZoom = Number(zoomInput.value);
+            if (!Number.isFinite(nuevoZoom) || nuevoZoom <= 0) return;
 
-            const imageCenterX =
-                (canvas.width / 2 - offsetX) / oldScale;
+            const anterior = zoom;
+            zoom = nuevoZoom;
 
-            const imageCenterY =
-                (canvas.height / 2 - offsetY) / oldScale;
+            // Conservar el mismo centro de encuadre al cambiar el zoom.
+            const factor = zoom / anterior;
+            offsetX *= factor;
+            offsetY *= factor;
 
-            zoom = Number(
-                zoomInput.value
-            );
-
-            const newScale = baseScale * zoom;
-
-            offsetX =
-                canvas.width / 2
-                - imageCenterX * newScale;
-
-            offsetY =
-                canvas.height / 2
-                - imageCenterY * newScale;
-
+            actualizarEtiquetas();
             draw();
         }
+    );
+
+
+    rotacionInput.addEventListener(
+        "input",
+        function () {
+            if (!image) return;
+            rotacion = Number(rotacionInput.value);
+            if (!Number.isFinite(rotacion)) rotacion = 0;
+            actualizarEtiquetas();
+            draw();
+        }
+    );
+
+
+    btnRestablecer.addEventListener(
+        "click",
+        restablecerEncuadre
     );
 
 

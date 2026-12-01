@@ -1,122 +1,256 @@
 {% extends "base/base_embed.html" %}
 {% load static %}
 {% block title %}Control de folios{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}?v=20261117.3">{% endblock %}
 {% block content %}
-<div class="ui-page ventas-page">
-  <div class="ui-header">
-    <div>
-      <span class="ui-eyebrow"><i class="bi bi-journal-bookmark"></i> Ventas</span>
-      <h1>Control de folios</h1>
-      <p>Registro conjunto de cotizaciones elaboradas en Excel y en SiPREs.</p>
+<section class="ui-page sipres-page ventas-page folios-page">
+  <header class="sipres-page-header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow"><i class="bi bi-journal-bookmark" aria-hidden="true"></i> Ventas</span>
+      <h1 class="sipres-page-title">Control de folios</h1>
+      <p class="sipres-page-subtitle">Registro conjunto de cotizaciones elaboradas en Excel y en SiPREs.</p>
     </div>
-    <div class="ui-header-actions">
+    <div class="sipres-page-actions" aria-label="Acciones de control de folios">
       {% if puede_administrar %}
-        <a class="btn btn-outline-primary" href="{% url 'ventas:folios_conciliar' %}?embed=1"><i class="bi bi-shield-check"></i> Conciliar serie</a>
+        <a class="sipres-btn sipres-btn-outline" href="{% url 'ventas:folios_conciliar' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}">
+          <i class="bi bi-shield-check" aria-hidden="true"></i> Conciliar serie
+        </a>
       {% endif %}
       {% if puede_administrar and disponibilidad.disponible %}
-        <a class="btn btn-primary" href="{% url 'ventas:folios_reservar_excel' %}?embed=1"><i class="bi bi-plus-circle"></i> Reservar para Excel</a>
+        <a class="sipres-btn sipres-btn-primary" href="{% url 'ventas:folios_reservar_excel' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}">
+          <i class="bi bi-plus-circle" aria-hidden="true"></i> Reservar para Excel
+        </a>
+      {% endif %}
+      <button type="button"
+              class="sipres-btn sipres-btn-outline"
+              data-bs-toggle="modal"
+              data-bs-target="#modalFiltrosFolios"
+              aria-controls="modalFiltrosFolios">
+        <i class="bi bi-funnel" aria-hidden="true"></i> Filtros
+        {% if cantidad_filtros_activos %}
+          <span class="sipres-filter-count" aria-label="{{ cantidad_filtros_activos }} filtros activos">{{ cantidad_filtros_activos }}</span>
+        {% endif %}
+      </button>
+    </div>
+  </header>
+
+  <section class="sipres-kpi-grid sipres-kpi-grid--two" aria-label="Resumen de folios">
+    <article class="sipres-kpi-card">
+      <header class="sipres-kpi-card__header">
+        <span class="sipres-kpi-card__icon" aria-hidden="true"><i class="bi bi-files"></i></span>
+        <div>
+          <h2 class="sipres-kpi-card__title">Últimos 2 folios utilizados</h2>
+          <p class="sipres-kpi-card__caption">Asignaciones confirmadas recientemente.</p>
+        </div>
+      </header>
+      <div class="sipres-kpi-card__body">
+        {% for item in ultimos_folios_utilizados %}
+          <div class="sipres-kpi-record">
+            <div class="sipres-kpi-record__identity">
+              <strong>{{ item.registro.folio }}</strong>
+              <span class="sipres-badge {% if item.registro.origen == 'SIPRES' %}sipres-badge--info{% else %}sipres-badge--muted{% endif %}">
+                {{ item.registro.get_origen_display }}
+              </span>
+            </div>
+            <div class="sipres-kpi-record__detail">
+              <strong>{{ item.asunto }}</strong>
+              <span>Responsable: {{ item.responsable }}</span>
+            </div>
+          </div>
+        {% empty %}
+          <div class="sipres-kpi-empty">
+            <i class="bi bi-inbox" aria-hidden="true"></i>
+            <span>Todavía no hay folios utilizados.</span>
+          </div>
+        {% endfor %}
+      </div>
+    </article>
+
+    <article class="sipres-kpi-card sipres-kpi-card--highlight">
+      <header class="sipres-kpi-card__header">
+        <span class="sipres-kpi-card__icon" aria-hidden="true"><i class="bi bi-layers"></i></span>
+        <div>
+          <h2 class="sipres-kpi-card__title">Siguiente folio libre</h2>
+          <p class="sipres-kpi-card__caption">Estimación de la serie central.</p>
+        </div>
+      </header>
+      <div class="sipres-kpi-card__body sipres-kpi-next">
+        {% if disponibilidad.disponible %}
+          <strong class="sipres-kpi-next__value">{{ disponibilidad.siguiente_estimado }}</strong>
+          <div class="sipres-kpi-next__meta">
+            <span>Serie {{ disponibilidad.serie }}</span>
+            <span class="sipres-badge sipres-badge--success"><i class="bi bi-check-circle" aria-hidden="true"></i> Disponible</span>
+          </div>
+          <p>Estimación informativa. El folio definitivo se confirma al guardar la operación.</p>
+        {% else %}
+          <div class="sipres-kpi-empty sipres-kpi-empty--warning">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <div>
+              <strong>Serie pendiente de configuración</strong>
+              <span>{{ disponibilidad.motivo }}</span>
+            </div>
+          </div>
+          {% if puede_administrar %}
+            <a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'ventas:folios_conciliar' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}">
+              Revisar conciliación
+            </a>
+          {% endif %}
+        {% endif %}
+      </div>
+    </article>
+  </section>
+
+  <section class="ui-card sipres-table-panel folios-table-panel" aria-labelledby="foliosTableTitle">
+    <div class="sipres-table-panel__header">
+      <div>
+        <h2 id="foliosTableTitle">Historial de folios</h2>
+        <p>{{ pagina.paginator.count }} registro{{ pagina.paginator.count|pluralize }} en la consulta actual.</p>
+      </div>
+      {% if cantidad_filtros_activos %}
+        <span class="sipres-badge sipres-badge--info">{{ cantidad_filtros_activos }} filtro{{ cantidad_filtros_activos|pluralize }} activo{{ cantidad_filtros_activos|pluralize }}</span>
       {% endif %}
     </div>
-  </div>
-
-  {% if not disponibilidad.disponible %}
-    <div class="alert alert-warning" role="status">
-      <i class="bi bi-shield-lock"></i>
-      <strong>Emisión de folios deshabilitada.</strong>
-      {{ disponibilidad.motivo }} Los registros existentes pueden consultarse; no se asignarán folios nuevos.
-    </div>
-  {% else %}
-    <div class="alert alert-info" role="status">
-      <i class="bi bi-info-circle"></i>
-      Serie {{ disponibilidad.serie }}: último consecutivo protegido <strong>{{ disponibilidad.ultimo_consecutivo_protegido }}</strong>;
-      siguiente folio estimado <strong>{{ disponibilidad.siguiente_estimado }}</strong>.
-      El folio definitivo se confirma exclusivamente al guardar una reserva.
-    </div>
-  {% endif %}
-
-  <div class="ui-card">
-    <form method="get" class="ui-filters-form">
-      <input type="hidden" name="embed" value="1">
-      <div class="row g-2 align-items-end">
-        <div class="col-12 col-lg-4">
-          <label for="folio-q" class="form-label">Buscar folio, cotización o cotizador</label>
-          <input id="folio-q" class="form-control" type="search" name="q" value="{{ q }}" maxlength="120" placeholder="Ej. GDS/XAL-09841">
-        </div>
-        <div class="col-6 col-lg-2">
-          <label for="folio-origen" class="form-label">Origen</label>
-          <select id="folio-origen" name="origen" class="form-select">
-            <option value="">Todos</option>
-            {% for valor, texto in origenes %}<option value="{{ valor }}" {% if origen == valor %}selected{% endif %}>{{ texto }}</option>{% endfor %}
-          </select>
-        </div>
-        <div class="col-6 col-lg-2">
-          <label for="folio-estado" class="form-label">Estado</label>
-          <select id="folio-estado" name="estado" class="form-select">
-            <option value="">Todos</option>
-            {% for valor, texto in estados %}<option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ texto }}</option>{% endfor %}
-          </select>
-        </div>
-        <div class="col-12 col-lg-4">
-          <label for="folio-cotizador" class="form-label">Cotizador</label>
-          <select id="folio-cotizador" name="cotizador" class="form-select">
-            <option value="">Todos</option>
-            {% for persona in cotizadores %}
-              <option value="{{ persona.pk }}" {% if cotizador_id == persona.pk|stringformat:"s" %}selected{% endif %}>{{ persona.get_full_name|default:persona.username }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="col-6 col-lg-3">
-          <label for="folio-desde" class="form-label">Desde</label>
-          <input id="folio-desde" class="form-control" type="date" name="fecha_desde" value="{{ fecha_desde }}">
-        </div>
-        <div class="col-6 col-lg-3">
-          <label for="folio-hasta" class="form-label">Hasta</label>
-          <input id="folio-hasta" class="form-control" type="date" name="fecha_hasta" value="{{ fecha_hasta }}">
-        </div>
-        <div class="col-6 col-lg-3"><button type="submit" class="btn btn-primary w-100"><i class="bi bi-search"></i> Filtrar</button></div>
-        <div class="col-6 col-lg-3"><a class="btn btn-outline-secondary w-100" href="{% url 'ventas:folios_index' %}?embed=1"><i class="bi bi-x-circle"></i> Limpiar</a></div>
-      </div>
-    </form>
-
-    <div class="table-responsive mt-3">
-      <table class="table ui-table align-middle">
-        <thead><tr><th>Folio</th><th>Cotización</th><th>Fecha de asignación</th><th>Cotizador</th><th>Origen</th><th>Estado</th><th>Registrado por</th><th class="text-end">Acción</th></tr></thead>
+    <div class="ui-table-wrap sipres-table-wrap">
+      <table class="ui-table sipres-table folios-table">
+        <thead>
+          <tr>
+            <th>Folio</th>
+            <th>Cotización</th>
+            <th>Fecha de asignación</th>
+            <th>Cotizador</th>
+            <th>Origen</th>
+            <th>Estado</th>
+            <th>Registrado por</th>
+            <th class="text-end">Acción</th>
+          </tr>
+        </thead>
         <tbody>
         {% for registro in pagina %}
           <tr>
-            <td><strong>{{ registro.folio }}</strong></td>
-            <td>{{ registro.descripcion }}{% if registro.es_historico %}<div class="text-muted small">Registro histórico</div>{% endif %}</td>
+            <td class="folios-table__folio"><strong>{{ registro.folio }}</strong></td>
+            <td>
+              <strong>{{ registro.descripcion }}</strong>
+              {% if registro.es_historico %}<small>Registro histórico</small>{% endif %}
+            </td>
             <td>{{ registro.asignado_en|date:"d/m/Y H:i" }}</td>
             <td>{{ registro.cotizador.get_full_name|default:registro.cotizador.username|default:"No asignado" }}</td>
-            <td>{{ registro.get_origen_display }}</td>
             <td>
-              {% if registro.estado == 'RESERVADO' %}<span class="badge bg-warning text-dark">Reservado</span>
-              {% elif registro.estado == 'UTILIZADO' %}<span class="badge bg-success">Utilizado</span>
-              {% else %}<span class="badge bg-secondary">Cancelado</span>{% endif %}
+              <span class="sipres-badge {% if registro.origen == 'SIPRES' %}sipres-badge--info{% else %}sipres-badge--muted{% endif %}">{{ registro.get_origen_display }}</span>
+            </td>
+            <td>
+              {% if registro.estado == 'RESERVADO' %}
+                <span class="sipres-badge sipres-badge--warning"><i class="bi bi-clock" aria-hidden="true"></i> Reservado</span>
+              {% elif registro.estado == 'UTILIZADO' %}
+                <span class="sipres-badge sipres-badge--success"><i class="bi bi-check-circle" aria-hidden="true"></i> Utilizado</span>
+              {% else %}
+                <span class="sipres-badge sipres-badge--danger"><i class="bi bi-x-circle" aria-hidden="true"></i> Cancelado</span>
+              {% endif %}
             </td>
             <td>{{ registro.registrado_por.get_full_name|default:registro.registrado_por.username }}</td>
-            <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'ventas:folio_detalle' registro.pk %}?embed=1">Detalle</a></td>
+            <td class="text-end">
+              <a class="sipres-btn sipres-btn-table-action"
+                 href="{% url 'ventas:folio_detalle' registro.pk %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}"
+                 aria-label="Abrir detalle del folio {{ registro.folio }}"
+                 title="Abrir detalle">
+                <i class="bi bi-three-dots" aria-hidden="true"></i>
+              </a>
+            </td>
           </tr>
         {% empty %}
-          <tr><td colspan="8" class="text-center text-muted py-4">Todavía no hay folios que coincidan con los filtros.</td></tr>
+          <tr>
+            <td colspan="8">
+              <div class="sipres-empty-state sipres-empty-state--compact">
+                <i class="bi bi-journal-x" aria-hidden="true"></i>
+                <h4>No hay folios para mostrar</h4>
+                <p>No existen registros que coincidan con los filtros seleccionados.</p>
+              </div>
+            </td>
+          </tr>
         {% endfor %}
         </tbody>
       </table>
     </div>
     {% if pagina.paginator.num_pages > 1 %}
-      <nav aria-label="Páginas de folios" class="d-flex align-items-center justify-content-between gap-2 flex-wrap mt-3">
-        <span class="text-muted small">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }} · {{ pagina.paginator.count }} registro(s)</span>
-        <div class="btn-group">
+      <nav aria-label="Páginas de folios" class="sipres-table-pagination">
+        <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+        <div class="sipres-table-pagination__actions">
           {% if pagina.has_previous %}
-            <a class="btn btn-outline-secondary btn-sm" href="?embed=1&amp;q={{ q|urlencode }}&amp;origen={{ origen|urlencode }}&amp;estado={{ estado|urlencode }}&amp;cotizador={{ cotizador_id|urlencode }}&amp;fecha_desde={{ fecha_desde|urlencode }}&amp;fecha_hasta={{ fecha_hasta|urlencode }}&amp;page={{ pagina.previous_page_number }}">Anterior</a>
+            <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}&amp;q={{ q|urlencode }}&amp;origen={{ origen|urlencode }}&amp;estado={{ estado|urlencode }}&amp;cotizador={{ cotizador_id|urlencode }}&amp;fecha_desde={{ fecha_desde|urlencode }}&amp;fecha_hasta={{ fecha_hasta|urlencode }}&amp;page={{ pagina.previous_page_number }}">Anterior</a>
           {% endif %}
           {% if pagina.has_next %}
-            <a class="btn btn-outline-secondary btn-sm" href="?embed=1&amp;q={{ q|urlencode }}&amp;origen={{ origen|urlencode }}&amp;estado={{ estado|urlencode }}&amp;cotizador={{ cotizador_id|urlencode }}&amp;fecha_desde={{ fecha_desde|urlencode }}&amp;fecha_hasta={{ fecha_hasta|urlencode }}&amp;page={{ pagina.next_page_number }}">Siguiente</a>
+            <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}&amp;q={{ q|urlencode }}&amp;origen={{ origen|urlencode }}&amp;estado={{ estado|urlencode }}&amp;cotizador={{ cotizador_id|urlencode }}&amp;fecha_desde={{ fecha_desde|urlencode }}&amp;fecha_hasta={{ fecha_hasta|urlencode }}&amp;page={{ pagina.next_page_number }}">Siguiente</a>
           {% endif %}
         </div>
       </nav>
     {% endif %}
+  </section>
+
+  <div class="modal fade sipres-modal sipres-filter-modal"
+       id="modalFiltrosFolios"
+       tabindex="-1"
+       aria-labelledby="modalFiltrosFoliosTitulo"
+       aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="sipres-modal__heading">
+            <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-funnel"></i></span>
+            <div>
+              <h2 class="sipres-modal__title" id="modalFiltrosFoliosTitulo">Filtros</h2>
+              <p class="sipres-filter-modal__subtitle">Combina criterios para consultar el historial.</p>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <form method="get" class="sipres-form">
+          <div class="modal-body">
+            <input type="hidden" name="embed" value="1">
+            {% if request.GET.wt %}<input type="hidden" name="wt" value="{{ request.GET.wt }}">{% endif %}
+            <div class="sipres-form-grid">
+              <div class="sipres-field sipres-field--full">
+                <label class="sipres-label" for="folio-q">Buscar</label>
+                <input id="folio-q" class="form-control" type="search" name="q" value="{{ q }}" maxlength="120" placeholder="Folio, cotización o cotizador">
+              </div>
+              <div class="sipres-field">
+                <label class="sipres-label" for="folio-origen">Origen</label>
+                <select id="folio-origen" name="origen" class="form-select">
+                  <option value="">Todos</option>
+                  {% for valor, texto in origenes %}<option value="{{ valor }}" {% if origen == valor %}selected{% endif %}>{{ texto }}</option>{% endfor %}
+                </select>
+              </div>
+              <div class="sipres-field">
+                <label class="sipres-label" for="folio-estado">Estado</label>
+                <select id="folio-estado" name="estado" class="form-select">
+                  <option value="">Todos</option>
+                  {% for valor, texto in estados %}<option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ texto }}</option>{% endfor %}
+                </select>
+              </div>
+              <div class="sipres-field sipres-field--full">
+                <label class="sipres-label" for="folio-cotizador">Cotizador</label>
+                <select id="folio-cotizador" name="cotizador" class="form-select">
+                  <option value="">Todos</option>
+                  {% for persona in cotizadores %}
+                    <option value="{{ persona.pk }}" {% if cotizador_id == persona.pk|stringformat:"s" %}selected{% endif %}>{{ persona.get_full_name|default:persona.username }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="sipres-field">
+                <label class="sipres-label" for="folio-desde">Desde</label>
+                <input id="folio-desde" class="form-control" type="date" name="fecha_desde" value="{{ fecha_desde }}">
+              </div>
+              <div class="sipres-field">
+                <label class="sipres-label" for="folio-hasta">Hasta</label>
+                <input id="folio-hasta" class="form-control" type="date" name="fecha_hasta" value="{{ fecha_hasta }}">
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <a class="sipres-btn sipres-btn-secondary" href="{% url 'ventas:folios_index' %}?embed=1{% if request.GET.wt %}&amp;wt={{ request.GET.wt }}{% endif %}">Limpiar</a>
+            <button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Aplicar filtros</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
-</div>
+</section>
 {% endblock %}

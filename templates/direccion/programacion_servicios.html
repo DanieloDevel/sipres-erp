@@ -1,19 +1,172 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
 {% block title %}Programación de servicios{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/direccion/programacion_servicios.css' %}?v=1">{% endblock %}
-{% block content %}
-<div class="sipres-page direccion-programacion-page">
-  <header class="sipres-page-header"><div class="sipres-page-header__content"><h1 class="sipres-page-title">Programación de servicios</h1><p class="sipres-page-subtitle">Programa visitas activas y consulta el historial operativo sin alterar asignaciones concluidas.</p></div><div class="sipres-page-actions"><a class="sipres-btn sipres-btn-secondary" href="{% url 'ventas:seguimiento_servicios' %}?embed=1"><i class="bi bi-signpost-split"></i> Seguimiento</a></div></header>
-  <section class="sipres-card direccion-programacion-card"><div class="table-responsive"><table class="table direccion-programacion-table mb-0">
-    <thead><tr><th>Expediente / cotización</th><th>Cliente</th><th>Visita</th><th>Programación</th><th>Personal</th><th>Estado operativo</th><th class="text-end">Acción</th></tr></thead>
-    <tbody>{% for item in preparaciones %}<tr class="{% if item.solo_consulta %}is-historical{% endif %}">
-      <td><strong>{{ item.requisicion.expediente.folio|default:"Sin expediente" }}</strong><small>{{ item.requisicion.cotizacion.folio }}</small></td><td>{{ item.requisicion.cliente.nombre_comercial }}</td><td><span class="direccion-visit-number">{{ item.numero_visita }}</span></td>
-      <td>{% if item.fecha_programada %}<strong>{{ item.fecha_programada|date:"d/m/Y" }}</strong><small>{% if item.hora_programada %}{{ item.hora_programada|time:"H:i" }} h{% else %}Sin hora definida{% endif %}</small>{% else %}<span class="sipres-badge sipres-badge--pending">Pendiente</span>{% endif %}</td>
-      <td><strong>{{ item.total_responsables }}</strong> responsable{{ item.total_responsables|pluralize:"es" }}<small>{{ item.total_acompanantes }} participante{{ item.total_acompanantes|pluralize:"s" }} adicional{{ item.total_acompanantes|pluralize:"es" }}</small></td>
-      <td><span class="sipres-badge {{ item.estado_operativo_clase }}">{{ item.estado_operativo_texto }}</span></td>
-      <td class="text-end"><div class="d-flex justify-content-end gap-2 flex-wrap"><a class="sipres-btn {% if item.solo_consulta %}sipres-btn-secondary{% else %}sipres-btn-primary{% endif %} sipres-btn-sm" href="{% url 'direccion:programar_servicio' item.requisicion_id item.pk %}?embed=1"><i class="bi {% if item.solo_consulta %}bi-eye{% else %}bi-calendar-check{% endif %}"></i>{% if item.solo_consulta %}Consultar servicio{% elif item.fecha_programada %}Reprogramar{% else %}Programar{% endif %}</a>{% if item.requisicion.resultado_almacen_enviado %}<a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="{% url 'proyectos:resultado_almacen' item.requisicion_id %}?embed=1&amp;origen=direccion_programacion"><i class="bi bi-box-seam"></i> Resultado de Almacén</a>{% endif %}</div></td>
-    </tr>{% empty %}<tr><td colspan="7"><div class="direccion-empty"><i class="bi bi-calendar2-check"></i><strong>No hay servicios para mostrar</strong><span>Las visitas activas e históricas aparecerán aquí.</span></div></td></tr>{% endfor %}</tbody>
-  </table></div></section>
-</div>
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/direccion/programacion_servicios.css' %}?v=20261124.ui2">
 {% endblock %}
+{% block content %}
+<main class="sipres-page sipres-ui2-approved direccion-programacion-page" data-programacion-root>
+  <header class="sipres-page-header direccion-programacion-encabezado">
+    <div class="sipres-page-header__content">
+      <span class="direccion-programacion-kicker"><i class="bi bi-calendar2-check" aria-hidden="true"></i> DIRECCIÓN · SERVICIOS</span>
+      <h1 class="sipres-page-title">Programación de servicios</h1>
+      <p class="sipres-page-subtitle">Programa visitas activas y consulta el historial operativo sin alterar asignaciones concluidas.</p>
+    </div>
+    <div class="sipres-page-actions">
+      <a class="sipres-btn sipres-btn-secondary" href="{% url 'ventas:seguimiento_servicios' %}?embed=1">
+        <i class="bi bi-signpost-split" aria-hidden="true"></i> Seguimiento
+      </a>
+    </div>
+  </header>
+
+  <section class="direccion-programacion-toolbar" aria-label="Buscar y filtrar servicios">
+    <div class="direccion-programacion-search-wrap">
+      <label class="visually-hidden" for="direccionProgramacionBuscar">Buscar servicios por folio, cliente o estado</label>
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" id="direccionProgramacionBuscar" class="form-control"
+             placeholder="Buscar por folio, cliente, visita o estado..." autocomplete="off"
+             data-programacion-buscar>
+    </div>
+    <button type="button" class="sipres-btn sipres-btn-outline direccion-programacion-filter-button"
+            data-bs-toggle="modal" data-bs-target="#direccionProgramacionFiltros">
+      <i class="bi bi-funnel" aria-hidden="true"></i> Filtros
+      <span class="direccion-programacion-filter-dot" data-programacion-filter-dot hidden aria-hidden="true"></span>
+    </button>
+    <p class="direccion-programacion-search-help">La búsqueda filtra al escribir. Los filtros adicionales están en el botón Filtros.</p>
+  </section>
+
+  <section class="sipres-card direccion-programacion-card" aria-labelledby="direccionProgramacionListado">
+    <div class="direccion-programacion-panel-head">
+      <div class="direccion-programacion-panel-heading">
+        <h2 id="direccionProgramacionListado"><i class="bi bi-calendar-week" aria-hidden="true"></i> Servicios y visitas registrados</h2>
+        <p>Programaciones pendientes, activas e historial de consulta.</p>
+      </div>
+      <span class="direccion-programacion-counter" data-programacion-contador aria-live="polite">{{ preparaciones|length }} de {{ preparaciones|length }} visibles</span>
+    </div>
+    <div class="table-responsive" role="region" aria-label="Tabla de programación de servicios" tabindex="0">
+      <table class="table direccion-programacion-table mb-0">
+        <thead>
+          <tr>
+            <th scope="col">Expediente / cotización</th>
+            <th scope="col">Cliente</th>
+            <th scope="col">Visita</th>
+            <th scope="col">Programación</th>
+            <th scope="col">Personal</th>
+            <th scope="col">Estado operativo</th>
+            <th scope="col" class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in preparaciones %}
+          <tr class="{% if item.solo_consulta %}is-historical{% endif %}" data-programacion-fila
+              data-fecha="{{ item.fecha_programada|date:'Y-m-d' }}"
+              data-programada="{% if item.fecha_programada %}si{% else %}no{% endif %}"
+              data-tipo="{% if item.solo_consulta %}historico{% else %}activo{% endif %}"
+              data-estado="{{ item.estado_operativo_texto }}">
+            <td>
+              <strong>{{ item.requisicion.expediente.folio|default:"Sin expediente" }}</strong>
+              <small>{{ item.requisicion.cotizacion.folio }}</small>
+            </td>
+            <td>{{ item.requisicion.cliente.nombre_comercial }}</td>
+            <td><span class="direccion-visit-number">{{ item.numero_visita }}</span></td>
+            <td>
+              {% if item.fecha_programada %}
+                <strong>{{ item.fecha_programada|date:"d/m/Y" }}</strong>
+                <small>{% if item.hora_programada %}{{ item.hora_programada|time:"H:i" }} h{% else %}Sin hora definida{% endif %}</small>
+              {% else %}
+                <span class="sipres-badge sipres-badge--pending">Pendiente</span>
+              {% endif %}
+            </td>
+            <td>
+              <strong>{{ item.total_responsables }}</strong> responsable{{ item.total_responsables|pluralize:"es" }}
+              <small>{{ item.total_acompanantes }} participante{{ item.total_acompanantes|pluralize:"s" }} adicional{{ item.total_acompanantes|pluralize:"es" }}</small>
+            </td>
+            <td><span class="sipres-badge {{ item.estado_operativo_clase }}">{{ item.estado_operativo_texto }}</span></td>
+            <td class="text-end">
+              <div class="direccion-programacion-row-actions">
+                <a class="sipres-btn {% if item.solo_consulta %}sipres-btn-secondary{% else %}sipres-btn-primary{% endif %} sipres-btn-sm"
+                   href="{% url 'direccion:programar_servicio' item.requisicion_id item.pk %}?embed=1">
+                  <i class="bi {% if item.solo_consulta %}bi-eye{% else %}bi-calendar-check{% endif %}" aria-hidden="true"></i>
+                  {% if item.solo_consulta %}Consultar servicio{% elif item.fecha_programada %}Reprogramar{% else %}Programar{% endif %}
+                </a>
+                {% if item.requisicion.resultado_almacen_enviado %}
+                  <a class="sipres-btn sipres-btn-secondary sipres-btn-sm"
+                     href="{% url 'proyectos:resultado_almacen' item.requisicion_id %}?embed=1&amp;origen=direccion_programacion">
+                    <i class="bi bi-box-seam" aria-hidden="true"></i> Resultado de Almacén
+                  </a>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr data-programacion-vacio-original>
+            <td colspan="7"><div class="direccion-empty"><i class="bi bi-calendar2-check" aria-hidden="true"></i><strong>No hay servicios para mostrar</strong><span>Las visitas activas e históricas aparecerán aquí.</span></div></td>
+          </tr>
+          {% endfor %}
+          <tr data-programacion-sin-resultados hidden>
+            <td colspan="7"><div class="direccion-empty"><i class="bi bi-search" aria-hidden="true"></i><strong>No encontramos coincidencias</strong><span>Prueba con otro texto o limpia los filtros aplicados.</span></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="modal fade direccion-programacion-modal" id="direccionProgramacionFiltros" tabindex="-1"
+       aria-labelledby="direccionProgramacionFiltrosTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header direccion-programacion-modal-head">
+          <h2 class="modal-title fs-6" id="direccionProgramacionFiltrosTitulo"><i class="bi bi-funnel" aria-hidden="true"></i> Filtros de programación</h2>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <p class="direccion-programacion-modal-help">Estos filtros se aplican a las visitas mostradas en la bandeja.</p>
+          <div class="direccion-programacion-modal-fields">
+            <div>
+              <label class="form-label" for="direccionProgramacionEstadoFecha">Programación</label>
+              <select id="direccionProgramacionEstadoFecha" class="form-select" data-programacion-filtro="programada">
+                <option value="">Todas</option>
+                <option value="no">Pendiente de programar</option>
+                <option value="si">Con fecha programada</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="direccionProgramacionTipo">Tipo de consulta</label>
+              <select id="direccionProgramacionTipo" class="form-select" data-programacion-filtro="tipo">
+                <option value="">Activas e históricas</option>
+                <option value="activo">Visitas activas</option>
+                <option value="historico">Solo consulta / históricas</option>
+              </select>
+            </div>
+            <div class="direccion-programacion-modal-fields-wide">
+              <label class="form-label" for="direccionProgramacionEstado">Estado operativo</label>
+              <select id="direccionProgramacionEstado" class="form-select" data-programacion-filtro="estado">
+                <option value="">Todos los estados</option>
+                <option value="Pendiente de programación">Pendiente de programación</option>
+                <option value="Programado">Programado</option>
+                <option value="En ejecución o conciliación">En ejecución o conciliación</option>
+                <option value="Requiere otra visita">Requiere otra visita</option>
+                <option value="Trabajo concluido">Trabajo concluido</option>
+                <option value="Servicio cerrado">Servicio cerrado</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="direccionProgramacionDesde">Fecha programada desde</label>
+              <input id="direccionProgramacionDesde" type="date" class="form-control" data-programacion-filtro="desde">
+            </div>
+            <div>
+              <label class="form-label" for="direccionProgramacionHasta">Fecha programada hasta</label>
+              <input id="direccionProgramacionHasta" type="date" class="form-control" data-programacion-filtro="hasta">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="sipres-btn sipres-btn-secondary" data-programacion-limpiar>Limpiar filtros</button>
+          <button type="button" class="sipres-btn sipres-btn-primary" data-programacion-aplicar data-bs-dismiss="modal">Aplicar filtros</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/modules/direccion/programacion_servicios.js' %}?v=20261124.ui2"></script>{% endblock %}

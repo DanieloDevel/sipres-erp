@@ -6,6 +6,8 @@
       href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/pages/devolucion_registrar.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/devolucion_ui2.css' %}?v=20261124.1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/devolucion_camara_general.css' %}?v=20261124.1">
 {% endblock %}
 
 {% block content %}
@@ -260,7 +262,7 @@
                         La fotografía general ya está registrada para esta visita y no es necesario volver a cargarla.
                     </div>
                     <a class="btn btn-sm btn-outline-success mt-2"
-                       href="{{ evidencia_general_regreso.archivo.url }}"
+                       href="{% url 'almacen:ver_evidencia_devolucion' evidencia_general_regreso.pk %}"
                        target="_blank"
                        rel="noopener">
                         <i class="bi bi-eye"></i> Ver fotografía general
@@ -276,16 +278,71 @@
 
                 </label>
 
+                <div class="dv-cam-file-row">
+                    <input type="file"
+                           class="form-control"
+                           id="fotoGeneral"
+                           name="foto_general"
+                           accept="image/jpeg,image/png,image/webp">
+                    <button class="btn btn-outline-primary dv-cam-launch"
+                            id="abrirCamaraGeneral"
+                            type="button"
+                            aria-haspopup="dialog"
+                            aria-controls="camaraGeneralDialog">
+                        <i class="bi bi-camera" aria-hidden="true"></i>
+                        <span>Tomar foto</span>
+                    </button>
+                </div>
                 <input type="file"
-                       class="form-control"
-                       id="fotoGeneral"
-                       name="foto_general"
+                       id="fotoGeneralCapturaNativa"
                        accept="image/jpeg,image/png,image/webp"
-                       capture="environment">
+                       capture="environment"
+                       tabindex="-1"
+                       aria-hidden="true"
+                       hidden>
+                <div class="dv-cam-file-status" id="fotoGeneralCamaraAviso"
+                     role="status" aria-live="polite">Puedes elegir un archivo o tomar una fotografía con la cámara.</div>
 
                 <img id="previewGeneral"
                      class="devolucion-preview d-none"
                      alt="Vista previa del material regresado">
+
+                <dialog id="camaraGeneralDialog" class="dv-cam-dialog"
+                        aria-labelledby="camaraGeneralTitulo">
+                    <div class="dv-cam-head">
+                        <div>
+                            <strong id="camaraGeneralTitulo"><i class="bi bi-camera" aria-hidden="true"></i> Fotografía general del regreso</strong>
+                            <small>Captura una imagen de todo el material recibido.</small>
+                        </div>
+                        <button id="cerrarCamaraGeneral" class="dv-cam-x" type="button"
+                                aria-label="Cerrar cámara"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="dv-cam-body">
+                        <div class="dv-cam-visor">
+                            <video id="camaraGeneralVideo" autoplay muted playsinline
+                                   aria-label="Vista previa de la cámara"></video>
+                            <img id="camaraGeneralFoto" alt="Fotografía capturada; lista para adjuntar" hidden>
+                            <div id="camaraGeneralCargando" class="dv-cam-loading" role="status">Solicitando acceso a la cámara…</div>
+                        </div>
+                        <p class="dv-cam-message" id="camaraGeneralMensaje" role="status" aria-live="polite">
+                            Presiona «Tomar foto» cuando el material esté dentro del encuadre.
+                        </p>
+                        <button id="camaraGeneralNativa" class="btn btn-outline-primary dv-cam-native"
+                                type="button" hidden>
+                            <i class="bi bi-phone" aria-hidden="true"></i> Abrir cámara del dispositivo
+                        </button>
+                    </div>
+                    <div class="dv-cam-actions">
+                        <button class="btn btn-outline-secondary" id="cancelarCamaraGeneral" type="button">Cancelar</button>
+                        <button class="btn btn-outline-primary" id="repetirCamaraGeneral" type="button" hidden>Repetir foto</button>
+                        <button class="btn btn-primary" id="dispararCamaraGeneral" type="button" disabled>
+                            <i class="bi bi-camera" aria-hidden="true"></i> Tomar foto
+                        </button>
+                        <button class="btn btn-success" id="usarCamaraGeneral" type="button" hidden>
+                            <i class="bi bi-check2-circle" aria-hidden="true"></i> Usar esta foto
+                        </button>
+                    </div>
+                </dialog>
 
                 {% endif %}
 
@@ -490,9 +547,16 @@
 
                                 {% if detalle.ultima_evidencia_regreso %}
 
-                                    <img src="{{ detalle.ultima_evidencia_regreso.archivo.url }}"
-                                        class="devolucion-preview-detalle"
-                                        alt="Evidencia de regreso">
+                                    <a class="d-block w-100"
+                                       href="{% url 'almacen:ver_evidencia_devolucion' detalle.ultima_evidencia_regreso.pk %}"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       title="Ver evidencia de regreso en tamaño completo"
+                                       aria-label="Ampliar imagen de evidencia de regreso">
+                                        <img src="{% url 'almacen:ver_evidencia_devolucion' detalle.ultima_evidencia_regreso.pk %}"
+                                             class="devolucion-preview-detalle"
+                                             alt="Evidencia de regreso">
+                                    </a>
 
                                 {% elif detalle.retorno_resuelto %}
 
@@ -1293,6 +1357,8 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>{% endcomment %}
 
 <script src="{% static 'js/modules/almacen/devolucion_registrar.js' %}?v=2"></script>
+<script defer src="{% static 'js/modules/almacen/devolucion_ui2.js' %}?v=20261128.enter1"></script>
+<script defer src="{% static 'js/modules/almacen/devolucion_camara_general.js' %}?v=20261124.1"></script>
 
 
 {% endblock %}

@@ -1,0 +1,158 @@
+/* SiPREs UI 2.0 — Detalle de lote SAT.
+   Solo afecta la pantalla .finanzas-sat-detail-page. No modifica reglas ni formularios. */
+.finanzas-sat-detail-page {
+  --sat-navy: #001D6C;
+  --sat-blue: #1460ef;
+  --sat-border: #dce4ef;
+  --sat-muted: #66768e;
+  max-width: 1600px;
+  margin-inline: auto;
+  padding: 20px 24px 32px;
+}
+.finanzas-sat-detail-page *, .finanzas-sat-detail-page *::before, .finanzas-sat-detail-page *::after { box-sizing: border-box; }
+.finanzas-sat-detail-page .sat-page-top {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 12px; margin: 0 0 18px; padding: 0;
+}
+.finanzas-sat-detail-page .sat-page-top .sipres-page-title {
+  font-size: clamp(1.4rem, 2.2vw, 1.9rem); line-height: 1.2; margin: 3px 0;
+}
+.finanzas-sat-detail-page .sat-page-top .sipres-page-subtitle { margin: 0; color: var(--sat-muted); font-size: .86rem; }
+.finanzas-sat-detail-page .sat-page-top .sipres-page-header__actions { margin: 0; }
+.finanzas-sat-detail-page .sat-panel { margin: 0 0 16px; overflow: hidden; border: 1px solid var(--sat-border); border-radius: 12px; background: #fff; box-shadow: 0 2px 9px rgba(15,40,85,.035); }
+.finanzas-sat-detail-page .sat-panel .sat-panel-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  min-height: auto; padding: 13px 18px; margin: 0;
+  background: var(--sat-navy) !important; color: #fff !important;
+}
+.finanzas-sat-detail-page .sat-panel-heading h2 {
+  margin: 0 0 3px; font-size: 1rem; line-height: 1.3; font-weight: 750;
+  color: #fff !important;
+}
+.finanzas-sat-detail-page .sat-panel-heading p { margin: 0; font-size: .77rem; line-height: 1.4; color: #d9e4ff !important; }
+.finanzas-sat-detail-page .sat-panel-heading .sat-state,
+.finanzas-sat-detail-page .sat-panel-heading .finanzas-panel-count {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center;
+  width: auto !important; min-width: 0 !important; min-height: 27px;
+  margin: 0; padding: 5px 11px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.35) !important;
+  background: rgba(255,255,255,.16) !important;
+  color: #fff !important; font-size: .77rem; line-height: 1.25;
+  font-weight: 650; text-align: center; white-space: nowrap;
+}
+.finanzas-sat-detail-page .sat-panel-body { padding: 14px 18px; }
+.finanzas-sat-detail-page .sat-source-stats {
+  display: grid; grid-template-columns: minmax(270px, 2fr) repeat(3, minmax(105px, 1fr));
+  gap: 9px; margin: 0;
+}
+.finanzas-sat-detail-page .sat-source-stat {
+  min-width: 0; padding: 10px 13px; border: 1px solid var(--sat-border);
+  border-radius: 8px; background: #f8faff;
+}
+.finanzas-sat-detail-page .sat-source-stat dt {
+  margin: 0 0 5px; color: #5a6b84; font-size: .7rem;
+  font-weight: 800; text-transform: uppercase; letter-spacing: .035em;
+}
+.finanzas-sat-detail-page .sat-source-stat dd {
+  margin: 0; font-size: .86rem; font-weight: 600; line-height: 1.4;
+  color: #253653; overflow-wrap: anywhere;
+}
+.finanzas-sat-detail-page .sat-source-stat .sat-stat-value { font-size: .96rem; font-weight: 750; }
+.finanzas-sat-detail-page .sat-source-provenance {
+  margin-top: 10px; border: 1px solid var(--sat-border); border-radius: 8px;
+  background: #fff; color: #394b65;
+}
+.finanzas-sat-detail-page .sat-source-provenance summary {
+  cursor: pointer; list-style-position: inside; padding: 9px 12px;
+  font-weight: 650; font-size: .81rem;
+}
+.finanzas-sat-detail-page .sat-source-provenance summary i { margin-right: 6px; }
+.finanzas-sat-detail-page .sat-provenance-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  border-top: 1px solid var(--sat-border); padding: 10px 12px;
+}
+.finanzas-sat-detail-page .sat-provenance-grid > div { min-width: 0; }
+.finanzas-sat-detail-page .sat-provenance-grid strong { display: block; margin-bottom: 3px; font-size: .73rem; color: #596b84; }
+.finanzas-sat-detail-page .sat-provenance-grid a,
+.finanzas-sat-detail-page .sat-provenance-grid code { display: block; overflow-wrap: anywhere; word-break: break-word; font-size: .78rem; }
+.finanzas-sat-detail-page .sat-diff {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  margin-top: 10px; border: 1px solid #c8dafb; background: #f5f8ff;
+  color: #25416e; padding: 9px 12px; border-radius: 8px; font-size: .78rem;
+}
+.finanzas-sat-detail-page .sat-diff strong { margin-right: 4px; }
+.finanzas-sat-detail-page .sat-diff > span { padding: 2px 7px; background: #fff; border: 1px solid #dde7f7; border-radius: 6px; }
+.finanzas-sat-detail-page .sat-source-bottom {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 10px;
+}
+.finanzas-sat-detail-page .sat-source-bottom p { margin: 0; font-size: .78rem; color: var(--sat-muted); }
+.finanzas-sat-detail-page .sat-source-actions { margin: 0; display: flex; align-items: center; gap: 8px; }
+.finanzas-sat-detail-page .sat-source-actions form { margin: 0; }
+.finanzas-sat-detail-page .sat-source-actions .sipres-btn { white-space: nowrap; }
+.finanzas-sat-detail-page .sat-explorer-controls { padding: 13px 18px 12px; }
+.finanzas-sat-detail-page .sat-search-form { display: flex; align-items: end; gap: 9px; margin: 0; flex-wrap: wrap; }
+.finanzas-sat-detail-page .sat-search-field { flex: 1 1 350px; max-width: 640px; min-width: 205px; }
+.finanzas-sat-detail-page .sat-search-field label {
+  display: block; margin-bottom: 5px; font-size: .76rem; font-weight: 750; color: #344767;
+}
+.finanzas-sat-detail-page .sat-search-input-wrap { position: relative; }
+.finanzas-sat-detail-page .sat-search-input-wrap i {
+  position: absolute; top: 50%; left: 13px; transform: translateY(-50%);
+  color: #6d7f99; pointer-events: none;
+}
+.finanzas-sat-detail-page .sat-search-input-wrap input {
+  height: 37px; padding-left: 36px; border: 1px solid #ccd8ea; border-radius: 7px;
+  box-shadow: none; font-size: .86rem;
+}
+.finanzas-sat-detail-page .sat-search-input-wrap input:focus { border-color: #2671f0; box-shadow: 0 0 0 3px rgba(38,113,240,.1); }
+.finanzas-sat-detail-page .sat-search-form .sipres-btn { min-height: 37px; white-space: nowrap; }
+.finanzas-sat-detail-page .sat-shortcuts { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
+.finanzas-sat-detail-page .sat-shortcuts-label { margin-right: 5px; font-size: .75rem; font-weight: 700; color: #6e7e95; }
+.finanzas-sat-detail-page .sat-shortcut {
+  display: inline-flex; gap: 5px; align-items: center; border: 1px solid #d6e2f4;
+  border-radius: 6px; padding: 4px 9px; font-size: .76rem; text-decoration: none;
+  color: #315078; background: #f7faff; white-space: nowrap;
+}
+.finanzas-sat-detail-page .sat-shortcut:hover { border-color: #397bec; background: #eaf2ff; color: #0e4cae; }
+.finanzas-sat-detail-page .sat-results-heading {
+  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 9px 18px; border-top: 1px solid #e5ebf4; background: #f8faff;
+  font-size: .78rem; color: #556781;
+}
+.finanzas-sat-detail-page .sat-results-table { width: 100%; margin: 0; border-collapse: collapse; }
+.finanzas-sat-detail-page .sat-results-table thead th {
+  background: #001D6C !important; color: #fff !important;
+  font-size: .73rem; font-weight: 750; padding: 10px 13px;
+  border-color: rgba(255,255,255,.15); white-space: nowrap;
+}
+.finanzas-sat-detail-page .sat-results-table tbody td { padding: 9px 13px; font-size: .83rem; line-height: 1.35; vertical-align: middle; border-color: #e5eaf2; }
+.finanzas-sat-detail-page .sat-results-table tbody tr:nth-child(even) td { background: #f8faff; }
+.finanzas-sat-detail-page .sat-results-table td:first-child { color: #758299; width: 65px; }
+.finanzas-sat-detail-page .sat-results-table td:nth-child(2) { width: 125px; }
+.finanzas-sat-detail-page .sat-results-table td:nth-child(4) { width: 200px; white-space: nowrap; }
+.finanzas-sat-detail-page .sat-results-table td:last-child { width: 120px; }
+.finanzas-sat-detail-page .sat-key { color: #1247ad; font-weight: 750; background: #edf3ff; padding: 3px 7px; border-radius: 5px; }
+.finanzas-sat-detail-page .sat-pagination { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 11px 16px; font-size: .8rem; }
+@media (max-width: 930px) {
+  .finanzas-sat-detail-page .sat-source-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finanzas-sat-detail-page .sat-source-stat--file { grid-column: 1 / -1; }
+}
+@media (max-width: 650px) {
+  .finanzas-sat-detail-page { padding: 14px 12px 24px; }
+  .finanzas-sat-detail-page .sat-panel .sat-panel-heading { padding: 12px; align-items: flex-start; }
+  .finanzas-sat-detail-page .sat-panel-heading .sat-state { white-space: normal; text-align: right; max-width: 45%; }
+  .finanzas-sat-detail-page .sat-panel-body, .finanzas-sat-detail-page .sat-explorer-controls { padding: 12px; }
+  .finanzas-sat-detail-page .sat-source-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finanzas-sat-detail-page .sat-provenance-grid { grid-template-columns: minmax(0,1fr); }
+  .finanzas-sat-detail-page .sat-source-bottom { align-items: stretch; flex-direction: column; }
+  .finanzas-sat-detail-page .sat-source-actions { width: 100%; }
+  .finanzas-sat-detail-page .sat-source-actions form { width: 100%; }
+  .finanzas-sat-detail-page .sat-source-actions .sipres-btn { width: 100%; }
+  .finanzas-sat-detail-page .sat-search-field { max-width: none; flex-basis: 100%; }
+  .finanzas-sat-detail-page .sat-search-form .sipres-btn { flex: 1 1 0; }
+  .finanzas-sat-detail-page .sat-shortcuts-label { flex-basis: 100%; }
+  .finanzas-sat-detail-page .sat-table-scroll { overflow-x: auto; max-width: 100%; }
+  .finanzas-sat-detail-page .sat-results-table { min-width: 650px; }
+  .finanzas-sat-detail-page .sat-results-heading { padding-inline: 12px; }
+}

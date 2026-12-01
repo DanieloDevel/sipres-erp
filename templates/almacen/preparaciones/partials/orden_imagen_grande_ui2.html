@@ -1,0 +1,27 @@
+{% if item.validacion.referencia_visual.imagen_principal_url %}
+<div class="modal fade orden-ui2-image-modal" id="ordenImagenGrande{{ item.validacion.pk }}"
+     tabindex="-1" aria-labelledby="ordenImagenGrandeTitulo{{ item.validacion.pk }}" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header orden-ui2-image-modal__header">
+        <div class="min-w-0">
+          <span class="orden-ui2-image-modal__kicker">ALMACÉN · IMAGEN DE LA PARTIDA {{ item.detalle.partida }}</span>
+          <h2 class="modal-title" id="ordenImagenGrandeTitulo{{ item.validacion.pk }}">{{ item.detalle.descripcion }}</h2>
+          {% if item.producto %}<small>{{ item.producto.nombre }}{% if item.producto.codigo %} · {{ item.producto.codigo }}{% endif %}</small>{% endif %}
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body orden-ui2-image-modal__body">
+        <div class="orden-ui2-image-modal__canvas">
+          <img src="{{ item.validacion.referencia_visual.imagen_principal_url }}"
+               alt="Imagen ampliada de {{ item.detalle.descripcion }}" decoding="async">
+        </div>
+        <p class="orden-ui2-image-modal__hint">Imagen de referencia: se muestra completa sin recortar ni deformar.</p>
+      </div>
+      <div class="modal-footer orden-ui2-image-modal__footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}

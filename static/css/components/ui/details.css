@@ -208,7 +208,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.03em;
-    margin-bottom: 3px;
+    margin-bottom: var(--sipres-space-compact);
 }
 
 .ui-detail-list strong {

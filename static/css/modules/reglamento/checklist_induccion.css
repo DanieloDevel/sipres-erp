@@ -1,5 +1,5 @@
-    .ui-page {
-        padding: 1px;
+    .checklist-page {
+        padding: 0;
         background: #f1f4f8;
         min-height: 100%;
     }
@@ -297,8 +297,8 @@
     }
 
     @media (max-width: 700px) {
-        .ui-page {
-            padding: 10px;
+        .checklist-page {
+            padding: 0;
         }
 
         .ui-header {
@@ -354,7 +354,7 @@
 /* UI 2A: capa institucional acotada al listado principal. */
 .checklist-page {
     gap: 18px;
-    padding: 8px;
+    padding: 0;
     background: var(--sipres-surface-canvas);
 }
 
@@ -376,17 +376,36 @@
     box-shadow: none;
 }
 
-.checklist-page .checklist-card--form {
-    border-top: 3px solid var(--sipres-primary);
-}
-
 .checklist-page .checklist-card--process {
     background: var(--sipres-surface-muted);
     border-color: var(--sipres-border-strong);
 }
 
+.checklist-page .checklist-card {
+    padding: 0;
+    overflow: hidden;
+}
+
 .checklist-page .ui-card-header {
     border-bottom-color: var(--sipres-border);
+}
+
+.checklist-page .checklist-card > .ui-card-header {
+    margin: 0;
+    padding: 14px 16px;
+}
+
+.checklist-page .checklist-card--form > .ui-form,
+.checklist-page .checklist-card--process > .ui-info-list {
+    padding: 18px;
+}
+
+.checklist-page .checklist-card--form > .ui-info-item {
+    margin: 18px;
+}
+
+.checklist-page .checklist-card > .ui-card-header > div {
+    min-width: 0;
 }
 
 .checklist-page .ui-card-header h2 {
@@ -444,7 +463,7 @@
 
 .checklist-step {
     display: block;
-    margin-bottom: 3px;
+    margin-bottom: var(--sipres-space-compact);
     color: var(--sipres-primary);
     font-size: .7rem;
     font-weight: 800;
@@ -504,12 +523,6 @@
     border-color: var(--sipres-border);
 }
 
-.checklist-page .checklist-table-panel .ui-card-header {
-    margin: 0;
-    padding: 0.85rem 1rem 0.72rem;
-    background: var(--sipres-surface);
-}
-
 .checklist-page .checklist-table-panel .sipres-table-wrap {
     border: 0;
     border-radius: 0;
@@ -544,11 +557,24 @@
 
 @media (max-width: 700px) {
     .checklist-page {
-        padding: 8px;
+        padding: 0;
     }
 
     .checklist-page .ui-card {
         padding: 14px;
+    }
+
+    .checklist-page .checklist-card {
+        padding: 0;
+    }
+
+    .checklist-page .checklist-card--form > .ui-form,
+    .checklist-page .checklist-card--process > .ui-info-list {
+        padding: 14px;
+    }
+
+    .checklist-page .checklist-card--form > .ui-info-item {
+        margin: 14px;
     }
 
     .checklist-row-actions {

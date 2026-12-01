@@ -20,7 +20,7 @@ body {
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    padding: 3px 3px 31px;
+    padding: 0;
     box-sizing: border-box;
 }
 
@@ -270,7 +270,7 @@ button.mi-action-card {
 
 .mi-action-card span {
     display: block;
-    margin-top: 3px;
+    margin-top: var(--sipres-space-compact);
     color: #696f77;
     font-size: 0.72rem;
     line-height: 1.35;
@@ -343,7 +343,10 @@ button.mi-action-card {
 .mi-calendar-card {
     width: 100%;
     min-width: 0;
+    padding: 0;
     margin: 0;
+    overflow: hidden;
+    border-radius: var(--sipres-radius-card);
 }
 
 .mi-card-header {
@@ -351,7 +354,8 @@ button.mi-action-card {
     align-items: flex-start;
     justify-content: space-between;
     gap: 14px;
-    margin-bottom: 18px;
+    padding: 14px 16px;
+    margin: 0;
 }
 
 .mi-calendar-eyebrow {
@@ -389,14 +393,24 @@ button.mi-action-card {
     width: 100%;
     max-width: 100%;
     min-width: 0;
+    padding: 20px;
 }
 
 #miEspacioCalendar .fc {
     width: 100% !important;
     max-width: 100% !important;
+    min-width: 0;
     font-family: inherit;
     --fc-border-color: #dde0e6;
     --fc-today-bg-color: rgba(15, 97, 255, .07);
+}
+
+#miEspacioCalendar .fc-view-harness,
+#miEspacioCalendar .fc-view,
+#miEspacioCalendar .fc-scroller-harness,
+#miEspacioCalendar .fc-scroller {
+    min-width: 0;
+    max-width: 100%;
 }
 
 #miEspacioCalendar .fc-toolbar.fc-header-toolbar {
@@ -449,8 +463,20 @@ button.mi-action-card {
 }
 
 #miEspacioCalendar .fc-daygrid-body,
+#miEspacioCalendar .fc-col-header,
 #miEspacioCalendar .fc-scrollgrid-sync-table {
     width: 100% !important;
+}
+
+#miEspacioCalendar .fc-col-header,
+#miEspacioCalendar .fc-scrollgrid-sync-table {
+    table-layout: fixed;
+}
+
+#miEspacioCalendar .fc-col-header-cell,
+#miEspacioCalendar .fc-daygrid-day {
+    width: 14.2857%;
+    min-width: 0;
 }
 
 #miEspacioCalendar .fc-col-header-cell {
@@ -712,8 +738,7 @@ button.mi-action-card {
 @media (max-width: 900px) {
 
     .mi-espacio-page {
-        padding: 17px;
-        padding-bottom: 33px;
+        padding: 0;
     }
 
     .mi-dashboard-layout {
@@ -760,10 +785,15 @@ button.mi-action-card {
         padding: 15px;
     }
 
+    .mi-card.mi-calendar-card {
+        padding: 0;
+    }
+
     .mi-card-header {
         flex-direction: column;
         align-items: stretch;
         gap: 10px;
+        padding: 12px 14px;
     }
 
     .mi-card-header .sipres-btn {
@@ -771,6 +801,7 @@ button.mi-action-card {
     }
 
     #miEspacioCalendar {
+        padding: 15px;
         overflow-x: auto;
     }
 
@@ -817,8 +848,7 @@ button.mi-action-card {
 @media (max-width: 480px) {
 
     .mi-espacio-page {
-        padding: 13px;
-        padding-bottom: 29px;
+        padding: 0;
     }
 
     .mi-summary-card {

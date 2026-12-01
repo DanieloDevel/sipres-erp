@@ -7,13 +7,13 @@
  */
 @import url("ui/layout.css?v=20261114.1");
 @import url("ui/search.css?v=20261115.2");
-@import url("ui/buttons.css?v=20261114.1");
-@import url("ui/data-display.css?v=20261115.1");
-@import url("ui/empty-states.css?v=20261115.1");
-@import url("ui/forms.css");
-@import url("ui/details.css");
+@import url("ui/buttons.css?v=20261117.1");
+@import url("ui/data-display.css?v=20261120.2");
+@import url("ui/empty-states.css?v=20261117.1");
+@import url("ui/forms.css?v=20261117.1");
+@import url("ui/details.css?v=20261117.1");
 @import url("ui/feedback.css");
-@import url("ui/modal.css");
-@import url("ui/dashboards.css");
+@import url("ui/modal.css?v=20261117.1");
+@import url("ui/dashboards.css?v=20261117.1");
 @import url("ui/disclosure.css");
 @import url("ui/responsive.css");

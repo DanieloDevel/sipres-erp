@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from apps.almacen.models import (
     AlmacenFisico, ExistenciaAlmacen, ProductoAlmacen, UnidadMedidaAlmacen,
-    CategoriaAlmacen, ValidacionRequisicionAlmacen,
+    CategoriaAlmacen, UbicacionAlmacen, ValidacionRequisicionAlmacen,
 )
 from apps.sistema.models import (
     ModuloSistema, PerfilUsuarioSistema, PermisoUsuarioModulo, RolSistema,
@@ -19,6 +19,7 @@ from apps.ventas.models import (
     Cliente, Cotizacion, ExpedienteServicio, ProductoCotizable,
     RequisicionMaterialVenta, RequisicionMaterialVentaDetalle,
 )
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 
 from .forms import SolicitudReabastecimientoForm
 from .models import DestinoSolicitudCompra, PartidaSolicitudCompra, SolicitudCompra
@@ -67,7 +68,7 @@ class ComprasIncrementoUnoTests(TestCase):
         expediente = ExpedienteServicio.objects.create(
             cliente=cliente, descripcion_solicitud="Servicio para compras"
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=expediente, cliente=cliente, asunto="Compra requerida"
         )
         cls.requisicion = RequisicionMaterialVenta.objects.create(
@@ -276,6 +277,111 @@ class ComprasIncrementoUnoTests(TestCase):
         })
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.json()["resultados"][0]["id"], self.producto.pk)
+
+    def test_catalogo_ajax_incluye_producto_sin_posicion_y_no_escribe_datos(self):
+        self.client.force_login(self.usuario_almacen)
+        conteos_antes = (
+            ProductoAlmacen.objects.count(), ExistenciaAlmacen.objects.count(),
+            SolicitudCompra.objects.count(),
+        )
+        respuesta = self.client.get(reverse("compras:buscar_productos"), {
+            "q": self.producto.codigo, "almacen": self.almacen.pk,
+        })
+        self.assertEqual(respuesta.status_code, 200)
+        resultado = respuesta.json()["resultados"][0]
+        self.assertEqual(resultado["id"], self.producto.pk)
+        self.assertEqual(Decimal(resultado["existencia"]), Decimal("0.000"))
+        self.assertEqual(resultado["estado_stock"], "SIN_EXISTENCIAS")
+        self.assertEqual(conteos_antes, (
+            ProductoAlmacen.objects.count(), ExistenciaAlmacen.objects.count(),
+            SolicitudCompra.objects.count(),
+        ))
+
+    def test_stock_bajo_usa_disponible_estrictamente_menor_al_minimo(self):
+        ubicacion = UbicacionAlmacen.objects.create(
+            almacen=self.almacen, nombre="Rack prueba", rack="R-BAJO"
+        )
+        self.producto.stock_minimo = Decimal("10.00")
+        self.producto.save(update_fields=["stock_minimo"])
+        ExistenciaAlmacen.objects.create(
+            producto=self.producto, ubicacion=ubicacion,
+            cantidad_total=Decimal("6.000"), cantidad_reservada=Decimal("3.000"),
+            cantidad_disponible=Decimal("3.000"),
+        )
+        producto_igual = self.productos_adicionales[0]
+        producto_igual.stock_minimo = Decimal("10.00")
+        producto_igual.save(update_fields=["stock_minimo"])
+        ExistenciaAlmacen.objects.create(
+            producto=producto_igual, ubicacion=ubicacion,
+            cantidad_total=Decimal("10.000"), cantidad_reservada=Decimal("0.000"),
+            cantidad_disponible=Decimal("10.000"),
+        )
+        self.client.force_login(self.usuario_almacen)
+        respuesta = self.client.get(reverse("compras:buscar_productos"), {
+            "almacen": self.almacen.pk, "stock_bajo": "1",
+        })
+        ids = {item["id"] for item in respuesta.json()["resultados"]}
+        self.assertIn(self.producto.pk, ids)
+        self.assertNotIn(producto_igual.pk, ids)
+
+    def test_stock_bajo_incluye_sin_posicion_con_minimo_positivo_y_excluye_minimo_cero(self):
+        self.producto.stock_minimo = Decimal("5.00")
+        self.producto.save(update_fields=["stock_minimo"])
+        producto_sin_minimo = self.productos_adicionales[0]
+        self.assertEqual(producto_sin_minimo.stock_minimo, Decimal("0.00"))
+        self.client.force_login(self.usuario_almacen)
+        respuesta = self.client.get(reverse("compras:buscar_productos"), {
+            "almacen": self.almacen.pk, "stock_bajo": "1",
+        })
+        ids = {item["id"] for item in respuesta.json()["resultados"]}
+        self.assertIn(self.producto.pk, ids)
+        self.assertNotIn(producto_sin_minimo.pk, ids)
+
+    def test_catalogo_suma_multiples_ubicaciones_y_filtra_rack_sin_duplicar(self):
+        ubicacion_a = UbicacionAlmacen.objects.create(
+            almacen=self.almacen, nombre="Ubicación A", rack="R-MULTI"
+        )
+        ubicacion_b = UbicacionAlmacen.objects.create(
+            almacen=self.almacen, nombre="Ubicación B", rack="R-MULTI"
+        )
+        for ubicacion, total, reservada in (
+            (ubicacion_a, "7.000", "2.000"), (ubicacion_b, "5.000", "1.000"),
+        ):
+            ExistenciaAlmacen.objects.create(
+                producto=self.producto, ubicacion=ubicacion,
+                cantidad_total=Decimal(total), cantidad_reservada=Decimal(reservada),
+                cantidad_disponible=Decimal(total) - Decimal(reservada),
+            )
+        self.client.force_login(self.usuario_almacen)
+        respuesta = self.client.get(reverse("compras:buscar_productos"), {
+            "almacen": self.almacen.pk, "rack": "R-MULTI",
+        })
+        resultados = [
+            item for item in respuesta.json()["resultados"]
+            if item["id"] == self.producto.pk
+        ]
+        self.assertEqual(len(resultados), 1)
+        self.assertEqual(Decimal(resultados[0]["existencia"]), Decimal("9.000"))
+        self.assertEqual(resultados[0]["racks"], ["R-MULTI"])
+
+    def test_catalogo_filtra_categoria_y_busca_codigo_con_texto_acentuado(self):
+        categoria = CategoriaAlmacen.objects.create(nombre="Categoría eléctrica")
+        producto = ProductoAlmacen.objects.create(
+            codigo="PRD-ÁCIDO-01", nombre="Conector de señal",
+            descripcion="Conexión técnica", categoria=categoria, unidad=self.unidad,
+        )
+        self.client.force_login(self.usuario_almacen)
+        respuesta = self.client.get(reverse("compras:buscar_productos"), {
+            "q": "ACIDO", "categoria": categoria.pk,
+        })
+        self.assertEqual(
+            [item["id"] for item in respuesta.json()["resultados"]], [producto.pk]
+        )
+
+    def test_catalogo_ajax_exige_permiso_de_preparar_material(self):
+        self.client.force_login(self.usuario_sin_permiso)
+        respuesta = self.client.get(reverse("compras:buscar_productos"))
+        self.assertEqual(respuesta.status_code, 403)
 
     def test_almacen_consulta_solicitud_enviada_una_sola_vez_y_solo_lectura(self):
         clave = uuid.uuid4()

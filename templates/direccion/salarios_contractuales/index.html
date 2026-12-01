@@ -1,11 +1,111 @@
 {% extends 'base/base_embed.html' %}
 {% load static permisos_tags %}
+
 {% block title %}Salario mínimo general | Dirección{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}"><link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">{% endblock %}
-{% block content %}{% tiene_permiso user "DIRECCION" "autorizar" as puede_autorizar %}
-<section class="ui-page"><div class="ui-header"><div><h2><i class="bi bi-cash-coin"></i> Salario mínimo general</h2><p>Vigencias del salario mínimo general aplicable en Xalapa, Veracruz.</p></div>{% if puede_autorizar %}<a href="{% url 'direccion:salario_contractual_create' %}?embed=1" class="ui-btn-primary"><i class="bi bi-plus-circle"></i> Nueva vigencia</a>{% endif %}</div>
-<div class="alert alert-info">Este valor funciona como piso de validación. El salario contractual de cada contrato nuevo se toma del salario diario registrado para el trabajador.</div>
-<div class="ui-card"><div class="ui-table-wrap"><table class="ui-table"><thead><tr><th>Año</th><th>Monto diario</th><th>Vigencia</th><th>Fuente</th><th>Estado</th><th>Registró</th><th></th></tr></thead><tbody>
-{% for item in salarios_minimos %}<tr><td><strong>{{ item.anio }}</strong><small>{{ item.observaciones|default:'Sin observaciones' }}</small></td><td><strong>${{ item.monto_diario }}</strong></td><td>{{ item.vigencia_inicio|date:'d/m/Y' }} — {{ item.vigencia_fin|date:'d/m/Y' }}</td><td>{{ item.fuente_referencia }}</td><td>{% if item.vigente_hoy %}<span class="ui-badge success">Vigente</span>{% elif item.activo %}<span class="ui-badge warning">Programado o vencido</span>{% else %}<span class="ui-badge muted">Inactivo</span>{% endif %}</td><td>{% if item.creado_por %}{{ item.creado_por.get_full_name|default:item.creado_por.username }}{% else %}Sistema{% endif %}</td><td>{% if puede_autorizar %}<a href="{% url 'direccion:salario_contractual_update' item.id %}?embed=1" title="Editar"><i class="bi bi-pencil-square"></i></a>{% endif %}</td></tr>
-{% empty %}<tr><td colspan="7"><div class="ui-empty"><i class="bi bi-cash-stack"></i><h4>Sin salario mínimo general</h4><p>No podrán generarse contratos nuevos hasta registrar una vigencia aplicable.</p></div></td></tr>{% endfor %}</tbody></table></div></div></section>
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}?v=20261121.3">
+{% endblock %}
+
+{% block content %}
+{% tiene_permiso user "DIRECCION" "autorizar" as puede_autorizar %}
+
+<main class="direccion-salarios-page sipres-page sipres-ui2-approved">
+  <header class="sipres-page-header direccion-salarios-page__header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow">
+        <i class="bi bi-building" aria-hidden="true"></i>
+        Dirección
+      </span>
+      <h1 class="sipres-page-title">
+        <i class="bi bi-cash-coin" aria-hidden="true"></i>
+        Salario mínimo general
+      </h1>
+      <p class="sipres-page-subtitle">Vigencias del salario mínimo general aplicable en Xalapa, Veracruz.</p>
+    </div>
+
+    {% if puede_autorizar %}
+    <div class="sipres-page-actions">
+      <a href="{% url 'direccion:salario_contractual_create' %}?embed=1" class="sipres-btn sipres-btn-primary">
+        <i class="bi bi-plus-circle" aria-hidden="true"></i>
+        Nueva vigencia
+      </a>
+    </div>
+    {% endif %}
+  </header>
+
+  <aside class="direccion-salarios-notice" role="note" aria-label="Información sobre la validación contractual">
+    <i class="bi bi-info-circle" aria-hidden="true"></i>
+    <p>Este valor funciona como piso de validación. El salario contractual de cada contrato nuevo se toma del salario diario registrado para el trabajador.</p>
+  </aside>
+
+  <section class="sipres-panel sipres-panel--table direccion-salarios-panel" aria-labelledby="direccionSalariosPanelTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="direccionSalariosPanelTitulo"><i class="bi bi-calendar2-range" aria-hidden="true"></i> Vigencias de salario mínimo</h2>
+        <p>Consulta de los importes y periodos registrados.</p>
+      </div>
+      <span class="direccion-salarios-panel__count">{{ salarios_minimos|length }} registro{{ salarios_minimos|length|pluralize:"s" }}</span>
+    </div>
+
+    <div class="sipres-panel__body sipres-panel__body--flush sipres-table-wrap direccion-salarios-table-wrap">
+      <table class="sipres-table direccion-salarios-table">
+        <thead>
+          <tr>
+            <th>Año</th>
+            <th class="text-end">Monto diario</th>
+            <th>Vigencia</th>
+            <th>Fuente</th>
+            <th>Estado</th>
+            <th>Registro</th>
+            <th class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in salarios_minimos %}
+          <tr>
+            <td>
+              <strong>{{ item.anio }}</strong>
+              <small>{{ item.observaciones|default:'Sin observaciones' }}</small>
+            </td>
+            <td class="direccion-salarios-amount"><strong>&#36;{{ item.monto_diario }}</strong></td>
+            <td>{{ item.vigencia_inicio|date:'d/m/Y' }} — {{ item.vigencia_fin|date:'d/m/Y' }}</td>
+            <td>{{ item.fuente_referencia }}</td>
+            <td>
+              {% if item.vigente_hoy %}
+              <span class="sipres-badge sipres-badge--success">Vigente</span>
+              {% elif item.activo %}
+              <span class="sipres-badge sipres-badge--warning">Programado o vencido</span>
+              {% else %}
+              <span class="sipres-badge sipres-badge--muted">Inactivo</span>
+              {% endif %}
+            </td>
+            <td>{% if item.creado_por %}{{ item.creado_por.get_full_name|default:item.creado_por.username }}{% else %}Sistema{% endif %}</td>
+            <td class="direccion-salarios-actions">
+              {% if puede_autorizar %}
+              <a href="{% url 'direccion:salario_contractual_update' item.id %}?embed=1"
+                 class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action"
+                 title="Editar vigencia">
+                <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                Editar
+              </a>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7">
+              <div class="sipres-empty-state sipres-empty-state--compact direccion-salarios-empty">
+                <i class="bi bi-cash-stack" aria-hidden="true"></i>
+                <h4>Sin salario mínimo general registrado</h4>
+                <p>No podrán generarse contratos nuevos hasta registrar una vigencia aplicable.</p>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
 {% endblock %}

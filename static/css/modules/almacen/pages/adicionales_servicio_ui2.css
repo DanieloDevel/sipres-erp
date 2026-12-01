@@ -1,0 +1,72 @@
+/* SiPREs UI 2.0 - Material urgente y material externo (solo presentación). */
+.adicionales-ui2 { --ad2-navy:#001D6C; --ad2-blue:#0F62FF; --ad2-stroke:#d8e0ec; --ad2-text:#17243a; --ad2-muted:#63748e; padding:10px 10px 30px; color:var(--ad2-text); max-width:100%; }
+.adicionales-ui2, .adicionales-ui2 * { box-sizing:border-box; }
+.adicionales-ui2 .ad2-hero { padding:15px 17px; margin-bottom:12px; border-radius:10px; border:1px solid var(--ad2-stroke); border-left:4px solid var(--ad2-navy); background:#fff; align-items:center; gap:14px; }
+.adicionales-ui2 .ad2-hero h1 { margin:3px 0 4px; font-size:clamp(1.4rem,2.1vw,1.85rem); font-weight:800; line-height:1.2; color:var(--ad2-navy); }
+.adicionales-ui2 .ad2-hero p { margin:0; font-size:.81rem; line-height:1.5; color:var(--ad2-muted); }
+.adicionales-ui2 .ad2-kicker { display:inline-flex; align-items:center; gap:6px; font-size:.68rem; color:var(--ad2-navy); font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+.adicionales-ui2 .ad2-volver { white-space:nowrap; font-weight:650; font-size:.8rem; }
+.adicionales-ui2 .ad2-contexto { display:grid; grid-template-columns:1.05fr 1.6fr .7fr 1.35fr; background:#fff; border:1px solid var(--ad2-stroke); border-radius:10px; padding:10px 0; margin:0 0 12px; box-shadow:0 2px 10px rgba(0,29,108,.035); }
+.adicionales-ui2 .ad2-contexto > div { min-width:0; padding:4px 15px; border-right:1px solid var(--ad2-stroke); display:grid; gap:4px; align-content:center; }
+.adicionales-ui2 .ad2-contexto > div:last-child { border-right:0; }
+.adicionales-ui2 .ad2-etiqueta { font-size:.65rem; font-weight:800; color:var(--ad2-muted); }
+.adicionales-ui2 .ad2-contexto strong { min-width:0; font-size:.81rem; line-height:1.45; overflow-wrap:anywhere; }
+.adicionales-ui2 .ad2-estado { display:inline-flex; width:max-content; max-width:100%; align-items:center; gap:6px; padding:5px 9px; border-radius:99px; font-size:.72rem; font-weight:750; line-height:1.25; overflow-wrap:anywhere; white-space:normal; }
+.adicionales-ui2 .ad2-estado--azul { background:#eaf2ff; color:#134db3; }
+.adicionales-ui2 .ad2-estado--ambar { background:#fff3db; color:#995b0d; }
+.adicionales-ui2 .ad2-estado--gris { background:#eef2f8; color:#4a607a; }
+.adicionales-ui2 .ad2-aviso { display:flex; gap:10px; padding:12px 15px; border-radius:10px; margin:0 0 12px; font-size:.76rem; line-height:1.5; }
+.adicionales-ui2 .ad2-aviso > i { font-size:1.08rem; flex:0 0 auto; margin-top:1px; }
+.adicionales-ui2 .ad2-aviso > div { display:grid; gap:2px; }
+.adicionales-ui2 .ad2-aviso--azul { color:#244470; border:1px solid #cbddff; background:#eff5ff; }
+.adicionales-ui2 .ad2-aviso--ambar { color:#7b4f10; border:1px solid #f3dfb2; background:#fff9ec; }
+.adicionales-ui2 .ad2-panel { padding:0; overflow:hidden; border:1px solid var(--ad2-stroke); border-radius:11px; background:#fff; box-shadow:0 3px 12px rgba(0,29,108,.045); }
+.adicionales-ui2 .ad2-panel + .ad2-panel { margin-top:12px; }
+.adicionales-ui2 .ad2-panel-titulo { display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--ad2-navy); color:#fff; padding:13px 15px; }
+.adicionales-ui2 .ad2-panel-titulo h2 { display:flex; align-items:center; gap:8px; margin:0; color:#fff; font-size:.95rem; font-weight:800; }
+.adicionales-ui2 .ad2-panel-titulo p { margin:3px 0 0; color:#d8e6ff; font-size:.72rem; }
+.adicionales-ui2 .ad2-contador { flex:0 1 auto; display:inline-block; background:#fff; color:var(--ad2-navy); padding:5px 10px; border-radius:18px; font-size:.68rem; font-weight:800; text-align:center; }
+.adicionales-ui2 .ad2-form { display:grid; gap:13px; padding:14px 15px 15px; }
+.adicionales-ui2 .ad2-form .form-label { font-size:.78rem; font-weight:750; margin-bottom:5px; color:#283a55; }
+.adicionales-ui2 .ad2-form .form-control, .adicionales-ui2 .ad2-form .form-select { min-height:39px; font-size:.83rem; border-color:#ced8e6; }
+.adicionales-ui2 .ad2-form textarea.form-control { min-height:91px; resize:vertical; }
+.adicionales-ui2 .ad2-form .btn { font-size:.79rem; font-weight:700; }
+.adicionales-ui2 .ad2-opcional { color:#8795aa; font-size:.7rem; font-weight:500; }
+/* Partidas dinámicas: conservan select, input, POST y botón eliminar originales. */
+.adicionales-ui2 .ad2-tabla-encabezado { display:grid; grid-template-columns:34px minmax(0,1fr) 155px 58px; gap:10px; padding:9px 12px; color:var(--ad2-navy); background:#edf2fa; border-radius:8px; font-size:.67rem; font-weight:800; }
+.adicionales-ui2 .ad2-partidas { display:grid; gap:7px; counter-reset:ad2-material; }
+.adicionales-ui2 .ad2-partida { counter-increment:ad2-material; display:grid; grid-template-columns:34px minmax(0,1fr) 155px 58px; gap:10px; align-items:end; margin:0; padding:10px 12px; border-radius:9px; background:#fff; border:1px solid var(--ad2-stroke); }
+.adicionales-ui2 .ad2-partida:hover { background:#f7faff; }
+.adicionales-ui2 .ad2-partida-numero { align-self:center; display:grid; place-items:center; min-height:32px; background:#edf3ff; border-radius:7px; color:var(--ad2-navy); font-weight:800; font-size:.82rem; }
+.adicionales-ui2 .ad2-partida-numero::before { content:counter(ad2-material); }
+.adicionales-ui2 .ad2-partida > div { min-width:0; }
+.adicionales-ui2 .ad2-partida .urgente-partida-accion { padding-bottom:0; }
+.adicionales-ui2 .ad2-partida .urgente-partida-accion button { width:40px; min-height:39px; }
+.adicionales-ui2 .ad2-agregar { display:flex; justify-content:flex-start; }
+.adicionales-ui2 .ad2-observaciones { padding:12px; background:#f7f9fd; border:1px solid #e1e7f0; border-radius:9px; }
+.adicionales-ui2 .ad2-form-acciones { display:flex; align-items:center; justify-content:space-between; gap:13px; border-top:1px solid var(--ad2-stroke); padding-top:14px; }
+.adicionales-ui2 .ad2-form-acciones > div { display:grid; gap:4px; }
+.adicionales-ui2 .ad2-form-acciones strong { color:var(--ad2-navy); font-size:.81rem; }
+.adicionales-ui2 .ad2-form-acciones span { color:var(--ad2-muted); font-size:.71rem; }
+.adicionales-ui2 .ad2-form-acciones .btn-primary { background:var(--ad2-blue); border-color:var(--ad2-blue); padding:10px 20px; white-space:normal; }
+/* Compra directa: tres agrupaciones para no mostrar un formulario plano. */
+.adicionales-ui2 .ad2-form-seccion { border:1px solid #e2e8f1; padding:14px; border-radius:9px; }
+.adicionales-ui2 .ad2-form-seccion h3 { font-size:.87rem; font-weight:800; margin:0 0 12px; color:var(--ad2-navy); display:flex; align-items:center; gap:9px; }
+.adicionales-ui2 .ad2-paso { width:25px; height:25px; border-radius:7px; display:inline-grid; place-items:center; background:#e8f0ff; color:var(--ad2-navy); font-weight:800; }
+.adicionales-ui2 .ad2-campos { display:grid; gap:12px; }
+.adicionales-ui2 .ad2-campos--3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.adicionales-ui2 .ad2-campos--2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.adicionales-ui2 .ad2-campo { min-width:0; }
+.adicionales-ui2 .ad2-campo--full { grid-column:1/-1; }
+.adicionales-ui2 .ad2-campo .input-group-text { font-size:.82rem; background:#eff3fa; color:#3d5271; }
+.adicionales-ui2 .ad2-ayuda { color:#617594; display:flex; align-items:flex-start; gap:7px; font-size:.73rem; margin:10px 0 0; }
+.adicionales-ui2 .ad2-archivo { display:grid; gap:8px; padding:12px; border-radius:8px; background:#f5f8fe; border:1px dashed #bdcee7; }
+.adicionales-ui2 .ad2-archivo > i { font-size:1.13rem; color:var(--ad2-blue); }
+.adicionales-ui2 .ad2-archivo span { color:#73839d; font-size:.7rem; }
+/* Histórico: tablas consistentes con el resto del ERP. */
+.adicionales-ui2 .ad2-tabla-scroll { max-width:100%; overflow-x:auto; }
+.adicionales-ui2 .ad2-historial .table { min-width:600px; }
+.adicionales-ui2 .ad2-historial .table thead th { background:var(--ad2-navy); color:#fff; padding:11px 14px; font-size:.68rem; font-weight:800; border:0; }
+.adicionales-ui2 .ad2-historial .table tbody td { padding:11px 14px; font-size:.78rem; vertical-align:middle; }
+@media (max-width:1100px) { .adicionales-ui2 .ad2-contexto { grid-template-columns:repeat(2,minmax(0,1fr)); } .adicionales-ui2 .ad2-contexto > div:nth-child(2) { border-right:0; } .adicionales-ui2 .ad2-contexto > div:nth-child(-n+2) { border-bottom:1px solid var(--ad2-stroke); padding-bottom:10px; } .adicionales-ui2 .ad2-contexto > div:nth-child(n+3) { padding-top:10px; } }
+@media (max-width:700px) { .adicionales-ui2 { padding:8px 8px 22px; } .adicionales-ui2 .ad2-hero { grid-template-columns:1fr; align-items:start; } .adicionales-ui2 .ad2-volver { justify-self:start; } .adicionales-ui2 .ad2-panel-titulo { align-items:flex-start; flex-direction:column; } .adicionales-ui2 .ad2-contexto { grid-template-columns:1fr; } .adicionales-ui2 .ad2-contexto > div { border-right:0!important; border-bottom:1px solid var(--ad2-stroke); padding:10px 14px!important; } .adicionales-ui2 .ad2-contexto > div:last-child { border-bottom:0; } .adicionales-ui2 .ad2-tabla-encabezado { display:none; } .adicionales-ui2 .ad2-partida { grid-template-columns:30px minmax(0,1fr) 44px; align-items:start; } .adicionales-ui2 .ad2-partida-numero { grid-column:1; grid-row:1; } .adicionales-ui2 .ad2-partida .urgente-partida-producto { grid-column:2/4; grid-row:1; } .adicionales-ui2 .ad2-partida .urgente-partida-cantidad { grid-column:2; grid-row:2; } .adicionales-ui2 .ad2-partida .urgente-partida-accion { grid-column:3; grid-row:2; align-self:end; } .adicionales-ui2 .ad2-campos--2,.adicionales-ui2 .ad2-campos--3 { grid-template-columns:1fr; } .adicionales-ui2 .ad2-form-acciones { align-items:stretch; flex-direction:column; } .adicionales-ui2 .ad2-form-acciones .btn { width:100%; } }

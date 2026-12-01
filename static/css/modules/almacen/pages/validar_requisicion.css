@@ -85,7 +85,7 @@
 }
 
 .validar-partida-head h5 {
-    margin: 3px 0 0;
+    margin: var(--sipres-space-compact) 0 0;
     color: var(--color-text);
     font-size: 1rem;
     font-weight: 900;

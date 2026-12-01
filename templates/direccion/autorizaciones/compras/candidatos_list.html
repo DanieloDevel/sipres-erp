@@ -1,6 +1,195 @@
-{% extends 'base/base_embed.html' %}{% load static %}
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
 {% block title %}Proveedores candidatos | Dirección{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}
-{% block content %}<main class="compras-page container-fluid py-4"><header class="compras-header mb-4"><div><span class="compras-kicker">Dirección · segunda intervención</span><h1>Proveedores candidatos</h1><p>Presentaciones comerciales de Compras para elegir ganadores, autorizar el gasto o devolver el comparativo.</p></div></header>
-<form method="get" class="card compras-card mb-3"><div class="card-body row g-3"><div class="col-md-8"><input class="form-control" name="q" value="{{ q }}" placeholder="Folio de presentación o solicitud"></div><div class="col-md-3"><select class="form-select" name="estado"><option value="">Todos</option>{% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div><div class="col-md-1 d-grid"><button class="btn btn-primary"><i class="bi bi-search"></i></button></div></div></form>
-<section class="card compras-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Presentación</th><th>Solicitud</th><th>Alcance</th><th>Candidatos</th><th>Enviada por</th><th>Estado</th><th></th></tr></thead><tbody>{% for item in pagina %}<tr><td><strong>{{ item.folio }}</strong><div class="small text-muted">Versión {{ item.version }}</div></td><td>{{ item.comparativo.solicitud.folio }}</td><td>{{ item.validacion_alcance.folio }} · v{{ item.validacion_alcance.version }}</td><td>{{ item.snapshot_candidatos.candidatos|length }}</td><td>{{ item.enviada_por.get_full_name|default:item.enviada_por.username }}<div class="small">{{ item.enviada_en|date:'d/m/Y H:i' }}</div></td><td><span class="badge {% if item.estado == 'PRESENTADA' %}text-bg-warning{% elif item.estado == 'DEVUELTA' %}text-bg-secondary{% else %}text-bg-light{% endif %}">{{ item.get_estado_display }}</span></td><td><a class="btn btn-sm btn-outline-primary" href="{% url 'direccion:presentacion_candidatos_detalle' item.pk %}?embed=1">Revisar</a></td></tr>{% empty %}<tr><td colspan="7" class="text-center text-muted py-5">No hay presentaciones de candidatos.</td></tr>{% endfor %}</tbody></table></div></section></main>{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}?v=20261121.1">
+{% endblock %}
+
+{% block content %}
+<main class="direccion-compras-review-page direccion-candidatos-page sipres-page sipres-ui2-approved">
+  <form method="get" id="direccionCandidatosFilters" autocomplete="off">
+    <input type="hidden" name="embed" value="1">
+
+    <header class="sipres-page-header direccion-compras-review-page__header">
+      <div class="sipres-page-header__content">
+        <span class="sipres-page-eyebrow">
+          <i class="bi bi-shield-check" aria-hidden="true"></i>
+          Dirección · segunda intervención
+        </span>
+        <h1 class="sipres-page-title">
+          <i class="bi bi-people" aria-hidden="true"></i>
+          Proveedores candidatos
+        </h1>
+        <p class="sipres-page-subtitle">Presentaciones comerciales de Compras para elegir ganadores, autorizar el gasto o devolver el comparativo.</p>
+      </div>
+
+      <div class="sipres-page-actions">
+        <button type="button"
+                class="sipres-btn sipres-btn-outline"
+                data-bs-toggle="modal"
+                data-bs-target="#modalFiltrosProveedoresCandidatos"
+                {% if estado %}aria-label="Filtros, 1 filtro activo"{% endif %}>
+          <i class="bi bi-funnel" aria-hidden="true"></i>
+          Filtros
+          {% if estado %}<span class="sipres-filter-count" aria-hidden="true">1</span>{% endif %}
+        </button>
+      </div>
+    </header>
+
+    <section class="direccion-compras-review-search" aria-label="Búsqueda de presentaciones cargadas">
+      <label class="visually-hidden" for="direccion-candidatos-q">Buscar proveedores candidatos</label>
+      <div class="sipres-table-search direccion-compras-review-search__field">
+        <i class="bi bi-search sipres-table-search__icon" aria-hidden="true"></i>
+        <input id="direccion-candidatos-q"
+               class="sipres-table-search__input"
+               type="search"
+               name="q"
+               value="{{ q }}"
+               placeholder="Buscar presentación, solicitud o alcance..."
+               autocomplete="off"
+               spellcheck="false"
+               aria-controls="direccionCandidatosTable"
+               aria-describedby="direccionCandidatosSearchHelp direccionCandidatosLiveStatus"
+               data-sipres-live-search
+               data-sipres-live-search-target="#direccionCandidatosTable"
+               data-sipres-live-search-empty="#direccionCandidatosLiveEmpty"
+               data-sipres-live-search-status="#direccionCandidatosLiveStatus"
+               data-sipres-live-search-label="presentaciones">
+      </div>
+      <p id="direccionCandidatosSearchHelp" class="direccion-compras-review-search__help">
+        La búsqueda instantánea filtra las presentaciones cargadas en esta página. Pulsa Enter para consultar folios en todos los registros del servidor.
+      </p>
+      <p id="direccionCandidatosLiveStatus" class="direccion-compras-review-search__status" role="status" aria-live="polite">
+        {{ pagina|length }} presentación{{ pagina|length|pluralize:"es" }} visible{{ pagina|length|pluralize }} en esta página.
+      </p>
+    </section>
+
+    <div class="modal fade sipres-modal sipres-filter-modal direccion-compras-review-filter-modal"
+         id="modalFiltrosProveedoresCandidatos"
+         tabindex="-1"
+         aria-labelledby="modalFiltrosProveedoresCandidatosTitulo"
+         aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div class="sipres-modal__heading">
+              <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-funnel"></i></span>
+              <div>
+                <h2 class="sipres-modal__title" id="modalFiltrosProveedoresCandidatosTitulo">Filtros de proveedores candidatos</h2>
+                <p class="sipres-filter-modal__subtitle">Consulta las presentaciones por su estado actual.</p>
+              </div>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+          <div class="modal-body">
+            <label class="form-label" for="direccion-candidatos-estado">Estado</label>
+            <select class="form-select" id="direccion-candidatos-estado" name="estado">
+              <option value="">Todos</option>
+              {% for valor, etiqueta in estados %}
+              <option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="modal-footer">
+            <a class="sipres-btn sipres-btn-secondary" href="{% url 'direccion:presentaciones_candidatos' %}?embed=1">Limpiar filtros</a>
+            <button class="sipres-btn sipres-btn-primary" type="submit">
+              <i class="bi bi-check2" aria-hidden="true"></i>
+              Aplicar filtros
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <section class="sipres-panel sipres-panel--table direccion-compras-review-panel" aria-labelledby="direccionCandidatosPanelTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="direccionCandidatosPanelTitulo"><i class="bi bi-building-check" aria-hidden="true"></i> Presentaciones de proveedores</h2>
+        <p>Propuestas comerciales enviadas para revisión y decisión institucional.</p>
+      </div>
+      <span class="direccion-compras-review-panel__count">{{ pagina.paginator.count }} registro{{ pagina.paginator.count|pluralize }}</span>
+    </div>
+
+    <div class="sipres-panel__body sipres-panel__body--flush sipres-table-wrap">
+      <table class="sipres-table direccion-compras-review-table direccion-candidatos-table" id="direccionCandidatosTable">
+        <thead>
+          <tr>
+            <th>Presentación</th>
+            <th>Solicitud</th>
+            <th>Alcance</th>
+            <th>Candidatos</th>
+            <th>Enviada por</th>
+            <th>Estado</th>
+            <th class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in pagina %}
+          <tr data-search="{{ item.folio }} {{ item.comparativo.solicitud.folio }} {{ item.validacion_alcance.folio }} {% for candidato in item.snapshot_candidatos.candidatos %}{{ candidato.proveedor }} {% endfor %}">
+            <td><strong>{{ item.folio }}</strong><small>Versión {{ item.version }}</small></td>
+            <td>{{ item.comparativo.solicitud.folio }}</td>
+            <td>{{ item.validacion_alcance.folio }} · v{{ item.validacion_alcance.version }}</td>
+            <td>{{ item.snapshot_candidatos.candidatos|length }}</td>
+            <td>{{ item.enviada_por.get_full_name|default:item.enviada_por.username }}<small>{{ item.enviada_en|date:'d/m/Y H:i' }}</small></td>
+            <td>
+              <span class="sipres-badge {% if item.estado == 'PRESENTADA' %}sipres-badge--warning{% else %}sipres-badge--muted{% endif %}">
+                {{ item.get_estado_display }}
+              </span>
+            </td>
+            <td class="direccion-compras-review-actions">
+              <a class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action"
+                 href="{% url 'direccion:presentacion_candidatos_detalle' item.pk %}?embed=1">
+                <i class="bi bi-eye" aria-hidden="true"></i>
+                Revisar
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7">
+              <div class="sipres-empty-state sipres-empty-state--compact direccion-compras-review-empty">
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                <h4>No hay presentaciones de candidatos</h4>
+                <p>Las presentaciones aparecerán aquí cuando coincidan con los filtros aplicados.</p>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+          <tr id="direccionCandidatosLiveEmpty" hidden>
+            <td colspan="7">
+              <div class="sipres-empty-state sipres-empty-state--compact direccion-compras-review-empty" role="status">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <h4>No se encontraron presentaciones en esta página</h4>
+                <p>Prueba con otra presentación, solicitud, referencia de alcance o proveedor.</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    {% if pagina.paginator.num_pages > 1 %}
+    <nav class="direccion-compras-review-pagination" aria-label="Paginación de proveedores candidatos">
+      <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+      <div>
+        {% if pagina.has_previous %}
+        <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&page={{ pagina.previous_page_number }}&q={{ q|urlencode }}&estado={{ estado|urlencode }}">
+          <i class="bi bi-chevron-left" aria-hidden="true"></i>
+          Anterior
+        </a>
+        {% endif %}
+        {% if pagina.has_next %}
+        <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&page={{ pagina.next_page_number }}&q={{ q|urlencode }}&estado={{ estado|urlencode }}">
+          Siguiente
+          <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+        {% endif %}
+      </div>
+    </nav>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

@@ -40,7 +40,6 @@ from apps.ventas.services.folios_cotizacion import (
 
 
 REGISTRO = {
-    "COTIZACION_FOLIO_MODO": "REGISTRO_CONCILIADO",
     "COTIZACION_FOLIO_SERIE_CLAVE": "GDS_XAL",
 }
 
@@ -104,6 +103,26 @@ class RegistroFolioCotizacionTests(TestCase):
         self.assertEqual(registro.origen, RegistroFolioCotizacion.Origen.SIPRES)
         self.assertEqual(self.serie.__class__.objects.get(pk=self.serie.pk).siguiente_consecutivo, 10002)
         self.assertTrue(registro.historial.filter(accion="FOLIO_ASIGNADO_SIPRES").exists())
+
+    @override_settings(COTIZACION_FOLIO_SERIE_CLAVE="")
+    def test_unica_serie_operativa_se_resuelve_sin_interruptor(self):
+        cotizacion = asignar_folio_cotizacion(
+            self.cotizacion_sin_guardar(), usuario=self.usuario
+        )
+        self.assertEqual(cotizacion.folio, "GDS/XAL-10001")
+
+    @override_settings(COTIZACION_FOLIO_SERIE_CLAVE="")
+    def test_multiples_series_requieren_seleccion_inequivoca(self):
+        SerieFolioCotizacion.objects.create(
+            clave="OTRA_XAL", serie="OTRA", sucursal="XAL",
+            prefijo="OTRA/XAL-", siguiente_consecutivo=20001,
+            ultimo_consecutivo_protegido=20000, conciliada=True,
+            confirmacion_administrativa=True, activa=True,
+        )
+        with self.assertRaises(ConfiguracionFolioCotizacionInvalida):
+            asignar_folio_cotizacion(
+                self.cotizacion_sin_guardar(), usuario=self.usuario
+            )
 
     def test_reserva_excel_y_cancelacion_no_liberan_consecutivo(self):
         reserva = reservar_folio_excel(
@@ -196,7 +215,6 @@ class RegistroFolioCotizacionTests(TestCase):
         )
         self.assertFalse(consultar_disponibilidad()["disponible"])
 
-    @override_settings(COTIZACION_FOLIO_MODO="DESHABILITADO")
     def test_correccion_a_cuatro_digitos_es_auditada_antes_de_operar(self):
         self.serie.delete()
         self.serie = SerieFolioCotizacion.objects.create(
@@ -204,6 +222,7 @@ class RegistroFolioCotizacionTests(TestCase):
             ancho_numerico=5, siguiente_consecutivo=9841,
             ultimo_consecutivo_protegido=9840, conciliada=True,
             confirmacion_administrativa=True, conciliada_en=timezone.now(),
+            activa=False,
             conciliada_por=self.usuario,
         )
 
@@ -236,14 +255,14 @@ class RegistroFolioCotizacionTests(TestCase):
                 confirmacion="GDS_XAL:5->4",
             )
 
-    @override_settings(COTIZACION_FOLIO_MODO="DESHABILITADO")
     def test_correccion_de_ancho_bloquea_si_ya_hay_folios_centrales(self):
-        with override_settings(**REGISTRO):
-            reservar_folio_excel(
-                descripcion="Reserva previa",
-                cotizador=self.usuario,
-                usuario=self.usuario,
-            )
+        reservar_folio_excel(
+            descripcion="Reserva previa",
+            cotizador=self.usuario,
+            usuario=self.usuario,
+        )
+        self.serie.activa = False
+        self.serie.save(update_fields=["activa", "actualizado_en"])
         with self.assertRaises(ValidationError):
             corregir_ancho_numerico_serie(
                 usuario=self.usuario,
@@ -254,8 +273,9 @@ class RegistroFolioCotizacionTests(TestCase):
                 confirmacion="GDS_XAL:5->4",
             )
 
-    @override_settings(COTIZACION_FOLIO_MODO="DESHABILITADO")
     def test_comando_de_correccion_diagnostica_sin_escribir(self):
+        self.serie.activa = False
+        self.serie.save(update_fields=["activa", "actualizado_en"])
         salida = StringIO()
         call_command(
             "corregir_ancho_serie_folios",
@@ -269,8 +289,9 @@ class RegistroFolioCotizacionTests(TestCase):
         self.assertIn("APLICABLE=SI", salida.getvalue())
         self.assertIn("SOLO_DIAGNOSTICO=1", salida.getvalue())
 
-    @override_settings(COTIZACION_FOLIO_MODO="DESHABILITADO")
-    def test_comando_de_correccion_aplica_con_modo_deshabilitado(self):
+    def test_comando_de_correccion_aplica_con_serie_inactiva(self):
+        self.serie.activa = False
+        self.serie.save(update_fields=["activa", "actualizado_en"])
         salida = StringIO()
         call_command(
             "corregir_ancho_serie_folios",

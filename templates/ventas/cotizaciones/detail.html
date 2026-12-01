@@ -22,9 +22,11 @@
 <link rel="stylesheet"
           href="{% static 'css/modules/ventas/pages/cotizacion_catalogo_colapsable.css' %}?v=1">
 <link rel="stylesheet"
-          href="{% static 'css/modules/ventas/pages/cotizacion_producto_imagen.css' %}?v=1">
+          href="{% static 'css/modules/ventas/pages/cotizacion_producto_imagen.css' %}?v=zoomrot-20261124">
 <link rel="stylesheet"
           href="{% static 'css/modules/ventas/pages/cotizacion_costos_vinculos.css' %}?v=2">
+<link rel="stylesheet"
+          href="{% static 'css/modules/ventas/pages/cotizacion_unidades.css' %}?v=20261124.1">
 <link rel="stylesheet"
           href="{% static 'css/modules/ventas/pages/cotizacion_acciones.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizacion_correcciones.css' %}?v=1">
@@ -617,7 +619,22 @@
                                                 {% endif %}
                                             {% endif %}
                                         </td>
-                                        <td>{{ detalle.unidad }}</td>
+                                        <td class="cotizador-unidad-cell">
+                                            <input type="text"
+                                                   name="unidad"
+                                                   value="{{ detalle.unidad|default:'' }}"
+                                                   form="formDetalle{{ detalle.pk }}"
+                                                   maxlength="30"
+                                                   autocomplete="off"
+                                                   autocapitalize="characters"
+                                                   spellcheck="false"
+                                                   data-cotizador-unidad
+                                                   data-servicio="{{ detalle.es_servicio|yesno:'1,0' }}"
+                                                   aria-label="Unidad comercial de la partida {{ detalle.partida }}"
+                                                   title="Unidad comercial: se guarda en mayúsculas"
+                                                   class="form-control form-control-sm cotizador-inline-input cotizador-unidad-input"
+                                                   {% if not puede_editar_cotizacion %}readonly{% endif %}>
+                                        </td>
                                         <td class="cotizador-sat-cell">
                                             <div class="cotizador-sat-input-group">
                                                 <input type="text"
@@ -1613,28 +1630,57 @@
                                 </canvas>
                                 <div class="product-image-crop-guide"></div>
                             </div>
-                            <div class="product-image-editor-help">Arrastra la imagen para acomodarla dentro del recorte.</div>
+                            <div class="product-image-editor-help">Arrastra para centrar la imagen; utiliza los controles para alejarla o girarla.</div>
                             <div class="product-image-controls">
+                                <div class="product-image-control-heading">
+                                    <label for="productoImagenZoom"><i class="bi bi-zoom-in" aria-hidden="true"></i> Tamaño / zoom</label>
+                                    <output for="productoImagenZoom" id="productoImagenZoomValor">100 %</output>
+                                </div>
                                 <div class="product-image-zoom-row">
-                                    <i class="bi bi-zoom-out"></i>
+                                    <i class="bi bi-zoom-out" aria-hidden="true"></i>
                                     <input type="range"
                                            id="productoImagenZoom"
-                                           min="1"
+                                           min="0.1"
                                            max="3"
-                                           step="0.01"
-                                           value="1">
-                                    <i class="bi bi-zoom-in"></i>
+                                           step="0.001"
+                                           value="1"
+                                           aria-label="Acercar o alejar imagen">
+                                    <i class="bi bi-zoom-in" aria-hidden="true"></i>
                                 </div>
+                                <div class="product-image-control-heading product-image-control-heading--rotation">
+                                    <label for="productoImagenRotacion"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Rotación</label>
+                                    <output for="productoImagenRotacion" id="productoImagenRotacionValor">0°</output>
+                                </div>
+                                <div class="product-image-zoom-row">
+                                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                    <input type="range"
+                                           id="productoImagenRotacion"
+                                           min="-180"
+                                           max="180"
+                                           step="1"
+                                           value="0"
+                                           aria-label="Rotar imagen en grados">
+                                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                                </div>
+                                <div class="product-image-control-note">Al alejar, la imagen completa puede quedar rodeada de fondo blanco.</div>
                             </div>
                             <div class="product-image-editor-actions">
-                                <button type="button"
-                                        class="btn btn-outline-secondary"
-                                        id="btnProductoImagenCambiar">
-                                    <i class="bi bi-arrow-repeat"></i>
-                                    Elegir otra imagen
-                                </button>
+                                <div class="product-image-editor-actions__secondary">
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            id="btnProductoImagenRestablecer">
+                                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                        Restablecer
+                                    </button>
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            id="btnProductoImagenCambiar">
+                                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                                        Elegir otra imagen
+                                    </button>
+                                </div>
                                 <button type="button" class="btn btn-primary" id="btnProductoImagenGuardar">
-                                    <i class="bi bi-check2-circle"></i>
+                                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
                                     Guardar imagen
                                 </button>
                             </div>
@@ -1993,6 +2039,60 @@
         </div>
     </div>
     {% endif %}
+    {% if mostrar_aviso_autorizacion_cotizador %}
+    <div class="modal fade" id="modalCotizacionAutorizadaCotizador" tabindex="-1"
+         aria-labelledby="modalCotizacionAutorizadaCotizadorTitulo" aria-hidden="true"
+         data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header text-white" style="background-color:#001D6C;">
+                    <h2 class="modal-title fs-5" id="modalCotizacionAutorizadaCotizadorTitulo">
+                        <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+                        Cotización autorizada por Dirección
+                    </h2>
+                    <button type="button" class="btn-close btn-close-white"
+                            data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p>La cotización <strong>{{ cotizacion.folio_presentacion }}</strong>
+                       terminó su etapa de autorización institucional.</p>
+                    <p class="fw-semibold mb-3">Por ahora no necesitas realizar ninguna
+                       acción adicional en SiPREs.</p>
+                    <p class="mb-2">La siguiente actividad corresponde a <strong>Jefatura de Ventas</strong>:</p>
+                    <ol class="mb-3">
+                        <li>Enviar la cotización autorizada al cliente.</li>
+                        <li>Esperar y registrar su aceptación o respuesta.</li>
+                    </ol>
+                    <p class="text-muted small mb-0">
+                        Después de la aceptación se gestionarán las condiciones de pago
+                        y, conforme al flujo autorizado, el apartado de materiales en Almacén.
+                        La autorización de Dirección no activa estas operaciones automáticamente.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn text-white"
+                            style="background-color:#001D6C;" data-bs-dismiss="modal">
+                        Entendido
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+    (function () {
+        function mostrarAvisoCotizador() {
+            var elemento = document.getElementById("modalCotizacionAutorizadaCotizador");
+            if (!elemento || !window.bootstrap || !window.bootstrap.Modal) return;
+            window.bootstrap.Modal.getOrCreateInstance(elemento).show();
+        }
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", mostrarAvisoCotizador, { once: true });
+        } else {
+            mostrarAvisoCotizador();
+        }
+    })();
+    </script>
+    {% endif %}
     {% include "ventas/cotizaciones/partials/asistente_flujo.html" %}
 
     {% if abrir_modal_sugerencias and site_survey_origen %}
@@ -2011,11 +2111,11 @@ document.addEventListener("DOMContentLoaded", function () {
     {% endif %}
     {% include "ventas/cotizaciones/partials/adicionales_importar.html" %}
     <script>window.SIPRES_COTIZADOR_CSRF = "{{ csrf_token }}";</script>
-    <script src="{% static 'js/modules/ventas/cotizaciones/guardar_cambios.js' %}?v=csrf-1"></script>
+    <script src="{% static 'js/modules/ventas/cotizaciones/guardar_cambios.js' %}?v=unidades-20261124.1"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/enviar_direccion.js' %}?v=2"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/catalogo_colapsable.js' %}?v=1"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/costos_vinculos.js' %}?v=2"></script>
-    <script src="{% static 'js/modules/ventas/cotizaciones/producto_imagen.js' %}?v=csrf-1"></script>
+    <script src="{% static 'js/modules/ventas/cotizaciones/producto_imagen.js' %}?v=zoomrot-20261124"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/sat_buscador.js' %}?v=csrf-1"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/copiar_y_buscar_sat.js' %}?v=2"></script>
     <script src="{% static 'js/modules/ventas/cotizaciones/encabezados_flotantes.js' %}?v=1"></script>

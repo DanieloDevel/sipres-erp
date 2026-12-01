@@ -3,12 +3,12 @@
 
 {% block extra_css %}
 <link rel="stylesheet"
-      href="{% static 'css/modules/proyectos/requisiciones_resultado_almacen.css' %}?v=2">
+      href="{% static 'css/modules/proyectos/requisiciones_resultado_almacen.css' %}?v=20261124.ui2">
 {% endblock %}
 
 {% block content %}
 
-<div class="ui-page ventas-resultado-almacen-page">
+<div class="ui-page ventas-resultado-almacen-page proy-resultado-ui2">
 
 
     <!-- =========================================================
@@ -165,37 +165,121 @@
 
 
     <!-- =========================================================
-         RELACIÓN COMPLETA
+         PARTIDAS DE ALMACÉN — TABLA UI 2.0
+         Las decisiones y formularios originales viven dentro del modal.
     ========================================================== -->
-
     {% if validaciones %}
-        <section class="ventas-materiales-seccion">
-            <div class="ventas-seccion-header">
-                <div>
-                    <h2>
-                        <i class="bi bi-card-checklist"></i>
-                        Relación completa de materiales
-                    </h2>
-                    <p>
-                        Aquí se muestra todo lo solicitado a Almacén. Las partidas
-                        completas son informativas y las incidencias requieren decisión.
-                    </p>
-                </div>
-                <span class="ventas-seccion-contador contador-pendiente">
-                    {{ resumen.total }}
-                </span>
+    <section class="proy-ra-listado" aria-labelledby="proy-ra-titulo-{{ requisicion.pk }}">
+        <div class="proy-ra-banda">
+            <div>
+                <h2 id="proy-ra-titulo-{{ requisicion.pk }}"><i class="bi bi-card-checklist" aria-hidden="true"></i> Resultados de Almacén</h2>
+                <p>Consulta las partidas y decide únicamente cuando Proyectos deba intervenir.</p>
             </div>
-
-            <div class="ventas-materiales-lista">
-                {% for validacion in validaciones %}
-                    {% include 'proyectos/requisiciones/partials/tarjeta_resultado_almacen.html' %}
-                {% endfor %}
-            </div>
-        </section>
-    {% else %}
-        <div class="alert alert-warning">
-            Almacén todavía no ha generado validaciones para las partidas activas.
+            <span class="proy-ra-total">{{ resumen.total }} materiales</span>
         </div>
+        <div class="proy-ra-toolbar" id="proy-ra-{{ requisicion.pk }}">
+            <label class="visually-hidden" for="proy-ra-buscar-{{ requisicion.pk }}">Buscar materiales</label>
+            <div class="proy-ra-search"><i class="bi bi-search" aria-hidden="true"></i>
+                <input id="proy-ra-buscar-{{ requisicion.pk }}" type="search" class="form-control proy-ra-search-input" placeholder="Buscar por partida, material, producto o estado..." autocomplete="off">
+            </div>
+            <button type="button" class="btn btn-outline-primary proy-ra-filter-button" data-bs-toggle="modal" data-bs-target="#proy-ra-filtros-{{ requisicion.pk }}"><i class="bi bi-funnel"></i> Filtros <span class="proy-ra-filter-counter" hidden>0</span></button>
+            <button type="button" class="btn btn-link proy-ra-clean" hidden>Limpiar</button>
+        </div>
+        <div class="proy-ra-table-wrap">
+            <table class="proy-ra-table">
+                <thead><tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Material solicitado</th>
+                    <th scope="col" class="proy-ra-num">Solicitado</th>
+                    <th scope="col" class="proy-ra-num">Disponible</th>
+                    <th scope="col" class="proy-ra-num">Cubierto</th>
+                    <th scope="col" class="proy-ra-num">Faltante</th>
+                    <th scope="col">Resultado</th>
+                    <th scope="col">Decisión técnica</th>
+                    <th scope="col">Acción</th>
+                </tr></thead>
+                <tbody class="proy-ra-tbody">
+                {% for validacion in validaciones %}
+                    {% with detalle=validacion.detalle_requisicion %}
+                    <tr class="proy-ra-row{% if validacion.esta_pendiente_proyectos %} proy-ra-row-alerta{% endif %}"
+                        data-search="{{ detalle.partida }} {{ detalle.descripcion|default:''|lower }} {{ validacion.get_estado_display|lower }} {{ validacion.producto_resultado.nombre|default:''|lower }} {{ validacion.decision_actual_label|default:''|lower }}"
+                        data-revision="{% if validacion.esta_pendiente_proyectos %}pendiente{% elif validacion.es_disponible_automatico %}automatico{% else %}resuelto{% endif %}"
+                        data-compra="{% if validacion.cantidad_compra_ui > 0 %}si{% else %}no{% endif %}"
+                        data-faltante="{% if validacion.cantidad_a_comprar > 0 %}si{% else %}no{% endif %}">
+                        <td class="proy-ra-partida">{{ detalle.partida }}</td>
+                        <td class="proy-ra-material-cell">
+                            <div class="proy-ra-material">
+                                {% if detalle.producto_cotizable and detalle.producto_cotizable.imagen %}
+                                <img src="{{ detalle.producto_cotizable.imagen_url_protegida }}" alt="" loading="lazy">
+                                {% else %}<span class="proy-ra-img-placeholder" aria-hidden="true"><i class="bi bi-box-seam"></i></span>{% endif %}
+                                <div class="proy-ra-material-copy"><strong>{{ detalle.descripcion }}</strong>
+                                {% if validacion.producto_resultado %}<small title="{{ validacion.producto_resultado.nombre }}"><i class="bi bi-box2"></i> {{ validacion.producto_resultado.nombre }}</small>{% else %}<small>Sin producto vinculado en Almacén</small>{% endif %}</div>
+                            </div>
+                        </td>
+                        <td class="proy-ra-num"><strong>{{ validacion.cantidad_requerida|floatformat:2 }}</strong><small>{{ detalle.unidad|default:"" }}</small></td>
+                        <td class="proy-ra-num">{{ validacion.disponible_visual|floatformat:2 }}</td>
+                        <td class="proy-ra-num">{{ validacion.cantidad_cubierta|floatformat:2 }}</td>
+                        <td class="proy-ra-num{% if validacion.cantidad_a_comprar > 0 %} proy-ra-faltante{% endif %}">{{ validacion.cantidad_a_comprar|floatformat:2 }}</td>
+                        <td class="proy-ra-estado">
+                            {% if validacion.estado == "DISPONIBLE_EXACTO" %}<span class="proy-ra-badge proy-ra-badge-ok"><i class="bi bi-check-circle"></i> Disponible</span>
+                            {% elif validacion.estado == "DISPONIBLE_PARCIAL" %}<span class="proy-ra-badge proy-ra-badge-warn">Parcial</span>
+                            {% elif validacion.estado == "ALTERNATIVA_PROPUESTA" %}<span class="proy-ra-badge proy-ra-badge-info">Alternativa</span>
+                            {% elif validacion.estado == "NO_REGISTRADO" %}<span class="proy-ra-badge proy-ra-badge-danger">No registrado</span>
+                            {% elif validacion.estado == "NO_DISPONIBLE" %}<span class="proy-ra-badge proy-ra-badge-danger">Sin existencia</span>
+                            {% elif validacion.estado == "ENVIAR_A_COMPRAS" %}<span class="proy-ra-badge proy-ra-badge-warn">Con compra</span>
+                            {% else %}<span class="proy-ra-badge">{{ validacion.get_estado_display }}</span>{% endif %}
+                        </td>
+                        <td class="proy-ra-decision">
+                            {% if validacion.esta_pendiente_proyectos %}<span class="proy-ra-badge proy-ra-badge-warn"><i class="bi bi-exclamation-circle"></i> Pendiente</span>
+                            {% elif validacion.es_disponible_automatico %}<span class="proy-ra-text-ok"><i class="bi bi-check2-circle"></i> Automática</span>
+                            {% else %}<span title="{{ validacion.decision_actual_label }}">{{ validacion.decision_actual_label }}</span>{% endif %}
+                        </td>
+                        <td class="proy-ra-action"><button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#proy-ra-material-{{ requisicion.pk }}-{{ validacion.pk }}" aria-label="Revisar partida {{ detalle.partida }}"><i class="bi bi-eye" aria-hidden="true"></i> {% if validacion.esta_pendiente_proyectos and puede_editar_proyectos %}Decidir{% else %}Revisar{% endif %}</button></td>
+                    </tr>
+                    {% endwith %}
+                {% endfor %}
+                <tr class="proy-ra-no-results" hidden><td colspan="9"><i class="bi bi-search" aria-hidden="true"></i> No hay materiales con esos criterios. Prueba otra búsqueda o limpia los filtros.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="proy-ra-table-foot"><span class="proy-ra-visible" role="status" aria-live="polite">{{ resumen.total }} de {{ resumen.total }} materiales visibles</span><span>Las decisiones se registran por partida.</span></div>
+    </section>
+
+    <!-- Filtros avanzados: no modifican los registros, solo la consulta visual. -->
+    <div class="modal fade proy-ra-filters-modal" id="proy-ra-filtros-{{ requisicion.pk }}" tabindex="-1" aria-labelledby="proy-ra-filtros-title-{{ requisicion.pk }}" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title fs-6" id="proy-ra-filtros-title-{{ requisicion.pk }}"><i class="bi bi-funnel"></i> Filtrar resultados</h2><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-body"><form class="proy-ra-filter-form">
+                <label for="proy-ra-revision-{{ requisicion.pk }}" class="form-label">Revisión técnica</label>
+                <select id="proy-ra-revision-{{ requisicion.pk }}" class="form-select" name="revision"><option value="todos">Todas las partidas</option><option value="pendiente">Pendientes de decisión</option><option value="automatico">Resueltas automáticamente</option><option value="resuelto">Con decisión registrada</option></select>
+                <label for="proy-ra-compra-{{ requisicion.pk }}" class="form-label mt-3">Compra prevista</label>
+                <select id="proy-ra-compra-{{ requisicion.pk }}" class="form-select" name="compra"><option value="todos">Todas</option><option value="si">Con compra</option><option value="no">Sin compra</option></select>
+                <label for="proy-ra-faltante-{{ requisicion.pk }}" class="form-label mt-3">Faltantes reportados por Almacén</label>
+                <select id="proy-ra-faltante-{{ requisicion.pk }}" class="form-select" name="faltante"><option value="todos">Todos</option><option value="si">Con faltantes</option><option value="no">Sin faltantes</option></select>
+            </form></div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary proy-ra-filter-reset">Restablecer</button><button type="button" class="btn btn-primary proy-ra-filter-apply" data-bs-dismiss="modal">Aplicar filtros</button></div>
+        </div></div>
+    </div>
+
+    <!-- Detalles y decisiones reales de cada validación, sin modificar sus POST. -->
+    {% for validacion in validaciones %}
+        {% with detalle=validacion.detalle_requisicion %}
+        <div class="modal fade proy-ra-detail-modal" id="proy-ra-material-{{ requisicion.pk }}-{{ validacion.pk }}" tabindex="-1" aria-labelledby="proy-ra-material-label-{{ requisicion.pk }}-{{ validacion.pk }}" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <div class="proy-ra-modal-title"><small>PROYECTOS / REQUISICIÓN {{ requisicion.folio }} · PARTIDA {{ detalle.partida }}</small><h2 class="modal-title" id="proy-ra-material-label-{{ requisicion.pk }}-{{ validacion.pk }}">{{ detalle.descripcion }}</h2></div>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">{% include 'proyectos/requisiciones/partials/tarjeta_resultado_almacen.html' %}</div>
+                    <div class="modal-footer"><span class="proy-ra-modal-hint">{% if validacion.esta_pendiente_proyectos and puede_editar_proyectos %}Selecciona la decisión correspondiente para guardarla. La confirmación final se hace en la requisición.{% else %}Consulta el resultado reportado por Almacén y la decisión técnica.{% endif %}</span><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+                </div>
+            </div>
+        </div>
+        {% endwith %}
+    {% endfor %}
+    {% else %}
+    <div class="alert alert-warning">Almacén todavía no ha generado validaciones para las partidas activas.</div>
     {% endif %}
 
 
@@ -463,4 +547,8 @@
 
 {% endif %}
 
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/proyectos/resultado_almacen_ui2.js' %}?v=20261124.ui2" defer></script>
 {% endblock %}

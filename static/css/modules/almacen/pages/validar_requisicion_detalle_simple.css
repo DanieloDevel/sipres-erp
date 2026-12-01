@@ -21,7 +21,7 @@
 }
 
 .validar-detalle-header h1 {
-    margin: 3px 0 4px;
+    margin: var(--sipres-space-compact) 0 4px;
 
     font-size: 2rem;
     font-weight: 750;
@@ -211,7 +211,7 @@
 }
 
 .validar-detalle-necesitan small {
-    margin-left: 3px;
+    margin-left: var(--sipres-space-compact);
 
     color: var(--color-text-muted);
 }
@@ -535,7 +535,7 @@
 .validar-ajuste-manual summary>div>i {
     grid-row: 1 / 3;
 
-    margin-top: 3px;
+    margin-top: var(--sipres-space-compact);
 
     color: #d97706;
 }
@@ -606,7 +606,7 @@
 }
 
 .validar-confirmar-card h3 {
-    margin: 0 0 3px;
+    margin: 0 0 var(--sipres-space-compact);
 
     color: #166534;
 

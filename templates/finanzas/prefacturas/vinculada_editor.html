@@ -1,0 +1,148 @@
+{% extends "base/base_embed.html" %}{% load static %}
+{% block title %}Mesa de trabajo vinculada | SiPREs{% endblock %}
+{% block navigation_module %}finanzas{% endblock %}{% block navigation_section %}prefacturas{% endblock %}{% block navigation_tab_id %}finanzas-prefactura-vinculada-{{ cotizacion.pk }}{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261124.facturadorv2">
+<link rel="stylesheet" href="{% static 'css/modules/finanzas/prefactura_vinculada_ui2.css' %}?v=20261130.sinactivacion1">
+<link rel="stylesheet" href="{% static 'css/modules/finanzas/prefactura_confirmacion_ui2.css' %}?v=20261201.rc1b2">
+<link rel="stylesheet" href="{% static 'css/modules/finanzas/mesa_unificada_ui2.css' %}?v=20261130.receptor1">
+{% endblock %}
+{% block content %}
+<main class="sipres-page finanzas-page finanzas-vinculada finanzas-mesa-unificada sipres-ui2-approved container-fluid" data-editor-vinculado
+      data-buscar-clave-url="{% url 'finanzas:buscar_claves_sat' %}"
+      data-buscar-unidad-url="{% url 'finanzas:buscar_unidades_editor' %}">
+  {% include "finanzas/prefacturas/partials/mesa_cabecera.html" with modo="vinculada" %}
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="finanzas-vinculada__message {% if message.tags == 'error' %}is-error{% else %}is-success{% endif %}" role="alert">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="finanzas-vinculada__notice" role="note">
+    <i class="bi bi-shield-check" aria-hidden="true"></i>
+    <span>{% if prefactura_existente %}Estás editando {{ prefactura_existente.identificador_corto }}. Los cambios fiscales se guardan en el mismo documento; los importes comerciales permanecen protegidos.{% else %}Puedes <strong>guardar el borrador y revisar el PDF preliminar</strong> aunque todavía falten datos fiscales. Las partidas e importes originales de Ventas permanecen protegidos. No se timbra CFDI.{% endif %}</span>
+  </div>
+
+  <form method="post" id="form-preparacion-vinculada" autocomplete="off" data-form-vinculado>
+    {% csrf_token %}
+    <input type="hidden" name="cotizacion" value="{{ cotizacion.pk }}">
+    {% if not prefactura_existente %}<input type="hidden" name="configuracion_emisor" value="{{ configuracion.pk }}">{% endif %}
+    <input type="hidden" name="version_control" value="{% if prefactura_existente %}{{ version_edicion }}{% else %}{{ preparacion.version_control|default:'0' }}{% endif %}">
+    <input type="hidden" name="embed" value="1">
+    {% include "finanzas/prefacturas/partials/mesa_identidad.html" with modo="vinculada" %}
+
+    <section class="finanzas-vinculada__table-section finanzas-prefactura-panel finanzas-prefactura-concepts">
+      <header class="finanzas-vinculada__section-head">
+        <div><h2><i class="bi bi-list-check" aria-hidden="true"></i> Partidas de la cotización</h2><p>Todas se importarán. Solo se capturan clave y unidad SAT.</p></div>
+        <span class="finanzas-vinculada__counter"><strong data-num-preparadas>0</strong> / {{ filas|length }} con clave y unidad capturadas</span>
+      </header>
+      <div class="finanzas-vinculada__tools">
+        <label class="finanzas-vinculada__search"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Buscar partida</span><input type="search" placeholder="Buscar por material, partida o clave" data-buscar-partida></label>
+        <span class="finanzas-vinculada__helper"><i class="bi bi-info-circle" aria-hidden="true"></i> Se aceptan claves existentes, sin activación manual</span>
+      </div>
+      <div class="finanzas-vinculada__table-scroll" role="region" aria-label="Partidas para revisar" tabindex="0">
+        <table class="finanzas-vinculada__table">
+          <thead><tr><th>#</th><th>Clave SAT</th><th>Descripción</th><th>Cantidad</th><th>Unidad</th><th>Precio unitario</th><th>IVA</th><th>Importe</th><th>Acción</th></tr></thead>
+          <tbody>
+            {% for fila in filas %}
+            <tr data-partida-row data-partida="{{ fila.detalle.partida }}" data-nombre="{{ fila.detalle.nombre_concepto|default:fila.detalle.descripcion }}" data-unit-comercial="{{ fila.detalle.unidad }}"
+                data-cantidad="{{ fila.detalle.cantidad }}" data-precio="{{ fila.detalle.precio_unitario }}" data-importe="{{ fila.detalle.importe }}" data-clave-descripcion="{{ fila.descripcion_sat }}">
+              <td><strong>{{ fila.detalle.partida }}</strong></td>
+              <td><strong data-clave-label>{{ fila.clave|default:"—" }}</strong><small data-clave-sub>{{ fila.descripcion_sat|default:"Consultar catálogo"|truncatechars:70 }}</small><input type="hidden" name="clave_{{ fila.detalle.pk }}" value="{{ fila.clave }}" data-clave-value></td>
+              <td><div class="finanzas-vinculada__concept"><strong>{{ fila.detalle.nombre_concepto|default:fila.detalle.descripcion }}</strong><small>{{ fila.detalle.descripcion|truncatechars:110 }}</small></div></td>
+              <td>{{ fila.detalle.cantidad|floatformat:2 }}</td>
+              <td><strong data-unidad-label>{{ fila.unidad|default:"—" }}</strong><small data-unidad-sub>{{ fila.unidad_descripcion|default:"Pendiente de unidad SAT" }}</small><small>Comercial: {{ fila.detalle.unidad }}</small><span class="finanzas-vinculada__estado" data-partida-estado>Por revisar</span><input type="hidden" name="unidad_{{ fila.detalle.pk }}" value="{{ fila.unidad }}" data-unidad-value data-unidad-elegible="{% if fila.unidad_habilitada %}1{% else %}0{% endif %}"></td>
+              <td>${{ fila.detalle.precio_unitario|floatformat:2 }}</td>
+              <td><small>Según cotización</small></td>
+              <td><strong>${{ fila.detalle.importe|floatformat:2 }}</strong></td>
+              <td><button type="button" class="sipres-btn sipres-btn-outline sipres-btn-sm" data-editar-partida><i class="bi bi-pencil-square" aria-hidden="true"></i> Editar</button></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="9">Esta cotización no contiene partidas activas.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="finanzas-vinculada__empty" hidden data-vacio-busqueda>No hay partidas que coincidan con la búsqueda.</p>
+      </div>
+    </section>
+
+    <div class="finanzas-vinculada__bottom-grid finanzas-facturador-resumen">
+      <section class="finanzas-vinculada__panel">
+        <header><h2><i class="bi bi-chat-left-text" aria-hidden="true"></i> Observaciones fiscales internas</h2></header>
+        <div><label for="observaciones-vinculada">Notas de preparación (opcional)</label><textarea name="observaciones" id="observaciones-vinculada" rows="3" maxlength="2000" placeholder="Observaciones para revisión interna...">{{ observaciones }}</textarea></div>
+      </section>
+      <section class="finanzas-vinculada__panel">
+        <header><h2><i class="bi bi-calculator" aria-hidden="true"></i> Totales de la cotización aceptada</h2></header>
+        <dl class="finanzas-vinculada__totales"><div><dt>Subtotal</dt><dd>${{ cotizacion.subtotal|floatformat:2 }}</dd></div><div><dt>IVA</dt><dd>${{ cotizacion.iva|floatformat:2 }}</dd></div><div class="total"><dt>Total</dt><dd>${{ cotizacion.total|floatformat:2 }}</dd></div></dl>
+        <p>Los importes no son editables y volverán a verificarse en el servidor.</p>
+      </section>
+    </div>
+    <footer class="finanzas-vinculada__footer finanzas-facturador-acciones">
+      <a href="{% url 'finanzas:index' %}?embed=1" class="sipres-btn sipres-btn-secondary">Volver sin guardar</a>
+      {% if prefactura_existente %}<a class="sipres-btn sipres-btn-outline" href="{% url 'finanzas:prefactura_pdf' prefactura_existente.pk %}" target="_blank" rel="noopener">PDF guardado</a><button type="submit" name="accion" value="guardar" class="sipres-btn sipres-btn-primary">Guardar cambios de prefactura</button>{% else %}
+      {% if preparacion %}<a class="sipres-btn sipres-btn-outline" href="{% url 'finanzas:prefactura_vinculada_borrador_pdf' preparacion.pk %}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Ver PDF preliminar</a>{% endif %}
+      <button type="submit" name="accion" value="guardar" class="sipres-btn sipres-btn-outline"><i class="bi bi-save" aria-hidden="true"></i> Guardar borrador</button>
+      <button type="button" class="sipres-btn sipres-btn-primary" data-finalizar-preparacion aria-haspopup="dialog" aria-controls="finanzas-confirmar-finalizacion"><i class="bi bi-check2-circle" aria-hidden="true"></i> Completar prefactura validada</button>{% endif %}
+    </footer>
+    <p class="finanzas-vinculada__footer-note">{% if prefactura_existente %}Los cambios se aplican al documento existente, sin timbrar CFDI.{% else %}Guardar borrador no exige receptor fiscal ni activación de catálogos. El PDF preliminar se habilita después de guardar. Completar una prefactura validada sí requiere receptor fiscal vigente; no se timbra CFDI.{% endif %}</p>
+  </form>
+  {% include "finanzas/prefacturas/partials/mesa_identidad.html" with modal_only=True %}
+
+  {# Confirmación propia del facturador; el envío real conserva accion=finalizar. #}
+  <div class="finanzas-vinculada__confirm-backdrop" data-confirmar-backdrop hidden>
+    <section id="finanzas-confirmar-finalizacion" class="finanzas-vinculada__confirm-dialog" role="dialog" aria-modal="true"
+             aria-labelledby="finanzas-confirmar-titulo" aria-describedby="finanzas-confirmar-descripcion" tabindex="-1">
+      <header class="finanzas-vinculada__confirm-head">
+        <div class="finanzas-vinculada__confirm-title-wrap">
+          <span class="finanzas-vinculada__confirm-symbol" aria-hidden="true"><i class="bi bi-file-earmark-check"></i></span>
+          <div>
+            <small>MESA DE PREFACTURACIÓN</small>
+            <h2 id="finanzas-confirmar-titulo">Confirmar creación de prefactura</h2>
+          </div>
+        </div>
+        <button type="button" class="finanzas-vinculada__confirm-x" data-cancelar-finalizacion aria-label="Cerrar confirmación">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+      <div class="finanzas-vinculada__confirm-content" id="finanzas-confirmar-descripcion">
+        <p>¿Deseas completar la preparación de <strong>{{ cotizacion.folio_presentacion }}</strong> y crear una <strong>prefactura en borrador</strong>?</p>
+        <dl class="finanzas-vinculada__confirm-summary">
+          <div><dt>Cliente</dt><dd>{{ cotizacion.cliente.nombre_comercial }}</dd></div>
+          <div><dt>Emisor</dt><dd>{{ configuracion.emisor.alias }}</dd></div>
+          <div><dt>Partidas</dt><dd>{{ filas|length }} (se incluyen todas)</dd></div>
+        </dl>
+        <div class="finanzas-vinculada__confirm-note" role="note">
+          <i class="bi bi-shield-check" aria-hidden="true"></i>
+          <span>SiPREs comprobará las claves y unidades SAT, el receptor fiscal vigente y la autorización de Dirección. <strong>No se requiere activar claves del catálogo.</strong></span>
+        </div>
+        <p class="finanzas-vinculada__confirm-footnote"><i class="bi bi-info-circle" aria-hidden="true"></i> Esta operación no timbra ni emite un CFDI.</p>
+      </div>
+      <footer class="finanzas-vinculada__confirm-actions">
+        <button type="button" class="sipres-btn sipres-btn-secondary" data-cancelar-finalizacion>Cancelar</button>
+        <button type="submit" form="form-preparacion-vinculada" name="accion" value="finalizar"
+                class="sipres-btn sipres-btn-primary" data-confirmar-finalizacion>
+          <i class="bi bi-check2-circle" aria-hidden="true"></i> Confirmar y crear prefactura
+        </button>
+      </footer>
+    </section>
+  </div>
+
+  <div class="finanzas-vinculada__dialog-backdrop" data-dialog-backdrop hidden>
+    <section class="finanzas-vinculada__dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-fiscal-title">
+      <header><div><small>MESA DE PREFACTURACIÓN</small><h2 id="dialog-fiscal-title">Clasificar partida <span data-dialog-partida></span></h2></div><button type="button" class="finanzas-vinculada__dialog-close" data-cerrar-partida aria-label="Cerrar"><i class="bi bi-x-lg" aria-hidden="true"></i></button></header>
+      <div class="finanzas-vinculada__dialog-body">
+        <p class="finanzas-vinculada__dialog-concept" data-dialog-concepto></p>
+        <p class="finanzas-vinculada__dialog-meta" data-dialog-meta></p>
+        <div class="finanzas-vinculada__dialog-fields">
+          <div><label for="clave-sat-editor">Clave SAT de producto o servicio</label><input type="text" inputmode="numeric" maxlength="8" id="clave-sat-editor" placeholder="Ej. 39131714" data-editor-clave><small data-clave-ayuda>Consulta la descripción del catálogo local.</small></div>
+          <div><label for="unidad-sat-editor">Clave de unidad SAT</label><input type="text" maxlength="20" id="unidad-sat-editor" placeholder="Ej. MTS, LT, H87 o servicio" data-editor-unidad aria-describedby="unidad-sat-ayuda" autocomplete="off"><small id="unidad-sat-ayuda" data-unidad-ayuda>Escribe una abreviatura o clave y selecciona una unidad existente en el catálogo.</small><div class="finanzas-vinculada__unit-options" data-unidad-sugerencias aria-label="Unidades SAT sugeridas"></div></div>
+        </div>
+        <div class="finanzas-vinculada__dialog-warning"><i class="bi bi-lock" aria-hidden="true"></i> La descripción comercial, cantidad y precio no pueden cambiarse desde Finanzas.</div>
+      </div>
+      <footer><button type="button" class="sipres-btn sipres-btn-secondary" data-cerrar-partida>Cancelar</button><button type="button" class="sipres-btn sipres-btn-primary" data-aplicar-partida><i class="bi bi-check-lg" aria-hidden="true"></i> Aplicar a la partida</button></footer>
+    </section>
+  </div>
+</main>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/modules/finanzas/condiciones_pago.js' %}?v=20261130.1" defer></script><script src="{% static 'js/modules/finanzas/receptor_modal.js' %}?v=20261130.1" defer></script><script src="{% static 'js/modules/finanzas/prefactura_vinculada_ui2.js' %}?v=20261201.rc1b2" defer></script>{% endblock %}

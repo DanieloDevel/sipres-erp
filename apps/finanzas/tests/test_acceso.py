@@ -66,7 +66,7 @@ class FinanzasAccesoTests(TestCase):
         self.assertContains(respuesta, "Gestión de prefacturas, comprobantes fiscales")
         self.assertContains(
             respuesta,
-            "Todavía no hay documentos fiscales registrados en SiPREs",
+            "No hay documentos visibles",
         )
         self.assertContains(respuesta, 'id="sipresNavigationContext"')
         self.assertContains(respuesta, '"tabId": "finanzas-dashboard"')
@@ -83,6 +83,15 @@ class FinanzasAccesoTests(TestCase):
         respuesta = self.client.get(reverse("finanzas:index"))
         self.assertEqual(respuesta.status_code, 200)
         self.assertTemplateUsed(respuesta, "finanzas/index.html")
+
+    def test_bandeja_anterior_redirige_a_finanzas(self):
+        self.client.force_login(self.autorizado)
+        self.assertRedirects(
+            self.client.get(reverse("finanzas:prefacturas") + "?embed=1"),
+            reverse("finanzas:index") + "?embed=1",
+        )
+        self.client.force_login(self.sin_permiso)
+        self.assertEqual(self.client.get(reverse("finanzas:prefacturas")).status_code, 403)
 
     def test_dashboard_acepta_exclusivamente_get(self):
         self.client.force_login(self.autorizado)

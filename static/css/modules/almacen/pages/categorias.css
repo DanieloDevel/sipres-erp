@@ -1,0 +1,404 @@
+/* Almacén · Categorías de productos — UI institucional */
+.embed-main:has(.almacen-categorias-page),
+.embed-main:has(.almacen-categoria-form-page) {
+    padding: var(--sipres-embed-gutter, 10px);
+    background: var(--sipres-bg);
+}
+
+.almacen-categorias-page,
+.almacen-categoria-form-page {
+    display: grid;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0 0 20px;
+    gap: 14px;
+    color: var(--sipres-text);
+}
+
+.almacen-categorias-page__header,
+.almacen-categoria-form-page__header {
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+
+.almacen-categorias-page__header .sipres-page-eyebrow,
+.almacen-categoria-form-page__header .sipres-page-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #001D6C;
+    font-size: .72rem;
+    font-weight: 850;
+    letter-spacing: .075em;
+    text-transform: uppercase;
+}
+
+.almacen-categorias-page__header .sipres-page-title,
+.almacen-categoria-form-page__header .sipres-page-title {
+    margin: 4px 0;
+    font-size: clamp(1.45rem, 2vw, 1.9rem);
+    line-height: 1.12;
+}
+
+.almacen-categorias-page__header .sipres-page-subtitle,
+.almacen-categoria-form-page__header .sipres-page-subtitle {
+    max-width: 82ch;
+    margin: 0;
+    color: var(--sipres-muted);
+}
+
+.almacen-categorias-page__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.almacen-categorias-page__actions .sipres-btn { min-height: 40px; }
+
+.almacen-categorias-search {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    padding: 12px 14px;
+    background: #fff;
+    border: 1px solid #d8e0ec;
+    border-radius: var(--sipres-radius-card);
+    box-shadow: 0 4px 14px rgba(11, 18, 32, .05);
+}
+
+.almacen-categorias-search__field {
+    position: relative;
+    display: block;
+    min-width: 0;
+}
+
+.almacen-categorias-search__field > i {
+    position: absolute;
+    top: 50%;
+    left: 13px;
+    z-index: 2;
+    color: #64748b;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.almacen-categorias-search__field .form-control {
+    min-height: 42px;
+    padding-left: 38px;
+}
+
+.almacen-categorias-search__help {
+    margin: 5px 0 0;
+    color: #64748b;
+    font-size: .74rem;
+    line-height: 1.35;
+}
+
+.almacen-categorias-panel,
+.almacen-categoria-form-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    box-shadow: 0 5px 16px rgba(11, 18, 32, .055);
+}
+
+.almacen-categorias-panel > .sipres-panel__header,
+.almacen-categoria-form-panel > .sipres-panel__header {
+    align-items: center;
+    min-height: 72px;
+    padding: 13px 16px;
+}
+
+.almacen-categorias-panel > .sipres-panel__header h2,
+.almacen-categoria-form-panel > .sipres-panel__header h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sipres-ui2-approved .almacen-categorias-panel > .sipres-panel__header .almacen-categorias-panel__count,
+.sipres-ui2-approved .almacen-categorias-panel > .sipres-panel__header .almacen-categorias-panel__count:hover,
+.sipres-ui2-approved .almacen-categorias-panel > .sipres-panel__header .almacen-categorias-panel__count:focus-visible {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 0 11px;
+    color: #001D6C;
+    background: #FFFFFF;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.almacen-categorias-panel > .sipres-panel__body {
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.almacen-categorias-panel .sipres-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 0;
+    border-radius: 0;
+}
+
+.almacen-categorias-table {
+    width: 100%;
+    min-width: 760px;
+    margin: 0;
+    table-layout: auto;
+}
+
+.sipres-ui2-approved.almacen-categorias-page .almacen-categorias-table thead th {
+    padding: 11px 12px;
+    color: #374151;
+    background: #F3F4F6;
+    border-bottom: 1px solid #d8e0ec;
+    font-size: .7rem;
+    font-weight: 800;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.sipres-ui2-approved.almacen-categorias-page .almacen-categorias-table tbody td {
+    padding: 11px 12px;
+    color: #273244;
+    background: #fff;
+    border-bottom: 1px solid #e5e9f0;
+    vertical-align: middle;
+}
+
+.almacen-categorias-table tbody tr:last-child > td { border-bottom: 0; }
+
+.almacen-categorias-table__name {
+    color: #172033;
+    font-weight: 850;
+}
+
+.almacen-categorias-table__description {
+    display: block;
+    max-width: 70ch;
+    color: #526175;
+    line-height: 1.4;
+}
+
+.almacen-categorias-table__products {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    min-height: 30px;
+    padding: 0 9px;
+    color: #001D6C;
+    background: #e8eefc;
+    border-radius: 999px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.almacen-categorias-table .sipres-btn-table-action {
+    min-width: 92px;
+    white-space: nowrap;
+}
+
+.sipres-ui2-approved.almacen-categorias-page .almacen-categorias-table [data-server-empty] > td,
+.sipres-ui2-approved.almacen-categorias-page .almacen-categorias-table [data-local-empty] > td {
+    padding: 16px;
+    background: #fff;
+}
+
+.sipres-ui2-approved .almacen-categorias-empty {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    min-height: 176px;
+    margin: 0;
+    padding: 26px 18px;
+    text-align: center;
+    background: #f8fafc;
+    border: 1px dashed #9fb2d1;
+    border-radius: 10px;
+}
+
+.sipres-ui2-approved .almacen-categorias-empty > i {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 10px;
+    color: #001D6C;
+    background: #dfe7fa;
+    border-radius: 50%;
+    font-size: 1.2rem;
+}
+
+.sipres-ui2-approved .almacen-categorias-empty h3 {
+    margin: 0 0 4px;
+    color: #111827;
+    font-size: .95rem;
+    font-weight: 800;
+}
+
+.sipres-ui2-approved .almacen-categorias-empty p {
+    margin: 0;
+    color: #64748b;
+    font-size: .78rem;
+}
+
+.almacen-categorias-filter-modal .modal-content {
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--sipres-radius-modal);
+}
+
+.sipres-ui2-approved .almacen-categorias-filter-modal .modal-content > .modal-header {
+    padding: 14px 16px;
+    color: #fff;
+    background-color: #001D6C;
+    border: 0;
+}
+
+.almacen-categorias-filter-modal__heading {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+}
+
+.almacen-categorias-filter-modal__heading > i {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    color: #fff;
+    background: rgba(255, 255, 255, .14);
+    border-radius: 10px;
+}
+
+.almacen-categorias-filter-modal__heading h2 {
+    margin: 0;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.almacen-categorias-filter-modal__heading p {
+    margin: 3px 0 0;
+    color: #dfe7fa;
+    font-size: .74rem;
+}
+
+.almacen-categorias-filter-modal .modal-body {
+    padding: 16px;
+    background: #fff;
+}
+
+.almacen-categorias-filter-modal .modal-body .form-label {
+    color: #263449;
+    font-weight: 750;
+}
+
+.almacen-categorias-filter-modal .modal-footer {
+    gap: 8px;
+    padding: 12px 16px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+}
+
+.almacen-categoria-form-panel > .sipres-panel__body { padding: 16px; }
+
+.almacen-categoria-form {
+    display: grid;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+}
+
+.almacen-categoria-form__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(220px, .7fr);
+    gap: 16px;
+    align-items: end;
+}
+
+.almacen-categoria-form__field { min-width: 0; }
+.almacen-categoria-form__field--full { grid-column: 1 / -1; }
+.almacen-categoria-form__field--status { max-width: 320px; }
+
+.almacen-categoria-form__field .form-label {
+    margin-bottom: 6px;
+    color: #263449;
+    font-size: .82rem;
+    font-weight: 750;
+}
+
+.almacen-categoria-form__field .form-control {
+    width: 100%;
+    min-height: 42px;
+}
+
+.almacen-categoria-form__field textarea.form-control {
+    min-height: 92px;
+    resize: vertical;
+}
+
+.almacen-categoria-form__status {
+    display: flex;
+    align-items: center;
+    min-height: 42px;
+    padding: 9px 12px;
+    background: #f8fafc;
+    border: 1px solid #d8e0ec;
+    border-radius: var(--sipres-radius-control);
+}
+
+.almacen-categoria-form__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 14px;
+    border-top: 1px solid #e2e8f0;
+}
+
+@media (max-width: 767.98px) {
+    .almacen-categorias-page__header,
+    .almacen-categoria-form-page__header {
+        align-items: flex-start;
+    }
+
+    .almacen-categorias-page__actions,
+    .almacen-categoria-form-page__header .sipres-page-actions {
+        width: 100%;
+    }
+
+    .almacen-categorias-page__actions .sipres-btn { flex: 1 1 150px; }
+    .almacen-categorias-panel > .sipres-panel__header { align-items: flex-start; }
+    .almacen-categoria-form__grid { grid-template-columns: 1fr; }
+    .almacen-categoria-form__field--full { grid-column: auto; }
+}
+
+@media (max-width: 575.98px) {
+    .almacen-categorias-filter-modal .modal-footer,
+    .almacen-categoria-form__actions {
+        align-items: stretch;
+        flex-direction: column-reverse;
+    }
+
+    .almacen-categorias-filter-modal .modal-footer .sipres-btn,
+    .almacen-categoria-form__actions .sipres-btn {
+        width: 100%;
+    }
+}

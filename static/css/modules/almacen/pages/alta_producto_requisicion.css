@@ -1,25 +1,141 @@
-/* El formulario es el .modal-content para conservar el scroll nativo de Bootstrap. */
+/* Modal exclusivo del alta contextual de productos durante validación de requisiciones.
+   Cambios de presentación; se conservan nombres, IDs y controles del formulario original. */
+#modalAltaProductoRequisicion {
+    --alta-acento: #001D6C;
+    --alta-fondo: #f5f7fc;
+    --alta-texto: #132544;
+    --alta-borde: #dce4f0;
+}
+#modalAltaProductoRequisicion .modal-dialog {
+    --bs-modal-width: 1120px;
+    max-width: min(1120px, calc(100vw - 32px));
+    width: min(1120px, calc(100vw - 32px));
+}
 #modalAltaProductoRequisicion .modal-content {
-    max-height: calc(100dvh - 2rem);
+    max-height: calc(100dvh - 32px);
     overflow: hidden;
+    border: 0;
+    border-radius: 14px;
+    box-shadow: 0 24px 65px rgba(6, 22, 60, .24);
 }
-
-#modalAltaProductoRequisicion .modal-header,
-#modalAltaProductoRequisicion .modal-footer {
+#modalAltaProductoRequisicion .modal-header {
+    background: var(--alta-acento);
+    color: white;
+    border: 0;
+    padding: 16px 22px;
     flex: 0 0 auto;
+    align-items: flex-start;
 }
-
+#modalAltaProductoRequisicion .modal-header .btn-close { margin-top: 4px; opacity: .9; }
+#modalAltaProductoRequisicion .almacen-alta-producto__titulo { min-width: 0; }
+#modalAltaProductoRequisicion .almacen-alta-producto__kicker {
+    display: block; color: #c9d8fd; font-size: .69rem; font-weight: 800;
+    letter-spacing: .065em; margin-bottom: 4px;
+}
+#modalAltaProductoRequisicion .modal-title { color: white; font-size: 1.25rem; font-weight: 800; line-height: 1.3; }
+#modalAltaProductoRequisicion .almacen-alta-producto__titulo p { color: #dce7ff; margin: 4px 0 0; font-size: .8rem; }
 #modalAltaProductoRequisicion .modal-body {
-    min-height: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    -webkit-overflow-scrolling: touch;
+    min-height: 0; overflow-y: auto; overflow-x: hidden;
+    overscroll-behavior: contain; scrollbar-gutter: stable;
+    -webkit-overflow-scrolling: touch; background: var(--alta-fondo);
+    padding: 15px 19px 18px;
 }
-
-@media (max-width: 575.98px) {
-    #modalAltaProductoRequisicion .modal-content {
-        max-height: calc(100dvh - 1rem);
-    }
+#modalAltaProductoRequisicion .modal-footer {
+    border-top: 1px solid var(--alta-borde);
+    flex: 0 0 auto; justify-content: space-between; align-items: center;
+    gap: 10px; padding: 11px 18px; background: white;
+}
+#modalAltaProductoRequisicion .modal-footer small { color: #637796; font-size: .73rem; }
+#modalAltaProductoRequisicion .almacen-alta-producto__acciones { display: flex; gap: 8px; }
+#modalAltaProductoRequisicion .almacen-alta-producto__seccion,
+#modalAltaProductoRequisicion .almacen-alta-producto__avanzado {
+    border: 1px solid var(--alta-borde); background: white;
+    border-radius: 10px; padding: 15px 16px; margin: 0 0 11px;
+}
+#modalAltaProductoRequisicion .almacen-alta-producto__seccion-cabecera {
+    display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-bottom: 12px;
+}
+#modalAltaProductoRequisicion .almacen-alta-producto__seccion h3 { color: var(--alta-acento); font-size: .93rem; font-weight: 800; margin: 0 0 3px; }
+#modalAltaProductoRequisicion .almacen-alta-producto__seccion h3 .bi { margin-right: 6px; }
+#modalAltaProductoRequisicion .almacen-alta-producto__seccion p { font-size: .75rem; color: #62728b; margin: 0; }
+#modalAltaProductoRequisicion .almacen-alta-producto__etiqueta {
+    background: #eff4ff; color: var(--alta-acento); border-radius: 30px;
+    padding: 5px 10px; white-space: nowrap; font-weight: 700; font-size: .68rem;
+}
+#modalAltaProductoRequisicion .almacen-alta-producto__buscar {
+    background: #fdfefe; border-left: 3px solid #0f62ff;
+}
+#modalAltaProductoRequisicion .almacen-alta-producto__busqueda-control { display: flex; gap: 8px; }
+#modalAltaProductoRequisicion .almacen-alta-producto__busqueda-control input { flex: 1 1 auto; min-width: 0; }
+#modalAltaProductoRequisicion .almacen-alta-producto__busqueda-control button { white-space: nowrap; }
+#modalAltaProductoRequisicion .almacen-alta-producto__resultados { margin-top: 6px; font-size: .72rem; color: #66738a; }
+#modalAltaProductoRequisicion .almacen-alta-producto__resultados .border { border-color: #dce7fa !important; background: #f7faff; }
+#modalAltaProductoRequisicion .almacen-alta-producto__campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+#modalAltaProductoRequisicion .almacen-alta-producto__campos--principales { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#modalAltaProductoRequisicion .almacen-alta-producto__campos--principales > .almacen-alta-producto__campo { grid-column: span 2; }
+#modalAltaProductoRequisicion .almacen-alta-producto__campo--codigo { grid-column: span 2 !important; }
+#modalAltaProductoRequisicion .almacen-alta-producto__campo--nombre { grid-column: span 4 !important; }
+#modalAltaProductoRequisicion .almacen-alta-producto__campo--descripcion { grid-column: 1 / -1 !important; }
+#modalAltaProductoRequisicion .almacen-alta-producto__campo { min-width: 0; }
+#modalAltaProductoRequisicion .almacen-alta-producto__campo label:not(.form-check) {
+    display: block; font-size: .76rem; font-weight: 700; color: var(--alta-texto); margin-bottom: 5px;
+}
+#modalAltaProductoRequisicion .almacen-alta-producto__campo label span[aria-label="obligatorio"] { color: #ca2c37; }
+#modalAltaProductoRequisicion .almacen-alta-producto__campo .form-control,
+#modalAltaProductoRequisicion .almacen-alta-producto__campo .form-select,
+#modalAltaProductoRequisicion .almacen-alta-producto__busqueda-control .form-control {
+    min-height: 36px; border-color: #d3dce9; font-size: .84rem;
+}
+#modalAltaProductoRequisicion .almacen-alta-producto__campo textarea { min-height: 65px; resize: vertical; }
+#modalAltaProductoRequisicion .almacen-alta-producto__campo small { display: block; color: #71809a; font-size: .68rem; margin-top: 3px; }
+#modalAltaProductoRequisicion .almacen-alta-producto__campo--codigo input { background: #f1f4f8; color: #284a7c; font-weight: 700; }
+#modalAltaProductoRequisicion .almacen-alta-producto__campo--destino .almacen-ubicacion-seleccionada {
+    min-height: 36px; display: flex; align-items: center; gap: 8px;
+    background: #f8faff; border: 1px solid #dce4f0; border-radius: 7px;
+    padding: 7px 11px; font-size: .77rem; color: #536580;
+}
+#modalAltaProductoRequisicion .almacen-alta-producto__selector-mapa {
+    grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+}
+#modalAltaProductoRequisicion .almacen-alta-producto__selector-mapa .form-select { flex: 1; min-width: 210px; margin: 0; }
+#modalAltaProductoRequisicion .almacen-alta-producto__selector-mapa .form-text { flex-basis: 100%; margin: 0; }
+#modalAltaProductoRequisicion .almacen-alta-producto__avanzado { padding: 0; }
+#modalAltaProductoRequisicion .almacen-alta-producto__avanzado summary {
+    display: flex; gap: 10px; align-items: center; list-style: none;
+    cursor: pointer; padding: 13px 16px; color: var(--alta-acento);
+}
+#modalAltaProductoRequisicion .almacen-alta-producto__avanzado summary::-webkit-details-marker { display: none; }
+#modalAltaProductoRequisicion .almacen-alta-producto__avanzado-icono {
+    width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+    background: #eaf1ff; flex: 0 0 auto;
+}
+#modalAltaProductoRequisicion .almacen-alta-producto__avanzado-titulo { flex: 1; min-width: 0; }
+#modalAltaProductoRequisicion .almacen-alta-producto__avanzado-titulo strong { display:block; font-size: .85rem; }
+#modalAltaProductoRequisicion .almacen-alta-producto__avanzado-titulo small { display:block; font-size: .71rem; color: #657894; margin-top: 2px; }
+#modalAltaProductoRequisicion .almacen-alta-producto__avanzado-flecha { transition:transform .2s ease; }
+#modalAltaProductoRequisicion .almacen-alta-producto__avanzado[open] .almacen-alta-producto__avanzado-flecha { transform: rotate(180deg); }
+#modalAltaProductoRequisicion .almacen-alta-producto__avanzado-contenido { padding: 0 16px 16px; border-top:1px solid #ecf0f7; padding-top: 13px; }
+#modalAltaProductoRequisicion .almacen-alta-producto__campo--checks {
+    grid-column:1 / -1; display:flex; flex-wrap: wrap; gap: 10px 20px;
+    padding:8px 10px; background:#f8faff; border-radius:8px;
+}
+#modalAltaProductoRequisicion .almacen-alta-producto__campo--checks .form-check { display:flex; align-items:center; gap:8px; margin:0; }
+#modalAltaProductoRequisicion .almacen-alta-producto__campo--checks .form-check-label { font-size: .76rem; font-weight: 600; }
+@supports selector(:has(*)) {
+    #modalAltaProductoRequisicion .almacen-alta-producto__avanzado:not(:has([name="maneja_caducidad"]:checked)) .almacen-alta-producto__campo--caducidad { display: none; }
+    #modalAltaProductoRequisicion .almacen-alta-producto__avanzado:not(:has([name="maneja_obsolescencia"]:checked)) .almacen-alta-producto__campo--obsolescencia { display: none; }
+}
+@media (max-width: 767.98px) {
+    #modalAltaProductoRequisicion .modal-dialog { max-width:100vw; width: 100vw; height:100dvh; margin:0; }
+    #modalAltaProductoRequisicion .modal-content { max-height:100dvh; height:100dvh; border-radius:0; }
+    #modalAltaProductoRequisicion .modal-body { padding: 11px; }
+    #modalAltaProductoRequisicion .almacen-alta-producto__campos,
+    #modalAltaProductoRequisicion .almacen-alta-producto__campos--principales { grid-template-columns: minmax(0,1fr); }
+    #modalAltaProductoRequisicion .almacen-alta-producto__campos--principales > .almacen-alta-producto__campo,
+    #modalAltaProductoRequisicion .almacen-alta-producto__campo--codigo,
+    #modalAltaProductoRequisicion .almacen-alta-producto__campo--nombre,
+    #modalAltaProductoRequisicion .almacen-alta-producto__campo--descripcion { grid-column:1 / -1 !important; }
+    #modalAltaProductoRequisicion .modal-footer small { display:none; }
+    #modalAltaProductoRequisicion .modal-footer { justify-content: flex-end; padding: 10px 12px; }
+    #modalAltaProductoRequisicion .almacen-alta-producto__seccion-cabecera { flex-direction: column; gap:6px; }
 }

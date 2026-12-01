@@ -1,13 +1,13 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
 {% block title %}Compras | SiPREs{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}?v=20261123.1">{% endblock %}
 {% block content %}
-<main class="compras-page compras-ui2c sipres-page container-fluid">
-  <header class="compras-header sipres-page-header">
+<main class="compras-page compras-ui2c compras-dashboard-page sipres-page sipres-ui2-approved">
+  <header class="compras-header compras-dashboard-header sipres-page-header">
     <div class="sipres-page-header__content">
-      <span class="compras-kicker sipres-page-eyebrow"><i class="bi bi-cart-check"></i> Compras</span>
-      <h1 class="sipres-page-title">Panel principal</h1>
+      <span class="compras-kicker sipres-page-eyebrow"><i class="bi bi-cart-check" aria-hidden="true"></i> Compras</span>
+      <h1 class="sipres-page-title"><i class="bi bi-cart3" aria-hidden="true"></i> Panel principal</h1>
       <p class="sipres-page-subtitle">Necesidades de material recibidas desde servicios y reabastecimiento.</p>
     </div>
     <div class="sipres-page-actions">
@@ -17,26 +17,52 @@
   </header>
 
   <section class="compras-metrics" aria-label="Resumen de solicitudes">
-    <div class="compras-metric"><span>Total recibidas</span><strong>{{ resumen.total|default:0 }}</strong></div>
-    <div class="compras-metric"><span>Servicios</span><strong>{{ resumen.servicios|default:0 }}</strong></div>
-    <div class="compras-metric"><span>Reabastecimiento</span><strong>{{ resumen.reabastecimientos|default:0 }}</strong></div>
+    <article class="sipres-panel sipres-panel--kpi compras-dashboard-kpi">
+      <div class="sipres-panel__header"><span><i class="bi bi-inboxes" aria-hidden="true"></i> Total recibidas</span></div>
+      <div class="sipres-panel__body"><strong>{{ resumen.total|default:0 }}</strong></div>
+    </article>
+    <article class="sipres-panel sipres-panel--kpi compras-dashboard-kpi">
+      <div class="sipres-panel__header"><span><i class="bi bi-tools" aria-hidden="true"></i> Servicios</span></div>
+      <div class="sipres-panel__body"><strong>{{ resumen.servicios|default:0 }}</strong></div>
+    </article>
+    <article class="sipres-panel sipres-panel--kpi compras-dashboard-kpi">
+      <div class="sipres-panel__header"><span><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Reabastecimiento</span></div>
+      <div class="sipres-panel__body"><strong>{{ resumen.reabastecimientos|default:0 }}</strong></div>
+    </article>
   </section>
 
-  <section class="card compras-card sipres-card">
-    <div class="card-body">
-      <div class="compras-section-header"><h2 class="sipres-card__title">Solicitudes recientes</h2></div>
-      <div class="table-responsive sipres-table-wrap">
-        <table class="table sipres-table align-middle">
+  <section class="sipres-panel sipres-panel--table compras-dashboard-recent" aria-labelledby="solicitudesRecientesTitle">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="solicitudesRecientesTitle"><i class="bi bi-clock-history" aria-hidden="true"></i> Solicitudes recientes</h2>
+        <p>Últimas necesidades de material recibidas por el área de Compras.</p>
+      </div>
+    </div>
+    <div class="sipres-panel__body">
+      {% if recientes %}
+      <div class="sipres-table-wrap compras-dashboard-table-wrap">
+        <table class="sipres-table compras-dashboard-table align-middle">
           <thead><tr><th>Folio</th><th>Origen</th><th>Prioridad</th><th>Responsable</th><th>Fecha</th></tr></thead>
           <tbody>
           {% for item in recientes %}
-            <tr><td><a href="{% url 'compras:solicitud_detalle' item.pk %}?embed=1">{{ item.folio }}</a></td><td>{{ item.get_origen_display }}</td><td>{{ item.get_prioridad_display }}</td><td>{{ item.solicitada_por.get_full_name|default:item.solicitada_por.username }}</td><td>{{ item.creado_en|date:'d/m/Y H:i' }}</td></tr>
-          {% empty %}
-            <tr><td colspan="5" class="compras-empty" role="status"><i class="bi bi-inbox"></i><strong>No hay solicitudes de compra</strong><span>Las solicitudes recibidas aparecerán en esta bandeja.</span></td></tr>
+            <tr>
+              <td><a class="compras-dashboard-folio" href="{% url 'compras:solicitud_detalle' item.pk %}?embed=1">{{ item.folio }}</a></td>
+              <td>{{ item.get_origen_display }}</td>
+              <td><span class="sipres-badge {% if item.prioridad == 'URGENTE' %}sipres-badge--danger{% elif item.prioridad == 'ALTA' %}sipres-badge--warning{% else %}sipres-badge--muted{% endif %}">{{ item.get_prioridad_display }}</span></td>
+              <td>{{ item.solicitada_por.get_full_name|default:item.solicitada_por.username }}</td>
+              <td>{{ item.creado_en|date:'d/m/Y H:i' }}</td>
+            </tr>
           {% endfor %}
           </tbody>
         </table>
       </div>
+      {% else %}
+      <div class="sipres-empty-state sipres-empty-state--compact compras-dashboard-empty" role="status">
+        <i class="bi bi-inbox" aria-hidden="true"></i>
+        <h4>No hay solicitudes de compra</h4>
+        <p>Las solicitudes recibidas aparecerán en esta bandeja.</p>
+      </div>
+      {% endif %}
     </div>
   </section>
 </main>

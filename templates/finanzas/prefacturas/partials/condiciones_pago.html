@@ -1,0 +1,19 @@
+<fieldset class="mt-3" data-condiciones-pago data-regimen="{{ regimen_condiciones }}" data-rfc="{{ rfc_condiciones }}" style="min-width:0">
+  <legend class="h6 fw-bold mb-2">Condiciones fiscales y de pago</legend>
+  {% if resumen_pagos %}
+  <div class="finanzas-mesa__payment-note mb-2">
+    <strong>Pagos comerciales en Ventas</strong><br>
+    Registrados: ${{ resumen_pagos.recibido|floatformat:2 }} · Saldo: ${{ resumen_pagos.saldo|floatformat:2 }}<br>
+    {% if resumen_pagos.consistente %}<span>Sugerencia: {{ resumen_pagos.sugerencia }}. Confirma según el cobro real y el emisor.</span>{% else %}<span>Los registros de pagos y el control de anticipo no coinciden; verifica antes de elegir.</span>{% endif %}
+    <br><small>Consulta informativa. No se registran ni se aplican pagos fiscales.</small>
+  </div>{% endif %}
+  <div class="row g-2">
+    <div class="col-12 {% if condiciones_en_detalle %}col-md-4{% endif %}"><label for="id_metodo_pago" class="form-label">Método de pago</label>
+      <select name="metodo_pago" id="id_metodo_pago" class="form-select"><option value="">Seleccionar método</option>{% for clave, texto in metodos_pago %}<option value="{{ clave }}" {% if condiciones.metodo_pago == clave %}selected{% endif %}>{{ clave }} — {{ texto }}</option>{% endfor %}</select></div>
+    <div class="col-12 {% if condiciones_en_detalle %}col-md-4{% endif %}"><label for="id_forma_pago" class="form-label">Forma de pago</label>
+      <select name="forma_pago" id="id_forma_pago" class="form-select"><option value="">Seleccionar forma</option>{% for clave, texto in formas_pago %}<option value="{{ clave }}" {% if condiciones.forma_pago == clave %}selected{% endif %}>{{ clave }} — {{ texto }}</option>{% endfor %}</select></div>
+    <div class="col-12 {% if condiciones_en_detalle %}col-md-4{% endif %}"><label for="id_uso_cfdi" class="form-label">Uso CFDI</label>
+      <select name="uso_cfdi" id="id_uso_cfdi" class="form-select"><option value="">Seleccionar uso fiscal</option>{% for clave, datos in usos_cfdi %}<option value="{{ clave }}" data-regimenes="{{ datos.1 }}" data-fisica="{% if datos.2 %}1{% else %}0{% endif %}" {% if condiciones.uso_cfdi == clave %}selected{% endif %}>{{ clave }} — {{ datos.0 }}</option>{% endfor %}</select></div>
+  </div>
+  <p class="small text-muted mt-2 mb-0" data-condiciones-aviso aria-live="polite">Confirma los datos con el receptor. Documento preliminar, sin timbrado.</p>
+</fieldset>

@@ -1,7 +1,109 @@
-{% extends 'base/base_embed.html' %}{% load static permisos_tags %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/entregas_internas.css' %}">{% endblock %}
-{% block content %}{% acceso_operativo_almacen request.user as almacen_operativo %}<main class="sipres-page entrega-interna-page">
-<header class="sipres-page-header"><div><h1 class="sipres-page-title">Abastecimiento interno</h1><p class="sipres-page-subtitle">Entregas de material de oficina respaldadas por vale físico.</p></div>{% if almacen_operativo %}<a class="sipres-btn sipres-btn-primary" href="{% url 'almacen:entrega_interna_registrar' %}?embed=1"><i class="bi bi-box-arrow-up-right"></i> Registrar entrega</a>{% endif %}</header>
-<section class="sipres-card sipres-card--compact"><form method="get" class="entrega-interna-busqueda"><input type="hidden" name="embed" value="1"><input class="sipres-input" name="q" value="{{ q }}" placeholder="Folio, trabajador o material"><button class="sipres-btn sipres-btn-secondary"><i class="bi bi-search"></i> Buscar</button></form></section>
-<section class="sipres-card"><div class="sipres-table-wrap"><table class="sipres-table"><thead><tr><th>Folio</th><th>Trabajador</th><th>Materiales</th><th>Estado</th><th>Fecha</th><th>Almacenista</th><th></th></tr></thead><tbody>{% for entrega in pagina %}<tr><td><strong>{{ entrega.folio }}</strong></td><td>{{ entrega.trabajador.nombre_completo }}<small>{{ entrega.trabajador.area }}</small></td><td>{{ entrega.detalles.count }} partida{{ entrega.detalles.count|pluralize }}</td><td><span class="sipres-badge">{{ entrega.get_estado_display }}</span></td><td>{{ entrega.fecha_entrega|date:"d/m/Y H:i" }}</td><td>{{ entrega.almacenista.get_full_name|default:entrega.almacenista.username }}</td><td><a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:entrega_interna_detalle' entrega.pk %}?embed=1"><i class="bi bi-eye"></i> Abrir</a></td></tr>{% empty %}<tr><td colspan="7" class="entrega-interna-vacio">Aún no hay entregas internas.</td></tr>{% endfor %}</tbody></table></div></section>
-</main>{% endblock %}
+{% extends 'base/base_embed.html' %}
+{% load static permisos_tags %}
+{% block title %}Abastecimiento interno | SiPREs{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/entregas_internas.css' %}?v=20261124.ui3.1">
+{% endblock %}
+{% block content %}
+{% acceso_operativo_almacen request.user as almacen_operativo %}
+<main class="sipres-page entrega-interna-page entrega-interna-index" id="entregasInternasPage">
+  <header class="entrega-interna-page-header">
+    <div class="entrega-interna-page-header__text">
+      <span class="entrega-interna-eyebrow"><i class="bi bi-box-seam" aria-hidden="true"></i> Almacén</span>
+      <h1>Abastecimiento interno</h1>
+      <p>Entregas de material de oficina respaldadas por vale físico.</p>
+    </div>
+    <div class="entrega-interna-header-actions">
+      {% if almacen_operativo %}
+      <a class="sipres-btn sipres-btn-primary entrega-interna-primary" href="{% url 'almacen:entrega_interna_registrar' %}?embed=1">
+        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Registrar entrega
+      </a>
+      {% endif %}
+    </div>
+  </header>
+
+  <form method="get" class="entrega-interna-search" id="entregaInternaSearchForm" role="search">
+    <input type="hidden" name="embed" value="1">
+    <label for="entregaInternaSearch" class="visually-hidden">Buscar entregas por folio, trabajador o material</label>
+    <div class="entrega-interna-search__input">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" id="entregaInternaSearch" name="q" value="{{ q }}" autocomplete="off"
+             placeholder="Buscar por folio, trabajador o material..." aria-describedby="entregaInternaSearchHelp">
+    </div>
+    <p id="entregaInternaSearchHelp">Filtra instantáneamente las filas de esta página. Presiona Enter para consultar todo el historial.</p>
+  </form>
+
+  <section class="entrega-interna-panel entrega-interna-panel--table" aria-labelledby="entregasInternasTitulo">
+    <div class="entrega-interna-panel__header">
+      <div>
+        <h2 id="entregasInternasTitulo"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Entregas internas registradas</h2>
+        <p>Consulta los vales, materiales entregados y responsables de cada movimiento.</p>
+      </div>
+      <span class="entrega-interna-count" id="entregaInternaVisibleCount" aria-live="polite">{{ pagina.object_list|length }} visibles</span>
+    </div>
+    <div class="entrega-interna-panel__body entrega-interna-panel__body--table">
+      <div class="sipres-table-wrap entrega-interna-table-wrap">
+        <table class="sipres-table entrega-interna-table" id="entregaInternaTable">
+          <thead><tr>
+            <th scope="col">Folio</th>
+            <th scope="col">Trabajador</th>
+            <th scope="col">Materiales</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Fecha</th>
+            <th scope="col">Almacenista</th>
+            <th scope="col">Acciones</th>
+          </tr></thead>
+          <tbody>
+            {% for entrega in pagina %}
+            <tr class="entrega-interna-row" data-entrega-search="{{ entrega.folio }} {{ entrega.trabajador.nombre_completo }} {{ entrega.trabajador.area }} {{ entrega.get_estado_display }} {{ entrega.almacenista.get_full_name|default:entrega.almacenista.username }} {% for detalle in entrega.detalles.all %} {{ detalle.producto_nombre }} {{ detalle.producto_codigo }} {% endfor %}">
+              <td><strong class="entrega-interna-folio">{{ entrega.folio }}</strong></td>
+              <td><strong>{{ entrega.trabajador.nombre_completo }}</strong><small>{{ entrega.trabajador.area }}</small></td>
+              <td>{{ entrega.detalles.count }} partida{{ entrega.detalles.count|pluralize }}</td>
+              <td><span class="sipres-badge entrega-interna-state">{{ entrega.get_estado_display }}</span></td>
+              <td class="entrega-interna-date">{{ entrega.fecha_entrega|date:"d/m/Y H:i" }}</td>
+              <td>{{ entrega.almacenista.get_full_name|default:entrega.almacenista.username }}</td>
+              <td class="entrega-interna-actions-cell">
+                <a class="sipres-btn sipres-btn-outline entrega-interna-table-action" href="{% url 'almacen:entrega_interna_detalle' entrega.pk %}?embed=1">
+                  <i class="bi bi-eye" aria-hidden="true"></i> Abrir
+                </a>
+              </td>
+            </tr>
+            {% empty %}
+            <tr class="entrega-interna-empty-server"><td colspan="7">
+              <div class="entrega-interna-empty">
+                <i class="bi bi-inboxes" aria-hidden="true"></i>
+                <strong>{% if q %}No se encontraron entregas{% else %}Todavía no hay entregas internas{% endif %}</strong>
+                <span>{% if q %}Prueba con otro folio, trabajador o material.{% else %}Las entregas respaldadas por vales aparecerán aquí.{% endif %}</span>
+              </div>
+            </td></tr>
+            {% endfor %}
+            <tr class="entrega-interna-empty-local" id="entregaInternaEmptyLocal" hidden><td colspan="7">
+              <div class="entrega-interna-empty">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <strong>No se encontraron coincidencias</strong>
+                <span>Modifica el término de búsqueda o presiona Enter para buscar en todo el historial.</span>
+              </div>
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% if pagina.paginator.num_pages > 1 %}
+    <nav class="entrega-interna-pagination" aria-label="Páginas de entregas internas">
+      <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }} · {{ pagina.paginator.count }} registros</span>
+      <div class="entrega-interna-pagination__buttons">
+        {% if pagina.has_previous %}
+          <a class="sipres-btn sipres-btn-secondary" href="?embed=1&amp;q={{ q|urlencode }}&amp;page={{ pagina.previous_page_number }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior</a>
+        {% endif %}
+        {% if pagina.has_next %}
+          <a class="sipres-btn sipres-btn-secondary" href="?embed=1&amp;q={{ q|urlencode }}&amp;page={{ pagina.next_page_number }}">Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        {% endif %}
+      </div>
+    </nav>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/modules/almacen/entregas_internas_index.js' %}?v=20261124.ui3.1"></script>
+{% endblock %}

@@ -1,0 +1,24 @@
+/* SiPREs UI 2.0 | Confirmación de prefactura vinculada */
+.finanzas-vinculada__confirm-backdrop{position:fixed;inset:0;z-index:10010;background:rgba(12,23,47,.64);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+.finanzas-vinculada__confirm-backdrop[hidden]{display:none!important}
+.finanzas-vinculada__confirm-dialog{width:min(580px,100%);max-height:min(94vh,740px);overflow:auto;background:#fff;color:#19243c;border:1px solid #d7e0ef;border-radius:12px;box-shadow:0 24px 80px rgba(3,18,44,.35);outline:none}
+.finanzas-vinculada__confirm-head{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#001d6c;color:#fff;padding:16px 19px}
+.finanzas-vinculada__confirm-title-wrap{display:flex;align-items:center;gap:12px;min-width:0}
+.finanzas-vinculada__confirm-symbol{width:38px;height:38px;display:grid;place-items:center;background:rgba(255,255,255,.15);border-radius:10px;font-size:19px;flex:none}
+.finanzas-vinculada__confirm-head small{display:block;color:#c9d9ff;font-size:10px;font-weight:700;letter-spacing:.06em}
+.finanzas-vinculada__confirm-head h2{font-size:17px;line-height:1.3;margin:3px 0 0;color:#fff;font-weight:750}
+.finanzas-vinculada__confirm-x{border:0;background:transparent;color:#fff;font-size:18px;line-height:1;padding:7px;border-radius:6px}
+.finanzas-vinculada__confirm-x:hover,.finanzas-vinculada__confirm-x:focus-visible{background:rgba(255,255,255,.16)}
+.finanzas-vinculada__confirm-content{padding:18px 19px 14px}
+.finanzas-vinculada__confirm-content>p:first-child{font-size:14px;line-height:1.55;margin:0 0 15px}
+.finanzas-vinculada__confirm-summary{display:grid;grid-template-columns:1.3fr 1fr;gap:11px;margin:0 0 15px}
+.finanzas-vinculada__confirm-summary>div{padding:11px 12px;border:1px solid #dce3ed;border-radius:8px;background:#f7f9fd;min-width:0}
+.finanzas-vinculada__confirm-summary>div:last-child{grid-column:1/-1}
+.finanzas-vinculada__confirm-summary dt{font-size:10px;color:#62738b;font-weight:700;margin-bottom:3px}
+.finanzas-vinculada__confirm-summary dd{font-size:13px;color:#1b2a42;font-weight:750;margin:0;overflow-wrap:anywhere}
+.finanzas-vinculada__confirm-note{display:flex;align-items:flex-start;gap:10px;padding:12px;border-radius:8px;background:#eef5ff;border:1px solid #c8dbfa;font-size:12px;line-height:1.5;color:#26466e}
+.finanzas-vinculada__confirm-note i{font-size:17px;flex:none;color:#1552ad}
+.finanzas-vinculada__confirm-footnote{font-size:11px!important;color:#66778e;margin:11px 0 0!important}
+.finanzas-vinculada__confirm-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;padding:13px 19px;border-top:1px solid #e0e6ef;background:#fff}
+.finanzas-vinculada__confirm-actions .sipres-btn{font-size:12px;white-space:normal}
+@media(max-width:510px){.finanzas-vinculada__confirm-backdrop{padding:10px}.finanzas-vinculada__confirm-head{padding:14px}.finanzas-vinculada__confirm-head h2{font-size:15px}.finanzas-vinculada__confirm-content{padding:15px}.finanzas-vinculada__confirm-summary{grid-template-columns:1fr;gap:8px}.finanzas-vinculada__confirm-summary>div:last-child{grid-column:auto}.finanzas-vinculada__confirm-actions{padding:12px 15px;flex-direction:column-reverse;align-items:stretch}.finanzas-vinculada__confirm-actions .sipres-btn{width:100%;justify-content:center}}

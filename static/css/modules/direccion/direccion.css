@@ -215,6 +215,64 @@
     max-width: 100% !important;
 }
 
+.direccion-dashboard-charts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    margin-top: 10px;
+}
+
+.direccion-dashboard-chart-column,
+.direccion-dashboard-chart {
+    min-width: 0;
+}
+
+.direccion-dashboard-chart-column .ui-card {
+    height: 100%;
+}
+
+.direccion-dashboard-chart-column > .sipres-panel--chart {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+}
+
+.direccion-dashboard-chart {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 300px;
+}
+
+.direccion-dashboard-chart-empty {
+    display: grid;
+    place-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 100%;
+    padding: 20px;
+    color: var(--sipres-muted);
+    background: var(--sipres-surface-muted);
+    border: 1px dashed var(--sipres-border-strong);
+    border-radius: var(--sipres-radius-field);
+    text-align: center;
+}
+
+.direccion-dashboard-chart-empty[hidden] {
+    display: none;
+}
+
+.direccion-dashboard-chart-empty i {
+    color: var(--sipres-primary);
+    font-size: 1.45rem;
+}
+
+.direccion-dashboard-chart-empty span {
+    font-size: .82rem;
+    font-weight: 700;
+}
+
 .direccion-dashboard-filter-card {
     padding: 17px;
 }
@@ -234,14 +292,17 @@
 
 .direccion-dashboard-kpis {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    margin-top: 14px;
+    gap: 10px;
+    margin-top: 10px;
 }
 
 .direccion-dashboard-kpis .ui-kpi-card {
-    min-height: 78px;
-    gap: 11px;
-    padding: 12px 13px;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+    gap: 0;
+    padding: 0;
     border-radius: var(--sipres-radius-card);
     box-shadow: var(--sipres-shadow-card);
 }
@@ -251,24 +312,21 @@
     box-shadow: var(--sipres-shadow-card);
 }
 
-.direccion-dashboard-kpis .ui-kpi-card > i {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    border-radius: 10px;
-    font-size: 1rem;
-}
-
-.direccion-dashboard-kpis .ui-kpi-card > div {
+.direccion-dashboard-kpis .sipres-panel__body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     min-width: 0;
+    padding: 1rem;
 }
 
-.direccion-dashboard-kpis .ui-kpi-card span {
+.direccion-dashboard-kpis .sipres-panel__header span {
     font-size: .74rem;
     line-height: 1.2;
 }
 
 .direccion-dashboard-kpis .ui-kpi-card strong {
+    display: block;
     margin: 2px 0;
     font-size: 1.35rem;
     line-height: 1;
@@ -281,13 +339,60 @@
     line-height: 1.25;
 }
 
+.direccion-dashboard-page .sipres-panel > .sipres-panel__header {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.direccion-dashboard-page .sipres-panel > .sipres-panel__body {
+    box-sizing: border-box;
+}
+
+.direccion-dashboard-page .sipres-panel--table .sipres-table th {
+    color: var(--sipres-text);
+    background: #f3f4f6;
+    border-bottom-color: var(--sipres-border);
+    font-weight: 800;
+}
+
+.direccion-dashboard-page .sipres-panel--table .sipres-table td {
+    background: #ffffff;
+    border-bottom-color: var(--sipres-border);
+}
+
+.direccion-dashboard-disclosure {
+    cursor: pointer;
+}
+
+.direccion-dashboard-followup__body {
+    width: 100%;
+    margin: 0;
+}
+
+.direccion-dashboard-followup__body > [class*="col-"] {
+    min-width: 0;
+}
+
 @media (max-width: 1199.98px) {
+    .direccion-dashboard-charts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .direccion-dashboard-kpis {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 767.98px) {
+    .direccion-dashboard-charts {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .direccion-dashboard-chart {
+        height: 250px;
+    }
+
     .direccion-dashboard-filters > * {
         padding-right: 0;
         padding-left: 0;
@@ -295,7 +400,1442 @@
 
     .direccion-dashboard-kpis {
         grid-template-columns: 1fr;
-        gap: 9px;
+        gap: 10px;
     }
 
+}
+
+/* Dirección · Inicio excepcional de servicios. La vista conserva el gutter
+   de embed-main y limita todos los ajustes al flujo de anticipos. */
+.direccion-anticipos-page {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+    overflow-x: hidden;
+}
+
+.direccion-anticipos-page__header {
+    padding: 2px 3px;
+}
+
+.direccion-anticipos-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.direccion-anticipos-panel > .sipres-panel__header {
+    width: 100%;
+    padding: .82rem 1rem .76rem;
+    color: #ffffff;
+    background: #001d6c;
+    border-color: #001d6c;
+    box-sizing: border-box;
+}
+
+.direccion-anticipos-panel > .sipres-panel__header h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: #ffffff;
+    font-size: 1.03rem;
+    font-weight: 800;
+}
+
+.direccion-anticipos-panel > .sipres-panel__header p {
+    margin: 4px 0 0;
+    color: rgba(255, 255, 255, .84);
+    font-size: .79rem;
+}
+
+.direccion-anticipos-panel > .sipres-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.direccion-anticipos-table {
+    min-width: 980px;
+}
+
+.direccion-anticipos-table th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+}
+
+.direccion-anticipos-table td {
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom-color: #e5e7eb;
+}
+
+.direccion-anticipos-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.direccion-anticipos-amount {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.direccion-anticipos-decision {
+    min-width: 330px;
+}
+
+.direccion-anticipos-form {
+    display: grid;
+    gap: 8px;
+}
+
+.direccion-anticipos-form textarea {
+    min-height: 58px;
+    resize: vertical;
+}
+
+.direccion-anticipos-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.direccion-anticipos-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    white-space: nowrap;
+}
+
+.direccion-anticipos-decision__result {
+    display: block;
+    color: #555c63;
+    line-height: 1.4;
+}
+
+.direccion-anticipos-decision__result span {
+    display: block;
+    margin-top: 4px;
+    color: #1f2933;
+    font-weight: 700;
+}
+
+.direccion-anticipos-empty {
+    margin: .5rem;
+}
+
+@media (max-width: 767.98px) {
+    .direccion-anticipos-page__header {
+        padding: 0;
+    }
+
+    .direccion-anticipos-panel > .sipres-panel__header {
+        padding: .72rem .82rem;
+    }
+}
+
+/* Dirección · Consulta de asistencias. La vista conserva exclusivamente el
+   gutter de embed-main y reutiliza los paneles institucionales UI 2.0. */
+.direccion-asistencias-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+    overflow-x: hidden;
+}
+
+.direccion-asistencias-page > form {
+    width: 100%;
+    min-width: 0;
+}
+
+.direccion-asistencias-page__header {
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+}
+
+.direccion-asistencias-filter-indicator {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    background: var(--sipres-primary);
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--sipres-surface);
+}
+
+.direccion-asistencias-filter-modal .modal-dialog {
+    max-width: 720px;
+}
+
+.sipres-ui2-approved .direccion-asistencias-filter-modal .modal-content > .modal-header {
+    color: #ffffff;
+    background-color: #001d6c;
+    border-color: #001d6c;
+}
+
+.sipres-ui2-approved .direccion-asistencias-filter-modal .modal-header .sipres-modal__icon {
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
+}
+
+.sipres-ui2-approved .direccion-asistencias-filter-modal .modal-header .sipres-modal__title {
+    color: #ffffff;
+}
+
+.sipres-ui2-approved .direccion-asistencias-filter-modal .modal-header .sipres-filter-modal__subtitle {
+    color: #dfe7fa;
+}
+
+.sipres-ui2-approved .direccion-asistencias-filter-modal .modal-header .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+.direccion-asistencias-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.direccion-asistencias-kpis {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.direccion-asistencias-kpi {
+    height: 100%;
+    min-height: 0;
+}
+
+.direccion-asistencias-kpi > .sipres-panel__header {
+    min-height: 38px;
+    padding: .58rem .75rem;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 7px;
+}
+
+.direccion-asistencias-kpi > .sipres-panel__header i {
+    font-size: .9rem;
+}
+
+.direccion-asistencias-kpi > .sipres-panel__header span {
+    font-size: .72rem;
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.direccion-asistencias-kpi > .sipres-panel__body {
+    min-height: 66px;
+    padding: .68rem .8rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.direccion-asistencias-kpi strong {
+    display: block;
+    color: var(--sipres-text);
+    font-size: 1.45rem;
+    font-weight: 850;
+    line-height: 1;
+}
+
+.direccion-asistencias-kpi small {
+    display: block;
+    margin-top: 4px;
+    color: var(--sipres-muted);
+    font-size: .68rem;
+    line-height: 1.2;
+}
+
+.direccion-asistencias-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: var(--sipres-surface);
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.direccion-asistencias-search__field {
+    width: 100%;
+    max-width: none;
+    grid-column: 1 / -1;
+}
+
+.direccion-asistencias-search__help,
+.direccion-asistencias-search__status {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: .75rem;
+    line-height: 1.35;
+}
+
+.direccion-asistencias-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.direccion-asistencias-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.direccion-asistencias-panel > .sipres-panel__header {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.direccion-asistencias-panel__count {
+    align-self: center;
+    color: rgba(255, 255, 255, .9);
+    font-size: .78rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.direccion-asistencias-panel > .direccion-asistencias-panel__body {
+    width: 100%;
+    max-width: 100%;
+    overflow: visible;
+}
+
+.direccion-asistencias-day {
+    min-width: 0;
+    background: #ffffff;
+    border-bottom: 1px solid var(--sipres-border);
+}
+
+.direccion-asistencias-day:last-of-type {
+    border-bottom: 0;
+}
+
+.direccion-asistencias-day__header {
+    min-width: 0;
+    padding: .7rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: #ffffff;
+    border-bottom: 1px solid var(--sipres-border);
+}
+
+.direccion-asistencias-day__header h3 {
+    margin: 0;
+    color: var(--sipres-primary-dark);
+    font-size: .9rem;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.direccion-asistencias-day__header p {
+    margin: 3px 0 0;
+    color: var(--sipres-muted);
+    font-size: .72rem;
+}
+
+.direccion-asistencias-day__stats {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.direccion-asistencias-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.direccion-asistencias-table {
+    min-width: 1180px;
+}
+
+.direccion-asistencias-table th,
+.direccion-asistencias-table.sipres-table th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.direccion-asistencias-table td,
+.direccion-asistencias-table.sipres-table td {
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom-color: #e5e7eb;
+}
+
+.direccion-asistencias-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.direccion-asistencias-table td > small {
+    display: block;
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: .72rem;
+    line-height: 1.35;
+}
+
+.direccion-asistencias-empty {
+    margin: .5rem;
+}
+
+@media (max-width: 1199.98px) {
+    .direccion-asistencias-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .direccion-asistencias-page__header,
+    .direccion-asistencias-page__header .sipres-page-actions {
+        width: 100%;
+    }
+
+    .direccion-asistencias-page__header .sipres-page-actions .sipres-btn {
+        flex: 1;
+    }
+
+    .direccion-asistencias-filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .direccion-asistencias-search {
+        grid-template-columns: 1fr;
+    }
+
+    .direccion-asistencias-search__status {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .direccion-asistencias-panel > .sipres-panel__header,
+    .direccion-asistencias-day__header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .direccion-asistencias-day__stats {
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .direccion-asistencias-kpis {
+        grid-template-columns: 1fr;
+    }
+
+    .direccion-asistencias-page__header .sipres-page-actions,
+    .direccion-asistencias-page__header .sipres-page-actions .sipres-btn {
+        width: 100%;
+    }
+}
+
+/* Dirección · Autorizaciones. La bandeja usa únicamente el gutter global de
+   embed-main y mantiene las rutas informativas sin convertirlas en acciones. */
+.direccion-autorizaciones-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+    overflow-x: hidden;
+}
+
+.direccion-autorizaciones-page__header {
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+}
+
+.direccion-autorizaciones-kpis {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.direccion-autorizaciones-kpi {
+    height: 100%;
+    min-height: 0;
+}
+
+.direccion-autorizaciones-kpi > .sipres-panel__header {
+    min-height: 38px;
+    padding: .58rem .75rem;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 7px;
+}
+
+.direccion-autorizaciones-kpi > .sipres-panel__header i {
+    font-size: .9rem;
+}
+
+.direccion-autorizaciones-kpi > .sipres-panel__header span {
+    font-size: .72rem;
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.direccion-autorizaciones-kpi > .sipres-panel__body {
+    min-height: 66px;
+    padding: .68rem .8rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.direccion-autorizaciones-kpi strong {
+    display: block;
+    overflow-wrap: anywhere;
+    color: var(--sipres-text);
+    font-size: 1.38rem;
+    font-weight: 850;
+    line-height: 1.05;
+}
+
+.direccion-autorizaciones-kpi small {
+    display: block;
+    margin-top: 4px;
+    color: var(--sipres-muted);
+    font-size: .68rem;
+    line-height: 1.2;
+}
+
+.direccion-autorizaciones-tray,
+.direccion-autorizaciones-criteria {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.direccion-autorizaciones-tray > .sipres-panel__header,
+.direccion-autorizaciones-criteria > .sipres-panel__header {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.direccion-autorizaciones-grid {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.direccion-autorizaciones-card {
+    min-width: 0;
+    min-height: 82px;
+    padding: .8rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: var(--sipres-text);
+    background: #ffffff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-md);
+    text-decoration: none;
+    box-shadow: var(--sipres-shadow-card);
+}
+
+a.direccion-autorizaciones-card:hover {
+    color: var(--sipres-primary-dark);
+    background: var(--sipres-surface-hover);
+    border-color: var(--sipres-primary-border);
+    text-decoration: none;
+}
+
+a.direccion-autorizaciones-card:focus-visible {
+    outline: var(--sipres-focus-ring-width) solid var(--sipres-focus-ring-color);
+    outline-offset: var(--sipres-focus-ring-offset);
+}
+
+.direccion-autorizaciones-card > i {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--sipres-primary);
+    background: var(--sipres-primary-subtle);
+    border: 1px solid var(--sipres-primary-border);
+    border-radius: 10px;
+    font-size: 1rem;
+}
+
+.direccion-autorizaciones-card > div {
+    min-width: 0;
+}
+
+.direccion-autorizaciones-card strong,
+.direccion-autorizaciones-card span {
+    display: block;
+}
+
+.direccion-autorizaciones-card strong {
+    color: var(--sipres-text);
+    font-size: .86rem;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.direccion-autorizaciones-card span {
+    margin-top: 4px;
+    color: var(--sipres-muted);
+    font-size: .74rem;
+    line-height: 1.35;
+}
+
+.direccion-autorizaciones-card--informative {
+    cursor: default;
+}
+
+.direccion-autorizaciones-criteria > .sipres-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.direccion-autorizaciones-table {
+    min-width: 720px;
+}
+
+.direccion-autorizaciones-table th,
+.direccion-autorizaciones-table.sipres-table th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.direccion-autorizaciones-table td,
+.direccion-autorizaciones-table.sipres-table td {
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom-color: #e5e7eb;
+}
+
+.direccion-autorizaciones-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.direccion-autorizaciones-table td > small {
+    display: block;
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: .72rem;
+}
+
+@media (max-width: 1199.98px) {
+    .direccion-autorizaciones-kpis,
+    .direccion-autorizaciones-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .direccion-autorizaciones-page__header,
+    .direccion-autorizaciones-page__header .sipres-page-actions {
+        width: 100%;
+    }
+
+    .direccion-autorizaciones-page__header .sipres-btn {
+        width: 100%;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .direccion-autorizaciones-kpis,
+    .direccion-autorizaciones-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Dirección · Reportes Ejecutivos. La raíz mantiene el gutter de embed-main;
+   cada tabla es propietaria de su scroll y ningún grid aporta ancho mínimo
+   al iframe. */
+.direccion-reportes-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.direccion-reportes-page > *,
+.direccion-reportes-summary-grid > *,
+.direccion-reportes-panel,
+.direccion-reportes-panel > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.direccion-reportes-page__header {
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+}
+
+.direccion-reportes-page > form {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+}
+
+.direccion-reportes-filter-modal .modal-dialog {
+    max-width: 620px;
+}
+
+.sipres-ui2-approved .direccion-reportes-filter-modal .modal-content > .modal-header {
+    color: #ffffff;
+    background-color: #001d6c;
+    border-color: #001d6c;
+}
+
+.sipres-ui2-approved .direccion-reportes-filter-modal .modal-header .sipres-modal__icon {
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
+}
+
+.sipres-ui2-approved .direccion-reportes-filter-modal .modal-header .sipres-modal__title {
+    color: #ffffff;
+}
+
+.sipres-ui2-approved .direccion-reportes-filter-modal .modal-header .sipres-filter-modal__subtitle {
+    color: #dfe7fa;
+}
+
+.sipres-ui2-approved .direccion-reportes-filter-modal .modal-header .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+.direccion-reportes-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.direccion-reportes-filter-grid__wide {
+    grid-column: 1 / -1;
+}
+
+.direccion-reportes-kpis {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.direccion-reportes-kpi {
+    height: 100%;
+    min-height: 0;
+}
+
+.direccion-reportes-kpi > .sipres-panel__header {
+    min-height: 38px;
+    padding: .58rem .75rem;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 7px;
+}
+
+.direccion-reportes-kpi > .sipres-panel__header i {
+    font-size: .9rem;
+}
+
+.direccion-reportes-kpi > .sipres-panel__header span {
+    font-size: .72rem;
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.direccion-reportes-kpi > .sipres-panel__body {
+    min-height: 66px;
+    padding: .68rem .8rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.direccion-reportes-kpi strong {
+    display: block;
+    color: var(--sipres-text);
+    font-size: 1.45rem;
+    font-weight: 850;
+    line-height: 1;
+}
+
+.direccion-reportes-kpi small {
+    display: block;
+    margin-top: 4px;
+    color: var(--sipres-muted);
+    font-size: .68rem;
+    line-height: 1.2;
+}
+
+.direccion-reportes-summary-grid {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(280px, .82fr);
+    align-items: stretch;
+    gap: 10px;
+}
+
+.direccion-reportes-panel {
+    width: 100%;
+}
+
+.direccion-reportes-panel > .sipres-panel__header {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.direccion-reportes-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.direccion-reportes-table {
+    width: 100%;
+}
+
+.direccion-reportes-company-table {
+    min-width: 1020px;
+}
+
+.direccion-reportes-incidents-table {
+    min-width: 980px;
+}
+
+.direccion-reportes-reading-table {
+    min-width: 820px;
+}
+
+.direccion-reportes-table th,
+.direccion-reportes-table.sipres-table th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.direccion-reportes-table td,
+.direccion-reportes-table.sipres-table td {
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom-color: #e5e7eb;
+}
+
+.direccion-reportes-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.direccion-reportes-table td > small {
+    display: block;
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: .72rem;
+    line-height: 1.35;
+}
+
+.direccion-reportes-pending-panel {
+    height: 100%;
+}
+
+.direccion-reportes-pending-panel > .sipres-panel__body {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.direccion-reportes-pending-grid {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+}
+
+.direccion-reportes-pending-item {
+    min-width: 0;
+    padding: .78rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    background: var(--sipres-surface-muted);
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-md);
+}
+
+.direccion-reportes-pending-item > i {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--sipres-primary);
+    background: var(--sipres-primary-subtle);
+    border: 1px solid var(--sipres-primary-border);
+    border-radius: 10px;
+    font-size: 1rem;
+}
+
+.direccion-reportes-pending-item > div {
+    min-width: 0;
+}
+
+.direccion-reportes-pending-item span,
+.direccion-reportes-pending-item strong,
+.direccion-reportes-pending-item small {
+    display: block;
+}
+
+.direccion-reportes-pending-item span {
+    color: var(--sipres-text);
+    font-size: .76rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.direccion-reportes-pending-item strong {
+    margin: 4px 0;
+    color: var(--sipres-primary-dark);
+    font-size: 1.45rem;
+    line-height: 1;
+}
+
+.direccion-reportes-pending-item small {
+    color: var(--sipres-muted);
+    font-size: .69rem;
+    line-height: 1.25;
+}
+
+.direccion-reportes-pending-actions {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.direccion-reportes-disclosure {
+    width: 100%;
+}
+
+.direccion-reportes-disclosure__header {
+    cursor: pointer;
+    list-style: none;
+}
+
+.direccion-reportes-disclosure__header::-webkit-details-marker {
+    display: none;
+}
+
+.direccion-reportes-disclosure__header::after {
+    flex: 0 0 auto;
+    align-self: center;
+    content: "⌄";
+    color: #ffffff;
+    font-size: 1.1rem;
+    line-height: 1;
+    transform: rotate(0deg);
+    transition: transform .15s ease;
+}
+
+.direccion-reportes-disclosure[open] > .direccion-reportes-disclosure__header::after {
+    transform: rotate(180deg);
+}
+
+.direccion-reportes-empty {
+    margin: .5rem;
+}
+
+@media (max-width: 1199.98px) {
+    .direccion-reportes-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .direccion-reportes-summary-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .direccion-reportes-pending-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .direccion-reportes-page__header,
+    .direccion-reportes-page__header .sipres-page-actions {
+        width: 100%;
+    }
+
+    .direccion-reportes-page__header .sipres-page-actions .sipres-btn {
+        flex: 1 1 auto;
+    }
+
+    .direccion-reportes-filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .direccion-reportes-filter-grid__wide {
+        grid-column: auto;
+    }
+
+    .direccion-reportes-pending-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .direccion-reportes-pending-actions,
+    .direccion-reportes-pending-actions .sipres-btn {
+        width: 100%;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .direccion-reportes-kpis {
+        grid-template-columns: 1fr;
+    }
+
+    .direccion-reportes-page__header .sipres-page-actions,
+    .direccion-reportes-page__header .sipres-page-actions .sipres-btn {
+        width: 100%;
+    }
+}
+
+/* Dirección · Empresas. La vista conserva el gutter de embed-main y evita
+   los KPI históricos de dos columnas y las acciones limitadas a 32 px. */
+.direccion-empresas-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.direccion-empresas-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.direccion-empresas-page__header {
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+}
+
+.direccion-empresas-kpis {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.direccion-empresas-kpi {
+    height: 100%;
+    min-height: 0;
+}
+
+.direccion-empresas-kpi > .sipres-panel__header {
+    min-height: 38px;
+    padding: .58rem .75rem;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 7px;
+}
+
+.direccion-empresas-kpi > .sipres-panel__header i {
+    font-size: .9rem;
+}
+
+.direccion-empresas-kpi > .sipres-panel__header span {
+    font-size: .72rem;
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.direccion-empresas-kpi > .sipres-panel__body {
+    min-height: 66px;
+    padding: .68rem .8rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.direccion-empresas-kpi strong {
+    display: block;
+    color: var(--sipres-text);
+    font-size: 1.45rem;
+    font-weight: 850;
+    line-height: 1;
+}
+
+.direccion-empresas-kpi small {
+    display: block;
+    margin-top: 4px;
+    color: var(--sipres-muted);
+    font-size: .68rem;
+    line-height: 1.2;
+}
+
+.direccion-empresas-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.direccion-empresas-panel > .sipres-panel__header {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.direccion-empresas-panel__count {
+    align-self: center;
+    color: rgba(255, 255, 255, .9);
+    font-size: .78rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.direccion-empresas-panel > .direccion-empresas-panel__body {
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+    overflow: visible;
+}
+
+.direccion-empresas-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: #ffffff;
+    border-bottom: 1px solid var(--sipres-border);
+}
+
+.direccion-empresas-search__field {
+    width: 100%;
+    max-width: none;
+    grid-column: 1 / -1;
+}
+
+.direccion-empresas-search__help,
+.direccion-empresas-search__status {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: .75rem;
+    line-height: 1.35;
+}
+
+.direccion-empresas-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.direccion-empresas-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.direccion-empresas-table {
+    width: 100%;
+    min-width: 1120px;
+}
+
+.direccion-empresas-table th,
+.direccion-empresas-table.sipres-table th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.direccion-empresas-table td,
+.direccion-empresas-table.sipres-table td {
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom-color: #e5e7eb;
+    vertical-align: middle;
+}
+
+.direccion-empresas-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.direccion-empresas-table td > small {
+    display: block;
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: .72rem;
+    line-height: 1.35;
+}
+
+.direccion-empresas-actions {
+    min-width: 190px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.direccion-empresas-actions__inner {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.direccion-empresas-actions .sipres-btn-table-action {
+    width: auto;
+    min-width: 0;
+    padding: .38rem .68rem;
+    white-space: nowrap;
+}
+
+.direccion-empresas-empty {
+    margin: .5rem;
+}
+
+@media (max-width: 1199.98px) {
+    .direccion-empresas-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .direccion-empresas-page__header,
+    .direccion-empresas-page__header .sipres-page-actions {
+        width: 100%;
+    }
+
+    .direccion-empresas-page__header .sipres-btn {
+        width: 100%;
+    }
+
+    .direccion-empresas-search {
+        grid-template-columns: 1fr;
+    }
+
+    .direccion-empresas-search__status {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .direccion-empresas-panel > .sipres-panel__header {
+        flex-direction: column;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .direccion-empresas-kpis {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Dirección · Salario mínimo general. La vista conserva el gutter de
+   embed-main y limita el desplazamiento horizontal al panel de vigencias. */
+.direccion-salarios-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.direccion-salarios-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.direccion-salarios-page__header {
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+}
+
+.direccion-salarios-notice {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: .78rem .9rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: #1e3a5f;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: var(--sipres-radius-md);
+    box-sizing: border-box;
+}
+
+.direccion-salarios-notice > i {
+    flex: 0 0 auto;
+    color: #0f62ff;
+    font-size: 1rem;
+    line-height: 1.4;
+}
+
+.direccion-salarios-notice p {
+    min-width: 0;
+    margin: 0;
+    font-size: .8rem;
+    line-height: 1.45;
+}
+
+.direccion-salarios-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.direccion-salarios-panel > .sipres-panel__header {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.direccion-salarios-panel__count {
+    align-self: center;
+    color: rgba(255, 255, 255, .9);
+    font-size: .78rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.direccion-salarios-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.direccion-salarios-table {
+    width: 100%;
+    min-width: 940px;
+}
+
+.direccion-salarios-table th,
+.direccion-salarios-table.sipres-table th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.direccion-salarios-table td,
+.direccion-salarios-table.sipres-table td {
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom-color: #e5e7eb;
+    vertical-align: middle;
+}
+
+.direccion-salarios-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.direccion-salarios-table td > small {
+    display: block;
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: .72rem;
+    line-height: 1.35;
+}
+
+.direccion-salarios-amount {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.direccion-salarios-actions {
+    min-width: 96px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.direccion-salarios-actions .sipres-btn-table-action {
+    width: auto;
+    min-width: 0;
+    padding: .38rem .68rem;
+}
+
+.direccion-salarios-empty {
+    margin: .5rem;
+}
+
+@media (max-width: 767.98px) {
+    .direccion-salarios-page__header,
+    .direccion-salarios-page__header .sipres-page-actions {
+        width: 100%;
+    }
+
+    .direccion-salarios-page__header .sipres-btn {
+        width: 100%;
+    }
+
+    .direccion-salarios-panel > .sipres-panel__header {
+        flex-direction: column;
+    }
 }

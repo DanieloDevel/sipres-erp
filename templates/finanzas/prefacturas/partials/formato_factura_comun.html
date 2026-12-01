@@ -1,0 +1,115 @@
+{% load static %}<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>{{ documento.titulo }} - {{ documento.numero }}</title>
+<style>
+@page { size: letter; margin: 15mm 14mm 16mm 14mm; }
+* { box-sizing:border-box; }
+body { margin:0; color:#141414; font: 10px/1.35 Arial, Helvetica, sans-serif; }
+.paper-top { width:100%; border-collapse:collapse; margin-bottom:1px; table-layout:fixed; }
+.paper-top td { vertical-align:top; border:0; }
+.brand-cell {width:67%;background:#e6e6e6;padding:4px 8px 6px 3px;}
+.brand-flex { width:100%; border-collapse:collapse; }
+.brand-flex .logo { width:96px; padding:0 8px 0 0;vertical-align:middle; }
+.brand-flex .logo img { width:86px; height:86px;object-fit:contain;background:#f6f6f6; }
+.brand-placeholder {border:1px solid #c8c8c8; background:#f6f6f6; font-size:17px;font-weight:700;text-align:center;padding:24px 2px; }
+.brand-flex .issuer { vertical-align:top; text-align:left; }
+.issuer-name {font-weight:700;font-size:11.6px;line-height:1.12;margin:0 0 4px;text-transform:uppercase;}
+.issuer-rfc {font-size:11px;font-weight:700;margin:0 0 5px;}
+.issuer-address {font-size:9px;}
+.issuer-regime {margin-top:4px;}
+.title-cell {width:33%;background:#dcdcdc;padding:0;}
+.doc-title {background:#accded;font-size:20px;font-weight:700;text-align:center;padding:5px 5px 4px;line-height:1.1;}
+.doc-details {padding:5px 8px;}
+.doc-details table {width:100%;border-collapse:collapse; font-size:8.7px;}
+.doc-details td {padding:1px 1px; vertical-align:top;}
+.doc-details td:first-child {font-weight:700;width:55%;}
+.doc-details td:last-child {text-align:right;}
+.pre-status { color:#555;text-align:center;letter-spacing:.65px; font-weight:700;font-size:8px;margin:7px 0 9px;}
+.customer {padding:7px 8px;background:#e6e6e6;margin:0 0 7px;min-height:102px;}
+.customer p {margin:2px 0;}
+.customer .label {font-weight:700;min-width:72px;display:inline-block;}
+.customer-grid {width:100%;border-collapse:collapse;}
+.customer-grid td {width:50%;vertical-align:top;padding:1px 2px 1px 0;}
+.customer-grid b {display:inline-block;min-width:93px;}
+.items {border-collapse:collapse;width:100%;table-layout:fixed; margin-top:7px;}
+.items thead {display:table-header-group;}
+.items thead th {background:#accded;color:#111;text-align:left;font-weight:700;font-size:9px; padding:7px 5px;border-right:1px solid #77899c;}
+.items th:last-child {border-right:0;}
+.items td {vertical-align:top;padding:5px 5px 8px;border-bottom:1px solid #dedede;font-size:9.4px;overflow-wrap:break-word;}
+.items tr {break-inside:avoid; page-break-inside:avoid;}
+.items .n {text-align:right;white-space:nowrap;}
+.items .unit {font-size:9px;}
+.items .desc {line-height:1.35;overflow-wrap:anywhere;}
+.items .cl {white-space:nowrap;}
+.items .col-clave {width:9%;} .items .col-cant {width:10%;} .items .col-unidad {width:12%;} .items .col-descr {width:46%;} .items .col-precio {width:12%;} .items .col-importe {width:11%;}
+.closing {margin-top:12px;width:100%;border-collapse:collapse;page-break-inside:avoid;}
+.closing td {vertical-align:top;}
+.summary-note {width:61%;padding:20px 12px 8px 0;color:#333;}
+.summary-note .heading {font-size:11px; font-weight:700; margin-bottom:7px;}
+.summary-note p{margin:4px 0;}
+.totals-td {width:39%;}
+.totals {width:100%;border-collapse:collapse;background:#accded;font-size:10px;}
+.totals td {padding:6px 9px;}
+.totals td:last-child {text-align:right;}
+.totals .grand td {border-top:1px solid #667d92;font-weight:700;font-size:11px;padding:9px;}
+.letters {text-align:right;font-size:9px;margin-top:4px;}
+.notes {color:#444;font-size:9px;margin-top:10px;max-width:100%;overflow-wrap:anywhere;}
+.footer {font-size:8px;color:#6a6a6a;margin-top:14px;border-top:1px solid #c5c5c5;padding-top:4px;}
+.fiscal-block {margin-top:14px;page-break-inside:avoid;}
+.fiscal-block h4 {font-size:10px;margin:6px 0;}
+.fiscal-block p {overflow-wrap:anywhere;word-break:break-word;font-size:7px;margin:3px 0 8px;}
+.fiscal-block img.qr {width:112px;height:112px;float:right;}
+</style></head><body>
+<table class="paper-top"><tr><td class="brand-cell"><table class="brand-flex"><tr>
+<td class="logo">{% if documento.emisor.logo_gds %}<img src="{% static 'img/modules/finanzas/gds_factura_logo.jpg' %}" alt="GDS">{% else %}<div class="brand-placeholder">{{ documento.emisor.alias }}</div>{% endif %}</td>
+<td class="issuer"><div class="issuer-name">{{ documento.emisor.nombre }}</div><div class="issuer-rfc">{{ documento.emisor.rfc }}</div>
+<div class="issuer-address">{% if documento.emisor.domicilio %}{{ documento.emisor.domicilio }}{% endif %}</div>
+<div class="issuer-regime"><strong>Régimen fiscal:</strong> {{ documento.emisor.regimen }}</div></td></tr></table></td>
+<td class="title-cell"><div class="doc-title">{{ documento.titulo }}</div><div class="doc-details"><table>
+<tr><td>No. Comprobante:</td><td>{{ documento.numero }}</td></tr>
+<tr><td>Lugar de expedición:</td><td>{{ documento.emisor.cp }}</td></tr>
+<tr><td>Fecha comprobante:</td><td>{{ documento.fecha|date:"d/m/Y H:i" }}</td></tr>
+<tr><td>Tipo de comprobante:</td><td>{{ documento.tipo }}</td></tr>
+</table></div></td></tr></table>
+{% if not documento.es_cfdi %}<div class="pre-status">{{ documento.marca }}</div>{% endif %}
+<div class="customer">
+<p><span class="label">Nombre:</span><strong>{{ documento.receptor.nombre }}</strong></p>
+<p><span class="label">RFC:</span>{{ documento.receptor.rfc }}</p>
+{% if documento.receptor.domicilio %}<p><span class="label">Domicilio:</span>{{ documento.receptor.domicilio }}</p>{% endif %}
+{% if documento.receptor.cp %}<p><span class="label">C.P. fiscal:</span>{{ documento.receptor.cp }}</p>{% endif %}
+<p><span class="label">Uso de CFDI:</span>{{ documento.receptor.uso }}</p>
+<table class="customer-grid"><tr><td><b>Moneda:</b> {{ documento.moneda }}</td><td><b>Forma de pago:</b> {{ documento.forma_pago }}</td></tr>
+<tr><td><b>Método de pago:</b> {{ documento.metodo_pago }}</td><td><b>Tipo de cambio:</b> —</td></tr>
+<tr><td colspan="2"><b>Origen:</b> {{ documento.origen }}</td></tr></table>
+</div>
+<table class="items"><thead><tr>
+<th class="col-clave">Clave SAT</th><th class="col-cant n">Cantidad</th><th class="col-unidad">Unidad SAT</th>
+<th class="col-descr">Descripción</th><th class="col-precio n">Precio unitario</th><th class="col-importe n">Importe</th>
+</tr></thead><tbody>{% for concepto in documento.conceptos %}<tr>
+<td class="cl">{{ concepto.clave }}</td><td class="n">{{ concepto.cantidad }}</td>
+<td class="unit">{{ concepto.unidad }}</td><td class="desc">{{ concepto.descripcion }}</td>
+<td class="n">{{ concepto.precio }}</td><td class="n">{{ concepto.importe }}</td>
+</tr>{% endfor %}</tbody></table>
+<table class="closing"><tr><td class="summary-note">
+{% if documento.es_cfdi and documento.fiscal.uuid %}
+<div class="heading">Este documento es una representación impresa de un CFDI</div>
+<p><b>Fecha de certificación:</b> {{ documento.fiscal.fecha_certificacion }}</p>
+<p><b>Folio fiscal:</b> {{ documento.fiscal.uuid }}</p>
+<p><b>Certificado emisor:</b> {{ documento.fiscal.no_certificado }}</p>
+<p><b>Certificado SAT:</b> {{ documento.fiscal.no_certificado_sat }}</p>
+{% else %}<p><b>PREFACTURA — SIN VALIDEZ FISCAL</b></p><p>Documento preliminar para revisión del cliente. No es CFDI ni acredita una emisión fiscal.</p>{% endif %}
+</td><td class="totals-td"><table class="totals">
+<tr><td>Subtotal</td><td>{{ documento.subtotal }}</td></tr>
+<tr><td>Descuento</td><td>—</td></tr>
+<tr><td>IVA (16 %)</td><td>{{ documento.iva }}</td></tr>
+<tr class="grand"><td>Total</td><td>{{ documento.total }}</td></tr>
+</table></td></tr></table>
+<div class="letters">{{ documento.total_letras }}</div>
+{% if documento.observaciones %}<div class="notes"><b>Observaciones:</b> {{ documento.observaciones }}</div>{% endif %}
+{% if documento.es_cfdi and documento.fiscal.uuid %}<div class="fiscal-block">
+{% if documento.fiscal.qr_data_uri %}<img class="qr" src="{{ documento.fiscal.qr_data_uri }}" alt="QR de verificación SAT">{% endif %}
+<h4>Cadena original del complemento de certificación digital del SAT:</h4><p>{{ documento.fiscal.cadena_original }}</p>
+<h4>Sello digital del emisor:</h4><p>{{ documento.fiscal.sello_emisor }}</p>
+<h4>Sello digital del SAT:</h4><p>{{ documento.fiscal.sello_sat }}</p>
+</div>{% endif %}
+<div class="footer">Generado por SiPREs · {% if documento.es_cfdi and documento.fiscal.uuid %}CFDI certificado{% else %}Documento preliminar sin validez fiscal{% endif %}</div>
+</body></html>

@@ -1,16 +1,20 @@
 .seguimiento-page {
-    padding: 24px;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+    overflow-x: hidden;
 }
 
 .seguimiento-header {
     display: flex;
     justify-content: space-between;
     gap: 20px;
-    margin-bottom: 18px;
+    margin-bottom: 10px;
 }
 
 .seguimiento-header h1 {
-    margin: 4px 0 4px;
+    margin: 4px 0;
     font-size: 1.65rem;
     font-weight: 700;
 }
@@ -24,7 +28,7 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    color: #0f61ff;
+    color: #0f62ff;
     font-size: .78rem;
     font-weight: 700;
     letter-spacing: .04em;
@@ -34,54 +38,56 @@
 .seguimiento-kpis {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    margin-bottom: 16px;
+    gap: 10px;
+    margin-bottom: 10px;
 }
 
-.seguimiento-kpi {
-    position: relative;
-    min-height: 94px;
-    padding: 16px 18px;
-    border: 1px solid #e5e7eb;
-    border-radius: 14px;
-    background: #fff;
-    overflow: hidden;
+.seguimiento-kpi.sipres-panel--kpi {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-height: 0;
+    border-radius: 12px;
 }
 
-.seguimiento-kpi span {
-    display: block;
-    color: #6b7280;
-    font-size: .8rem;
-    margin-bottom: 6px;
+.seguimiento-kpi.sipres-panel--kpi > .sipres-panel__header {
+    min-height: 34px;
+    padding: .42rem .68rem;
+    background: #001d6c;
+    border-color: #001d6c;
+    font-size: .72rem;
+}
+
+.seguimiento-kpi.sipres-panel--kpi > .sipres-panel__body {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: .55rem .72rem;
 }
 
 .seguimiento-kpi strong {
-    font-size: 1.65rem;
+    color: #0b1220;
+    font-size: 1.45rem;
     line-height: 1;
 }
 
-.seguimiento-kpi > i {
-    position: absolute;
-    right: 16px;
-    top: 17px;
-    font-size: 1.35rem;
-    opacity: .22;
+.seguimiento-tools {
+    margin: 0 0 10px;
 }
 
-.seguimiento-kpi-alerta {
-    border-color: #f2cf87;
-}
-
-.seguimiento-filtros {
+.seguimiento-toolbar {
     display: grid;
-    grid-template-columns: minmax(300px, 2fr) repeat(3, minmax(150px, 1fr)) auto;
-    align-items: end;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: 10px;
-    margin-bottom: 16px;
-    padding: 14px;
-    background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: 14px;
+    padding: 10px;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(11, 18, 32, .06);
+}
+
+.seguimiento-filtro-busqueda {
+    min-width: 0;
 }
 
 .seguimiento-filtro label {
@@ -89,17 +95,15 @@
     margin-bottom: 5px;
     color: #4b5563;
     font-size: .78rem;
-    font-weight: 600;
+    font-weight: 700;
 }
 
-.seguimiento-filtro input,
-.seguimiento-filtro select {
+.seguimiento-filtro .form-control,
+.seguimiento-filtro .form-select {
     width: 100%;
-    min-height: 38px;
-    border: 1px solid #d1d5db;
-    border-radius: 9px;
-    background: #fff;
-    padding: 7px 10px;
+    min-height: 40px;
+    border-color: #d1d5db;
+    background: #ffffff;
 }
 
 .seguimiento-input-icon {
@@ -108,68 +112,122 @@
 
 .seguimiento-input-icon i {
     position: absolute;
-    left: 11px;
+    z-index: 1;
     top: 50%;
+    left: 12px;
+    color: #767e87;
     transform: translateY(-50%);
-    color: #9ca3af;
+    pointer-events: none;
 }
 
-.seguimiento-input-icon input {
-    padding-left: 34px;
+.seguimiento-input-icon .form-control {
+    padding-left: 36px;
 }
 
-.seguimiento-card {
-    border: 1px solid #e5e7eb;
-    border-radius: 15px;
-    background: #fff;
-    overflow: hidden;
+.seguimiento-filter-button {
+    min-height: 40px;
 }
 
-.seguimiento-card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 15px 18px;
-    border-bottom: 1px solid #eef0f3;
+.seguimiento-filter-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+}
+
+.seguimiento-filter-modal .modal-header {
+    color: #ffffff;
+    background: #001d6c;
+    border-color: #001d6c;
+}
+
+.seguimiento-filter-modal .sipres-modal__icon {
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
+}
+
+.seguimiento-filter-modal .sipres-modal__title,
+.seguimiento-filter-modal .sipres-filter-modal__subtitle {
+    color: #ffffff;
+}
+
+.seguimiento-filter-modal .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+.seguimiento-card.sipres-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    border-radius: 14px;
+}
+
+.seguimiento-card > .seguimiento-card-header {
+    padding: .78rem 1rem;
+    background: #001d6c;
+    border-color: #001d6c;
 }
 
 .seguimiento-card-header h2 {
     margin: 0;
+    color: #ffffff;
     font-size: 1rem;
+    font-weight: 800;
 }
 
 .seguimiento-card-header p {
-    margin: 2px 0 0;
-    color: #6b7280;
-    font-size: .78rem;
+    margin: 3px 0 0;
+    color: rgba(255, 255, 255, .86);
+    font-size: .76rem;
+}
+
+.seguimiento-card > .table-responsive {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
 }
 
 .seguimiento-table {
     width: 100%;
+    min-width: 1380px;
+    margin: 0;
     border-collapse: collapse;
 }
 
-.seguimiento-table th {
-    padding: 11px 13px;
-    border-bottom: 1px solid #e5e7eb;
-    color: #6b7280;
-    background: #f8fafc;
-    font-size: .72rem;
-    font-weight: 700;
-    text-transform: uppercase;
+.seguimiento-table th,
+.seguimiento-table.sipres-table th {
+    padding: 10px 12px;
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom: 1px solid #d1d5db;
+    font-size: .71rem;
+    font-weight: 800;
     letter-spacing: .035em;
+    text-transform: uppercase;
     white-space: nowrap;
 }
 
-.seguimiento-table td {
-    padding: 13px;
-    border-bottom: 1px solid #eef0f3;
+.seguimiento-table td,
+.seguimiento-table.sipres-table td {
+    padding: 11px 12px;
+    background: #ffffff;
+    border-bottom: 1px solid #e5e7eb;
     vertical-align: middle;
-    font-size: .84rem;
+    font-size: .82rem;
 }
 
-.seguimiento-table tbody tr:hover {
-    background: #fbfdff;
+.seguimiento-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.seguimiento-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.seguimiento-table th:last-child,
+.seguimiento-table td:last-child {
+    min-width: 100px;
+    white-space: nowrap;
 }
 
 .seguimiento-servicio,
@@ -177,45 +235,56 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
-    min-width: 150px;
+    min-width: 170px;
+}
+
+.seguimiento-cliente {
+    min-width: 260px;
+    max-width: 360px;
 }
 
 .seguimiento-servicio strong,
 .seguimiento-cliente strong {
-    font-size: .86rem;
+    color: #0b1220;
+    font-size: .84rem;
 }
 
 .seguimiento-servicio small,
 .seguimiento-cliente small,
 .seguimiento-table td > small {
     display: block;
-    color: #6b7280;
-    font-size: .74rem;
+    color: #767e87;
+    font-size: .73rem;
+    line-height: 1.35;
+}
+
+.seguimiento-descripcion {
+    overflow-wrap: anywhere;
 }
 
 .seguimiento-tipo {
     width: fit-content;
     padding: 2px 6px;
-    border-radius: 999px;
-    background: #eef4ff;
     color: #001d6c;
+    background: #aec1df;
+    border-radius: 999px;
     font-size: .65rem;
     font-weight: 700;
 }
 
 .seguimiento-tipo-site {
-    background: #f1f5f9;
     color: #475569;
+    background: #f1f5f9;
 }
 
 .seguimiento-etapa {
     display: inline-block;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .seguimiento-alerta-resumen {
     margin-top: 4px;
-    color: #a16207 !important;
+    color: #a16207;
 }
 
 .seguimiento-responsable,
@@ -231,48 +300,40 @@
 }
 
 .seguimiento-responsable {
-    background: #eef2ff;
     color: #3730a3;
+    background: #eef2ff;
 }
 
 .seguimiento-responsable-almacen {
-    background: #eff6ff;
     color: #1d4ed8;
+    background: #eff6ff;
 }
 
 .seguimiento-responsable-proyectos {
-    background: #f5f3ff;
     color: #6d28d9;
+    background: #f5f3ff;
 }
 
 .seguimiento-responsable-direccion {
-    background: #f8fafc;
     color: #334155;
+    background: #f8fafc;
 }
 
-.seguimiento-responsable-ventas {
-    background: #ecfdf5;
-    color: #047857;
-}
-
-.seguimiento-responsable-instaladores {
-    background: #fff7ed;
-    color: #c2410c;
-}
-
+.seguimiento-responsable-ventas,
 .seguimiento-status-ok {
-    background: #ecfdf5;
     color: #047857;
+    background: #ecfdf5;
 }
 
+.seguimiento-responsable-instaladores,
 .seguimiento-status-alerta {
-    background: #fff7ed;
     color: #c2410c;
+    background: #fff7ed;
 }
 
 .seguimiento-status-proceso {
-    background: #eff6ff;
     color: #1d4ed8;
+    background: #eff6ff;
 }
 
 .seguimiento-siguiente {
@@ -280,7 +341,7 @@
 }
 
 .seguimiento-muted {
-    color: #9ca3af;
+    color: #8e96a3;
     font-size: .76rem;
 }
 
@@ -289,13 +350,15 @@
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    padding: 44px 20px;
-    color: #6b7280;
+    padding: 34px 20px;
+    color: #767e87;
+    text-align: center;
 }
 
 .seguimiento-empty i {
-    font-size: 1.8rem;
-    opacity: .45;
+    color: #0f62ff;
+    font-size: 1.7rem;
+    opacity: .7;
 }
 
 .seguimiento-paginacion {
@@ -303,8 +366,9 @@
     justify-content: center;
     align-items: center;
     gap: 14px;
-    padding: 13px;
-    border-top: 1px solid #eef0f3;
+    padding: 12px;
+    background: #ffffff;
+    border-top: 1px solid #e5e7eb;
 }
 
 .seguimiento-paginacion a {
@@ -318,23 +382,28 @@
     text-decoration: none;
 }
 
-@media (max-width: 1300px) {
+@media (max-width: 1199.98px) {
     .seguimiento-kpis {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .seguimiento-filtros {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
-@media (max-width: 760px) {
-    .seguimiento-page {
-        padding: 15px;
+@media (max-width: 767.98px) {
+    .seguimiento-toolbar {
+        grid-template-columns: 1fr;
     }
 
-    .seguimiento-kpis,
-    .seguimiento-filtros {
+    .seguimiento-filter-button {
+        width: 100%;
+    }
+}
+
+@media (max-width: 519.98px) {
+    .seguimiento-kpis {
         grid-template-columns: 1fr;
+    }
+
+    .seguimiento-header h1 {
+        font-size: 1.4rem;
     }
 }

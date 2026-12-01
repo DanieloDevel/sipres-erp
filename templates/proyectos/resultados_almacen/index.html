@@ -2,82 +2,68 @@
 {% load static humanize %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/proyectos/resultados_almacen_index.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/resultados_almacen_index.css' %}?v=20261122.1">
 <link rel="stylesheet" href="{% static 'css/modules/proyectos/proyectos.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
-<div class="ui-page ventas-resultados-page">
-
-    <div class="ui-header ventas-resultados-header">
-        <div>
-            <span class="ui-section-label">Proyectos</span>
-
-            <h1>Resultados de Almacén</h1>
-
-            <p>
-                Requisiciones que Almacén ya validó y envió a Proyectos para resolución técnica o derivación a Compras.
-            </p>
+<main class="sipres-page sipres-ui2-approved proyectos-resultados-page">
+    <header class="sipres-page-header proyectos-resultados-header">
+        <div class="sipres-page-header__content">
+            <span class="sipres-page-eyebrow"><i class="bi bi-kanban" aria-hidden="true"></i> Proyectos</span>
+            <h1 class="sipres-page-title"><i class="bi bi-box-seam" aria-hidden="true"></i> Resultados de Almacén</h1>
+            <p class="sipres-page-subtitle">Requisiciones que Almacén ya validó y envió a Proyectos para resolución técnica o derivación a Compras.</p>
         </div>
+        <div class="sipres-page-actions">
+            <button type="button"
+                    class="sipres-btn sipres-btn-secondary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#proyectosResultadosFiltersModal"
+                    aria-controls="proyectosResultadosFiltersModal">
+                <i class="bi bi-funnel" aria-hidden="true"></i>
+                Filtros
+                {% if seguimiento or incidencia %}<span class="proyectos-resultados-filter-indicator" aria-label="Filtros activos"></span>{% endif %}
+            </button>
+        </div>
+    </header>
 
-        <form method="get" class="ventas-resultados-filtros">
-            <input type="hidden" name="embed" value="1">
+    <form method="get" id="proyectosResultadosFilters" class="proyectos-resultados-search" role="search">
+        <input type="hidden" name="embed" value="1">
+        <div class="proyectos-resultados-search__field">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <label class="visually-hidden" for="proyectosResultadosSearch">Buscar resultados de Almacén</label>
+            <input id="proyectosResultadosSearch"
+                   type="search"
+                   name="q"
+                   value="{{ q }}"
+                   class="form-control"
+                   placeholder="Buscar folio, cliente, cotización o expediente..."
+                   aria-controls="proyectosResultadosList"
+                   aria-describedby="proyectosResultadosSearchHelp proyectosResultadosSearchStatus"
+                   autocomplete="off">
+        </div>
+        <p id="proyectosResultadosSearchHelp" class="proyectos-resultados-search__help">
+            Filtra los resultados cargados; presiona Enter para ejecutar la consulta global.
+        </p>
+        <p id="proyectosResultadosSearchStatus" class="proyectos-resultados-search__status" role="status" aria-live="polite"></p>
+        <button class="visually-hidden" type="submit">Buscar en todos los resultados</button>
+    </form>
 
+    <section class="sipres-panel proyectos-resultados-panel" aria-labelledby="proyectosResultadosPanelTitle">
+        <div class="sipres-panel__header proyectos-resultados-panel__header">
             <div>
-                <label>Buscar</label>
-                <input type="text"
-                       name="q"
-                       value="{{ q }}"
-                       class="form-control"
-                       placeholder="Folio, cliente, cotización o expediente">
+                <h2 id="proyectosResultadosPanelTitle"><i class="bi bi-clipboard-data" aria-hidden="true"></i> Resultados de requisiciones de Almacén</h2>
+                <p>Seguimiento de disponibilidad, incidencias y necesidades de abastecimiento.</p>
             </div>
-
-            <div>
-                <label>Seguimiento</label>
-                <select name="seguimiento" class="form-select">
-                    <option value="">Todos</option>
-                    <option value="pendiente" {% if seguimiento == 'pendiente' %}selected{% endif %}>
-                        Pendiente de revisar
-                    </option>
-                    <option value="revisado" {% if seguimiento == 'revisado' %}selected{% endif %}>
-                        Revisado por Proyectos
-                    </option>
-                </select>
-            </div>
-
-            <div>
-                <label>Incidencia</label>
-                <select name="incidencia" class="form-select">
-                    <option value="">Todas</option>
-                    <option value="completo" {% if incidencia == 'completo' %}selected{% endif %}>
-                        Material completo
-                    </option>
-                    <option value="faltantes" {% if incidencia == 'faltantes' %}selected{% endif %}>
-                        Con faltantes / compras
-                    </option>
-                    <option value="alternativas" {% if incidencia == 'alternativas' %}selected{% endif %}>
-                        Con alternativas
-                    </option>
-                </select>
-            </div>
-
-            <div class="ventas-resultados-filter-actions">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-search"></i>
-                    Filtrar
-                </button>
-
-                <a href="{% url 'proyectos:resultados_almacen' %}?embed=1"
-                   class="btn btn-outline-secondary">
-                    Limpiar
-                </a>
-            </div>
-        </form>
-    </div>
-
-    <div class="ventas-resultados-list" aria-label="Resultados de Almacén">
+            <span id="proyectosResultadosSearchCount" class="proyectos-resultados-count" aria-live="polite">{{ requisiciones|length }} visibles</span>
+        </div>
+        <div class="sipres-panel__body">
+        {% if requisiciones %}
+        <div id="proyectosResultadosList" class="ventas-resultados-list" aria-label="Resultados de Almacén">
         {% for requisicion in requisiciones %}
-        <article class="ventas-resultado-card">
+        <article class="ventas-resultado-card"
+                 data-proyectos-resultado
+                 data-search="{{ requisicion.folio }} {{ requisicion.cliente.nombre_comercial }} {{ requisicion.cotizacion.folio }} {{ requisicion.cotizacion.asunto|default:'' }} {{ requisicion.expediente.folio|default:'' }} {{ requisicion.get_estado_display }} {% if requisicion.proyectos_reviso_resultado_almacen %}Revisado por Proyectos{% else %}Pendiente de revisar{% endif %}">
             <div class="ventas-resultado-main">
                 <div class="ventas-resultado-heading">
                     <div>
@@ -124,9 +110,11 @@
                 </div>
 
                 <h2>{{ requisicion.cliente.nombre_comercial }}</h2>
-                <p class="ventas-resultado-service">
-                    {{ requisicion.cotizacion.asunto|default:"Sin descripción del servicio" }}
+                {% with asunto=requisicion.cotizacion.asunto|default:"Sin descripción del servicio" %}
+                <p class="ventas-resultado-service" title="{{ asunto }}">
+                    {% if asunto|length > 150 %}{{ asunto|slice:":150" }}...{% else %}{{ asunto }}{% endif %}
                 </p>
+                {% endwith %}
 
                 <div class="ventas-resultado-meta">
                     <div>
@@ -225,13 +213,75 @@
                 </div>
             </div>
         </article>
-        {% empty %}
-        <div class="ventas-resultados-empty">
-            <i class="bi bi-inbox"></i>
-            <h2>Sin resultados por mostrar</h2>
-            <p>No hay resultados de Almacén que coincidan con los filtros seleccionados.</p>
-        </div>
         {% endfor %}
+        </div>
+
+        <div id="proyectosResultadosLocalEmpty" class="sipres-empty-state proyectos-resultados-empty" role="status" hidden>
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <strong>No se encontraron resultados</strong>
+            <p>No hay coincidencias entre los resultados cargados. Prueba otro término o borra la búsqueda.</p>
+        </div>
+        {% else %}
+        <div class="sipres-empty-state proyectos-resultados-empty" role="status">
+            <i class="bi bi-inbox" aria-hidden="true"></i>
+            <strong>Sin resultados por mostrar</strong>
+            {% if q or seguimiento or incidencia %}
+            <p>No hay resultados de Almacén que coincidan con los filtros seleccionados.</p>
+            {% else %}
+            <p>Los resultados aparecerán aquí cuando Almacén valide y envíe una requisición a Proyectos.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+        </div>
+    </section>
+</main>
+
+<div class="modal fade sipres-modal sipres-filter-modal proyectos-resultados-filter-modal"
+     id="proyectosResultadosFiltersModal"
+     tabindex="-1"
+     aria-labelledby="proyectosResultadosFiltersTitle"
+     aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="sipres-modal__heading">
+                    <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-funnel"></i></span>
+                    <div>
+                        <h2 class="sipres-modal__title" id="proyectosResultadosFiltersTitle">Filtros de resultados</h2>
+                        <p class="proyectos-resultados-filter-modal__subtitle">Combina seguimiento e incidencia para consultar las requisiciones.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="proyectos-resultados-filter-grid">
+                    <div>
+                        <label class="form-label" for="proyectosResultadosSeguimiento">Seguimiento</label>
+                        <select id="proyectosResultadosSeguimiento" name="seguimiento" class="form-select" form="proyectosResultadosFilters">
+                            <option value="">Todos</option>
+                            <option value="pendiente" {% if seguimiento == 'pendiente' %}selected{% endif %}>Pendiente de revisar</option>
+                            <option value="revisado" {% if seguimiento == 'revisado' %}selected{% endif %}>Revisado por Proyectos</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="proyectosResultadosIncidencia">Incidencia</label>
+                        <select id="proyectosResultadosIncidencia" name="incidencia" class="form-select" form="proyectosResultadosFilters">
+                            <option value="">Todas</option>
+                            <option value="completo" {% if incidencia == 'completo' %}selected{% endif %}>Material completo</option>
+                            <option value="faltantes" {% if incidencia == 'faltantes' %}selected{% endif %}>Con faltantes / compras</option>
+                            <option value="alternativas" {% if incidencia == 'alternativas' %}selected{% endif %}>Con alternativas</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a href="{% url 'proyectos:resultados_almacen' %}?embed=1" class="sipres-btn sipres-btn-secondary">Limpiar filtros</a>
+                <button type="submit" class="sipres-btn sipres-btn-primary" form="proyectosResultadosFilters">
+                    <i class="bi bi-check2" aria-hidden="true"></i> Aplicar filtros
+                </button>
+            </div>
+        </div>
     </div>
 </div>
+<script src="{% static 'js/modules/proyectos/resultados_almacen_index.js' %}?v=20261122.1"></script>
 {% endblock %}

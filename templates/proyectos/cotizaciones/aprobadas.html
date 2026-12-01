@@ -1,52 +1,69 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/proyectos/cotizaciones_aprobadas.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/cotizaciones_aprobadas.css' %}?v=20261122.1">
 {% endblock %}
 {% block content %}
-<div class="sipres-page proyectos-cotizaciones-page">
+<main class="sipres-page sipres-ui2-approved proyectos-cotizaciones-page">
   <header class="sipres-page-header">
     <div class="sipres-page-header__content">
-      <h1 class="sipres-page-title">Cotizaciones aprobadas</h1>
+      <span class="sipres-page-eyebrow"><i class="bi bi-kanban" aria-hidden="true"></i> Proyectos</span>
+      <h1 class="sipres-page-title"><i class="bi bi-file-earmark-check" aria-hidden="true"></i> Cotizaciones aprobadas</h1>
       <p class="sipres-page-subtitle">Da seguimiento técnico a las requisiciones enviadas automáticamente a Almacén.</p>
     </div>
   </header>
 
-  <section class="proyectos-cotizaciones-list" aria-label="Cotizaciones aprobadas para ejecución">
-    {% for cotizacion in cotizaciones %}
-    <article class="sipres-card proyectos-cotizacion-card">
-      <div class="proyectos-cotizacion-main">
-        <div class="proyectos-cotizacion-heading">
-          <strong class="proyectos-cotizacion-folio">{{ cotizacion.folio }}</strong>
-          {% if cotizacion.requisicion_material_obj %}
-            {% if cotizacion.requisicion_material_obj.estado == "GENERADA" %}
-              <span class="sipres-badge sipres-badge--pending">Programación pendiente · no enviada</span>
-            {% else %}
-              <span class="sipres-badge sipres-badge--success">Requisición enviada</span>
-            {% endif %}
-          {% else %}<span class="sipres-badge sipres-badge--attention">Activación incompleta</span>{% endif %}
-        </div>
-        <h2>{{ cotizacion.cliente }}</h2>
-        <p class="proyectos-cotizacion-description">{{ cotizacion.expediente.descripcion_solicitud|default:cotizacion.asunto|truncatechars:150 }}</p>
-        <div class="proyectos-cotizacion-meta">
-          <span><i class="bi bi-calendar-check"></i> {{ cotizacion.fecha_envio_proyectos|date:"d/m/Y H:i" }}</span>
-          <span><i class="bi bi-person-check"></i> {{ cotizacion.enviada_proyectos_por.get_full_name|default:cotizacion.enviada_proyectos_por.username }}</span>
-        </div>
+  <section class="sipres-panel proyectos-cotizaciones-panel" aria-labelledby="cotizaciones-aprobadas-panel-title">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="cotizaciones-aprobadas-panel-title"><i class="bi bi-clipboard2-check" aria-hidden="true"></i> Cotizaciones aprobadas recibidas</h2>
+        <p>Seguimiento de servicios aprobados y su preparación operativa.</p>
       </div>
-      <div class="proyectos-cotizacion-actions">
-        <a class="sipres-btn sipres-btn-secondary" href="{% url 'ventas:cotizacion_consulta_transversal' cotizacion.pk %}?embed=1&amp;expediente_id={{ cotizacion.expediente_id }}"><i class="bi bi-eye"></i> Ver cotización</a>
-        {% if cotizacion.requisicion_material_obj %}
-          <a class="sipres-btn sipres-btn-primary" href="{% url 'proyectos:requisicion_detail' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-file-earmark-text"></i> {% if cotizacion.requisicion_material_obj.estado == "GENERADA" %}Programar y enviar{% else %}Ver requisición{% endif %}</a>
-          {% if cotizacion.requisicion_material_obj.resultado_almacen_enviado %}
-          <a class="sipres-btn sipres-btn-primary" href="{% url 'proyectos:resultado_almacen' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-clipboard-check"></i> Revisar resultado de Almacén</a>
-          {% endif %}
-        {% else %}<span class="text-danger small">No se encontró la requisición automática; revisa la activación.</span>{% endif %}
+    </div>
+    <div class="sipres-panel__body">
+      {% if cotizaciones %}
+      <div class="proyectos-cotizaciones-list" aria-label="Cotizaciones aprobadas para ejecución">
+        {% for cotizacion in cotizaciones %}
+        <article class="proyectos-cotizacion-card">
+          <div class="proyectos-cotizacion-main">
+            <div class="proyectos-cotizacion-heading">
+              <strong class="proyectos-cotizacion-folio">{{ cotizacion.folio }}</strong>
+              {% if cotizacion.requisicion_material_obj %}
+                {% if cotizacion.requisicion_material_obj.estado == "GENERADA" %}
+                  <span class="sipres-badge sipres-badge--pending">Programación pendiente · no enviada</span>
+                {% else %}
+                  <span class="sipres-badge sipres-badge--success">Requisición enviada</span>
+                {% endif %}
+              {% else %}<span class="sipres-badge sipres-badge--attention">Activación incompleta</span>{% endif %}
+            </div>
+            <h2>{{ cotizacion.cliente }}</h2>
+            <p class="proyectos-cotizacion-description">{{ cotizacion.expediente.descripcion_solicitud|default:cotizacion.asunto|truncatechars:150 }}</p>
+            <div class="proyectos-cotizacion-meta">
+              <span><i class="bi bi-calendar-check"></i> {{ cotizacion.fecha_envio_proyectos|date:"d/m/Y H:i" }}</span>
+              <span><i class="bi bi-person-check"></i> {{ cotizacion.enviada_proyectos_por.get_full_name|default:cotizacion.enviada_proyectos_por.username }}</span>
+            </div>
+          </div>
+          <div class="proyectos-cotizacion-actions">
+            <a class="sipres-btn sipres-btn-secondary" href="{% url 'ventas:cotizacion_consulta_transversal' cotizacion.pk %}?embed=1&amp;expediente_id={{ cotizacion.expediente_id }}"><i class="bi bi-eye"></i> Ver cotización</a>
+            {% if cotizacion.requisicion_material_obj %}
+              <a class="sipres-btn sipres-btn-primary" href="{% url 'proyectos:requisicion_detail' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-file-earmark-text"></i> {% if cotizacion.requisicion_material_obj.estado == "GENERADA" %}Programar y enviar{% else %}Ver requisición{% endif %}</a>
+              {% if cotizacion.requisicion_material_obj.resultado_almacen_enviado %}
+              <a class="sipres-btn sipres-btn-primary" href="{% url 'proyectos:resultado_almacen' cotizacion.requisicion_material_obj.pk %}?embed=1&origen=proyectos_aprobadas"><i class="bi bi-clipboard-check"></i> Revisar resultado de Almacén</a>
+              {% endif %}
+            {% else %}<span class="text-danger small">No se encontró la requisición automática; revisa la activación.</span>{% endif %}
+          </div>
+        </article>
+        {% endfor %}
       </div>
-    </article>
-    {% empty %}
-    <div class="sipres-card proyectos-cotizaciones-empty"><i class="bi bi-inbox"></i><h2>Sin servicios por recibir</h2><p>Cuando Ventas entregue una cotización aprobada, aparecerá aquí.</p></div>
-    {% endfor %}
+      {% else %}
+      <div class="sipres-empty-state proyectos-cotizaciones-empty" role="status">
+        <i class="bi bi-inbox" aria-hidden="true"></i>
+        <h2>Sin servicios por recibir</h2>
+        <p>Cuando Ventas entregue una cotización aprobada, aparecerá aquí.</p>
+      </div>
+      {% endif %}
+    </div>
   </section>
-</div>
+</main>
 <script src="{% static 'js/modules/proyectos-cotizaciones-aprobadas.js' %}?v=1"></script>
 {% endblock %}

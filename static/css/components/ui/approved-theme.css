@@ -1,0 +1,404 @@
+/*
+ * SiPREs UI 2.0 — capa de homologación aprobada.
+ *
+ * Es deliberadamente opt-in: solo las vistas ya intervenidas que declaran
+ * .sipres-ui2-approved reciben esta capa. El Cotizador y el resto del ERP no
+ * participan en la cascada.
+ */
+.sipres-ui2-approved {
+    --ui2-blue-dark: #001d6c;
+    --ui2-blue: #0f62ff;
+    --ui2-blue-accent: #211dfe;
+    --ui2-blue-soft: #aec1df;
+    --ui2-canvas: #f5f7fa;
+    --ui2-border: #d1d5db;
+    --ui2-table-head: #f3f4f6;
+    color: #0b1220;
+    background: var(--ui2-canvas);
+}
+
+/* Distribución oficial: título 30 %, acciones/búsqueda 70 %, contenido debajo. */
+.sipres-ui2-approved :is(.sipres-page-header, .ui-header, .finanzas-header--actions) {
+    display: grid;
+    grid-template-columns: minmax(240px, 3fr) minmax(0, 7fr);
+    grid-template-areas: "title actions";
+    align-items: start;
+    gap: 0.65rem 1rem;
+}
+
+.sipres-ui2-approved :is(.sipres-page-header, .ui-header, .finanzas-header--actions):has(.sipres-page-search) {
+    grid-template-areas:
+        "title actions"
+        "title search";
+}
+
+.sipres-ui2-approved .sipres-page-header__content,
+.sipres-ui2-approved .ui-header > :first-child,
+.sipres-ui2-approved .finanzas-header--actions > :first-child {
+    grid-area: title;
+    min-width: 0;
+}
+
+.sipres-ui2-approved .sipres-page-actions,
+.sipres-ui2-approved .ui-header > :last-child:not(:only-child),
+.sipres-ui2-approved .finanzas-header--actions > :last-child:not(:only-child) {
+    grid-area: actions;
+    min-width: 0;
+    justify-self: end;
+    justify-content: flex-end;
+}
+
+.sipres-ui2-approved .sipres-page-search {
+    grid-area: search;
+    width: min(100%, 760px);
+    min-width: 0;
+    justify-self: end;
+}
+
+.sipres-ui2-approved .sipres-header-search-form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.sipres-ui2-approved .sipres-header-search-form .form-control {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.sipres-ui2-approved .trabajadores-live-search {
+    max-width: 760px;
+}
+
+.sipres-ui2-approved .sipres-page-header__content:only-child {
+    grid-column: 1 / -1;
+}
+
+.sipres-ui2-approved .sipres-page-eyebrow,
+.sipres-ui2-approved .finanzas-kicker,
+.sipres-ui2-approved .almacen-modulo-label,
+.sipres-ui2-approved .compras-kicker {
+    color: var(--ui2-blue-dark);
+}
+
+.sipres-ui2-approved :is(.sipres-btn-primary, .btn-primary) {
+    color: #fff;
+    background: var(--ui2-blue);
+    border-color: var(--ui2-blue);
+}
+
+.sipres-ui2-approved :is(.sipres-btn-primary, .btn-primary):hover {
+    color: #fff;
+    background: var(--ui2-blue-dark);
+    border-color: var(--ui2-blue-dark);
+}
+
+.sipres-ui2-approved :is(.sipres-btn-outline, .btn-outline-primary) {
+    color: var(--ui2-blue);
+    background: #fff;
+    border-color: var(--ui2-blue);
+}
+
+.sipres-ui2-approved :is(.sipres-btn-outline, .btn-outline-primary):hover {
+    color: #fff;
+    background: var(--ui2-blue-dark);
+    border-color: var(--ui2-blue-dark);
+}
+
+.sipres-ui2-approved :is(.sipres-btn, .btn):focus-visible,
+.sipres-ui2-approved :is(.form-control, .form-select):focus {
+    border-color: var(--ui2-blue);
+    outline-color: var(--ui2-blue-accent);
+    box-shadow: 0 0 0 3px rgba(15, 98, 255, 0.16);
+}
+
+.sipres-ui2-approved .sipres-filter-indicator {
+    width: 8px;
+    height: 8px;
+    display: inline-block;
+    flex: 0 0 8px;
+    background: var(--ui2-blue-accent);
+    border-radius: 50%;
+}
+
+.sipres-ui2-approved :is(
+    .sipres-card,
+    .ui-card,
+    .finanzas-card,
+    .finanzas-filters,
+    .compras-card,
+    .mi-card,
+    .mi-summary-card,
+    .mi-actions-panel
+) {
+    background: #fff;
+    border-color: var(--ui2-border);
+    box-shadow: 0 2px 5px rgba(11, 18, 32, 0.08);
+}
+
+/* Encabezados de paneles que ya existían en las vistas migradas. */
+.sipres-ui2-approved :is(
+    .checklist-card > .ui-card-header,
+    .reglamento-current-card > .ui-card-header,
+    .mi-card-header,
+    .rrhh-inducciones-pendientes__header
+) {
+    color: #fff;
+    background: var(--ui2-blue-dark);
+    border-bottom: 1px solid var(--ui2-blue-dark);
+}
+
+.sipres-ui2-approved :is(
+    .checklist-card > .ui-card-header,
+    .reglamento-current-card > .ui-card-header,
+    .mi-card-header,
+    .rrhh-inducciones-pendientes__header
+) :is(h2, h3, p, span, small, i) {
+    color: #fff;
+}
+
+.sipres-ui2-approved .finanzas-card-header {
+    background: #fff;
+    border-bottom: 1px solid var(--ui2-border);
+}
+
+/* KPI: conserva su estructura y datos, pero recupera contraste institucional. */
+.sipres-ui2-approved .finanzas-metric {
+    padding: 0;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid var(--ui2-border);
+    box-shadow: 0 2px 5px rgba(11, 18, 32, 0.08);
+}
+
+.sipres-ui2-approved .finanzas-metric-heading {
+    padding: 0.62rem 0.8rem;
+    color: #fff;
+    background: var(--ui2-blue-dark);
+}
+
+.sipres-ui2-approved .finanzas-indicadores .col-xl-3:nth-child(even) .finanzas-metric-heading {
+    background: var(--ui2-blue);
+}
+
+.sipres-ui2-approved .finanzas-metric-heading :is(span, i) { color: #fff; }
+.sipres-ui2-approved .finanzas-metric > strong {
+    margin: 0;
+    padding: 0.72rem 0.85rem;
+    color: var(--ui2-blue-dark);
+}
+
+.sipres-ui2-approved .direccion-dashboard-kpis .ui-kpi-card {
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid var(--ui2-border);
+    box-shadow: 0 2px 5px rgba(11, 18, 32, 0.08);
+}
+
+.sipres-ui2-approved .direccion-dashboard-kpis .ui-kpi-card > i {
+    color: #fff;
+    background: var(--ui2-blue-dark);
+    border-radius: 8px;
+}
+
+.sipres-ui2-approved .direccion-dashboard-kpis .ui-kpi-card:nth-child(even) > i {
+    background: var(--ui2-blue);
+}
+
+.sipres-ui2-approved .compras-metric,
+.sipres-ui2-approved .almacen-existencias-summary > div {
+    background: #fff;
+    border: 1px solid var(--ui2-border);
+    border-top: 4px solid var(--ui2-blue-dark);
+    box-shadow: 0 2px 5px rgba(11, 18, 32, 0.07);
+}
+
+.sipres-ui2-approved .compras-metric:nth-child(even),
+.sipres-ui2-approved .almacen-existencias-summary > div:nth-child(even) {
+    border-top-color: var(--ui2-blue);
+}
+
+/* Tabla institucional aprobada. */
+.sipres-ui2-approved :is(.sipres-table-wrap, .ui-table-responsive, .table-responsive) {
+    border-color: var(--ui2-border);
+    background: #fff;
+}
+
+.sipres-ui2-approved :is(.sipres-table, .ui-table, .finanzas-catalog-table, .table) {
+    --bs-table-bg: #fff;
+    color: #0b1220;
+    background: #fff;
+}
+
+.sipres-ui2-approved :is(.sipres-table, .ui-table, .finanzas-catalog-table, .table) thead th {
+    color: #0b1220;
+    background: var(--ui2-table-head);
+    border-color: var(--ui2-border);
+    font-weight: 800;
+}
+
+.sipres-ui2-approved :is(.sipres-table, .ui-table, .finanzas-catalog-table, .table) tbody td {
+    border-color: var(--ui2-border);
+}
+
+.sipres-ui2-approved :is(.sipres-table, .ui-table, .finanzas-catalog-table, .table) tbody tr:hover > * {
+    --bs-table-accent-bg: var(--ui2-canvas);
+    background: var(--ui2-canvas);
+}
+
+.sipres-ui2-approved :is(.sipres-table-panel, .trabajadores-table-panel, .checklist-table-panel) {
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid var(--ui2-border);
+    border-radius: var(--sipres-radius-card, 12px);
+    box-shadow: 0 2px 5px rgba(11, 18, 32, 0.08);
+}
+
+.sipres-ui2-approved .sipres-table-panel__header {
+    margin: 0;
+    padding: 0.82rem 1rem 0.76rem;
+    flex-wrap: wrap;
+    color: #fff;
+    background: var(--ui2-blue-dark);
+    border-bottom: 1px solid var(--ui2-blue-dark);
+}
+
+.sipres-ui2-approved .sipres-table-panel__header :is(h2, h3, p, i) {
+    color: #fff;
+}
+
+.sipres-ui2-approved .sipres-table-panel__header :is(h2, h3) {
+    margin: 0;
+    font-size: 1.03rem;
+    font-weight: 800;
+}
+
+.sipres-ui2-approved .sipres-table-panel__header p {
+    margin: var(--sipres-space-compact) 0 0;
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 0.79rem;
+}
+
+.sipres-ui2-approved .sipres-table-panel > :is(
+    .sipres-table-wrap,
+    .ui-table-wrap,
+    .ui-table-responsive,
+    .table-responsive,
+    .sipres-table-panel__body
+) {
+    margin: 0;
+    background: #fff;
+    border: 0;
+    border-radius: 0;
+}
+
+.sipres-ui2-approved .sipres-table-panel__body {
+    padding: 0;
+}
+
+.sipres-ui2-approved .sipres-table-panel .sipres-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+/* Vence únicamente las cabeceras históricas de los paneles opt-in (p. ej.
+ * Almacén), sin alterar tablas de pantallas aún no homologadas. */
+.sipres-ui2-approved .sipres-table-panel :is(
+    .sipres-table,
+    .ui-table,
+    .finanzas-catalog-table,
+    .table
+) thead th {
+    color: #0b1220;
+    background: var(--ui2-table-head);
+    border-color: var(--ui2-border);
+    font-weight: 800;
+}
+
+.sipres-ui2-approved .sipres-btn-table-action {
+    color: var(--ui2-blue);
+    background: #fff;
+    border-color: var(--ui2-blue);
+}
+
+.sipres-ui2-approved .sipres-btn-table-action:hover {
+    color: #fff;
+    background: var(--ui2-blue);
+    border-color: var(--ui2-blue);
+}
+
+.sipres-ui2-approved .sipres-badge--success {
+    color: #166534;
+    background: #dcfce7;
+}
+
+.sipres-ui2-approved .sipres-badge--warning {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.sipres-ui2-approved .sipres-badge--danger {
+    color: #991b1b;
+    background: #fee2e2;
+}
+
+.sipres-ui2-approved .sipres-badge--info {
+    color: #1e40af;
+    background: #dbeafe;
+}
+
+.sipres-ui2-approved .sipres-badge--muted {
+    color: #475569;
+    background: #f1f5f9;
+}
+
+.sipres-ui2-approved :is(.sipres-empty-state, .ui-empty, .finanzas-empty) {
+    color: #555c63;
+    background: var(--ui2-canvas);
+    border-color: var(--ui2-blue-soft);
+}
+
+/* Modales y formularios existentes, sin alterar contratos GET/POST. */
+.sipres-ui2-approved .modal-content {
+    background: #fff;
+    border: 1px solid var(--ui2-border);
+    box-shadow: 0 4px 12px rgba(11, 18, 32, 0.14);
+}
+
+.sipres-ui2-approved :is(.modal-header, .modal-footer) {
+    background: var(--ui2-canvas);
+    border-color: var(--ui2-border);
+}
+
+.sipres-ui2-approved :is(.form-control, .form-select, textarea) {
+    background-color: #fff;
+    border-color: var(--ui2-border);
+}
+
+@media (max-width: 767.98px) {
+    .sipres-ui2-approved :is(.sipres-page-header, .ui-header, .finanzas-header--actions),
+    .sipres-ui2-approved :is(.sipres-page-header, .ui-header, .finanzas-header--actions):has(.sipres-page-search) {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "title"
+            "actions"
+            "search";
+    }
+
+    .sipres-ui2-approved .sipres-page-actions {
+        width: 100%;
+        justify-self: stretch;
+        justify-content: flex-start;
+        align-items: stretch;
+    }
+
+    .sipres-ui2-approved .sipres-page-search {
+        width: 100%;
+        justify-self: stretch;
+    }
+}

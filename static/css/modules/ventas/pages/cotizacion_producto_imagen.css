@@ -243,3 +243,57 @@
     gap: .75rem;
     flex-wrap: wrap;
 }
+/* Controles adicionales: zoom de encaje, rotación y restablecer. */
+.product-image-control-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: .35rem;
+    font-size: .82rem;
+    font-weight: 600;
+    color: var(--color-text, #17253e);
+}
+
+.product-image-control-heading label {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    margin: 0;
+}
+
+.product-image-control-heading output {
+    min-width: 52px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: #001D6C;
+}
+
+.product-image-control-heading--rotation {
+    margin-top: .9rem;
+}
+
+.product-image-controls input[type="range"] {
+    accent-color: #0F62FF;
+    cursor: pointer;
+}
+
+.product-image-control-note {
+    margin-top: .45rem;
+    color: var(--color-text-muted, #64748b);
+    font-size: .74rem;
+    text-align: center;
+}
+
+.product-image-editor-actions__secondary {
+    display: flex;
+    gap: .55rem;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 576px) {
+    .product-image-editor-actions,
+    .product-image-editor-actions__secondary {
+        justify-content: center;
+    }
+}

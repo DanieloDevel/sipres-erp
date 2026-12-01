@@ -5,42 +5,47 @@
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet"
-      href="{% static 'css/modules/almacen/pages/requisiciones_pendientes.css' %}?v=4">
+      href="{% static 'css/modules/almacen/pages/requisiciones_pendientes.css' %}?v=20261123.1">
 {% endblock %}
 
 {% block content %}
 {% acceso_operativo_almacen request.user as almacen_operativo %}
 
-<div class="almacen-page almacen-requisiciones-page">
+<div class="almacen-page almacen-requisiciones-page sipres-page sipres-ui2-approved"
+     data-almacen-requisiciones>
 
 
     <!-- =========================================================
          ENCABEZADO
     ========================================================== -->
 
-    <div class="almacen-requisiciones-header">
+    <header class="almacen-requisiciones-header sipres-page-header">
 
-        <div>
-            <div class="almacen-modulo-label">
+        <div class="sipres-page-header__content">
+            <div class="almacen-modulo-label sipres-page-eyebrow">
                 <i class="bi bi-box-seam-fill"></i>
                 Almacén
             </div>
 
-            <h1 class="almacen-page-title">
+            <h1 class="almacen-page-title sipres-page-title">
                 Requisiciones
             </h1>
 
-            <p class="almacen-page-description">
+            <p class="almacen-page-description sipres-page-subtitle">
                 Solicitudes operativas de material enviadas por Proyectos.
                 Revisa primero las que todavía requieren atención.
             </p>
         </div>
 
+    </header>
 
-        <!-- BUSCADOR -->
 
-        <form method="get"
-              class="almacen-requisiciones-buscador">
+    <!-- BUSCADOR LOCAL + CONSULTA BACKEND -->
+
+    <form method="get"
+          id="almacenRequisicionesSearchForm"
+          class="almacen-requisiciones-buscador"
+          data-almacen-requisiciones-search>
 
             <input type="hidden"
                    name="embed"
@@ -59,11 +64,13 @@
                         <i class="bi bi-search"></i>
                     </span>
 
-                    <input type="text"
+                    <input type="search"
+                           id="almacenRequisicionesSearch"
                            name="q"
                            value="{{ q }}"
                            class="form-control"
-                           placeholder="Cliente, folio o cotización">
+                           autocomplete="off"
+                           placeholder="Buscar cliente, folio o cotización...">
 
                 </div>
 
@@ -93,9 +100,16 @@
 
             </div>
 
-        </form>
+            <div class="almacen-busqueda-alcance">
+                <span id="almacenRequisicionesSearchCount">
+                    {{ requisiciones|length }} requisiciones cargadas
+                </span>
+                <small id="almacenRequisicionesSearchStatus" aria-live="polite">
+                    Filtra al escribir; Enter consulta el servidor.
+                </small>
+            </div>
 
-    </div>
+    </form>
 
 
 
@@ -125,13 +139,30 @@
          LISTADO
     ========================================================== -->
 
-    <div class="almacen-requisiciones-lista">
+    <section class="sipres-panel almacen-requisiciones-panel"
+             aria-labelledby="almacenRequisicionesBandejaTitulo">
+
+        <div class="sipres-panel__header almacen-requisiciones-panel__header">
+            <div>
+                <h2 id="almacenRequisicionesBandejaTitulo">
+                    <i class="bi bi-inboxes-fill" aria-hidden="true"></i>
+                    Bandeja de requisiciones
+                </h2>
+                <p>Solicitudes operativas, seguimiento y acciones disponibles para Almacén.</p>
+            </div>
+        </div>
+
+        <div class="sipres-panel__body almacen-requisiciones-panel__body">
+
+          <div id="almacenRequisicionesList" class="almacen-requisiciones-lista">
 
 
         {% for requisicion in requisiciones %}
 
 
-            <article class="almacen-requisicion-card">
+            <article class="almacen-requisicion-card"
+                     data-almacen-requisicion
+                     data-search="{{ requisicion.folio }} {{ requisicion.cliente.nombre_comercial }} {{ requisicion.cotizacion.folio }} {{ requisicion.cotizacion.asunto|default:'' }} {{ requisicion.expediente.folio|default:'' }} {{ requisicion.get_estado_display }}">
 
 
                 <!-- =================================================
@@ -679,9 +710,27 @@
         {% endfor %}
 
 
-    </div>
+          </div>
+
+          {% if requisiciones %}
+            <div id="almacenRequisicionesLocalEmpty"
+                 class="sipres-empty-state sipres-empty-state--compact almacen-requisiciones-vacio"
+                 hidden>
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <h4>No hay coincidencias en las requisiciones cargadas</h4>
+                <p>Limpia o modifica el texto para recuperar las solicitudes visibles.</p>
+            </div>
+          {% endif %}
+
+        </div>
+
+    </section>
 
 
 </div>
 
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/almacen/requisiciones_pendientes.js' %}?v=20261123.1"></script>
 {% endblock %}

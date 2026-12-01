@@ -2,39 +2,104 @@
 {% load static permisos_tags navigation_tags %}
 {% block navigation_module %}almacen{% endblock %}{% block navigation_section %}productos{% endblock %}{% block navigation_tab_id %}almacen-productos{% endblock %}
 {% block navigation_context_data %}{% url 'almacen:index' as nav_module_url %}{% url 'almacen:productos' as nav_section_url %}{% sipres_navigation_context 'almacen' 'productos' producto.codigo 'Almacén' nav_module_url 'Productos' nav_section_url 'almacen-productos' %}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}"><link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1"><link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_detail.css' %}?v=1">{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_detail.css' %}?v=20261124.ui2producto">
+{% endblock %}
 {% block content %}
 {% acceso_operativo_almacen request.user as almacen_operativo %}
-<div class="almacen-page container-fluid py-3">
-  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4 almacen-shell-header">
-    <div><span class="almacen-modulo-label">Almacén · Producto</span><h1>{{ producto.nombre }}</h1><p class="text-muted mb-0">{{ producto.codigo }}{% if producto.sku %} · SKU {{ producto.sku }}{% endif %}</p></div>
-    <div class="d-flex gap-2">
-      <a class="btn btn-outline-secondary" href="{% url 'almacen:productos' %}?embed=1"><i class="bi bi-arrow-left"></i> Volver</a>
-      {% if almacen_operativo %}
-      <a class="btn btn-outline-primary" href="{% url 'almacen:producto_update' producto.pk %}?embed=1"><i class="bi bi-pencil"></i> Editar</a>
-      {% if puede_registrar_entrada_manual and producto.ubicacion_predeterminada and producto.ubicacion_predeterminada.es_operativa %}
-      <a class="btn btn-primary" href="{% url 'almacen:producto_agregar_existencias' producto.pk %}?embed=1"><i class="bi bi-box-arrow-in-down"></i> Agregar existencias</a>
-      {% endif %}
-      {% endif %}
+<div class="almacen-page almacen-producto-detalle sipres-ui2-approved">
+  <header class="producto-ficha-encabezado">
+    <div class="producto-ficha-encabezado__texto">
+      <span class="producto-ficha-eyebrow"><i class="bi bi-box-seam" aria-hidden="true"></i> Almacén / Producto</span>
+      <h1>{{ producto.nombre }}</h1>
+      <div class="producto-ficha-meta">
+        <span class="producto-ficha-codigo">{{ producto.codigo }}</span>
+        {% if producto.activo %}<span class="producto-ficha-estado producto-ficha-estado--activo"><i class="bi bi-check-circle" aria-hidden="true"></i> Activo</span>
+        {% else %}<span class="producto-ficha-estado producto-ficha-estado--inactivo">Inactivo</span>{% endif %}
+        {% if producto.sku %}<span>SKU {{ producto.sku }}</span>{% endif %}
+      </div>
     </div>
-  </div>
+    <nav class="producto-ficha-acciones" aria-label="Acciones del producto">
+      <a class="btn btn-outline-secondary" href="{% url 'almacen:productos' %}?embed=1"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver</a>
+      {% if almacen_operativo %}
+      <a class="btn btn-outline-primary" href="{% url 'almacen:producto_update' producto.pk %}?embed=1"><i class="bi bi-pencil-square" aria-hidden="true"></i> Editar</a>
+      {% if puede_registrar_entrada_manual and producto.ubicacion_predeterminada and producto.ubicacion_predeterminada.es_operativa %}
+      <a class="btn btn-primary" href="{% url 'almacen:producto_agregar_existencias' producto.pk %}?embed=1"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Agregar existencias</a>
+      {% endif %}
+      {% endif %}
+    </nav>
+  </header>
+
   {% if almacen_operativo and puede_registrar_entrada_manual and not producto.ubicacion_predeterminada %}
-  <div class="alert alert-warning">Este producto no tiene ubicación predeterminada. <a href="{% url 'almacen:producto_update' producto.pk %}?embed=1">Editar la ficha para asignarla</a>.</div>
+  <div class="alert alert-warning producto-ficha-aviso" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Este producto no tiene ubicación predeterminada. <a href="{% url 'almacen:producto_update' producto.pk %}?embed=1">Editar la ficha para asignarla</a>.</div>
   {% elif almacen_operativo and puede_registrar_entrada_manual and producto.ubicacion_predeterminada and not producto.ubicacion_predeterminada.es_operativa %}
-  <div class="alert alert-warning">La ubicación predeterminada no está operativa. <a href="{% url 'almacen:producto_update' producto.pk %}?embed=1">Asigna otra ubicación</a>.</div>
+  <div class="alert alert-warning producto-ficha-aviso" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> La ubicación predeterminada no está operativa. <a href="{% url 'almacen:producto_update' producto.pk %}?embed=1">Asigna otra ubicación</a>.</div>
   {% endif %}
-  <div class="row g-3 mb-3 producto-detail-grid">
-    <div class="col-lg-5"><div class="card h-100"><div class="card-body"><h5>Ficha del producto</h5>
-      <dl class="row mb-0"><dt class="col-5">Categoría</dt><dd class="col-7">{{ producto.categoria }}</dd><dt class="col-5">Unidad</dt><dd class="col-7">{{ producto.unidad }}</dd><dt class="col-5">Marca / modelo</dt><dd class="col-7">{{ producto.marca|default:'—' }} / {{ producto.modelo|default:'—' }}</dd><dt class="col-5">Control</dt><dd class="col-7">{{ producto.get_tipo_control_display }}</dd><dt class="col-5">Ubicación asignada</dt><dd class="col-7">{{ producto.ubicacion_predeterminada.etiqueta_completa|default:'—' }}</dd></dl>
-    </div></div></div>
-    <div class="col-lg-7"><div class="row g-3">
-      <div class="col-4"><div class="card"><div class="card-body"><small>Total</small><h3>{{ producto.stock_total|floatformat:2 }}</h3></div></div></div>
-      <div class="col-4"><div class="card"><div class="card-body"><small>Reservado</small><h3>{{ producto.stock_reservado|floatformat:2 }}</h3></div></div></div>
-      <div class="col-4"><div class="card"><div class="card-body"><small>Disponible</small><h3>{{ producto.stock_disponible|floatformat:2 }}</h3></div></div></div>
-    </div></div>
+
+  <div class="producto-ficha-resumen-grid">
+    <section class="producto-ficha-panel" aria-labelledby="productoFichaTitulo">
+      <div class="producto-ficha-panel__encabezado">
+        <h2 id="productoFichaTitulo"><i class="bi bi-card-checklist" aria-hidden="true"></i> Ficha del producto</h2>
+      </div>
+      <div class="producto-ficha-panel__contenido producto-ficha-datos">
+        <div class="producto-ficha-imagen">
+          {% if producto.imagen %}
+          <img src="{{ producto.imagen_url_protegida }}" alt="Imagen de {{ producto.nombre }}">
+          {% elif producto.imagen_referencia_ventas %}
+          <img src="{{ producto.imagen_referencia_ventas_url_protegida }}" alt="Imagen de referencia de {{ producto.nombre }}">
+          {% else %}
+          <div class="producto-ficha-imagen__vacia"><i class="bi bi-box-seam" aria-hidden="true"></i><span>Sin imagen</span></div>
+          {% endif %}
+        </div>
+        <dl class="producto-ficha-lista">
+          <div><dt>Categoría</dt><dd>{{ producto.categoria }}</dd></div>
+          <div><dt>Unidad</dt><dd>{{ producto.unidad }}</dd></div>
+          <div><dt>Marca / modelo</dt><dd>{{ producto.marca|default:'—' }} / {{ producto.modelo|default:'—' }}</dd></div>
+          <div><dt>Tipo de control</dt><dd>{{ producto.get_tipo_control_display }}</dd></div>
+          <div class="producto-ficha-lista__full"><dt>Ubicación predeterminada</dt><dd><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ producto.ubicacion_predeterminada.etiqueta_completa|default:'Sin ubicación asignada' }}</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="producto-ficha-panel producto-ficha-stock" aria-labelledby="productoStockTitulo">
+      <div class="producto-ficha-panel__encabezado"><h2 id="productoStockTitulo"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Resumen de existencias</h2></div>
+      <div class="producto-ficha-stock__grid">
+        <div class="producto-ficha-metrica"><span class="producto-ficha-metrica__etiqueta"><i class="bi bi-boxes" aria-hidden="true"></i> Total</span><strong>{{ producto.stock_total|floatformat:2 }}</strong><small>Unidades registradas</small></div>
+        <div class="producto-ficha-metrica"><span class="producto-ficha-metrica__etiqueta"><i class="bi bi-bookmark-check" aria-hidden="true"></i> Reservado</span><strong>{{ producto.stock_reservado|floatformat:2 }}</strong><small>Unidades comprometidas</small></div>
+        <div class="producto-ficha-metrica producto-ficha-metrica--disponible"><span class="producto-ficha-metrica__etiqueta"><i class="bi bi-check2-circle" aria-hidden="true"></i> Disponible</span><strong>{{ producto.stock_disponible|floatformat:2 }}</strong><small>Saldo utilizable</small></div>
+      </div>
+    </section>
   </div>
-  <div class="card"><div class="card-body"><h5>Existencias por ubicación</h5><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Almacén</th><th>Ubicación</th><th>Total</th><th>Reservado</th><th>Disponible</th><th>Estado</th></tr></thead><tbody>
-  {% for existencia in existencias %}<tr><td>{{ existencia.ubicacion.almacen }}</td><td>{{ existencia.ubicacion.etiqueta_completa }}</td><td>{{ existencia.cantidad_total|floatformat:2 }}</td><td>{{ existencia.cantidad_reservada|floatformat:2 }}</td><td>{{ existencia.cantidad_disponible|floatformat:2 }}</td><td>{% if existencia.activo and existencia.ubicacion.es_operativa %}<span class="badge bg-success">Operativa</span>{% else %}<span class="badge bg-secondary">Inactiva</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="text-center text-muted">Sin posiciones de inventario.</td></tr>{% endfor %}
-  </tbody></table></div></div></div>
+
+  <section class="producto-ficha-panel producto-ficha-ubicaciones" aria-labelledby="productoUbicacionesTitulo">
+    <div class="producto-ficha-panel__encabezado producto-ficha-panel__encabezado--flex">
+      <div>
+        <h2 id="productoUbicacionesTitulo"><i class="bi bi-geo-alt" aria-hidden="true"></i> Existencias por ubicación</h2>
+        <p>Distribución del inventario registrado por ubicación física.</p>
+      </div>
+      <span class="producto-ficha-conteo">{{ existencias|length }} ubicaciones</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table producto-ficha-tabla align-middle mb-0">
+        <thead><tr><th scope="col">Almacén</th><th scope="col">Ubicación</th><th scope="col" class="text-end">Total</th><th scope="col" class="text-end">Reservado</th><th scope="col" class="text-end">Disponible</th><th scope="col">Estado</th></tr></thead>
+        <tbody>
+        {% for existencia in existencias %}
+        <tr>
+          <td class="producto-ficha-tabla__almacen">{{ existencia.ubicacion.almacen }}</td>
+          <td>{{ existencia.ubicacion.etiqueta_completa }}</td>
+          <td class="text-end">{{ existencia.cantidad_total|floatformat:2 }}</td>
+          <td class="text-end">{{ existencia.cantidad_reservada|floatformat:2 }}</td>
+          <td class="text-end fw-semibold">{{ existencia.cantidad_disponible|floatformat:2 }}</td>
+          <td>{% if existencia.activo and existencia.ubicacion.es_operativa %}<span class="badge bg-success">Operativa</span>{% else %}<span class="badge bg-secondary">Inactiva</span>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="producto-ficha-sin-existencias"><i class="bi bi-inboxes" aria-hidden="true"></i><strong>No hay posiciones registradas</strong><span>Las existencias del producto aparecerán aquí cuando se registren.</span></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 {% endblock %}

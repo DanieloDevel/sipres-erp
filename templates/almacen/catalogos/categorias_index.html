@@ -1,15 +1,206 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}"><link rel="stylesheet" href="{% static 'css/modules/almacen/pages/catalogos.css' %}">{% endblock %}
+
+{% block title %}Almacén - Categorías de productos | SiPREs{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/categorias.css' %}?v=20261124.1">
+{% endblock %}
+
 {% block content %}
-<main class="almacen-page almacen-catalogo-page">
-  <header class="almacen-catalogo-header">
-    <div><span class="almacen-modulo-label"><i class="bi bi-tags"></i> Almacén · Catálogos</span><h1>Categorías de productos</h1><p>Organiza el catálogo de productos sin mezclarlo con existencias o movimientos.</p></div>
-    <div class="d-flex flex-wrap gap-2"><a href="{% url 'almacen:productos' %}?embed=1" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Productos</a>{% if puede_crear %}<a href="{% url 'almacen:categoria_create' %}?embed=1" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Nueva categoría</a>{% endif %}</div>
+<main class="almacen-page almacen-categorias-page sipres-page sipres-ui2-approved">
+  <header class="sipres-page-header almacen-categorias-page__header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow">
+        <i class="bi bi-tags" aria-hidden="true"></i>
+        Almacén
+      </span>
+      <h1 class="sipres-page-title">Categorías de productos</h1>
+      <p class="sipres-page-subtitle">
+        Organiza el catálogo de productos sin mezclarlo con existencias o movimientos.
+      </p>
+    </div>
+    <div class="sipres-page-actions almacen-categorias-page__actions">
+      <a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:productos' %}?embed=1">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Volver a productos
+      </a>
+      <button type="button"
+              class="sipres-btn sipres-btn-outline"
+              data-bs-toggle="modal"
+              data-bs-target="#categoriasFiltrosModal">
+        <i class="bi bi-funnel" aria-hidden="true"></i>
+        Filtros
+        {% if estado %}<span class="sipres-filter-indicator" aria-label="Filtros activos"></span>{% endif %}
+      </button>
+      {% if puede_crear %}
+        <a class="sipres-btn sipres-btn-primary" href="{% url 'almacen:categoria_create' %}?embed=1">
+          <i class="bi bi-plus-circle" aria-hidden="true"></i>
+          Nueva categoría
+        </a>
+      {% endif %}
+    </div>
   </header>
-  <section class="almacen-catalogo-card">
-    <form method="get" class="almacen-catalogo-filtros" data-busqueda-manual="true"><input type="hidden" name="embed" value="1"><div><label for="id_q">Buscar</label><input id="id_q" class="form-control" name="q" value="{{ q }}" placeholder="Nombre o descripción"></div><div><label for="id_estado">Estado</label><select id="id_estado" class="form-select" name="estado"><option value="">Todos</option><option value="ACTIVA" {% if estado == 'ACTIVA' %}selected{% endif %}>Activas</option><option value="INACTIVA" {% if estado == 'INACTIVA' %}selected{% endif %}>Inactivas</option></select></div><div class="almacen-catalogo-filter-actions"><button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Buscar</button><a class="btn btn-outline-secondary" href="{% url 'almacen:categorias' %}?embed=1">Limpiar</a></div></form>
+
+  <form method="get"
+        class="almacen-categorias-search"
+        id="categoriasSearchForm"
+        data-global-search-form>
+    <input type="hidden" name="embed" value="1">
+    <input type="hidden" name="estado" value="{{ estado }}">
+    <label class="almacen-categorias-search__field" for="categoriasSearch">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search"
+             class="form-control"
+             id="categoriasSearch"
+             name="q"
+             value="{{ q }}"
+             autocomplete="off"
+             placeholder="Buscar categoría por nombre o descripción..."
+             data-live-search>
+    </label>
+    <p class="almacen-categorias-search__help">
+      Filtra instantáneamente los registros cargados. Presiona Enter para repetir la búsqueda en el servidor.
+    </p>
+  </form>
+
+  <section class="sipres-panel sipres-panel--table almacen-categorias-panel"
+           aria-labelledby="categoriasPanelTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="categoriasPanelTitulo">
+          <i class="bi bi-diagram-3" aria-hidden="true"></i>
+          Directorio de categorías
+        </h2>
+        <p>Consulta las categorías registradas y los productos asociados a cada una.</p>
+      </div>
+      <span class="almacen-categorias-panel__count" data-visible-count aria-live="polite">
+        {{ categorias|length }} visibles
+      </span>
+    </div>
+    <div class="sipres-panel__body">
+      <div class="sipres-table-wrap">
+        <table class="sipres-table almacen-categorias-table">
+          <thead>
+            <tr>
+              <th>Categoría</th>
+              <th>Descripción</th>
+              <th class="text-center">Productos</th>
+              <th>Estado</th>
+              <th class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for categoria in categorias %}
+              <tr data-categoria-row
+                  data-search-text="{{ categoria.nombre }} {{ categoria.descripcion|default:'' }}">
+                <td><strong class="almacen-categorias-table__name">{{ categoria.nombre }}</strong></td>
+                <td>
+                  <span class="almacen-categorias-table__description"
+                        title="{{ categoria.descripcion|default:'Sin descripción' }}">
+                    {{ categoria.descripcion|default:'—'|truncatechars:140 }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <span class="almacen-categorias-table__products">{{ categoria.total_productos }}</span>
+                </td>
+                <td>
+                  {% if categoria.activo %}
+                    <span class="sipres-badge sipres-badge--success">Activa</span>
+                  {% else %}
+                    <span class="sipres-badge sipres-badge--muted">Inactiva</span>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  {% if puede_editar %}
+                    <a href="{% url 'almacen:categoria_update' categoria.pk %}?embed=1"
+                       class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action">
+                      <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                      Editar
+                    </a>
+                  {% else %}
+                    <span class="text-muted">Solo lectura</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr data-server-empty>
+                <td colspan="5">
+                  <div class="sipres-empty-state almacen-categorias-empty">
+                    <i class="bi bi-tags" aria-hidden="true"></i>
+                    {% if q or estado %}
+                      <h3>No se encontraron categorías</h3>
+                      <p>Prueba con otro nombre o modifica los filtros.</p>
+                    {% else %}
+                      <h3>No hay categorías registradas</h3>
+                      <p>Las categorías del catálogo aparecerán aquí cuando sean registradas.</p>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            <tr data-local-empty hidden>
+              <td colspan="5">
+                <div class="sipres-empty-state almacen-categorias-empty">
+                  <i class="bi bi-search" aria-hidden="true"></i>
+                  <h3>No se encontraron categorías</h3>
+                  <p>Prueba con otro nombre o modifica los filtros.</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </section>
-  <section class="almacen-catalogo-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Categoría</th><th>Descripción</th><th>Productos</th><th>Estado</th><th class="text-end">Acciones</th></tr></thead><tbody>{% for categoria in categorias %}<tr><td><strong>{{ categoria.nombre }}</strong></td><td>{{ categoria.descripcion|default:'—'|truncatechars:100 }}</td><td>{{ categoria.total_productos }}</td><td>{% if categoria.activo %}<span class="badge bg-success">Activa</span>{% else %}<span class="badge bg-secondary">Inactiva</span>{% endif %}</td><td class="text-end">{% if puede_editar %}<a href="{% url 'almacen:categoria_update' categoria.pk %}?embed=1" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil-square"></i> Editar</a>{% else %}<span class="text-muted">Solo lectura</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="almacen-catalogo-empty"><i class="bi bi-inbox"></i><span>No hay categorías que coincidan con la búsqueda.</span></td></tr>{% endfor %}</tbody></table></div></section>
+
+  <div class="modal fade almacen-categorias-filter-modal"
+       id="categoriasFiltrosModal"
+       tabindex="-1"
+       aria-labelledby="categoriasFiltrosTitulo"
+       aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form method="get" class="modal-content" id="categoriasFiltrosForm">
+        <input type="hidden" name="embed" value="1">
+        <input type="hidden" name="q" value="{{ q }}" data-filter-search-value>
+        <div class="modal-header">
+          <div class="almacen-categorias-filter-modal__heading">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            <div>
+              <h2 class="modal-title" id="categoriasFiltrosTitulo">Filtros de categorías</h2>
+              <p>Consulta categorías activas, inactivas o todo el catálogo.</p>
+            </div>
+          </div>
+          <button type="button"
+                  class="btn-close btn-close-white"
+                  data-bs-dismiss="modal"
+                  aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label" for="categoriasEstado">Estado</label>
+          <select id="categoriasEstado" class="form-select" name="estado">
+            <option value="">Todos</option>
+            <option value="ACTIVA" {% if estado == 'ACTIVA' %}selected{% endif %}>Activas</option>
+            <option value="INACTIVA" {% if estado == 'INACTIVA' %}selected{% endif %}>Inactivas</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <a class="sipres-btn sipres-btn-secondary"
+             href="{% url 'almacen:categorias' %}?embed=1{% if q %}&amp;q={{ q|urlencode }}{% endif %}">
+            Limpiar filtros
+          </a>
+          <button type="submit" class="sipres-btn sipres-btn-primary">
+            <i class="bi bi-check2" aria-hidden="true"></i>
+            Aplicar filtros
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 </main>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/almacen/categorias_index.js' %}?v=20261124.1"></script>
 {% endblock %}

@@ -2,14 +2,14 @@
 {% load static humanize permisos_tags %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=20261117.1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
-<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_index.css' %}?v=20261114.1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_index.css' %}?v=20261117.2">
 {% endblock %}
 
 {% block content %}
 {% acceso_operativo_almacen request.user as almacen_operativo %}
-<div class="almacen-page almacen-productos-page sipres-page">
+<div class="almacen-page almacen-productos-page sipres-page sipres-ui2-approved">
 
     <header class="almacen-productos-header sipres-page-header">
         <div class="sipres-page-header__content">
@@ -29,8 +29,8 @@
             </p>
 
         </div>
-        {% if almacen_operativo %}
         <div class="almacen-productos-header-actions sipres-page-actions">
+        {% if almacen_operativo %}
             <a href="{% url 'almacen:categorias' %}?embed=1" class="sipres-btn sipres-btn-secondary"><i class="bi bi-tags"></i> Categorías</a>
             <a href="{% url 'almacen:unidades' %}?embed=1" class="sipres-btn sipres-btn-secondary"><i class="bi bi-rulers"></i> Unidades</a>
             <a href="{% url 'almacen:producto_create' %}?embed=1"
@@ -38,43 +38,23 @@
                <i class="bi bi-plus-circle"></i>
                 Agregar producto
             </a>
-        </div>
         {% endif %}
+        </div>
+        <form method="get" class="sipres-page-search sipres-header-search-form" role="search" data-loader="true" data-loader-title="Consultando inventario" data-loader-text="Estamos actualizando productos y existencias.">
+            <input type="hidden" name="embed" value="1">
+            <label class="visually-hidden" for="productos-q">Buscar producto</label>
+            <input id="productos-q" type="search" name="q" value="{{ q }}" class="form-control" placeholder="Buscar por código, nombre, marca o modelo">
+            <button type="submit" class="sipres-btn sipres-btn-outline"><i class="bi bi-search"></i><span class="visually-hidden">Buscar</span></button>
+        </form>
     </header>
 
-    <div class="almacen-productos-filter-card sipres-card sipres-card--compact">
-        <form method="get" class="almacen-productos-filtros sipres-form" data-loader="true"
-              data-loader-title="Consultando inventario"
-              data-loader-text="Estamos actualizando productos y existencias.">
-            <input type="hidden" name="embed" value="1">
-
+    <section class="almacen-productos-table-card sipres-table-panel" aria-labelledby="productosTableTitle">
+        <div class="sipres-table-panel__header">
             <div>
-                <label>¿Qué producto buscas?</label>
-                <input type="text"
-                       name="q"
-                       value="{{ q }}"
-                       class="form-control"
-                       placeholder="Código, nombre, marca o modelo">
+                <h2 id="productosTableTitle"><i class="bi bi-box-seam"></i> Inventario de productos</h2>
+                <p>Productos registrados, disponibilidad e identificación del material.</p>
             </div>
-
-            <div class="almacen-productos-filter-actions">
-                <button type="submit" class="sipres-btn sipres-btn-primary">
-                    <i class="bi bi-search"></i>
-                    Filtrar
-                </button>
-
-                <a href="{% url 'almacen:productos' %}?embed=1"
-                   data-loader-link="true"
-                   data-loader-title="Limpiando filtros"
-                   data-loader-text="Estamos recuperando el catálogo completo."
-                   class="sipres-btn sipres-btn-secondary">
-                    <i class="bi bi-arrow-counterclockwise"></i> Limpiar
-                </a>
-            </div>
-        </form>
-    </div>
-
-    <div class="almacen-productos-table-card">
+        </div>
         <div class="table-responsive sipres-table-wrap">
             <table class="table almacen-productos-table sipres-table align-middle">
                 <thead>
@@ -177,11 +157,11 @@
 
                         <td>
                             {% if producto.esta_bajo_minimo %}
-                                <span class="badge bg-danger">
+                                <span class="badge sipres-badge sipres-badge--danger">
                                     Bajo mínimo
                                 </span>
                             {% else %}
-                                <span class="badge bg-success">
+                                <span class="badge sipres-badge sipres-badge--success">
                                     Disponible
                                 </span>
                             {% endif %}
@@ -194,12 +174,12 @@
                         <td>
                             <div class="almacen-actions">
                                 <a href="{% url 'almacen:producto_detail' producto.pk %}?embed=1"
-                                   class="sipres-btn sipres-btn-secondary sipres-btn-sm" title="Ver detalle">
+                                   class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action" title="Ver detalle">
                                     <i class="bi bi-eye"></i> Ver
                                 </a>
                                 {% if almacen_operativo %}
                                 <a href="{% url 'almacen:producto_update' producto.pk %}?embed=1"
-                                   class="sipres-btn sipres-btn-outline sipres-btn-sm"
+                                   class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action"
                                    title="Editar producto">
                                     <i class="bi bi-pencil-square"></i>
                                     Editar
@@ -220,7 +200,7 @@
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 
     {% if pagina.paginator.num_pages > 1 %}
     <nav class="almacen-productos-pagination" aria-label="Páginas del catálogo">

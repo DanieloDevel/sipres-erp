@@ -1,13 +1,38 @@
 {% extends "base/base_embed.html" %}{% load static %}
 {% block title %}{{ emisor.alias }} | SiPREs{% endblock %}
 {% block navigation_module %}finanzas{% endblock %}{% block navigation_section %}emisores{% endblock %}{% block navigation_tab_id %}finanzas-emisores{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261114.1">{% endblock %}
-{% block content %}<main class="finanzas-page">
-<header class="finanzas-header finanzas-header--actions"><div><span class="finanzas-kicker"><i class="bi bi-building"></i> Emisor fiscal</span><h1>{{ emisor.alias }}</h1><p><code>{{ emisor.rfc }}</code> · {{ emisor.get_tipo_persona_display }}</p></div><div class="d-flex gap-2 flex-wrap">{% if puede_administrar_emisor %}<a class="btn btn-outline-primary" href="{% url 'finanzas:emisor_editar' emisor.pk %}?embed=1">Editar</a>{% if emisor.activo %}<form method="post" action="{% url 'finanzas:emisor_desactivar' emisor.pk %}">{% csrf_token %}<button class="btn btn-outline-danger">Desactivar</button></form>{% endif %}{% endif %}{% if puede_administrar_configuracion and emisor.activo %}<a class="btn btn-primary" href="{% url 'finanzas:configuracion_nueva' emisor.pk %}?embed=1">Nueva versión</a>{% endif %}</div></header>
-{% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}{% endif %}
-<section class="finanzas-card"><div class="finanzas-card-header"><h2>Configuraciones fiscales</h2><p>Las versiones vigentes y retiradas son inmutables.</p></div><div class="table-responsive"><table class="table align-middle mb-0 finanzas-catalog-table"><thead><tr><th>Versión</th><th>Razón social</th><th>Régimen</th><th>C.P.</th><th>Estado</th><th>Autor / fecha</th><th></th></tr></thead><tbody>
-{% for config in emisor.configuraciones.all %}<tr><td>v{{ config.version }}</td><td>{{ config.razon_social }}</td><td>{{ config.regimen_fiscal }}</td><td>{{ config.codigo_postal_expedicion }}</td><td><span class="badge {% if config.estado == 'VIGENTE' %}text-bg-success{% elif config.estado == 'BORRADOR' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ config.get_estado_display }}</span></td><td>{{ config.creada_por|default:"Usuario no disponible" }}<br><small>{{ config.creada_en|date:"d/m/Y H:i" }}</small></td><td class="text-end">{% if puede_administrar_configuracion and config.estado == 'BORRADOR' %}<a class="btn btn-sm btn-outline-primary" href="{% url 'finanzas:configuracion_editar' config.pk %}?embed=1">Editar</a><form method="post" action="{% url 'finanzas:configuracion_activar' config.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-primary">Activar</button></form>{% endif %}</td></tr>
-{% empty %}<tr><td colspan="7"><div class="finanzas-empty"><strong>Sin configuraciones fiscales</strong><p>No se ha capturado información fiscal verificable.</p></div></td></tr>{% endfor %}
-</tbody></table></div></section>
-<section class="finanzas-card mt-3"><div class="finanzas-card-header"><h2>Historial de configuración</h2><p>Registro inmutable de creación, edición, activación y retiro.</p></div><div class="table-responsive"><table class="table align-middle mb-0 finanzas-catalog-table"><thead><tr><th>Fecha</th><th>Versión</th><th>Acción</th><th>Estado</th><th>Responsable</th></tr></thead><tbody>{% for config in emisor.configuraciones.all %}{% for evento in config.historial.all %}<tr><td>{{ evento.creado_en|date:"d/m/Y H:i" }}</td><td>v{{ config.version }}</td><td>{{ evento.get_accion_display }}</td><td>{{ evento.estado_anterior|default:"—" }} → {{ evento.estado_nuevo }}</td><td>{{ evento.actor|default:"Usuario no disponible" }}</td></tr>{% empty %}{% endfor %}{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Sin historial registrado.</td></tr>{% endfor %}</tbody></table></div></section>
-</main>{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261118.configmodal1">{% endblock %}
+{% block content %}
+<main data-finanzas-config-modal-root class="sipres-page finanzas-page finanzas-workspace finanzas-workspace--no-search finanzas-emisor-detail-page sipres-ui2-approved container-fluid" data-page-title="{{ emisor.alias }}">
+  <header class="finanzas-workspace-title" aria-labelledby="emisor-page-title">
+    <span class="sipres-page-eyebrow finanzas-kicker"><i class="bi bi-building" aria-hidden="true"></i> Emisor fiscal</span>
+    <h1 id="emisor-page-title" class="sipres-page-title">{{ emisor.alias }}</h1>
+    <p class="sipres-page-subtitle"><code>{{ emisor.rfc }}</code> · {{ emisor.get_tipo_persona_display }}</p>
+  </header>
+  <nav class="finanzas-workspace-actions" aria-label="Acciones del emisor fiscal">
+    <a class="sipres-btn sipres-btn-secondary" href="{% url 'finanzas:emisores' %}?embed=1"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a emisores</a>
+    {% if puede_administrar_emisor %}
+      <a class="sipres-btn sipres-btn-outline" href="{% url 'finanzas:emisor_editar' emisor.pk %}?embed=1"><i class="bi bi-pencil" aria-hidden="true"></i> Editar</a>
+      {% if emisor.activo %}<form method="post" action="{% url 'finanzas:emisor_desactivar' emisor.pk %}" class="finanzas-inline-action">{% csrf_token %}<button class="sipres-btn sipres-btn-danger" type="submit"><i class="bi bi-x-circle" aria-hidden="true"></i> Desactivar</button></form>{% endif %}
+    {% endif %}
+    {% if puede_administrar_configuracion and emisor.activo %}<a class="sipres-btn sipres-btn-primary" href="{% url 'finanzas:configuracion_nueva' emisor.pk %}?embed=1" data-finanzas-config-modal="nueva"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nueva versión</a>{% endif %}
+  </nav>
+  <div class="finanzas-workspace-content finanzas-emisor-detail-content">
+    {% if messages %}<div class="finanzas-emisor-messages">{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    <section class="finanzas-card sipres-table-panel" aria-labelledby="configuraciones-title">
+      <div class="finanzas-card-header sipres-table-panel__header"><div><h2 id="configuraciones-title"><i class="bi bi-file-earmark-check" aria-hidden="true"></i> Configuraciones fiscales</h2><p>Las versiones vigentes y retiradas son inmutables.</p></div></div>
+      <div class="table-responsive sipres-table-wrap"><table class="table align-middle mb-0 finanzas-catalog-table sipres-table"><thead><tr><th scope="col">Versión</th><th scope="col">Razón social</th><th scope="col">Régimen</th><th scope="col">C.P.</th><th scope="col">Estado</th><th scope="col">Autor / fecha</th><th scope="col" class="text-end">Acción</th></tr></thead><tbody>
+        {% for config in emisor.configuraciones.all %}<tr><td>v{{ config.version }}</td><td>{{ config.razon_social }}</td><td>{{ config.regimen_fiscal }}</td><td>{{ config.codigo_postal_expedicion }}</td><td><span class="badge {% if config.estado == 'VIGENTE' %}text-bg-success{% elif config.estado == 'BORRADOR' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ config.get_estado_display }}</span></td><td>{{ config.creada_por|default:"Usuario no disponible" }}<br><small>{{ config.creada_en|date:"d/m/Y H:i" }}</small></td><td class="text-end">{% if puede_administrar_configuracion and config.estado == 'BORRADOR' %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:configuracion_editar' config.pk %}?embed=1" data-finanzas-config-modal="editar">Editar</a><form method="post" action="{% url 'finanzas:configuracion_activar' config.pk %}" class="finanzas-inline-action">{% csrf_token %}<button class="sipres-btn sipres-btn-primary sipres-btn-sm" type="submit">Activar</button></form>{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="7"><div class="finanzas-empty sipres-empty-state"><strong>Sin configuraciones fiscales</strong><p>No se ha capturado información fiscal verificable.</p></div></td></tr>{% endfor %}
+      </tbody></table></div>
+    </section>
+    <section class="finanzas-card sipres-table-panel" aria-labelledby="historial-title">
+      <div class="finanzas-card-header sipres-table-panel__header"><div><h2 id="historial-title"><i class="bi bi-clock-history" aria-hidden="true"></i> Historial de configuración</h2><p>Registro inmutable de creación, edición, activación y retiro.</p></div></div>
+      <div class="table-responsive sipres-table-wrap"><table class="table align-middle mb-0 finanzas-catalog-table sipres-table"><thead><tr><th scope="col">Fecha</th><th scope="col">Versión</th><th scope="col">Acción</th><th scope="col">Estado</th><th scope="col">Responsable</th></tr></thead><tbody>{% for config in emisor.configuraciones.all %}{% for evento in config.historial.all %}<tr><td>{{ evento.creado_en|date:"d/m/Y H:i" }}</td><td>v{{ config.version }}</td><td>{{ evento.get_accion_display }}</td><td>{{ evento.estado_anterior|default:"—" }} → {{ evento.estado_nuevo }}</td><td>{{ evento.actor|default:"Usuario no disponible" }}</td></tr>{% empty %}{% endfor %}{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Sin historial registrado.</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+  </div>
+</main>
+
+{% if puede_administrar_configuracion %}{% include "finanzas/emisores/partials/modal_configuracion_fiscal.html" %}{% endif %}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/modules/finanzas/configuracion_modal.js' %}?v=20261118.configmodal1" defer></script>{% endblock %}

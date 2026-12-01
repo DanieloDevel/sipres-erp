@@ -4,63 +4,72 @@
 {% block extra_css %}
 
 <link rel="stylesheet"
-      href="{% static 'css/modules/ventas/cotizaciones/envio.css' %}?v=2">
+      href="{% static 'css/modules/ventas/cotizaciones/envio.css' %}?v=20261122.1">
 
 {% endblock %}
 
 {% block content %}
-<div class="sipres-page ventas-page ventas-list-page">
-    <header class="sipres-page-header">
+<main class="sipres-page ventas-page ventas-envio-page sipres-ui2-approved">
+    <header class="sipres-page-header ventas-envio-header">
         <div class="sipres-page-header__content">
-            <h1 class="sipres-page-title">Enviar cotizaciones</h1>
+            <span class="sipres-page-eyebrow">
+                <i class="bi bi-send" aria-hidden="true"></i>
+                Ventas
+            </span>
+            <h1 class="sipres-page-title">
+                <i class="bi bi-send-check" aria-hidden="true"></i>
+                Enviar cotizaciones
+            </h1>
             <p class="sipres-page-subtitle">
                 Gestiona las cotizaciones aprobadas que están listas para enviarse al cliente.
             </p>
         </div>
+
+        <div class="sipres-page-actions">
+            <button type="button"
+                    class="sipres-btn sipres-btn-secondary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#ventasEnvioFiltersModal"
+                    aria-controls="ventasEnvioFiltersModal">
+                <i class="bi bi-funnel" aria-hidden="true"></i>
+                Filtros
+                {% if estado_envio %}<span class="ventas-envio-filter-indicator" aria-label="Filtros activos"></span>{% endif %}
+            </button>
+        </div>
     </header>
 
-    <form method="get" class="sipres-card sipres-card--compact sipres-form ventas-list-filters">
+    <form method="get" id="ventasEnvioFilters" class="ventas-envio-search" role="search">
         <input type="hidden" name="embed" value="1">
-
-        <div class="sipres-field ventas-list-filter-search">
-            <label class="sipres-label">Buscar</label>
-            <input type="text"
+        <div class="ventas-envio-search__field">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="ventasEnvioSearch"
+                   type="search"
                    name="q"
                    value="{{ q }}"
-                   class="form-control sipres-input"
-                   placeholder="Folio, cliente, asunto o aprobador">
+                   class="form-control"
+                   placeholder="Buscar folio, cliente, asunto o aprobador..."
+                   aria-label="Buscar folio, cliente, asunto o aprobador"
+                   aria-describedby="ventasEnvioSearchHelp ventasEnvioSearchStatus"
+                   autocomplete="off">
         </div>
-
-        <div class="sipres-field ventas-list-filter-state">
-            <label class="sipres-label">Estado de envío</label>
-            <select name="estado_envio" class="form-select sipres-select">
-                <option value="">Todos</option>
-
-                {% for value, label in estados_envio %}
-                <option value="{{ value }}" {% if estado_envio == value %}selected{% endif %}>
-                    {{ label }}
-                </option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <div class="ventas-list-filter-actions">
-            <button type="submit" class="sipres-btn sipres-btn-primary">
-                <i class="bi bi-search"></i>
-                Filtrar
-            </button>
-
-            <a href="{% url 'ventas:cotizaciones_envio' %}?embed=1"
-               class="sipres-btn sipres-btn-secondary">
-                <i class="bi bi-x-circle"></i>
-                Limpiar
-            </a>
-        </div>
+        <p id="ventasEnvioSearchHelp" class="ventas-envio-search__help">
+            Filtra las cotizaciones cargadas; presiona Enter para ejecutar la consulta global.
+        </p>
+        <p id="ventasEnvioSearchStatus" class="ventas-envio-search__status" role="status" aria-live="polite"></p>
     </form>
 
-    <section class="sipres-card ventas-list-card">
-        <div class="sipres-table-wrap">
-            <table class="sipres-table ventas-envio-table">
+    <section class="sipres-panel sipres-panel--table ventas-envio-panel" aria-labelledby="ventasEnvioPanelTitle">
+        <div class="sipres-panel__header ventas-envio-panel__header">
+            <div>
+                <h2 id="ventasEnvioPanelTitle"><i class="bi bi-send" aria-hidden="true"></i> Cotizaciones listas para envío</h2>
+                <p>Cotizaciones aprobadas y seguimiento de su entrega al cliente.</p>
+            </div>
+            <span id="ventasEnvioSearchCount" class="ventas-envio-count" aria-live="polite">{{ cotizaciones|length }} visibles</span>
+        </div>
+        <div class="sipres-panel__body">
+            {% if cotizaciones %}
+            <div class="sipres-table-wrap ventas-envio-table-wrap">
+            <table id="ventasEnvioTable" class="sipres-table ventas-envio-table">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -77,7 +86,7 @@
 
                 <tbody>
                     {% for cotizacion in cotizaciones %}
-                    <tr>
+                    <tr data-search="{{ cotizacion.folio }} {{ cotizacion.folio_presentacion }} {{ cotizacion.cliente.nombre_comercial }} {{ cotizacion.asunto }} {% if cotizacion.aprobada_por %}{{ cotizacion.aprobada_por.get_full_name }} {{ cotizacion.aprobada_por.username }}{% endif %}">
                         <td>{{ forloop.counter }}</td>
 
                         <td>
@@ -253,20 +262,58 @@
                         </td>
                     </tr>
 
-                    {% empty %}
-                    <tr>
-                        <td colspan="9">
-                            <div class="ventas-list-empty">
-                                <i class="bi bi-send"></i>
-                                <span>No hay cotizaciones aprobadas pendientes para envío.</span>
-                            </div>
-                        </td>
-                    </tr>
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
+            <div id="ventasEnvioLocalEmpty" class="sipres-empty-state ventas-envio-empty" hidden>
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <strong>No se encontraron cotizaciones</strong>
+                <p>No hay coincidencias entre las cotizaciones cargadas en esta página.</p>
+            </div>
+            {% else %}
+            <div class="sipres-empty-state ventas-envio-empty">
+                <i class="bi bi-send" aria-hidden="true"></i>
+                <strong>No hay cotizaciones aprobadas pendientes para envío</strong>
+                <p>Las cotizaciones aprobadas aparecerán aquí cuando estén listas para entregarse al cliente.</p>
+            </div>
+            {% endif %}
         </div>
     </section>
+</main>
+
+<div class="modal fade sipres-modal sipres-filter-modal ventas-envio-filter-modal"
+     id="ventasEnvioFiltersModal"
+     tabindex="-1"
+     aria-labelledby="ventasEnvioFiltersTitle"
+     aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="sipres-modal__heading">
+                    <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-funnel"></i></span>
+                    <div>
+                        <h2 class="sipres-modal__title" id="ventasEnvioFiltersTitle">Filtros de envío</h2>
+                        <p class="ventas-envio-filter-modal__subtitle">Consulta las cotizaciones por su estado de envío.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="ventasEnvioStatus">Estado de envío</label>
+                <select id="ventasEnvioStatus" name="estado_envio" class="form-select" form="ventasEnvioFilters">
+                    <option value="">Todos</option>
+                    {% for value, label in estados_envio %}
+                    <option value="{{ value }}" {% if estado_envio == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="modal-footer">
+                <a href="{% url 'ventas:cotizaciones_envio' %}?embed=1" class="sipres-btn sipres-btn-secondary">Limpiar filtros</a>
+                <button type="submit" class="sipres-btn sipres-btn-primary" form="ventasEnvioFilters"><i class="bi bi-check2" aria-hidden="true"></i> Aplicar filtros</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 
@@ -310,6 +357,7 @@
 {% endif %}
 {% endfor %}
 
+<script src="{% static 'js/modules/ventas/cotizaciones/envio_index.js' %}?v=20261122.1"></script>
 <script src="{% static 'js/modules/ventas/cotizaciones/envio_regreso_whatsapp.js' %}?v=1"></script>
 <script src="{% static 'js/modules/ventas/cotizaciones/listados_confirmacion.js' %}?v=2"></script>
 {% endblock %}

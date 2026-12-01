@@ -1,10 +1,99 @@
-{% extends 'base/base_embed.html' %}{% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/entregas_internas.css' %}">{% endblock %}
-{% block content %}<main class="sipres-page entrega-interna-page">
-<header class="sipres-page-header"><div><h1 class="sipres-page-title">Registrar entrega interna</h1><p class="sipres-page-subtitle">Verifica el vale físico y documenta la salida de material.</p></div><a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:entregas_internas' %}?embed=1">Volver</a></header>
-<form method="post" enctype="multipart/form-data" class="sipres-form">{% csrf_token %}{{ formset.management_form }}
-{% if form.non_field_errors %}<div class="sipres-alert sipres-alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-<section class="sipres-card"><h2>Vale físico y solicitante</h2><div class="entrega-interna-grid"><div class="entrega-interna-field"><label>{{ form.trabajador.label }}</label>{{ form.trabajador }}{{ form.trabajador.errors }}</div><div class="entrega-interna-field"><label>{{ form.evidencia.label }}</label>{{ form.evidencia }}{{ form.evidencia.errors }}<small>Incluye el vale firmado, material anterior cuando exista y material nuevo.</small></div><div class="entrega-interna-field entrega-interna-field--wide"><label class="entrega-interna-check">{{ form.vale_fisico_autorizado }} <span>{{ form.vale_fisico_autorizado.label }}</span></label>{{ form.vale_fisico_autorizado.errors }}</div><div class="entrega-interna-field entrega-interna-field--wide"><label>{{ form.observaciones.label }}</label>{{ form.observaciones }}</div></div></section>
-<section class="sipres-card"><h2>Material a entregar</h2><p class="entrega-interna-help">La devolución solo se registra cuando realmente se recibe material anterior.</p>{{ formset.non_form_errors }}<div class="entrega-partidas">{% for partida in formset %}<article class="entrega-partida"><span class="entrega-partida-numero">Partida {{ forloop.counter }}</span>{% for hidden in partida.hidden_fields %}{{ hidden }}{% endfor %}<div class="entrega-partida-grid">{% for field in partida.visible_fields %}<div class="entrega-interna-field {% if field.name == 'existencia' %}entrega-interna-field--wide{% endif %}"><label>{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}</div></article>{% endfor %}</div></section>
-<div class="entrega-interna-actions"><a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:entregas_internas' %}?embed=1">Cancelar</a><button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-check2-circle"></i> Confirmar entrega</button></div></form>
-</main>{% endblock %}
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Registrar entrega interna | SiPREs{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/entregas_internas.css' %}?v=20261124.ui3.1">
+{% endblock %}
+{% block content %}
+<main class="sipres-page entrega-interna-page entrega-interna-form-page">
+  <header class="entrega-interna-page-header">
+    <div class="entrega-interna-page-header__text">
+      <span class="entrega-interna-eyebrow"><i class="bi bi-box-seam" aria-hidden="true"></i> Almacén · Abastecimiento interno</span>
+      <h1>Registrar entrega interna</h1>
+      <p>Verifica el vale físico y registra la salida de material.</p>
+    </div>
+    <a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:entregas_internas' %}?embed=1"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a entregas</a>
+  </header>
+
+  <form method="post" enctype="multipart/form-data" class="entrega-interna-form">
+    {% csrf_token %}
+    {{ formset.management_form }}
+    {% if form.non_field_errors %}<div class="sipres-alert sipres-alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    {% if formset.non_form_errors %}<div class="sipres-alert sipres-alert-danger">{{ formset.non_form_errors }}</div>{% endif %}
+
+    <section class="entrega-interna-panel" aria-labelledby="entregaValeTitulo">
+      <div class="entrega-interna-panel__header">
+        <div>
+          <h2 id="entregaValeTitulo"><i class="bi bi-file-earmark-check" aria-hidden="true"></i> Vale físico y solicitante</h2>
+          <p>Identifica al trabajador y conserva evidencia del vale autorizado.</p>
+        </div>
+      </div>
+      <div class="entrega-interna-panel__body">
+        <div class="entrega-interna-grid">
+          <div class="entrega-interna-field">
+            <label for="{{ form.trabajador.id_for_label }}">{{ form.trabajador.label }}</label>
+            {{ form.trabajador }}{{ form.trabajador.errors }}
+          </div>
+          <div class="entrega-interna-field">
+            <label for="{{ form.evidencia.id_for_label }}">{{ form.evidencia.label }}</label>
+            {{ form.evidencia }}{{ form.evidencia.errors }}
+            <small>Fotografía del vale firmado y de los materiales involucrados.</small>
+          </div>
+          <div class="entrega-interna-field entrega-interna-field--wide">
+            <label class="entrega-interna-check" for="{{ form.vale_fisico_autorizado.id_for_label }}">
+              {{ form.vale_fisico_autorizado }}
+              <span>{{ form.vale_fisico_autorizado.label }}</span>
+            </label>
+            {{ form.vale_fisico_autorizado.errors }}
+          </div>
+          <div class="entrega-interna-field entrega-interna-field--wide">
+            <label for="{{ form.observaciones.id_for_label }}">{{ form.observaciones.label }}</label>
+            {{ form.observaciones }}{{ form.observaciones.errors }}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="entrega-interna-panel" aria-labelledby="entregaMaterialTitulo">
+      <div class="entrega-interna-panel__header">
+        <div>
+          <h2 id="entregaMaterialTitulo"><i class="bi bi-boxes" aria-hidden="true"></i> Material a entregar</h2>
+          <p>Selecciona existencias disponibles y registra las cantidades de cada partida.</p>
+        </div>
+        <span class="entrega-interna-count">{{ formset.total_form_count }} partidas</span>
+      </div>
+      <div class="entrega-interna-panel__body">
+        <p class="entrega-interna-notice"><i class="bi bi-info-circle" aria-hidden="true"></i> La devolución solo se registra cuando se recibe físicamente el material anterior.</p>
+        <div class="entrega-partidas">
+          {% for partida in formset %}
+          <article class="entrega-partida" aria-label="Partida {{ forloop.counter }}">
+            <span class="entrega-partida-numero">Partida {{ forloop.counter }}</span>
+            {% for hidden in partida.hidden_fields %}{{ hidden }}{% endfor %}
+            <div class="entrega-partida-grid">
+              {% for field in partida.visible_fields %}
+              <div class="entrega-interna-field entrega-interna-partida-field entrega-interna-partida-field--{{ field.name }}">
+                {% if field.field.widget.input_type == 'checkbox' %}
+                  <label class="entrega-interna-check entrega-interna-check--compact" for="{{ field.id_for_label }}">{{ field }} <span>{{ field.label }}</span></label>
+                {% else %}
+                  <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                {% endif %}
+                {{ field.errors }}
+              </div>
+              {% endfor %}
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <div class="entrega-interna-bottom-actions">
+      <p><i class="bi bi-shield-check" aria-hidden="true"></i> Confirma los datos y el vale antes de registrar la salida.</p>
+      <div class="entrega-interna-bottom-actions__buttons">
+        <a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:entregas_internas' %}?embed=1">Cancelar</a>
+        <button class="sipres-btn sipres-btn-primary entrega-interna-primary" type="submit"><i class="bi bi-check2-circle" aria-hidden="true"></i> Confirmar entrega</button>
+      </div>
+    </div>
+  </form>
+</main>
+{% endblock %}

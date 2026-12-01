@@ -1,0 +1,93 @@
+/* SiPREs UI 2.0 · Preparación y apartado: exclusivamente presentación. */
+.preparacion-page { padding: 10px; gap: 12px; }
+.preparacion-page .preparacion-header { padding: 14px 16px; border-radius: 10px; border-left: 4px solid #001D6C; background: #fff; }
+.preparacion-page .preparacion-header .sipres-page-title { color: #001D6C; font-size: clamp(1.4rem, 2.1vw, 1.85rem); font-weight: 800; }
+.preparacion-page .preparacion-referencia, .preparacion-page .preparacion-progress-item { box-shadow: 0 2px 9px rgba(0,29,108,.05); }
+.preparacion-page .preparacion-progress-item { min-height: 68px; }
+.preparacion-page .preparacion-progress-item > strong { color: #001D6C; }
+.preparacion-page .preparacion-tabla-card { padding: 0; overflow: hidden; border-radius: 12px; }
+.preparacion-page .preparacion-materials-heading { align-items: center; margin: 0; background: #001D6C; color: white; padding: 13px 16px; }
+.preparacion-page .preparacion-materials-heading h2 { color: #fff; font-size: 1.02rem; }
+.preparacion-page .preparacion-materials-heading p { color: #dce8ff; font-size: .76rem; }
+.preparacion-page .preparacion-materials-heading .sipres-badge { background: #fff; color: #001D6C; border-radius: 30px; white-space: nowrap; }
+.prep-apartados-toolbar { display: flex; gap: 8px; padding: 10px 12px; align-items: center; flex-wrap: wrap; }
+.prep-apartados-search { display: flex; position: relative; flex: 1 1 380px; max-width: 620px; margin: 0; min-width: 170px; }
+.prep-apartados-search > i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #71839f; pointer-events: none; }
+.prep-apartados-search .form-control { padding-left: 36px; min-height: 38px; }
+.prep-apartados-visible { margin-left: auto; color: #64748b; font-size: .76rem; white-space: nowrap; }
+.prep-apartados-aviso { display: flex; align-items: start; gap: 9px; margin: 0 12px 10px; padding: 9px 12px; color: #274268; background: #f0f5ff; border: 1px solid #dbe8fc; border-radius: 9px; font-size: .76rem; }
+.prep-apartados-aviso i { color: #0f62ff; font-size: .95rem; flex: 0 0 auto; }
+.preparacion-page .preparacion-tabla { width: 100%; min-width: 1170px; margin: 0; }
+.preparacion-page .preparacion-tabla thead th { background: #001D6C; color: #fff; font-size: .67rem; padding: 10px 10px; text-transform: uppercase; }
+.preparacion-page .preparacion-tabla td { padding: 9px 10px; vertical-align: middle; font-size: .77rem; border-bottom: 1px solid #e4e9f0; }
+.preparacion-page .preparacion-tabla tbody tr:hover { background: #f3f7ff; }
+.preparacion-page .preparacion-tabla .col-check { min-width: 80px; }
+.preparacion-page .preparacion-tabla .col-imagen { width: 68px; }
+.preparacion-page .preparacion-tabla td:nth-child(3) { min-width: 240px; max-width: 390px; }
+.preparacion-page .preparacion-tabla td:nth-child(4) { min-width: 124px; }
+.preparacion-page .preparacion-tabla td:nth-child(7) { min-width: 210px; }
+.preparacion-page .preparacion-tabla .preparacion-producto-img, .preparacion-page .preparacion-tabla .preparacion-img-placeholder { width: 48px; height: 48px; padding: 2px; background: #fff; }
+.preparacion-page .preparacion-tabla img.js-prep-imagen { cursor: zoom-in; }
+.preparacion-page .preparacion-tabla img.js-prep-imagen:focus-visible { outline: 3px solid #0F62FF; outline-offset: 2px; }
+.preparacion-page .preparacion-material > strong { margin: 4px 0; line-height: 1.35; overflow-wrap: anywhere; }
+.preparacion-page .preparacion-material-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.preparacion-page .preparacion-cantidad-apartar, .preparacion-page .preparacion-tabla td:nth-child(5) strong, .preparacion-page .preparacion-tabla td:nth-child(6) strong { font-variant-numeric: tabular-nums; }
+.preparacion-page .preparacion-check-control { gap: 5px; }
+.preparacion-page .preparacion-check { width: 18px; height: 18px; transform: none; cursor: pointer; accent-color: #0F62FF; }
+.preparacion-page .preparacion-check:disabled { cursor: not-allowed; }
+.prep-accion-casilla { display: block; margin-top: 4px; color: #001D6C; font-size: .67rem; font-weight: 700; }
+.prep-observacion-desplegable { margin: 6px 0; background: #f5f7fb; border-radius: 6px; border: 1px solid #e4ebf5; }
+.prep-observacion-desplegable summary { font-size: .72rem; padding: 5px 8px; color: #334d77; cursor: pointer; }
+.prep-observacion-desplegable > div { padding: 0 8px 8px; font-size: .75rem; color: #52647a; white-space: pre-wrap; }
+.preparacion-page .preparacion-ubicacion strong { font-size: .74rem; white-space: normal; overflow-wrap: anywhere; }
+.preparacion-page .preparacion-reservas-lista { min-width: 0; }
+.preparacion-page .reserva-activa { background: #e9f9ee; }
+.prep-partidas-vacias { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 28px 12px; gap: 5px; color: #60738f; }
+.prep-partidas-vacias[hidden] { display: none !important; }
+.prep-partidas-vacias strong { color: #001D6C; }
+.prep-partidas-vacias i { font-size: 1.7rem; color: #0f62ff; }
+/* Filtros: modales de la pantalla, sin cambiar formularios operativos. */
+.prep-filtros-modal .modal-dialog { max-width: 510px; }
+.prep-filtros-modal .modal-header, .prep-modal-catalogo .modal-header, .prep-modal-imagen .modal-header { background: #001D6C !important; border-bottom: 0; color: #fff; }
+.prep-filtros-modal .modal-title, .prep-modal-catalogo .modal-title, .prep-modal-imagen .modal-title { color: #fff !important; }
+.prep-modal-catalogo .modal-header small { color: #dae6ff !important; }
+.prep-filtros-ayuda { margin-top: 14px; font-size: .75rem; color: #667894; }
+.prep-filtros-modal .modal-body { padding: 18px 20px; }
+.prep-modal-catalogo .modal-dialog { width: min(94vw, 1180px); max-width: 1180px; }
+.prep-modal-catalogo .modal-content { border: 0; border-radius: 13px; overflow: hidden; }
+.prep-modal-catalogo .modal-body { min-height: 160px; padding: 16px 18px; overflow-y: auto; }
+.prep-modal-catalogo .preparacion-modal-toolbar { position: sticky; top: -16px; z-index: 2; padding: 10px 2px 13px; background: #fff; margin-bottom: 5px; }
+.prep-catalogo-indicador { padding: 6px 3px 12px; font-size: .75rem; color: #536888; }
+.prep-modal-catalogo .preparacion-producto-modal { grid-template-columns: 70px minmax(210px, 1fr) minmax(155px, 175px); gap: 14px; padding: 13px 15px; border-radius: 10px; border: 1px solid #d6dfed; align-items: start; }
+.prep-modal-catalogo .preparacion-producto-modal-info { align-items: flex-start; gap: 10px; }
+.prep-modal-catalogo .preparacion-producto-modal-info h4 { font-size: .85rem; line-height: 1.4; font-weight: 750; }
+.prep-modal-catalogo .preparacion-producto-modal-stock { min-width: 108px; }
+.prep-modal-catalogo .preparacion-producto-modal-stock strong { color: #001D6C; }
+.prep-modal-catalogo .preparacion-producto-modal-accion .btn-primary { background: #0F62FF; }
+.prep-modal-catalogo .preparacion-producto-modal-accion { min-width: 0; }
+.prep-modal-imagen .modal-dialog { max-width: min(1060px, 94vw); }
+.prep-imagen-ampliada { min-height: min(60vh, 540px); display: grid; place-items: center; padding: 14px; background: #f5f7fb; border-radius: 8px; }
+.prep-imagen-ampliada img { display: block; max-width: 100%; max-height: min(68vh, 590px); object-fit: contain; }
+/* Las tablas históricas también siguen el encabezado institucional. */
+.preparacion-page .entrega-historial table thead th, .preparacion-page .card .table thead th { background: #001D6C; color: #fff; }
+@media (max-width: 1050px) { .prep-modal-catalogo .preparacion-producto-modal-info { flex-direction: column; } }
+@media (max-width: 760px) {
+ .preparacion-page { padding: 8px; }
+ .prep-apartados-search { flex-basis: 100%; max-width: none; }
+ .prep-apartados-visible { margin-left: 0; }
+ .prep-modal-catalogo .modal-dialog { width: calc(100vw - 16px); margin: 8px auto; }
+ .prep-modal-catalogo .preparacion-modal-toolbar { position: static; flex-wrap: wrap; }
+ .prep-modal-catalogo .preparacion-modal-filtros { flex-wrap: wrap; }
+ .prep-modal-catalogo .preparacion-producto-modal { grid-template-columns: 56px minmax(0, 1fr); }
+ .prep-modal-catalogo .preparacion-producto-modal-accion { grid-column: 1 / -1; }
+ .prep-modal-catalogo .preparacion-producto-modal-info { flex-direction: column; }
+ .prep-modal-catalogo .preparacion-producto-modal-img { width: 56px; height: 56px; }
+}
+
+.prep-accion-clickable { cursor: pointer; margin: 0; }
+.prep-accion-clickable:hover { text-decoration: underline; }
+/* Plano de racks: solo la apariencia dentro de esta página. Se conserva el mapa y su JS. */
+#mapaRackModal .mapa-rack-dialog { width: min(96vw, 1230px); max-width: 1230px; padding: 1rem; }
+#mapaRackModal .mapa-rack-header { background: #001D6C; color: white; padding: 14px 18px; border-radius: 9px; }
+#mapaRackModal .mapa-rack-header h2, #mapaRackModal .mapa-rack-header span { color: #fff; }
+#mapaRackModal .mapa-rack-cerrar { color: #001D6C; background: #fff; }

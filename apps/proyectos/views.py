@@ -1,6 +1,8 @@
+import logging
 from decimal import Decimal
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -82,6 +84,7 @@ from apps.ventas.services.autorizaciones import (
     solicitar_correccion,
 )
 from apps.ventas.services.activacion_operativa import operacion_habilitada
+from apps.ventas.services.promocion_clientes import promover_cliente_si_corresponde
 
 from .services import (
     actualizar_estado_requisicion_por_decisiones_proyectos,
@@ -90,6 +93,11 @@ from .services import (
     obtener_decisiones_proyectos_permitidas,
 )
 from .services.consultas_operativas import consultar_conciliacion_servicio, consultar_conciliacion_visita
+from .services.cierre_postoperativo import (
+    candidatos_revision_proyectos,
+    decidir_revision_proyectos,
+    obtener_candidato,
+)
 
 
 def _retorno_requisicion(request, origen, *, resultado=False):
@@ -144,10 +152,97 @@ def _retorno_requisicion(request, origen, *, resultado=False):
     )
 
 
+# La comparación del piloto no registra eventos operativos ni datos personales.
+logger_rbac_piloto = logging.getLogger(__name__)
+
+
 @login_required
 @permiso_modulo_required("PROYECTOS", "ver")
 def proyectos_index(request):
+    # El permiso heredado sigue protegiendo la vista en ambos modos.
+    # El piloto está apagado por defecto incluso sin declarar la opción en settings.
+    if getattr(settings, "RBAC_PILOTO_PROYECTOS_INDEX", False):
+        # Importación diferida: sin bandera, ni siquiera se ejecuta el comparador.
+        from apps.sistema.services.rbac_sombra import (
+            EstadoComparacion,
+            comparar_autorizacion,
+        )
+
+        try:
+            comparacion = comparar_autorizacion(
+                usuario=request.user,
+                accion="PROYECTOS.MODULO.VER",
+            )
+            equivalente_y_permitido = (
+                comparacion.estado is EstadoComparacion.EQUIVALENTE
+                and comparacion.heredada.completa
+                and comparacion.heredada.permitido is True
+                and comparacion.nueva.completa
+                and comparacion.nueva.permitido is True
+            )
+        except Exception:
+            # Un error del comparador jamás abre una ruta alternativa de acceso.
+            logger_rbac_piloto.exception(
+                "RBAC piloto Proyectos: error de evaluación; acceso denegado"
+            )
+            return render(request, "sistema/acceso_denegado.html", status=403)
+
+        if not equivalente_y_permitido:
+            logger_rbac_piloto.warning(
+                "RBAC piloto Proyectos: acceso denegado por comparación %s (%s)",
+                comparacion.estado.value,
+                comparacion.motivo,
+            )
+            return render(request, "sistema/acceso_denegado.html", status=403)
+
     return render(request, "proyectos/index.html")
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "autorizar")
+def cierres_postoperativos_index(request):
+    return render(
+        request,
+        "proyectos/facturacion_postoperativa/index.html",
+        {"candidatos": candidatos_revision_proyectos()},
+    )
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "autorizar")
+def cierre_postoperativo_detail(request, pk):
+    try:
+        candidato = obtener_candidato(pk)
+    except Cotizacion.DoesNotExist:
+        candidato = None
+    if candidato is None:
+        return render(request, "sistema/acceso_denegado.html", status=404)
+    return render(
+        request,
+        "proyectos/facturacion_postoperativa/detalle.html",
+        {"candidato": candidato, "es_direccion": False},
+    )
+
+
+@login_required
+@permiso_modulo_required("PROYECTOS", "autorizar")
+@require_POST
+def cierre_postoperativo_decidir(request, pk):
+    try:
+        autorizacion = decidir_revision_proyectos(
+            actor=request.user,
+            cotizacion_id=pk,
+            decision=request.POST.get("decision"),
+            observaciones=request.POST.get("observaciones", ""),
+        )
+    except (ValidationError, Cotizacion.DoesNotExist) as exc:
+        messages.error(request, "; ".join(getattr(exc, "messages", [str(exc)])))
+    else:
+        messages.success(
+            request,
+            f"La revisión de Proyectos quedó {autorizacion.get_estado_proyectos_display().lower()}.",
+        )
+    return redirect("proyectos:cierre_postoperativo_detail", pk=pk)
 
 
 @login_required
@@ -2125,28 +2220,68 @@ def conclusion_visita(request, vale_id):
                     modulo_destino=NotificacionSistema.ModuloDestino.PROYECTOS,
                 )
                 if conclusion.resultado == ConclusionVisitaAlmacen.Resultado.TRABAJO_CONCLUIDO:
-                    expediente = cerrar_servicio_desde_visita(vale.pk, request.user)
-                    notificar_evento_flujo(
-                        evento="SERVICIO_CONCLUIDO",
-                        referencia_id=expediente.pk,
-                        titulo="Servicio concluido",
-                        mensaje=(
-                            f"{expediente.folio} terminó su ejecución y quedó cerrado."
+                    # El resultado técnico ya fue registrado. El cierre
+                    # administrativo se intenta en un savepoint independiente:
+                    # falta de pago NO debe revertir la conclusión válida.
+                    try:
+                        with transaction.atomic():
+                            expediente = cerrar_servicio_desde_visita(
+                                vale.pk, request.user
+                            )
+                    except ErrorPagoPendienteServicio as error:
+                        alerta_pago_pendiente = True
+                        registrar_rechazo_servicio(
+                            modulo="PROYECTOS", operacion="CERRAR_SERVICIO",
+                            motivo=error,
+                            entidad_tipo="almacen.ValeSalidaAlmacen",
+                            entidad_id=vale.pk,
+                            entidad_etiqueta=vale.folio,
+                            actor=request.user,
+                            expediente=vale.preparacion.requisicion.expediente,
+                            referencias={
+                                "vale_id": vale.pk,
+                                "preparacion_id": vale.preparacion_id,
+                                "requisicion_id": vale.preparacion.requisicion_id,
+                            },
+                        )
+                        messages.warning(
+                            request,
+                            "La conclusión técnica de la visita se registró. "
+                            "El expediente sigue abierto porque tiene saldo "
+                            "pendiente; aún no está autorizado para facturar.",
+                        )
+                    else:
+                        notificar_evento_flujo(
+                            evento="SERVICIO_CONCLUIDO",
+                            referencia_id=expediente.pk,
+                            titulo="Servicio concluido",
+                            mensaje=(
+                                f"{expediente.folio} terminó su ejecución y quedó cerrado."
+                            ),
+                            modulo_origen="PROYECTOS",
+                            modulo_destino=NotificacionSistema.ModuloDestino.VENTAS,
+                            tipo=NotificacionSistema.TipoNotificacion.INFO,
+                            url_destino=(
+                                f"{reverse('ventas:expediente_detail', args=[expediente.pk])}"
+                                "?embed=1"
+                            ),
+                            tab_id=f"ventas-expediente-{expediente.pk}",
+                            tab_title="Ventas - Servicio concluido",
+                            tab_icon="bi-check2-circle",
+                        )
+                        messages.success(
+                            request,
+                            f"La visita terminó y el servicio {expediente.folio} quedó cerrado.",
+                        )
+                    # La fidelización es posterior al commit: nunca revierte
+                    # una conclusión técnica por un fallo de promoción/auditoría.
+                    cliente_id_promocion = vale.preparacion.requisicion.cliente_id
+                    actor_promocion = request.user
+                    transaction.on_commit(
+                        lambda: promover_cliente_si_corresponde(
+                            cliente_id_promocion, actor=actor_promocion,
                         ),
-                        modulo_origen="PROYECTOS",
-                        modulo_destino=NotificacionSistema.ModuloDestino.VENTAS,
-                        tipo=NotificacionSistema.TipoNotificacion.INFO,
-                        url_destino=(
-                            f"{reverse('ventas:expediente_detail', args=[expediente.pk])}"
-                            "?embed=1"
-                        ),
-                        tab_id=f"ventas-expediente-{expediente.pk}",
-                        tab_title="Ventas - Servicio concluido",
-                        tab_icon="bi-check2-circle",
-                    )
-                    messages.success(
-                        request,
-                        f"La visita terminó y el servicio {expediente.folio} quedó cerrado.",
+                        robust=True,
                     )
                 else:
                     messages.success(

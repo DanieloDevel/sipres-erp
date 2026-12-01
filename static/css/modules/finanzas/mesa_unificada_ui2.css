@@ -1,0 +1,47 @@
+/* SiPREs UI 2.0 | Mesa común para prefacturas independientes y vinculadas. */
+.finanzas-mesa-unificada{max-width:100%;min-width:0;box-sizing:border-box}
+.finanzas-mesa-unificada .finanzas-mesa__header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px}
+.finanzas-mesa-unificada .finanzas-mesa__eyebrow{display:block;font-size:11px;font-weight:800;letter-spacing:.03em;color:#31558c}
+.finanzas-mesa-unificada .finanzas-mesa__header-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:3px}
+.finanzas-mesa-unificada .finanzas-mesa__header-title h1{font-size:25px;line-height:1.2;margin:0;font-weight:800;color:#061b49}
+.finanzas-mesa-unificada .finanzas-mesa__header p{font-size:12px;color:#64748b;margin:5px 0 0}
+.finanzas-mesa-unificada .finanzas-mesa__badge{display:inline-flex;padding:5px 10px;border-radius:99px;font-size:10px;font-weight:800;color:#12377e;background:#e6edfc}
+.finanzas-mesa-unificada .finanzas-mesa__identity{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px;margin:0 0 13px}
+.finanzas-mesa-unificada .finanzas-mesa__identity>*{min-width:0;background:#fff;border:1px solid #dbe4ef;border-radius:9px;overflow:hidden}
+.finanzas-mesa-unificada .finanzas-mesa__identity .finanzas-prefactura-panel__header{background:#001d6c;color:white;padding:10px 12px}
+.finanzas-mesa-unificada .finanzas-mesa__identity .finanzas-prefactura-panel__header h2{color:white;font-weight:750;font-size:13px;margin:0}
+.finanzas-mesa-unificada .finanzas-mesa__identity .finanzas-prefactura-panel__header span{color:#dce8ff;font-size:11px}
+.finanzas-mesa-unificada .finanzas-mesa__identity .finanzas-prefactura-panel__body{padding:12px}
+.finanzas-mesa-unificada .finanzas-mesa__readonly{display:flex;flex-direction:column;gap:4px;background:#f7f9fc;border:1px solid #e1e7f0;border-radius:6px;padding:9px 11px;margin:0 0 10px}
+.finanzas-mesa-unificada .finanzas-mesa__readonly small{font-size:10px;color:#64748b}
+.finanzas-mesa-unificada .finanzas-mesa__readonly strong{font-size:12px;color:#112854}
+.finanzas-mesa-unificada .finanzas-mesa__readonly span{font-size:10px;color:#687993}
+.finanzas-mesa-unificada .finanzas-mesa__fiscal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:8px 0 0;padding:0}
+.finanzas-mesa-unificada .finanzas-mesa__fiscal-grid>div{min-width:0;border:1px solid #e3e9f3;border-radius:5px;background:#f7f9fc;padding:8px 9px;margin:0}
+.finanzas-mesa-unificada .finanzas-mesa__fiscal-grid dt{font-size:9px;color:#66758b;font-weight:750;text-transform:uppercase}
+.finanzas-mesa-unificada .finanzas-mesa__fiscal-grid dd{margin:4px 0 0;font-size:11px;font-weight:700;color:#15233d;overflow-wrap:anywhere}
+.finanzas-mesa-unificada .finanzas-mesa__fiscal-grid .finanzas-receptor-summary__wide{grid-column:1/-1}
+.finanzas-mesa-unificada .finanzas-mesa__receiver-actions{display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:9px}
+.finanzas-mesa-unificada .finanzas-mesa__receiver-actions>span{font-size:11px;flex:1 1 200px}
+.finanzas-mesa-unificada .finanzas-mesa__status-ok{color:#11683c}
+.finanzas-mesa-unificada .finanzas-mesa__status-pending{color:#94600a}
+.finanzas-mesa-unificada .finanzas-mesa__tracking{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 12px;padding:0}
+.finanzas-mesa-unificada .finanzas-mesa__tracking>div{min-width:0;padding:9px 8px;background:#f7f9fc;border:1px solid #e3e9f3;border-radius:5px}
+.finanzas-mesa-unificada .finanzas-mesa__tracking dt{font-size:9px;color:#66758b;text-transform:uppercase;font-weight:750}
+.finanzas-mesa-unificada .finanzas-mesa__tracking dd{font-size:10px;font-weight:750;margin:4px 0 0;overflow-wrap:anywhere}
+.finanzas-mesa-unificada .finanzas-mesa__payment-note{display:flex;align-items:flex-start;gap:7px;border-left:3px solid #2b72e5;background:#f3f7ff;padding:9px 10px;font-size:11px;color:#55677d;margin-top:10px}
+.finanzas-mesa-unificada .finanzas-mesa__issuer-note{color:#64748b;font-size:11px;margin:8px 0 0}
+.finanzas-mesa-unificada .finanzas-vinculada__notice{margin-bottom:12px}
+.finanzas-mesa-unificada .finanzas-vinculada__section-head,.finanzas-mesa-unificada .finanzas-prefactura-concepts>.finanzas-prefactura-panel__header{background:#001d6c;color:#fff}
+.finanzas-mesa-unificada .finanzas-vinculada__table thead,.finanzas-mesa-unificada .finanzas-prefactura-concepts-table thead{background:#001d6c;color:#fff}
+.finanzas-mesa-unificada .finanzas-facturador-acciones,.finanzas-mesa-unificada .finanzas-vinculada__footer{gap:9px}
+.finanzas-mesa-unificada .finanzas-vinculada__bottom-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+@media(max-width:1000px){.finanzas-mesa-unificada .finanzas-mesa__identity{grid-template-columns:1fr}}
+@media(max-width:650px){.finanzas-mesa-unificada .finanzas-mesa__header{flex-wrap:wrap}.finanzas-mesa-unificada .finanzas-mesa__header-title h1{font-size:21px}.finanzas-mesa-unificada .finanzas-mesa__fiscal-grid{grid-template-columns:1fr}.finanzas-mesa-unificada .finanzas-mesa__tracking{grid-template-columns:1fr 1fr}.finanzas-mesa-unificada .finanzas-vinculada__bottom-grid{grid-template-columns:1fr}}
+
+.finanzas-receptor-dialog{width:min(760px,calc(100% - 24px));max-height:calc(100% - 24px);border:1px solid #dbe4ef;border-radius:12px;padding:0;color:#15233d;background:#fff;box-shadow:0 18px 60px #001d6c30;overflow:auto}
+.finanzas-receptor-dialog::backdrop{background:#07163188}
+.finanzas-receptor-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#001d6c;color:white;padding:14px 18px}
+.finanzas-receptor-dialog header h2{font-size:18px;margin:0;font-weight:750}.finanzas-receptor-dialog header .btn-close{filter:invert(1)}
+.finanzas-receptor-dialog__body{padding:18px}.finanzas-receptor-dialog__client{display:grid;gap:3px;padding:10px;background:#f3f7ff;border-radius:6px;margin-bottom:14px}.finanzas-receptor-dialog__client small{color:#64748b}
+.finanzas-receptor-dialog__fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.finanzas-receptor-dialog__fields label{display:grid;gap:5px;font-size:13px;font-weight:650;min-width:0}.finanzas-receptor-dialog__fields .wide{grid-column:1/-1}.finanzas-receptor-dialog__note{font-size:12px;color:#64748b;margin:14px 0 0}.finanzas-receptor-dialog footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid #dbe4ef}.finanzas-receptor-dialog [data-receptor-modal-message]{white-space:pre-line;color:#a32424;font-size:13px;margin-top:8px}@media(max-width:580px){.finanzas-receptor-dialog__fields{grid-template-columns:1fr}}

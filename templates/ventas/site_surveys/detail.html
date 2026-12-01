@@ -326,13 +326,38 @@
                 <div class="ui-section-header">
                     <div>
                         <h2>Materiales sugeridos</h2>
-                        <p>Texto recibido para proponer productos de cotización.</p>
+                        <p>Conceptos del levantamiento, pendientes de revisión para cotizar.</p>
                     </div>
                 </div>
-
-                <div class="site-text-box">
-                    {{ site_survey.materiales_sugeridos|default:"Sin materiales sugeridos."|linebreaks }}
-                </div>
+                {% if materiales_estructurados %}
+                    <p class="text-muted small mb-2">
+                        {{ materiales_estructurados|length }} materiales recibidos en el JSON original.
+                    </p>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <caption class="visually-hidden">Materiales sugeridos del Site Survey</caption>
+                            <thead>
+                                <tr><th scope="col">Descripción</th><th scope="col" class="text-end">Cantidad</th><th scope="col">Unidad</th></tr>
+                            </thead>
+                            <tbody>
+                                {% for material in materiales_estructurados %}
+                                <tr>
+                                    <td>{{ material.texto_original }}</td>
+                                    <td class="text-end text-nowrap">{{ material.cantidad|floatformat:"-2" }}</td>
+                                    <td class="text-nowrap">{{ material.unidad }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% elif not site_survey.materiales_sugeridos %}
+                    <div class="site-text-box">Sin materiales sugeridos.</div>
+                {% endif %}
+                {% if site_survey.materiales_sugeridos %}
+                    <div class="site-text-box mt-2">
+                        {{ site_survey.materiales_sugeridos|linebreaks }}
+                    </div>
+                {% endif %}
             </div>
         </div>
 
@@ -341,38 +366,56 @@
                 <div class="ui-section-header">
                     <div>
                         <h2>Servicios propuestos</h2>
-                        <p>Texto recibido para proponer partidas de servicio.</p>
+                        <p>Conceptos del levantamiento, pendientes de revisión para cotizar.</p>
                     </div>
                 </div>
-
-                <div class="site-text-box">
-                    {{ site_survey.servicios_propuestos|default:"Sin servicios propuestos."|linebreaks }}
-                </div>
+                {% if servicios_estructurados %}
+                    <p class="text-muted small mb-2">
+                        {{ servicios_estructurados|length }} servicios recibidos en el JSON original.
+                    </p>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <caption class="visually-hidden">Servicios propuestos del Site Survey</caption>
+                            <thead>
+                                <tr><th scope="col">Descripción</th><th scope="col" class="text-end">Cantidad</th><th scope="col">Unidad</th></tr>
+                            </thead>
+                            <tbody>
+                                {% for servicio in servicios_estructurados %}
+                                <tr>
+                                    <td>{{ servicio.texto_original }}</td>
+                                    <td class="text-end text-nowrap">{{ servicio.cantidad|floatformat:"-2" }}</td>
+                                    <td class="text-nowrap">{{ servicio.unidad }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% elif not site_survey.servicios_propuestos %}
+                    <div class="site-text-box">Sin servicios propuestos.</div>
+                {% endif %}
+                {% if site_survey.servicios_propuestos %}
+                    <div class="site-text-box mt-2">
+                        {{ site_survey.servicios_propuestos|linebreaks }}
+                    </div>
+                {% endif %}
             </div>
         </div>
 
-        {% if site_survey.propuestas_json %}
+        {% if grupos_propuestas %}
         <div class="col-12">
             <div class="ui-card">
                 <div class="ui-section-header">
                     <div>
-                        <h2>Propuestas detectadas</h2>
-                        <p>Opciones o propuestas recibidas desde el Site Survey.</p>
+                        <h2>Alternativas detectadas</h2>
+                        <p>Agrupaciones recibidas desde el Site Survey.</p>
                     </div>
                 </div>
-
                 <div class="site-propuestas-grid">
-                    {% for propuesta in site_survey.propuestas_json %}
-                        <div class="site-propuesta-card">
-                            <strong>{{ propuesta.nombre|default:"Propuesta sin nombre" }}</strong>
-
-                            <p>
-                                Materiales:
-                                {{ propuesta.materiales|length }}
-                                · Servicios:
-                                {{ propuesta.servicios|length }}
-                            </p>
-                        </div>
+                    {% for propuesta in grupos_propuestas %}
+                    <div class="site-propuesta-card">
+                        <strong>{{ propuesta.nombre }}</strong>
+                        <p>Materiales: {{ propuesta.materiales_count }} · Servicios: {{ propuesta.servicios_count }}</p>
+                    </div>
                     {% endfor %}
                 </div>
             </div>

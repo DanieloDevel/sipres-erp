@@ -1,6 +1,193 @@
-{% extends 'base/base_embed.html' %}{% load static %}
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
 {% block title %}Validación de alcance | Dirección{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}
-{% block content %}<main class="compras-page container-fluid py-4"><header class="compras-header mb-4"><div><span class="compras-kicker">Dirección · primera intervención</span><h1>Validación de materiales y cantidades</h1><p>Alcance autorizado antes de solicitar cotizaciones.</p></div></header>
-<form method="get" class="card compras-card mb-3"><div class="card-body row g-3"><div class="col-md-8"><input class="form-control" name="q" value="{{ q }}" placeholder="Folio de alcance o solicitud"></div><div class="col-md-3"><select class="form-select" name="estado"><option value="">Todos</option>{% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div><div class="col-md-1 d-grid"><button class="btn btn-primary"><i class="bi bi-search"></i></button></div></div></form>
-<section class="card compras-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Alcance</th><th>Solicitud</th><th>Versión</th><th>Solicitante</th><th>Estado</th><th></th></tr></thead><tbody>{% for item in pagina %}<tr><td><strong>{{ item.folio }}</strong></td><td>{{ item.solicitud.folio }}</td><td>{{ item.version }}</td><td>{{ item.solicitada_por.get_full_name|default:item.solicitada_por.username }}</td><td><span class="badge {% if item.estado == 'AUTORIZADA' %}text-bg-success{% elif item.estado == 'PENDIENTE' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ item.get_estado_display }}</span></td><td><a class="btn btn-sm btn-outline-primary" href="{% url 'direccion:validacion_alcance_compra_detalle' item.pk %}?embed=1">Revisar</a></td></tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-5">No hay validaciones de alcance.</td></tr>{% endfor %}</tbody></table></div></section></main>{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}?v=20261120.2">
+{% endblock %}
+
+{% block content %}
+<main class="direccion-alcances-page sipres-page sipres-ui2-approved">
+  <form method="get" id="direccionAlcancesFilters" autocomplete="off">
+    <input type="hidden" name="embed" value="1">
+
+    <header class="sipres-page-header direccion-alcances-page__header">
+      <div class="sipres-page-header__content">
+        <span class="sipres-page-eyebrow">
+          <i class="bi bi-shield-check" aria-hidden="true"></i>
+          Dirección · primera intervención
+        </span>
+        <h1 class="sipres-page-title">
+          <i class="bi bi-clipboard2-check" aria-hidden="true"></i>
+          Validación de materiales y cantidades
+        </h1>
+        <p class="sipres-page-subtitle">Alcance autorizado antes de solicitar cotizaciones.</p>
+      </div>
+
+      <div class="sipres-page-actions">
+        <button type="button"
+                class="sipres-btn sipres-btn-outline"
+                data-bs-toggle="modal"
+                data-bs-target="#modalFiltrosValidacionAlcance"
+                {% if estado %}aria-label="Filtros, 1 filtro activo"{% endif %}>
+          <i class="bi bi-funnel" aria-hidden="true"></i>
+          Filtros
+          {% if estado %}<span class="sipres-filter-count" aria-hidden="true">1</span>{% endif %}
+        </button>
+      </div>
+    </header>
+
+    <section class="direccion-alcances-search" aria-label="Búsqueda de validaciones cargadas">
+      <label class="visually-hidden" for="direccion-alcances-q">Buscar validaciones de alcance</label>
+      <div class="sipres-table-search direccion-alcances-search__field">
+        <i class="bi bi-search sipres-table-search__icon" aria-hidden="true"></i>
+        <input id="direccion-alcances-q"
+               class="sipres-table-search__input"
+               type="search"
+               name="q"
+               value="{{ q }}"
+               placeholder="Buscar por folio de alcance o solicitud..."
+               autocomplete="off"
+               spellcheck="false"
+               aria-controls="direccionAlcancesTable"
+               aria-describedby="direccionAlcancesSearchHelp direccionAlcancesLiveStatus"
+               data-sipres-live-search
+               data-sipres-live-search-target="#direccionAlcancesTable"
+               data-sipres-live-search-empty="#direccionAlcancesLiveEmpty"
+               data-sipres-live-search-status="#direccionAlcancesLiveStatus"
+               data-sipres-live-search-label="validaciones">
+      </div>
+      <p id="direccionAlcancesSearchHelp" class="direccion-alcances-search__help">
+        La búsqueda instantánea filtra las validaciones cargadas en esta página. Pulsa Enter para consultar todos los registros del servidor.
+      </p>
+      <p id="direccionAlcancesLiveStatus" class="direccion-alcances-search__status" role="status" aria-live="polite">
+        {{ pagina|length }} validación{{ pagina|length|pluralize:"es" }} visible{{ pagina|length|pluralize }} en esta página.
+      </p>
+    </section>
+
+    <div class="modal fade sipres-modal sipres-filter-modal direccion-alcances-filter-modal"
+         id="modalFiltrosValidacionAlcance"
+         tabindex="-1"
+         aria-labelledby="modalFiltrosValidacionAlcanceTitulo"
+         aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div class="sipres-modal__heading">
+              <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-funnel"></i></span>
+              <div>
+                <h2 class="sipres-modal__title" id="modalFiltrosValidacionAlcanceTitulo">Filtros de validación</h2>
+                <p class="sipres-filter-modal__subtitle">Consulta las validaciones por su estado actual.</p>
+              </div>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+          <div class="modal-body">
+            <label class="form-label" for="direccion-alcances-estado">Estado</label>
+            <select class="form-select" id="direccion-alcances-estado" name="estado">
+              <option value="">Todos</option>
+              {% for valor, etiqueta in estados %}
+              <option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="modal-footer">
+            <a class="sipres-btn sipres-btn-secondary" href="{% url 'direccion:validaciones_alcance_compras' %}?embed=1">Limpiar filtros</a>
+            <button class="sipres-btn sipres-btn-primary" type="submit">
+              <i class="bi bi-check2" aria-hidden="true"></i>
+              Aplicar filtros
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <section class="sipres-panel sipres-panel--table direccion-alcances-panel" aria-labelledby="direccionAlcancesPanelTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="direccionAlcancesPanelTitulo"><i class="bi bi-clipboard-data" aria-hidden="true"></i> Validaciones de alcance</h2>
+        <p>Solicitudes de revisión de materiales y cantidades.</p>
+      </div>
+      <span class="direccion-alcances-panel__count">{{ pagina.paginator.count }} registro{{ pagina.paginator.count|pluralize }}</span>
+    </div>
+
+    <div class="sipres-panel__body sipres-panel__body--flush sipres-table-wrap">
+      <table class="sipres-table direccion-alcances-table" id="direccionAlcancesTable">
+        <thead>
+          <tr>
+            <th>Alcance</th>
+            <th>Solicitud</th>
+            <th>Versión</th>
+            <th>Solicitante</th>
+            <th>Estado</th>
+            <th class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in pagina %}
+          <tr data-search="{{ item.folio }} {{ item.solicitud.folio }}">
+            <td><strong>{{ item.folio }}</strong></td>
+            <td>{{ item.solicitud.folio }}</td>
+            <td>{{ item.version }}</td>
+            <td>{{ item.solicitada_por.get_full_name|default:item.solicitada_por.username }}</td>
+            <td>
+              <span class="sipres-badge {% if item.estado == 'AUTORIZADA' %}sipres-badge--success{% elif item.estado == 'PENDIENTE' %}sipres-badge--warning{% elif item.estado == 'DEVUELTA' %}sipres-badge--danger{% else %}sipres-badge--muted{% endif %}">
+                {{ item.get_estado_display }}
+              </span>
+            </td>
+            <td class="direccion-alcances-actions">
+              <a class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action"
+                 href="{% url 'direccion:validacion_alcance_compra_detalle' item.pk %}?embed=1">
+                <i class="bi bi-eye" aria-hidden="true"></i>
+                Revisar
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6">
+              <div class="sipres-empty-state sipres-empty-state--compact direccion-alcances-empty">
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                <h4>No hay validaciones de alcance</h4>
+                <p>Las solicitudes de revisión aparecerán aquí cuando coincidan con los filtros aplicados.</p>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+          <tr id="direccionAlcancesLiveEmpty" hidden>
+            <td colspan="6">
+              <div class="sipres-empty-state sipres-empty-state--compact direccion-alcances-empty" role="status">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <h4>No se encontraron validaciones en esta página</h4>
+                <p>Prueba con otro folio de alcance o solicitud.</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    {% if pagina.paginator.num_pages > 1 %}
+    <nav class="direccion-alcances-pagination" aria-label="Paginación de validaciones de alcance">
+      <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+      <div>
+        {% if pagina.has_previous %}
+        <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&page={{ pagina.previous_page_number }}&q={{ q|urlencode }}&estado={{ estado|urlencode }}">
+          <i class="bi bi-chevron-left" aria-hidden="true"></i>
+          Anterior
+        </a>
+        {% endif %}
+        {% if pagina.has_next %}
+        <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&page={{ pagina.next_page_number }}&q={{ q|urlencode }}&estado={{ estado|urlencode }}">
+          Siguiente
+          <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+        {% endif %}
+      </div>
+    </nav>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

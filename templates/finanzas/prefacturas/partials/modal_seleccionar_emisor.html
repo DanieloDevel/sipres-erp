@@ -1,0 +1,70 @@
+{% comment %}
+  Modal reutilizable en Dashboard y bandeja. Inclúyase solo cuando el usuario
+  tenga FINANZAS/ver + crear_prefactura. Emisores desde el catálogo fiscal real.
+{% endcomment %}
+<div class="modal fade sipres-modal finanzas-emisor-modal"
+     id="finanzasModalNuevoEmisor" tabindex="-1" aria-hidden="true"
+     aria-labelledby="finanzasModalNuevoEmisorTitulo"
+     aria-describedby="finanzasModalNuevoEmisorAviso">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <form method="get" action="{% url 'finanzas:prefactura_nueva' %}"
+            data-finanzas-seleccionar-emisor>
+        <div class="modal-header">
+          <div class="sipres-modal__heading">
+            <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-building"></i></span>
+            <div>
+              <h2 id="finanzasModalNuevoEmisorTitulo" class="sipres-modal__title">Nueva prefactura</h2>
+              <p class="finanzas-emisor-modal__subtitle">Seleccionar emisor fiscal</p>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="finanzas-emisor-modal__aviso" id="finanzasModalNuevoEmisorAviso" role="note">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <div><strong>Documento no fiscal</strong>
+              <p>Esta es una <strong>PREFACTURA</strong> de revisión interna. No constituye un CFDI,
+              no se timbra ante el SAT y no emite una factura fiscal.</p>
+            </div>
+          </div>
+          <p class="finanzas-emisor-modal__introduccion">Elige el RFC con el que prepararás el borrador.</p>
+          <fieldset class="finanzas-emisor-modal__opciones">
+            <legend class="visually-hidden">Emisores fiscales activos con configuración vigente</legend>
+            {% for configuracion in emisores_para_prefactura %}
+              <label class="finanzas-emisor-modal__opcion" for="finanzasModalEmisor{{ configuracion.pk }}">
+                <input class="form-check-input" type="radio"
+                       id="finanzasModalEmisor{{ configuracion.pk }}"
+                       name="configuracion_emisor" value="{{ configuracion.pk }}" required
+                       data-finanzas-emisor-opcion
+                       data-emisor-etiqueta="{{ configuracion.emisor.alias }} · {{ configuracion.emisor.rfc }}">
+                <span class="finanzas-emisor-modal__identidad">
+                  <strong>{{ configuracion.emisor.alias }}</strong>
+                  <span class="finanzas-emisor-modal__razon">{{ configuracion.razon_social }}</span>
+                  <span class="finanzas-emisor-modal__rfc">RFC: {{ configuracion.emisor.rfc }} · Configuración v{{ configuracion.version }}</span>
+                </span>
+              </label>
+            {% empty %}
+              <div class="finanzas-emisor-modal__vacio" role="status">
+                <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                <div><strong>No hay emisores disponibles</strong>
+                  <p>Solicita a Dirección–Representante Legal que active una configuración fiscal.
+                  No puedes preparar una prefactura sin un emisor vigente.</p>
+                </div>
+              </div>
+            {% endfor %}
+          </fieldset>
+        </div>
+        <div class="modal-footer">
+          <input type="hidden" name="embed" value="1">
+          <button type="button" class="sipres-btn sipres-btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="sipres-btn sipres-btn-primary"
+                  data-finanzas-continuar-emisor {% if not emisores_para_prefactura %}disabled{% endif %}>
+            Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% include "finanzas/prefacturas/partials/modal_seleccionar_cotizacion.html" %}

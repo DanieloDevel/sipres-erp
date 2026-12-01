@@ -46,7 +46,7 @@
 
 .devolucion-resumen strong {
     display: block;
-    margin-top: 3px;
+    margin-top: var(--sipres-space-compact);
     font-size: 1.35rem;
 }
 

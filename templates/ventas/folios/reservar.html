@@ -1,7 +1,7 @@
 {% extends "base/base_embed.html" %}
 {% load static %}
 {% block title %}Reservar folio para Excel{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}?v=20261117.3">{% endblock %}
 {% block content %}
 <div class="ui-page ventas-page">
   <div class="ui-header">
@@ -9,7 +9,7 @@
     <div class="ui-header-actions"><a class="btn btn-outline-secondary" href="{% url 'ventas:folios_index' %}?embed=1"><i class="bi bi-arrow-left"></i> Volver</a></div>
   </div>
   {% if not disponibilidad.disponible %}
-    <div class="alert alert-warning" role="status"><strong>Reservas deshabilitadas.</strong> {{ disponibilidad.motivo }} La libreta debe conciliarse antes de emitir folios nuevos.</div>
+    <div class="alert alert-warning" role="status"><strong>La serie requiere configuración administrativa.</strong> {{ disponibilidad.motivo }} La libreta debe conciliarse antes de emitir folios nuevos.</div>
   {% else %}
     <div class="alert alert-info" role="status">La serie indica como siguiente folio estimado <strong>{{ disponibilidad.siguiente_estimado }}</strong>. El número definitivo se reservará al guardar, para evitar duplicados.</div>
   {% endif %}

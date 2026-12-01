@@ -65,6 +65,7 @@ from apps.ventas.services.flujo_expediente import (
 )
 from apps.ventas.services.cotizacion_validator import validar_cotizacion
 from apps.ventas.services.pagos import ErrorPagoCotizacion, registrar_pago_cotizacion
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 
 
 @override_settings(SITE_SURVEY_API_KEY="clave-prueba")
@@ -136,7 +137,7 @@ class TransicionesFlujoVentasTests(TestCase):
             validar_expediente_para_cotizar(self.expediente)
 
     def test_expediente_cerrado_es_historico_y_expone_documentos(self):
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=self.expediente,
             cliente=self.cliente,
             asunto="Cotización histórica",
@@ -246,7 +247,7 @@ class TransicionesFlujoVentasTests(TestCase):
         self.assertEqual(SiteSurveyEntrada.objects.filter(folio_externo="SS-NUEVO").count(), 1)
 
     def test_reenviar_requisicion_conserva_cierre_fechas_y_partidas(self):
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=self.expediente, cliente=self.cliente,
             asunto="Cotización", estado="ACEPTADA", fecha_envio_proyectos=timezone.now(),
         )
@@ -274,7 +275,7 @@ class TransicionesFlujoVentasTests(TestCase):
         self.assertEqual(RequisicionMaterialVenta.objects.count(), 1)
 
     def test_ventas_entrega_a_proyectos_solo_con_pago_habilitado_y_sin_duplicar(self):
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=self.expediente, cliente=self.cliente,
             asunto="Cotización para Proyectos", estado="ACEPTADA",
         )
@@ -296,7 +297,7 @@ class TransicionesFlujoVentasTests(TestCase):
         self.assertEqual(cotizacion.fecha_envio_proyectos, fecha)
 
     def test_proyectos_no_genera_requisicion_sin_entrega_formal_de_ventas(self):
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=self.expediente, cliente=self.cliente,
             asunto="Sin entrega", estado="ACEPTADA",
         )
@@ -308,7 +309,7 @@ class TransicionesFlujoVentasTests(TestCase):
         self.assertFalse(RequisicionMaterialVenta.objects.filter(cotizacion=cotizacion).exists())
 
     def test_detalle_cotizacion_regresa_a_bandeja_que_lo_abrio(self):
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=self.expediente,
             cliente=self.cliente,
             asunto="Cotización abierta desde Proyectos",
@@ -373,7 +374,7 @@ class ProgramacionPreviaAlmacenTests(TestCase):
             descripcion_solicitud="Servicio programado antes de Almacén",
             estado=ExpedienteServicio.EstadoExpediente.LISTO_PARA_OPERACION,
         )
-        self.cotizacion = Cotizacion.objects.create(
+        self.cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=self.expediente,
             cliente=self.cliente,
             asunto="Cotización programable",
@@ -704,7 +705,7 @@ class GeneracionRequisicionTests(TestCase):
             cliente=cliente,
             descripcion_solicitud="Prueba de requisición atómica",
         )
-        self.cotizacion = Cotizacion.objects.create(
+        self.cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=expediente,
             cliente=cliente,
             asunto="Cotización requisición",
@@ -1566,7 +1567,7 @@ class RelacionCompletaResultadoAlmacenProyectosTests(TestCase):
             cliente=cliente,
             descripcion_solicitud="Resultado completo de Almacén",
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=expediente,
             cliente=cliente,
             asunto="Cotización resultado completo",
@@ -1791,7 +1792,7 @@ class CotizacionDescripcionManualDireccionTests(TestCase):
             estado=ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR,
             creado_por=self.usuario,
         )
-        self.cotizacion = Cotizacion.objects.create(
+        self.cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=self.expediente,
             cliente=self.cliente,
             asunto="Cotización con concepto manual",
@@ -1913,7 +1914,7 @@ class CotizacionValidacionImagenesTests(TestCase):
             estado=ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR,
             creado_por=self.usuario,
         )
-        self.cotizacion = Cotizacion.objects.create(
+        self.cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=self.expediente,
             cliente=self.cliente,
             asunto="Cotización con validación de imágenes",
@@ -2046,7 +2047,7 @@ class CotizacionesAceptadasSaldoTotalTests(TestCase):
             requiere_site_survey=False,
             creado_por=self.usuario,
         )
-        self.cotizacion = Cotizacion.objects.create(
+        self.cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=self.expediente,
             cliente=self.cliente,
             asunto="Cotización aceptada con saldo",
@@ -2111,7 +2112,7 @@ class PagosMultiplesCotizacionTests(TestCase):
             descripcion_solicitud="Servicio con pagos múltiples",
             requiere_site_survey=False,
         )
-        self.cotizacion = Cotizacion.objects.create(
+        self.cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=expediente,
             cliente=cliente,
             asunto="Cotización pagos múltiples",
@@ -2345,7 +2346,7 @@ class PagosMultiplesCotizacionTests(TestCase):
         expediente = self.cotizacion.expediente
         expediente.estado = ExpedienteServicio.EstadoExpediente.CERRADO
         expediente.save(update_fields=["estado", "actualizado_en"])
-        Cotizacion.objects.create(
+        crear_cotizacion_con_folio_prueba(
             expediente=expediente,
             cliente=self.cotizacion.cliente,
             asunto="Adicional posterior",

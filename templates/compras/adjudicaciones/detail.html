@@ -1,43 +1,74 @@
-{% extends 'base/base_embed.html' %}{% load static l10n %}
+{% extends 'base/base_embed.html' %}
+{% load static l10n %}
 {% block title %}{{ adjudicacion.folio }} | Compras{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}
-{% block content %}<main class="compras-page container-fluid py-4"><header class="compras-header mb-4"><div><span class="compras-kicker">Resultado de Dirección</span><h1>{{ adjudicacion.folio }}</h1><p>{{ adjudicacion.presentacion.comparativo.solicitud.folio }} · <span class="badge {% if adjudicacion.estado == 'AUTORIZADA' %}text-bg-success{% elif adjudicacion.estado == 'RECHAZADA' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ adjudicacion.get_estado_display }}</span></p></div></header>
-<div class="alert alert-info">Consulta de solo lectura para Compras. Los ganadores y cantidades autorizadas no pueden modificarse aquí. Las órdenes solamente pueden emitirse desde esta adjudicación autorizada; la solicitud de pago se habilitará en el siguiente incremento.</div>
-<section class="card compras-card mb-3"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Partida</th><th>Proveedor ganador</th><th>Cantidad autorizada</th><th>Precio unitario</th><th>Justificación</th></tr></thead><tbody>{% for ganador in adjudicacion.ganadores.all %}<tr><td>{{ ganador.partida_solicitud.orden }}. {{ ganador.partida_solicitud.descripcion_snapshot }}</td><td><strong>{{ ganador.proveedor }}</strong></td><td>{{ ganador.cantidad }} {{ ganador.partida_solicitud.unidad_snapshot }}</td><td>{{ ganador.moneda }} ${{ ganador.precio_unitario }}</td><td>{{ ganador.justificacion }}</td></tr>{% empty %}<tr><td colspan="5" class="text-muted">Sin ganadores registrados.</td></tr>{% endfor %}</tbody></table></div></section>
-{% if adjudicacion.estado == 'AUTORIZADA' %}<section class="card compras-card mb-3"><div class="card-body"><h2 class="h5">Importes autorizados</h2>{% for moneda, total in adjudicacion.totales_por_moneda.items %}<span class="badge text-bg-success fs-6 me-2">{{ moneda }} ${{ total }}</span>{% endfor %}<p class="small text-muted mt-2 mb-0">Huella: <code>{{ adjudicacion.huella_snapshot }}</code></p></div></section>{% endif %}
-{% if adjudicacion.estado == 'AUTORIZADA' %}
-<section class="card compras-card mb-3"><div class="card-body">
-  <h2 class="h5"><i class="bi bi-receipt me-2"></i>Órdenes de compra autorizadas</h2>
-  {% if ordenes_existentes %}
-    <p class="text-muted">La adjudicación ya generó sus órdenes; repetir la operación no crea otras.</p>
-    {% for orden in ordenes_existentes %}
-      <a class="btn btn-sm btn-outline-primary me-2 mb-2" href="{% url 'compras:orden_detalle' orden.pk %}?embed=1">{{ orden.folio }} · {{ orden.proveedor }} · {{ orden.moneda }} ${{ orden.total_autorizado }}</a>
-    {% endfor %}
-  {% elif puede_crear_ordenes %}
-    <p class="small text-muted">Compras emite una orden por cada cotización ganadora. Solo se incluyen las cantidades autorizadas por Dirección.</p>
-    <form method="post" action="{% url 'compras:crear_ordenes_adjudicacion' adjudicacion.pk %}">
-      {% csrf_token %}<input type="hidden" name="clave_idempotencia" value="{{ clave_idempotencia }}">
-      {% for item in destino_partidas %}
-        {% if item.requiere_reparto %}
-        <div class="border rounded p-3 my-3">
-          <strong>{{ item.ganador.partida_solicitud.descripcion_snapshot }} — {{ item.ganador.cantidad }} {{ item.ganador.partida_solicitud.unidad_snapshot }}</strong>
-          <div class="alert alert-warning py-2 mt-2">La cantidad autorizada es menor que la necesidad original y existen varios destinos. Distribuye exactamente las unidades autorizadas, sin superar lo solicitado por cada destino.</div>
-          <div class="row g-3">
-          {% for destino in item.destinos %}
-            <div class="col-md-6"><label class="form-label" for="destino_{{ item.ganador.partida_solicitud_id }}_{{ destino.pk }}">
-              {{ destino.get_tipo_display }} — {% if destino.almacen_destino %}{{ destino.almacen_destino }}{% else %}{{ destino.detalle_requisicion }}{% endif %}
-              <span class="text-muted">(máximo {{ destino.cantidad_asignada }})</span></label>
-              <input class="form-control" type="number" min="0" max="{{ destino.cantidad_asignada|unlocalize }}" step="0.01" required
-                     id="destino_{{ item.ganador.partida_solicitud_id }}_{{ destino.pk }}"
-                     name="destino_{{ item.ganador.partida_solicitud_id }}_{{ destino.pk }}" value="0"></div>
-          {% endfor %}
-          </div>
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}?v=20261123.1">
+<link rel="stylesheet" href="{% static 'css/modules/compras/comparativos_ordenes.css' %}?v=20261123.1">
+{% endblock %}
+{% block content %}
+<main class="compras-page compras-procesos-page compras-comparativo-subpage sipres-page sipres-ui2-approved">
+    <header class="compras-header compras-procesos-header sipres-page-header">
+        <div class="sipres-page-header__content">
+            <span class="compras-kicker sipres-page-eyebrow"><i class="bi bi-award" aria-hidden="true"></i> Compras · Comparativos</span>
+            <h1 class="sipres-page-title">{{ adjudicacion.folio }}</h1>
+            <p class="sipres-page-subtitle">Resultado de Dirección para {{ adjudicacion.presentacion.comparativo.solicitud.folio }} ·
+                <span class="sipres-badge {% if adjudicacion.estado == 'AUTORIZADA' %}sipres-badge--success{% elif adjudicacion.estado == 'RECHAZADA' %}sipres-badge--danger{% else %}sipres-badge--muted{% endif %}">{{ adjudicacion.get_estado_display }}</span>
+            </p>
         </div>
-        {% endif %}
-      {% endfor %}
-      <button class="btn btn-primary" type="submit"><i class="bi bi-file-earmark-check me-1"></i>Generar órdenes desde adjudicación autorizada</button>
-    </form>
-  {% else %}<p class="text-muted">Solo personal autorizado de Compras puede generar estas órdenes.</p>{% endif %}
-</div></section>
-{% endif %}
-<section class="card compras-card"><div class="card-body"><h2 class="h5">Historial</h2>{% for evento in adjudicacion.historial.all %}<div class="border-start ps-3 mb-3"><strong>{{ evento.get_accion_display }}</strong> · {{ evento.creado_en|date:'d/m/Y H:i' }} · {{ evento.actor.get_full_name|default:evento.actor.username }}{% if evento.observaciones %}<div>{{ evento.observaciones }}</div>{% endif %}</div>{% endfor %}</div></section></main>{% endblock %}
+        <div class="sipres-page-actions">
+            <a class="sipres-btn sipres-btn-secondary" href="{% url 'compras:comparativo' adjudicacion.presentacion.comparativo.solicitud_id %}?embed=1"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver al comparativo</a>
+        </div>
+    </header>
+
+    <div class="alert alert-info">Consulta de solo lectura para Compras. Los ganadores y cantidades autorizadas no pueden modificarse aquí. Las órdenes solamente pueden emitirse desde esta adjudicación autorizada; la solicitud de pago se habilitará en el siguiente incremento.</div>
+
+    <section class="sipres-panel sipres-panel--table" aria-labelledby="comprasAdjudicacionGanadoresTitle">
+        <div class="sipres-panel__header"><div><h2 id="comprasAdjudicacionGanadoresTitle"><i class="bi bi-trophy" aria-hidden="true"></i> Proveedores ganadores</h2><p>Partidas y cantidades autorizadas por Dirección.</p></div></div>
+        <div class="sipres-panel__body"><div class="sipres-table-wrap compras-procesos-table-wrap">
+            <table class="sipres-table compras-adjudicacion-table align-middle">
+                <thead><tr><th>Partida</th><th>Proveedor ganador</th><th>Cantidad autorizada</th><th class="text-end">Precio unitario</th><th>Justificación</th></tr></thead>
+                <tbody>{% for ganador in adjudicacion.ganadores.all %}<tr>
+                    <td>{{ ganador.partida_solicitud.orden }}. {{ ganador.partida_solicitud.descripcion_snapshot }}</td><td><strong>{{ ganador.proveedor }}</strong></td><td>{{ ganador.cantidad }} {{ ganador.partida_solicitud.unidad_snapshot }}</td><td class="text-end">{{ ganador.moneda }} ${{ ganador.precio_unitario }}</td><td>{{ ganador.justificacion }}</td>
+                </tr>{% empty %}<tr><td colspan="5"><div class="sipres-empty-state sipres-empty-state--compact"><strong>Sin ganadores registrados</strong></div></td></tr>{% endfor %}</tbody>
+            </table>
+        </div></div>
+    </section>
+
+    {% if adjudicacion.estado == 'AUTORIZADA' %}
+    <section class="sipres-panel" aria-labelledby="comprasAdjudicacionImportesTitle">
+        <div class="sipres-panel__header"><div><h2 id="comprasAdjudicacionImportesTitle"><i class="bi bi-cash-stack" aria-hidden="true"></i> Importes autorizados</h2><p>Totales económicos de la adjudicación vigente.</p></div></div>
+        <div class="sipres-panel__body compras-procesos-amounts">{% for moneda, total in adjudicacion.totales_por_moneda.items %}<strong>{{ moneda }} ${{ total }}</strong>{% endfor %}<p class="compras-procesos-hash">Huella: <code>{{ adjudicacion.huella_snapshot }}</code></p></div>
+    </section>
+
+    <section class="sipres-panel" aria-labelledby="comprasAdjudicacionOrdenesTitle">
+        <div class="sipres-panel__header"><div><h2 id="comprasAdjudicacionOrdenesTitle"><i class="bi bi-receipt" aria-hidden="true"></i> Órdenes de compra autorizadas</h2><p>Emisión interna limitada a los ganadores y cantidades aprobadas.</p></div></div>
+        <div class="sipres-panel__body">
+            {% if ordenes_existentes %}
+            <p class="text-muted">La adjudicación ya generó sus órdenes; repetir la operación no crea otras.</p>
+            <div class="compras-procesos-link-list">{% for orden in ordenes_existentes %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'compras:orden_detalle' orden.pk %}?embed=1">{{ orden.folio }} · {{ orden.proveedor }} · {{ orden.moneda }} ${{ orden.total_autorizado }}</a>{% endfor %}</div>
+            {% elif puede_crear_ordenes %}
+            <p class="text-muted">Compras emite una orden por cada cotización ganadora. Solo se incluyen las cantidades autorizadas por Dirección.</p>
+            <form method="post" action="{% url 'compras:crear_ordenes_adjudicacion' adjudicacion.pk %}" class="compras-procesos-form-grid">
+                {% csrf_token %}<input type="hidden" name="clave_idempotencia" value="{{ clave_idempotencia }}">
+                {% for item in destino_partidas %}{% if item.requiere_reparto %}
+                <fieldset class="compras-procesos-fieldset"><legend>{{ item.ganador.partida_solicitud.descripcion_snapshot }} — {{ item.ganador.cantidad }} {{ item.ganador.partida_solicitud.unidad_snapshot }}</legend>
+                    <div class="alert alert-warning">La cantidad autorizada es menor que la necesidad original y existen varios destinos. Distribuye exactamente las unidades autorizadas, sin superar lo solicitado por cada destino.</div>
+                    <div class="compras-procesos-form-grid">{% for destino in item.destinos %}<div>
+                        <label class="form-label" for="destino_{{ item.ganador.partida_solicitud_id }}_{{ destino.pk }}">{{ destino.get_tipo_display }} — {% if destino.almacen_destino %}{{ destino.almacen_destino }}{% else %}{{ destino.detalle_requisicion }}{% endif %} <span class="text-muted">(máximo {{ destino.cantidad_asignada }})</span></label>
+                        <input class="form-control" type="number" min="0" max="{{ destino.cantidad_asignada|unlocalize }}" step="0.01" required id="destino_{{ item.ganador.partida_solicitud_id }}_{{ destino.pk }}" name="destino_{{ item.ganador.partida_solicitud_id }}_{{ destino.pk }}" value="0">
+                    </div>{% endfor %}</div>
+                </fieldset>
+                {% endif %}{% endfor %}
+                <div class="compras-procesos-form-actions"><button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-file-earmark-check" aria-hidden="true"></i> Generar órdenes desde adjudicación autorizada</button></div>
+            </form>
+            {% else %}<p class="text-muted mb-0">Solo personal autorizado de Compras puede generar estas órdenes.</p>{% endif %}
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="sipres-panel" aria-labelledby="comprasAdjudicacionHistorialTitle">
+        <div class="sipres-panel__header"><div><h2 id="comprasAdjudicacionHistorialTitle"><i class="bi bi-clock-history" aria-hidden="true"></i> Historial</h2><p>Trazabilidad de la decisión y sus cambios.</p></div></div>
+        <div class="sipres-panel__body compras-procesos-history">{% for evento in adjudicacion.historial.all %}<article><strong>{{ evento.get_accion_display }}</strong><span>{{ evento.creado_en|date:'d/m/Y H:i' }} · {{ evento.actor.get_full_name|default:evento.actor.username }}</span>{% if evento.observaciones %}<p>{{ evento.observaciones }}</p>{% endif %}</article>{% empty %}<p class="text-muted mb-0">Sin eventos registrados.</p>{% endfor %}</div>
+    </section>
+</main>
+{% endblock %}

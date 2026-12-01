@@ -1,9 +1,10 @@
 from django.apps import apps
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import resolve, reverse
 from datetime import time, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 from django.utils import timezone
 
 from apps.almacen.models import (
@@ -30,6 +31,7 @@ from apps.ventas.models import (
     RequisicionMaterialVentaDetalle,
 )
 
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from apps.proyectos import views as proyectos_views
 from apps.sistema.models import (
     ModuloSistema,
@@ -104,6 +106,18 @@ class ProyectosIndexTests(TestCase):
         response = self.client.get(reverse("proyectos:index"))
 
         self.assertTemplateUsed(response, "proyectos/index.html")
+
+    def test_proyectos_no_ofrece_autorizacion_postoperativa(self):
+        self.client.force_login(self.usuario_autorizado)
+        response = self.client.get(reverse("proyectos:index"))
+        self.assertNotContains(response, "Revisión postoperativa")
+
+        permiso = PermisoRolModulo.objects.get(rol=self.rol, modulo=self.modulo)
+        permiso.puede_autorizar = True
+        permiso.save(update_fields=("puede_autorizar",))
+        response = self.client.get(reverse("proyectos:index"))
+        self.assertNotContains(response, "Revisión postoperativa")
+        self.assertNotContains(response, reverse("proyectos:cierres_postoperativos") + "?embed=1")
 
     def test_app_no_declara_modelos(self):
         modelos = list(apps.get_app_config("proyectos").get_models())
@@ -214,7 +228,7 @@ class PersonalProgramadoRequisicionTests(TestCase):
         cls.expediente = ExpedienteServicio.objects.create(
             cliente=cliente, descripcion_solicitud="Servicio con visitas"
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=cls.expediente, cliente=cliente, asunto="Programación",
             fecha_envio_proyectos=timezone.now(),
         )
@@ -231,6 +245,14 @@ class PersonalProgramadoRequisicionTests(TestCase):
         cls.pendiente = PreparacionServicioAlmacen.objects.create(
             requisicion=cls.requisicion, numero_visita=2
         )
+
+    def test_fixture_cotizacion_usa_registro_folio_central(self):
+        from apps.ventas.models import RegistroFolioCotizacion
+
+        registro = self.programada.requisicion.cotizacion.registro_folio
+        self.assertEqual(registro.estado, RegistroFolioCotizacion.Estado.UTILIZADO)
+        self.assertEqual(registro.origen, RegistroFolioCotizacion.Origen.SIPRES)
+        self.assertEqual(registro.cotizacion.consecutivo, registro.consecutivo)
 
     def test_bandeja_servicios_programados_solo_lista_visitas_con_fecha(self):
         self.client.force_login(self.usuario)
@@ -1069,3 +1091,198 @@ class PersonalProgramadoRequisicionTests(TestCase):
         for nombre, args, vista in casos:
             with self.subTest(nombre=nombre):
                 self.assertIs(resolve(reverse(nombre, args=args)).func, vista)
+
+
+@override_settings(
+    COTIZACION_FOLIO_MODO="PRUEBAS_AUTOMATICO",
+    COTIZACION_FOLIO_PERMITIR_MODO_PRUEBAS=True,
+)
+class ConclusionTecnicaSeparadaPagoTests(TestCase):
+    """Pruebas de integración HTTP con el cierre simulado en la frontera.
+
+    Validan la semántica transaccional de la vista. Los controles reales de
+    inventario y saldo conservan sus pruebas de servicio independientes.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        modulo = ModuloSistema.objects.create(
+            clave="PROYECTOS", nombre="Proyectos cierre técnico"
+        )
+        rol = RolSistema.objects.create(
+            nombre="Proyectos cierre técnico",
+            area=RolSistema.AreaSistema.PROYECTOS,
+            jerarquia=RolSistema.Jerarquia.OPERATIVO_AREA,
+        )
+        cls.usuario = get_user_model().objects.create_user(
+            username="proyectos-cierre-tecnico", password="solo-test"
+        )
+        PerfilUsuarioSistema.objects.create(usuario=cls.usuario, rol=rol)
+        PermisoRolModulo.objects.create(
+            rol=rol, modulo=modulo, puede_ver=True, puede_editar=True
+        )
+        cliente = Cliente.objects.create(nombre_comercial="Cliente cierre técnico")
+        cls.expediente = ExpedienteServicio.objects.create(
+            cliente=cliente, descripcion_solicitud="Prueba de conclusión"
+        )
+        # Esta prueba examina el cierre técnico, no la asignación de folios.
+        # La excepción de folios se limita a crear la fixture aislada de SQLite.
+        with patch("apps.ventas.services.folios_cotizacion.validar_cotizacion_nueva"):
+            cotizacion = Cotizacion.objects.create(
+                expediente=cls.expediente, cliente=cliente,
+                asunto="Prueba de separación técnica", consecutivo=93001,
+            )
+        requisicion = RequisicionMaterialVenta.objects.create(
+            cotizacion=cotizacion, expediente=cls.expediente, cliente=cliente
+        )
+        preparacion = PreparacionServicioAlmacen.objects.create(
+            requisicion=requisicion, numero_visita=1,
+        )
+        cls.vale = ValeSalidaAlmacen.objects.create(
+            preparacion=preparacion, folio="VS-CIERRE-TECNICO-TEST",
+            estado=ValeSalidaAlmacen.Estado.VISITA_TERMINADA,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.usuario)
+
+    def _registrar_conclusion_controlada(self, vale_id, usuario, resultado,
+                                        resumen, pendientes, evidencia):
+        conclusion, _ = ConclusionVisitaAlmacen.objects.get_or_create(
+            vale_id=vale_id,
+            defaults={
+                "resultado": resultado,
+                "resumen_trabajo": resumen or "Conclusión registrada",
+                "pendientes": pendientes,
+                "registrada_por": usuario,
+            },
+        )
+        return conclusion
+
+    def test_saldo_pendiente_conserva_conclusion_sin_cerrar_ni_notificar(self):
+        from unittest.mock import patch
+        from apps.almacen.services.visitas import ErrorPagoPendienteServicio
+
+        with (
+            patch("apps.proyectos.views.registrar_conclusion_visita",
+                  side_effect=self._registrar_conclusion_controlada),
+            patch("apps.proyectos.views.cerrar_servicio_desde_visita",
+                  side_effect=ErrorPagoPendienteServicio("Saldo pendiente")),
+            patch("apps.proyectos.views.resolver_evento_flujo"),
+            patch("apps.proyectos.views.notificar_evento_flujo") as notificar,
+            patch("apps.proyectos.views.registrar_rechazo_servicio") as auditoria,
+        ):
+            respuesta = self.client.post(
+                reverse("proyectos:conclusion_visita", args=[self.vale.pk]),
+                {"resultado": "TRABAJO_CONCLUIDO", "observaciones": "Terminado"},
+            )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(ConclusionVisitaAlmacen.objects.filter(vale=self.vale).count(), 1)
+        self.expediente.refresh_from_db()
+        self.assertNotEqual(
+            self.expediente.estado, ExpedienteServicio.EstadoExpediente.CERRADO
+        )
+        notificar.assert_not_called()
+        auditoria.assert_called_once()
+
+    def test_otros_errores_siguen_revirtiendo_conclusion(self):
+        from unittest.mock import patch
+        from apps.almacen.services.visitas import ErrorConclusionVisita
+
+        with (
+            patch("apps.proyectos.views.registrar_conclusion_visita",
+                  side_effect=self._registrar_conclusion_controlada),
+            patch("apps.proyectos.views.cerrar_servicio_desde_visita",
+                  side_effect=ErrorConclusionVisita("Material sin conciliar")),
+            patch("apps.proyectos.views.resolver_evento_flujo"),
+            patch("apps.proyectos.views.notificar_evento_flujo") as notificar,
+            patch("apps.proyectos.views.registrar_rechazo_servicio"),
+        ):
+            respuesta = self.client.post(
+                reverse("proyectos:conclusion_visita", args=[self.vale.pk]),
+                {"resultado": "TRABAJO_CONCLUIDO", "observaciones": "Terminado"},
+            )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(ConclusionVisitaAlmacen.objects.filter(vale=self.vale).exists())
+        notificar.assert_not_called()
+
+    def test_cierre_exitoso_conserva_notificacion_existente(self):
+        from unittest.mock import patch
+
+        with (
+            patch("apps.proyectos.views.registrar_conclusion_visita",
+                  side_effect=self._registrar_conclusion_controlada),
+            patch("apps.proyectos.views.cerrar_servicio_desde_visita",
+                  return_value=self.expediente) as cierre,
+            patch("apps.proyectos.views.resolver_evento_flujo"),
+            patch("apps.proyectos.views.notificar_evento_flujo") as notificar,
+        ):
+            respuesta = self.client.post(
+                reverse("proyectos:conclusion_visita", args=[self.vale.pk]),
+                {"resultado": "TRABAJO_CONCLUIDO", "observaciones": "Terminado"},
+            )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertTrue(ConclusionVisitaAlmacen.objects.filter(vale=self.vale).exists())
+        cierre.assert_called_once()
+        self.assertEqual(notificar.call_args.kwargs["evento"], "SERVICIO_CONCLUIDO")
+
+    def test_resultado_otra_visita_no_intenta_cierre(self):
+        from unittest.mock import patch
+
+        with (
+            patch("apps.proyectos.views.registrar_conclusion_visita",
+                  side_effect=self._registrar_conclusion_controlada),
+            patch("apps.proyectos.views.cerrar_servicio_desde_visita") as cierre,
+            patch("apps.proyectos.views.resolver_evento_flujo"),
+        ):
+            respuesta = self.client.post(
+                reverse("proyectos:conclusion_visita", args=[self.vale.pk]),
+                {"resultado": "REQUIERE_OTRA_VISITA", "pendientes": "Nueva visita"},
+            )
+        self.assertEqual(respuesta.status_code, 302)
+        cierre.assert_not_called()
+
+
+@override_settings(
+    COTIZACION_FOLIO_MODO="PRUEBAS_AUTOMATICO",
+    COTIZACION_FOLIO_PERMITIR_MODO_PRUEBAS=True,
+)
+class EvaluadorPreparacionSoloLecturaTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cliente = Cliente.objects.create(nombre_comercial="Cliente evaluador")
+        cls.expediente = ExpedienteServicio.objects.create(
+            cliente=cliente, descripcion_solicitud="Evaluación postoperativa"
+        )
+        # Un folio ficticio es suficiente para probar el evaluador de lectura.
+        with patch("apps.ventas.services.folios_cotizacion.validar_cotizacion_nueva"):
+            cls.cotizacion = Cotizacion.objects.create(
+                cliente=cliente, expediente=cls.expediente,
+                asunto="Evaluación", consecutivo=93002,
+                estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+            )
+
+    def test_sin_requisicion_bloquea_sin_crear_registros(self):
+        from apps.proyectos.services.evaluacion_facturacion import (
+            evaluar_preparacion_autorizacion,
+        )
+        cantidad_antes = RequisicionMaterialVenta.objects.count()
+        resultado = evaluar_preparacion_autorizacion(self.cotizacion.pk)
+        self.assertFalse(resultado.preparada_para_revision)
+        self.assertFalse(resultado.autorizada_para_facturar)
+        self.assertIn("requisición", " ".join(resultado.bloqueos))
+        self.assertEqual(RequisicionMaterialVenta.objects.count(), cantidad_antes)
+
+    def test_una_version_antigua_no_se_recupera(self):
+        from apps.proyectos.services.evaluacion_facturacion import (
+            evaluar_preparacion_autorizacion,
+        )
+        with patch("apps.ventas.services.folios_cotizacion.validar_cotizacion_nueva"):
+            Cotizacion.objects.create(
+                cliente=self.cotizacion.cliente, expediente=self.expediente,
+                asunto="Nueva versión rechazada", consecutivo=93002,
+                version=2, estado=Cotizacion.EstadoCotizacion.RECHAZADA,
+            )
+        resultado = evaluar_preparacion_autorizacion(self.cotizacion.pk)
+        self.assertFalse(resultado.preparada_para_revision)
+        self.assertTrue(any("versión comercial posterior" in b for b in resultado.bloqueos))

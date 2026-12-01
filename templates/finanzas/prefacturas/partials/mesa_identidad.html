@@ -1,0 +1,116 @@
+{% if modal_only %}
+{% if puede_gestionar_receptor %}
+<dialog class="finanzas-receptor-dialog" data-receptor-dialog aria-labelledby="receptor-modal-title">
+  <form data-receptor-modal-form action="{% url 'finanzas:receptor_versionar' %}?modal=1" method="post">
+    {% csrf_token %}
+    <header><h2 id="receptor-modal-title">Datos fiscales del receptor</h2><button type="button" data-receptor-close aria-label="Cerrar" class="btn-close"></button></header>
+    <div class="finanzas-receptor-dialog__body">
+      <div class="finanzas-receptor-dialog__client"><small>Cliente seleccionado</small><strong data-receptor-modal-name></strong></div>
+      <input type="hidden" name="cliente">
+      <div class="finanzas-receptor-dialog__fields">
+        <label>RFC<input class="form-control" name="rfc" maxlength="13" required></label>
+        <label>Razón social<input class="form-control" name="razon_social" maxlength="220" required></label>
+        <label>Régimen fiscal<select class="form-select" name="regimen_fiscal" required><option value="">Seleccionar régimen</option>{% for clave, descripcion in regimenes_receptor %}<option value="{{ clave }}">{{ descripcion }}</option>{% endfor %}</select></label>
+        <label>Código postal fiscal<input class="form-control" name="codigo_postal_fiscal" maxlength="5" inputmode="numeric" required></label>
+        <label class="wide">Domicilio fiscal<textarea class="form-control" name="domicilio_fiscal" rows="2"></textarea></label>
+        <label>Correo de facturación<input class="form-control" type="email" name="correo_facturacion"></label>
+        <label>Motivo (opcional)<input class="form-control" name="motivo" maxlength="500"></label>
+      </div>
+      <p class="finanzas-receptor-dialog__note">Verifica los datos contra la documentación fiscal vigente. Se actualizará el maestro fiscal sin modificar versiones históricas.</p>
+      <div data-receptor-modal-message role="alert" aria-live="polite"></div>
+    </div>
+    <footer><button type="button" class="sipres-btn sipres-btn-secondary" data-receptor-close>Cancelar</button><button type="submit" class="sipres-btn sipres-btn-primary" data-receptor-save>Guardar datos fiscales</button></footer>
+  </form>
+</dialog>
+{% endif %}
+{% else %}
+{# Elemento compartido por la prefactura independiente y la vinculada. #}
+<div class="finanzas-prefactura-editor__identity-grid finanzas-mesa__identity">
+  <section class="finanzas-prefactura-panel finanzas-mesa__receptor" aria-labelledby="mesa-receptor-title">
+    <header class="finanzas-prefactura-panel__header">
+      <div><i class="bi bi-person-vcard" aria-hidden="true"></i><h2 id="mesa-receptor-title">Datos del cliente / receptor</h2></div>
+      <span>Revisión fiscal</span>
+    </header>
+    <div class="finanzas-prefactura-panel__body">
+      {% if modo == "vinculada" %}
+        <div class="finanzas-mesa__readonly">
+          <small>Cliente de la cotización aceptada</small>
+          <strong>{{ cotizacion.cliente.nombre_comercial }}</strong>
+          <span>Se recupera de Ventas; no se sustituye por otro receptor desde este documento.</span>
+        </div>
+      {% else %}
+        <div class="finanzas-prefactura-field finanzas-prefactura-field--wide">
+          <label for="{{ form.cliente.id_for_label }}">Seleccionar cliente / receptor fiscal</label>
+          {{ form.cliente }}
+          {% for error in form.cliente.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          <small>Consulta automática de la última versión fiscal registrada.</small>
+        </div>
+      {% endif %}
+      <dl class="finanzas-receptor-summary finanzas-mesa__fiscal-grid" {% if modo != "vinculada" %}data-receptor-summary aria-live="polite"{% endif %}>
+        <div><dt>Razón social</dt><dd data-receptor-field="razon_social">{% if modo == "vinculada" %}{% if receptor_vigente %}{{ receptor_vigente.razon_social }}{% else %}Sin versión fiscal vigente{% endif %}{% else %}Selecciona un cliente{% endif %}</dd></div>
+        <div><dt>RFC</dt><dd data-receptor-field="rfc">{% if modo == "vinculada" %}{{ receptor_vigente.rfc|default:"—" }}{% else %}—{% endif %}</dd></div>
+        <div><dt>Régimen fiscal</dt><dd data-receptor-field="regimen_fiscal">{% if modo == "vinculada" %}{{ regimen_receptor|default:"—" }}{% else %}—{% endif %}</dd></div>
+        <div><dt>Código postal fiscal</dt><dd data-receptor-field="codigo_postal_fiscal">{% if modo == "vinculada" %}{{ receptor_vigente.codigo_postal_fiscal|default:"—" }}{% else %}—{% endif %}</dd></div>
+        <div class="finanzas-receptor-summary__wide"><dt>Correo de facturación</dt><dd data-receptor-field="correo_facturacion">{% if modo == "vinculada" %}{{ receptor_vigente.correo_facturacion|default:"—" }}{% else %}—{% endif %}</dd></div>
+        <div class="finanzas-receptor-summary__wide"><dt>Domicilio fiscal</dt><dd data-receptor-field="domicilio_fiscal">{{ receptor_vigente.domicilio_fiscal|default:"No capturado" }}</dd></div>
+      </dl>
+      {% if modo == "vinculada" %}
+        <div class="finanzas-mesa__receiver-actions">
+          {% if receptor_vigente %}<span class="finanzas-mesa__status-ok" data-receptor-status><i class="bi bi-check-circle" aria-hidden="true"></i> Versión fiscal v{{ receptor_vigente.version }} registrada; revisar antes de completar</span>
+          {% else %}<span class="finanzas-mesa__status-pending" data-receptor-status><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Faltan datos fiscales del receptor. Puedes guardar el borrador.</span>{% endif %}
+          {% if puede_gestionar_receptor %}
+            <button type="button" class="sipres-btn sipres-btn-outline sipres-btn-sm" data-receptor-open data-cliente="{{ cotizacion.cliente_id }}"><i class="bi bi-pencil-square" aria-hidden="true"></i> <span data-receptor-button-label>{% if receptor_vigente %}Actualizar datos fiscales{% else %}Registrar datos fiscales{% endif %}</span></button>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="finanzas-mesa__receiver-actions"><p class="finanzas-receptor-summary__status" data-receptor-status>La versión fiscal será validada al guardar.</p>{% if puede_gestionar_receptor %}<button type="button" class="sipres-btn sipres-btn-outline sipres-btn-sm" data-receptor-open disabled><i class="bi bi-pencil-square" aria-hidden="true"></i> <span data-receptor-button-label>Registrar datos fiscales</span></button>{% endif %}</div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="finanzas-prefactura-panel finanzas-mesa__seguimiento" aria-labelledby="mesa-seguimiento-title">
+    <header class="finanzas-prefactura-panel__header">
+      <div><i class="bi bi-journal-check" aria-hidden="true"></i><h2 id="mesa-seguimiento-title">Emisor y seguimiento</h2></div>
+      <span>{% if modo == "vinculada" %}Origen: cotización{% else %}Origen: independiente{% endif %}</span>
+    </header>
+    <div class="finanzas-prefactura-panel__body">
+      <dl class="finanzas-prefactura-meta finanzas-mesa__tracking">
+        <div><dt>Referencia</dt><dd>{% if modo == "vinculada" %}{{ cotizacion.folio_presentacion }}{% elif prefactura %}{{ prefactura.identificador_corto }}{% else %}Se asigna al guardar{% endif %}</dd></div>
+        <div><dt>Fecha</dt><dd>{% if modo == "vinculada" %}{% now "d/m/Y" %}{% elif prefactura %}{{ prefactura.creada_en|date:"d/m/Y H:i" }}{% else %}{% now "d/m/Y" %}{% endif %}</dd></div>
+        <div><dt>Estado</dt><dd><span class="sipres-badge sipres-badge-info">{% if modo == "vinculada" %}{% if prefactura_existente %}Prefactura · v{{ prefactura_existente.version_contenido }}{% elif preparacion %}Borrador · v{{ preparacion.version_control }}{% else %}Nuevo borrador{% endif %}{% else %}{% if prefactura.lista_revision %}Prefactura{% else %}Borrador{% endif %}{% if prefactura %} · v{{ prefactura.version_contenido }}{% endif %}{% endif %}</span></dd></div>
+      </dl>
+      {% if modo == "vinculada" %}
+        {% if prefactura_existente %}
+          <div class="finanzas-prefactura-field finanzas-prefactura-field--wide">
+            <label for="configuracion-emisor-vinculada">Emisor fiscal</label>
+            <select class="form-select" id="configuracion-emisor-vinculada" name="configuracion_emisor" required>
+              {% for item in configuraciones_emisor %}
+                <option value="{{ item.pk }}"{% if item.pk == configuracion_id_seleccionada %} selected{% endif %}>{{ item.emisor.alias }} · {{ item.emisor.rfc }} · configuración v{{ item.version }}</option>
+              {% endfor %}
+            </select>
+            <small>Solo se muestran emisores activos con configuración fiscal vigente.</small>
+          </div>
+          <p class="finanzas-mesa__issuer-note">Cambiar el emisor actualiza el snapshot fiscal y el PDF del mismo documento; las partidas e importes comerciales permanecen intactos.</p>
+        {% else %}
+          <div class="finanzas-mesa__readonly finanzas-mesa__readonly--emisor">
+            <small>Emisor fiscal seleccionado</small>
+            <strong>{{ configuracion.emisor.alias }} · {{ configuracion.emisor.rfc }}</strong>
+            <span>Configuración fiscal vigente v{{ configuracion.version }}</span>
+          </div>
+          <p class="finanzas-mesa__issuer-note">Emisor elegido al iniciar la prefactura. Los importes y las partidas aceptadas se mantienen intactos.</p>
+        {% endif %}
+      {% else %}
+        <div class="finanzas-prefactura-field finanzas-prefactura-field--wide">
+          <label for="{{ form.configuracion_emisor.id_for_label }}">Emisor fiscal</label>
+          {{ form.configuracion_emisor }}
+          {% for error in form.configuracion_emisor.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          <small>Se muestran los emisores con configuración vigente.</small>
+        </div>
+        <div class="finanzas-prefactura-editor__emisor"><i class="bi bi-building" aria-hidden="true"></i><span>Emisor seleccionado:</span><strong data-emisor-resumen>Selecciona una configuración fiscal vigente</strong></div>
+      {% endif %}
+      {% include "finanzas/prefacturas/partials/condiciones_pago.html" %}
+    </div>
+  </section>
+</div>
+
+{% endif %}

@@ -1,0 +1,604 @@
+/* Compras · Solicitud de reabastecimiento UI-3D.31 */
+.embed-main:has(.compras-page.reabastecimiento-page) {
+    padding: var(--sipres-embed-gutter);
+    background: var(--sipres-bg);
+}
+
+.compras-page.reabastecimiento-page {
+    display: grid;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0 0 20px;
+    gap: 16px;
+    color: var(--sipres-text);
+}
+
+.reabastecimiento-page__header {
+    width: 100%;
+    min-width: 0;
+    padding: 16px 18px;
+    background: #fff;
+    border: 1px solid #d8e0ec;
+    border-left: 4px solid #001D6C;
+    border-radius: 12px;
+    box-shadow: 0 5px 16px rgba(11, 18, 32, .055);
+}
+
+.reabastecimiento-page__header .sipres-page-header__content {
+    max-width: none;
+}
+
+.reabastecimiento-page__header .sipres-page-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 5px;
+    font-size: .7rem;
+    font-weight: 850;
+    letter-spacing: .075em;
+}
+
+.reabastecimiento-page__header .sipres-page-title {
+    margin-bottom: 4px;
+    font-size: clamp(1.45rem, 2vw, 1.9rem);
+    line-height: 1.12;
+}
+
+.reabastecimiento-page__header .sipres-page-subtitle {
+    max-width: 78ch;
+    margin: 0;
+    line-height: 1.45;
+}
+
+.reabastecimiento-form {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+
+.reabastecimiento-workspace {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+    min-width: 0;
+}
+
+.reabastecimiento-panel {
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+    border-color: #d8e0ec;
+    box-shadow: 0 5px 16px rgba(11, 18, 32, .055);
+}
+
+.reabastecimiento-panel > .sipres-panel__header {
+    min-height: 78px;
+    padding: 14px 16px;
+    gap: 14px;
+}
+
+.reabastecimiento-panel > .sipres-panel__header h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.25;
+}
+
+.reabastecimiento-panel > .sipres-panel__header h2 > i {
+    font-size: 1.05rem;
+}
+
+.reabastecimiento-panel > .sipres-panel__header p {
+    margin-top: 4px;
+    font-size: .74rem;
+    line-height: 1.35;
+}
+
+.reabastecimiento-panel > .sipres-panel__body {
+    padding: 16px;
+}
+
+.reabastecimiento-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+}
+
+.reabastecimiento-fields > div { min-width: 0; }
+.reabastecimiento-fields__wide { grid-column: 1 / -1; }
+.reabastecimiento-fields textarea {
+    min-height: 86px;
+    max-height: 180px;
+    resize: vertical;
+}
+
+.reabastecimiento-fields :is(.form-control, .form-select) {
+    min-height: 42px;
+}
+
+.reabastecimiento-page .form-label {
+    margin-bottom: 5px;
+    color: var(--color-text-secondary);
+    font-size: .78rem;
+    font-weight: 750;
+}
+
+.reabastecimiento-page :is(.form-control, .form-select):focus {
+    border-color: #001D6C;
+    box-shadow: 0 0 0 3px rgba(0, 29, 108, .14);
+}
+
+.reabastecimiento-materiales-header {
+    align-items: center;
+}
+
+.reabastecimiento-materiales-header > div:first-child {
+    min-width: 210px;
+}
+
+.reabastecimiento-materiales-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-left: auto;
+}
+
+.reabastecimiento-materiales-actions .sipres-btn {
+    min-height: 38px;
+    padding-inline: 12px;
+    color: #001D6C;
+    background: #fff;
+    border-color: #fff;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .12);
+}
+
+.reabastecimiento-materiales-actions .sipres-btn:hover,
+.reabastecimiento-materiales-actions .sipres-btn:focus-visible {
+    color: #001D6C;
+    background: #edf3ff;
+    border-color: #edf3ff;
+}
+
+.reabastecimiento-materiales-body {
+    display: flex;
+    align-items: stretch;
+}
+
+.reabastecimiento-manual {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 16px;
+    padding: 16px;
+    background: #f8fafc;
+    border: 1px solid #d8e0ec;
+    border-radius: 10px;
+}
+
+.reabastecimiento-manual h3 {
+    margin: 0 0 3px;
+    color: var(--color-text-strong);
+    font-size: .94rem;
+    font-weight: 800;
+}
+
+.reabastecimiento-manual p {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: .78rem;
+    line-height: 1.4;
+}
+
+.reabastecimiento-manual .sipres-btn {
+    min-height: 40px;
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.reabastecimiento-partidas-header { align-items: center; }
+.reabastecimiento-partidas-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 92px;
+    min-height: 34px;
+    padding: 0 12px;
+    color: #001D6C;
+    background: #fff;
+    border-radius: 999px;
+    font-size: .8rem;
+    font-weight: 850;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .12);
+}
+.reabastecimiento-panel > .sipres-panel__header .reabastecimiento-partidas-count {
+    color: #001D6C;
+    background: #fff;
+}
+.reabastecimiento-partidas-body {
+    min-height: 220px;
+}
+.sipres-ui2-approved .reabastecimiento-partidas-body > .reabastecimiento-partidas-empty {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    min-height: 186px;
+    margin: 0;
+    padding: 28px 20px;
+    color: #475569;
+    text-align: center;
+    background: #f8fafc;
+    border: 1px dashed #9fb2d1;
+    border-radius: 10px;
+}
+
+.sipres-ui2-approved .reabastecimiento-partidas-empty > i {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 10px;
+    color: #001D6C;
+    background: #dfe7fa;
+    border-radius: 50%;
+    font-size: 1.25rem;
+}
+
+.sipres-ui2-approved .reabastecimiento-partidas-empty h4 {
+    margin: 0 0 4px;
+    color: #111827;
+    font-size: .95rem;
+    font-weight: 800;
+}
+
+.sipres-ui2-approved .reabastecimiento-partidas-empty p {
+    max-width: 480px;
+    margin: 0;
+    font-size: .78rem;
+}
+
+.reabastecimiento-partidas-list {
+    display: grid;
+    gap: 10px;
+}
+
+.reabastecimiento-partida {
+    display: grid;
+    grid-template-columns: minmax(260px, 1.55fr) minmax(190px, .55fr) auto;
+    gap: 14px;
+    align-items: center;
+    padding: 12px 14px;
+    background: #fff;
+    border: 1px solid #d8e0ec;
+    border-radius: 10px;
+}
+
+.reabastecimiento-partida__summary { min-width: 0; }
+.reabastecimiento-partida__summary strong {
+    display: block;
+    color: var(--color-text-strong);
+    font-size: .86rem;
+}
+.reabastecimiento-partida__summary small {
+    display: block;
+    margin-top: 2px;
+    color: var(--sipres-muted);
+    font-size: .72rem;
+    line-height: 1.35;
+}
+.reabastecimiento-partida__type {
+    display: inline-flex;
+    margin-top: 5px;
+    padding: 2px 7px;
+    color: #001D6C;
+    background: #dfe7fa;
+    border-radius: 999px;
+    font-size: .65rem;
+    font-weight: 800;
+}
+.reabastecimiento-partida__fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+}
+.reabastecimiento-partida__fields--manual {
+    grid-template-columns: minmax(180px, 2fr) minmax(130px, 1fr) minmax(100px, .7fr);
+    grid-column: 1 / 3;
+}
+.reabastecimiento-partida__actions {
+    display: inline-flex;
+    justify-content: flex-end;
+    gap: 5px;
+}
+.reabastecimiento-icon-button {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    padding: 0;
+}
+.reabastecimiento-icon-button--remove {
+    color: #b42318;
+    border-color: #f3b7b2;
+}
+.reabastecimiento-icon-button--remove:hover,
+.reabastecimiento-icon-button--remove:focus-visible {
+    color: #fff;
+    background: #b42318;
+    border-color: #b42318;
+}
+
+.reabastecimiento-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 14px 16px;
+    background: #fff;
+    border: 1px solid #d8e0ec;
+    border-radius: 12px;
+    box-shadow: 0 5px 16px rgba(11, 18, 32, .05);
+}
+
+.reabastecimiento-form-actions__hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    color: #52606f;
+    font-size: .76rem;
+    line-height: 1.35;
+}
+
+.reabastecimiento-form-actions__hint > i {
+    color: #001D6C;
+    font-size: 1rem;
+}
+
+.reabastecimiento-form-actions__buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    flex: 0 0 auto;
+}
+
+.reabastecimiento-form-actions__buttons .sipres-btn {
+    min-height: 42px;
+    padding-inline: 17px;
+}
+
+.reabastecimiento-form-actions__buttons .sipres-btn--primary {
+    min-width: 238px;
+}
+
+/* Modal de catálogo */
+.reabastecimiento-catalog-modal .modal-dialog { max-width: 1180px; }
+.reabastecimiento-catalog-modal .modal-content {
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--sipres-radius-modal);
+}
+.sipres-ui2-approved .reabastecimiento-catalog-modal .modal-content > .modal-header {
+    padding: 14px 16px;
+    color: #fff;
+    background-color: #001D6C;
+    border: 0;
+}
+.sipres-ui2-approved .reabastecimiento-catalog-modal .modal-header .btn-close {
+    flex: 0 0 auto;
+    filter: invert(1) grayscale(100%) brightness(200%);
+    opacity: .95;
+}
+.sipres-ui2-approved .reabastecimiento-catalog-modal .modal-header .btn-close:hover,
+.sipres-ui2-approved .reabastecimiento-catalog-modal .modal-header .btn-close:focus-visible {
+    opacity: 1;
+}
+.reabastecimiento-modal-heading {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+}
+.reabastecimiento-modal-heading > i {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    color: #fff;
+    background: rgba(255, 255, 255, .13);
+    border-radius: 10px;
+}
+.reabastecimiento-modal-heading h2 {
+    margin: 0;
+    color: #fff;
+    font-size: 1.02rem;
+    font-weight: 800;
+}
+.reabastecimiento-modal-heading p {
+    margin: 3px 0 0;
+    color: #dfe7fa;
+    font-size: .76rem;
+}
+.reabastecimiento-catalog-modal .modal-body {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    background: #fff;
+}
+.reabastecimiento-modal-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+}
+.reabastecimiento-modal-search {
+    position: relative;
+    display: block;
+}
+.reabastecimiento-modal-search > i {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    z-index: 2;
+    color: var(--sipres-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+.reabastecimiento-modal-search .form-control { padding-left: 36px; }
+.sipres-ui2-approved .reabastecimiento-catalog-modal .modal-body .form-label {
+    color: #1f2937;
+}
+.reabastecimiento-modal-filters {
+    padding: 10px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    gap: 10px;
+    align-items: end;
+    background: var(--sipres-surface-muted);
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-md);
+}
+.reabastecimiento-modal-filters:not(.show) { display: none; }
+.reabastecimiento-modal-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--sipres-muted);
+    font-size: .75rem;
+}
+.reabastecimiento-modal-summary strong { color: #001D6C; }
+.reabastecimiento-product-list {
+    display: grid;
+    gap: 7px;
+}
+.reabastecimiento-product-row {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.35fr) minmax(165px, .75fr) minmax(145px, .6fr) auto;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 12px;
+    background: #fff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-md);
+}
+.reabastecimiento-product-row:hover { background: var(--sipres-surface-muted); }
+.reabastecimiento-product-main { min-width: 0; }
+.reabastecimiento-product-code {
+    display: block;
+    color: #001D6C;
+    font-size: .7rem;
+    font-weight: 850;
+}
+.reabastecimiento-product-main strong {
+    display: block;
+    color: var(--color-text-strong);
+    font-size: .86rem;
+}
+.reabastecimiento-product-main small,
+.reabastecimiento-product-meta small,
+.reabastecimiento-product-stock small {
+    display: block;
+    color: var(--sipres-muted);
+    font-size: .7rem;
+    line-height: 1.35;
+}
+.reabastecimiento-product-meta strong,
+.reabastecimiento-product-stock strong {
+    display: block;
+    color: var(--color-text-strong);
+    font-size: .78rem;
+}
+.reabastecimiento-product-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+}
+.reabastecimiento-stock-badge {
+    display: inline-flex;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: .65rem;
+    font-weight: 800;
+}
+.reabastecimiento-stock-badge--ok { color: #166534; background: #dcfce7; }
+.reabastecimiento-stock-badge--low { color: #92400e; background: #fef3c7; }
+.reabastecimiento-stock-badge--empty { color: #991b1b; background: #fee2e2; }
+.reabastecimiento-stock-badge--neutral { color: #475569; background: #f1f5f9; }
+.reabastecimiento-product-empty { min-height: 115px; margin: 0; }
+.reabastecimiento-modal-pagination {
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--sipres-muted);
+    background: #fff;
+}
+.reabastecimiento-modal-pagination > div { display: flex; gap: 7px; }
+
+@media (max-width: 1100px) {
+    .reabastecimiento-workspace { grid-template-columns: minmax(0, 1fr); }
+    .reabastecimiento-panel--datos,
+    .reabastecimiento-panel--materiales { height: auto; }
+}
+
+@media (max-width: 900px) {
+    .reabastecimiento-materiales-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .reabastecimiento-materiales-actions { width: 100%; justify-content: flex-start; }
+    .reabastecimiento-product-row {
+        grid-template-columns: minmax(0, 1fr) minmax(145px, .55fr) auto;
+    }
+    .reabastecimiento-product-stock { grid-column: 1 / 3; }
+    .reabastecimiento-partida { grid-template-columns: minmax(0, 1fr) minmax(150px, .6fr); }
+    .reabastecimiento-partida__actions { grid-column: 1 / -1; }
+    .reabastecimiento-partida__fields--manual { grid-column: 1 / -1; }
+}
+
+@media (max-width: 700px) {
+    .reabastecimiento-page { gap: 12px; }
+    .reabastecimiento-page__header { padding: 14px; }
+    .reabastecimiento-form,
+    .reabastecimiento-workspace { gap: 12px; }
+    .reabastecimiento-panel > .sipres-panel__header { min-height: 0; }
+    .reabastecimiento-fields,
+    .reabastecimiento-modal-filters { grid-template-columns: 1fr; }
+    .reabastecimiento-fields__wide { grid-column: auto; }
+    .reabastecimiento-manual { align-items: stretch; flex-direction: column; }
+    .reabastecimiento-materiales-actions,
+    .reabastecimiento-materiales-actions .sipres-btn,
+    .reabastecimiento-manual .sipres-btn { width: 100%; }
+    .reabastecimiento-modal-toolbar { grid-template-columns: 1fr; }
+    .reabastecimiento-product-row { grid-template-columns: 1fr; }
+    .reabastecimiento-product-stock { grid-column: auto; }
+    .reabastecimiento-product-row > .sipres-btn { width: 100%; }
+    .reabastecimiento-partida,
+    .reabastecimiento-partida__fields--manual { grid-template-columns: 1fr; }
+    .reabastecimiento-partida__fields--manual { grid-column: auto; }
+    .reabastecimiento-partida__actions { justify-content: stretch; }
+    .reabastecimiento-partida__actions .sipres-btn { flex: 1; }
+    .reabastecimiento-form-actions {
+        align-items: stretch;
+        flex-direction: column;
+        width: 100%;
+    }
+    .reabastecimiento-form-actions__buttons { width: 100%; }
+    .reabastecimiento-form-actions__buttons .sipres-btn {
+        width: 100%;
+        min-width: 0;
+        flex: 1;
+    }
+    .reabastecimiento-modal-summary { align-items: flex-start; flex-direction: column; }
+    .reabastecimiento-modal-pagination { align-items: stretch; flex-direction: column; }
+    .reabastecimiento-modal-pagination > div,
+    .reabastecimiento-modal-pagination .sipres-btn { width: 100%; }
+    .reabastecimiento-modal-pagination .sipres-btn { flex: 1; }
+}

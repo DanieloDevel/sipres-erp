@@ -1,0 +1,85 @@
+{% extends "base/base_embed.html" %}{% load static %}
+{% block title %}Clasificación fiscal | SiPREs{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261130.fiscal1">{% endblock %}
+{% block content %}
+<main class="sipres-page finanzas-page finanzas-fiscal-page sipres-ui2-approved" data-catalog-search-url="{% url 'finanzas:buscar_catalogo_fiscal' %}">
+  <header class="sipres-page-header"><div class="sipres-page-header__content"><span class="sipres-page-eyebrow"><i class="bi bi-receipt"></i> Finanzas · Preparación fiscal</span><h1 class="sipres-page-title">{{ cotizacion.folio_presentacion }}</h1><p class="sipres-page-subtitle">Versión comercial {{ cotizacion.version }} · {{ cotizacion.cliente.nombre_comercial }}</p></div><div class="sipres-page-header__actions"><a class="sipres-btn sipres-btn-outline" href="{% url 'finanzas:clasificaciones_fiscales' %}?embed=1">Volver</a></div></header>
+  <section class="finanzas-fiscal-kpis"><article class="sipres-panel sipres-panel--kpi"><div class="sipres-panel__header"><h2><i class="bi bi-check2-circle"></i> Completas</h2></div><div class="sipres-panel__body"><strong>{{ completas }}</strong></div></article><article class="sipres-panel sipres-panel--kpi"><div class="sipres-panel__header"><h2><i class="bi bi-exclamation-circle"></i> Pendientes</h2></div><div class="sipres-panel__body"><strong>{{ pendientes }}</strong></div></article></section>
+  <div class="alert alert-info"><i class="bi bi-lock"></i> Las claves SAT ya capturadas por Ventas se muestran debajo del buscador, con su descripción de referencia. Se precargan como selección únicamente si están habilitadas y respaldadas por un lote oficial vigente. Las unidades comerciales (MTS, PZA, SERV) no se transforman automáticamente en unidades SAT. No se modifica la cotización aceptada.</div>
+  <form method="post">{% csrf_token %}<section class="sipres-panel sipres-panel--table"><div class="sipres-panel__header"><div><h2><i class="bi bi-list-check"></i> Clasificación de partidas</h2><p>Revisa las claves recuperadas de Ventas y completa solo la información fiscal pendiente.</p></div><span class="finanzas-panel-count">{{ clasificacion.get_estado_display|default:"Sin iniciar" }}</span></div><div class="finanzas-fiscal-toolbar"><div class="sipres-table-search"><i class="bi bi-search sipres-table-search__icon"></i><input class="sipres-table-search__input" type="search" placeholder="Buscar partida o descripción…" data-fiscal-part-search></div><button type="button" class="sipres-btn sipres-btn-outline" data-bs-toggle="modal" data-bs-target="#fiscalFiltersModal"><i class="bi bi-funnel"></i> Filtros</button></div><div class="sipres-table-wrap"><table class="table sipres-table align-middle mb-0"><thead><tr><th>Partida</th><th>Descripción comercial</th><th>Clave SAT</th><th>Unidad SAT</th><th>Estado</th></tr></thead><tbody>
+    {% for fila in filas %}
+    <tr data-fiscal-part-row
+        data-search="{{ fila.detalle.partida }} {{ fila.detalle.nombre_concepto }} {{ fila.detalle.descripcion }} {{ fila.origen.clave_origen }}"
+        data-completa="{% if fila.asignacion %}1{% else %}0{% endif %}">
+      <td><strong>{{ fila.detalle.partida }}</strong></td>
+      <td>
+        <strong>{{ fila.detalle.nombre_concepto|default:"Concepto" }}</strong>
+        <small class="d-block text-muted">{{ fila.detalle.descripcion }}</small>
+        <small class="d-block">{{ fila.detalle.cantidad }} {{ fila.detalle.unidad }} · ${{ fila.detalle.precio_unitario|floatformat:2 }}</small>
+      </td>
+      <td>
+        <div class="finanzas-fiscal-picker" data-fiscal-picker data-tipo="CLAVE_PROD_SERV">
+          <input type="search" class="form-control" placeholder="Buscar clave o descripción"
+                 value="{% if fila.asignacion %}{{ fila.asignacion.clave_snapshot }} — {{ fila.asignacion.clave_descripcion_snapshot }}{% elif fila.origen.clave_validada %}{{ fila.origen.clave_validada.clave }} — {{ fila.origen.clave_validada.descripcion }}{% elif fila.origen.clave_origen %}{{ fila.origen.clave_origen }}{% if fila.origen.clave_descripcion_consulta %} — {{ fila.origen.clave_descripcion_consulta }}{% endif %}{% endif %}"
+                 {% if clasificacion.estado == 'APROBADA' %}disabled{% endif %}>
+          <input type="hidden" name="clave_sat_{{ fila.detalle.pk }}"
+                 value="{% if fila.asignacion %}{{ fila.asignacion.clave_sat_id }}{% elif fila.origen.clave_validada %}{{ fila.origen.clave_validada.id }}{% endif %}">
+          <input type="hidden" name="lote_clave_{{ fila.detalle.pk }}"
+                 value="{% if fila.asignacion %}{{ fila.asignacion.lote_clave_id|default:'' }}{% elif fila.origen.clave_validada %}{{ fila.origen.clave_validada.lote_id }}{% endif %}">
+          <div class="finanzas-fiscal-picker__results" hidden></div>
+        </div>
+        {% if fila.origen.clave_origen %}
+          <small class="d-block mt-1 text-muted">
+            <i class="bi bi-arrow-repeat"></i> Desde Ventas: <strong>{{ fila.origen.clave_origen }}</strong>
+            {% if fila.origen.clave_descripcion_consulta %}
+              — {{ fila.origen.clave_descripcion_consulta|truncatechars:115 }}
+            {% else %}
+              — Sin descripción en el catálogo histórico de consulta
+            {% endif %}
+          </small>
+          {% if not fila.asignacion %}
+            {% if fila.origen.clave_validada %}
+              <small class="d-block text-success">Clave recuperada y respaldada por lote vigente; confirma que corresponda al concepto.</small>
+            {% else %}
+              <small class="d-block text-warning">Clave conservada; falta habilitación fiscal y/o lote oficial vigente. No es necesario volver a escribirla.</small>
+            {% endif %}
+          {% endif %}
+        {% else %}
+          <small class="d-block text-warning mt-1">Esta partida no trae clave SAT desde Ventas.</small>
+        {% endif %}
+      </td>
+      <td>
+        <div class="finanzas-fiscal-picker" data-fiscal-picker data-tipo="CLAVE_UNIDAD">
+          <input type="search" class="form-control" placeholder="Buscar unidad SAT"
+                 value="{% if fila.asignacion %}{{ fila.asignacion.unidad_snapshot }} — {{ fila.asignacion.unidad_descripcion_snapshot }}{% elif fila.origen.unidad_validada %}{{ fila.origen.unidad_validada.clave }} — {{ fila.origen.unidad_validada.descripcion }}{% endif %}"
+                 {% if clasificacion.estado == 'APROBADA' %}disabled{% endif %}>
+          <input type="hidden" name="unidad_sat_{{ fila.detalle.pk }}"
+                 value="{% if fila.asignacion %}{{ fila.asignacion.unidad_sat_id }}{% elif fila.origen.unidad_validada %}{{ fila.origen.unidad_validada.id }}{% endif %}">
+          <input type="hidden" name="lote_unidad_{{ fila.detalle.pk }}"
+                 value="{% if fila.asignacion %}{{ fila.asignacion.lote_unidad_id|default:'' }}{% elif fila.origen.unidad_validada %}{{ fila.origen.unidad_validada.lote_id }}{% endif %}">
+          <div class="finanzas-fiscal-picker__results" hidden></div>
+        </div>
+        {% if fila.origen.unidad_origen %}
+          <small class="d-block mt-1 text-muted">Unidad SAT en Ventas: {{ fila.origen.unidad_origen }}</small>
+          {% if not fila.origen.unidad_validada and not fila.asignacion %}
+            <small class="d-block text-warning">Requiere habilitación y lote oficial vigente.</small>
+          {% endif %}
+        {% else %}
+          <small class="d-block mt-1 text-warning">Falta unidad SAT. Unidad comercial: <strong>{{ fila.detalle.unidad }}</strong> (no se convierte automáticamente).</small>
+        {% endif %}
+      </td>
+      <td>
+        {% if fila.asignacion %}
+          <span class="sipres-badge sipres-badge--success">Completa</span>
+          <small class="d-block text-muted">{{ fila.asignacion.lote_clave.version_fuente }} / {{ fila.asignacion.lote_unidad.version_fuente }}</small>
+        {% else %}
+          <span class="sipres-badge sipres-badge--warning">Pendiente</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div>{% if clasificacion.estado != 'APROBADA' %}<div class="sipres-panel__body finanzas-fiscal-actions"><button class="sipres-btn sipres-btn-outline" type="submit" name="accion" value="guardar"><i class="bi bi-save"></i> Guardar avances</button>{% if puede_aprobar %}<button class="sipres-btn sipres-btn-primary" type="submit" name="accion" value="aprobar"><i class="bi bi-patch-check"></i> Aprobar clasificación</button>{% endif %}</div>{% endif %}</section></form>
+  <div class="modal fade sipres-modal" id="fiscalFiltersModal" tabindex="-1" aria-labelledby="fiscalFiltersTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><div class="sipres-modal__heading"><i class="bi bi-funnel"></i><div><h2 id="fiscalFiltersTitle" class="sipres-modal__title">Filtros de partidas</h2><p>Filtra la tabla cargada sin modificar datos.</p></div></div><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body"><label class="form-label" for="fiscalCompletionFilter">Estado</label><select id="fiscalCompletionFilter" class="form-select" data-fiscal-completion-filter><option value="">Todas</option><option value="1">Completas</option><option value="0">Pendientes</option></select></div><div class="modal-footer"><button type="button" class="sipres-btn sipres-btn-secondary" data-fiscal-filter-clear>Limpiar</button><button type="button" class="sipres-btn sipres-btn-primary" data-bs-dismiss="modal">Aplicar</button></div></div></div></div>
+</main>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/modules/finanzas/clasificacion_fiscal.js' %}?v=20261130.1" defer></script>{% endblock %}

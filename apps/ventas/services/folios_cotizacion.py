@@ -1,7 +1,8 @@
-"""Asignacion controlada de folios de cotizacion.
+"""Asignacion permanente y controlada de folios de cotizacion.
 
-En el piloto unico se utiliza un advisory lock de MariaDB. En modo conciliado
-las reservas se serializan por la fila de la serie dentro de transaction.atomic.
+Las reservas se serializan por la fila de la serie dentro de
+``transaction.atomic``. La conciliacion administrativa protege el historico;
+no existe un interruptor para suspender la emision comercial.
 """
 
 from contextlib import contextmanager
@@ -19,11 +20,6 @@ from apps.sistema.services.auditoria_ventas import registrar_evento_ventas
 from apps.sistema.services.permisos_service import usuario_tiene_permiso
 
 
-MODO_DESHABILITADO = "DESHABILITADO"
-MODO_PILOTO_UNICO = "PILOTO_UNICO"
-MODO_PRUEBAS_AUTOMATICO = "PRUEBAS_AUTOMATICO"
-MODO_REGISTRO_CONCILIADO = "REGISTRO_CONCILIADO"
-
 NOMBRE_BLOQUEO = "sipres:ventas:folio-cotizacion"
 _bloqueo_pruebas = threading.Lock()
 
@@ -40,107 +36,39 @@ class ConfiguracionFolioCotizacionInvalida(ErrorFolioCotizacion):
     pass
 
 
-def _configuracion():
-    modo = str(
-        getattr(settings, "COTIZACION_FOLIO_MODO", MODO_DESHABILITADO)
+def _clave_serie_configurada():
+    """Devuelve la seleccion opcional de serie, nunca un estado habilitado."""
+    return str(
+        getattr(settings, "COTIZACION_FOLIO_SERIE_CLAVE", "")
     ).strip().upper()
-
-    if modo == MODO_PILOTO_UNICO:
-        reservado = str(
-            getattr(settings, "COTIZACION_FOLIO_PILOTO_RESERVADO", "")
-        ).strip()
-        if not reservado.isdigit() or int(reservado) <= 0:
-            raise ConfiguracionFolioCotizacionInvalida(
-                "El folio reservado del piloto no esta configurado correctamente."
-            )
-        return modo, int(reservado)
-
-    if modo == MODO_PRUEBAS_AUTOMATICO and getattr(
-        settings, "COTIZACION_FOLIO_PERMITIR_MODO_PRUEBAS", False
-    ):
-        return modo, None
-
-    if modo == MODO_REGISTRO_CONCILIADO:
-        clave_serie = str(
-            getattr(settings, "COTIZACION_FOLIO_SERIE_CLAVE", "")
-        ).strip().upper()
-        if not clave_serie:
-            raise ConfiguracionFolioCotizacionInvalida(
-                "La serie conciliada de folios no esta configurada."
-            )
-        return modo, clave_serie
-
-    if modo != MODO_DESHABILITADO:
-        raise ConfiguracionFolioCotizacionInvalida(
-            "La modalidad de folios de cotizacion no es valida."
-        )
-    return MODO_DESHABILITADO, None
 
 
 def asignar_consecutivo_nuevo(modelo_cotizacion):
-    """Devuelve el unico consecutivo permitido para una cotizacion base."""
-    modo, reservado = _configuracion()
-    if modo == MODO_DESHABILITADO:
-        raise ConfiguracionFolioCotizacionInvalida(
-            "La emision de nuevos folios de cotizacion no esta habilitada."
-        )
-    if modo == MODO_PRUEBAS_AUTOMATICO:
-        from django.db.models import Max
-
-        actual = modelo_cotizacion.objects.aggregate(valor=Max("consecutivo"))["valor"]
-        return (actual or modelo_cotizacion.CONSECUTIVO_INICIAL) + 1
-
-    if modo == MODO_REGISTRO_CONCILIADO:
-        raise ConfiguracionFolioCotizacionInvalida(
-            "Las cotizaciones nuevas deben obtener su folio mediante el registro central."
-        )
-
-    if modelo_cotizacion.objects.filter(consecutivo=reservado).exists():
-        raise FolioCotizacionNoDisponible(
-            "El unico folio autorizado para el piloto ya fue utilizado; "
-            "no hay mas folios disponibles."
-        )
-    return reservado
+    """Impide numeraciones fuera del servicio central permanente."""
+    raise ConfiguracionFolioCotizacionInvalida(
+        "Las cotizaciones nuevas deben obtener su folio mediante el registro central."
+    )
 
 
 def validar_cotizacion_nueva(instancia):
     """Impide que una creacion omita la politica central de folios."""
-    modo, reservado = _configuracion()
     version = instancia.version or 1
 
-    if modo == MODO_PRUEBAS_AUTOMATICO:
-        return
-    if modo == MODO_REGISTRO_CONCILIADO:
-        if version > 1:
-            from apps.ventas.models import RegistroFolioCotizacion
+    if version > 1:
+        from apps.ventas.models import RegistroFolioCotizacion
 
-            if not RegistroFolioCotizacion.objects.filter(
-                consecutivo=instancia.consecutivo,
-                estado=RegistroFolioCotizacion.Estado.UTILIZADO,
-                cotizacion__version=1,
-            ).exists():
-                raise ConfiguracionFolioCotizacionInvalida(
-                    "No existe un folio base utilizado para crear esta version."
-                )
-            return
-        if not getattr(instancia, "_folio_asignado_por_servicio", False):
+        if not RegistroFolioCotizacion.objects.filter(
+            consecutivo=instancia.consecutivo,
+            estado=RegistroFolioCotizacion.Estado.UTILIZADO,
+            cotizacion__version=1,
+        ).exists():
             raise ConfiguracionFolioCotizacionInvalida(
-                "La cotizacion base debe crearse mediante el servicio central de folios."
+                "No existe un folio base utilizado para crear esta version."
             )
         return
-    if modo == MODO_DESHABILITADO:
+    if not getattr(instancia, "_folio_asignado_por_servicio", False):
         raise ConfiguracionFolioCotizacionInvalida(
-            "La emision de nuevos folios de cotizacion no esta habilitada."
-        )
-    if instancia.consecutivo != reservado:
-        raise ConfiguracionFolioCotizacionInvalida(
-            "El consecutivo solicitado no corresponde al folio reservado del piloto."
-        )
-    if version > 1 and not instancia.__class__.objects.filter(
-        consecutivo=reservado, version=1
-    ).exists():
-        raise ConfiguracionFolioCotizacionInvalida(
-            "No se puede crear una version sin la cotizacion base autorizada."
+            "La cotizacion base debe crearse mediante el servicio central de folios."
         )
 
 
@@ -154,13 +82,32 @@ def _exigir_permiso(usuario, accion):
 def _serie_bloqueada(clave=None):
     from apps.ventas.models import SerieFolioCotizacion
 
-    clave = clave or _configuracion()[1]
-    try:
-        serie = SerieFolioCotizacion.objects.select_for_update().get(clave=clave)
-    except SerieFolioCotizacion.DoesNotExist as error:
-        raise ConfiguracionFolioCotizacionInvalida(
-            "La serie de folios configurada no existe."
-        ) from error
+    clave = (clave or _clave_serie_configurada()).strip().upper()
+    candidatas = SerieFolioCotizacion.objects.select_for_update()
+    if clave:
+        try:
+            serie = candidatas.get(clave=clave)
+        except SerieFolioCotizacion.DoesNotExist as error:
+            raise ConfiguracionFolioCotizacionInvalida(
+                "La serie de folios seleccionada no existe."
+            ) from error
+    else:
+        series = list(candidatas.filter(
+            activa=True,
+            conciliada=True,
+            confirmacion_administrativa=True,
+            ultimo_consecutivo_protegido__isnull=False,
+        ).order_by("pk")[:2])
+        if not series:
+            raise ConfiguracionFolioCotizacionInvalida(
+                "No existe una serie activa, conciliada y confirmada."
+            )
+        if len(series) > 1:
+            raise ConfiguracionFolioCotizacionInvalida(
+                "Existe mas de una serie operativa; selecciona una con "
+                "COTIZACION_FOLIO_SERIE_CLAVE."
+            )
+        serie = series[0]
     if (
         not serie.activa
         or not serie.conciliada
@@ -481,9 +428,10 @@ def corregir_ancho_numerico_serie(
 ):
     """Corrige, de forma excepcional y auditada, el formato de una serie vacía.
 
-    La operación solo se admite antes de habilitar el registro conciliado y
-    cuando todavía no existe ningún folio central asociado a la serie. Los
-    folios históricos de ``Cotizacion`` no se reescriben.
+    La operación solo se admite con la serie administrativamente inactiva y
+    cuando todavía no existe ningún folio central asociado. El bloqueo de la
+    fila la serializa con la asignacion normal y los folios históricos de
+    ``Cotizacion`` no se reescriben.
     """
     from django.db.models import Max, Q
     from apps.ventas.models import (
@@ -491,12 +439,6 @@ def corregir_ancho_numerico_serie(
     )
 
     _exigir_permiso(usuario, "administrar_folios")
-    modo, _ = _configuracion()
-    if modo != MODO_DESHABILITADO:
-        raise ValidationError(
-            "Deshabilita el registro conciliado antes de corregir el formato de la serie."
-        )
-
     clave = (serie_clave or "").strip().upper()
     motivo = (motivo or "").strip()
     try:
@@ -515,9 +457,12 @@ def corregir_ancho_numerico_serie(
         raise ValidationError("Documenta el motivo de la corrección de formato.")
 
     serie = SerieFolioCotizacion.objects.select_for_update().get(clave=clave)
+    if serie.activa:
+        raise ValidationError(
+            "La serie debe estar inactiva para corregir su formato numerico."
+        )
     if not (
-        serie.activa
-        and serie.conciliada
+        serie.conciliada
         and serie.confirmacion_administrativa
         and serie.ultimo_consecutivo_protegido is not None
     ):
@@ -593,15 +538,10 @@ def reservar_folio_excel(*, descripcion, cotizador, usuario, observaciones=""):
     from apps.ventas.models import RegistroFolioCotizacion
 
     _exigir_permiso(usuario, "administrar_folios")
-    modo, clave = _configuracion()
-    if modo != MODO_REGISTRO_CONCILIADO:
-        raise ConfiguracionFolioCotizacionInvalida(
-            "La reserva central de folios no esta habilitada."
-        )
     descripcion = (descripcion or "").strip()
     if not descripcion:
         raise ValidationError("Indica el nombre o descripcion de la cotizacion.")
-    serie = _serie_bloqueada(clave)
+    serie = _serie_bloqueada()
     consecutivo = _tomar_siguiente_consecutivo(serie)
     try:
         registro = RegistroFolioCotizacion.objects.create(
@@ -635,11 +575,7 @@ def asignar_folio_cotizacion(cotizacion, *, usuario, accion_permiso="crear"):
     _exigir_permiso(usuario, accion_permiso)
     if cotizacion.pk or (cotizacion.version or 1) != 1:
         raise ValidationError("La asignacion central solo admite cotizaciones base nuevas.")
-    modo, clave = _configuracion()
-    if modo != MODO_REGISTRO_CONCILIADO:
-        cotizacion.save()
-        return cotizacion
-    serie = _serie_bloqueada(clave)
+    serie = _serie_bloqueada()
     consecutivo = _tomar_siguiente_consecutivo(serie)
     registro = RegistroFolioCotizacion.objects.create(
         serie_folio=serie,
@@ -834,10 +770,23 @@ def consultar_disponibilidad():
     """Consulta sin reservar; el valor mostrado nunca sustituye el bloqueo al guardar."""
     from apps.ventas.models import SerieFolioCotizacion
 
-    modo, clave = _configuracion()
-    if modo != MODO_REGISTRO_CONCILIADO:
-        return {"disponible": False, "modo": modo, "motivo": "Modo no conciliado."}
-    serie = SerieFolioCotizacion.objects.filter(clave=clave).first()
+    clave = _clave_serie_configurada()
+    series = SerieFolioCotizacion.objects.all()
+    if clave:
+        serie = series.filter(clave=clave).first()
+    else:
+        candidatas = list(series.filter(
+            activa=True,
+            conciliada=True,
+            confirmacion_administrativa=True,
+            ultimo_consecutivo_protegido__isnull=False,
+        ).order_by("pk")[:2])
+        if len(candidatas) > 1:
+            return {
+                "disponible": False,
+                "motivo": "Existe mas de una serie operativa y no se ha seleccionado una.",
+            }
+        serie = candidatas[0] if candidatas else None
     if (
         not serie
         or not serie.activa
@@ -845,10 +794,12 @@ def consultar_disponibilidad():
         or not serie.confirmacion_administrativa
         or serie.ultimo_consecutivo_protegido is None
     ):
-        return {"disponible": False, "modo": modo, "motivo": "Serie no habilitada."}
+        return {
+            "disponible": False,
+            "motivo": "No existe una serie activa, conciliada y confirmada.",
+        }
     return {
         "disponible": True,
-        "modo": modo,
         "serie": serie.clave,
         "ultimo_consecutivo_protegido": serie.ultimo_consecutivo_protegido,
         "siguiente_estimado": serie.formar_folio(serie.siguiente_consecutivo),

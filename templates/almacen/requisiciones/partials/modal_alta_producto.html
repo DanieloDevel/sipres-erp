@@ -1,43 +1,134 @@
-<div class="modal fade" id="modalAltaProductoRequisicion" tabindex="-1" aria-labelledby="modalAltaProductoTitulo" aria-hidden="true">
-  <div class="modal-dialog modal-xl modal-dialog-scrollable">
-      <form id="formAltaProductoRequisicion" class="modal-content" method="post" enctype="multipart/form-data">
-        {% csrf_token %}
-        <div class="modal-header">
-          <div><h2 class="modal-title fs-5" id="modalAltaProductoTitulo">Dar de alta producto</h2><p class="mb-0 text-muted small">El producto se vinculará a la partida con stock cero.</p></div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+<div class="modal fade almacen-alta-producto-modal" id="modalAltaProductoRequisicion" tabindex="-1" aria-labelledby="modalAltaProductoTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <form id="formAltaProductoRequisicion" class="modal-content" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {# Se conservan los campos opcionales en el POST, pero se retiran de la vista de alta rapida. #}
+      {{ producto_alta_form.sku.as_hidden }}
+      {{ producto_alta_form.codigo_barras.as_hidden }}
+
+      <div class="modal-header">
+        <div class="almacen-alta-producto__titulo">
+          <span class="almacen-alta-producto__kicker"><i class="bi bi-box-seam" aria-hidden="true"></i> ALMACÉN / ALTA RÁPIDA</span>
+          <h2 class="modal-title" id="modalAltaProductoTitulo">Crear y vincular producto</h2>
+          <p>Registra el material faltante y vincúlalo a la partida. Se creará sin existencias iniciales.</p>
         </div>
-        <div class="modal-body">
-          <div id="altaProductoMensaje" class="alert d-none" role="alert"></div>
-          <div id="altaProductoErrores" class="alert alert-danger d-none" role="alert"></div>
-          <div class="card mb-3">
-            <div class="card-body">
-              <label class="form-label" for="buscarProductoExistenteRequisicion">Revisar productos existentes</label>
-              <div class="input-group">
-                <input type="search" class="form-control" id="buscarProductoExistenteRequisicion" placeholder="Código, nombre, marca o modelo">
-                <button type="button" class="btn btn-outline-secondary" id="buscarProductoExistenteBoton" data-url="{% url 'almacen:buscar_productos_ajax' %}"><i class="bi bi-search"></i> Buscar</button>
-              </div>
-              <div id="productosExistentesResultado" class="small mt-2 text-muted">Busca antes de crear para evitar duplicados. Si encuentras una coincidencia, cierra este modal y selecciónala en «Revisar situación».</div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+
+      <div class="modal-body">
+        <div id="altaProductoMensaje" class="alert d-none" role="status" aria-live="polite"></div>
+        <div id="altaProductoErrores" class="alert alert-danger d-none" role="alert" aria-live="assertive"></div>
+
+        <section class="almacen-alta-producto__seccion almacen-alta-producto__buscar" aria-labelledby="altaProductoExistentesTitulo">
+          <div class="almacen-alta-producto__seccion-cabecera">
+            <div>
+              <h3 id="altaProductoExistentesTitulo"><i class="bi bi-search" aria-hidden="true"></i> Antes de crear, revisa si ya existe</h3>
+              <p>Evita duplicados buscando por código, nombre, marca o modelo.</p>
             </div>
           </div>
-          <div class="row g-3">
-            {% for field in producto_alta_form %}
-              {% if field.name != 'ubicacion_predeterminada' and field.name != 'almacen' %}
-              <div class="{% if field.name == 'descripcion' %}col-12{% elif field.name == 'activo' or field.name == 'maneja_caducidad' or field.name == 'maneja_obsolescencia' %}col-md-4{% else %}col-md-6{% endif %}">
-                {% if field.field.widget.input_type == 'checkbox' %}<div class="form-check mt-4">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
-                {% else %}<label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.name == 'codigo_estimado' %}<div class="form-text">Código estimado; el definitivo se asigna al guardar.</div>{% endif %}{% endif %}
-              </div>
-              {% endif %}
-            {% endfor %}
-            <div class="col-md-6"><label class="form-label" for="id_almacen">Almacén sugerido</label>{{ producto_alta_form.almacen }}</div>
-            <div class="col-md-6"><label class="form-label">Ubicación predeterminada</label>{{ producto_alta_form.ubicacion_predeterminada }}<div id="ubicacionSeleccionada" class="almacen-ubicacion-seleccionada"><i class="bi bi-geo-alt"></i><span>Sin ubicación asignada.</span></div></div>
-            <div class="col-12 almacen-selector-ubicacion" data-selector-ubicacion="true" data-ubicacion-input-id="id_ubicacion_predeterminada" data-url-template="{% url 'almacen:ubicaciones_almacen_ajax' 0 %}">
-              <button type="button" id="abrirSelectorMapa" class="btn btn-outline-primary js-abrir-mapa-rack js-seleccionar-mapa-rack"><i class="bi bi-map"></i> Seleccionar en mapa</button>
-              <select id="ubicacionFallback" class="form-select mt-2" disabled><option value="">Selecciona primero un almacén</option></select>
+          <div class="almacen-alta-producto__busqueda-control">
+            <input type="search" class="form-control" id="buscarProductoExistenteRequisicion" placeholder="Buscar producto en Almacén..." aria-label="Buscar productos existentes">
+            <button type="button" class="btn btn-outline-primary" id="buscarProductoExistenteBoton" data-url="{% url 'almacen:buscar_productos_ajax' %}"><i class="bi bi-search" aria-hidden="true"></i> Buscar</button>
+          </div>
+          <div id="productosExistentesResultado" class="almacen-alta-producto__resultados" aria-live="polite">Si encuentras una coincidencia, cancela el alta y selecciónala en «Revisar situación».</div>
+        </section>
+
+        <section class="almacen-alta-producto__seccion" aria-labelledby="altaProductoBasicosTitulo">
+          <div class="almacen-alta-producto__seccion-cabecera">
+            <div>
+              <h3 id="altaProductoBasicosTitulo"><i class="bi bi-card-list" aria-hidden="true"></i> Datos del producto</h3>
+              <p>Completa la identificación básica. Los campos marcados con * son obligatorios.</p>
+            </div>
+            <span class="almacen-alta-producto__etiqueta">1 · Principal</span>
+          </div>
+          <div class="almacen-alta-producto__campos almacen-alta-producto__campos--principales">
+            <div class="almacen-alta-producto__campo almacen-alta-producto__campo--codigo">
+              <label for="{{ producto_alta_form.codigo_estimado.id_for_label }}">Código interno</label>
+              {{ producto_alta_form.codigo_estimado }}
+              <small>SiPREs asignará el código definitivo al guardar.</small>
+            </div>
+            <div class="almacen-alta-producto__campo almacen-alta-producto__campo--nombre">
+              <label for="{{ producto_alta_form.nombre.id_for_label }}">Nombre del producto {% if producto_alta_form.nombre.field.required %}<span aria-label="obligatorio">*</span>{% endif %}</label>
+              {{ producto_alta_form.nombre }}
+            </div>
+            <div class="almacen-alta-producto__campo almacen-alta-producto__campo--descripcion">
+              <label for="{{ producto_alta_form.descripcion.id_for_label }}">Descripción {% if producto_alta_form.descripcion.field.required %}<span aria-label="obligatorio">*</span>{% endif %}</label>
+              {{ producto_alta_form.descripcion }}
+            </div>
+            <div class="almacen-alta-producto__campo">
+              <label for="{{ producto_alta_form.categoria.id_for_label }}">Categoría {% if producto_alta_form.categoria.field.required %}<span aria-label="obligatorio">*</span>{% endif %}</label>
+              {{ producto_alta_form.categoria }}
+            </div>
+            <div class="almacen-alta-producto__campo">
+              <label for="{{ producto_alta_form.unidad.id_for_label }}">Unidad {% if producto_alta_form.unidad.field.required %}<span aria-label="obligatorio">*</span>{% endif %}</label>
+              {{ producto_alta_form.unidad }}
+            </div>
+            <div class="almacen-alta-producto__campo">
+              <label for="{{ producto_alta_form.tipo_control.id_for_label }}">Tipo de control {% if producto_alta_form.tipo_control.field.required %}<span aria-label="obligatorio">*</span>{% endif %}</label>
+              {{ producto_alta_form.tipo_control }}
+            </div>
+          </div>
+        </section>
+
+        <section class="almacen-alta-producto__seccion" aria-labelledby="altaProductoUbicacionTitulo">
+          <div class="almacen-alta-producto__seccion-cabecera">
+            <div>
+              <h3 id="altaProductoUbicacionTitulo"><i class="bi bi-geo-alt" aria-hidden="true"></i> Almacén y ubicación</h3>
+              <p>Puedes indicar dónde se guardará normalmente este producto. No se registran existencias todavía.</p>
+            </div>
+            <span class="almacen-alta-producto__etiqueta">2 · Ubicación</span>
+          </div>
+          <div class="almacen-alta-producto__campos almacen-alta-producto__campos--ubicacion">
+            <div class="almacen-alta-producto__campo">
+              <label for="{{ producto_alta_form.almacen.id_for_label }}">Almacén sugerido</label>
+              {{ producto_alta_form.almacen }}
+            </div>
+            <div class="almacen-alta-producto__campo almacen-alta-producto__campo--destino">
+              <label>Ubicación predeterminada</label>
+              {{ producto_alta_form.ubicacion_predeterminada }}
+              <div id="ubicacionSeleccionada" class="almacen-ubicacion-seleccionada"><i class="bi bi-geo-alt" aria-hidden="true"></i><span>Sin ubicación asignada.</span></div>
+            </div>
+            <div class="almacen-selector-ubicacion almacen-alta-producto__selector-mapa" data-selector-ubicacion="true" data-ubicacion-input-id="id_ubicacion_predeterminada" data-url-template="{% url 'almacen:ubicaciones_almacen_ajax' 0 %}">
+              <button type="button" id="abrirSelectorMapa" class="btn btn-outline-primary js-abrir-mapa-rack js-seleccionar-mapa-rack"><i class="bi bi-map" aria-hidden="true"></i> Seleccionar en mapa</button>
+              <select id="ubicacionFallback" class="form-select" disabled aria-label="Seleccionar ubicación de almacén"><option value="">Selecciona primero un almacén</option></select>
               <div id="ubicacionSelectorStatus" class="form-text"></div>
             </div>
           </div>
+        </section>
+
+        <details class="almacen-alta-producto__avanzado">
+          <summary>
+            <span class="almacen-alta-producto__avanzado-icono"><i class="bi bi-sliders" aria-hidden="true"></i></span>
+            <span class="almacen-alta-producto__avanzado-titulo"><strong>Más opciones del producto</strong><small>Marca, modelo, imagen, stock mínimo y controles especiales</small></span>
+            <i class="bi bi-chevron-down almacen-alta-producto__avanzado-flecha" aria-hidden="true"></i>
+          </summary>
+          <div class="almacen-alta-producto__avanzado-contenido">
+            <div class="almacen-alta-producto__campos">
+              <div class="almacen-alta-producto__campo"><label for="{{ producto_alta_form.marca.id_for_label }}">Marca</label>{{ producto_alta_form.marca }}</div>
+              <div class="almacen-alta-producto__campo"><label for="{{ producto_alta_form.modelo.id_for_label }}">Modelo</label>{{ producto_alta_form.modelo }}</div>
+              <div class="almacen-alta-producto__campo"><label for="{{ producto_alta_form.numero_parte.id_for_label }}">Número de parte</label>{{ producto_alta_form.numero_parte }}</div>
+              <div class="almacen-alta-producto__campo"><label for="{{ producto_alta_form.imagen.id_for_label }}">Imagen (opcional)</label>{{ producto_alta_form.imagen }}</div>
+              <div class="almacen-alta-producto__campo"><label for="{{ producto_alta_form.stock_minimo.id_for_label }}">Stock mínimo</label>{{ producto_alta_form.stock_minimo }}</div>
+              <div class="almacen-alta-producto__campo"><label for="{{ producto_alta_form.estado_uso.id_for_label }}">Estado de uso</label>{{ producto_alta_form.estado_uso }}</div>
+              <div class="almacen-alta-producto__campo almacen-alta-producto__campo--checks">
+                <label class="form-check">{{ producto_alta_form.activo }} <span class="form-check-label" for="{{ producto_alta_form.activo.id_for_label }}">Producto activo</span></label>
+                <label class="form-check">{{ producto_alta_form.maneja_caducidad }} <span class="form-check-label" for="{{ producto_alta_form.maneja_caducidad.id_for_label }}">Maneja caducidad</span></label>
+                <label class="form-check">{{ producto_alta_form.maneja_obsolescencia }} <span class="form-check-label" for="{{ producto_alta_form.maneja_obsolescencia.id_for_label }}">Maneja obsolescencia</span></label>
+              </div>
+              <div class="almacen-alta-producto__campo almacen-alta-producto__campo--caducidad"><label for="{{ producto_alta_form.dias_alerta_caducidad.id_for_label }}">Días de aviso de caducidad</label>{{ producto_alta_form.dias_alerta_caducidad }}</div>
+              <div class="almacen-alta-producto__campo almacen-alta-producto__campo--obsolescencia"><label for="{{ producto_alta_form.meses_alerta_obsolescencia.id_for_label }}">Meses de aviso de obsolescencia</label>{{ producto_alta_form.meses_alerta_obsolescencia }}</div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="modal-footer">
+        <small><i class="bi bi-info-circle" aria-hidden="true"></i> Alta con stock inicial de 0. Podrás registrar existencias después.</small>
+        <div class="almacen-alta-producto__acciones">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-check2-circle" aria-hidden="true"></i> Crear y vincular</button>
         </div>
-        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Crear y vincular</button></div>
-      </form>
+      </div>
+    </form>
   </div>
 </div>

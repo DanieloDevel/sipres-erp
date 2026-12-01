@@ -1,0 +1,318 @@
+/* UI-3D.18 · Listado de cotizaciones de Ventas.
+   Hoja exclusiva de ventas/cotizaciones/index.html; no estiliza el cotizador. */
+.ventas-page.ventas-cotizaciones-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.ventas-cotizaciones-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ventas-cotizaciones-header {
+    width: 100%;
+    padding: 2px 0;
+}
+
+.ventas-cotizaciones-filter-indicator {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    display: inline-block;
+    background: #0d6efd;
+    border-radius: 50%;
+}
+
+.ventas-cotizaciones-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 12px;
+    background: #ffffff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.ventas-cotizaciones-scope {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    gap: 3px;
+    background: #eef2f7;
+    border: 1px solid #d8e0e9;
+    border-radius: 9px;
+}
+
+.ventas-cotizaciones-scope__option {
+    min-height: 36px;
+    padding: 7px 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #334155;
+    background: transparent;
+    border-radius: 7px;
+    font-size: .78rem;
+    font-weight: 800;
+    text-decoration: none;
+    transition: background-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+
+.ventas-cotizaciones-scope__option:hover,
+.ventas-cotizaciones-scope__option:focus-visible {
+    color: #001d6c;
+    background: #ffffff;
+}
+
+.ventas-cotizaciones-scope__option.is-active {
+    color: #ffffff;
+    background: #001d6c;
+    box-shadow: 0 2px 5px rgba(0, 29, 108, .2);
+}
+
+.ventas-cotizaciones-search__field {
+    position: relative;
+    min-width: 0;
+}
+
+.ventas-cotizaciones-search__field > i {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 13px;
+    color: var(--sipres-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.ventas-cotizaciones-search__field .form-control {
+    width: 100%;
+    padding-left: 38px;
+}
+
+.ventas-cotizaciones-search__help {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: .75rem;
+    line-height: 1.35;
+}
+
+.ventas-cotizaciones-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.ventas-cotizaciones-panel > .sipres-panel__body {
+    overflow: visible;
+}
+
+.ventas-cotizaciones-panel__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ventas-cotizaciones-count {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.ventas-cotizaciones-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.ventas-cotizaciones-table {
+    width: 100%;
+}
+
+.ventas-cotizaciones-table--pending {
+    min-width: 900px;
+}
+
+.ventas-cotizaciones-table--tracking {
+    min-width: 1420px;
+}
+
+.ventas-cotizaciones-table thead th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom: 1px solid #d1d5db;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.ventas-cotizaciones-table tbody td {
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom: 1px solid #e5e7eb;
+    vertical-align: middle;
+}
+
+.ventas-cotizaciones-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.ventas-cotizaciones-table td > strong,
+.ventas-cotizaciones-table td > small {
+    display: block;
+}
+
+.ventas-cotizaciones-table td > small {
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: .72rem;
+    line-height: 1.3;
+}
+
+.ventas-cotizaciones-folio {
+    color: #001d6c;
+    white-space: nowrap;
+}
+
+.ventas-cotizaciones-muted {
+    color: var(--sipres-muted);
+    font-size: .76rem;
+}
+
+.ventas-cotizaciones-money {
+    min-width: 105px;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.ventas-cotizaciones-date {
+    white-space: nowrap;
+}
+
+.ventas-cotizaciones-badge {
+    white-space: nowrap;
+}
+
+.ventas-cotizaciones-badge--success {
+    color: #166534;
+    background: #dcfce7;
+}
+
+.ventas-cotizaciones-badge--warning {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.ventas-cotizaciones-badge--danger {
+    color: #991b1b;
+    background: #fee2e2;
+}
+
+.ventas-cotizaciones-badge--info {
+    color: #1e3a8a;
+    background: #dfe7fa;
+}
+
+.ventas-cotizaciones-badge--muted {
+    color: #475569;
+    background: #e2e8f0;
+}
+
+.ventas-cotizaciones-actions {
+    min-width: 150px;
+    white-space: nowrap;
+}
+
+.ventas-cotizaciones-table--tracking .ventas-cotizaciones-actions {
+    min-width: 82px;
+}
+
+.ventas-cotizaciones-actions .sipres-btn-table-action {
+    width: auto;
+    min-width: 0;
+}
+
+.ventas-cotizaciones-empty {
+    margin: .5rem;
+}
+
+.ventas-cotizaciones-filter-modal .modal-header {
+    color: #ffffff;
+    background: #001d6c;
+    border-bottom-color: #001d6c;
+}
+
+.ventas-cotizaciones-filter-modal .modal-header .sipres-modal__icon {
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
+}
+
+.ventas-cotizaciones-filter-modal .modal-header .sipres-modal__title,
+.ventas-cotizaciones-filter-modal .modal-header i {
+    color: #ffffff;
+}
+
+.ventas-cotizaciones-filter-modal__subtitle {
+    margin: .15rem 0 0;
+    color: #dfe7fa;
+    font-size: .76rem;
+    line-height: 1.35;
+}
+
+.ventas-cotizaciones-filter-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+@media (max-width: 760px) {
+    .ventas-cotizaciones-header,
+    .ventas-cotizaciones-header .sipres-page-actions {
+        width: 100%;
+    }
+
+    .ventas-cotizaciones-header .sipres-btn {
+        flex: 1 1 100%;
+    }
+
+    .ventas-cotizaciones-search {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-cotizaciones-scope {
+        width: 100%;
+    }
+
+    .ventas-cotizaciones-scope__option {
+        flex: 1 1 50%;
+    }
+
+    .ventas-cotizaciones-panel__header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .ventas-cotizaciones-filter-fields {
+        grid-template-columns: 1fr;
+    }
+}

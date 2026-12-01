@@ -9,15 +9,16 @@ document.addEventListener("DOMContentLoaded", function () {
     const searchResults = document.getElementById("productosExistentesResultado");
     let validationId = "";
 
-    document.querySelectorAll(".js-alta-producto-requisicion").forEach(function (button) {
-        button.addEventListener("click", function () {
-            form.action = button.dataset.url;
-            validationId = button.dataset.validacionId;
-            errorsBox.classList.add("d-none");
-            messageBox.classList.add("d-none");
-            form.querySelector("[name='nombre']").value = button.dataset.nombre || "";
-            form.querySelector("[name='descripcion']").value = button.dataset.descripcion || "";
-        });
+    // Delegación: también funciona con partidas actualizadas después de cerrar la revisión.
+    document.addEventListener("click", function (event) {
+        const button = event.target.closest(".js-alta-producto-requisicion");
+        if (!button) return;
+        form.action = button.dataset.url;
+        validationId = button.dataset.validacionId;
+        errorsBox.classList.add("d-none");
+        messageBox.classList.add("d-none");
+        form.querySelector("[name='nombre']").value = button.dataset.nombre || "";
+        form.querySelector("[name='descripcion']").value = button.dataset.descripcion || "";
     });
 
     function searchExisting() {

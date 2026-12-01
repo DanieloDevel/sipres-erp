@@ -293,3 +293,173 @@
     .visita-additional-heading { min-width: calc(100% - 60px); }
     .visita-additional-count { margin-left: 46px; }
 }
+
+
+/* UI 2.0 — Dirección: programar/reprogramar servicio. Escopado a esta pantalla. */
+.programar-visita-page {
+    --visita-royal: #001D6C;
+    --visita-border: #d7e0ed;
+    --visita-bg: #f5f8fd;
+    gap: 10px;
+    max-width: none;
+    width: 100%;
+    padding: 10px;
+}
+.programar-visita-page .visita-page-header {
+    margin: 0;
+    padding: 16px 18px;
+    background: #fff;
+    border: 1px solid var(--visita-border);
+    border-left: 4px solid var(--visita-royal);
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(4,30,72,.035);
+    align-items: center;
+}
+.programar-visita-page .visita-kicker {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--visita-royal);
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: .035em;
+}
+.programar-visita-page .sipres-page-title {
+    color: #0f172a;
+    font-size: clamp(21px, 1.9vw, 27px);
+    line-height: 1.2;
+}
+.programar-visita-page .sipres-page-subtitle {
+    margin: 5px 0 0;
+    font-size: 13px;
+}
+.programar-visita-page .visita-context-card {
+    padding: 13px 16px;
+    border: 1px solid var(--visita-border);
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(4,30,72,.035);
+}
+.programar-visita-page .visita-context-item { padding: 0 15px; }
+.programar-visita-page .visita-context-item:first-child { padding-left: 0; }
+.programar-visita-page .visita-context-item > span { font-size: 10px; }
+.programar-visita-page .visita-context-item > strong { font-size: 13px; }
+.programar-visita-page .visita-context-primary > strong { color: var(--visita-royal); font-size: 14px; }
+.programar-visita-page .visita-programacion-form { gap: 10px; }
+.programar-visita-page .visita-setup-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(280px, .8fr);
+    gap: 10px;
+    align-items: stretch;
+}
+.programar-visita-page .visita-form-section,
+.programar-visita-page .visita-assignment-summary {
+    min-width: 0;
+    margin: 0;
+    padding: 15px 16px;
+    background: #fff;
+    border: 1px solid var(--visita-border);
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(4,30,72,.035);
+}
+.programar-visita-page .visita-section-heading { align-items: center; gap: 10px; margin: 0 0 12px; }
+.programar-visita-page .visita-section-icon {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+    border-radius: 8px;
+    color: var(--visita-royal);
+    background: #e8efff;
+}
+.programar-visita-page .visita-section-heading h2 { font-size: 14px; }
+.programar-visita-page .visita-section-heading p { font-size: 11px; }
+.programar-visita-page .visita-date-grid { max-width: none; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.programar-visita-page .visita-date-grid .sipres-input { max-width: none; width: 100%; }
+.programar-visita-page .visita-assignment-summary { display: flex; flex-direction: column; gap: 9px; }
+.programar-visita-page .visita-summary-heading { margin-bottom: 3px; }
+.programar-visita-page .visita-summary-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.programar-visita-page .visita-summary-stats > div { padding: 8px 10px; border-radius: 7px; background: #f2f6ff; }
+.programar-visita-page .visita-summary-stats span { display: block; color: #64748b; font-size: 10px; }
+.programar-visita-page .visita-summary-stats strong { display: block; color: var(--visita-royal); font-size: 21px; line-height: 1.1; }
+.programar-visita-page .visita-summary-line { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #475569; }
+.programar-visita-page .visita-summary-line i { color: var(--visita-royal); }
+.programar-visita-page .visita-summary-selected { color: #475569; font-size: 11px; line-height: 1.4; }
+.programar-visita-page .visita-technicians-section:not(.visita-additional-section) { padding: 0 0 12px; overflow: hidden; }
+.programar-visita-page .visita-technicians-section:not(.visita-additional-section) > .visita-section-heading {
+    min-height: 50px;
+    margin: 0;
+    padding: 10px 16px;
+    color: #fff;
+    background: var(--visita-royal);
+}
+.programar-visita-page .visita-technicians-section:not(.visita-additional-section) > .visita-section-heading .visita-section-icon {
+    color: #fff;
+    background: rgba(255,255,255,.13);
+}
+.programar-visita-page .visita-technicians-section:not(.visita-additional-section) > .visita-section-heading h2,
+.programar-visita-page .visita-technicians-section:not(.visita-additional-section) > .visita-section-heading p { color: #fff; }
+.programar-visita-page .visita-technicians-section:not(.visita-additional-section) > .visita-section-heading p { opacity: .84; }
+.programar-visita-page .visita-people-tools { display:flex; align-items:center; justify-content:space-between; gap:12px; padding: 10px 16px; }
+.programar-visita-page .visita-search-field { position: relative; width:min(450px,100%); min-width: 0; }
+.programar-visita-page .visita-search-field > i { position:absolute; top:50%; left:12px; transform:translateY(-50%); color:#6a7c95; font-size:13px; pointer-events:none; }
+.programar-visita-page .visita-search-field input { width:100%; min-height:35px; padding:7px 12px 7px 34px; border:1px solid #cfd9e8; border-radius:7px; background:#fff; color:#0f172a; font-size:12px; }
+.programar-visita-page .visita-search-field input:focus { outline: 2px solid rgba(15,98,255,.15); border-color:#0F62FF; }
+.programar-visita-page .visita-visible-count { flex-shrink:0; font-size:11px; color:#64748b; }
+.programar-visita-page .visita-technicians-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap:8px; padding:0 16px; }
+.programar-visita-page .visita-technician-card {
+    align-items: center;
+    min-height: 67px;
+    gap: 10px;
+    padding: 9px 11px;
+    border-color:#d9e2ef;
+    border-radius:8px;
+    box-shadow:none;
+}
+.programar-visita-page .visita-technician-card:hover { transform: none; box-shadow: 0 0 0 1px #9dbcf8; }
+.programar-visita-page .visita-technician-control { flex-basis: 20px; width:20px; height:20px; border-radius:5px; }
+.programar-visita-page .visita-technician-info { gap: 1px; }
+.programar-visita-page .visita-technician-info strong { font-size: 12px; white-space: normal; line-height:1.25; }
+.programar-visita-page .visita-technician-info small { font-size:10px; line-height:1.3; }
+.programar-visita-page .visita-technician-info .sipres-badge { display:inline-flex; margin:2px 4px 0 0; padding:2px 6px; font-size:10px; }
+.programar-visita-page .visita-search-empty { margin: 8px 16px 3px; padding:14px; border:1px dashed #aec5ed; border-radius:7px; background:#f8faff; color:#536781; text-align:center; font-size:12px; }
+.programar-visita-page .visita-search-empty[hidden],
+.programar-visita-page .visita-technician-card[hidden] { display: none !important; }
+.programar-visita-page .visita-additional-section { padding:0; }
+.programar-visita-page .visita-additional-toggle { min-height:66px; padding:12px 16px; }
+.programar-visita-page .visita-additional-heading strong { font-size:14px; }
+.programar-visita-page .visita-additional-heading small { font-size:11px; }
+.programar-visita-page .visita-additional-grid { border:0; padding:0 16px 14px; }
+.programar-visita-page .visita-additional-tools { padding: 12px 16px; }
+.programar-visita-page .visita-observations-section .visita-section-heading { margin-bottom:9px; }
+.programar-visita-page .visita-observations { min-height:75px; resize:vertical; }
+.programar-visita-page .visita-form-actions {
+    position:sticky;
+    bottom:0;
+    z-index:4;
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    gap:9px;
+    margin:0;
+    padding:10px 14px;
+    background:rgba(255,255,255,.97);
+    border:1px solid var(--visita-border);
+    border-radius:9px;
+    box-shadow:0 -3px 12px rgba(15,23,42,.07);
+}
+.programar-visita-page .visita-actions-help { margin-right:auto; align-self:center; color:#64748b; font-size:11px; }
+.programar-visita-page .visita-actions-help i { color:var(--visita-royal); }
+.programar-visita-page .visita-readonly-grid { gap:8px; }
+.programar-visita-page .visita-history-item { border-radius:8px; }
+@media (max-width: 1100px) {
+    .programar-visita-page .visita-technicians-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .programar-visita-page .visita-setup-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 680px) {
+    .programar-visita-page { padding:10px; }
+    .programar-visita-page .visita-context-item { padding:8px 0; }
+    .programar-visita-page .visita-date-grid,
+    .programar-visita-page .visita-technicians-grid { grid-template-columns:1fr; }
+    .programar-visita-page .visita-people-tools { flex-wrap:wrap; }
+    .programar-visita-page .visita-search-field { width:100%; }
+    .programar-visita-page .visita-form-actions { bottom:0; }
+    .programar-visita-page .visita-actions-help { width:100%; }
+}

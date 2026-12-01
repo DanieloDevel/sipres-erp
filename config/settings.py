@@ -63,14 +63,9 @@ GEMINI_TITULOS_CACHE_SECONDS = 600
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
-# Folios comerciales: cerrado por defecto. La modalidad temporal del piloto
-# debe habilitarse explicitamente en el entorno autorizado.
-COTIZACION_FOLIO_MODO = os.getenv(
-    "COTIZACION_FOLIO_MODO", "DESHABILITADO"
-).strip().upper()
-COTIZACION_FOLIO_PILOTO_RESERVADO = os.getenv(
-    "COTIZACION_FOLIO_PILOTO_RESERVADO", ""
-).strip()
+# Folios comerciales: la emision utiliza siempre el registro central. La clave
+# solo selecciona una serie cuando existe mas de una operativa; con una unica
+# serie activa, conciliada y confirmada puede permanecer vacia.
 COTIZACION_FOLIO_SERIE_CLAVE = os.getenv(
     "COTIZACION_FOLIO_SERIE_CLAVE", ""
 ).strip().upper()

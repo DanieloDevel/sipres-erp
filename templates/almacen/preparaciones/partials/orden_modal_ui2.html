@@ -1,0 +1,50 @@
+<div class="modal fade orden-ui2-item-modal" id="ordenItemUI2{{ item.validacion.pk }}" tabindex="-1"
+     aria-labelledby="ordenItemUI2Titulo{{ item.validacion.pk }}" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl"><div class="modal-content">
+    <div class="modal-header orden-ui2-item-header">
+      <div><span class="orden-ui2-item-kicker">ALMACÉN · PARTIDA {{ item.detalle.partida }}</span>
+        <h2 class="modal-title fs-5" id="ordenItemUI2Titulo{{ item.validacion.pk }}">{{ item.detalle.descripcion }}</h2></div>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+    </div>
+    <div class="modal-body orden-ui2-item-body">
+      <div class="orden-ui2-item-grid">
+        <div class="orden-ui2-item-box orden-ui2-item-product">
+          <h3><i class="bi bi-box-seam"></i> Material solicitado</h3>
+          {% if tipo != 'omitido' %}
+          <div class="orden-ui2-modal-visual">{% include 'components/referencia_visual_material.html' with url=item.validacion.referencia_visual.imagen_principal_url fuente=item.validacion.referencia_visual.imagen_principal_fuente etiqueta=item.detalle.descripcion identificador=item.validacion.pk prefijo='orden-ui2-detalle' %}</div>
+          {% endif %}
+          <p class="orden-ui2-big-name">{{ item.detalle.descripcion }}</p>
+          {% if item.producto %}<div class="orden-ui2-details-line"><span>Producto registrado</span><strong>{{ item.producto.nombre }}</strong>
+            {% if item.producto.codigo %}<small>{{ item.producto.codigo }}</small>{% endif %}</div>{% endif %}
+          {% if item.validacion.referencia_visual.imagen_alternativa_url and item.producto == item.validacion.producto_alternativo %}
+            <div class="orden-ui2-alternative"><span class="orden-ui2-chip orden-ui2-chip-mixed">Alternativa aceptada</span>
+              <img src="{{ item.validacion.referencia_visual.imagen_alternativa_url }}" loading="lazy" alt="Producto alternativo seleccionado"></div>
+          {% endif %}
+        </div>
+        <div class="orden-ui2-item-box">
+          <h3><i class="bi bi-clipboard-check"></i> Instrucción de preparación</h3>
+          <div class="orden-ui2-mini-grid">
+            <div><span>Solicitado</span><strong>{{ item.cantidad_solicitada|floatformat:2 }}</strong><small>{{ item.unidad }}</small></div>
+            <div><span>Preparar ahora</span><strong class="orden-ui2-ready">{{ item.cantidad_preparar|floatformat:2 }}</strong><small>{{ item.unidad }}</small></div>
+            <div><span>Por comprar</span><strong class="{% if item.cantidad_compra > 0 %}orden-ui2-pending{% endif %}">{{ item.cantidad_compra|floatformat:2 }}</strong><small>{{ item.unidad }}</small></div>
+          </div>
+          <div class="orden-ui2-decision"><i class="bi bi-person-check"></i>
+            <div><span>Decisión de Proyectos</span><strong>{{ item.decision_label }}</strong></div></div>
+          {% if item.validacion.observaciones_proyectos %}
+            <div class="orden-ui2-note"><i class="bi bi-chat-left-text"></i> {{ item.validacion.observaciones_proyectos }}</div>
+          {% endif %}
+          {% if tipo == 'omitido' %}<div class="orden-ui2-note">Esta partida no se utilizará ni se incluirá en la preparación.</div>{% endif %}
+          {% if puede_registrar_alta and item.cantidad_compra > 0 and item.alta_contextual.cantidad_pendiente > 0 %}
+            <div class="orden-ui2-note">Pendiente de ingreso físico: <strong>{{ item.alta_contextual.cantidad_pendiente|floatformat:2 }} {{ item.unidad }}</strong></div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+      {% if puede_registrar_alta and item.cantidad_compra > 0 and item.alta_contextual.cantidad_pendiente > 0 %}
+        <a class="btn btn-outline-primary" href="{% url 'almacen:registrar_alta_compra_requisicion' requisicion.pk item.validacion.pk %}?embed=1"><i class="bi bi-box-arrow-in-down"></i> Registrar alta</a>
+      {% endif %}
+    </div>
+  </div></div>
+</div>

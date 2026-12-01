@@ -3,14 +3,14 @@
 
 {% block extra_css %}
 <link rel="stylesheet"
-      href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+      href="{% static 'css/modules/almacen/almacen.css' %}?v=20261117.1">
 <link rel="stylesheet"
-      href="{% static 'css/modules/almacen/pages/index.css' %}?v=20261114.1">
+      href="{% static 'css/modules/almacen/pages/index.css' %}?v=20261124.en-sitio-css1">
 {% endblock %}
 
 {% block content %}
 
-<div class="almacen-page almacen-home sipres-page">
+<div class="almacen-page almacen-home sipres-page sipres-ui2-approved">
 
 
     <!-- =========================================================
@@ -45,28 +45,20 @@
          MODO OPERATIVO
     ========================================================== -->
 
-    <section class="almacen-operacion">
+    <section class="almacen-operacion sipres-panel" aria-labelledby="almacenAccionesTitulo">
 
-        <div class="almacen-seccion-header">
-
+        <div class="sipres-panel__header almacen-operacion-header">
             <div>
-                <span class="almacen-seccion-etiqueta">
-                    Modo operativo
-                </span>
-
-                <h2>
-                    ¿Qué necesitas hacer?
+                <h2 id="almacenAccionesTitulo">
+                    <i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>
+                    Acciones de Almacén
                 </h2>
-
-                <p>
-                    Acciones rápidas para trabajar desde computadora o tablet.
-                </p>
+                <p>Selecciona la operación que necesitas realizar.</p>
             </div>
-
         </div>
 
-
-        <div class="almacen-operacion-grid">
+        <div class="sipres-panel__body almacen-operacion-body">
+          <div class="almacen-operacion-grid">
 
             <a href="{% url 'almacen:solicitud_compra_nueva' %}?embed=1"
                class="almacen-operacion-card"
@@ -106,7 +98,7 @@
             <!-- REQUISICIONES -->
 
             <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
-               class="almacen-operacion-card almacen-operacion-principal"
+               class="almacen-operacion-card{% if total_por_atender %} almacen-operacion-principal{% endif %}"
                data-open-tab="true"
                data-tab-id="almacen-requisiciones"
                data-tab-title="Requisiciones almacén"
@@ -271,6 +263,7 @@
             </a>
 
 
+          </div>
         </div>
 
     </section>
@@ -292,24 +285,18 @@
             ASISTENTE
         ====================================================== -->
 
-        <section class="almacen-asistente">
+        <section class="almacen-asistente sipres-panel" aria-labelledby="almacenAsistenteTitulo">
 
-            <div class="almacen-asistente-header">
+            <div class="almacen-asistente-header sipres-panel__header">
 
                 <div class="almacen-asistente-titulo">
 
-                    <div class="almacen-asistente-avatar">
-                        <i class="bi bi-stars"></i>
-                    </div>
-
                     <div>
-                        <span>
-                            Asistente de Almacén
-                        </span>
-
-                        <h2>
+                        <h2 id="almacenAsistenteTitulo">
+                            <i class="bi bi-stars" aria-hidden="true"></i>
                             Lo siguiente que debes hacer
                         </h2>
+                        <p>Prioridades operativas del Asistente de Almacén.</p>
                     </div>
 
                 </div>
@@ -327,11 +314,11 @@
 
 
 
-            <div class="almacen-asistente-body">
+            <div class="almacen-asistente-body sipres-panel__body">
 
                 {% for requisicion in requisiciones_atencion %}
 
-                    <article class="almacen-asistente-item">
+                    <article class="almacen-asistente-item{% if requisicion.asistente_estado == 'DEVOLUCION' %} almacen-asistente-item--en-sitio{% endif %}">
 
 
                         <!-- =============================================
@@ -378,16 +365,6 @@
 
                             {% endif %}
 
-                            {% if requisicion.asistente_estado == "DEVOLUCION" and requisicion.preparacion_operativa %}
-                            <a class="btn btn-outline-primary mt-2"
-                               href="{% url 'almacen:material_urgente_servicio' requisicion.preparacion_operativa.pk %}?embed=1">
-                                <i class="bi bi-lightning-charge"></i> Entrega urgente
-                            </a>
-                            <a class="btn btn-outline-warning mt-2"
-                               href="{% url 'almacen:compra_externa_servicio' requisicion.preparacion_operativa.pk %}?embed=1">
-                                <i class="bi bi-receipt"></i> Registrar material externo
-                            </a>
-                            {% endif %}
 
                         </div>
 
@@ -624,8 +601,14 @@
                                 <a href="{% url 'almacen:preparacion_servicio' requisicion.preparacion_operativa.pk %}?embed=1" class="btn btn-success"><i class="bi bi-arrow-right-circle"></i> Continuar proceso</a>
                                 {% if requisicion.vale_operativo %}<a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-outline-primary mt-2"><i class="bi bi-printer"></i> Reimprimir vale</a>{% endif %}
                             {% elif requisicion.asistente_estado == "DEVOLUCION" %}
-                                <a href="{% url 'almacen:registrar_devolucion' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-success"><i class="bi bi-box-arrow-in-down"></i> Registrar devolución</a>
-                                <a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-outline-primary mt-2"><i class="bi bi-printer"></i> Reimprimir vale</a>
+                                <div class="almacen-asistente-acciones-en-sitio" aria-label="Acciones del servicio en sitio">
+                                    <a href="{% url 'almacen:registrar_devolucion' requisicion.vale_operativo.pk %}?embed=1" class="btn btn-success"><i class="bi bi-box-arrow-in-down"></i> Registrar devolución</a>
+                                    <a target="_blank" href="{% url 'almacen:imprimir_vale_salida' requisicion.vale_operativo.pk %}" class="btn btn-outline-primary"><i class="bi bi-printer"></i> Reimprimir vale</a>
+                                    {% if requisicion.preparacion_operativa %}
+                                        <a class="btn btn-outline-primary" href="{% url 'almacen:material_urgente_servicio' requisicion.preparacion_operativa.pk %}?embed=1"><i class="bi bi-lightning-charge"></i> Entrega urgente</a>
+                                        <a class="btn btn-outline-warning" href="{% url 'almacen:compra_externa_servicio' requisicion.preparacion_operativa.pk %}?embed=1"><i class="bi bi-receipt"></i> Registrar material externo</a>
+                                    {% endif %}
+                                </div>
                             {% elif requisicion.asistente_estado == "CONCILIACION_EXTERNA" %}
                                 <a href="{% url 'almacen:registrar_devolucion' requisicion.vale_operativo.pk %}?embed=1#compras-externas" class="btn btn-warning"><i class="bi bi-receipt-cutoff"></i> Conciliar material externo</a>
                             {% elif requisicion.asistente_estado == "VISITA_TERMINADA" %}
@@ -708,17 +691,18 @@
              ESTADO DEL TRABAJO
         ====================================================== -->
 
-        <aside class="almacen-estado-trabajo">
+        <aside class="almacen-estado-trabajo sipres-panel" aria-labelledby="almacenEstadoTitulo">
 
-            <div class="almacen-estado-trabajo-header">
+            <div class="almacen-estado-trabajo-header sipres-panel__header">
 
-                <span>
+                <h2 id="almacenEstadoTitulo">
+                    <i class="bi bi-activity" aria-hidden="true"></i>
                     Estado del trabajo
-                </span>
-
-                <i class="bi bi-activity"></i>
+                </h2>
 
             </div>
+
+            <div class="sipres-panel__body almacen-estado-trabajo-body">
 
 
             <div class="almacen-estado-trabajo-total">
@@ -775,6 +759,45 @@
 
                 </div>
 
+                <div class="almacen-estado-trabajo-item">
+
+                    <div class="almacen-estado-trabajo-icono espera">
+                        <i class="bi bi-hourglass-split"></i>
+                    </div>
+
+                    <div>
+                        <span>Esperando a Proyectos</span>
+                        <strong>{{ total_esperando_proyectos }}</strong>
+                    </div>
+
+                </div>
+
+                <div class="almacen-estado-trabajo-item">
+
+                    <div class="almacen-estado-trabajo-icono preparacion">
+                        <i class="bi bi-clipboard-check"></i>
+                    </div>
+
+                    <div>
+                        <span>Órdenes de preparación</span>
+                        <strong>{{ total_ordenes_preparacion }}</strong>
+                    </div>
+
+                </div>
+
+                <div class="almacen-estado-trabajo-item">
+
+                    <div class="almacen-estado-trabajo-icono compra">
+                        <i class="bi bi-cart3"></i>
+                    </div>
+
+                    <div>
+                        <span>Esperando compra</span>
+                        <strong>{{ total_esperando_compra }}</strong>
+                    </div>
+
+                </div>
+
 
             </div>
 
@@ -785,6 +808,8 @@
                 Ver todas las solicitudes
 
             </a>
+
+            </div>
 
         </aside>
 

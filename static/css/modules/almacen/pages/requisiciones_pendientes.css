@@ -3,7 +3,13 @@
 ============================================================ */
 
 .almacen-requisiciones-page {
-    padding-bottom: 32px;
+    width: 100%;
+    min-width: 0;
+    padding-bottom: 24px;
+}
+
+.almacen-requisiciones-page.sipres-page {
+    gap: 14px;
 }
 
 
@@ -12,30 +18,16 @@
 ============================================================ */
 
 .almacen-requisiciones-header {
-    display: grid;
-    grid-template-columns: minmax(320px, 1fr) minmax(420px, 600px);
-    gap: 24px;
-    align-items: end;
-
-    margin-bottom: 18px;
+    margin: 0;
 }
 
 .almacen-requisiciones-header h1 {
-    margin: 3px 0 4px;
-
-    color: var(--color-text);
-
-    font-size: 2rem;
-    font-weight: 750;
-    letter-spacing: -0.03em;
+    margin: 0;
 }
 
 .almacen-requisiciones-header p {
     max-width: 720px;
     margin: 0;
-
-    color: var(--color-text-muted);
-    font-size: .92rem;
 }
 
 
@@ -49,12 +41,15 @@
     gap: 9px;
     align-items: end;
 
-    padding: 12px;
+    width: 100%;
+    min-width: 0;
+    padding: 11px 12px;
 
     background: var(--color-surface);
 
     border: 1px solid var(--color-border);
-    border-radius: 14px;
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-shell);
 }
 
 .almacen-busqueda-campo label {
@@ -109,6 +104,25 @@
     font-weight: 650;
 }
 
+.almacen-busqueda-alcance {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--color-text-muted);
+    font-size: .72rem;
+}
+
+.almacen-busqueda-alcance span {
+    color: #001D6C;
+    font-weight: 800;
+}
+
+.almacen-busqueda-alcance small {
+    color: inherit;
+}
+
 
 /* ============================================================
    FILTRO ACTIVO
@@ -121,7 +135,7 @@
 
     width: fit-content;
 
-    margin-bottom: 14px;
+    margin: 0;
     padding: 7px 11px;
 
     background: var(--color-info-soft);
@@ -138,6 +152,20 @@
 /* ============================================================
    LISTADO
 ============================================================ */
+
+.almacen-requisiciones-panel {
+    min-width: 0;
+}
+
+.almacen-requisiciones-panel__header h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.almacen-requisiciones-page .almacen-requisiciones-panel__body {
+    padding: 12px;
+}
 
 .almacen-requisiciones-lista {
     display: grid;
@@ -165,7 +193,7 @@
     background: var(--color-surface);
 
     border: 1px solid var(--color-border);
-    border-radius: 14px;
+    border-radius: 10px;
 
     transition:
         border-color .15s ease,
@@ -179,7 +207,11 @@
     box-shadow:
         0 6px 18px rgba(15, 23, 42, .06);
 
-    transform: translateY(-1px);
+}
+
+.almacen-requisicion-card:focus-within {
+    border-color: #001D6C;
+    box-shadow: 0 0 0 3px rgba(0, 29, 108, .12);
 }
 
 
@@ -560,7 +592,7 @@
 
     gap: 7px;
 
-    margin-top: 3px;
+    margin-top: var(--sipres-space-compact);
 }
 
 .almacen-accion-principal {
@@ -603,14 +635,16 @@
 ============================================================ */
 
 .almacen-requisiciones-vacio {
-    padding: 54px 20px;
+    grid-column: 1 / -1;
+    min-height: 0;
+    margin: 0;
+    padding: 28px 20px;
 
     text-align: center;
 
-    background: var(--color-surface);
-
-    border: 1px solid var(--color-border);
-    border-radius: 14px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
 }
 
 .almacen-requisiciones-vacio-icono {
@@ -633,17 +667,17 @@
     color: var(--color-text-muted);
 }
 
+.almacen-requisiciones-vacio[hidden] {
+    display: none;
+}
+
 
 /* ============================================================
    RESPONSIVE
 ============================================================ */
 
 @media (max-width: 1100px) {
-
-    .almacen-requisiciones-header {
-        grid-template-columns: 1fr;
-    }
-
+    .almacen-requisiciones-lista { grid-template-columns: 1fr; }
 }
 
 
@@ -677,6 +711,12 @@
 
     .almacen-busqueda-acciones .btn {
         flex: 1;
+    }
+
+    .almacen-busqueda-alcance {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 2px;
     }
 
     .almacen-requisicion-card {
@@ -717,14 +757,6 @@
     .almacen-requisicion-secundarias {
         display: grid;
         grid-template-columns: 1fr 1fr;
-    }
-
-}
-
-@media (max-width: 1200px) {
-
-    .almacen-requisiciones-lista {
-        grid-template-columns: 1fr;
     }
 
 }

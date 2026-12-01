@@ -1,0 +1,27 @@
+{# FINANZAS_CONFIG_MODAL_V1_20261118: formulario de Django existente, cargado solo cuando se solicita #}
+<div class="modal fade finanzas-configuracion-modal sipres-modal" id="finanzasModalConfiguracionFiscal"
+     tabindex="-1" aria-labelledby="finanzasConfigModalTitle" aria-hidden="true"
+     data-finanzas-config-detalle-url="{% url 'finanzas:emisor_detalle' emisor.pk %}?embed=1"
+     data-bs-backdrop="static" data-bs-keyboard="false">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable finanzas-configuracion-modal__dialog">
+    <div class="modal-content">
+      <div class="modal-header finanzas-configuracion-modal__header">
+        <div class="min-w-0">
+          <h2 class="modal-title sipres-modal__title" id="finanzasConfigModalTitle">Configuración fiscal</h2>
+          <p class="finanzas-configuracion-modal__subtitle">{{ emisor.alias }} · {{ emisor.rfc }} · Borrador</p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body finanzas-configuracion-modal__body">
+        <p class="text-muted mb-0" role="status">Selecciona una acción para cargar el formulario.</p>
+      </div>
+      <div class="modal-footer finanzas-configuracion-modal__footer">
+        <button type="button" class="sipres-btn sipres-btn-outline" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" form="finanzasConfigModalForm"
+                class="sipres-btn sipres-btn-primary" data-finanzas-config-guardar disabled>
+          <i class="bi bi-floppy" aria-hidden="true"></i> Guardar borrador
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

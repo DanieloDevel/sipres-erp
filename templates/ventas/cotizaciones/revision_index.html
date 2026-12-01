@@ -1,13 +1,87 @@
 {% extends "base/base_embed.html" %}
-{% block title %}Revisión de cotizaciones · {{ etapa }}{% endblock %}
+{% load static %}
+{% block title %}Revisiones de cotizaciones · {{ etapa }} | SiPREs{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/revisiones_bandeja.css' %}?v=20261124.1">
+{% endblock %}
 {% block content %}
-<section class="ui-page ventas-page">
-  <div class="ui-header"><div><span class="ui-eyebrow"><i class="bi bi-clipboard-check"></i> {{ etapa }}</span><h1>Cotizaciones pendientes de revisión</h1><p>Revisión previa independiente del flujo operativo del servicio.</p></div></div>
-  <div class="ui-card"><div class="table-responsive"><table class="table ui-table align-middle">
-    <thead><tr><th>Folio</th><th>Cliente</th><th>Expediente</th><th>Total</th><th class="text-end">Acciones</th></tr></thead>
-    <tbody>{% for cotizacion in cotizaciones %}<tr><td><strong>{{ cotizacion.folio_presentacion }}</strong></td><td>{{ cotizacion.cliente.nombre_comercial }}</td><td>{{ cotizacion.expediente.folio }}</td><td>${{ cotizacion.total|floatformat:2 }}</td><td class="text-end">
-      {% if etapa == "Ventas" %}<a class="btn btn-sm btn-primary" href="{% url 'ventas:cotizacion_revision_ventas_detail' cotizacion.pk %}?embed=1">Revisar</a>{% else %}<a class="btn btn-sm btn-primary" href="{% url 'proyectos:cotizacion_revision_detail' cotizacion.pk %}?embed=1">Revisar</a>{% endif %}
-    </td></tr>{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">No hay cotizaciones pendientes.</td></tr>{% endfor %}</tbody>
-  </table></div></div>
-</section>
+<main class="revisiones-cot-page" data-revisiones-cot-page>
+  <header class="revisiones-cot-heading">
+    <div>
+      <span class="revisiones-cot-eyebrow"><i class="bi bi-clipboard-check" aria-hidden="true"></i> {{ etapa|upper }} / REVISIONES</span>
+      <h1>Revisiones de cotizaciones</h1>
+      <p>{% if etapa == "Ventas" %}Bandeja permanente de autorización comercial.{% else %}Bandeja permanente de revisión técnica.{% endif %} Las cotizaciones siguen aquí hasta cambiar de etapa.</p>
+    </div>
+  </header>
+
+  <section class="revisiones-cot-toolbar" aria-label="Buscar cotizaciones pendientes">
+    <label class="visually-hidden" for="revisiones-buscar-{{ etapa|lower }}">Buscar por folio, cliente o expediente</label>
+    <div class="revisiones-cot-search">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input id="revisiones-buscar-{{ etapa|lower }}" type="search" autocomplete="off"
+             placeholder="Buscar folio, cliente o expediente..." data-revisiones-busqueda>
+    </div>
+    <span class="revisiones-cot-search-note">Búsqueda instantánea entre las pendientes</span>
+  </section>
+
+  <section class="revisiones-cot-panel" aria-labelledby="revisiones-cot-table-title">
+    <div class="revisiones-cot-panel-header">
+      <div>
+        <h2 id="revisiones-cot-table-title"><i class="bi bi-inbox" aria-hidden="true"></i> Cotizaciones pendientes</h2>
+        <p>Selecciona Revisar para consultar los conceptos y tomar una decisión.</p>
+      </div>
+      <span class="revisiones-cot-count" data-revisiones-contador aria-live="polite">{{ cotizaciones|length }} visibles</span>
+    </div>
+    <div class="revisiones-cot-table-container">
+      <table class="revisiones-cot-table">
+        <thead>
+          <tr><th scope="col">Folio</th><th scope="col">Cliente</th><th scope="col">Expediente</th><th scope="col">Total</th><th scope="col">Último movimiento</th><th scope="col">Acción</th></tr>
+        </thead>
+        <tbody>
+          {% for cotizacion in cotizaciones %}
+          <tr data-revisiones-fila>
+            <td><strong>{{ cotizacion.folio_presentacion }}</strong></td>
+            <td>{{ cotizacion.cliente.nombre_comercial }}</td>
+            <td>{{ cotizacion.expediente.folio }}</td>
+            <td class="revisiones-cot-numeric">${{ cotizacion.total|floatformat:2 }}</td>
+            <td>{{ cotizacion.actualizado_en|date:"d/m/Y H:i" }}</td>
+            <td>
+              {% if etapa == "Ventas" %}
+              <a class="revisiones-cot-btn" href="{% url 'ventas:cotizacion_revision_ventas_detail' cotizacion.pk %}?embed=1"
+                 data-open-tab="true" data-tab-id="ventas-revision-{{ cotizacion.pk }}"
+                 data-tab-title="Ventas - Revisar {{ cotizacion.folio_presentacion }}"
+                 data-tab-icon="bi-clipboard-check" data-tab-url="{% url 'ventas:cotizacion_revision_ventas_detail' cotizacion.pk %}?embed=1">
+                <i class="bi bi-pencil-square" aria-hidden="true"></i> Revisar
+              </a>
+              {% else %}
+              <a class="revisiones-cot-btn" href="{% url 'proyectos:cotizacion_revision_detail' cotizacion.pk %}?embed=1"
+                 data-open-tab="true" data-tab-id="proyectos-revision-{{ cotizacion.pk }}"
+                 data-tab-title="Proyectos - Revisar {{ cotizacion.folio_presentacion }}"
+                 data-tab-icon="bi-clipboard-check" data-tab-url="{% url 'proyectos:cotizacion_revision_detail' cotizacion.pk %}?embed=1">
+                <i class="bi bi-pencil-square" aria-hidden="true"></i> Revisar
+              </a>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr class="revisiones-cot-empty"><td colspan="6">
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            <strong>No hay cotizaciones pendientes.</strong>
+            <span>Las nuevas revisiones aparecerán aquí cuando se envíen a {{ etapa }}.</span>
+          </td></tr>
+          {% endfor %}
+          <tr class="revisiones-cot-empty" data-revisiones-sin-resultados hidden><td colspan="6">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <strong>No hay coincidencias.</strong>
+            <span>Prueba con otro folio, cliente o expediente.</span>
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/modules/ventas/cotizaciones/revisiones_bandeja.js' %}?v=20261124.1"></script>
 {% endblock %}

@@ -1,7 +1,89 @@
-{% extends 'base/base_embed.html' %}{% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/entregas_internas.css' %}">{% endblock %}
-{% block content %}<main class="sipres-page entrega-interna-page"><header class="sipres-page-header"><div><h1 class="sipres-page-title">{{ entrega.folio }}</h1><p class="sipres-page-subtitle">Entrega interna respaldada por vale físico.</p></div><a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:entregas_internas' %}?embed=1">Volver</a></header>
-<section class="sipres-card entrega-interna-resumen"><div><span>Trabajador</span><strong>{{ entrega.trabajador.nombre_completo }}</strong><small>{{ entrega.trabajador.area }} · {{ entrega.trabajador.puesto }}</small></div><div><span>Estado</span><strong><span class="sipres-badge">{{ entrega.get_estado_display }}</span></strong></div><div><span>Fecha</span><strong>{{ entrega.fecha_entrega|date:"d/m/Y H:i" }}</strong></div><div><span>Almacenista</span><strong>{{ entrega.almacenista.get_full_name|default:entrega.almacenista.username }}</strong></div></section>
-<section class="sipres-card"><h2>Material entregado</h2><div class="sipres-table-wrap"><table class="sipres-table"><thead><tr><th>Producto</th><th>Cantidad</th><th>Ubicación de salida</th><th>Devolución recibida</th></tr></thead><tbody>{% for item in entrega.detalles.all %}<tr><td><strong>{{ item.producto_nombre }}</strong><small>{{ item.producto_codigo }}</small></td><td>{{ item.cantidad_entregada }} {{ item.unidad }}</td><td>{{ item.ubicacion_origen }}</td><td>{% if item.requiere_devolucion %}<strong>{{ item.cantidad_devuelta }} · {{ item.material_devuelto }}</strong><small>Resguardado como evidencia; no reingresado al inventario.</small>{% else %}<span class="text-muted">No aplica</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="sipres-card"><h2>Evidencia</h2><div class="entrega-interna-evidencias">{% for evidencia in entrega.evidencias.all %}<a href="{{ evidencia.archivo.url }}" target="_blank" rel="noopener"><img src="{{ evidencia.archivo.url }}" alt="Evidencia de entrega"><span>Ver fotografía completa</span></a>{% endfor %}</div>{% if entrega.observaciones %}<p><strong>Observaciones:</strong> {{ entrega.observaciones }}</p>{% endif %}</section>
-</main>{% endblock %}
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Entrega interna {{ entrega.folio }} | SiPREs{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/entregas_internas.css' %}?v=20261124.ui3.1">
+{% endblock %}
+{% block content %}
+<main class="sipres-page entrega-interna-page entrega-interna-detail-page">
+  <header class="entrega-interna-page-header">
+    <div class="entrega-interna-page-header__text">
+      <span class="entrega-interna-eyebrow"><i class="bi bi-box-seam" aria-hidden="true"></i> Almacén · Abastecimiento interno</span>
+      <h1>{{ entrega.folio }}</h1>
+      <p>Detalle de la entrega interna respaldada por vale físico.</p>
+    </div>
+    <a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:entregas_internas' %}?embed=1"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a entregas</a>
+  </header>
+
+  <section class="entrega-interna-panel" aria-labelledby="entregaDatosTitulo">
+    <div class="entrega-interna-panel__header">
+      <div>
+        <h2 id="entregaDatosTitulo"><i class="bi bi-card-checklist" aria-hidden="true"></i> Datos de la entrega</h2>
+        <p>Información del trabajador, estado y responsable del movimiento.</p>
+      </div>
+    </div>
+    <div class="entrega-interna-panel__body">
+      <div class="entrega-interna-resumen">
+        <div class="entrega-interna-resumen__item"><span>Trabajador</span><strong>{{ entrega.trabajador.nombre_completo }}</strong><small>{{ entrega.trabajador.area }} · {{ entrega.trabajador.puesto }}</small></div>
+        <div class="entrega-interna-resumen__item"><span>Estado</span><strong><span class="sipres-badge entrega-interna-state">{{ entrega.get_estado_display }}</span></strong></div>
+        <div class="entrega-interna-resumen__item"><span>Fecha</span><strong>{{ entrega.fecha_entrega|date:"d/m/Y H:i" }}</strong></div>
+        <div class="entrega-interna-resumen__item"><span>Almacenista</span><strong>{{ entrega.almacenista.get_full_name|default:entrega.almacenista.username }}</strong></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="entrega-interna-panel entrega-interna-panel--table" aria-labelledby="entregaMaterialTitulo">
+    <div class="entrega-interna-panel__header">
+      <div>
+        <h2 id="entregaMaterialTitulo"><i class="bi bi-boxes" aria-hidden="true"></i> Material entregado</h2>
+        <p>Partidas entregadas y devoluciones físicas registradas.</p>
+      </div>
+      <span class="entrega-interna-count">{{ entrega.detalles.count }} partidas</span>
+    </div>
+    <div class="entrega-interna-panel__body entrega-interna-panel__body--table">
+      <div class="sipres-table-wrap entrega-interna-table-wrap">
+        <table class="sipres-table entrega-interna-table">
+          <thead><tr><th scope="col">Producto</th><th scope="col">Cantidad</th><th scope="col">Ubicación de salida</th><th scope="col">Devolución recibida</th></tr></thead>
+          <tbody>
+            {% for item in entrega.detalles.all %}
+            <tr>
+              <td><strong>{{ item.producto_nombre }}</strong><small>{{ item.producto_codigo }}</small></td>
+              <td>{{ item.cantidad_entregada }} {{ item.unidad }}</td>
+              <td>{{ item.ubicacion_origen }}</td>
+              <td>
+                {% if item.requiere_devolucion %}
+                  <strong>{{ item.cantidad_devuelta }} · {{ item.material_devuelto }}</strong>
+                  <small>Resguardado como evidencia; no reingresado al inventario.</small>
+                {% else %}<span class="entrega-interna-muted">No aplica</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="entrega-interna-panel" aria-labelledby="entregaEvidenciaTitulo">
+    <div class="entrega-interna-panel__header">
+      <div>
+        <h2 id="entregaEvidenciaTitulo"><i class="bi bi-images" aria-hidden="true"></i> Evidencia</h2>
+        <p>Fotografías y observaciones asociadas a la entrega.</p>
+      </div>
+    </div>
+    <div class="entrega-interna-panel__body">
+      <div class="entrega-interna-evidencias">
+        {% for evidencia in entrega.evidencias.all %}
+        <a href="{{ evidencia.archivo.url }}" target="_blank" rel="noopener noreferrer">
+          <img src="{{ evidencia.archivo.url }}" alt="Evidencia de entrega" loading="lazy">
+          <span><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver fotografía completa</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% if entrega.observaciones %}
+      <div class="entrega-interna-observaciones"><strong>Observaciones</strong><p>{{ entrega.observaciones }}</p></div>
+      {% endif %}
+    </div>
+  </section>
+</main>
+{% endblock %}

@@ -300,3 +300,1416 @@
         transition: none !important;
     }
 }
+
+/* Finanzas 1.3B.2A — layout exclusivo del Dashboard dentro de WorkTabs. */
+.sipres-ui2-approved.finanzas-dashboard {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 4px;
+    display: grid;
+    grid-template-columns: minmax(250px, 3fr) minmax(0, 7fr);
+    grid-template-areas:
+        "title actions"
+        "title search"
+        "content content";
+    gap: 4px;
+    box-sizing: border-box;
+    background: var(--ui2-canvas, #f5f7fa);
+}
+
+.finanzas-dashboard-title,
+.finanzas-dashboard-actions,
+.finanzas-dashboard-search,
+.finanzas-dashboard-content {
+    min-width: 0;
+    padding: 4px;
+}
+
+.finanzas-dashboard-title {
+    grid-area: title;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: #fff;
+    border: none;
+    border-radius: var(--sipres-radius-card, 12px);
+}
+
+.finanzas-dashboard-title .sipres-page-title {
+    margin: 8px;
+    color: #0b1220;
+    font-size: clamp(1.75rem, 2.2vw, 2.35rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+}
+
+.finanzas-dashboard-title .sipres-page-subtitle {
+    max-width: 42ch;
+    margin: 8px 0 0;
+    color: #555c63;
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.finanzas-dashboard-actions {
+    grid-area: actions;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    background: #fff;
+    border: none;
+    border-radius: var(--sipres-radius-card, 12px);
+}
+
+.finanzas-dashboard-actions .sipres-btn {
+    flex: 0 1 auto;
+    white-space: nowrap;
+}
+
+.finanzas-dashboard-search {
+    grid-area: search;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: #fff;
+    border: none;
+    border-radius: var(--sipres-radius-card, 12px);
+}
+
+.finanzas-dashboard-search__field {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.finanzas-dashboard-search__field .sipres-table-search__input {
+    width: 100%;
+}
+
+.finanzas-dashboard-search > .sipres-btn {
+    flex: 0 0 auto;
+}
+
+.finanzas-dashboard-content {
+    grid-area: content;
+    width: 100%;
+    display: grid;
+    gap: 1rem;
+}
+
+.sipres-ui2-approved.finanzas-dashboard .finanzas-indicadores,
+.sipres-ui2-approved.finanzas-dashboard .finanzas-card {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+}
+
+.sipres-ui2-approved.finanzas-dashboard .finanzas-indicadores .row {
+    margin-right: calc(-0.5 * var(--bs-gutter-x));
+    margin-left: calc(-0.5 * var(--bs-gutter-x));
+}
+
+.sipres-ui2-approved.finanzas-dashboard .finanzas-metric {
+    height: 100%;
+    min-height: 116px;
+}
+
+.sipres-ui2-approved.finanzas-dashboard .finanzas-metric-heading {
+    min-height: 49px;
+    align-items: center;
+    color: #fff;
+    background: var(--ui2-blue-dark, #001d6c);
+}
+
+.sipres-ui2-approved.finanzas-dashboard .finanzas-indicadores .col-xl-3:nth-child(even) .finanzas-metric-heading {
+    background: var(--ui2-blue, #0f62ff);
+}
+
+.finanzas-metric-body {
+    padding: 0.72rem 0.85rem 0.78rem;
+}
+
+.sipres-ui2-approved.finanzas-dashboard .finanzas-metric-body strong {
+    display: block;
+    margin: 0;
+    color: var(--ui2-blue-dark, #001d6c);
+    font-size: 1.7rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.finanzas-metric-body > span {
+    display: block;
+    margin-top: 0.35rem;
+    color: #555c63;
+    font-size: 0.76rem;
+    line-height: 1.25;
+}
+
+.sipres-ui2-approved.finanzas-dashboard .finanzas-card-header {
+    color: #fff;
+    background: var(--ui2-blue-dark, #001d6c);
+    border-bottom-color: var(--ui2-blue-dark, #001d6c);
+}
+
+.sipres-ui2-approved.finanzas-dashboard .finanzas-card-header :is(h2, p, i) {
+    color: #fff;
+}
+
+.sipres-ui2-approved.finanzas-dashboard .finanzas-card-header p {
+    color: rgba(255, 255, 255, 0.86);
+}
+
+.sipres-ui2-approved.finanzas-dashboard .finanzas-documents-table thead th {
+    color: #0b1220;
+    background: var(--ui2-table-head, #f3f4f6);
+    border-color: var(--ui2-border, #d1d5db);
+}
+
+.sipres-ui2-approved.finanzas-dashboard .finanzas-empty-row > td {
+    padding: 0;
+}
+
+.sipres-ui2-approved.finanzas-dashboard .finanzas-empty {
+    min-height: 150px;
+}
+
+@media (max-width: 991.98px) {
+    .sipres-ui2-approved.finanzas-dashboard {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "title"
+            "actions"
+            "search"
+            "content";
+    }
+
+    .finanzas-dashboard-title {
+        min-height: 0;
+    }
+
+    .finanzas-dashboard-actions {
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .finanzas-dashboard-actions,
+    .finanzas-dashboard-search {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .finanzas-dashboard-actions .sipres-btn,
+    .finanzas-dashboard-search > .sipres-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .sipres-ui2-approved.finanzas-dashboard .finanzas-documents-table {
+        min-width: 940px;
+    }
+}
+
+/* Finanzas 1.3B.2A — patrón estructural reutilizable para bandejas en WorkTabs. */
+.sipres-ui2-approved.finanzas-workspace {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 4px;
+    display: grid;
+    grid-template-columns: minmax(250px, 3fr) minmax(0, 7fr);
+    grid-template-areas: "title actions" "title search" "content content";
+    gap: 4px;
+    box-sizing: border-box;
+    background: var(--ui2-canvas, #f5f7fa);
+}
+
+.finanzas-workspace-title,
+.finanzas-workspace-actions,
+.finanzas-workspace-search,
+.finanzas-workspace-content {
+    min-width: 0;
+    padding: 4px;
+}
+
+.finanzas-workspace-title {
+    grid-area: title;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: #fff;
+    border: none;
+    border-radius: var(--sipres-radius-card, 12px);
+}
+
+.finanzas-workspace-title .sipres-page-title {
+    margin: 8px;
+    color: #0b1220;
+    font-size: clamp(1.75rem, 2.2vw, 2.35rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+}
+
+.finanzas-workspace-title .sipres-page-subtitle {
+    max-width: 42ch;
+    margin: 8px 0 0;
+    color: #555c63;
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.finanzas-workspace-actions {
+    grid-area: actions;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    background: #fff;
+    border: none;
+    border-radius: var(--sipres-radius-card, 12px);
+}
+
+.finanzas-workspace-actions .sipres-btn {
+    flex: 0 1 auto;
+    white-space: nowrap;
+}
+
+.finanzas-workspace-search {
+    grid-area: search;
+    display: flex;
+    align-items: center;
+    background: #fff;
+    border: none;
+    border-radius: var(--sipres-radius-card, 12px);
+}
+
+.finanzas-workspace-search__field {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.finanzas-workspace-search__field .sipres-table-search__input {
+    width: 100%;
+}
+
+.finanzas-workspace-content {
+    grid-area: content;
+    width: 100%;
+}
+
+.sipres-ui2-approved.finanzas-workspace--no-search {
+    grid-template-areas: "title actions" "content content";
+}
+
+.sipres-ui2-approved:is(.finanzas-emisores-page, .finanzas-emisor-detail-page) .finanzas-card {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+}
+
+.sipres-ui2-approved:is(.finanzas-emisores-page, .finanzas-emisor-detail-page) .finanzas-card-header {
+    color: #fff;
+    background: var(--ui2-blue-dark, #001d6c);
+    border-bottom-color: var(--ui2-blue-dark, #001d6c);
+}
+
+.sipres-ui2-approved:is(.finanzas-emisores-page, .finanzas-emisor-detail-page) .finanzas-card-header :is(h2, p, i) {
+    color: #fff;
+}
+
+.sipres-ui2-approved:is(.finanzas-emisores-page, .finanzas-emisor-detail-page) .finanzas-card-header p {
+    color: rgba(255, 255, 255, 0.86);
+}
+
+.sipres-ui2-approved:is(.finanzas-emisores-page, .finanzas-emisor-detail-page) .finanzas-catalog-table thead th {
+    color: #0b1220;
+    background: var(--ui2-table-head, #f3f4f6);
+    border-color: var(--ui2-border, #d1d5db);
+}
+
+.sipres-ui2-approved.finanzas-emisores-page .finanzas-live-search-empty {
+    min-height: 150px;
+    border-top: 1px solid var(--ui2-border, #d1d5db);
+    border-radius: 0;
+}
+
+.finanzas-emisor-detail-content {
+    display: grid;
+    gap: 1rem;
+}
+
+.finanzas-emisor-messages {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.finanzas-emisor-messages .alert,
+.finanzas-inline-action {
+    margin: 0;
+}
+
+.finanzas-inline-action {
+    display: inline-flex;
+}
+
+.sipres-ui2-approved.finanzas-prefacturas-page .finanzas-card {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+}
+
+.sipres-ui2-approved.finanzas-prefacturas-page .finanzas-card-header {
+    color: #fff;
+    background: var(--ui2-blue-dark, #001d6c);
+    border-bottom-color: var(--ui2-blue-dark, #001d6c);
+}
+
+.sipres-ui2-approved.finanzas-prefacturas-page .finanzas-card-header :is(h2, p, i) {
+    color: #fff;
+}
+
+.sipres-ui2-approved.finanzas-prefacturas-page .finanzas-card-header p {
+    color: rgba(255, 255, 255, 0.86);
+}
+
+.sipres-ui2-approved.finanzas-prefacturas-page .finanzas-prefacturas-table thead th {
+    color: #0b1220;
+    background: var(--ui2-table-head, #f3f4f6);
+    border-color: var(--ui2-border, #d1d5db);
+}
+
+.sipres-ui2-approved.finanzas-prefacturas-page .finanzas-live-search-empty {
+    min-height: 150px;
+    border-top: 1px solid var(--ui2-border, #d1d5db);
+    border-radius: 0;
+}
+
+@media (max-width: 991.98px) {
+    .sipres-ui2-approved.finanzas-workspace {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "title" "actions" "search" "content";
+    }
+
+    .finanzas-workspace-actions {
+        justify-content: flex-start;
+    }
+
+    .sipres-ui2-approved.finanzas-workspace--no-search {
+        grid-template-areas: "title" "actions" "content";
+    }
+}
+
+@media (max-width: 575.98px) {
+    .finanzas-workspace-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .finanzas-workspace-actions .sipres-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .sipres-ui2-approved.finanzas-prefacturas-page .finanzas-prefacturas-table {
+        min-width: 980px;
+    }
+
+    .sipres-ui2-approved.finanzas-emisores-page .finanzas-emisores-table,
+    .sipres-ui2-approved.finanzas-emisor-detail-page .finanzas-catalog-table {
+        min-width: 850px;
+    }
+}
+
+/* Finanzas 1.3B.2 — selector de emisor para prefactura (no fiscal). */
+.finanzas-emisor-modal .modal-dialog { max-width: 590px; }
+.finanzas-emisor-modal .modal-content {
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 10px;
+    box-shadow: none;
+    overflow: hidden;
+}
+.finanzas-emisor-modal .modal-header {
+    background: #001d6c;
+    border-bottom: 1px solid #001d6c;
+    color: #fff;
+}
+.finanzas-emisor-modal .modal-header .sipres-modal__title,
+.finanzas-emisor-modal .modal-header .sipres-modal__icon,
+.finanzas-emisor-modal .modal-header .finanzas-emisor-modal__subtitle { color: #fff; }
+.finanzas-emisor-modal .modal-header .btn-close { filter: invert(1) grayscale(1) brightness(2); }
+.finanzas-emisor-modal__subtitle { margin: 2px 0 0; font-size: .85rem; }
+.finanzas-emisor-modal__aviso {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 12px;
+    background: #eff6ff;
+    border: 1px solid #93c5fd;
+    border-radius: 6px;
+    color: #1e3a8a;
+}
+.finanzas-emisor-modal__aviso p { margin: 3px 0 0; font-size: .85rem; }
+.finanzas-emisor-modal__introduccion { margin: 12px 0 8px; font-weight: 600; font-size: .9rem; }
+.finanzas-emisor-modal__opciones { display: grid; gap: 8px; min-width: 0; }
+.finanzas-emisor-modal__opcion {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 12px;
+    cursor: pointer;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: #fff;
+}
+.finanzas-emisor-modal__opcion:focus-within { outline: 2px solid #0f62ff; outline-offset: 1px; }
+.finanzas-emisor-modal__opcion:has(input:checked) { border-color: #0f62ff; background: #eff6ff; }
+.finanzas-emisor-modal__opcion .form-check-input { margin-left: 0; flex-shrink: 0; }
+.finanzas-emisor-modal__identidad { display: grid; gap: 3px; min-width: 0; }
+.finanzas-emisor-modal__razon { font-size: .85rem; overflow-wrap: anywhere; }
+.finanzas-emisor-modal__rfc { color: #4b5563; font-size: .8rem; }
+.finanzas-emisor-modal__vacio { display: flex; gap: 10px; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; }
+.finanzas-emisor-modal__vacio p { margin: 4px 0 0; font-size: .85rem; }
+.finanzas-emisor-modal .modal-footer { border-top: 1px solid #d1d5db; }
+@media (max-width: 575.98px) {
+    .finanzas-emisor-modal .modal-footer { display: flex; flex-direction: column-reverse; align-items: stretch; }
+    .finanzas-emisor-modal .modal-footer .sipres-btn { width: 100%; justify-content: center; }
+}
+
+
+/* FIX_FINANZAS_EMISOR_MODAL_HEADER_UI20_20261118 */
+/* Especificidad superior a .sipres-modal .modal-header. Solo este modal. */
+.sipres-modal.finanzas-emisor-modal .modal-content > form > .modal-header {
+    background: #001d6c !important;
+    border-bottom-color: #001d6c !important;
+    color: #ffffff !important;
+}
+.sipres-modal.finanzas-emisor-modal .modal-content > form > .modal-header .sipres-modal__title,
+.sipres-modal.finanzas-emisor-modal .modal-content > form > .modal-header .finanzas-emisor-modal__subtitle,
+.sipres-modal.finanzas-emisor-modal .modal-content > form > .modal-header .sipres-modal__icon {
+    color: #ffffff !important;
+}
+.sipres-modal.finanzas-emisor-modal .modal-content > form > .modal-header .sipres-modal__icon {
+    background: rgba(255, 255, 255, 0.14);
+}
+.sipres-modal.finanzas-emisor-modal .modal-content > form > .modal-header .btn-close {
+    filter: brightness(0) invert(1) !important;
+    opacity: 0.9;
+}
+.sipres-modal.finanzas-emisor-modal .modal-content > form > .modal-header .btn-close:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+}
+
+
+/* FINANZAS_CONFIG_MODAL_V1_20261118: formulario fiscal en el detalle de emisor. */
+.sipres-ui2-approved .finanzas-configuracion-modal .modal-dialog,
+.finanzas-configuracion-modal .modal-dialog {
+    max-width: min(720px, calc(100vw - 24px));
+}
+.finanzas-configuracion-modal .modal-content {
+    border: 1px solid #d4ddeb;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 12px 32px rgba(0, 29, 108, 0.18);
+}
+.sipres-modal.finanzas-configuracion-modal .modal-content > .modal-header,
+.finanzas-configuracion-modal .finanzas-configuracion-modal__header {
+    background-color: #001d6c !important;
+    color: #fff !important;
+    border-bottom: 1px solid #001d6c !important;
+    padding: 14px 16px;
+}
+.finanzas-configuracion-modal .modal-title,
+.finanzas-configuracion-modal .finanzas-configuracion-modal__subtitle {
+    color: #fff !important;
+}
+.finanzas-configuracion-modal .modal-title {
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+.finanzas-configuracion-modal .finanzas-configuracion-modal__subtitle {
+    margin: 3px 0 0;
+    font-size: .85rem;
+    opacity: .9;
+}
+.finanzas-configuracion-modal .modal-header .btn-close {
+    filter: brightness(0) invert(1) !important;
+    opacity: .95;
+}
+.finanzas-configuracion-modal .modal-body { padding: 16px; }
+.finanzas-configuracion-modal .finanzas-form { padding: 0; }
+.finanzas-configuracion-modal .finanzas-form [hidden] { display: none !important; }
+.finanzas-configuracion-modal .modal-footer {
+    border-top: 1px solid #d4ddeb;
+    padding: 12px 16px;
+    gap: 8px;
+}
+.finanzas-configuracion-modal .finanzas-form .form-control,
+.finanzas-configuracion-modal .finanzas-form .form-select { width: 100%; }
+@media (max-width: 575.98px) {
+    .finanzas-configuracion-modal .modal-dialog { margin: 8px auto; max-width: calc(100vw - 16px); }
+    .finanzas-configuracion-modal .modal-footer { flex-direction: column-reverse; align-items: stretch; }
+    .finanzas-configuracion-modal .modal-footer .sipres-btn { width: 100%; justify-content: center; }
+}
+
+/* Finanzas 1.3B.2A — segundo paso de selección, todavía de solo lectura. */
+.finanzas-cotizacion-modal .modal-dialog {
+    max-width: min(920px, calc(100vw - 24px));
+}
+
+.finanzas-cotizacion-modal .modal-content {
+    overflow: hidden;
+    border: 1px solid #d1d5db;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 4px 12px rgba(0, 29, 108, 0.1);
+}
+
+.sipres-modal.finanzas-cotizacion-modal .modal-content > .modal-header {
+    color: #fff;
+    background: #001d6c;
+    border-bottom: 1px solid #001d6c;
+}
+
+.finanzas-cotizacion-modal .modal-header :is(.sipres-modal__title, .sipres-modal__icon, .finanzas-cotizacion-modal__subtitle) {
+    color: #fff;
+}
+
+.finanzas-cotizacion-modal .modal-header .btn-close {
+    filter: brightness(0) invert(1);
+}
+
+.finanzas-cotizacion-modal__subtitle {
+    margin: 2px 0 0;
+    font-size: .85rem;
+}
+
+.finanzas-cotizacion-modal__aviso {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    color: #0a2472;
+    background: #f5f7fa;
+    border: 1px solid #aec1df;
+    border-radius: 6px;
+}
+
+/* Finanzas 1.3B.2 — editor operativo de prefactura independiente. */
+.sipres-ui2-approved.finanzas-prefactura-editor {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 4px;
+    background: #f5f7fa;
+    box-sizing: border-box;
+}
+
+.finanzas-prefactura-editor__form {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+}
+
+.finanzas-prefactura-editor__header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 14px 16px;
+    border: none;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: none;
+}
+
+.finanzas-prefactura-editor__heading { min-width: 0; }
+
+.finanzas-prefactura-editor__title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 3px;
+}
+
+.finanzas-prefactura-editor__title-row h1 {
+    margin: 0;
+    color: #0b1220;
+    font-size: clamp(1.55rem, 2.1vw, 2.15rem);
+    font-weight: 800;
+    letter-spacing: -.025em;
+    line-height: 1.12;
+}
+
+.finanzas-prefactura-editor__heading > p {
+    margin: 4px 0 0;
+    color: #555c63;
+    font-size: .9rem;
+}
+
+.finanzas-prefactura-editor__emisor {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 8px;
+    color: #1f2933;
+    font-size: .82rem;
+}
+
+.finanzas-prefactura-editor__emisor i { color: #0f62ff; }
+.finanzas-prefactura-editor__emisor strong { color: #001d6c; }
+
+.finanzas-prefactura-editor__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.finanzas-prefactura-editor__notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 9px 12px;
+    color: #0a2472;
+    border: 1px solid #aec1df;
+    border-radius: 8px;
+    background: #f3f4f6;
+    font-size: .84rem;
+}
+
+.finanzas-prefactura-editor__notice i {
+    flex: 0 0 auto;
+    color: #0f62ff;
+}
+
+.finanzas-prefactura-editor__errors { margin: 0; }
+
+.finanzas-prefactura-editor__identity-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 4px;
+    min-width: 0;
+}
+
+.finanzas-prefactura-panel {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid #d1d5db;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(11, 18, 32, .08);
+}
+
+.finanzas-prefactura-panel__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 50px;
+    padding: 9px 12px;
+    color: #fff;
+    border-bottom: 1px solid #001d6c;
+    background: #001d6c;
+}
+
+.finanzas-prefactura-panel__header > div,
+.finanzas-prefactura-panel__heading > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.finanzas-prefactura-panel__header h2 {
+    margin: 0;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 750;
+}
+
+.finanzas-prefactura-panel__header > span,
+.finanzas-prefactura-panel__heading > span {
+    color: rgba(255, 255, 255, .86);
+    font-size: .78rem;
+}
+
+.finanzas-prefactura-panel__header--actions { align-items: center; }
+.finanzas-prefactura-panel__header--actions .sipres-btn {
+    flex: 0 0 auto;
+    color: #001d6c;
+    border-color: #fff;
+    background: #fff;
+}
+
+.finanzas-prefactura-panel__body {
+    min-width: 0;
+    padding: 12px;
+}
+
+.finanzas-prefactura-meta,
+.finanzas-receptor-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    margin: 0 0 10px;
+    overflow: hidden;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: #d1d5db;
+}
+
+.finanzas-receptor-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 10px 0 0;
+}
+
+.finanzas-prefactura-meta > div,
+.finanzas-receptor-summary > div {
+    min-width: 0;
+    padding: 8px 9px;
+    background: #f5f7fa;
+}
+
+.finanzas-prefactura-meta dt,
+.finanzas-receptor-summary dt,
+.finanzas-prefactura-totals dt {
+    margin: 0 0 2px;
+    color: #555c63;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+}
+
+.finanzas-prefactura-meta dd,
+.finanzas-receptor-summary dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: #0b1220;
+    font-size: .83rem;
+    font-weight: 650;
+}
+
+.finanzas-receptor-summary__wide { grid-column: 1 / -1; }
+
+.finanzas-prefactura-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    min-width: 0;
+}
+
+.finanzas-prefactura-field { min-width: 0; }
+.finanzas-prefactura-field--wide { grid-column: 1 / -1; }
+
+.finanzas-prefactura-field > label {
+    display: block;
+    margin-bottom: 4px;
+    color: #1f2933;
+    font-size: .78rem;
+    font-weight: 700;
+}
+
+.finanzas-prefactura-field > small {
+    display: block;
+    margin-top: 3px;
+    color: #767e87;
+    font-size: .72rem;
+}
+
+.finanzas-prefactura-editor :is(.form-control, .form-select) {
+    min-height: 38px;
+    border-color: #b0b7c1;
+    border-radius: 6px;
+    color: #0b1220;
+    background-color: #fff;
+    font-size: .82rem;
+}
+
+.finanzas-prefactura-editor :is(.form-control, .form-select):focus {
+    border-color: #0f62ff;
+    box-shadow: 0 0 0 3px rgba(15, 98, 255, .14);
+}
+
+.finanzas-prefactura-editor textarea.form-control { min-height: 58px; resize: vertical; }
+
+.finanzas-receptor-summary__status {
+    margin: 7px 0 0;
+    color: #555c63;
+    font-size: .74rem;
+}
+
+.finanzas-receptor-summary__status.is-warning { color: #9a6700; font-weight: 650; }
+
+.finanzas-prefactura-concepts__body { padding: 0; }
+
+.finanzas-prefactura-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    outline: none;
+}
+
+.finanzas-prefactura-table-wrap:focus-visible {
+    box-shadow: inset 0 0 0 3px rgba(15, 98, 255, .2);
+}
+
+.finanzas-prefactura-concepts-table {
+    width: 100%;
+    min-width: 1180px;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.finanzas-prefactura-concepts-table th {
+    padding: 9px 8px;
+    color: #0b1220;
+    border-bottom: 1px solid #d1d5db;
+    background: #f3f4f6;
+    font-size: .7rem;
+    font-weight: 800;
+    letter-spacing: .02em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.finanzas-prefactura-concepts-table td {
+    padding: 8px;
+    vertical-align: top;
+    border-bottom: 1px solid #d1d5db;
+    background: #fff;
+}
+
+.finanzas-prefactura-concepts-table tbody tr:last-child td { border-bottom: 0; }
+.finanzas-prefactura-concepts-table th:nth-child(1) { width: 42px; }
+.finanzas-prefactura-concepts-table th:nth-child(2) { width: 330px; }
+.finanzas-prefactura-concepts-table th:nth-child(3) { width: 110px; }
+.finanzas-prefactura-concepts-table th:nth-child(4) { width: 180px; }
+.finanzas-prefactura-concepts-table th:nth-child(5) { width: 135px; }
+.finanzas-prefactura-concepts-table th:nth-child(6) { width: 120px; }
+.finanzas-prefactura-concepts-table th:nth-child(7) { width: 180px; }
+.finanzas-prefactura-concepts-table th:nth-child(8) { width: 72px; text-align: center; }
+
+.finanzas-prefactura-concepts-table__number {
+    color: #001d6c;
+    font-weight: 800;
+    text-align: center;
+}
+
+.finanzas-prefactura-concepts-table__description textarea { min-height: 58px; }
+
+.finanzas-prefactura-concepts-table__sat {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    margin-top: 5px;
+}
+
+.finanzas-prefactura-concepts-table__sat label {
+    margin: 0;
+    color: #555c63;
+    font-size: .7rem;
+    font-weight: 700;
+}
+
+.finanzas-prefactura-concepts-table__amount {
+    color: #001d6c;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.finanzas-prefactura-concepts-table__amount output {
+    display: block;
+    padding-top: 9px;
+}
+
+.finanzas-prefactura-concepts-table__action { text-align: center; }
+
+.finanzas-prefactura-editor__footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 410px);
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(11, 18, 32, .08);
+}
+
+.finanzas-prefactura-editor__footer > p {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin: 0;
+    color: #555c63;
+    font-size: .78rem;
+}
+
+.finanzas-prefactura-editor__footer > p i { color: #0f62ff; }
+
+.finanzas-prefactura-totals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid #aec1df;
+    border-radius: 7px;
+    background: #aec1df;
+}
+
+.finanzas-prefactura-totals > div {
+    min-width: 0;
+    padding: 8px 10px;
+    background: #f5f7fa;
+}
+
+.finanzas-prefactura-totals dd {
+    margin: 0;
+    color: #001d6c;
+    font-size: .96rem;
+    font-weight: 800;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.finanzas-prefactura-totals__total { background: #aec1df !important; }
+.finanzas-prefactura-totals__total dt,
+.finanzas-prefactura-totals__total dd { color: #001d6c; }
+
+@media (max-width: 991.98px) {
+    .finanzas-prefactura-editor__header,
+    .finanzas-prefactura-editor__identity-grid,
+    .finanzas-prefactura-editor__footer {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .finanzas-prefactura-editor__actions { justify-content: flex-start; }
+    .finanzas-prefactura-editor__footer > p { order: 2; }
+}
+
+@media (max-width: 575.98px) {
+    .finanzas-prefactura-editor__header { padding: 12px; }
+    .finanzas-prefactura-editor__actions { align-items: stretch; flex-direction: column-reverse; }
+    .finanzas-prefactura-editor__actions .sipres-btn { width: 100%; justify-content: center; }
+    .finanzas-prefactura-meta,
+    .finanzas-receptor-summary,
+    .finanzas-prefactura-fields,
+    .finanzas-prefactura-totals { grid-template-columns: minmax(0, 1fr); }
+    .finanzas-receptor-summary__wide,
+    .finanzas-prefactura-field--wide { grid-column: auto; }
+    .finanzas-prefactura-panel__header--actions { align-items: stretch; flex-direction: column; }
+    .finanzas-prefactura-panel__header--actions .sipres-btn { width: 100%; justify-content: center; }
+}
+
+.finanzas-cotizacion-modal__aviso p {
+    margin: 0;
+    font-size: .84rem;
+}
+
+.finanzas-cotizacion-modal__herramientas {
+    display: grid;
+    grid-template-columns: minmax(260px, 1.5fr) repeat(2, minmax(175px, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.finanzas-cotizacion-modal__busqueda,
+.finanzas-cotizacion-modal__busqueda .sipres-table-search__input,
+.finanzas-cotizacion-modal__herramientas .form-select {
+    width: 100%;
+    min-width: 0;
+}
+
+.finanzas-cotizacion-modal__resultados {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    max-height: min(50vh, 470px);
+    overflow-y: auto;
+}
+
+.finanzas-cotizacion-modal__item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 11px 12px;
+    cursor: pointer;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+}
+
+.finanzas-cotizacion-modal__item:focus-within {
+    outline: 2px solid #0f62ff;
+    outline-offset: 1px;
+}
+
+.finanzas-cotizacion-modal__item:has(input:checked) {
+    background: #f5f7fa;
+    border-color: #0f62ff;
+}
+
+.finanzas-cotizacion-modal__item.is-disabled {
+    cursor: not-allowed;
+}
+
+.finanzas-cotizacion-modal__item.is-disabled .finanzas-cotizacion-modal__contenido {
+    opacity: .78;
+}
+
+.finanzas-cotizacion-modal__contenido {
+    display: grid;
+    gap: 3px;
+    width: 100%;
+    min-width: 0;
+}
+
+.finanzas-cotizacion-modal__cabecera {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.finanzas-cotizacion-modal__cabecera strong {
+    color: #001d6c;
+}
+
+.finanzas-cotizacion-modal__cliente {
+    color: #0b1220;
+    font-weight: 700;
+}
+
+.finanzas-cotizacion-modal__asunto,
+.finanzas-cotizacion-modal__meta,
+.finanzas-cotizacion-modal__motivo {
+    overflow-wrap: anywhere;
+}
+
+.finanzas-cotizacion-modal__asunto,
+.finanzas-cotizacion-modal__meta {
+    color: #555c63;
+    font-size: .82rem;
+}
+
+.finanzas-cotizacion-modal__motivo {
+    margin-top: 3px;
+    color: #1f2933;
+    font-size: .83rem;
+}
+
+.finanzas-cotizacion-modal__vacio {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 16px;
+    color: #555c63;
+    background: #f5f7fa;
+    border: 1px dashed #a5adb7;
+    border-radius: 6px;
+}
+
+.finanzas-cotizacion-modal__vacio[hidden],
+.finanzas-cotizacion-modal__item[hidden] {
+    display: none;
+}
+
+.finanzas-cotizacion-modal__vacio p {
+    margin: 3px 0 0;
+    font-size: .84rem;
+}
+
+.finanzas-cotizacion-modal__footer {
+    flex-wrap: wrap;
+    border-top: 1px solid #d1d5db;
+}
+
+.finanzas-cotizacion-modal__independiente {
+    display: inline-flex;
+}
+
+@media (max-width: 767.98px) {
+    .finanzas-cotizacion-modal__herramientas {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .finanzas-cotizacion-modal__footer,
+    .finanzas-cotizacion-modal__independiente {
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .finanzas-cotizacion-modal__footer .sipres-btn {
+        justify-content: center;
+        width: 100%;
+    }
+}
+
+
+/* 2026-11-24: Mesa del facturador independiente y búsqueda SAT, solo esta pantalla. */
+.finanzas-facturador .finanzas-prefactura-editor__header {
+    border: 0; box-shadow: none; background: transparent; padding: 12px 14px;
+}
+.finanzas-facturador .finanzas-prefactura-editor__title-row h1 { color: #001d6c; }
+.finanzas-facturador-origen {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 12px 14px; border: 1px solid #d7dfeb;
+    background: #fff; border-radius: 9px;
+}
+.finanzas-facturador-origen__info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.finanzas-facturador-origen__info > i { color: #0f62ff; font-size: 1.25rem; }
+.finanzas-facturador-origen__info strong { display: block; color: #001d6c; font-size: .9rem; }
+.finanzas-facturador-origen__info span { display: block; color: #555c63; font-size: .77rem; }
+.finanzas-facturador .finanzas-prefactura-editor__identity-grid {
+    grid-template-columns: minmax(0, 1.55fr) minmax(300px, .85fr);
+    gap: 8px;
+}
+.finanzas-facturador .finanzas-prefactura-panel__header { min-height: 42px; }
+.finanzas-facturador-seguimiento__aviso {
+    font-size: .75rem; line-height: 1.5; color: #5f6872; margin: 12px 0 0;
+    padding: 9px; background: #f5f7fa; border-left: 3px solid #0f62ff;
+}
+.finanzas-facturador .finanzas-prefactura-concepts-table {
+    table-layout: fixed; min-width: 1450px;
+}
+.finanzas-facturador .finanzas-prefactura-concepts-table th {
+    background: #001d6c; color: #fff; border-bottom-color: #001d6c;
+    white-space: normal;
+}
+.finanzas-facturador .finanzas-prefactura-concepts-table th:nth-child(1) { width: 44px; }
+.finanzas-facturador .finanzas-prefactura-concepts-table th:nth-child(2) { width: 180px; }
+.finanzas-facturador .finanzas-prefactura-concepts-table th:nth-child(3) { width: 280px; }
+.finanzas-facturador .finanzas-prefactura-concepts-table th:nth-child(4) { width: 110px; }
+.finanzas-facturador .finanzas-prefactura-concepts-table th:nth-child(5) { width: 160px; }
+.finanzas-facturador .finanzas-prefactura-concepts-table th:nth-child(6) { width: 130px; }
+.finanzas-facturador .finanzas-prefactura-concepts-table th:nth-child(7) { width: 166px; }
+.finanzas-facturador .finanzas-prefactura-concepts-table th:nth-child(8) { width: 124px; }
+.finanzas-facturador .finanzas-prefactura-concepts-table th:nth-child(9) { width: 74px; text-align: center; }
+.finanzas-facturador .finanzas-prefactura-concepts-table__sat-column { position: relative; }
+.finanzas-facturador .finanzas-sat-search { width: 100%; min-width: 0; }
+.finanzas-facturador .finanzas-sat-selected {
+    display: block; margin-top: 5px; color: #66727c;
+    font-size: .71rem; line-height: 1.35; overflow-wrap: anywhere;
+}
+.finanzas-facturador .finanzas-sat-selected.is-warning { color: #986308; }
+.finanzas-sat-popover {
+    box-sizing: border-box; position: fixed; z-index: 30000; overflow-y: auto;
+    overscroll-behavior: contain; background: #fff;
+    border: 1px solid #8aa7d3; border-radius: 7px;
+    box-shadow: 0 12px 30px rgba(11, 24, 57, .2); padding: 4px;
+}
+.finanzas-sat-popover[hidden] { display: none !important; }
+.finanzas-sat-popover__status { color: #536176; font-size: .82rem; padding: 10px; }
+.finanzas-sat-popover__item {
+    display: flex; flex-direction: column; align-items: flex-start; width: 100%;
+    background: #fff; border: 0; border-radius: 5px; padding: 8px 10px;
+    color: #1b2940; cursor: pointer; text-align: left; gap: 2px;
+}
+.finanzas-sat-popover__item strong { color: #001d6c; font-size: .85rem; }
+.finanzas-sat-popover__item span { color: #4b5b70; font-size: .78rem; line-height: 1.35; }
+.finanzas-sat-popover__item:hover,
+.finanzas-sat-popover__item:focus-visible,
+.finanzas-sat-popover__item.is-highlighted { background: #e9f1ff; outline: none; }
+.finanzas-facturador-resumen {
+    display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    align-items: stretch; gap: 8px;
+}
+.finanzas-facturador-resumen .finanzas-prefactura-panel__body { padding: 12px; }
+.finanzas-facturador-resumen .finanzas-prefactura-totals {
+    display: grid; grid-template-columns: minmax(0, 1fr); background: transparent;
+    border: 0; gap: 0;
+}
+.finanzas-facturador-resumen .finanzas-prefactura-totals > div {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 10px; padding: 8px 10px; border-bottom: 1px solid #d5dce8;
+}
+.finanzas-facturador-resumen .finanzas-prefactura-totals > div:last-child { border-bottom: 0; }
+.finanzas-facturador-resumen .finanzas-prefactura-totals dt { font-size: .77rem; }
+.finanzas-facturador-resumen .finanzas-prefactura-totals dd { font-size: 1rem; }
+.finanzas-facturador-resumen .finanzas-prefactura-totals__total {
+    border-radius: 6px; background: #c4d8f7 !important;
+}
+.finanzas-facturador-resumen .finanzas-prefactura-totals__total :is(dt,dd) {
+    font-size: 1.05rem; color: #001d6c;
+}
+.finanzas-facturador-calculo {
+    margin: 10px 0 0; color: #626e7d; font-size: .73rem;
+}
+.finanzas-facturador-calculo i { color: #0f62ff; }
+.finanzas-facturador-acciones {
+    display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap;
+    gap: 10px; padding: 10px 12px; background: #eaf0f8; border-radius: 8px;
+}
+.finanzas-facturador-acciones .sipres-btn:first-child { margin-right: auto; }
+@media (max-width: 991.98px) {
+    .finanzas-facturador .finanzas-prefactura-editor__identity-grid,
+    .finanzas-facturador-resumen { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 575.98px) {
+    .finanzas-facturador-acciones { align-items: stretch; flex-direction: column-reverse; }
+    .finanzas-facturador-acciones .sipres-btn { width: 100%; justify-content: center; }
+    .finanzas-facturador-acciones .sipres-btn:first-child { margin: 0; }
+}
+
+
+/* Mesa de prefacturacion V2: tabla compacta y editor de partidas en dialogo nativo. */
+.finanzas-facturador-v2 .finanzas-prefactura-editor__header { padding: 8px 12px; }
+.finanzas-facturador-v2 .finanzas-prefactura-panel__header { min-height: 38px; padding: 8px 12px; }
+.finanzas-facturador-v2 .finanzas-prefactura-panel__header h2 { font-size: .92rem; }
+.finanzas-facturador-v2 .finanzas-prefactura-panel__body { padding: 10px 12px; }
+.finanzas-facturador-v2 .finanzas-receptor-summary {
+    border: 0; background: #fff; gap: 5px; overflow: visible;
+}
+.finanzas-facturador-v2 .finanzas-receptor-summary > div {
+    border: 1px solid #e4e9f2; border-radius: 5px; background: #f8faff;
+    padding: 6px 8px;
+}
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table {
+    table-layout: fixed; min-width: 1040px;
+}
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table th {
+    padding: 9px 10px; white-space: nowrap;
+}
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table td {
+    padding: 10px 10px; vertical-align: middle; line-height: 1.35;
+}
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table tbody tr:nth-child(even) td { background:#f8faff; }
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table tbody tr.is-concept-incomplete td { background:#fffdf7; }
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table tbody tr.is-concept-error td { background:#fff0f0; }
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table th:nth-child(1) {width: 44px;}
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table th:nth-child(2) {width: 116px;}
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table th:nth-child(3) {width: auto;}
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table th:nth-child(4) {width: 86px;}
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table th:nth-child(5) {width: 124px;}
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table th:nth-child(6) {width: 135px;}
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table th:nth-child(7) {width: 70px;}
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table th:nth-child(8) {width: 131px;}
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table th:nth-child(9) {width: 91px; text-align:center;}
+.finanzas-facturador-v2 .finanzas-prefactura-concepts-table__amount output {padding:0;}
+.finanzas-v2-sat strong {color:#001d6c;font-size:.86rem;}
+.finanzas-v2-descripcion {font-size:.85rem;color:#111c32;overflow-wrap:anywhere;}
+.finanzas-v2-descripcion span {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+.finanzas-v2-num {font-variant-numeric:tabular-nums;}
+.finanzas-v2-fiscal {font-size:.84rem;}
+.finanzas-v2-actions {display:flex;justify-content:center;gap:5px;}
+.finanzas-v2-icon {
+    display:inline-grid;place-items:center;width:31px;height:30px;cursor:pointer;
+    background:#fff;border:1px solid #c5d4eb;border-radius:6px;color:#0f62ff;
+}
+.finanzas-v2-icon:hover,.finanzas-v2-icon:focus-visible {background:#eaf2ff;outline:2px solid #0f62ff;outline-offset:1px;}
+.finanzas-v2-icon--delete {color:#bd1e32;border-color:#e4c4c7;}
+.finanzas-v2-icon--delete:hover {background:#fff1f2;}
+.finanzas-v2-fieldstore[hidden] {display:none!important;}
+.finanzas-v2-table-hint {margin:10px 2px 0;font-size:.75rem;color:#657186;}
+.finanzas-v2-table-hint i {color:#0f62ff;margin-right:4px;}
+.finanzas-v2-dialog {
+    position:fixed;inset:0;margin:auto;border:0;border-radius:12px;padding:0;
+    width:min(760px, calc(100vw - 24px));max-width:calc(100vw - 24px);
+    max-height:min(90vh, 820px);overflow:visible;
+    background:white;color:#0b1220;box-shadow:0 22px 70px rgba(0,10,40,.28);
+}
+.finanzas-v2-dialog:not([open]) {display:none!important;}
+.finanzas-v2-dialog::backdrop {background:rgba(6,18,43,.58);}
+.finanzas-v2-dialog__heading {
+    display:flex;justify-content:space-between;align-items:center;gap:15px;
+    background:#001d6c;color:#fff;padding:14px 20px;border-radius:12px 12px 0 0;
+}
+.finanzas-v2-dialog__heading h2 {font-size:1.15rem;margin:1px 0 0;color:#fff;font-weight:750;}
+.finanzas-v2-dialog__kicker {font-size:.73rem;letter-spacing:.025em;color:#d6e5ff;}
+.finanzas-v2-dialog__close {flex:0 0 auto;color:#fff;border-color:rgba(255,255,255,.4);background:transparent;}
+.finanzas-v2-dialog__close:hover {background:#1546a4;color:#fff;}
+.finanzas-v2-dialog__body {padding:18px 20px;max-height:calc(min(90vh, 820px) - 150px);overflow-y:auto;overscroll-behavior:contain;}
+.finanzas-v2-dialog__lead {margin:0 0 12px;color:#5c6574;font-size:.82rem;}
+.finanzas-v2-dialog .finanzas-v2-fieldstore {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 14px;
+}
+.finanzas-v2-field {min-width:0;}
+.finanzas-v2-field label {display:block;font-size:.81rem;font-weight:700;color:#172d50;margin-bottom:5px;}
+.finanzas-v2-field .form-control,.finanzas-v2-field .form-select {width:100%;min-width:0;}
+.finanzas-v2-field--sat,.finanzas-v2-field--description,.finanzas-v2-full {grid-column:1/-1;}
+.finanzas-v2-field--description textarea {min-height:80px;max-height:190px;}
+.finanzas-v2-help {margin:0;color:#637086;font-size:.74rem;}
+.finanzas-v2-dialog__error {border:1px solid #eec9c9;border-radius:5px;color:#9b2031;background:#fff1f2;padding:9px;margin:12px 0 0;font-size:.82rem;}
+.finanzas-v2-dialog__error[hidden] {display:none;}
+.finanzas-v2-dialog__footer {
+    display:flex;justify-content:flex-end;gap:10px;padding:12px 20px;
+    background:#f5f8fd;border-radius:0 0 12px 12px;border-top:1px solid #dce4f1;
+}
+@media (max-width: 650px) {
+    .finanzas-v2-dialog__body {padding:13px;}
+    .finanzas-v2-dialog__heading {padding:12px 13px;}
+    .finanzas-v2-dialog .finanzas-v2-fieldstore {grid-template-columns:1fr;}
+    .finanzas-v2-dialog__footer {flex-direction:column-reverse;padding:10px 13px;}
+    .finanzas-v2-dialog__footer .sipres-btn {justify-content:center;width:100%;}
+}
+
+/* Regularización fiscal vinculada: alcance exclusivo de las nuevas pantallas. */
+.finanzas-fiscal-page { width:100%; max-width:none; min-width:0; margin:0; }
+.finanzas-fiscal-page .sipres-page-header { margin-bottom:14px; }
+.finanzas-fiscal-page .finanzas-panel-count {
+    display:inline-flex;align-items:center;min-height:30px;padding:5px 11px;
+    border-radius:999px;background:#fff;color:#001d6c;font-weight:700;white-space:nowrap;
+}
+.finanzas-fiscal-form-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+.finanzas-fiscal-span {grid-column:1/-1;}
+.finanzas-fiscal-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;}
+.finanzas-fiscal-summary>div {min-width:0;border:1px solid #dce3ee;border-radius:8px;padding:10px;background:#f8fafc;}
+.finanzas-fiscal-summary dt {font-size:.75rem;color:#58657a;text-transform:uppercase;letter-spacing:.03em;}
+.finanzas-fiscal-summary dd {margin:4px 0 0;color:#172033;overflow-wrap:anywhere;}
+.finanzas-fiscal-diff {display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:14px;padding:12px;border-left:4px solid #0f62fe;background:#eef4ff;color:#172033;}
+.finanzas-fiscal-diff strong {flex-basis:100%;color:#001d6c;}
+.finanzas-fiscal-actions {display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;}
+.finanzas-fiscal-kpis {display:grid;grid-template-columns:repeat(2,minmax(0,220px));gap:12px;margin-bottom:12px;}
+.finanzas-fiscal-kpis .sipres-panel__header {padding:9px 12px;}
+.finanzas-fiscal-kpis .sipres-panel__header h2 {font-size:.82rem;margin:0;color:#fff;}
+.finanzas-fiscal-kpis .sipres-panel__body {padding:10px 14px;}
+.finanzas-fiscal-kpis .sipres-panel__body strong {font-size:1.45rem;color:#001d6c;}
+.finanzas-fiscal-toolbar {display:flex;gap:10px;align-items:center;padding:12px;background:#fff;border-bottom:1px solid #e1e6ee;}
+.finanzas-fiscal-toolbar .sipres-table-search {flex:1;min-width:0;}
+.finanzas-local-count {white-space:nowrap;color:#001d6c;font-weight:700;}
+.finanzas-fiscal-picker {position:relative;min-width:220px;}
+.finanzas-fiscal-picker__results {
+    position:absolute;z-index:20;top:calc(100% + 4px);left:0;right:0;
+    max-height:260px;overflow:auto;background:#fff;border:1px solid #b9c5d8;
+    border-radius:8px;box-shadow:0 12px 30px rgba(12,35,75,.18);padding:5px;
+}
+.finanzas-fiscal-picker__results p {margin:0;padding:10px;color:#5f6d82;font-size:.82rem;}
+.finanzas-fiscal-picker__option {display:grid;width:100%;gap:2px;border:0;border-radius:6px;background:#fff;text-align:left;padding:8px;color:#172033;}
+.finanzas-fiscal-picker__option:hover,.finanzas-fiscal-picker__option:focus-visible {background:#edf4ff;outline:2px solid #0f62fe;outline-offset:-2px;}
+.finanzas-fiscal-picker__option strong {color:#001d6c;}
+.finanzas-fiscal-picker__option span,.finanzas-fiscal-picker__option small {font-size:.78rem;}
+.finanzas-fiscal-page .sipres-modal .modal-header {background:#001d6c;color:#fff;}
+.finanzas-fiscal-page .sipres-modal .modal-header h2,
+.finanzas-fiscal-page .sipres-modal .modal-header p,
+.finanzas-fiscal-page .sipres-modal .modal-header i {color:#fff;}
+.finanzas-fiscal-page .sipres-modal .btn-close {filter:brightness(0) invert(1);opacity:1;}
+@media (max-width: 767.98px) {
+    .finanzas-fiscal-form-grid,.finanzas-fiscal-summary {grid-template-columns:1fr;}
+    .finanzas-fiscal-kpis {grid-template-columns:repeat(2,minmax(0,1fr));}
+    .finanzas-fiscal-toolbar {align-items:stretch;flex-direction:column;}
+    .finanzas-fiscal-toolbar .sipres-btn {width:100%;justify-content:center;}
+}

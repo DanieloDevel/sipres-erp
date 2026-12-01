@@ -26,6 +26,8 @@
     --sipres-shadow-card: 0 8px 24px rgba(15, 23, 42, 0.055);
 
     /* SiPREs UI 2.0: contrato institucional para nuevos desarrollos. */
+    --sipres-space-compact: 5px;
+    --sipres-embed-gutter: 10px;
     --sipres-space-1: 0.25rem;
     --sipres-space-2: 0.5rem;
     --sipres-space-3: 0.75rem;

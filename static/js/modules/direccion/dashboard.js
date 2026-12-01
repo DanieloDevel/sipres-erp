@@ -54,9 +54,37 @@ document.addEventListener("DOMContentLoaded", () => {
         },
     };
 
-    const estadosCanvas = document.getElementById("chartEstados");
+    function tieneDatos(...series) {
+        return series.some((values) => (
+            Array.isArray(values)
+            && values.some((value) => Number(value) > 0)
+        ));
+    }
 
-    if (estadosCanvas && window.Chart) {
+    function prepararContenedorGrafica(canvas, ...series) {
+        if (!canvas) {
+            return false;
+        }
+
+        const container = canvas.closest("[data-chart-container]");
+        const emptyState = container?.querySelector("[data-chart-empty]");
+        const hayDatos = tieneDatos(...series);
+
+        canvas.hidden = !hayDatos;
+        if (emptyState) {
+            emptyState.hidden = hayDatos;
+        }
+
+        return hayDatos;
+    }
+
+    const estadosCanvas = document.getElementById("chartEstados");
+    const estadosTienenDatos = prepararContenedorGrafica(
+        estadosCanvas,
+        chartEstadosData.values
+    );
+
+    if (window.Chart && estadosTienenDatos) {
         new Chart(estadosCanvas, {
             type: "doughnut",
             data: {
@@ -100,8 +128,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const empresasCanvas = document.getElementById("chartEmpresas");
+    const empresasTienenDatos = prepararContenedorGrafica(
+        empresasCanvas,
+        chartEmpresasData.values
+    );
 
-    if (empresasCanvas && window.Chart) {
+    if (window.Chart && empresasTienenDatos) {
         new Chart(empresasCanvas, {
             type: "bar",
             data: {
@@ -146,8 +178,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const tendenciaCanvas = document.getElementById("chartTendencia");
+    const tendenciaTieneDatos = prepararContenedorGrafica(
+        tendenciaCanvas,
+        chartTendenciaData.completas,
+        chartTendenciaData.incidencias
+    );
 
-    if (tendenciaCanvas && window.Chart) {
+    if (window.Chart && tendenciaTieneDatos) {
         new Chart(tendenciaCanvas, {
             type: "line",
             data: {

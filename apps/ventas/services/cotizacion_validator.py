@@ -190,7 +190,6 @@ def validar_cotizacion(cotizacion):
         porcentaje = detalle.porcentaje_ganancia
         clave_sat = (detalle.clave_sat or "").strip()
         unidad = (detalle.unidad or "").strip()
-        unidad_sat = (detalle.unidad_sat or "").strip()
         nombre = obtener_nombre_detalle(detalle)
         descripcion = (detalle.descripcion or "").strip()
 
@@ -237,18 +236,6 @@ def validar_cotizacion(cotizacion):
                     codigo="SERVICIO_SIN_COSTO_ADICIONAL",
                     mensaje=(
                         f"La partida {detalle.partida} es un servicio sin costo adicional."
-                    ),
-                    detalle=detalle,
-                )
-            )
-
-        if costo <= Decimal("0.00"):
-            advertencias.append(
-                crear_incidencia(
-                    codigo="COSTO_CERO",
-                    mensaje=(
-                        f"La partida {detalle.partida} tiene costo interno "
-                        "en cero. Confirma que sea correcto."
                     ),
                     detalle=detalle,
                 )
@@ -321,17 +308,6 @@ def validar_cotizacion(cotizacion):
                     codigo="UNIDAD_VACIA",
                     mensaje=(
                         f"La partida {detalle.partida} no tiene unidad."
-                    ),
-                    detalle=detalle,
-                )
-            )
-
-        if not unidad_sat:
-            advertencias.append(
-                crear_incidencia(
-                    codigo="UNIDAD_SAT_VACIA",
-                    mensaje=(
-                        f"La partida {detalle.partida} no tiene unidad SAT."
                     ),
                     detalle=detalle,
                 )

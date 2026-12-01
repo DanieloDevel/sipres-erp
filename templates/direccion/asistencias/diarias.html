@@ -5,361 +5,327 @@
 {% block title %}Consulta de asistencias | Dirección{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}?v=20261120.5">
 {% endblock %}
 
 {% block content %}
-<section class="ui-page">
+<section class="direccion-asistencias-page sipres-page sipres-ui2-approved">
+  <form method="get"
+        id="direccionAsistenciasFilters"
+        data-loader="true"
+        data-loader-title="Cargando asistencias..."
+        data-loader-text="Consultando registros para Dirección.">
+    <input type="hidden" name="embed" value="1">
 
-    <div class="ui-header">
-        <div>
-            <h2>
-                <i class="bi bi-calendar-week"></i>
-                Consulta de asistencias
-            </h2>
-            <p>Vista de solo lectura para supervisión de asistencias diarias.</p>
-        </div>
+    <header class="sipres-page-header direccion-asistencias-page__header">
+      <div class="sipres-page-header__content">
+        <span class="sipres-page-eyebrow">
+          <i class="bi bi-building" aria-hidden="true"></i>
+          Dirección
+        </span>
+        <h1 class="sipres-page-title">
+          <i class="bi bi-calendar-week" aria-hidden="true"></i>
+          Consulta de asistencias
+        </h1>
+        <p class="sipres-page-subtitle">Vista de solo lectura para supervisión de asistencias diarias.</p>
+      </div>
+
+      <div class="sipres-page-actions">
+        <button type="button"
+                class="sipres-btn sipres-btn-outline"
+                data-bs-toggle="modal"
+                data-bs-target="#modalFiltrosAsistencias"
+                {% if fecha_inicio or fecha_fin or trabajador_id or estado_actual or empresa_id or area_id %}aria-label="Filtros de asistencias activos"{% endif %}>
+          <i class="bi bi-funnel" aria-hidden="true"></i>
+          Filtros
+          {% if fecha_inicio or fecha_fin or trabajador_id or estado_actual or empresa_id or area_id %}
+          <span class="direccion-asistencias-filter-indicator" aria-hidden="true"></span>
+          {% endif %}
+        </button>
 
         <a href="{% url 'direccion:asistencias_exportar_excel' %}?{{ request.GET.urlencode }}"
-        class="ui-btn-primary">
-            <i class="bi bi-file-earmark-excel"></i>
-            Exportar Excel
+           class="sipres-btn sipres-btn-primary">
+          <i class="bi bi-file-earmark-excel" aria-hidden="true"></i>
+          Exportar Excel
         </a>
+      </div>
+    </header>
+
+    <div class="modal fade sipres-modal sipres-filter-modal direccion-asistencias-filter-modal"
+         id="modalFiltrosAsistencias"
+         tabindex="-1"
+         aria-labelledby="modalFiltrosAsistenciasTitulo"
+         aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div class="sipres-modal__heading">
+              <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-funnel"></i></span>
+              <div>
+                <h2 class="sipres-modal__title" id="modalFiltrosAsistenciasTitulo">Filtros de asistencias</h2>
+                <p class="sipres-filter-modal__subtitle">Acota el periodo y los registros institucionales que deseas consultar.</p>
+              </div>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+
+          <div class="modal-body">
+            <div class="direccion-asistencias-filter-grid">
+              <div>
+                <label class="form-label fw-semibold" for="asistencias-fecha-inicio">Fecha inicio</label>
+                <input id="asistencias-fecha-inicio" type="date" name="fecha_inicio" value="{{ fecha_inicio }}" class="form-control">
+              </div>
+
+              <div>
+                <label class="form-label fw-semibold" for="asistencias-fecha-fin">Fecha fin</label>
+                <input id="asistencias-fecha-fin" type="date" name="fecha_fin" value="{{ fecha_fin }}" class="form-control">
+              </div>
+
+              <div>
+                <label class="form-label fw-semibold" for="asistencias-trabajador">Trabajador</label>
+                <select id="asistencias-trabajador" name="trabajador" class="form-select">
+                  <option value="">Todos</option>
+                  {% for trabajador in trabajadores %}
+                  <option value="{{ trabajador.id }}" {% if trabajador_id == trabajador.id|stringformat:"s" %}selected{% endif %}>{{ trabajador.nombre_completo }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div>
+                <label class="form-label fw-semibold" for="asistencias-estado">Estado</label>
+                <select id="asistencias-estado" name="estado" class="form-select">
+                  <option value="">Todos</option>
+                  {% for valor, etiqueta in estado_choices %}
+                  <option value="{{ valor }}" {% if estado_actual == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div>
+                <label class="form-label fw-semibold" for="asistencias-empresa">Empresa</label>
+                <select id="asistencias-empresa" name="empresa" class="form-select">
+                  <option value="">Todas</option>
+                  {% for empresa in empresas %}
+                  <option value="{{ empresa.id }}" {% if empresa_id == empresa.id|stringformat:"s" %}selected{% endif %}>{{ empresa.nombre_comercial }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div>
+                <label class="form-label fw-semibold" for="asistencias-area">Área</label>
+                <select id="asistencias-area" name="area" class="form-select">
+                  <option value="">Todas</option>
+                  {% for area in areas %}
+                  <option value="{{ area.id }}" {% if area_id == area.id|stringformat:"s" %}selected{% endif %}>{{ area.nombre }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <a href="{% url 'direccion:asistencias_diarias' %}?embed=1" class="sipres-btn sipres-btn-secondary">
+              Limpiar filtros
+            </a>
+            <button type="submit" class="sipres-btn sipres-btn-primary">
+              <i class="bi bi-check2" aria-hidden="true"></i>
+              Aplicar filtros
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="direccion-asistencias-kpis" aria-label="Resumen de asistencias">
+    <article class="direccion-asistencias-kpi sipres-panel sipres-panel--kpi">
+      <div class="sipres-panel__header"><i class="bi bi-table" aria-hidden="true"></i><span>Total registros</span></div>
+      <div class="sipres-panel__body"><strong>{{ total_registros }}</strong><small>Asistencias encontradas</small></div>
+    </article>
+
+    <article class="direccion-asistencias-kpi sipres-panel sipres-panel--kpi">
+      <div class="sipres-panel__header"><i class="bi bi-check-circle" aria-hidden="true"></i><span>Completas</span></div>
+      <div class="sipres-panel__body"><strong>{{ total_completas }}</strong><small>Sin incidencia fuerte</small></div>
+    </article>
+
+    <article class="direccion-asistencias-kpi sipres-panel sipres-panel--kpi">
+      <div class="sipres-panel__header"><i class="bi bi-clock-history" aria-hidden="true"></i><span>Retardos</span></div>
+      <div class="sipres-panel__body"><strong>{{ total_retardos }}</strong><small>Llegadas tarde</small></div>
+    </article>
+
+    <article class="direccion-asistencias-kpi sipres-panel sipres-panel--kpi">
+      <div class="sipres-panel__header"><i class="bi bi-calendar-x" aria-hidden="true"></i><span>Faltas</span></div>
+      <div class="sipres-panel__body"><strong>{{ total_faltas }}</strong><small>Días laborables sin checada</small></div>
+    </article>
+
+    <article class="direccion-asistencias-kpi sipres-panel sipres-panel--kpi">
+      <div class="sipres-panel__header"><i class="bi bi-box-arrow-left" aria-hidden="true"></i><span>Salidas anticipadas</span></div>
+      <div class="sipres-panel__body"><strong>{{ total_salidas_anticipadas }}</strong><small>Salida antes del horario</small></div>
+    </article>
+
+    <article class="direccion-asistencias-kpi sipres-panel sipres-panel--kpi">
+      <div class="sipres-panel__header"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>Incompletas</span></div>
+      <div class="sipres-panel__body"><strong>{{ total_incompletas }}</strong><small>Menos de dos checadas</small></div>
+    </article>
+
+    <article class="direccion-asistencias-kpi sipres-panel sipres-panel--kpi">
+      <div class="sipres-panel__header"><i class="bi bi-calendar2-x" aria-hidden="true"></i><span>No laborables</span></div>
+      <div class="sipres-panel__body"><strong>{{ total_no_laborables }}</strong><small>Festivos o memorándums</small></div>
+    </article>
+
+    <article class="direccion-asistencias-kpi sipres-panel sipres-panel--kpi">
+      <div class="sipres-panel__header"><i class="bi bi-person-x" aria-hidden="true"></i><span>Sin trabajador</span></div>
+      <div class="sipres-panel__body"><strong>{{ total_sin_trabajador }}</strong><small>ID biométrico no encontrado</small></div>
+    </article>
+  </div>
+
+  <section class="direccion-asistencias-search" aria-label="Búsqueda instantánea de asistencias">
+    <label class="visually-hidden" for="direccion-asistencias-q">Buscar en los registros cargados</label>
+    <div class="sipres-table-search direccion-asistencias-search__field">
+      <i class="bi bi-search sipres-table-search__icon" aria-hidden="true"></i>
+      <input id="direccion-asistencias-q"
+             class="sipres-table-search__input"
+             type="search"
+             name="q"
+             value="{{ busqueda }}"
+             form="direccionAsistenciasFilters"
+             placeholder="Buscar trabajador, ID biométrico, área o puesto..."
+             autocomplete="off"
+             spellcheck="false"
+             aria-describedby="direccionAsistenciasSearchHelp direccionAsistenciasLiveStatus"
+             data-asistencias-live-search>
+    </div>
+    <p id="direccionAsistenciasSearchHelp" class="direccion-asistencias-search__help">
+      Filtra instantáneamente los registros cargados. Pulsa Enter para consultar el servidor; el Excel utiliza únicamente los filtros aplicados.
+    </p>
+    <p id="direccionAsistenciasLiveStatus"
+       class="direccion-asistencias-search__status"
+       role="status"
+       aria-live="polite"
+       data-asistencias-live-status>
+      {{ total_registros }} registro{{ total_registros|pluralize }} cargado{{ total_registros|pluralize }}.
+    </p>
+  </section>
+
+  <section class="sipres-panel sipres-panel--table direccion-asistencias-panel" aria-labelledby="direccionAsistenciasPanelTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="direccionAsistenciasPanelTitulo"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Registros de asistencia</h2>
+        <p>Detalle diario de checadas, incidencias y clasificación institucional.</p>
+      </div>
+      <span class="direccion-asistencias-panel__count">{{ total_registros }} registro{{ total_registros|pluralize }}</span>
     </div>
 
-    <div class="ui-dashboard-grid">
+    <div class="sipres-panel__body sipres-panel__body--flush direccion-asistencias-panel__body">
+      {% for dia in asistencias_por_dia %}
+      <section class="direccion-asistencias-day" data-asistencia-day>
+        <header class="direccion-asistencias-day__header">
+          <div>
+            <h3><i class="bi bi-calendar-event" aria-hidden="true"></i> {{ dia.fecha_larga }}</h3>
+            <p>{{ dia.fecha_corta }}</p>
+          </div>
+          <div class="direccion-asistencias-day__stats">
+            <span class="sipres-badge sipres-badge--muted">Total: {{ dia.total }}</span>
+            <span class="sipres-badge sipres-badge--success">Correctas: {{ dia.completas }}</span>
+            {% if dia.incidencias > 0 %}<span class="sipres-badge sipres-badge--warning">Incidencias: {{ dia.incidencias }}</span>{% endif %}
+            {% if dia.criticas > 0 %}<span class="sipres-badge sipres-badge--danger">Críticas: {{ dia.criticas }}</span>{% endif %}
+          </div>
+        </header>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-table"></i>
-            <div>
-                <span>Total registros</span>
-                <strong>{{ total_registros }}</strong>
-                <small>Asistencias encontradas</small>
-            </div>
+        <div class="sipres-table-wrap direccion-asistencias-table-wrap">
+          <table class="sipres-table direccion-asistencias-table">
+            <thead>
+              <tr>
+                <th>Trabajador</th>
+                <th>ID biométrico</th>
+                <th>Empresa / Área</th>
+                <th>Entrada</th>
+                <th>Salida</th>
+                <th>Checadas biométrico</th>
+                <th>Estado</th>
+                <th>Observaciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for asistencia in dia.asistencias %}
+              <tr data-asistencia-row
+                  data-search="{% if asistencia.trabajador %}{{ asistencia.trabajador.nombre_completo }} {{ asistencia.trabajador.puesto.nombre }} {{ asistencia.trabajador.empresa.nombre_comercial }} {{ asistencia.trabajador.area.nombre }}{% else %}{{ asistencia.nombre_biometrico }} {{ asistencia.departamento_biometrico }} {{ asistencia.cargo_biometrico }}{% endif %} {{ asistencia.id_biometrico }}">
+                <td>
+                  {% if asistencia.trabajador %}
+                  <strong>{{ asistencia.trabajador.nombre_completo }}</strong>
+                  <small>{% if asistencia.trabajador.puesto %}{{ asistencia.trabajador.puesto.nombre }}{% else %}Sin puesto{% endif %}</small>
+                  {% else %}
+                  <strong>{{ asistencia.nombre_biometrico }}</strong>
+                  <small>{{ asistencia.departamento_biometrico }} · {{ asistencia.cargo_biometrico }}</small>
+                  {% endif %}
+                </td>
+
+                <td><span class="sipres-badge sipres-badge--muted">{{ asistencia.id_biometrico }}</span></td>
+
+                <td>
+                  {% if asistencia.trabajador %}
+                  <strong>{% if asistencia.trabajador.empresa %}{{ asistencia.trabajador.empresa.nombre_comercial }}{% else %}Sin empresa{% endif %}</strong>
+                  <small>{% if asistencia.trabajador.area %}{{ asistencia.trabajador.area.nombre }}{% else %}Sin área{% endif %}</small>
+                  {% else %}
+                  <strong>Sin trabajador</strong>
+                  <small>{{ asistencia.departamento_biometrico }}</small>
+                  {% endif %}
+                </td>
+
+                <td>{% if asistencia.hora_entrada %}{{ asistencia.hora_entrada|time:"H:i:s" }}{% else %}—{% endif %}</td>
+                <td>{% if asistencia.hora_salida %}{{ asistencia.hora_salida|time:"H:i:s" }}{% else %}—{% endif %}</td>
+
+                <td>
+                  <strong>{{ asistencia.cantidad_checadas }}</strong>
+                  {% if asistencia.checadas_raw %}
+                  <small>{{ asistencia.checadas_raw|ordenar_horas_biometrico }}</small>
+                  {% else %}
+                  <small>Sin checadas</small>
+                  {% endif %}
+                </td>
+
+                <td>
+                  {% if asistencia.estado == 'COMPLETA' %}
+                  <span class="sipres-badge sipres-badge--success">{{ asistencia.get_estado_display }}</span>
+                  {% elif asistencia.estado == 'VACACIONES' or asistencia.estado == 'INCAPACIDAD' or asistencia.estado == 'NO_LABORABLE' or asistencia.estado == 'DESCANSO' %}
+                  <span class="sipres-badge sipres-badge--muted">{{ asistencia.get_estado_display }}</span>
+                  {% elif asistencia.estado == 'RETARDO' or asistencia.estado == 'SALIDA_ANTICIPADA' or asistencia.estado == 'RETARDO_Y_SALIDA_ANTICIPADA' or asistencia.estado == 'REGISTRO_INCOMPLETO' or asistencia.estado == 'SIN_HORARIO' %}
+                  <span class="sipres-badge sipres-badge--warning">{{ asistencia.get_estado_display }}</span>
+                  {% else %}
+                  <span class="sipres-badge sipres-badge--danger">{{ asistencia.get_estado_display }}</span>
+                  {% endif %}
+                </td>
+
+                <td><small>{{ asistencia.observaciones }}</small></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
+      </section>
+      {% endfor %}
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-check-circle"></i>
-            <div>
-                <span>Completas</span>
-                <strong>{{ total_completas }}</strong>
-                <small>Sin incidencia fuerte</small>
-            </div>
-        </div>
+      <div class="sipres-empty-state sipres-empty-state--compact direccion-asistencias-empty"
+           data-asistencias-live-empty
+           role="status"
+           hidden>
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <h4>Sin coincidencias en la búsqueda</h4>
+        <p>Prueba con otro trabajador, ID biométrico, área o puesto.</p>
+      </div>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-clock-history"></i>
-            <div>
-                <span>Retardos</span>
-                <strong>{{ total_retardos }}</strong>
-                <small>Llegadas tarde</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card">
-            <i class="bi bi-calendar-x"></i>
-            <div>
-                <span>Faltas</span>
-                <strong>{{ total_faltas }}</strong>
-                <small>Días laborables sin checada</small>
-            </div>
-        </div>
-
+      {% if not asistencias_por_dia %}
+      <div class="sipres-empty-state sipres-empty-state--compact direccion-asistencias-empty">
+        <i class="bi bi-calendar-x" aria-hidden="true"></i>
+        <h4>Sin asistencias</h4>
+        <p>No se encontraron registros con los filtros seleccionados.</p>
+      </div>
+      {% endif %}
     </div>
-
-    <div class="ui-dashboard-grid mt-3">
-
-        <div class="ui-kpi-card">
-            <i class="bi bi-box-arrow-left"></i>
-            <div>
-                <span>Salidas anticipadas</span>
-                <strong>{{ total_salidas_anticipadas }}</strong>
-                <small>Salida antes del horario</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card">
-            <i class="bi bi-exclamation-triangle"></i>
-            <div>
-                <span>Incompletas</span>
-                <strong>{{ total_incompletas }}</strong>
-                <small>Menos de dos checadas</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card">
-            <i class="bi bi-calendar2-x"></i>
-            <div>
-                <span>No laborables</span>
-                <strong>{{ total_no_laborables }}</strong>
-                <small>Festivos o memorándums</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card">
-            <i class="bi bi-person-x"></i>
-            <div>
-                <span>Sin trabajador</span>
-                <strong>{{ total_sin_trabajador }}</strong>
-                <small>ID biométrico no encontrado</small>
-            </div>
-        </div>
-
-    </div>
-
-    <div class="ui-card mt-3">
-
-        <form method="get"
-            class="row g-3"
-            data-loader="true"
-            data-loader-title="Cargando asistencias..."
-            data-loader-text="Consultando registros para Dirección.">
-
-            <input type="hidden" name="embed" value="1">
-
-            <div class="col-md-3">
-                <label class="form-label fw-semibold">Fecha inicio</label>
-                <input type="date" name="fecha_inicio" value="{{ fecha_inicio }}" class="form-control">
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label fw-semibold">Fecha fin</label>
-                <input type="date" name="fecha_fin" value="{{ fecha_fin }}" class="form-control">
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label fw-semibold">Trabajador</label>
-                <select name="trabajador" class="form-select">
-                    <option value="">Todos</option>
-                    {% for trabajador in trabajadores %}
-                        <option value="{{ trabajador.id }}" {% if trabajador_id == trabajador.id|stringformat:"s" %}selected{% endif %}>
-                            {{ trabajador.nombre_completo }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label fw-semibold">Estado</label>
-                <select name="estado" class="form-select">
-                    <option value="">Todos</option>
-                    {% for valor, etiqueta in estado_choices %}
-                        <option value="{{ valor }}" {% if estado_actual == valor %}selected{% endif %}>
-                            {{ etiqueta }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label fw-semibold">Empresa</label>
-                <select name="empresa" class="form-select">
-                    <option value="">Todas</option>
-                    {% for empresa in empresas %}
-                        <option value="{{ empresa.id }}" {% if empresa_id == empresa.id|stringformat:"s" %}selected{% endif %}>
-                            {{ empresa.nombre_comercial }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="col-md-3">
-                <label class="form-label fw-semibold">Área</label>
-                <select name="area" class="form-select">
-                    <option value="">Todas</option>
-                    {% for area in areas %}
-                        <option value="{{ area.id }}" {% if area_id == area.id|stringformat:"s" %}selected{% endif %}>
-                            {{ area.nombre }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="col-md-4">
-                <label class="form-label fw-semibold">Buscar</label>
-                <input
-                    type="text"
-                    name="q"
-                    value="{{ busqueda }}"
-                    class="form-control"
-                    placeholder="Nombre, ID biométrico, departamento o cargo"
-                >
-            </div>
-
-            <div class="col-md-2 d-flex align-items-end">
-                <button type="submit" class="ui-btn-primary w-100">
-                    <i class="bi bi-funnel"></i>
-                    Filtrar
-                </button>
-            </div>
-
-            <div class="col-md-12 d-flex justify-content-end">
-                <a href="{% url 'direccion:asistencias_diarias' %}?embed=1" class="ui-btn-light">
-                    <i class="bi bi-x-circle"></i>
-                    Limpiar filtros
-                </a>
-            </div>
-
-        </form>
-
-    </div>
-
-    {% if asistencias_por_dia %}
-
-        {% for dia in asistencias_por_dia %}
-        <div class="ui-card mt-4">
-
-            <div class="ui-day-header">
-                <div>
-                    <h3>
-                        <i class="bi bi-calendar-event"></i>
-                        {{ dia.fecha_larga }}
-                    </h3>
-                    <p>{{ dia.fecha_corta }}</p>
-                </div>
-
-                <div class="ui-day-stats">
-                    <span class="ui-badge muted">Total: {{ dia.total }}</span>
-                    <span class="ui-badge success">Correctas: {{ dia.completas }}</span>
-
-                    {% if dia.incidencias > 0 %}
-                        <span class="ui-badge warning">Incidencias: {{ dia.incidencias }}</span>
-                    {% endif %}
-
-                    {% if dia.criticas > 0 %}
-                        <span class="ui-badge danger">Críticas: {{ dia.criticas }}</span>
-                    {% endif %}
-                </div>
-            </div>
-
-            <div class="ui-table-wrap">
-                <table class="ui-table">
-                    <thead>
-                        <tr>
-                            <th>Trabajador</th>
-                            <th>ID biométrico</th>
-                            <th>Empresa / Área</th>
-                            <th>Entrada</th>
-                            <th>Salida</th>
-                            <th>Checadas biométrico</th>
-                            <th>Estado</th>
-                            <th>Observaciones</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        {% for asistencia in dia.asistencias %}
-                        <tr>
-                            <td>
-                                {% if asistencia.trabajador %}
-                                    <strong>{{ asistencia.trabajador.nombre_completo }}</strong>
-                                    <small>
-                                        {% if asistencia.trabajador.puesto %}
-                                            {{ asistencia.trabajador.puesto.nombre }}
-                                        {% else %}
-                                            Sin puesto
-                                        {% endif %}
-                                    </small>
-                                {% else %}
-                                    <strong>{{ asistencia.nombre_biometrico }}</strong>
-                                    <small>{{ asistencia.departamento_biometrico }} · {{ asistencia.cargo_biometrico }}</small>
-                                {% endif %}
-                            </td>
-
-                            <td>
-                                <span class="ui-badge muted">{{ asistencia.id_biometrico }}</span>
-                            </td>
-
-                            <td>
-                                {% if asistencia.trabajador %}
-                                    <strong>
-                                        {% if asistencia.trabajador.empresa %}
-                                            {{ asistencia.trabajador.empresa.nombre_comercial }}
-                                        {% else %}
-                                            Sin empresa
-                                        {% endif %}
-                                    </strong>
-                                    <small>
-                                        {% if asistencia.trabajador.area %}
-                                            {{ asistencia.trabajador.area.nombre }}
-                                        {% else %}
-                                            Sin área
-                                        {% endif %}
-                                    </small>
-                                {% else %}
-                                    <strong>Sin trabajador</strong>
-                                    <small>{{ asistencia.departamento_biometrico }}</small>
-                                {% endif %}
-                            </td>
-
-                            <td>
-                                {% if asistencia.hora_entrada %}
-                                    {{ asistencia.hora_entrada|time:"H:i:s" }}
-                                {% else %}
-                                    —
-                                {% endif %}
-                            </td>
-
-                           <td>
-                                {% if asistencia.hora_salida %}
-                                    {{ asistencia.hora_salida|time:"H:i:s" }}
-                                {% else %}
-                                    —
-                                {% endif %}
-                            </td>
-
-                            <td>
-                                <strong>{{ asistencia.cantidad_checadas }}</strong>
-
-                                {% if asistencia.checadas_raw %}
-                                    <small class="d-block ui-muted">
-                                        {{ asistencia.checadas_raw|ordenar_horas_biometrico }}
-                                    </small>
-                                {% else %}
-                                    <small class="d-block ui-muted">Sin checadas</small>
-                                {% endif %}
-                            </td>
-
-                            <td>
-                                {% if asistencia.estado == 'COMPLETA' %}
-                                    <span class="ui-badge success">{{ asistencia.get_estado_display }}</span>
-                                {% elif asistencia.estado == 'VACACIONES' or asistencia.estado == 'INCAPACIDAD' or asistencia.estado == 'NO_LABORABLE' or asistencia.estado == 'DESCANSO' %}
-                                    <span class="ui-badge muted">{{ asistencia.get_estado_display }}</span>
-                                {% elif asistencia.estado == 'RETARDO' or asistencia.estado == 'SALIDA_ANTICIPADA' or asistencia.estado == 'RETARDO_Y_SALIDA_ANTICIPADA' or asistencia.estado == 'REGISTRO_INCOMPLETO' or asistencia.estado == 'SIN_HORARIO' %}
-                                    <span class="ui-badge warning">{{ asistencia.get_estado_display }}</span>
-                                {% elif asistencia.estado == 'FALTA' %}
-                                    <span class="ui-badge danger">{{ asistencia.get_estado_display }}</span>
-                                {% else %}
-                                    <span class="ui-badge danger">{{ asistencia.get_estado_display }}</span>
-                                {% endif %}
-                            </td>
-
-                            <td>
-                                <small>{{ asistencia.observaciones }}</small>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-
-                </table>
-            </div>
-
-        </div>
-        {% endfor %}
-
-    {% else %}
-
-        <div class="ui-card mt-4">
-            <div class="ui-empty">
-                <i class="bi bi-calendar-x"></i>
-                <h4>Sin asistencias</h4>
-                <p>No se encontraron registros con los filtros seleccionados.</p>
-            </div>
-        </div>
-
-    {% endif %}
-
+  </section>
 </section>
+{% endblock %}
 
+{% block extra_js %}
+<script src="{% static 'js/modules/direccion/asistencias_diarias.js' %}?v=20261120.1"></script>
 {% endblock %}

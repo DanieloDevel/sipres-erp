@@ -4,18 +4,13 @@ from apps.sistema.models import (
     PermisoUsuarioModulo,
     ModuloSistema,
 )
-
-
-CAMPOS_PERMISO = (
-    'puede_ver', 'puede_crear', 'puede_editar', 'puede_eliminar',
-    'puede_autorizar', 'puede_enviar', 'puede_registrar_entrada_manual',
-    'puede_ver_logs_operativos', 'puede_preparar_material',
-    'puede_entregar_material', 'puede_conciliar_devolucion',
-    'puede_ajustar_inventario', 'puede_trasladar_inventario',
-    'puede_resolver_incidencias', 'puede_administrar_catalogos', 'puede_registrar_pago',
-    'puede_administrar_folios',
-    'puede_administrar_emisores', 'puede_administrar_configuracion_fiscal',
+from apps.sistema.services.rbac_catalogo import (
+    CAMPOS_PERMISO_HEREDADOS,
+    campo_permiso_heredado,
 )
+
+
+CAMPOS_PERMISO = CAMPOS_PERMISO_HEREDADOS
 
 
 def roles_efectivos_perfil(perfil):
@@ -78,30 +73,8 @@ def obtener_permiso_rol(perfil, clave_modulo):
 def permiso_tiene_accion(permiso, accion):
     if not permiso:
         return False
-
-    mapa_permisos = {
-        'ver': permiso.puede_ver,
-        'crear': permiso.puede_crear,
-        'editar': permiso.puede_editar,
-        'eliminar': permiso.puede_eliminar,
-        'autorizar': permiso.puede_autorizar,
-        'enviar': permiso.puede_enviar,
-        'registrar_entrada_manual': permiso.puede_registrar_entrada_manual,
-        'ver_logs_operativos': permiso.puede_ver_logs_operativos,
-        'preparar_material': permiso.puede_preparar_material,
-        'entregar_material': permiso.puede_entregar_material,
-        'conciliar_devolucion': permiso.puede_conciliar_devolucion,
-        'ajustar_inventario': permiso.puede_ajustar_inventario,
-        'trasladar_inventario': permiso.puede_trasladar_inventario,
-        'resolver_incidencias': permiso.puede_resolver_incidencias,
-        'administrar_catalogos': permiso.puede_administrar_catalogos,
-        'registrar_pago': permiso.puede_registrar_pago,
-        'administrar_folios': permiso.puede_administrar_folios,
-        'administrar_emisores': permiso.puede_administrar_emisores,
-        'administrar_configuracion_fiscal': permiso.puede_administrar_configuracion_fiscal,
-    }
-
-    return mapa_permisos.get(accion, False)
+    campo = campo_permiso_heredado(accion)
+    return bool(campo and getattr(permiso, campo, False))
 
 
 def usuario_tiene_permiso(user, clave_modulo, accion='ver'):
@@ -129,27 +102,7 @@ def usuario_tiene_permiso(user, clave_modulo, accion='ver'):
     if not roles_ids:
         return False
 
-    campo = {
-        'ver': 'puede_ver',
-        'crear': 'puede_crear',
-        'editar': 'puede_editar',
-        'eliminar': 'puede_eliminar',
-        'autorizar': 'puede_autorizar',
-        'enviar': 'puede_enviar',
-        'registrar_entrada_manual': 'puede_registrar_entrada_manual',
-        'ver_logs_operativos': 'puede_ver_logs_operativos',
-        'preparar_material': 'puede_preparar_material',
-        'entregar_material': 'puede_entregar_material',
-        'conciliar_devolucion': 'puede_conciliar_devolucion',
-        'ajustar_inventario': 'puede_ajustar_inventario',
-        'trasladar_inventario': 'puede_trasladar_inventario',
-        'resolver_incidencias': 'puede_resolver_incidencias',
-        'administrar_catalogos': 'puede_administrar_catalogos',
-        'registrar_pago': 'puede_registrar_pago',
-        'administrar_folios': 'puede_administrar_folios',
-        'administrar_emisores': 'puede_administrar_emisores',
-        'administrar_configuracion_fiscal': 'puede_administrar_configuracion_fiscal',
-    }.get(accion)
+    campo = campo_permiso_heredado(accion)
     return bool(
         campo
         and PermisoRolModulo.objects.filter(
@@ -258,6 +211,16 @@ def obtener_accesos_efectivos_usuario(user):
                 'puede_trasladar_inventario': True,
                 'puede_resolver_incidencias': True,
                 'puede_administrar_catalogos': True,
+                'puede_registrar_pago': True,
+                'puede_administrar_folios': True,
+                'puede_administrar_emisores': True,
+                'puede_administrar_configuracion_fiscal': True,
+                'puede_crear_prefactura': True,
+                'puede_editar_prefactura': True,
+                'puede_consultar_todas_prefacturas': True,
+                'puede_reasignar_prefactura': True,
+                'puede_confirmar_envio_prefactura': True,
+                'puede_registrar_aceptacion_prefactura': True,
             })
 
         return accesos
@@ -290,6 +253,10 @@ def obtener_accesos_efectivos_usuario(user):
             'puede_administrar_catalogos', 'puede_registrar_pago',
             'puede_administrar_folios',
             'puede_administrar_emisores', 'puede_administrar_configuracion_fiscal',
+            'puede_crear_prefactura', 'puede_editar_prefactura',
+            'puede_consultar_todas_prefacturas', 'puede_reasignar_prefactura',
+            'puede_confirmar_envio_prefactura',
+            'puede_registrar_aceptacion_prefactura',
         )}
 
         puede_ver_individual = permiso_individual.puede_ver if permiso_individual else False

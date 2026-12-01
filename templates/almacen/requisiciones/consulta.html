@@ -5,105 +5,206 @@
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/requisiciones_pendientes.css' %}?v=4">
 <link rel="stylesheet" href="{% static 'css/components/referencia_visual_material.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/consulta_requisicion_ui2.css' %}?v=20261124.ui2.1">
 {% endblock %}
 
 {% block content %}
-<div class="almacen-page almacen-requisiciones-page">
-    <div class="almacen-requisiciones-header">
-        <div>
-            <div class="almacen-modulo-label">
-                <i class="bi bi-box-seam-fill"></i> Almacén
-            </div>
-            <h1 class="almacen-page-title">Solicitud {{ requisicion.folio }}</h1>
-            <p class="almacen-page-description">
-                Consulta operativa de solo lectura para surtir y dar seguimiento a los materiales.
-            </p>
-        </div>
-        <div class="d-flex flex-wrap gap-2 align-items-start">
-            <a class="btn btn-outline-secondary"
-               href="{% url 'almacen:requisiciones_pendientes' %}?embed=1">
-                <i class="bi bi-arrow-left"></i> Volver a requisiciones
-            </a>
-            <a class="btn btn-outline-primary"
-               target="_blank"
-               rel="noopener"
-               href="{% url 'ventas:requisicion_material_pdf' requisicion.pk %}?modo=inline">
-                <i class="bi bi-file-earmark-pdf"></i> Ver PDF
-            </a>
-        </div>
-    </div>
+<main class="almacen-page almacen-requisiciones-page consulta-rmv-ui2" data-consulta-rmv-ui2="true">
 
-    <div class="card shadow-sm border-0 mb-4">
-        <div class="card-body">
-            <div class="row g-3">
-                <div class="col-12 col-md-4">
-                    <div class="text-muted small">Folio</div>
-                    <div class="fw-semibold">{{ requisicion.folio }}</div>
-                </div>
-                <div class="col-12 col-md-4">
-                    <div class="text-muted small">Expediente</div>
-                    <div class="fw-semibold">{{ requisicion.expediente.folio|default:"Sin expediente" }}</div>
-                </div>
-                <div class="col-12 col-md-4">
-                    <div class="text-muted small">Estado</div>
-                    <div><span class="badge text-bg-secondary">{{ requisicion.get_estado_display }}</span></div>
-                </div>
-                <div class="col-12 col-md-4">
-                    <div class="text-muted small">Generada</div>
-                    <div>{{ requisicion.fecha_generacion|date:"d/m/Y H:i" }}</div>
-                </div>
-                <div class="col-12 col-md-4">
-                    <div class="text-muted small">Enviada a Almacén</div>
-                    <div>{{ requisicion.fecha_envio_almacen|date:"d/m/Y H:i"|default:"Sin fecha registrada" }}</div>
-                </div>
-                {% if requisicion.observaciones %}
-                <div class="col-12">
-                    <div class="text-muted small">Observaciones técnicas</div>
-                    <div>{{ requisicion.observaciones|linebreaksbr }}</div>
-                </div>
-                {% endif %}
-            </div>
-        </div>
+  <header class="consulta-rmv-ui2__header">
+    <div class="consulta-rmv-ui2__heading">
+      <span class="consulta-rmv-ui2__kicker"><i class="bi bi-box-seam" aria-hidden="true"></i> ALMACÉN / REQUISICIONES</span>
+      <h1>Solicitud {{ requisicion.folio }}</h1>
+      <p>Consulta operativa de solo lectura para surtir y dar seguimiento a los materiales.</p>
     </div>
+    <nav class="consulta-rmv-ui2__actions" aria-label="Acciones de la solicitud">
+      <a class="btn btn-outline-secondary" href="{% url 'almacen:requisiciones_pendientes' %}?embed=1">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a requisiciones
+      </a>
+      <a class="btn btn-primary" target="_blank" rel="noopener"
+         href="{% url 'ventas:requisicion_material_pdf' requisicion.pk %}?modo=inline">
+        <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Ver PDF
+      </a>
+    </nav>
+  </header>
 
-    <div class="card shadow-sm border-0">
-        <div class="card-header bg-white">
-            <h2 class="h5 mb-0">Materiales solicitados</h2>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th scope="col">Partida</th>
-                        <th scope="col">Imagen</th>
-                        <th scope="col">Tipo</th>
-                        <th scope="col">Descripción</th>
-                        <th scope="col" class="text-end">Cantidad</th>
-                        <th scope="col">Unidad</th>
-                        <th scope="col">Observaciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for detalle in detalles %}
-                    <tr>
-                        <td>{{ detalle.partida }}</td>
-                        <td>{% include 'components/referencia_visual_material.html' with url=detalle.referencia_visual.imagen_principal_url fuente=detalle.referencia_visual.imagen_principal_fuente etiqueta=detalle.descripcion identificador=detalle.pk prefijo='consulta' %}</td>
-                        <td>{{ detalle.tipo }}</td>
-                        <td>{{ detalle.descripcion }}</td>
-                        <td class="text-end">{{ detalle.cantidad_requerida }}</td>
-                        <td>{{ detalle.unidad|default:"—" }}</td>
-                        <td>{{ detalle.observaciones|default:"—" }}</td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="7" class="text-center text-muted py-4">
-                            No hay materiales activos en esta requisición.
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+  <section class="consulta-rmv-ui2__info" aria-label="Datos de la requisición">
+    <div class="consulta-rmv-ui2__meta-grid">
+      <div class="consulta-rmv-ui2__meta"><span>Folio</span><strong>{{ requisicion.folio }}</strong></div>
+      <div class="consulta-rmv-ui2__meta"><span>Expediente</span><strong>{{ requisicion.expediente.folio|default:'Sin expediente' }}</strong></div>
+      <div class="consulta-rmv-ui2__meta"><span>Generada</span><strong>{{ requisicion.fecha_generacion|date:'d/m/Y H:i' }}</strong></div>
+      <div class="consulta-rmv-ui2__meta"><span>Enviada a Almacén</span><strong>{{ requisicion.fecha_envio_almacen|date:'d/m/Y H:i'|default:'Sin fecha registrada' }}</strong></div>
+      <div class="consulta-rmv-ui2__meta consulta-rmv-ui2__meta--estado"><span>Estado</span><strong class="consulta-rmv-ui2__state"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ requisicion.get_estado_display }}</strong></div>
     </div>
-</div>
+    {% if requisicion.observaciones %}
+    <div class="consulta-rmv-ui2__notes">
+      <div class="consulta-rmv-ui2__notes-label"><i class="bi bi-journal-text" aria-hidden="true"></i> Observaciones técnicas de la solicitud</div>
+      <div class="consulta-rmv-ui2__notes-body">{{ requisicion.observaciones|linebreaksbr }}</div>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="consulta-rmv-ui2__kpis" aria-label="Resumen de las partidas">
+    <div class="consulta-rmv-ui2__kpi">
+      <div class="consulta-rmv-ui2__kpi-icon"><i class="bi bi-boxes" aria-hidden="true"></i></div>
+      <div><span>Total de partidas</span><strong>{{ detalles|length }}</strong></div>
+    </div>
+    <div class="consulta-rmv-ui2__kpi">
+      <div class="consulta-rmv-ui2__kpi-icon"><i class="bi bi-box-seam" aria-hidden="true"></i></div>
+      <div><span>Materiales</span><strong data-kpi-tipo-material>—</strong></div>
+    </div>
+    <div class="consulta-rmv-ui2__kpi">
+      <div class="consulta-rmv-ui2__kpi-icon"><i class="bi bi-tools" aria-hidden="true"></i></div>
+      <div><span>Servicios</span><strong data-kpi-tipo-servicio>—</strong></div>
+    </div>
+    <div class="consulta-rmv-ui2__kpi">
+      <div class="consulta-rmv-ui2__kpi-icon"><i class="bi bi-chat-left-text" aria-hidden="true"></i></div>
+      <div><span>Con observaciones</span><strong data-kpi-observaciones>—</strong></div>
+    </div>
+  </section>
+
+  <section class="consulta-rmv-ui2__panel" aria-labelledby="consulta-rmv-ui2-tabla-titulo">
+    <div class="consulta-rmv-ui2__panel-head">
+      <div>
+        <h2 id="consulta-rmv-ui2-tabla-titulo"><i class="bi bi-list-check" aria-hidden="true"></i> Materiales solicitados</h2>
+        <p>Partidas originales de la requisición. Consulta el detalle sin modificar registros.</p>
+      </div>
+      <span class="consulta-rmv-ui2__count" data-contador-panel>{{ detalles|length }} partidas</span>
+    </div>
+    <div class="consulta-rmv-ui2__toolbar">
+      <div class="consulta-rmv-ui2__search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input type="search" class="form-control" data-buscar-partida
+               placeholder="Buscar partida, material, tipo u observación..."
+               aria-label="Buscar en los materiales de la solicitud" autocomplete="off">
+      </div>
+      <button type="button" class="btn btn-outline-primary consulta-rmv-ui2__filter-button"
+              data-bs-toggle="modal" data-bs-target="#consultaRMVFiltrosModal">
+        <i class="bi bi-funnel" aria-hidden="true"></i> Filtros
+        <span class="consulta-rmv-ui2__filter-dot" data-filtros-activos hidden></span>
+      </button>
+      <button type="button" class="btn btn-outline-secondary consulta-rmv-ui2__clear-button"
+              data-limpiar-filtros hidden>Limpiar filtros</button>
+      <span class="consulta-rmv-ui2__visibles" data-contador-visibles aria-live="polite">{{ detalles|length }} visibles</span>
+    </div>
+    <div class="consulta-rmv-ui2__table-scroll">
+      <table class="table consulta-rmv-ui2__table align-middle mb-0">
+        <thead><tr>
+          <th scope="col">#</th>
+          <th scope="col">Imagen</th>
+          <th scope="col">Material solicitado</th>
+          <th scope="col">Tipo</th>
+          <th scope="col" class="text-end">Cantidad</th>
+          <th scope="col">Unidad</th>
+          <th scope="col">Observaciones</th>
+          <th scope="col" class="text-end">Acción</th>
+        </tr></thead>
+        <tbody>
+          {% for detalle in detalles %}
+          <tr class="consulta-rmv-ui2__partida" data-fila-partida
+              data-tipo="{{ detalle.tipo|default:'' }}"
+              data-busqueda="{{ detalle.partida }} {{ detalle.descripcion }} {{ detalle.tipo|default:'' }} {{ detalle.cantidad_requerida }} {{ detalle.unidad|default:'' }} {{ detalle.observaciones|default:'' }}"
+              data-notas="{% if detalle.observaciones %}si{% else %}no{% endif %}">
+            <td class="consulta-rmv-ui2__partida-num">{{ detalle.partida }}</td>
+            <td class="consulta-rmv-ui2__visual">
+              {% include 'components/referencia_visual_material.html' with url=detalle.referencia_visual.imagen_principal_url fuente=detalle.referencia_visual.imagen_principal_fuente etiqueta=detalle.descripcion identificador=detalle.pk prefijo='consulta' %}
+            </td>
+            <td class="consulta-rmv-ui2__material"><strong>{{ detalle.descripcion }}</strong></td>
+            <td><span class="consulta-rmv-ui2__tipo">{{ detalle.tipo|default:'—' }}</span></td>
+            <td class="text-end consulta-rmv-ui2__cantidad">{{ detalle.cantidad_requerida }}</td>
+            <td class="consulta-rmv-ui2__unidad">{{ detalle.unidad|default:'—' }}</td>
+            <td class="consulta-rmv-ui2__obs">
+              {% if detalle.observaciones %}
+              <span class="consulta-rmv-ui2__obs-short">{{ detalle.observaciones|truncatechars:125 }}</span>
+              {% else %}<span class="text-muted">Sin observaciones</span>{% endif %}
+            </td>
+            <td class="text-end">
+              <button type="button" class="btn btn-sm btn-outline-primary consulta-rmv-ui2__detail-btn"
+                      data-abrir-detalle data-bs-toggle="modal" data-bs-target="#consultaRMVDetalleModal"
+                      data-partida="{{ detalle.partida }}" data-descripcion="{{ detalle.descripcion }}"
+                      data-tipo-detalle="{{ detalle.tipo|default:'—' }}"
+                      data-cantidad="{{ detalle.cantidad_requerida }}"
+                      data-unidad="{{ detalle.unidad|default:'—' }}"
+                      data-observaciones="{{ detalle.observaciones|default:'Sin observaciones' }}"
+                      data-imagen="{{ detalle.referencia_visual.imagen_principal_url|default:'' }}">
+                <i class="bi bi-eye" aria-hidden="true"></i> Ver
+              </button>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" class="consulta-rmv-ui2__empty-static">No hay materiales activos en esta requisición.</td></tr>
+          {% endfor %}
+          {% if detalles %}
+          <tr data-sin-resultados hidden><td colspan="8" class="consulta-rmv-ui2__empty-static">No hay partidas que coincidan con la búsqueda o los filtros.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    <div class="consulta-rmv-ui2__foot"><i class="bi bi-shield-lock" aria-hidden="true"></i>
+      Vista de solo lectura. La revisión de existencias y las decisiones operativas se gestionan en sus módulos correspondientes.
+    </div>
+  </section>
+
+  <div class="modal fade" id="consultaRMVFiltrosModal" tabindex="-1"
+       aria-labelledby="consultaRMVFiltrosTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content consulta-rmv-ui2__modal">
+        <div class="modal-header consulta-rmv-ui2__modal-header">
+          <h2 class="modal-title fs-6" id="consultaRMVFiltrosTitulo"><i class="bi bi-funnel"></i> Filtros de partidas</h2>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label fw-semibold" for="consultaRMVTipo">Tipo de partida</label>
+          <select id="consultaRMVTipo" class="form-select" data-filtro-tipo>
+            <option value="">Todos los tipos</option>
+            <option value="MATERIAL">Materiales</option>
+            <option value="SERVICIO">Servicios</option>
+          </select>
+          <label class="form-label fw-semibold mt-3" for="consultaRMVNotas">Observaciones</label>
+          <select id="consultaRMVNotas" class="form-select" data-filtro-notas>
+            <option value="">Todas las partidas</option>
+            <option value="si">Con observaciones</option>
+            <option value="no">Sin observaciones</option>
+          </select>
+          <p class="text-muted small mt-3 mb-0">Estos filtros solo afectan las filas visibles; no modifican la solicitud.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-restablecer-modal>Restablecer</button>
+          <button type="button" class="btn btn-primary" data-aplicar-filtros>Aplicar filtros</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="consultaRMVDetalleModal" tabindex="-1"
+       aria-labelledby="consultaRMVDetalleTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+      <div class="modal-content consulta-rmv-ui2__modal">
+        <div class="modal-header consulta-rmv-ui2__modal-header">
+          <div><span class="consulta-rmv-ui2__modal-eyebrow" data-detalle-partida>PARTIDA</span>
+            <h2 class="modal-title fs-5" id="consultaRMVDetalleTitulo" data-detalle-titulo>Detalle del material</h2>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body consulta-rmv-ui2__detalle-body">
+          <div class="consulta-rmv-ui2__detalle-imagen" data-detalle-imagen-box hidden>
+            <img data-detalle-imagen src="" alt="Imagen del material consultado">
+          </div>
+          <dl class="consulta-rmv-ui2__detalle-grid">
+            <div><dt>Tipo</dt><dd data-detalle-tipo></dd></div>
+            <div><dt>Cantidad solicitada</dt><dd><span data-detalle-cantidad></span> <span data-detalle-unidad></span></dd></div>
+          </dl>
+          <div class="consulta-rmv-ui2__detalle-notas"><h3>Observaciones de la partida</h3>
+            <p data-detalle-observaciones></p>
+          </div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+      </div>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/almacen/consulta_requisicion_ui2.js' %}?v=20261124.ui2.1"></script>
 {% endblock %}

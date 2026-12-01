@@ -83,6 +83,18 @@ for accion in ACCIONES:
         },
     )
 
+registrar_politica_evento(
+    'CLIENTE_PROMOVIDO_FRECUENTE',
+    antes=('atributos',), despues=('atributos',),
+    referencias=('cliente_id',),
+    metadatos=('expedientes_evidencia_ids', 'umbral_servicios'),
+    anidados={
+        'antes': {'atributos': ('tipo',)},
+        'despues': {'atributos': ('tipo',)},
+    },
+)
+
+
 for accion in ('OPERACION_VENTAS_RECHAZADA', 'ERROR_OPERACION_VENTAS'):
     registrar_politica_evento(
         accion,

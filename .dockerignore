@@ -50,3 +50,10 @@ artifacts/
 *.tmp
 *~
 .DS_Store
+
+# Protecciones adicionales RC1
+**/.env
+**/.env.*
+**/usuarios_trabajadores_recreados.csv
+usuarios_trabajadores_recreados.csv
+*.cer

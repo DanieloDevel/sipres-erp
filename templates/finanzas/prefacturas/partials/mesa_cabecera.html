@@ -1,0 +1,11 @@
+<header class="finanzas-mesa__header" aria-label="Identidad de la prefactura">
+  <div>
+    <span class="finanzas-mesa__eyebrow"><i class="bi bi-receipt" aria-hidden="true"></i> ÁREA CONTABLE · FACTURADOR</span>
+    <div class="finanzas-mesa__header-title">
+      <h1>Mesa de trabajo para facturar</h1>
+      <span class="finanzas-mesa__badge">{% if prefactura_existente %}Editando {{ prefactura_existente.identificador_corto }}{% elif modo == "vinculada" %}Borrador vinculado{% elif prefactura.lista_revision %}Prefactura independiente{% else %}Borrador independiente{% endif %}</span>
+    </div>
+    <p>{% if modo == "vinculada" %}Cotización {{ cotizacion.folio_presentacion }} · {{ cotizacion.cliente.nombre_comercial }}{% elif prefactura %}Editar {{ prefactura.identificador_corto }}{% else %}Nueva prefactura independiente{% endif %} · Documento preliminar sin timbrado.</p>
+  </div>
+  <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="{% url 'finanzas:index' %}?embed=1"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a Finanzas</a>
+</header>

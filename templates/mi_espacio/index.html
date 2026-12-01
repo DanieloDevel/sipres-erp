@@ -5,15 +5,12 @@
 
 {% block extra_css %}
 <link rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css">
-
-<link rel="stylesheet"
-      href="{% static 'css/modules/mi_espacio/calendario.css' %}?v=14">
+      href="{% static 'css/modules/mi_espacio/calendario.css' %}?v=17">
 {% endblock %}
 
 {% block content %}
 
-<section class="mi-espacio-page">
+<section class="mi-espacio-page sipres-ui2-approved">
 
     {% if trabajador %}
 
@@ -234,9 +231,9 @@
 
         <main class="mi-content-column">
 
-            <div class="mi-card mi-calendar-card">
+            <div class="mi-card mi-calendar-card sipres-panel">
 
-                <div class="mi-card-header">
+                <div class="mi-card-header sipres-panel__header">
 
                     <div>
 
@@ -261,7 +258,7 @@
                 </div>
 
 
-                <div id="miEspacioCalendar"
+                <div id="miEspacioCalendar" class="sipres-panel__body"
                      data-events-url="{% url 'mi_espacio:calendario_eventos' %}"
                      data-create-url="{% url 'mi_espacio:calendario_evento_crear' %}"
                      data-delete-url-template="/mi-espacio/calendario/personal/0/eliminar/">
@@ -401,9 +398,9 @@
         </div>
 
 
-        <div class="mi-card mi-calendar-card">
-            <div class="mi-card-header"><div><span class="mi-calendar-eyebrow"><i class="bi bi-calendar2-week"></i> Agenda personal</span><h2>Mi calendario</h2><p>Eventos personales y, cuando tus permisos lo permiten, programación operativa de servicios. Las funciones laborales requieren expediente de trabajador.</p></div><button type="button" class="sipres-btn sipres-btn-primary" data-bs-toggle="modal" data-bs-target="#modalEventoPersonal"><i class="bi bi-plus-circle"></i> Evento personal</button></div>
-            <div id="miEspacioCalendar" data-events-url="{% url 'mi_espacio:calendario_eventos' %}" data-create-url="{% url 'mi_espacio:calendario_evento_crear' %}" data-delete-url-template="/mi-espacio/calendario/personal/0/eliminar/"></div>
+        <div class="mi-card mi-calendar-card sipres-panel">
+            <div class="mi-card-header sipres-panel__header"><div><span class="mi-calendar-eyebrow"><i class="bi bi-calendar2-week"></i> Agenda personal</span><h2>Mi calendario</h2><p>Eventos personales y, cuando tus permisos lo permiten, programación operativa de servicios. Las funciones laborales requieren expediente de trabajador.</p></div><button type="button" class="sipres-btn sipres-btn-primary" data-bs-toggle="modal" data-bs-target="#modalEventoPersonal"><i class="bi bi-plus-circle"></i> Evento personal</button></div>
+            <div id="miEspacioCalendar" class="sipres-panel__body" data-events-url="{% url 'mi_espacio:calendario_eventos' %}" data-create-url="{% url 'mi_espacio:calendario_evento_crear' %}" data-delete-url-template="/mi-espacio/calendario/personal/0/eliminar/"></div>
         </div>
 
     </div>
@@ -419,6 +416,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/locales/es.global.min.js"></script>
 
-<script src="{% static 'js/modules/mi_espacio/calendario.js' %}?v=12"></script>
+<script src="{% static 'js/modules/mi_espacio/calendario.js' %}?v=13"></script>
 
 {% endblock %}

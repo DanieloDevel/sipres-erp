@@ -47,3 +47,344 @@
 .service-visits-empty i { margin-bottom:8px; font-size:1.7rem; } .service-visits-empty strong { color:#334155; } .service-visits-empty span { margin-top:4px; font-size:.77rem; }
 @media (max-width:1050px) { .service-trace-layout { grid-template-columns:1fr; } }
 @media (max-width:720px) { .service-trace { padding:14px; } .service-trace-heading { flex-direction:column; } .service-trace-summary { grid-template-columns:1fr; } .service-trace-summary article { min-height:auto; } .service-visit header,.service-visit footer { flex-direction:column; gap:7px; } }
+
+/* Detalle de expediente UI 2.0. El alcance evita alterar listados, formularios
+   y el Cotizador, que comparten las clases históricas de Ventas. */
+.expediente-detail-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    gap: 10px;
+    padding: 0;
+    overflow-x: hidden;
+}
+
+.expediente-detail-page > .ui-header,
+.expediente-detail-page > .service-trace,
+.expediente-detail-page > .ui-kpi-grid,
+.expediente-detail-page > .expediente-detail-panel {
+    margin-bottom: 0;
+}
+
+.expediente-detail-page .sipres-panel {
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(11, 18, 32, .07);
+}
+
+.expediente-detail-page .sipres-panel > .sipres-panel__header {
+    width: 100%;
+    margin: 0;
+    padding: .78rem 1rem;
+    color: #ffffff;
+    background: #001d6c;
+    border: 0;
+    border-bottom: 1px solid #001d6c;
+    box-sizing: border-box;
+}
+
+.expediente-detail-page .sipres-panel > .sipres-panel__header :is(h2, h3, p, span, i) {
+    color: #ffffff;
+}
+
+.expediente-detail-page .sipres-panel > .sipres-panel__header p {
+    color: rgba(255, 255, 255, .84);
+}
+
+.expediente-detail-page .sipres-panel > .sipres-panel__body {
+    min-width: 0;
+    padding: 1rem;
+    background: #ffffff;
+    box-sizing: border-box;
+}
+
+.expediente-detail-page .service-trace {
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+}
+
+.expediente-detail-page .service-trace-heading {
+    align-items: center;
+}
+
+.expediente-detail-page .service-trace-heading h2 {
+    margin: 3px 0;
+    color: #ffffff;
+}
+
+.expediente-detail-page .service-trace-heading .ui-eyebrow {
+    color: rgba(255, 255, 255, .82);
+}
+
+.expediente-detail-page .service-trace-heading .service-trace-status.is-en_proceso {
+    color: #1d4ed8;
+}
+
+.expediente-detail-page .service-trace-heading .service-trace-status.is-requiere_atencion {
+    color: #92400e;
+}
+
+.expediente-detail-page .service-trace-heading .service-trace-status.is-terminado {
+    color: #166534;
+}
+
+.expediente-detail-page .service-trace-heading .service-trace-status i {
+    color: inherit;
+}
+
+.expediente-detail-page .service-trace-body {
+    padding: 1rem;
+}
+
+.expediente-detail-page .service-trace-summary {
+    gap: 10px;
+    margin: 0 0 12px;
+}
+
+.expediente-detail-page .service-trace-summary article {
+    min-height: 88px;
+    padding: 12px;
+    border-color: #d1d5db;
+    border-radius: 12px;
+}
+
+.expediente-detail-page .service-trace-alerts {
+    margin-bottom: 12px;
+}
+
+.expediente-detail-page .service-trace-layout {
+    align-items: start;
+    gap: 10px;
+}
+
+.expediente-detail-page .service-trace-panel {
+    align-self: start;
+    padding: 0;
+}
+
+.expediente-detail-page .service-trace-panel > .service-trace-panel-heading {
+    align-items: center;
+    padding: .58rem .78rem;
+}
+
+.expediente-detail-page .service-trace-panel-heading h3 {
+    margin: 0;
+    color: #ffffff;
+    font-size: .92rem;
+}
+
+.expediente-detail-page .service-trace-panel-heading p {
+    margin-top: 2px;
+    color: rgba(255, 255, 255, .8);
+    font-size: .75rem;
+}
+
+.expediente-detail-page .service-trace-panel > .service-trace-panel-body {
+    padding: .8rem;
+}
+
+.expediente-detail-page .service-timeline,
+.expediente-detail-page .service-visits {
+    padding-top: 0;
+}
+
+.expediente-detail-page .service-visits-empty {
+    padding: 18px 14px;
+}
+
+.expediente-detail-page .expediente-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.expediente-detail-page .expediente-kpi-grid .ui-kpi-card {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+    padding: 0;
+}
+
+.expediente-detail-page .expediente-kpi-grid .sipres-panel__header {
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 36px;
+    padding: .48rem .7rem;
+    font-size: .73rem;
+    font-weight: 800;
+}
+
+.expediente-detail-page .expediente-kpi-grid .sipres-panel__header i {
+    position: static;
+    display: inline-block;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    color: #ffffff;
+    background: transparent;
+    border-radius: 0;
+    font-size: .9rem;
+    line-height: 1;
+}
+
+.expediente-detail-page .expediente-kpi-grid .sipres-panel__header span {
+    display: inline;
+    margin: 0;
+    color: #ffffff;
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+.expediente-detail-page .expediente-kpi-grid .sipres-panel__body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 66px;
+    padding: .72rem .8rem;
+}
+
+.expediente-detail-page .expediente-kpi-grid .ui-kpi-card strong {
+    max-width: none;
+    overflow: visible;
+    color: #0b1220;
+    font-size: 1.2rem;
+    line-height: 1.18;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+}
+
+.expediente-detail-page .service-site-survey-kpi__content {
+    min-width: 0;
+    padding-right: .8rem;
+}
+
+.expediente-detail-page .service-site-survey-kpi__content small {
+    margin-top: 5px;
+    color: #767e87;
+}
+
+.expediente-detail-page .expediente-detail-panel {
+    padding: 0;
+}
+
+.expediente-detail-page .expediente-detail-panel > .ui-section-header {
+    align-items: center;
+    margin: 0;
+}
+
+.expediente-detail-page .expediente-detail-panel > .ui-section-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #ffffff;
+}
+
+.expediente-detail-page .expediente-detail-panel > .ui-section-header p {
+    color: rgba(255, 255, 255, .84);
+}
+
+.expediente-detail-page .expediente-detail-panel > .sipres-panel__body {
+    padding: 1rem;
+}
+
+.expediente-detail-page .expediente-detail-panel .row > div > .text-muted.small {
+    display: block;
+    margin-bottom: 3px;
+    color: #767e87;
+    font-weight: 700;
+}
+
+.expediente-detail-page .expediente-request-text {
+    margin: 0;
+    color: #1f2933;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.expediente-detail-page .expediente-request-text + .btn {
+    margin-top: 12px;
+}
+
+.expediente-detail-page .expediente-quotes-panel > .sipres-panel__body {
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.expediente-detail-page .expediente-quotes-panel .sipres-table {
+    min-width: 760px;
+}
+
+.expediente-detail-page .expediente-quotes-panel .sipres-table thead th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+}
+
+.expediente-detail-page .expediente-quotes-panel .sipres-table tbody td {
+    background: #ffffff;
+    border-bottom-color: #e5e7eb;
+}
+
+.expediente-detail-page .expediente-quotes-panel .sipres-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.expediente-detail-page .expediente-quotes-panel .sipres-panel__header .sipres-btn {
+    color: #001d6c;
+    background: #ffffff;
+    border-color: #ffffff;
+}
+
+.expediente-detail-page .expediente-quotes-empty {
+    min-height: 120px;
+}
+
+@media (max-width: 1199.98px) {
+    .expediente-detail-page .expediente-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .expediente-detail-page {
+        padding: 0;
+    }
+
+    .expediente-detail-page .service-trace {
+        padding: 0;
+    }
+
+    .expediente-detail-page .service-trace-heading,
+    .expediente-detail-page .expediente-detail-panel > .ui-section-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .expediente-detail-page .service-trace-summary,
+    .expediente-detail-page .expediente-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .expediente-detail-page .service-trace-summary article {
+        min-height: 0;
+    }
+
+    .expediente-detail-page .sipres-panel > .sipres-panel__body,
+    .expediente-detail-page .expediente-detail-panel > .sipres-panel__body {
+        padding: .82rem;
+    }
+
+    .expediente-detail-page .expediente-quotes-panel > .sipres-panel__body {
+        padding: 0;
+    }
+}

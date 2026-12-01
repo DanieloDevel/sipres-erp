@@ -44,22 +44,83 @@ class PermisosFinanzasFormularioTests(TestCase):
         html = self.client.get(self.url).content.decode()
         self.assertIn("_administrar_emisores", self.fila(html, "FINANZAS"))
         self.assertIn("_administrar_configuracion_fiscal", self.fila(html, "FINANZAS"))
+        self.assertIn("_crear_prefactura", self.fila(html, "FINANZAS"))
+        self.assertIn("_consultar_todas_prefacturas", self.fila(html, "FINANZAS"))
+        self.assertIn("_reasignar_prefactura", self.fila(html, "FINANZAS"))
         self.assertNotIn("_administrar_emisores", self.fila(html, "VENTAS"))
+        self.assertNotIn("_crear_prefactura", self.fila(html, "VENTAS"))
 
     def test_persistencia_restringida_al_modulo_finanzas(self):
         respuesta = self.client.post(self.url, {
             f"permiso_{self.perm_finanzas.pk}_administrar_emisores": "on",
             f"permiso_{self.perm_finanzas.pk}_administrar_configuracion_fiscal": "on",
+            f"permiso_{self.perm_finanzas.pk}_crear_prefactura": "on",
+            f"permiso_{self.perm_finanzas.pk}_editar_prefactura": "on",
+            f"permiso_{self.perm_finanzas.pk}_consultar_todas_prefacturas": "on",
+            f"permiso_{self.perm_finanzas.pk}_reasignar_prefactura": "on",
+            f"permiso_{self.perm_finanzas.pk}_confirmar_envio_prefactura": "on",
+            f"permiso_{self.perm_finanzas.pk}_registrar_aceptacion_prefactura": "on",
             f"permiso_{self.perm_ventas.pk}_administrar_emisores": "on",
+            f"permiso_{self.perm_ventas.pk}_crear_prefactura": "on",
         })
         self.assertEqual(respuesta.status_code, 302)
         self.perm_finanzas.refresh_from_db(); self.perm_ventas.refresh_from_db()
         self.assertTrue(self.perm_finanzas.puede_ver)
+        representante = get_user_model().objects.create_user("representante-prueba")
+        PerfilUsuarioSistema.objects.create(
+            usuario=representante,
+            rol=self.rol,
+            activo=True,
+        )
         self.assertTrue(usuario_tiene_permiso(
-            PerfilUsuarioSistema.objects.create(
-                usuario=get_user_model().objects.create_user("representante-prueba"),
-                rol=self.rol, activo=True,
-            ).usuario,
+            representante,
             "FINANZAS", "administrar_emisores",
         ))
+        self.assertTrue(usuario_tiene_permiso(
+            representante,
+            "FINANZAS", "crear_prefactura",
+        ))
         self.assertFalse(self.perm_ventas.puede_administrar_emisores)
+        self.assertTrue(self.perm_finanzas.puede_crear_prefactura)
+        self.assertTrue(self.perm_finanzas.puede_editar_prefactura)
+        self.assertTrue(self.perm_finanzas.puede_consultar_todas_prefacturas)
+        self.assertTrue(self.perm_finanzas.puede_reasignar_prefactura)
+        self.assertTrue(self.perm_finanzas.puede_confirmar_envio_prefactura)
+        self.assertTrue(self.perm_finanzas.puede_registrar_aceptacion_prefactura)
+        self.assertFalse(self.perm_ventas.puede_crear_prefactura)
+
+    def test_permiso_individual_persiste_solo_en_finanzas(self):
+        objetivo = get_user_model().objects.create_user("facturador-individual-prueba")
+        perfil = PerfilUsuarioSistema.objects.create(
+            usuario=objetivo,
+            rol=self.rol,
+            activo=True,
+        )
+        url = reverse("sistema:usuario_permisos_update", args=(objetivo.pk,))
+        self.client.get(url)
+        permiso_finanzas = PermisoUsuarioModulo.objects.get(
+            perfil=perfil,
+            modulo=self.mod_finanzas,
+        )
+        permiso_ventas = PermisoUsuarioModulo.objects.get(
+            perfil=perfil,
+            modulo=self.mod_ventas,
+        )
+
+        respuesta = self.client.post(
+            url,
+            {
+                f"permiso_{permiso_finanzas.pk}_crear_prefactura": "on",
+                f"permiso_{permiso_ventas.pk}_crear_prefactura": "on",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        permiso_finanzas.refresh_from_db()
+        permiso_ventas.refresh_from_db()
+        self.assertTrue(permiso_finanzas.puede_ver)
+        self.assertTrue(permiso_finanzas.puede_crear_prefactura)
+        self.assertTrue(
+            usuario_tiene_permiso(objetivo, "FINANZAS", "crear_prefactura")
+        )
+        self.assertFalse(permiso_ventas.puede_crear_prefactura)

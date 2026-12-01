@@ -64,6 +64,14 @@ from apps.ventas.services.autorizaciones import (
     notificar_correccion,
     solicitar_correccion,
 )
+from apps.proyectos.models import AutorizacionFacturacionPostoperativa
+from apps.proyectos.services.cierre_postoperativo import (
+    candidatos_autorizacion_direccion,
+    decidir_autorizacion_direccion,
+    decidir_cierre_tecnico_direccion,
+    reabrir_decision_direccion,
+    obtener_candidato,
+)
 
 from django.contrib import messages
 from django.http import Http404
@@ -254,13 +262,116 @@ def autorizaciones_index(request):
         activo=True
     ).count()
 
-    pendientes_generales = vacaciones_pendientes + cotizaciones_pendientes
+    cierres_postoperativos_pendientes = sum(
+        1 for item in candidatos_autorizacion_direccion()
+        if item.estado_cierre_tecnico == AutorizacionFacturacionPostoperativa.Estado.PENDIENTE
+        or (item.estado_cierre_tecnico == AutorizacionFacturacionPostoperativa.Estado.APROBADA
+            and item.estado_direccion == AutorizacionFacturacionPostoperativa.Estado.PENDIENTE)
+    )
+
+    pendientes_generales = (
+        vacaciones_pendientes + cotizaciones_pendientes
+        + cierres_postoperativos_pendientes
+    )
 
     return render(request, 'direccion/autorizaciones/index.html', {
         'vacaciones_pendientes': vacaciones_pendientes,
         'cotizaciones_pendientes': cotizaciones_pendientes,
         'pendientes_generales': pendientes_generales,
+        'cierres_postoperativos_pendientes': cierres_postoperativos_pendientes,
     })
+
+
+@login_required
+@permiso_modulo_required("DIRECCION", "autorizar")
+def autorizaciones_facturacion_index(request):
+    return render(
+        request,
+        "direccion/autorizaciones/facturacion_postoperativa/index.html",
+        {"candidatos": candidatos_autorizacion_direccion()},
+    )
+
+
+@login_required
+@permiso_modulo_required("DIRECCION", "autorizar")
+def autorizacion_facturacion_detalle(request, pk):
+    try:
+        candidato = obtener_candidato(pk)
+    except Cotizacion.DoesNotExist:
+        candidato = None
+    if candidato is None or (
+        not candidato.evaluacion.preparada_para_revision and candidato.autorizacion is None
+    ):
+        return render(request, "sistema/acceso_denegado.html", status=404)
+    return render(
+        request,
+        "proyectos/facturacion_postoperativa/detalle.html",
+        {"candidato": candidato, "es_direccion": True},
+    )
+
+
+@login_required
+@permiso_modulo_required("DIRECCION", "autorizar")
+@require_POST
+def cierre_tecnico_direccion_decidir(request, pk):
+    try:
+        autorizacion = decidir_cierre_tecnico_direccion(
+            actor=request.user,
+            cotizacion_id=pk,
+            decision=request.POST.get("decision"),
+            observaciones=request.POST.get("observaciones", ""),
+        )
+    except (ValidationError, Cotizacion.DoesNotExist) as exc:
+        messages.error(request, "; ".join(getattr(exc, "messages", [str(exc)])))
+    else:
+        messages.success(
+            request,
+            f"Cierre técnico de Dirección: {autorizacion.get_estado_cierre_tecnico_display().lower()}.",
+        )
+    return redirect("direccion:autorizacion_facturacion_detalle", pk=pk)
+
+
+@login_required
+@permiso_modulo_required("DIRECCION", "autorizar")
+@require_POST
+def decision_facturacion_reabrir(request, pk):
+    try:
+        reabrir_decision_direccion(
+            actor=request.user,
+            cotizacion_id=pk,
+            etapa=request.POST.get("etapa"),
+            motivo=request.POST.get("motivo", ""),
+        )
+    except (ValidationError, Cotizacion.DoesNotExist) as exc:
+        messages.error(request, "; ".join(getattr(exc, "messages", [str(exc)])))
+    else:
+        messages.success(request, "Decisión reabierta con auditoría; puede revisarse nuevamente.")
+    return redirect("direccion:autorizacion_facturacion_detalle", pk=pk)
+
+
+@login_required
+@permiso_modulo_required("DIRECCION", "autorizar")
+@require_POST
+def autorizacion_facturacion_decidir(request, pk):
+    try:
+        autorizacion = decidir_autorizacion_direccion(
+            actor=request.user,
+            cotizacion_id=pk,
+            decision=request.POST.get("decision"),
+            observaciones=request.POST.get("observaciones", ""),
+        )
+    except (
+        ValidationError,
+        Cotizacion.DoesNotExist,
+        AutorizacionFacturacionPostoperativa.DoesNotExist,
+    ) as exc:
+        messages.error(request, "; ".join(getattr(exc, "messages", [str(exc)])))
+    else:
+        messages.success(
+            request,
+            f"La autorización de Dirección quedó {autorizacion.get_estado_direccion_display().lower()}.",
+        )
+    return redirect("direccion:autorizacion_facturacion_detalle", pk=pk)
 
 
 @login_required
@@ -1677,6 +1788,34 @@ def cotizacion_autorizacion_aprobar(request, pk):
         tab_title="Ventas - Cotización autorizada",
         tab_icon="bi-check-circle",
     )
+
+    # Aviso informativo individual: el cotizador deja la gestión en manos
+    # de Jefatura de Ventas. No sustituye el aviso operativo de envío.
+    cotizador = (
+        cotizacion.expediente.cotizador_responsable
+        if cotizacion.expediente_id else None
+    )
+    if cotizador and cotizador.is_active:
+        notificar_evento_flujo(
+            evento="COTIZACION_AUTORIZADA_COTIZADOR",
+            referencia_id=cotizacion.pk,
+            titulo="Tu cotización fue autorizada por Dirección",
+            mensaje=(
+                f"{cotizacion.folio}: no necesitas hacer nada por ahora. "
+                "Jefatura de Ventas gestionará el envío al cliente."
+            ),
+            modulo_origen="DIRECCION",
+            modulo_destino=NotificacionSistema.ModuloDestino.VENTAS,
+            usuario_destino=cotizador,
+            tipo=NotificacionSistema.TipoNotificacion.INFO,
+            url_destino=(
+                reverse("ventas:cotizacion_detail", args=[cotizacion.pk])
+                + "?embed=1&aviso_autorizacion_cotizador=1"
+            ),
+            tab_id=f"ventas-cotizacion-{cotizacion.pk}",
+            tab_title=f"Cotización {cotizacion.folio}",
+            tab_icon="bi-check-circle",
+        )
 
     messages.success(request, f'La cotización {cotizacion.folio} fue aprobada correctamente.')
 

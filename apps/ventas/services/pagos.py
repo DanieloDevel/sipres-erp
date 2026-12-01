@@ -53,17 +53,45 @@ def _crear_control(cotizacion, usuario):
         cotizacion.cliente
         and cotizacion.cliente.tipo_cliente == Cliente.TipoCliente.NUEVO
     )
-    porcentaje = Decimal("70.00") if es_cliente_nuevo else Decimal("0.00")
+    # La promoción automática NO cambia condiciones pactadas antes de ella.
+    from apps.sistema.models import EventoOperativo
+
+    promocion = EventoOperativo.objects.filter(
+        accion='CLIENTE_PROMOVIDO_FRECUENTE',
+        entidad_tipo='ventas.Cliente',
+        entidad_id=str(cotizacion.cliente_id),
+    ).order_by('-ocurrido_en', '-pk').first()
+    fue_cotizada_antes_de_promocion = bool(
+        promocion and cotizacion.creado_en
+        and cotizacion.creado_en < promocion.ocurrido_en
+    )
+    requiere_70 = (
+        es_cliente_nuevo
+        or cotizacion.condicion_pago == Cotizacion.CondicionPago.ANTICIPO_70
+        or fue_cotizada_antes_de_promocion
+    )
+    # Solo una cotización NUEVA con el texto de cobro al finalizar puede
+    # generar automáticamente un control NO_REQUIERE.
+    condicion_al_terminar = 'Pago del 100% al finalizar la instalación y concluir el servicio.'
+    frecuente_al_final = (
+        cotizacion.cliente.tipo_cliente == Cliente.TipoCliente.FRECUENTE
+        and cotizacion.condicion_pago == Cotizacion.CondicionPago.CONTADO
+        and condicion_al_terminar in (cotizacion.condiciones_comerciales or '')
+        and not fue_cotizada_antes_de_promocion
+    )
+    porcentaje = Decimal("70.00") if requiere_70 else Decimal("0.00")
+    if requiere_70:
+        estado_inicial = ControlAnticipoCotizacion.EstadoAnticipo.SOLICITADO
+    elif frecuente_al_final:
+        estado_inicial = ControlAnticipoCotizacion.EstadoAnticipo.NO_REQUIERE
+    else:
+        estado_inicial = ControlAnticipoCotizacion.EstadoAnticipo.PENDIENTE_CONFIGURAR
     control = ControlAnticipoCotizacion.objects.create(
         cotizacion=cotizacion,
         porcentaje_requerido=porcentaje,
         solicitado_por=usuario,
-        fecha_solicitud=timezone.localdate() if es_cliente_nuevo else None,
-        estado=(
-            ControlAnticipoCotizacion.EstadoAnticipo.SOLICITADO
-            if es_cliente_nuevo
-            else ControlAnticipoCotizacion.EstadoAnticipo.PENDIENTE_CONFIGURAR
-        ),
+        fecha_solicitud=timezone.localdate() if requiere_70 else None,
+        estado=estado_inicial,
     )
     control.monto_requerido = control.calcular_monto_requerido()
     control.save(update_fields=["monto_requerido", "actualizado_en"])

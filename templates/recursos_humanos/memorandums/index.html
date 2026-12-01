@@ -4,8 +4,7 @@
 {% block title %}Memorándums | Recursos Humanos{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}?v=20261121.1">
 {% endblock %}
 
 {% block content %}
@@ -14,141 +13,167 @@
 {% tiene_permiso user "RRHH" "editar" as puede_editar_rh %}
 {% tiene_permiso user "DIRECCION" "editar" as puede_editar_direccion %}
 
-<section class="ui-page">
-
-    <div class="ui-header">
-        <div>
-            <h2>
-                <i class="bi bi-megaphone"></i>
-                Memorándums
-            </h2>
-            <p>Registro, generación y control de comunicados internos de la empresa.</p>
-        </div>
-
-        {% if puede_crear_rh or puede_crear_direccion %}<a href="{% url 'recursos_humanos:memorandum_create' %}?embed=1" class="ui-btn-primary">
-            <i class="bi bi-plus-circle"></i>
-            Nuevo memorándum
-        </a>{% endif %}
+<main class="rrhh-document-page sipres-page sipres-ui2-approved">
+  <header class="sipres-page-header rrhh-document-page__header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow">
+        <i class="bi bi-people" aria-hidden="true"></i>
+        Recursos Humanos
+      </span>
+      <h1 class="sipres-page-title">
+        <i class="bi bi-megaphone" aria-hidden="true"></i>
+        Memorándums
+      </h1>
+      <p class="sipres-page-subtitle">Registro, generación y control de comunicados internos de la empresa.</p>
     </div>
 
-    <div class="ui-card">
+    {% if puede_crear_rh or puede_crear_direccion %}
+    <div class="sipres-page-actions">
+      <a href="{% url 'recursos_humanos:memorandum_create' %}?embed=1" class="sipres-btn sipres-btn-primary">
+        <i class="bi bi-plus-circle" aria-hidden="true"></i>
+        Nuevo memorándum
+      </a>
+    </div>
+    {% endif %}
+  </header>
 
-        <div class="ui-toolbar">
-            <div class="ui-search">
-                <i class="bi bi-search"></i>
-                <input 
-                    type="text" 
-                    id="memorandumSearch" 
-                    placeholder="Buscar por asunto, empresa, destinatario o estado"
-                    autocomplete="off"
-                >
-            </div>
-        </div>
-
-        <div class="ui-table-wrap">
-            <table class="ui-table">
-                <thead>
-                    <tr>
-                        <th>Folio / asunto</th>
-                        <th>Empresa</th>
-                        <th>Dirigido a</th>
-                        <th>Fecha</th>
-                        <th>Estado</th>
-                        <th>Documento</th>
-                        <th></th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    {% for memorandum in memorandums %}
-                    <tr data-search="{{ memorandum.folio }} {{ memorandum.asunto }} {{ memorandum.empresa_nombre }} {{ memorandum.destinatario_texto }} {{ memorandum.get_estado_display }}">
-                        <td>
-                            <small>{{ memorandum.folio|default:"Sin folio" }}</small>
-                            <strong>{{ memorandum.asunto }}</strong>
-                            <small>{{ memorandum.creado_en|date:"d/m/Y H:i" }}</small>
-                        </td>
-
-                        <td>{{ memorandum.empresa_nombre|default:"Sin empresa" }}</td>
-
-                        <td>
-                            <strong>{{ memorandum.destinatario_texto }}</strong>
-                            <small>{{ memorandum.get_tipo_destinatario_display }}</small>
-                        </td>
-
-                        <td>{{ memorandum.fecha_emision|date:"d/m/Y" }}</td>
-
-                        <td>
-                            {% if memorandum.estado == 'FIRMADO' %}
-                                <span class="ui-badge success">{{ memorandum.get_estado_display }}</span>
-                            {% elif memorandum.estado == 'CANCELADO' %}
-                                <span class="ui-badge danger">{{ memorandum.get_estado_display }}</span>
-                            {% elif memorandum.estado == 'GENERADO' %}
-                                <span class="ui-badge warning">{{ memorandum.get_estado_display }}</span>
-                            {% else %}
-                                <span class="ui-badge muted">{{ memorandum.get_estado_display }}</span>
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            {% if memorandum.documento_firmado %}
-                                <span class="ui-badge success">Firmado</span>
-                            {% elif memorandum.documento_generado %}
-                                <span class="ui-badge warning">Generado</span>
-                            {% else %}
-                                <span class="ui-badge muted">Pendiente</span>
-                            {% endif %}
-                        </td>
-
-                        <td class="ui-actions">
-                            <div class="ui-actions-inner">
-                                <a href="{% url 'recursos_humanos:memorandum_detail' memorandum.id %}?embed=1"
-                                   title="Ver memorándum">
-                                    <i class="bi bi-eye"></i>
-                                </a>
-
-                                {% if memorandum.estado != 'FIRMADO' and puede_editar_rh or memorandum.estado != 'FIRMADO' and puede_editar_direccion %}
-                                <a href="{% url 'recursos_humanos:memorandum_update' memorandum.id %}?embed=1"
-                                   title="Editar memorándum">
-                                    <i class="bi bi-pencil-square"></i>
-                                </a>
-                                {% endif %}
-
-                                {% if memorandum.documento_generado %}
-                                <a href="{% url 'recursos_humanos:memorandum_download_generado' memorandum.id %}"
-                                   title="Descargar memorándum generado">
-                                    <i class="bi bi-file-earmark-word"></i>
-                                </a>
-                                {% endif %}
-
-                                {% if memorandum.documento_firmado %}
-                                <a href="{% url 'recursos_humanos:memorandum_download_firmado' memorandum.id %}"
-                                   title="Descargar memorándum firmado">
-                                    <i class="bi bi-file-earmark-check"></i>
-                                </a>
-                                {% endif %}
-                            </div>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="7">
-                            <div class="ui-empty">
-                                <i class="bi bi-megaphone"></i>
-                                <h4>Sin memorándums registrados</h4>
-                                <p>Registra el primer memorándum interno de la empresa.</p>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-
-            </table>
-        </div>
-
+  <section class="sipres-panel sipres-panel--table rrhh-documents-panel" aria-labelledby="memorandumsPanelTitle">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="memorandumsPanelTitle"><i class="bi bi-journal-text" aria-hidden="true"></i> Memorándums registrados</h2>
+        <p>Consulta y seguimiento de comunicados internos emitidos.</p>
+      </div>
+      <span class="rrhh-documents-panel__count">{{ memorandums|length }} registro{{ memorandums|length|pluralize:"s" }}</span>
     </div>
 
-</section>
+    <div class="sipres-panel__body rrhh-documents-panel__body">
+      <section class="rrhh-documents-search" aria-label="Búsqueda de memorándums cargados">
+        <label class="visually-hidden" for="memorandumSearch">Buscar memorándums</label>
+        <div class="sipres-table-search rrhh-documents-search__field">
+          <i class="bi bi-search sipres-table-search__icon" aria-hidden="true"></i>
+          <input id="memorandumSearch"
+                 class="sipres-table-search__input"
+                 type="search"
+                 placeholder="Buscar por folio, asunto, empresa, destinatario o estado..."
+                 autocomplete="off"
+                 spellcheck="false"
+                 aria-controls="memorandumsTable"
+                 aria-describedby="memorandumsSearchHelp memorandumsLiveStatus"
+                 data-sipres-live-search
+                 data-sipres-live-search-target="#memorandumsTable"
+                 data-sipres-live-search-empty="#memorandumsLiveEmpty"
+                 data-sipres-live-search-status="#memorandumsLiveStatus"
+                 data-sipres-live-search-label="memorándums">
+        </div>
+        <p id="memorandumsSearchHelp" class="rrhh-documents-search__help">La búsqueda instantánea filtra los memorándums cargados en esta pantalla.</p>
+        <p id="memorandumsLiveStatus" class="rrhh-documents-search__status" role="status" aria-live="polite">
+          {{ memorandums|length }} memorándum{{ memorandums|length|pluralize:"s" }} visible{{ memorandums|length|pluralize }}.
+        </p>
+      </section>
 
-<script src="{% static 'js/modules/recursos_humanos/memorandums.js' %}"></script>
+      <div class="sipres-table-wrap rrhh-documents-table-wrap">
+        <table class="sipres-table rrhh-documents-table rrhh-memorandums-table" id="memorandumsTable">
+          <thead>
+            <tr>
+              <th>Folio / asunto</th>
+              <th>Empresa</th>
+              <th>Dirigido a</th>
+              <th>Fecha</th>
+              <th>Estado</th>
+              <th>Documento</th>
+              <th class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for memorandum in memorandums %}
+            <tr data-search="{{ memorandum.folio }} {{ memorandum.asunto }} {{ memorandum.empresa_nombre }} {{ memorandum.destinatario_texto }} {{ memorandum.get_estado_display }}">
+              <td>
+                <small>{{ memorandum.folio|default:"Sin folio" }}</small>
+                <strong>{{ memorandum.asunto }}</strong>
+                <small>{{ memorandum.creado_en|date:"d/m/Y H:i" }}</small>
+              </td>
+              <td>{{ memorandum.empresa_nombre|default:"Sin empresa" }}</td>
+              <td>
+                <strong>{{ memorandum.destinatario_texto }}</strong>
+                <small>{{ memorandum.get_tipo_destinatario_display }}</small>
+              </td>
+              <td>{{ memorandum.fecha_emision|date:"d/m/Y" }}</td>
+              <td>
+                <span class="sipres-badge {% if memorandum.estado == 'FIRMADO' %}sipres-badge--success{% elif memorandum.estado == 'CANCELADO' %}sipres-badge--danger{% elif memorandum.estado == 'GENERADO' %}sipres-badge--warning{% else %}sipres-badge--muted{% endif %}">
+                  {{ memorandum.get_estado_display }}
+                </span>
+              </td>
+              <td>
+                {% if memorandum.documento_firmado %}
+                <span class="sipres-badge sipres-badge--success">Firmado</span>
+                {% elif memorandum.documento_generado %}
+                <span class="sipres-badge sipres-badge--warning">Generado</span>
+                {% else %}
+                <span class="sipres-badge sipres-badge--muted">Pendiente</span>
+                {% endif %}
+              </td>
+              <td class="rrhh-documents-actions">
+                <div class="rrhh-documents-actions__inner">
+                  <a href="{% url 'recursos_humanos:memorandum_detail' memorandum.id %}?embed=1"
+                     class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action"
+                     title="Ver memorándum">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                    Ver
+                  </a>
 
+                  {% if memorandum.estado != 'FIRMADO' and puede_editar_rh or memorandum.estado != 'FIRMADO' and puede_editar_direccion %}
+                  <a href="{% url 'recursos_humanos:memorandum_update' memorandum.id %}?embed=1"
+                     class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action"
+                     title="Editar memorándum">
+                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                    Editar
+                  </a>
+                  {% endif %}
+
+                  {% if memorandum.documento_generado %}
+                  <a href="{% url 'recursos_humanos:memorandum_download_generado' memorandum.id %}"
+                     class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action"
+                     title="Descargar memorándum generado">
+                    <i class="bi bi-file-earmark-word" aria-hidden="true"></i>
+                    Generado
+                  </a>
+                  {% endif %}
+
+                  {% if memorandum.documento_firmado %}
+                  <a href="{% url 'recursos_humanos:memorandum_download_firmado' memorandum.id %}"
+                     class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action"
+                     title="Descargar memorándum firmado">
+                    <i class="bi bi-file-earmark-check" aria-hidden="true"></i>
+                    Firmado
+                  </a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="7">
+                <div class="sipres-empty-state sipres-empty-state--compact rrhh-documents-empty">
+                  <i class="bi bi-megaphone" aria-hidden="true"></i>
+                  <h4>Sin memorándums registrados</h4>
+                  <p>Registra el primer memorándum interno de la empresa.</p>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+            <tr id="memorandumsLiveEmpty" hidden>
+              <td colspan="7">
+                <div class="sipres-empty-state sipres-empty-state--compact rrhh-documents-empty" role="status">
+                  <i class="bi bi-search" aria-hidden="true"></i>
+                  <h4>No se encontraron memorándums</h4>
+                  <p>Prueba con otro folio, asunto, empresa, destinatario o estado.</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
 {% endblock %}

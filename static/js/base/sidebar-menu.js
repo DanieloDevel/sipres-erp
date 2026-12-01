@@ -49,9 +49,16 @@ document.addEventListener("DOMContentLoaded", () => {
         closeMobileSidebar();
     });
 
+    function setGroupOpen(group, isOpen) {
+        const toggle = group.querySelector(":scope > .sidebar-toggle");
+
+        group.classList.toggle("open", isOpen);
+        toggle?.setAttribute("aria-expanded", String(isOpen));
+    }
+
     function closeAllMenus() {
         groups.forEach((group) => {
-            group.classList.remove("open");
+            setGroupOpen(group, false);
         });
     }
 
@@ -277,11 +284,18 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    groups.forEach((group) => {
+    groups.forEach((group, index) => {
         const toggle = group.querySelector(".sidebar-toggle");
         const submenu = group.querySelector(".sidebar-submenu");
 
         if (!toggle || !submenu) return;
+
+        if (!submenu.id) {
+            submenu.id = `sidebar-submenu-${index + 1}`;
+        }
+        toggle.setAttribute("aria-controls", submenu.id);
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.setAttribute("aria-haspopup", "true");
 
         toggle.addEventListener("click", (event) => {
             event.preventDefault();
@@ -295,7 +309,7 @@ document.addEventListener("DOMContentLoaded", () => {
             toggle.classList.add("active");
 
             if (!isOpen) {
-                group.classList.add("open");
+                setGroupOpen(group, true);
 
                 requestAnimationFrame(() => {
                     positionSubmenu(toggle, submenu);
@@ -372,8 +386,19 @@ document.addEventListener("DOMContentLoaded", () => {
      */
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
+            const openToggle = document.querySelector(
+                ".sidebar-group.open > .sidebar-toggle"
+            );
+            const mobileMode = isMobileSidebarMode();
+
             closeAllMenus();
             closeMobileSidebar();
+
+            if (mobileMode) {
+                mobileSidebarToggle?.focus();
+            } else {
+                openToggle?.focus();
+            }
         }
     });
 
@@ -405,18 +430,15 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     /*
-     * Cerrar submenús cuando el usuario interactúa con los iframes
-     * de las pestañas.
+     * Cerrar submenús cuando el usuario interactúa realmente con los
+     * iframes. La entrada del puntero no es interacción: puede formar
+     * parte del recorrido natural desde el botón hasta el menú flotante.
      */
     function bindIframeCloseEvents() {
         document.querySelectorAll("iframe").forEach((iframe) => {
             if (iframe.dataset.sidebarCloseBound === "true") return;
 
             iframe.dataset.sidebarCloseBound = "true";
-
-            iframe.addEventListener("mouseenter", () => {
-                closeAllMenus();
-            });
 
             iframe.addEventListener("focus", () => {
                 closeAllMenus();

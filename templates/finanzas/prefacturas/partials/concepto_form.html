@@ -1,0 +1,77 @@
+<tr data-concepto-item data-concepto-row>
+  <td class="finanzas-prefactura-concepts-table__number">
+    {% for hidden in concepto_form.hidden_fields %}{{ hidden }}{% endfor %}
+    <span data-concepto-numero>{{ numero }}</span>
+  </td>
+  <td class="finanzas-v2-sat"><strong data-resumen-sat>—</strong></td>
+  <td class="finanzas-v2-descripcion"><span data-resumen-descripcion>Sin capturar</span></td>
+  <td class="finanzas-v2-num"><span data-resumen-cantidad>—</span></td>
+  <td><span data-resumen-unidad>—</span></td>
+  <td class="finanzas-v2-num"><span data-resumen-precio>—</span></td>
+  <td class="finanzas-v2-fiscal"><span data-resumen-iva>16 %</span></td>
+  <td class="finanzas-prefactura-concepts-table__amount"><output data-concepto-importe>$0.00</output></td>
+  <td class="finanzas-prefactura-concepts-table__action">
+    <span class="d-none">{{ concepto_form.DELETE }}</span>
+    <div class="finanzas-v2-actions">
+      <button type="button" class="finanzas-v2-icon finanzas-v2-icon--edit" data-editar-concepto
+              aria-label="Editar concepto {{ numero }}" title="Editar concepto">
+        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="finanzas-v2-icon finanzas-v2-icon--delete" data-remove-concepto
+              aria-label="Retirar concepto {{ numero }}" title="Retirar concepto">
+        <i class="bi bi-trash" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div data-concepto-fieldhome>
+    <div class="finanzas-v2-fieldstore" data-concepto-fieldstore hidden>
+      {% if concepto_form.non_field_errors %}<div class="alert alert-danger finanzas-v2-full">{{ concepto_form.non_field_errors }}</div>{% endif %}
+      <div class="finanzas-v2-field finanzas-v2-field--sat">
+        <label for="sat-buscar-{{ concepto_form.prefix }}">Clave SAT de producto o servicio</label>
+        <input type="search" class="form-control finanzas-sat-search"
+               id="sat-buscar-{{ concepto_form.prefix }}" placeholder="Busca por código o descripción"
+               autocomplete="off" spellcheck="false"
+               role="combobox" aria-autocomplete="list" aria-expanded="false"
+               data-sat-search value="{{ concepto_form.clave_sat_seleccionada.clave|default:'' }}">
+        <button type="button" class="sipres-btn sipres-btn-outline sipres-btn-sm mt-2" data-sat-inteligente><i class="bi bi-search" aria-hidden="true"></i> Búsqueda inteligente</button>
+        <small class="finanzas-sat-selected" data-sat-selected aria-live="polite">{% if concepto_form.clave_sat_seleccionada %}{{ concepto_form.clave_sat_seleccionada.descripcion }}{% else %}Escribe y selecciona una clave del catálogo oficial{% endif %}</small>
+        {% for error in concepto_form.clave_sat_catalogo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="finanzas-v2-field finanzas-v2-field--description">
+        <label for="{{ concepto_form.descripcion.id_for_label }}">Descripción del concepto</label>
+        {{ concepto_form.descripcion }}
+        {% for error in concepto_form.descripcion.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="finanzas-v2-field">
+        <label for="{{ concepto_form.cantidad.id_for_label }}">Cantidad</label>
+        {{ concepto_form.cantidad }}
+        {% for error in concepto_form.cantidad.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="finanzas-v2-field">
+        <label for="{{ concepto_form.unidad_sat_catalogo.id_for_label }}">Unidad SAT</label>
+        <details data-unidad-picker>
+          <summary class="form-select" data-unidad-resumen>Seleccionar unidad SAT</summary>
+          <div class="border rounded p-2 mt-1">
+            <label class="visually-hidden" for="unidad-buscar-{{ concepto_form.prefix }}">Buscar unidades SAT</label>
+            <input type="search" id="unidad-buscar-{{ concepto_form.prefix }}" class="form-control mb-2" data-unidad-buscar placeholder="Buscar clave, descripción o abreviatura" autocomplete="off" aria-describedby="unidad-ayuda-{{ concepto_form.prefix }}">
+            {{ concepto_form.unidad_sat_catalogo }}
+            <div class="list-group mt-1 overflow-auto" style="max-height: 13rem" data-unidad-resultados aria-label="Unidades SAT disponibles"></div>
+            <small id="unidad-ayuda-{{ concepto_form.prefix }}" data-unidad-ayuda aria-live="polite">Busca y selecciona una unidad del catálogo.</small>
+          </div>
+        </details>
+        {% for error in concepto_form.unidad_sat_catalogo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="finanzas-v2-field">
+        <label for="{{ concepto_form.valor_unitario.id_for_label }}">Precio unitario (MXN)</label>
+        {{ concepto_form.valor_unitario }}
+        {% for error in concepto_form.valor_unitario.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="finanzas-v2-field">
+        <label for="{{ concepto_form.tratamiento_fiscal.id_for_label }}">Tratamiento fiscal</label>
+        {{ concepto_form.tratamiento_fiscal }}
+        {% for error in concepto_form.tratamiento_fiscal.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+      <p class="finanzas-v2-help finanzas-v2-full">La clave SAT debe elegirse de las sugerencias. El servidor verificará el catálogo y calculará los importes al guardar.</p>
+    </div>
+    </div>
+  </td>
+</tr>

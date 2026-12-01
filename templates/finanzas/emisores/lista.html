@@ -1,12 +1,37 @@
 {% extends "base/base_embed.html" %}{% load static %}
 {% block title %}Emisores fiscales | SiPREs{% endblock %}
 {% block navigation_module %}finanzas{% endblock %}{% block navigation_section %}emisores{% endblock %}{% block navigation_tab_id %}finanzas-emisores{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261114.1">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261124.sinbordes1">{% endblock %}
 {% block content %}
-<main class="finanzas-page">
-  <header class="finanzas-header finanzas-header--actions"><div><span class="finanzas-kicker"><i class="bi bi-building"></i> Área Contable</span><h1>Emisores fiscales</h1><p>Catálogo de identidades fiscales y configuraciones versionadas.</p></div>{% if puede_administrar %}<a class="btn btn-primary" href="{% url 'finanzas:emisor_nuevo' %}?embed=1"><i class="bi bi-plus-lg"></i> Registrar emisor</a>{% endif %}</header>
-  <section class="finanzas-card"><div class="table-responsive"><table class="table align-middle mb-0 finanzas-catalog-table"><thead><tr><th>Emisor</th><th>RFC</th><th>Tipo</th><th>Organización</th><th>Configuración</th><th>Estado</th><th></th></tr></thead><tbody>
-  {% for emisor in emisores %}<tr><td><strong>{{ emisor.alias }}</strong></td><td><code>{{ emisor.rfc }}</code></td><td>{{ emisor.get_tipo_persona_display }}</td><td>{{ emisor.empresa|default:"Sin vínculo organizacional" }}</td><td>{% with vigente=emisor.configuraciones.all|dictsortreversed:"version"|first %}{% if vigente %}v{{ vigente.version }} · {{ vigente.get_estado_display }}{% else %}Sin configurar{% endif %}{% endwith %}</td><td><span class="badge {% if emisor.activo %}text-bg-success{% else %}text-bg-secondary{% endif %}">{{ emisor.activo|yesno:"Activo,Inactivo" }}</span></td><td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'finanzas:emisor_detalle' emisor.pk %}?embed=1">Consultar</a></td></tr>
-  {% empty %}<tr><td colspan="7"><div class="finanzas-empty"><span class="finanzas-empty-icon"><i class="bi bi-building"></i></span><strong>No hay emisores fiscales registrados</strong><p>Los datos deberán capturarse y verificarse documentalmente.</p></div></td></tr>{% endfor %}
-  </tbody></table></div></section>
-</main>{% endblock %}
+<main class="sipres-page finanzas-page finanzas-workspace finanzas-emisores-page sipres-ui2-approved container-fluid" data-page-title="Emisores fiscales">
+  <header class="finanzas-workspace-title" aria-labelledby="emisores-page-title">
+    <span class="sipres-page-eyebrow finanzas-kicker"><i class="bi bi-building" aria-hidden="true"></i> Área Contable</span>
+    <h1 id="emisores-page-title" class="sipres-page-title">Emisores fiscales</h1>
+    <p class="sipres-page-subtitle">Catálogo de identidades fiscales y configuraciones versionadas.</p>
+  </header>
+  <nav class="finanzas-workspace-actions" aria-label="Acciones de Emisores fiscales">
+    <a class="sipres-btn sipres-btn-secondary" href="{% url 'finanzas:index' %}?embed=1"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a Finanzas</a>
+    {% if puede_administrar %}<a class="sipres-btn sipres-btn-primary" href="{% url 'finanzas:emisor_nuevo' %}?embed=1"><i class="bi bi-plus-lg" aria-hidden="true"></i> Registrar emisor</a>{% endif %}
+  </nav>
+  <section class="finanzas-workspace-search" aria-labelledby="emisores-search-title">
+    <h2 id="emisores-search-title" class="visually-hidden">Buscar entre los emisores visibles</h2>
+    <div class="sipres-table-search finanzas-workspace-search__field">
+      <i class="bi bi-search sipres-table-search__icon" aria-hidden="true"></i>
+      <label class="visually-hidden" for="emisores-buscar">Buscar entre los emisores cargados en esta página</label>
+      <input id="emisores-buscar" class="sipres-table-search__input" type="search" placeholder="Buscar emisor, RFC, tipo, organización o estado" autocomplete="off" spellcheck="false" aria-controls="emisoresTable" aria-describedby="emisoresLiveSearchHelp emisoresLiveSearchStatus" data-sipres-live-search data-sipres-live-search-target="#emisoresTable" data-sipres-live-search-empty="#emisoresLiveSearchEmpty" data-sipres-live-search-status="#emisoresLiveSearchStatus" data-sipres-live-search-label="emisores">
+    </div>
+    <p id="emisoresLiveSearchHelp" class="visually-hidden">La búsqueda local solo revisa los emisores autorizados y cargados en esta página.</p>
+    <p id="emisoresLiveSearchStatus" class="visually-hidden" role="status" aria-live="polite"></p>
+  </section>
+  <div class="finanzas-workspace-content">
+    <section class="finanzas-card sipres-table-panel" aria-labelledby="emisoresTableTitle">
+      <div class="finanzas-card-header sipres-table-panel__header"><div><h2 id="emisoresTableTitle"><i class="bi bi-building" aria-hidden="true"></i> Emisores fiscales registrados</h2><p>Identidades fiscales disponibles y estado de su configuración versionada.</p></div></div>
+      <div class="table-responsive sipres-table-wrap"><table id="emisoresTable" class="table align-middle mb-0 finanzas-catalog-table finanzas-emisores-table sipres-table"><thead><tr><th scope="col">Emisor</th><th scope="col">RFC</th><th scope="col">Tipo</th><th scope="col">Organización</th><th scope="col">Configuración</th><th scope="col">Estado</th><th scope="col" class="text-end">Acción</th></tr></thead><tbody>
+        {% for emisor in emisores %}<tr data-search><td><strong>{{ emisor.alias }}</strong></td><td><code>{{ emisor.rfc }}</code></td><td>{{ emisor.get_tipo_persona_display }}</td><td>{{ emisor.empresa|default:"Sin vínculo organizacional" }}</td><td>{% with vigente=emisor.configuraciones.all|dictsortreversed:"version"|first %}{% if vigente %}v{{ vigente.version }} · {{ vigente.get_estado_display }}{% else %}Sin configurar{% endif %}{% endwith %}</td><td><span class="badge sipres-badge {% if emisor.activo %}text-bg-success sipres-badge--success{% else %}text-bg-secondary sipres-badge--muted{% endif %}">{{ emisor.activo|yesno:"Activo,Inactivo" }}</span></td><td class="text-end"><a class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action" href="{% url 'finanzas:emisor_detalle' emisor.pk %}?embed=1">Consultar</a></td></tr>
+        {% empty %}<tr><td colspan="7"><div class="finanzas-empty sipres-empty-state"><span class="finanzas-empty-icon" aria-hidden="true"><i class="bi bi-building"></i></span><strong>No hay emisores fiscales registrados</strong><p>Los datos deberán capturarse y verificarse documentalmente.</p></div></td></tr>{% endfor %}
+      </tbody></table></div>
+      <div id="emisoresLiveSearchEmpty" class="finanzas-empty sipres-empty-state finanzas-live-search-empty" hidden><span class="finanzas-empty-icon" aria-hidden="true"><i class="bi bi-search"></i></span><strong>No se encontraron emisores con ese criterio</strong><p>La búsqueda se limita a los registros autorizados y cargados en esta página.</p></div>
+    </section>
+  </div>
+</main>
+{% endblock %}

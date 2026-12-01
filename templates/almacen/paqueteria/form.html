@@ -1,28 +1,144 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/paqueteria.css' %}">{% endblock %}
+
+{% block title %}Almacén - Registrar paquete | SiPREs{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/paqueteria.css' %}?v=20261124.3">
+{% endblock %}
+
 {% block content %}
-<main class="sipres-page paqueteria-page paqueteria-form-page">
-  <header class="sipres-page-header"><div><h1 class="sipres-page-title">Registrar paquete recibido</h1><p class="sipres-page-subtitle">Documenta la recepción física sin modificar el inventario.</p></div><a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:paqueteria' %}?embed=1">Volver</a></header>
-  <form method="post" enctype="multipart/form-data" class="sipres-form">{% csrf_token %}
-    {% if form.non_field_errors %}<div class="sipres-alert sipres-alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-    <section class="sipres-card paqueteria-form-section"><h2><i class="bi bi-cart-check"></i> ¿Es una entrega esperada de Compras?</h2>
-      <p class="paqueteria-help">Selecciona la orden confirmada para identificar el paquete desde que llega. La selección no cuenta piezas, no confirma contenidos y no modifica inventario.</p>
-      <div class="paqueteria-field"><label for="{{ form.orden_compra_esperada.id_for_label }}">{{ form.orden_compra_esperada.label }}</label>{{ form.orden_compra_esperada }}{{ form.orden_compra_esperada.errors }}</div>
-      {% if form.orden_compra_esperada.value %}<p class="paqueteria-help"><strong>Pedido identificado.</strong> Registra la caja y después vincula las cantidades realmente recibidas en el detalle. El destino comercial de Compras no cambia.</p>{% endif %}
+<main class="sipres-page sipres-ui2-approved paqueteria-page paqueteria-form-page">
+  <header class="sipres-page-header paqueteria-page__header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow">
+        <i class="bi bi-box-seam" aria-hidden="true"></i>
+        Almacén · Paquetería
+      </span>
+      <h1 class="sipres-page-title">Registrar paquete recibido</h1>
+      <p class="sipres-page-subtitle">Documenta la recepción física sin modificar el inventario.</p>
+    </div>
+    <div class="sipres-page-actions">
+      <a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:paqueteria' %}?embed=1">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Volver
+      </a>
+    </div>
+  </header>
+
+  <form method="post" enctype="multipart/form-data" class="sipres-form paqueteria-form">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <div class="sipres-alert sipres-alert-danger" role="alert">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <section class="sipres-panel sipres-panel--form paqueteria-form-panel"
+             aria-labelledby="paqueteriaPedidoEsperadoTitulo">
+      <div class="sipres-panel__header">
+        <div>
+          <h2 id="paqueteriaPedidoEsperadoTitulo">
+            <i class="bi bi-cart-check" aria-hidden="true"></i>
+            ¿Es una entrega esperada de Compras?
+          </h2>
+          <p>Relaciona la llegada con un pedido confirmado cuando corresponda.</p>
+        </div>
+      </div>
+      <div class="sipres-panel__body">
+        <p class="paqueteria-help">
+          Selecciona la orden confirmada para identificar el paquete desde que llega. La selección no cuenta piezas, no confirma contenidos y no modifica inventario.
+        </p>
+        <div class="paqueteria-field">
+          <label for="{{ form.orden_compra_esperada.id_for_label }}">{{ form.orden_compra_esperada.label }}</label>
+          {{ form.orden_compra_esperada }}
+          {% for error in form.orden_compra_esperada.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+        {% if form.orden_compra_esperada.value %}
+          <div class="paqueteria-context-note" role="note">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <span><strong>Pedido identificado.</strong> Registra la caja y después vincula las cantidades realmente recibidas en el detalle. El destino comercial de Compras no cambia.</span>
+          </div>
+        {% endif %}
+      </div>
     </section>
-    <section class="sipres-card paqueteria-form-section"><h2><i class="bi bi-upc-scan"></i> Identificación y resguardo</h2>
-      <p class="paqueteria-help"><strong>Recepción física fija:</strong> {% if almacen_receptor_fijo %}{{ almacen_receptor_fijo }}{% else %}No configurada; comunícate con el administrador.{% endif %}. No modifica el destino final de Compras.</p>
-      <div class="paqueteria-grid">
-      {% for field in form %}{% if field.name != 'orden_compra_esperada' and field.name != 'evidencia_caja' and field.name != 'evidencia_etiqueta' and field.name != 'evidencia_contenido' %}<div class="paqueteria-field"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
-    </div><p class="paqueteria-help">La ubicación es opcional hasta que exista un espacio de resguardo confirmado.</p></section>
-    <section class="sipres-card paqueteria-form-section"><h2><i class="bi bi-camera"></i> Evidencias de recepción</h2><div class="paqueteria-grid paqueteria-grid--3">
-      <div class="paqueteria-field"><label>Caja *</label>{{ form.evidencia_caja }}{{ form.evidencia_caja.errors }}</div>
-      <div class="paqueteria-field"><label>Etiqueta *</label>{{ form.evidencia_etiqueta }}{{ form.evidencia_etiqueta.errors }}</div>
-      <div class="paqueteria-field"><label>Contenido *</label>{{ form.evidencia_contenido }}{{ form.evidencia_contenido.errors }}</div>
-    </div></section>
-    <p class="paqueteria-help">Si seleccionas un pedido de Compras, el servidor asigna su clasificación según sus destinos (servicio, stock o mixto), sin cambiar el lugar físico de recepción.</p>
-    <div class="paqueteria-actions"><a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:paqueteria' %}?embed=1">Cancelar</a><button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-check2-circle"></i> Registrar recepción</button></div>
+
+    <section class="sipres-panel sipres-panel--form paqueteria-form-panel"
+             aria-labelledby="paqueteriaIdentificacionTitulo">
+      <div class="sipres-panel__header">
+        <div>
+          <h2 id="paqueteriaIdentificacionTitulo">
+            <i class="bi bi-upc-scan" aria-hidden="true"></i>
+            Identificación y resguardo
+          </h2>
+          <p>Datos del contenido, destinatario y ubicación temporal.</p>
+        </div>
+      </div>
+      <div class="sipres-panel__body">
+        <div class="paqueteria-context-note" role="note">
+          <i class="bi bi-geo-alt" aria-hidden="true"></i>
+          <span><strong>Recepción física fija:</strong> {% if almacen_receptor_fijo %}{{ almacen_receptor_fijo }}{% else %}No configurada; comunícate con el administrador.{% endif %}. No modifica el destino final de Compras.</span>
+        </div>
+        <div class="paqueteria-grid">
+          {% for field in form %}
+            {% if field.name != 'orden_compra_esperada' and field.name != 'evidencia_caja' and field.name != 'evidencia_etiqueta' and field.name != 'evidencia_contenido' %}
+              <div class="paqueteria-field{% if field.name == 'descripcion_contenido' or field.name == 'observaciones' %} paqueteria-field--full{% endif %}">
+                <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+                {{ field }}
+                {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+        <p class="paqueteria-help mb-0">La ubicación es opcional hasta que exista un espacio de resguardo confirmado.</p>
+      </div>
+    </section>
+
+    <section class="sipres-panel sipres-panel--form paqueteria-form-panel"
+             aria-labelledby="paqueteriaEvidenciasTitulo">
+      <div class="sipres-panel__header">
+        <div>
+          <h2 id="paqueteriaEvidenciasTitulo">
+            <i class="bi bi-camera" aria-hidden="true"></i>
+            Evidencias de recepción
+          </h2>
+          <p>Documenta la caja, la etiqueta y el contenido recibido.</p>
+        </div>
+      </div>
+      <div class="sipres-panel__body">
+        <div class="paqueteria-grid paqueteria-grid--3">
+          <div class="paqueteria-field">
+            <label for="{{ form.evidencia_caja.id_for_label }}">Caja *</label>
+            {{ form.evidencia_caja }}
+            {% for error in form.evidencia_caja.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="paqueteria-field">
+            <label for="{{ form.evidencia_etiqueta.id_for_label }}">Etiqueta *</label>
+            {{ form.evidencia_etiqueta }}
+            {% for error in form.evidencia_etiqueta.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="paqueteria-field">
+            <label for="{{ form.evidencia_contenido.id_for_label }}">Contenido *</label>
+            {{ form.evidencia_contenido }}
+            {% for error in form.evidencia_contenido.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="paqueteria-form-footer">
+      <p>
+        <i class="bi bi-shield-check" aria-hidden="true"></i>
+        Si seleccionas un pedido de Compras, el servidor conserva su clasificación y destino comercial sin modificar el lugar físico de recepción.
+      </p>
+      <div class="paqueteria-actions">
+        <a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:paqueteria' %}?embed=1">Cancelar</a>
+        <button class="sipres-btn sipres-btn-primary" type="submit">
+          <i class="bi bi-check2-circle" aria-hidden="true"></i>
+          Registrar recepción
+        </button>
+      </div>
+    </div>
   </form>
 </main>
 {% endblock %}

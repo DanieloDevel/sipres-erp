@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
 from apps.ventas.models import (
@@ -11,10 +11,6 @@ from apps.ventas.models import (
 )
 
 
-@override_settings(
-    COTIZACION_FOLIO_MODO="PRUEBAS_AUTOMATICO",
-    COTIZACION_FOLIO_PERMITIR_MODO_PRUEBAS=True,
-)
 class RepresentacionFolioCotizacionTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -39,13 +35,16 @@ class RepresentacionFolioCotizacionTests(TestCase):
         )
 
     def crear_cotizacion(self, *, consecutivo, version=1):
-        return Cotizacion.objects.create(
+        cotizacion = Cotizacion(
             expediente=self.expediente,
             cliente=self.cliente,
             asunto="Cotización de laboratorio",
             consecutivo=consecutivo,
             version=version,
         )
+        cotizacion._folio_asignado_por_servicio = True
+        cotizacion.save()
+        return cotizacion
 
     def vincular_registro(self, cotizacion):
         return RegistroFolioCotizacion.objects.create(
@@ -91,7 +90,7 @@ class RepresentacionFolioCotizacionTests(TestCase):
         self.assertEqual(RegistroFolioCotizacion.objects.count(), 1)
 
     def test_post_copiar_version_conserva_folio_central_y_consecutivo(self):
-        base = Cotizacion.objects.create(
+        base = Cotizacion(
             expediente=self.expediente,
             cliente=self.cliente,
             asunto="Cotizacion rechazada de laboratorio",
@@ -99,6 +98,8 @@ class RepresentacionFolioCotizacionTests(TestCase):
             version=1,
             estado=Cotizacion.EstadoCotizacion.RECHAZADA,
         )
+        base._folio_asignado_por_servicio = True
+        base.save()
         registro = self.vincular_registro(base)
         self.client.force_login(self.usuario)
 

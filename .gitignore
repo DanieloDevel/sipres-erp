@@ -65,3 +65,5 @@ datos_importacion/
 # Datos privados específicos del entorno local
 usuarios_trabajadores_recreados.csv
 site_survey_piloto.json
+# Datos privados de trabajadores
+/usuarios_trabajadores_recreados.csv

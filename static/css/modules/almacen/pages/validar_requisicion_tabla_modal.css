@@ -1,0 +1,196 @@
+/* SiPREs - Validación de requisiciones: interfaz de partidas y revisión modal.
+   Acotado a Almacén. No modifica otros módulos. */
+.almacen-validacion-tabla { padding: 10px !important; gap: 12px; }
+.almacen-validacion-tabla .validar-simple-header { border-left: 4px solid #001D6C; border-radius: 10px; padding: 12px 15px; background: #fff; }
+.almacen-validacion-tabla .validar-simple-header .sipres-page-title { font-size: clamp(1.25rem, 1.6vw, 1.7rem); }
+.almacen-validacion-tabla .validar-simple-resumen .validar-resumen-item { min-height: 65px; }
+.almacen-partidas { background: #fff; border: 1px solid #d6dfed; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgb(8 38 92 / 5%); }
+.almacen-partidas__header { display:flex; align-items:center; justify-content:space-between; gap:12px; color: #fff; background:#001D6C; padding:12px 16px; }
+.almacen-partidas__header h2 { margin:0; color:#fff; font-size:1.05rem; font-weight:750; }
+.almacen-partidas__header p { margin:2px 0 0; color:#e5ecff; font-size:.76rem; }
+.almacen-partidas__counter { flex-shrink:0; color:#001D6C; background:#fff; border-radius:16px; font-weight:750; font-size:.73rem; padding:5px 10px; }
+.almacen-partidas__toolbar { display:flex; align-items:center; gap:14px; padding:10px 14px; background:#fff; }
+.almacen-partidas__search { position:relative; flex:1; min-width:220px; max-width:520px; margin:0; }
+.almacen-partidas__search .bi { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#6480b3; pointer-events:none; }
+.almacen-partidas__search input { padding-left:35px; font-size:.87rem; }
+.almacen-partidas__hint { color:#61718f; font-size:.74rem; }
+.almacen-partidas__scroll { overflow-x:auto; }
+.almacen-partidas__table { width:100%; min-width:1100px; border-collapse:collapse; font-size:.83rem; table-layout:auto; }
+.almacen-partidas__table thead { background:#001D6C; color:#fff; }
+.almacen-partidas__table th { white-space:nowrap; text-transform:uppercase; font-size:.68rem; letter-spacing:.03em; font-weight:750; padding:11px 10px; }
+.almacen-partidas__table td { padding:11px 10px; vertical-align:middle; border-bottom:1px solid #e5eaf2; color:#182846; }
+.almacen-partidas__table tr:last-child td { border-bottom:0; }
+.almacen-partidas__table tbody tr:hover { background:#f6f9ff; }
+.almacen-partidas__partida { color:#001D6C !important; font-weight:800; width:45px; text-align:center; }
+.almacen-partidas__identidad { display:flex; align-items:center; gap:11px; min-width:245px; }
+.almacen-partidas__miniatura { flex:0 0 54px; width:54px; height:54px; overflow:hidden; border:1px solid #e0e7f1; border-radius:8px; }
+.almacen-partidas__miniatura img, .almacen-partidas__miniatura .material-visual { width:100%!important; height:100%!important; object-fit:contain; }
+.almacen-partidas__descripcion { min-width:0; }
+.almacen-partidas__descripcion strong { display:block; color:#101f36; font-size:.84rem; line-height:1.3; }
+.almacen-partidas__descripcion small { display:block; color:#60718e; margin-top:3px; font-size:.72rem; line-height:1.35; }
+.almacen-partidas__no-producto { color:#96510c!important; }
+.almacen-partidas__contexto { margin-top:4px; }
+.almacen-partidas__contexto:empty { display:none; }
+.almacen-partidas__estado .sipres-badge { display:inline-flex; white-space:nowrap; }
+.almacen-partidas__estado-texto { display:block; max-width:230px; margin-top:6px; font-size:.68rem; color:#60728e; line-height:1.35; }
+.almacen-partidas__table .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.almacen-partidas__table td.num small { display:block; font-size:.65rem; color:#77869e; }
+.almacen-partidas__faltante strong { color:#dc2626; }
+.almacen-partidas__actions { text-align:right; width:140px; }
+.almacen-partidas__actions .sipres-btn { white-space:nowrap; display:inline-flex; justify-content:center; gap:5px; }
+.almacen-partidas__enviado { display:block; color:#167448; font-size:.7rem; margin-bottom:5px; }
+.almacen-partidas__empty { text-align:center; padding:30px; color:#5b7192; }
+.almacen-revision-modal .modal-dialog { max-width:min(1120px, 96vw); height:min(94vh, 960px); margin-top:3vh; margin-bottom:3vh; }
+.almacen-revision-modal .modal-content { height:100%; min-height:0; overflow:hidden; border:0; }
+.almacen-revision-modal .modal-header { background:#001D6C; color:#fff; padding:14px 18px; flex-shrink:0; }
+.almacen-revision-modal .modal-title { color:#fff; font-size:1.15rem; font-weight:800; }
+.almacen-revision-modal__eyebrow { font-size:.7rem; color:#cad9ff; font-weight:800; }
+.almacen-revision-modal__subtitle { font-size:.8rem; color:#e0e9ff; }
+.almacen-revision-modal .modal-body { display:flex; flex-direction:column; min-height:0; padding:0; overflow:hidden; position:relative; background:#f4f7fc; }
+.almacen-revision-modal__content { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0; }
+.almacen-revision-modal__content > .almacen-revision-enmarcada { width:100%; }
+.almacen-revision-modal__loading { position:absolute; inset:0; z-index:2; display:flex; justify-content:center; align-items:center; gap:10px; background:#f4f7fc; color:#001D6C; }
+.almacen-revision-modal .modal-footer { flex-shrink:0; justify-content:space-between; background:#fff; padding:10px 18px; }
+.almacen-revision-modal .modal-footer small { color:#627592; }
+/* El interior carga la vista real de revisión, sin duplicar formularios ni POST. */
+.almacen-revision-enmarcada { padding:12px!important; margin:0!important; gap:10px!important; max-width:100%!important; }
+.almacen-revision-enmarcada .validar-detalle-header { display:none!important; }
+.almacen-revision-enmarcada .validar-detalle-referencia { margin:0; padding:8px 12px; grid-template-columns:repeat(4,minmax(0,1fr)); }
+.almacen-revision-enmarcada .validar-detalle-card { padding:13px!important; }
+.almacen-revision-enmarcada .validar-detalle-card-title { margin-bottom:8px!important; }
+.almacen-revision-enmarcada .validar-detalle-solicitado { gap:10px; }
+.almacen-revision-enmarcada .validar-detalle-producto-img { height:68px; width:68px; flex-basis:68px; }
+.almacen-revision-enmarcada .validar-detalle-cantidades { gap:6px; }
+.almacen-revision-enmarcada .validar-ajuste-manual { display:none; margin:0; border:1px solid #b9cdf6; }
+.almacen-revision-enmarcada .validar-ajuste-manual.is-editing { display:block; }
+.almacen-revision-enmarcada .validar-ajuste-manual summary { padding:11px 14px; background:#eaf1ff; color:#001D6C; }
+.almacen-revision-enmarcada .validar-ajuste-contenido { padding:15px; }
+.almacen-revision-pregunta { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:14px; border:1px solid #bfd4f6; border-left:4px solid #001D6C; background:#f1f6ff; border-radius:10px; }
+.almacen-revision-pregunta strong { display:block; color:#001D6C; font-size:.9rem; }
+.almacen-revision-pregunta span { display:block; margin-top:4px; font-size:.76rem; color:#52657f; }
+.almacen-revision-pregunta__acciones { display:flex; gap:8px; white-space:nowrap; }
+.almacen-revision-enmarcada .validar-ajuste-manual.is-editing + .validar-confirmar-card { display:none!important; }
+@media(max-width:800px){.almacen-revision-modal .modal-dialog { max-width:100vw; margin:0; height:100dvh; } .almacen-revision-modal .modal-content { border-radius:0; } .almacen-revision-enmarcada .validar-detalle-referencia {grid-template-columns:repeat(2,minmax(0,1fr));}.almacen-revision-pregunta {align-items:stretch; flex-direction:column}.almacen-revision-pregunta__acciones {flex-wrap:wrap}.almacen-partidas__toolbar {flex-direction:column; align-items:stretch}.almacen-partidas__hint {display:none}.almacen-revision-modal .modal-footer small {display:none}}
+
+.almacen-revision-modal__loading[hidden] { display:none!important; }
+.almacen-revision-modal__content .sipres-page { box-shadow:none; }
+.almacen-revision-modal__content .validar-detalle-form { padding-bottom:15px; }
+
+.almacen-partidas__producto-opciones { margin-top:6px; }
+.almacen-partidas__producto-opciones summary { cursor:pointer; display:inline-block; font-size:.69rem; color:#185ac5; text-decoration:underline; }
+.almacen-partidas__producto-opciones[open] { padding:6px; border:1px solid #dbe5f5; border-radius:7px; background:#fff; }
+.almacen-partidas__producto-opciones .validar-producto-encontrado { display:none; }
+.almacen-partidas__coincidencia { padding:8px 0; font-size:.72rem; }
+.almacen-partidas__coincidencia form { margin-top:5px; display:flex; gap:6px; }
+.almacen-revision-comparacion { display:grid; grid-template-columns:minmax(0, 1.55fr) minmax(300px,.8fr); align-items:start; gap:12px; }
+.almacen-revision-comparacion .resultado-card { margin:0; }
+.almacen-revision-comparacion .almacen-revision-pregunta { position:sticky; top:10px; display:flex; flex-direction:column; gap:12px; }
+.almacen-revision-comparacion .almacen-revision-pregunta__acciones { flex-direction:column; width:100%; }
+.almacen-revision-comparacion .almacen-revision-pregunta__acciones .sipres-btn { width:100%; justify-content:center; }
+@media(max-width:900px){.almacen-revision-comparacion { grid-template-columns:1fr; }.almacen-revision-comparacion .almacen-revision-pregunta { position:static; }}
+
+
+/* UI 2.0 — Ajuste puntual del ancho del modal de revisión.
+   Solo presentación: conserva los mismos formularios, botones y llamadas AJAX. */
+.almacen-revision-modal .modal-dialog {
+    --bs-modal-width: 1560px;
+    width: min(1560px, calc(100vw - 40px));
+    max-width: min(1560px, calc(100vw - 40px));
+}
+
+.almacen-revision-modal__content > .almacen-revision-enmarcada {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+/* En el HTML cargado por AJAX el resultado y la pregunta se agrupan
+   dentro de .almacen-revision-comparacion. Ese elemento es la segunda
+   columna REAL; no deben heredarse las áreas de la página antigua. */
+.almacen-revision-enmarcada .validar-detalle-form {
+    display: grid;
+    grid-template-columns: minmax(300px, .82fr) minmax(0, 2.55fr);
+    grid-template-areas:
+      "solicitud comparacion"
+      "ajuste ajuste";
+    gap: 16px;
+    align-items: start;
+    min-width: 0;
+}
+.almacen-revision-enmarcada .validar-detalle-form > .validar-detalle-card:first-of-type {
+    grid-area: solicitud;
+    min-width: 0;
+}
+.almacen-revision-enmarcada .validar-detalle-form > .almacen-revision-comparacion {
+    grid-area: comparacion;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(320px, .88fr);
+    gap: 14px;
+    align-items: start;
+}
+.almacen-revision-enmarcada .validar-detalle-form > .validar-ajuste-manual {
+    grid-area: ajuste;
+    min-width: 0;
+}
+.almacen-revision-enmarcada .validar-detalle-form > .sipres-alert {
+    grid-column: 1 / -1;
+}
+.almacen-revision-enmarcada .validar-detalle-form .resultado-card,
+.almacen-revision-enmarcada .validar-detalle-form .almacen-revision-pregunta,
+.almacen-revision-enmarcada .validar-detalle-form .validar-detalle-solicitado-info {
+    min-width: 0;
+}
+.almacen-revision-enmarcada .validar-detalle-cantidades,
+.almacen-revision-enmarcada .resultado-card .validar-detalle-cantidades {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+.almacen-revision-enmarcada .validar-detalle-cantidades > div { min-width: 0; padding: 10px 8px; }
+.almacen-revision-enmarcada .validar-detalle-cantidades strong { font-size: 1.15rem; }
+.almacen-revision-enmarcada .validar-detalle-referencia strong,
+.almacen-revision-enmarcada .validar-detalle-card-title h2,
+.almacen-revision-enmarcada .validar-detalle-nota p,
+.almacen-revision-enmarcada .validar-detalle-encontrado strong {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+.almacen-revision-enmarcada .validar-detalle-solicitado {
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+.almacen-revision-enmarcada .validar-detalle-producto-img {
+    width: 86px;
+    min-height: 100px;
+    height: auto;
+    flex: 0 0 86px;
+}
+.almacen-revision-enmarcada .validar-detalle-nota { clear: both; }
+
+/* Un modal ancho en escritorio; una columna legible en ventanas medianas. */
+@media (max-width: 1440px) {
+    .almacen-revision-enmarcada .validar-detalle-form > .almacen-revision-comparacion {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .almacen-revision-enmarcada .almacen-revision-pregunta { position: static; }
+}
+@media (max-width: 1100px) {
+    .almacen-revision-enmarcada .validar-detalle-form {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "solicitud" "comparacion" "ajuste";
+    }
+}
+@media (max-width: 800px) {
+    .almacen-revision-modal .modal-dialog {
+        width: 100vw;
+        max-width: 100vw;
+        height: 100dvh;
+        margin: 0;
+    }
+    .almacen-revision-modal__content { overflow-y: auto; }
+    .almacen-revision-enmarcada .validar-detalle-referencia { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 520px) {
+    .almacen-revision-enmarcada .validar-detalle-cantidades,
+    .almacen-revision-enmarcada .resultado-card .validar-detalle-cantidades { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .almacen-revision-enmarcada { padding: 8px!important; }
+}

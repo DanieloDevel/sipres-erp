@@ -5,174 +5,225 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/expedientes_index.css' %}?v=20261121.1">
 {% endblock %}
 
 {% block content %}
-
-<div class="ui-page ventas-page">
-
-    <div class="ui-header">
-        <div>
-            <span class="ui-eyebrow">
-                <i class="bi bi-folder2-open"></i>
+<main class="ventas-page ventas-expedientes-page sipres-page sipres-ui2-approved">
+    <header class="sipres-page-header ventas-expedientes-header">
+        <div class="sipres-page-header__content">
+            <span class="sipres-page-eyebrow">
+                <i class="bi bi-folder2-open" aria-hidden="true"></i>
                 Ventas
             </span>
-            <h1>Expedientes de servicio</h1>
-            <p>
+            <h1 class="sipres-page-title">
+                <i class="bi bi-folder2-open" aria-hidden="true"></i>
+                Expedientes de servicio
+            </h1>
+            <p class="sipres-page-subtitle">
                 Solicitudes comerciales recibidas por medios digitales, llamada, documento formal o atención presencial.
             </p>
         </div>
 
-        <div class="ui-header-actions">
+        <div class="sipres-page-actions">
+            <button type="button"
+                    class="sipres-btn sipres-btn-secondary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#ventasExpedientesFiltersModal"
+                    aria-controls="ventasExpedientesFiltersModal">
+                <i class="bi bi-funnel" aria-hidden="true"></i>
+                Filtros
+                {% if estado or origen %}<span class="ventas-expedientes-filter-indicator" aria-label="Filtros activos"></span>{% endif %}
+            </button>
             <a href="{% url 'ventas:expediente_create' %}?embed=1"
-               class="btn btn-primary"
+               class="sipres-btn sipres-btn-primary"
                data-open-tab="true"
                data-tab-id="ventas-expediente-nuevo"
                data-tab-title="Ventas - Nuevo expediente"
                data-tab-icon="bi-folder-plus"
                data-tab-url="{% url 'ventas:expediente_create' %}?embed=1">
-                <i class="bi bi-plus-circle"></i>
+                <i class="bi bi-plus-circle" aria-hidden="true"></i>
                 Nuevo expediente
             </a>
         </div>
-    </div>
+    </header>
 
-    <div class="ui-card">
+    <form method="get" id="ventasExpedientesFilters" class="ventas-expedientes-search" role="search">
+        <input type="hidden" name="embed" value="1">
+        <div class="ventas-expedientes-search__field">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="ventasExpedientesSearch"
+                   type="search"
+                   name="q"
+                   value="{{ q }}"
+                   class="form-control"
+                   placeholder="Buscar folio, cliente, contacto, descripción o Site Survey..."
+                   aria-label="Buscar folio, cliente, contacto, descripción o Site Survey"
+                   aria-controls="ventasExpedientesTable"
+                   aria-describedby="ventasExpedientesSearchHelp ventasExpedientesSearchStatus"
+                   autocomplete="off"
+                   data-sipres-live-search
+                   data-sipres-live-search-target="#ventasExpedientesTable"
+                   data-sipres-live-search-empty="#ventasExpedientesLocalEmpty"
+                   data-sipres-live-search-status="#ventasExpedientesSearchStatus"
+                   data-sipres-live-search-label="expedientes">
+        </div>
+        <p id="ventasExpedientesSearchHelp" class="ventas-expedientes-search__help">
+            Filtra los expedientes cargados; presiona Enter o aplica los filtros para ejecutar la consulta global.
+        </p>
+        <p id="ventasExpedientesSearchStatus" class="ventas-expedientes-search__status" role="status" aria-live="polite"></p>
+    </form>
 
-        <form method="get" class="ui-filters-form js-ventas-expedientes-filtros">
-            <div class="row g-2 align-items-end">
-                <div class="col-12 col-lg-5">
-                    <label class="form-label">Buscar</label>
-                    <input type="search"
-                           name="q"
-                           value="{{ q }}"
-                           class="form-control js-ventas-expedientes-auto-submit"
-                           placeholder="Folio, cliente, contacto, descripción o Site Survey">
-                </div>
-
-                <div class="col-12 col-lg-3">
-                    <label class="form-label">Estado</label>
-                    <select name="estado" class="form-select js-ventas-expedientes-auto-submit">
-                        <option value="">Todos</option>
-                        {% for value, label in estados_expediente %}
-                            <option value="{{ value }}" {% if estado == value %}selected{% endif %}>
-                                {{ label }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-12 col-lg-2">
-                    <label class="form-label">Origen</label>
-                    <select name="origen" class="form-select js-ventas-expedientes-auto-submit">
-                        <option value="">Todos</option>
-                        {% for value, label in origenes_solicitud %}
-                            <option value="{{ value }}" {% if origen == value %}selected{% endif %}>
-                                {{ label }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-12 col-lg-2">
-                    <a href="{% url 'ventas:expedientes' %}?embed=1" class="btn btn-outline-secondary w-100">
-                        <i class="bi bi-x-circle"></i>
-                        Limpiar
-                    </a>
-                </div>
+    <section class="sipres-panel sipres-panel--table ventas-expedientes-panel" aria-labelledby="ventasExpedientesPanelTitle">
+        <div class="sipres-panel__header">
+            <div>
+                <h2 id="ventasExpedientesPanelTitle"><i class="bi bi-folder2-open" aria-hidden="true"></i> Directorio de expedientes</h2>
+                <p>Consulta de solicitudes comerciales, Site Surveys y responsables de cotización.</p>
             </div>
-        </form>
-
-        <div class="table-responsive mt-3">
-            <table class="table ui-table align-middle">
-                <thead>
-                    <tr>
-                        <th>Folio</th>
-                        <th>Cliente</th>
-                        <th>Origen</th>
-                        <th>Site Survey</th>
-                        <th>Estado</th>
-                        <th>Cotizador responsable</th>
-                        <th>Fecha</th>
-                        <th class="text-end">Acciones</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    {% for expediente in expedientes %}
-                    <tr>
-                        <td>
-                            <strong>{{ expediente.folio }}</strong>
-                        </td>
-
-                        <td>
-                            <strong>{{ expediente.cliente.nombre_comercial }}</strong>
-                            <div class="text-muted small">
-                                {{ expediente.contacto.nombre|default:"Sin contacto" }}
-                            </div>
-                        </td>
-
-                        <td>{{ expediente.get_origen_solicitud_display }}</td>
-
-                        <td>
-                            {% if expediente.site_survey_externo_id %}
-                                <span class="badge bg-success-subtle text-success">
-                                    {{ expediente.site_survey_externo_id }}
-                                </span>
-                            {% else %}
-                                <span class="badge bg-secondary">
-                                    Sin referencia
-                                </span>
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            <span class="badge bg-light text-dark">
-                                {{ expediente.get_estado_display }}
-                            </span>
-                        </td>
-
-                        <td>
-                            {% if expediente.cotizador_responsable %}
-                                {{ expediente.cotizador_responsable.get_full_name|default:expediente.cotizador_responsable.username }}
-                            {% else %}
-                                <span class="badge bg-warning-subtle text-warning">Pendiente de asignar</span>
-                            {% endif %}
-                        </td>
-
-                        <td>{{ expediente.creado_en|date:"d/m/Y" }}</td>
-
-                        <td class="text-end">
-                            <a href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1"
-                               class="btn btn-sm btn-outline-primary"
-                               data-open-tab="true"
-                               data-tab-id="ventas-expediente-{{ expediente.pk }}"
-                               data-tab-title="{{ expediente.folio }}"
-                               data-tab-icon="bi-folder2-open"
-                               data-tab-url="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1">
-                                Ver
-                            </a>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="8">
-                            <div class="ui-empty">
-                                <i class="bi bi-folder2-open"></i>
-                                <h4>No hay expedientes registrados</h4>
-                                <p>Crea el primer expediente de servicio para comenzar el flujo comercial.</p>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
         </div>
 
+        <div class="sipres-panel__body">
+            {% if expedientes %}
+            <div class="sipres-table-wrap ventas-expedientes-table-wrap">
+                <table id="ventasExpedientesTable" class="sipres-table ventas-expedientes-table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Folio</th>
+                            <th>Cliente</th>
+                            <th>Origen</th>
+                            <th>Site Survey</th>
+                            <th>Estado</th>
+                            <th>Cotizador responsable</th>
+                            <th>Fecha</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for expediente in expedientes %}
+                        <tr data-search="{{ expediente.folio }} {{ expediente.cliente.nombre_comercial }} {{ expediente.contacto.nombre }} {{ expediente.descripcion_solicitud }} {{ expediente.site_survey_externo_id }} {{ expediente.get_origen_solicitud_display }} {{ expediente.get_estado_display }}">
+                            <td>
+                                <strong class="ventas-expedientes-folio">{{ expediente.folio }}</strong>
+                            </td>
+                            <td>
+                                <strong>{{ expediente.cliente.nombre_comercial }}</strong>
+                                <small>{{ expediente.contacto.nombre|default:"Sin contacto" }}</small>
+                            </td>
+                            <td class="ventas-expedientes-origin">
+                                <strong>{{ expediente.get_origen_solicitud_display }}</strong>
+                                <small class="ventas-expedientes-origin-summary"
+                                       title="{{ expediente.descripcion_solicitud }}">
+                                    {{ expediente.descripcion_solicitud }}
+                                </small>
+                            </td>
+                            <td>
+                                {% if expediente.site_survey_externo_id %}
+                                <span class="sipres-badge ventas-expedientes-badge ventas-expedientes-badge--success">
+                                    <i class="bi bi-check-circle" aria-hidden="true"></i>
+                                    {{ expediente.site_survey_externo_id }}
+                                </span>
+                                {% else %}
+                                <span class="sipres-badge ventas-expedientes-badge ventas-expedientes-badge--muted">
+                                    Sin referencia
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="sipres-badge ventas-expedientes-badge ventas-expedientes-badge--state">
+                                    {{ expediente.get_estado_display }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if expediente.cotizador_responsable %}
+                                {{ expediente.cotizador_responsable.get_full_name|default:expediente.cotizador_responsable.username }}
+                                {% else %}
+                                <span class="sipres-badge ventas-expedientes-badge ventas-expedientes-badge--warning">Pendiente de asignar</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ expediente.creado_en|date:"d/m/Y" }}</td>
+                            <td class="text-end ventas-expedientes-actions">
+                                <a href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1"
+                                   class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action"
+                                   data-open-tab="true"
+                                   data-tab-id="ventas-expediente-{{ expediente.pk }}"
+                                   data-tab-title="{{ expediente.folio }}"
+                                   data-tab-icon="bi-folder2-open"
+                                   data-tab-url="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1">
+                                    <i class="bi bi-eye" aria-hidden="true"></i>
+                                    Ver
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="ventasExpedientesLocalEmpty" class="sipres-empty-state ventas-expedientes-empty" hidden>
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <strong>No se encontraron expedientes</strong>
+                <p>No hay coincidencias entre los expedientes cargados en esta página.</p>
+            </div>
+            {% else %}
+            <div class="sipres-empty-state ventas-expedientes-empty">
+                <i class="bi bi-folder2-open" aria-hidden="true"></i>
+                <strong>No hay expedientes registrados</strong>
+                <p>Crea el primer expediente de servicio para comenzar el flujo comercial.</p>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+</main>
+
+<div class="modal fade sipres-modal sipres-filter-modal ventas-expedientes-filter-modal"
+     id="ventasExpedientesFiltersModal"
+     tabindex="-1"
+     aria-labelledby="ventasExpedientesFiltersTitle"
+     aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="sipres-modal__heading">
+                    <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-funnel"></i></span>
+                    <div>
+                        <h2 class="sipres-modal__title" id="ventasExpedientesFiltersTitle">Filtros de expedientes</h2>
+                        <p class="ventas-expedientes-filter-modal__subtitle">Consulta el directorio por estado y origen de la solicitud.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="ventas-expedientes-filter-fields">
+                    <div>
+                        <label class="form-label" for="ventasExpedientesStatus">Estado</label>
+                        <select id="ventasExpedientesStatus" name="estado" class="form-select" form="ventasExpedientesFilters">
+                            <option value="">Todos</option>
+                            {% for value, label in estados_expediente %}
+                            <option value="{{ value }}" {% if estado == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="ventasExpedientesOrigin">Origen</label>
+                        <select id="ventasExpedientesOrigin" name="origen" class="form-select" form="ventasExpedientesFilters">
+                            <option value="">Todos</option>
+                            {% for value, label in origenes_solicitud %}
+                            <option value="{{ value }}" {% if origen == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a href="{% url 'ventas:expedientes' %}?embed=1" class="sipres-btn sipres-btn-secondary">
+                    Limpiar filtros
+                </a>
+                <button type="submit" class="sipres-btn sipres-btn-primary" form="ventasExpedientesFilters">
+                    <i class="bi bi-check2" aria-hidden="true"></i>
+                    Aplicar filtros
+                </button>
+            </div>
+        </div>
     </div>
-
 </div>
-
-<script src="{% static 'js/modules/ventas/expedientes_index.js' %}"></script>
-
+<script src="{% static 'js/modules/ventas/expedientes_index.js' %}?v=20261122.1"></script>
 {% endblock %}

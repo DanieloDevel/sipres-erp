@@ -17,8 +17,6 @@ EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 # Los tests que ejercitan evidencias no deben escribir en el media real.
 MEDIA_ROOT = "/tmp/sipres_test_media"
 
-# Compatibilidad de fixtures existentes. Las pruebas especificas del piloto
-# sobrescriben estos valores y comprueban el cierre seguro.
-COTIZACION_FOLIO_MODO = "PRUEBAS_AUTOMATICO"
-COTIZACION_FOLIO_PILOTO_RESERVADO = ""
-COTIZACION_FOLIO_PERMITIR_MODO_PRUEBAS = True
+# Las pruebas de cotizaciones deben crear una serie conciliada y utilizar el
+# servicio central, igual que el codigo de produccion.
+COTIZACION_FOLIO_SERIE_CLAVE = ""

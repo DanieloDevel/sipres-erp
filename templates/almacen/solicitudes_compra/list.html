@@ -1,9 +1,245 @@
-{% extends 'base/base_embed.html' %}{% load static %}
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
 {% block title %}Almacén - Solicitudes enviadas | SiPREs{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}
-{% block content %}<main class="compras-page container-fluid py-4">
-<header class="compras-header mb-4"><div><span class="compras-kicker">Almacén</span><h1>Solicitudes enviadas</h1><p>Seguimiento de requisiciones de reabastecimiento remitidas a Compras.</p></div><a class="btn btn-primary" href="{% url 'almacen:solicitud_compra_nueva' %}?embed=1" data-open-tab="true" data-tab-id="almacen-solicitud-compra-nueva" data-tab-title="Almacén - Solicitar reabastecimiento" data-tab-icon="bi-cart-plus" data-tab-url="{% url 'almacen:solicitud_compra_nueva' %}?embed=1"><i class="bi bi-plus-circle"></i> Nueva solicitud</a></header>
-<form method="get" class="card compras-card mb-3"><div class="card-body row g-3 align-items-end">{% if filtros.non_field_errors %}<div class="col-12 alert alert-danger">{{ filtros.non_field_errors }}</div>{% endif %}<div class="col-lg-4"><label class="form-label" for="{{ filtros.q.id_for_label }}">Buscar</label>{{ filtros.q }}</div><div class="col-md-3"><label class="form-label" for="{{ filtros.estado.id_for_label }}">Estado</label>{{ filtros.estado }}</div><div class="col-md-2"><label class="form-label" for="{{ filtros.fecha_desde.id_for_label }}">Desde</label>{{ filtros.fecha_desde }}</div><div class="col-md-2"><label class="form-label" for="{{ filtros.fecha_hasta.id_for_label }}">Hasta</label>{{ filtros.fecha_hasta }}</div><div class="col-md-1 d-grid"><button class="btn btn-primary" type="submit" aria-label="Aplicar filtros"><i class="bi bi-search"></i></button></div></div></form>
-<section class="card compras-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Folio</th><th>Fecha</th><th>Solicitante</th><th>Almacén destino</th><th>Partidas</th><th>Prioridad</th><th>Estado</th><th>Acción</th></tr></thead><tbody>{% for item in pagina %}<tr><td><a href="{% url 'almacen:solicitud_compra_detalle' item.pk %}?embed=1"><strong>{{ item.folio }}</strong></a></td><td>{{ item.creado_en|date:'d/m/Y H:i' }}</td><td>{{ item.solicitada_por.get_full_name|default:item.solicitada_por.username }}</td><td>{{ item.almacen_solicitante }}</td><td>{{ item.partidas.count }}</td><td>{{ item.get_prioridad_display }}</td><td><span class="badge {% if item.estado == 'REVISADA' %}text-bg-success{% elif item.estado == 'NO_PROCEDE' %}text-bg-danger{% elif item.estado == 'REVISION_PARCIAL' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ item.get_estado_display }}</span></td><td><a class="btn btn-sm btn-outline-primary" href="{% url 'almacen:solicitud_compra_detalle' item.pk %}?embed=1"><i class="bi bi-eye"></i> Ver seguimiento</a></td></tr>{% empty %}<tr><td colspan="8" class="text-center text-muted py-5">No hay solicitudes enviadas con estos filtros.</td></tr>{% endfor %}</tbody></table></div></section>
-{% if pagina.has_other_pages %}<nav class="mt-3" aria-label="Paginación"><ul class="pagination">{% if pagina.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ pagina.previous_page_number }}&q={{ request.GET.q|urlencode }}&estado={{ request.GET.estado }}&fecha_desde={{ request.GET.fecha_desde }}&fecha_hasta={{ request.GET.fecha_hasta }}">Anterior</a></li>{% endif %}<li class="page-item active"><span class="page-link">{{ pagina.number }} de {{ pagina.paginator.num_pages }}</span></li>{% if pagina.has_next %}<li class="page-item"><a class="page-link" href="?page={{ pagina.next_page_number }}&q={{ request.GET.q|urlencode }}&estado={{ request.GET.estado }}&fecha_desde={{ request.GET.fecha_desde }}&fecha_hasta={{ request.GET.fecha_hasta }}">Siguiente</a></li>{% endif %}</ul></nav>{% endif %}
-</main>{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/solicitudes_compra_index.css' %}?v=20261124.1">
+{% endblock %}
+
+{% block content %}
+<main class="compras-page almacen-solicitudes-page sipres-page sipres-ui2-approved">
+  <header class="sipres-page-header almacen-solicitudes-page__header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow">
+        <i class="bi bi-box-seam" aria-hidden="true"></i>
+        Almacén
+      </span>
+      <h1 class="sipres-page-title">Solicitudes enviadas</h1>
+      <p class="sipres-page-subtitle">
+        Seguimiento de requisiciones de reabastecimiento remitidas a Compras.
+      </p>
+    </div>
+    <div class="sipres-page-actions almacen-solicitudes-page__actions">
+      <button type="button"
+              class="sipres-btn sipres-btn-outline"
+              data-bs-toggle="modal"
+              data-bs-target="#solicitudesEnviadasFiltrosModal">
+        <i class="bi bi-funnel" aria-hidden="true"></i>
+        Filtros
+        {% if request.GET.estado or request.GET.fecha_desde or request.GET.fecha_hasta %}
+          <span class="sipres-filter-indicator" aria-label="Filtros activos"></span>
+        {% endif %}
+      </button>
+      <a class="sipres-btn sipres-btn-primary"
+         href="{% url 'almacen:solicitud_compra_nueva' %}?embed=1"
+         data-open-tab="true"
+         data-tab-id="almacen-solicitud-compra-nueva"
+         data-tab-title="Almacén - Solicitar reabastecimiento"
+         data-tab-icon="bi-cart-plus"
+         data-tab-url="{% url 'almacen:solicitud_compra_nueva' %}?embed=1">
+        <i class="bi bi-plus-circle" aria-hidden="true"></i>
+        Nueva solicitud
+      </a>
+    </div>
+  </header>
+
+  {% if filtros.non_field_errors %}
+    <div class="alert alert-danger almacen-solicitudes-page__alert" role="alert">
+      {{ filtros.non_field_errors }}
+    </div>
+  {% endif %}
+
+  <form method="get"
+        class="almacen-solicitudes-search"
+        id="solicitudesEnviadasSearchForm"
+        data-global-search-form>
+    <input type="hidden" name="embed" value="1">
+    <input type="hidden" name="estado" value="{{ request.GET.estado }}">
+    <input type="hidden" name="fecha_desde" value="{{ request.GET.fecha_desde }}">
+    <input type="hidden" name="fecha_hasta" value="{{ request.GET.fecha_hasta }}">
+    <label class="almacen-solicitudes-search__field" for="solicitudesEnviadasSearch">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search"
+             class="form-control"
+             id="solicitudesEnviadasSearch"
+             name="q"
+             value="{{ request.GET.q }}"
+             autocomplete="off"
+             placeholder="Buscar folio, solicitante, almacén destino, prioridad o estado..."
+             data-live-search>
+    </label>
+    <p class="almacen-solicitudes-search__help">
+      Filtra instantáneamente los registros cargados. Presiona Enter para buscar en el servidor.
+    </p>
+  </form>
+
+  <section class="sipres-panel sipres-panel--table almacen-solicitudes-panel"
+           aria-labelledby="solicitudesEnviadasPanelTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="solicitudesEnviadasPanelTitulo">
+          <i class="bi bi-send-check" aria-hidden="true"></i>
+          Solicitudes de reabastecimiento
+        </h2>
+        <p>Consulta las solicitudes enviadas a Compras y su estado de seguimiento.</p>
+      </div>
+      <span class="almacen-solicitudes-panel__count" data-visible-count aria-live="polite">
+        {{ pagina|length }} visibles
+      </span>
+    </div>
+    <div class="sipres-panel__body">
+      <div class="sipres-table-wrap">
+        <table class="sipres-table almacen-solicitudes-table">
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Fecha</th>
+              <th>Solicitante</th>
+              <th>Almacén destino</th>
+              <th>Partidas</th>
+              <th>Prioridad</th>
+              <th>Estado</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in pagina %}
+              <tr data-solicitud-row
+                  data-search-text="{{ item.folio }} {{ item.creado_en|date:'d/m/Y H:i' }} {{ item.solicitada_por.get_full_name|default:item.solicitada_por.username }} {{ item.almacen_solicitante }} {{ item.get_prioridad_display }} {{ item.get_estado_display }}">
+                <td>
+                  <a class="almacen-solicitudes-table__folio"
+                     href="{% url 'almacen:solicitud_compra_detalle' item.pk %}?embed=1">
+                    {{ item.folio }}
+                  </a>
+                </td>
+                <td class="text-nowrap">{{ item.creado_en|date:'d/m/Y H:i' }}</td>
+                <td>{{ item.solicitada_por.get_full_name|default:item.solicitada_por.username }}</td>
+                <td>{{ item.almacen_solicitante }}</td>
+                <td class="text-center">{{ item.partidas.count }}</td>
+                <td>
+                  <span class="sipres-badge {% if item.prioridad == 'URGENTE' %}sipres-badge--danger{% elif item.prioridad == 'ALTA' %}sipres-badge--warning{% else %}sipres-badge--muted{% endif %}">
+                    {{ item.get_prioridad_display }}
+                  </span>
+                </td>
+                <td>
+                  <span class="sipres-badge {% if item.estado == 'REVISADA' %}sipres-badge--success{% elif item.estado == 'NO_PROCEDE' %}sipres-badge--danger{% elif item.estado == 'REVISION_PARCIAL' %}sipres-badge--warning{% else %}sipres-badge--muted{% endif %}">
+                    {{ item.get_estado_display }}
+                  </span>
+                </td>
+                <td>
+                  <a class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action"
+                     href="{% url 'almacen:solicitud_compra_detalle' item.pk %}?embed=1">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                    Ver seguimiento
+                  </a>
+                </td>
+              </tr>
+            {% empty %}
+              <tr data-server-empty>
+                <td colspan="8">
+                  <div class="sipres-empty-state almacen-solicitudes-empty">
+                    <i class="bi bi-send-check" aria-hidden="true"></i>
+                    {% if request.GET.q or request.GET.estado or request.GET.fecha_desde or request.GET.fecha_hasta %}
+                      <h3>No hay solicitudes con estos criterios</h3>
+                      <p>Ajusta la búsqueda o limpia los filtros para consultar otros registros.</p>
+                    {% else %}
+                      <h3>No hay solicitudes enviadas</h3>
+                      <p>Las requisiciones que envíes a Compras aparecerán aquí.</p>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            <tr data-local-empty hidden>
+              <td colspan="8">
+                <div class="sipres-empty-state almacen-solicitudes-empty">
+                  <i class="bi bi-search" aria-hidden="true"></i>
+                  <h3>Sin coincidencias en los registros cargados</h3>
+                  <p>Prueba con otro término o borra la búsqueda para restaurar las filas.</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  {% if pagina.has_other_pages %}
+    <nav class="almacen-solicitudes-pagination" aria-label="Paginación">
+      <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+      <div>
+        {% if pagina.has_previous %}
+          <a class="sipres-btn sipres-btn-secondary"
+             href="?embed=1&amp;page={{ pagina.previous_page_number }}&amp;q={{ request.GET.q|urlencode }}&amp;estado={{ request.GET.estado }}&amp;fecha_desde={{ request.GET.fecha_desde }}&amp;fecha_hasta={{ request.GET.fecha_hasta }}">
+            Anterior
+          </a>
+        {% endif %}
+        {% if pagina.has_next %}
+          <a class="sipres-btn sipres-btn-secondary"
+             href="?embed=1&amp;page={{ pagina.next_page_number }}&amp;q={{ request.GET.q|urlencode }}&amp;estado={{ request.GET.estado }}&amp;fecha_desde={{ request.GET.fecha_desde }}&amp;fecha_hasta={{ request.GET.fecha_hasta }}">
+            Siguiente
+          </a>
+        {% endif %}
+      </div>
+    </nav>
+  {% endif %}
+
+  <div class="modal fade almacen-solicitudes-filter-modal"
+       id="solicitudesEnviadasFiltrosModal"
+       tabindex="-1"
+       aria-labelledby="solicitudesEnviadasFiltrosTitulo"
+       aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form method="get" class="modal-content" id="solicitudesEnviadasFiltrosForm">
+        <input type="hidden" name="embed" value="1">
+        <input type="hidden" name="q" value="{{ request.GET.q }}" data-filter-search-value>
+        <div class="modal-header">
+          <div class="almacen-solicitudes-filter-modal__heading">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            <div>
+              <h2 class="modal-title" id="solicitudesEnviadasFiltrosTitulo">Filtros de solicitudes</h2>
+              <p>Acota el seguimiento por estado y periodo de envío.</p>
+            </div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          {% if filtros.non_field_errors %}
+            <div class="alert alert-danger">{{ filtros.non_field_errors }}</div>
+          {% endif %}
+          <div>
+            <label class="form-label" for="{{ filtros.estado.id_for_label }}">Estado</label>
+            {{ filtros.estado }}
+          </div>
+          <div class="almacen-solicitudes-filter-modal__dates">
+            <div>
+              <label class="form-label" for="{{ filtros.fecha_desde.id_for_label }}">Fecha desde</label>
+              {{ filtros.fecha_desde }}
+            </div>
+            <div>
+              <label class="form-label" for="{{ filtros.fecha_hasta.id_for_label }}">Fecha hasta</label>
+              {{ filtros.fecha_hasta }}
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <a class="sipres-btn sipres-btn-secondary"
+             href="{% url 'almacen:solicitudes_compra_enviadas' %}?embed=1">
+            Limpiar filtros
+          </a>
+          <button class="sipres-btn sipres-btn-primary" type="submit">
+            Aplicar filtros
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/almacen/solicitudes_compra_index.js' %}?v=20261124.1"></script>
+{% endblock %}

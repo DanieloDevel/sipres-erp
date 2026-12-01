@@ -2,13 +2,13 @@
 {% load static %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=20261117.1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
-<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/ubicaciones_index.css' %}?v=20261114.1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/ubicaciones_index.css' %}?v=20261117.2">
 {% endblock %}
 
 {% block content %}
-<div class="almacen-page almacen-ubicaciones-page sipres-page">
+<div class="almacen-page almacen-ubicaciones-page sipres-page sipres-ui2-approved">
 
     <header class="almacen-ubicaciones-header sipres-page-header">
         <div class="sipres-page-header__content">
@@ -30,26 +30,26 @@
         </div>
 
         <div class="almacen-ubicaciones-header-actions sipres-page-actions">
+            <button type="button" class="sipres-btn sipres-btn-outline" data-bs-toggle="modal" data-bs-target="#modalFiltrosUbicaciones"><i class="bi bi-funnel"></i> Filtros{% if filtros.almacen or filtros.rack or filtros.cara or filtros.estado or filtros.con_existencias %}<span class="sipres-filter-indicator" aria-label="Filtros activos"></span>{% endif %}</button>
             <a href="{% url 'almacen:ubicacion_create' %}?embed=1"
                class="sipres-btn sipres-btn-primary">
                 <i class="bi bi-plus-circle"></i>
                 Nueva ubicación
             </a>
         </div>
+        <div class="sipres-page-search sipres-header-search-form" role="search">
+            <label class="visually-hidden" for="ubicaciones-q">Buscar ubicación</label>
+            <input id="ubicaciones-q" form="filtrosUbicaciones" type="search" name="q" value="{{ q }}" class="form-control" placeholder="Buscar por almacén, rack, espacio o área">
+            <button form="filtrosUbicaciones" type="submit" class="sipres-btn sipres-btn-outline"><i class="bi bi-search"></i><span class="visually-hidden">Buscar</span></button>
+        </div>
     </header>
 
-    <div class="almacen-ubicaciones-filter-card sipres-card sipres-card--compact">
-        <form method="get" class="almacen-ubicaciones-filtros sipres-form" data-busqueda-manual="true">
+    <div class="modal fade sipres-modal sipres-filter-modal" id="modalFiltrosUbicaciones" tabindex="-1" aria-labelledby="modalFiltrosUbicacionesTitulo" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+      <div class="modal-header"><h2 class="sipres-modal__title" id="modalFiltrosUbicacionesTitulo"><i class="bi bi-funnel"></i> Filtros de ubicaciones</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <form id="filtrosUbicaciones" method="get" class="sipres-form" data-busqueda-manual="true">
+            <div class="modal-body"><div class="sipres-form-grid">
             <input type="hidden" name="embed" value="1">
-
-            <div>
-                <label>¿Qué ubicación buscas?</label>
-                <input type="text"
-                       name="q"
-                       value="{{ q }}"
-                       class="form-control"
-                       placeholder="Almacén, rack, espacio o área">
-            </div>
 
             <div><label>Almacén</label><select name="almacen" class="form-select"><option value="">Todos</option>{% for almacen in almacenes %}<option value="{{ almacen.pk }}" {% if filtros.almacen == almacen.pk|stringformat:'s' %}selected{% endif %}>{{ almacen }}</option>{% endfor %}</select></div>
             <div><label>Rack</label><select name="rack" class="form-select"><option value="">Todos</option>{% for item in racks %}<option value="{{ item }}" {% if filtros.rack == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></div>
@@ -57,7 +57,8 @@
             <div><label>Estado</label><select name="estado" class="form-select"><option value="">Todos</option><option value="ACTIVA" {% if filtros.estado == 'ACTIVA' %}selected{% endif %}>Activas</option><option value="INACTIVA" {% if filtros.estado == 'INACTIVA' %}selected{% endif %}>Inactivas</option></select></div>
             <div><label>Existencias</label><select name="con_existencias" class="form-select"><option value="">Todas</option><option value="SI" {% if filtros.con_existencias == 'SI' %}selected{% endif %}>Con existencias</option><option value="NO" {% if filtros.con_existencias == 'NO' %}selected{% endif %}>Sin existencias</option></select></div>
 
-            <div class="almacen-ubicaciones-filter-actions">
+            </div></div>
+            <div class="modal-footer almacen-ubicaciones-filter-actions">
                 <button type="submit" class="sipres-btn sipres-btn-primary">
                     <i class="bi bi-search"></i>
                     Filtrar
@@ -69,9 +70,16 @@
                 </a>
             </div>
         </form>
+      </div></div>
     </div>
 
-    <div class="almacen-ubicaciones-table-card">
+    <section class="almacen-ubicaciones-table-card sipres-table-panel" aria-labelledby="ubicacionesTableTitle">
+        <div class="sipres-table-panel__header">
+            <div>
+                <h2 id="ubicacionesTableTitle"><i class="bi bi-geo-alt"></i> Listado de ubicaciones</h2>
+                <p>Áreas, racks, espacios y niveles disponibles para la localización física.</p>
+            </div>
+        </div>
         <div class="table-responsive sipres-table-wrap">
             <table class="table almacen-ubicaciones-table sipres-table align-middle">
                 <thead>
@@ -188,7 +196,7 @@
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 
 </div>
 {% include 'almacen/partials/modal_mapa_rack.html' %}

@@ -186,6 +186,17 @@
                         Ver autorizaciones
                     </a>{% endif %}
 
+                    {% if puede_autorizar_direccion %}<a href="{% url 'direccion:autorizaciones_facturacion' %}?embed=1"
+                       class="ui-btn-light"
+                       data-open-tab="true"
+                       data-tab-id="direccion-cierre-tecnico"
+                       data-tab-title="Dirección - Cierre técnico"
+                       data-tab-icon="bi-patch-check"
+                       data-tab-url="{% url 'direccion:autorizaciones_facturacion' %}?embed=1">
+                        <i class="bi bi-patch-check"></i>
+                        Cierre técnico y autorización para facturar
+                    </a>{% endif %}
+
                     {% if puede_autorizar_direccion %}<a href="{% url 'direccion:autorizaciones_vacaciones' %}?embed=1"
                        class="ui-btn-light"
                        data-open-tab="true"

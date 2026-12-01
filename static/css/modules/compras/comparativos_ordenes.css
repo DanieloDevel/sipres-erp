@@ -1,0 +1,221 @@
+/* UI-3D.28 · Comparativos de compra, órdenes y subpantallas propias. */
+.embed-main:has(.compras-procesos-page) {
+    padding: var(--sipres-embed-gutter, 10px);
+    background: var(--sipres-bg);
+}
+
+.compras-page.compras-procesos-page,
+.compras-ui2c.compras-page.compras-procesos-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.compras-procesos-page > * { min-width: 0; max-width: 100%; }
+
+.compras-page .compras-procesos-header,
+.compras-ui2c .compras-procesos-header {
+    width: 100%;
+    min-height: 0;
+    padding: 2px 0;
+    align-items: flex-start;
+    overflow: visible;
+    color: var(--sipres-text);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.compras-page .compras-procesos-header::after { display: none; }
+.compras-page .compras-procesos-header > * { position: static; }
+.compras-page .compras-procesos-header .sipres-page-title { display: flex; align-items: center; gap: 10px; color: var(--sipres-text); }
+.compras-page .compras-procesos-header .sipres-page-title i,
+.compras-page .compras-procesos-header .sipres-page-eyebrow,
+.compras-page .compras-procesos-header .sipres-page-eyebrow i { color: var(--sipres-primary); }
+.compras-page .compras-procesos-header .sipres-page-subtitle { color: var(--sipres-muted); }
+
+.compras-procesos-filter-dot {
+    width: 7px;
+    height: 7px;
+    display: inline-block;
+    border-radius: 50%;
+    background: #dc2626;
+    box-shadow: 0 0 0 2px #fff;
+}
+
+.compras-procesos-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: #fff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.compras-procesos-search__field { position: relative; grid-column: 1 / -1; min-width: 0; }
+.compras-procesos-search__field > i { position: absolute; top: 50%; left: 13px; z-index: 1; color: var(--sipres-muted); transform: translateY(-50%); pointer-events: none; }
+.compras-procesos-search__field .form-control { width: 100%; padding-left: 38px; }
+.compras-procesos-search__help,
+.compras-procesos-search__status { margin: 0; color: var(--sipres-muted); font-size: 0.75rem; line-height: 1.35; }
+.compras-procesos-search__status { text-align: right; white-space: nowrap; }
+
+.compras-procesos-panel { width: 100%; max-width: none; min-width: 0; margin: 0; }
+.compras-procesos-panel__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.compras-procesos-page .sipres-panel--table > .sipres-panel__body { overflow: visible; }
+.compras-procesos-count,
+.compras-procesos-header-badge {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.compras-procesos-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; border: 0; border-radius: 0; }
+.compras-comparativos-table { width: 100%; min-width: 1180px; }
+.compras-ordenes-table { width: 100%; min-width: 980px; }
+.compras-adjudicacion-table { width: 100%; min-width: 860px; }
+.compras-orden-partidas-table { width: 100%; min-width: 900px; }
+.compras-orden-envios-table { width: 100%; min-width: 720px; }
+
+.compras-procesos-page .sipres-table thead th,
+.compras-procesos-page .sipres-table.sipres-table thead th {
+    padding: 0.7rem 0.75rem;
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+}
+
+.compras-procesos-page .sipres-table tbody td {
+    padding: 0.72rem 0.75rem;
+    color: #1f2933;
+    background: #fff;
+    border-bottom-color: #e5e7eb;
+    vertical-align: middle;
+}
+
+.compras-procesos-page .sipres-table tbody tr:hover td { background: #f8fafc; }
+.compras-procesos-folio { color: var(--sipres-primary-dark); font-weight: 800; white-space: nowrap; }
+.compras-procesos-meta { display: block; margin-top: 3px; color: var(--sipres-muted); font-size: 0.73rem; line-height: 1.35; }
+.compras-procesos-amount { min-width: 150px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.compras-procesos-actions { min-width: 155px; text-align: right; white-space: nowrap; }
+.compras-procesos-empty { min-height: 0; margin: 0; padding: 28px 20px; }
+
+.compras-procesos-pagination {
+    width: 100%;
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: minmax(80px, 1fr) auto minmax(80px, 1fr);
+    align-items: center;
+    gap: 12px;
+    color: var(--sipres-muted);
+    background: #fff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+    font-size: 0.8rem;
+}
+
+.compras-procesos-pagination a:last-child,
+.compras-procesos-pagination span:last-child { justify-self: end; }
+.compras-procesos-pagination > span:nth-child(2) { text-align: center; }
+
+.compras-ordenes-notice { width: 100%; margin: 0; display: flex; align-items: flex-start; gap: 9px; }
+
+.compras-procesos-filter-modal .modal-header {
+    color: #fff;
+    background: #001d6c;
+    border-color: #001d6c;
+    border-radius: var(--bs-modal-inner-border-radius) var(--bs-modal-inner-border-radius) 0 0;
+}
+.compras-procesos-filter-modal .modal-header :is(.sipres-modal__title, .sipres-filter-modal__subtitle, .sipres-modal__icon, i) { color: #fff; }
+.compras-procesos-filter-modal .sipres-filter-modal__subtitle { margin: 2px 0 0; color: #dfe7fa; }
+.compras-procesos-filter-modal .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+.compras-procesos-filter-modal .modal-body { background: #fff; }
+
+.compras-procesos-page .sipres-panel { width: 100%; max-width: none; min-width: 0; margin: 0; }
+.compras-procesos-page .alert { margin: 0; }
+.compras-procesos-primary-action { display: flex; justify-content: flex-end; }
+
+.compras-procesos-info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 18px;
+}
+.compras-procesos-info-grid > div { min-width: 0; }
+.compras-procesos-info-grid strong { display: block; overflow-wrap: anywhere; }
+.compras-procesos-info-grid__full { grid-column: 1 / -1; }
+.compras-procesos-info-grid__full p { margin: 4px 0 0; }
+
+.compras-procesos-amounts { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.compras-procesos-amounts > strong { padding: 8px 12px; color: var(--sipres-primary-dark); background: var(--sipres-primary-soft); border-radius: var(--sipres-radius-field); font-size: 1.05rem; }
+.compras-procesos-hash { flex-basis: 100%; min-width: 0; margin: 0; color: var(--sipres-muted); font-size: 0.75rem; overflow-wrap: anywhere; }
+
+.compras-procesos-history { display: grid; gap: 10px; }
+.compras-procesos-history article { padding: 0 0 10px 14px; border-left: 3px solid var(--sipres-primary-border); border-bottom: 1px solid var(--sipres-border); }
+.compras-procesos-history article:last-child { padding-bottom: 0; border-bottom: 0; }
+.compras-procesos-history article > span { display: block; margin-top: 2px; color: var(--sipres-muted); font-size: 0.75rem; }
+.compras-procesos-history article p { margin: 4px 0 0; }
+
+.compras-procesos-link-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.compras-procesos-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.compras-procesos-form-grid > * { min-width: 0; }
+.compras-procesos-fieldset { grid-column: 1 / -1; min-width: 0; padding: 14px; border: 1px solid var(--sipres-border); border-radius: var(--sipres-radius-field); }
+.compras-procesos-fieldset legend { float: none; width: auto; margin: 0 0 10px; padding: 0; font-size: 0.92rem; font-weight: 800; }
+.compras-procesos-form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+
+.compras-comparativo-panel { margin: 0; }
+.compras-comparativo-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.compras-comparativo-summary { min-width: 0; padding: 14px; border: 1px solid var(--sipres-border); border-radius: var(--sipres-radius-field); }
+.compras-procesos-record { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--sipres-border); border-radius: var(--sipres-radius-field); }
+.compras-procesos-record:last-child { margin-bottom: 0; }
+.compras-comparativo-detail-page .sipres-panel--table > .sipres-panel__body > .alert { margin: 12px; }
+.compras-comparativo-detail-page .sipres-table { min-width: 1100px; }
+.compras-comparativo-detail-page .sipres-panel--form form { max-width: 920px; }
+
+.compras-orden-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.compras-orden-kpis .sipres-panel__body strong { display: block; color: var(--sipres-primary-dark); font-size: 1.22rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.compras-orden-detail-page .compras-flow { width: 100%; max-width: 100%; margin: 0; box-shadow: none; }
+.compras-orden-panel { margin: 0; }
+.compras-orden-receptions p { margin: 0 0 8px; }
+.compras-orden-panel .compras-disclosure { margin-top: 12px; }
+.compras-orden-panel .compras-disclosure form { min-width: 0; }
+.compras-orden-panel :is(.form-control, .form-select, textarea) { min-width: 0; max-width: 100%; }
+
+@media (max-width: 1024px) {
+    .compras-procesos-info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .compras-orden-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+    .compras-procesos-search { grid-template-columns: 1fr; }
+    .compras-procesos-search__status { text-align: left; white-space: normal; }
+    .compras-procesos-panel__header { align-items: flex-start; }
+    .compras-procesos-pagination { grid-template-columns: 1fr; text-align: center; }
+    .compras-procesos-pagination > *,
+    .compras-procesos-pagination a:last-child,
+    .compras-procesos-pagination span:last-child { justify-self: center; }
+    .compras-procesos-info-grid,
+    .compras-procesos-form-grid,
+    .compras-comparativo-summary-grid,
+    .compras-orden-kpis { grid-template-columns: 1fr; }
+    .compras-procesos-record { align-items: flex-start; flex-direction: column; }
+    .compras-procesos-primary-action,
+    .compras-procesos-form-actions { justify-content: stretch; }
+    .compras-procesos-primary-action .sipres-btn,
+    .compras-procesos-form-actions .sipres-btn { width: 100%; }
+}

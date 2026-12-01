@@ -1,150 +1,200 @@
-/* =========================================================
-   VENTAS - COTIZACIONES ACEPTADAS / ANTICIPOS
-   ========================================================= */
-
-
-/* ---------------------------------------------------------
-   CABECERA Y FILTROS
-   --------------------------------------------------------- */
-
-.ventas-envio-header-compacto {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 24px;
-    margin-bottom: 14px;
+/* UI-3D.20 · Listado Cotizaciones aceptadas.
+   Los estilos del modal financiero se conservan en esta hoja específica. */
+.ventas-page.ventas-aceptadas-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
 }
 
-.ventas-envio-header-title {
-    flex: 1 1 auto;
+.ventas-aceptadas-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ventas-aceptadas-header {
+    width: 100%;
+    padding: 2px 0;
+}
+
+.ventas-aceptadas-filter-indicator {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    display: inline-block;
+    background: #0d6efd;
+    border-radius: 50%;
+}
+
+.ventas-aceptadas-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: #ffffff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.ventas-aceptadas-search__field {
+    position: relative;
+    grid-column: 1 / -1;
     min-width: 0;
 }
 
-.ventas-envio-header-title h1 {
-    margin-bottom: 2px;
+.ventas-aceptadas-search__field > i {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 13px;
+    color: var(--sipres-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
 }
 
-.ventas-envio-header-title p {
+.ventas-aceptadas-search__field .form-control {
+    width: 100%;
+    padding-left: 38px;
+}
+
+.ventas-aceptadas-search__help,
+.ventas-aceptadas-search__status {
     margin: 0;
-    color: #64748b;
+    color: var(--sipres-muted);
+    font-size: .75rem;
+    line-height: 1.35;
 }
 
-.ventas-envio-filtros-compactos {
+.ventas-aceptadas-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.ventas-aceptadas-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.ventas-aceptadas-panel > .sipres-panel__body {
+    overflow: visible;
+}
+
+.ventas-aceptadas-panel__header {
     display: flex;
-    align-items: flex-end;
-    gap: 10px;
-    flex: 0 1 760px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
 }
 
-.ventas-envio-filter-field {
-    min-width: 180px;
+.ventas-aceptadas-count {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 800;
+    white-space: nowrap;
 }
 
-.ventas-envio-filter-search {
-    flex: 1 1 340px;
+.ventas-aceptadas-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
 }
-
-.ventas-envio-filter-field label {
-    display: block;
-    margin-bottom: 5px;
-    font-size: 0.78rem;
-    font-weight: 700;
-}
-
-.ventas-envio-filter-actions {
-    display: flex;
-    gap: 7px;
-    flex-shrink: 0;
-}
-
-
-/* =========================================================
-   TABLA DE COTIZACIONES ACEPTADAS
-   ========================================================= */
 
 .ventas-aceptadas-table {
     width: 100%;
-    table-layout: fixed;
+    min-width: 1720px;
+    table-layout: auto;
 }
 
-.ventas-aceptadas-table th,
-.ventas-aceptadas-table td {
+.ventas-aceptadas-table thead th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom: 1px solid #d1d5db;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.ventas-aceptadas-table tbody td {
+    padding-top: 11px;
+    padding-bottom: 11px;
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom: 1px solid #e5e7eb;
     vertical-align: middle;
 }
 
-/* # */
-.ventas-aceptadas-table th:nth-child(1),
-.ventas-aceptadas-table td:nth-child(1) {
-    width: 2%;
+.ventas-aceptadas-table tbody tr:hover td {
+    background: #f8fafc;
 }
 
-/* Folio */
-.ventas-aceptadas-table th:nth-child(2),
-.ventas-aceptadas-table td:nth-child(2) {
-    width: 16%;
+.ventas-aceptadas-table th:nth-child(1) { width: 46px; }
+.ventas-aceptadas-table th:nth-child(2) { min-width: 180px; }
+.ventas-aceptadas-table th:nth-child(3) { min-width: 160px; }
+.ventas-aceptadas-table th:nth-child(4) { min-width: 125px; }
+.ventas-aceptadas-table th:nth-child(5) { min-width: 125px; }
+.ventas-aceptadas-table th:nth-child(6) { min-width: 145px; }
+.ventas-aceptadas-table th:nth-child(7) { min-width: 135px; }
+.ventas-aceptadas-table th:nth-child(8) { min-width: 175px; }
+.ventas-aceptadas-table th:nth-child(9) { min-width: 155px; }
+.ventas-aceptadas-table th:nth-child(10) { min-width: 155px; }
+.ventas-aceptadas-table th:nth-child(11) { min-width: 390px; }
+
+.ventas-list-folio {
+    display: block;
+    color: #001d6c;
+    font-size: .88rem;
+    font-weight: 850;
+    white-space: nowrap;
 }
 
-/* Cliente */
-.ventas-aceptadas-table th:nth-child(3),
-.ventas-aceptadas-table td:nth-child(3) {
-    width: 10%;
+.ventas-list-secondary {
+    max-width: 245px;
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: .74rem;
+    line-height: 1.35;
 }
 
-/* Tipo cliente */
-.ventas-aceptadas-table th:nth-child(4),
-.ventas-aceptadas-table td:nth-child(4) {
-    width: 7%;
+.ventas-list-amount,
+.ventas-list-balance {
+    display: block;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
-/* Total */
-.ventas-aceptadas-table th:nth-child(5),
-.ventas-aceptadas-table td:nth-child(5) {
-    width: 6%;
+.ventas-list-balance {
+    color: #b45309;
+    font-size: .9rem;
 }
 
-/* Anticipo */
-.ventas-aceptadas-table th:nth-child(6),
-.ventas-aceptadas-table td:nth-child(6) {
-    width: 7%;
-}
-
-/* Recibido */
-.ventas-aceptadas-table th:nth-child(7),
-.ventas-aceptadas-table td:nth-child(7) {
-    width: 6%;
-}
-
-/* Restante */
-.ventas-aceptadas-table th:nth-child(8),
+.ventas-aceptadas-table td:nth-child(5),
+.ventas-aceptadas-table td:nth-child(6),
+.ventas-aceptadas-table td:nth-child(7),
 .ventas-aceptadas-table td:nth-child(8) {
-    width: 8%;
+    text-align: right;
 }
 
-/* Estado */
-.ventas-aceptadas-table th:nth-child(9),
-.ventas-aceptadas-table td:nth-child(9) {
-    width: 8%;
+.ventas-aceptadas-table .sipres-badge {
+    white-space: nowrap;
 }
-
-/* Expediente */
-.ventas-aceptadas-table th:nth-child(10),
-.ventas-aceptadas-table td:nth-child(10) {
-    width: 10%;
-}
-
-/* Acciones */
-.ventas-aceptadas-table th:nth-child(11),
-.ventas-aceptadas-table td:nth-child(11) {
-    width: 20%;
-    min-width: 300px;
-}
-
-
-/* =========================================================
-   ACCIONES
-   ========================================================= */
 
 .ventas-aceptadas-actions {
+    min-width: 0;
     display: flex;
     align-items: center;
     justify-content: flex-start;
@@ -152,6 +202,46 @@
     gap: 6px;
 }
 
+.ventas-aceptadas-actions form {
+    width: auto;
+    margin: 0;
+    display: inline-flex;
+}
+
+.ventas-aceptadas-actions .sipres-btn,
+.ventas-aceptadas-actions .sipres-badge {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.ventas-aceptadas-empty {
+    margin: .5rem;
+}
+
+.ventas-aceptadas-filter-modal .modal-header {
+    color: #ffffff;
+    background: #001d6c;
+    border-bottom-color: #001d6c;
+}
+
+.ventas-aceptadas-filter-modal .modal-header .sipres-modal__icon {
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
+}
+
+.ventas-aceptadas-filter-modal .modal-header .sipres-modal__title,
+.ventas-aceptadas-filter-modal .modal-header i {
+    color: #ffffff;
+}
+
+.ventas-aceptadas-filter-modal__subtitle {
+    margin: .15rem 0 0;
+    color: #dfe7fa;
+    font-size: .76rem;
+    line-height: 1.35;
+}
+
+/* Presentación existente del modal financiero; sin cambios funcionales. */
 .ventas-pago-resumen {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -170,154 +260,165 @@
 .ventas-pago-resumen__item span {
     display: block;
     color: var(--sipres-muted, #667085);
-    font-size: 0.76rem;
+    font-size: .76rem;
 }
 
-.ventas-pago-resumen__item strong { display: block; margin-top: 2px; }
-.ventas-pago-movimiento__datos { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 4px 0; }
-
-@media (max-width: 576px) {
-    .ventas-pago-resumen { grid-template-columns: 1fr; }
+.ventas-pago-resumen__item strong {
+    display: block;
+    margin-top: 2px;
 }
 
-.ventas-aceptadas-actions form {
-    display: inline-flex;
-    margin: 0;
-    width: auto;
+.ventas-pago-movimiento__datos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin: 4px 0;
 }
 
-.ventas-aceptadas-actions .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-
-    min-height: 34px;
-    padding: 0.35rem 0.6rem;
-
-    flex: 0 0 auto;
-    white-space: nowrap;
-}
-
-.ventas-aceptadas-actions .badge {
-    display: inline-flex;
-    align-items: center;
-    min-height: 32px;
-    white-space: nowrap;
-}
-
-
-/* Evitar cortes innecesarios */
-
-.ventas-aceptadas-table td:nth-child(2) strong,
-.ventas-aceptadas-table td:nth-child(10) strong {
-    white-space: nowrap;
-}
-
-.ventas-aceptadas-table .badge {
-    white-space: nowrap;
-}
-
-
-/* =========================================================
-   RESPONSIVE
-   ========================================================= */
-
-@media (max-width: 1200px) {
-
-    .ventas-aceptadas-table {
-        min-width: 1350px;
-        table-layout: fixed;
-    }
-
-    .ventas-aceptadas-table th:nth-child(11),
-    .ventas-aceptadas-table td:nth-child(11) {
-        min-width: 300px;
-    }
-}
-
-
-@media (max-width: 768px) {
-
-    .ventas-envio-filtros-compactos {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .ventas-envio-filter-field,
-    .ventas-envio-filter-search {
+@media (max-width: 760px) {
+    .ventas-aceptadas-header,
+    .ventas-aceptadas-header .sipres-page-actions {
         width: 100%;
     }
 
-    .ventas-envio-filter-actions {
-        justify-content: flex-end;
+    .ventas-aceptadas-header .sipres-btn {
+        flex: 1 1 100%;
+    }
+
+    .ventas-aceptadas-search {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-aceptadas-search__status {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .ventas-aceptadas-panel__header {
+        align-items: flex-start;
+        flex-direction: column;
     }
 }
 
-/* Fase visual 2: composición específica sobre componentes SiPREs. */
-.ventas-list-page { padding: 14px 16px; }
-.ventas-list-filters {
-    display: grid;
-    grid-template-columns: minmax(260px, 1fr) minmax(190px, 260px) auto;
-    align-items: end;
-    gap: 10px;
+@media (max-width: 576px) {
+    .ventas-pago-resumen {
+        grid-template-columns: 1fr;
+    }
 }
-.ventas-list-filter-actions { display: flex; gap: 8px; }
-.ventas-list-card { padding: 0; overflow: hidden; }
-.ventas-aceptadas-table { min-width: 1500px; table-layout: auto; }
-.ventas-aceptadas-table th:nth-child(1) { width: 46px; }
-.ventas-aceptadas-table th:nth-child(2) { width: 170px; }
-.ventas-aceptadas-table th:nth-child(3) { width: 150px; }
-.ventas-aceptadas-table th:nth-child(4) { width: 115px; }
-.ventas-aceptadas-table th:nth-child(5),
-.ventas-aceptadas-table th:nth-child(6),
-.ventas-aceptadas-table th:nth-child(7) { width: 125px; }
-.ventas-aceptadas-table th:nth-child(8) { width: 165px; }
-.ventas-aceptadas-table th:nth-child(9) { width: 145px; }
-.ventas-aceptadas-table th:nth-child(10) { width: 145px; }
-.ventas-aceptadas-table th:nth-child(11) { min-width: 360px; }
-.ventas-list-folio {
-    display: block;
-    color: var(--sipres-primary-dark);
-    font-size: 0.92rem;
-    font-weight: 850;
-    white-space: nowrap;
-}
-.ventas-list-secondary {
-    margin-top: 3px;
-    color: var(--sipres-muted);
-    font-size: 0.76rem;
-    line-height: 1.35;
-}
-.ventas-list-amount {
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-.ventas-list-balance {
-    display: block;
-    color: #b45309;
-    font-size: 0.94rem;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-.ventas-aceptadas-actions .sipres-btn { flex: 0 0 auto; white-space: nowrap; }
-.ventas-list-empty {
-    min-height: 120px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    color: var(--sipres-muted);
-}
-.ventas-list-empty i { color: var(--sipres-primary); font-size: 1.25rem; }
 
-@media (max-width: 900px) {
-    .ventas-list-page { padding: 12px; }
-    .ventas-list-filters { grid-template-columns: 1fr 1fr; }
-    .ventas-list-filter-actions { grid-column: 1 / -1; }
+
+/* UI Finanzas: modal de seguimiento de pagos V2, exclusivamente Cotizaciones aceptadas. */
+.ventas-pago-modal .modal-dialog { max-width: min(1080px, calc(100vw - 28px)); }
+.ventas-pago-modal .modal-content { border: 0; border-radius: 12px; overflow: hidden; }
+.ventas-pago-modal__header { color: #fff; background: #001D6C; border: 0; padding: 18px 22px; }
+.ventas-pago-modal__header-title { display:flex; align-items:center; gap: 14px; min-width:0; }
+.ventas-pago-modal__header-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:11px; font-size:1.25rem; background:rgba(255,255,255,.13); }
+.ventas-pago-modal__header h2 { color:#fff; font-size:1.2rem; font-weight:800; margin:0; }
+.ventas-pago-modal__header p { color:#d9e6ff; margin:3px 0 0; font-size:.82rem; overflow-wrap:anywhere; }
+.ventas-pago-modal__body { background: #f6f8fb; padding: 20px 22px 24px; }
+.ventas-pago-modal__context { display:grid; grid-template-columns:1fr 1.5fr 1fr; gap:10px; margin-bottom:16px; }
+.ventas-pago-modal__context > div { display:flex; flex-direction:column; padding:10px 12px; background:#fff; border:1px solid #dfe5ed; border-radius:9px; min-width:0; }
+.ventas-pago-modal__context span { color:#59677a; text-transform:uppercase; font-size:.64rem; font-weight:750; letter-spacing:.02em; }
+.ventas-pago-modal__context strong { color:#102a55; font-size:.83rem; overflow-wrap:anywhere; }
+.ventas-pago-modal__section { background:#fff; border:1px solid #dce3ed; border-radius:11px; padding:18px; min-width:0; }
+.ventas-pago-modal__section-heading { font-weight:800; color:#001D6C; font-size:.98rem; margin:0 0 14px; display:flex; align-items:center; gap:8px; }
+.ventas-pago-modal .ventas-pago-resumen { grid-template-columns: repeat(3,minmax(0,1fr)); gap:10px; margin:0; }
+.ventas-pago-modal .ventas-pago-resumen__item { background:#f7f9fc; border:1px solid #e0e6f0; border-radius:9px; padding:12px; }
+.ventas-pago-modal .ventas-pago-resumen__item span { font-size:.73rem; color:#52627a; }
+.ventas-pago-modal .ventas-pago-resumen__item strong { font-size:1.05rem; font-weight:800; color:#0c2d69; margin-top:5px; font-variant-numeric:tabular-nums; }
+.ventas-pago-modal__columns { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:14px; margin-top:14px; align-items:start; }
+.ventas-pago-modal__hint { margin:0 0 15px; color:#627187; font-size:.78rem; line-height:1.5; }
+.ventas-pago-modal__form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:end; }
+.ventas-pago-modal .form-label { color:#243957; font-weight:700; margin-bottom:5px; font-size:.79rem; }
+.ventas-pago-modal__required-amount { display:flex; flex-direction:column; background:#e9f1ff; border:1px solid #c4d8ff; border-radius:8px; padding:9px 12px; gap:2px; }
+.ventas-pago-modal__required-amount span { color:#234a86; font-size:.72rem; }
+.ventas-pago-modal__required-amount strong { color:#001D6C; font-size:1rem; }
+.ventas-pago-modal__payment-input { margin-top:17px; }
+.ventas-pago-modal__payment-input .input-group-lg input { font-size:1.25rem; font-weight:750; color:#001d6c; }
+.ventas-pago-modal__quick-buttons { display:flex; flex-wrap:wrap; gap:7px; margin-top:9px; }
+.ventas-pago-modal__payment-details { margin-top:18px; border-top:1px solid #e1e7f0; padding-top:16px; }
+.ventas-pago-modal__payment-details h4 { font-size:.84rem; color:#001D6C; font-weight:800; margin:0 0 12px; }
+.ventas-pago-modal__credit-option { margin-top:15px; padding:11px; background:#f4f7fb; border:1px solid #e0e6f0; border-radius:8px; }
+.ventas-pago-modal__notes { margin-top:15px; }
+.ventas-pago-modal__cash-note { display:flex; gap:12px; margin-top:14px; padding:13px; border:1px solid #bcd5fc; border-radius:9px; background:#f0f6ff; color:#173e7c; }
+.ventas-pago-modal__cash-note > i { font-size:1.4rem; }
+.ventas-pago-modal__cash-note strong { font-size:.84rem; }
+.ventas-pago-modal__cash-note p { margin:3px 0 9px; font-size:.75rem; }
+.ventas-pago-modal__cash-note label { font-size:.8rem; margin:0; }
+.ventas-pago-modal__balance-info { display:flex; flex-direction:column; padding:14px; border:1px solid #b9d0fc; background:#eaf2ff; border-radius:10px; }
+.ventas-pago-modal__balance-info span { font-size:.75rem; color:#294c7e; }
+.ventas-pago-modal__balance-info strong { font-size:1.3rem; color:#001D6C; }
+.ventas-pago-modal__status-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:14px 0; font-size:.8rem; }
+.ventas-pago-modal__history-title { display:flex; gap:8px; align-items:center; color:#001D6C; border-top:1px solid #e6ebf2; padding-top:15px; font-weight:800; font-size:.87rem; }
+.ventas-pago-modal__history-list { display:grid; gap:9px; max-height:300px; overflow:auto; }
+.ventas-pago-modal .ventas-pago-movimiento { padding:12px; }
+.ventas-pago-modal__history-empty { font-size:.78rem; background:#f6f8fb; border:1px dashed #cbd7e8; padding:20px 12px; text-align:center; border-radius:9px; color:#6d7a90; }
+.ventas-pago-movimiento__primary { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.ventas-pago-movimiento__responsable { font-size:.73rem; color:#647187; }
+.ventas-pago-modal__remision-link { display:inline-flex; align-items:center; gap:6px; margin-top:8px; color:#0F62FF; font-weight:700; font-size:.75rem; text-decoration:underline; }
+.ventas-pago-modal__footer { background:#fff; border-top:1px solid #e0e5ec; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:13px 22px; }
+.ventas-pago-modal__footer-help { color:#69788a; font-size:.74rem; max-width:400px; }
+.ventas-pago-modal__footer-actions { display:flex; gap:8px; white-space:nowrap; }
+.ventas-pago-nota-alert { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 16px; border:1px solid #b1dcc3; background:#eefaf3; border-radius:9px; margin-bottom:10px; color:#155b37; }
+.ventas-pago-nota-alert > div { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+@media(max-width:850px) { .ventas-pago-modal__columns {grid-template-columns:1fr;} .ventas-pago-modal__context {grid-template-columns:1fr 1fr;} }
+@media(max-width:610px) { .ventas-pago-modal__body {padding:13px;} .ventas-pago-modal__context, .ventas-pago-modal__form-grid, .ventas-pago-modal .ventas-pago-resumen {grid-template-columns:1fr;} .ventas-pago-modal__footer {align-items:stretch; flex-direction:column;} .ventas-pago-modal__footer-actions {justify-content:flex-end;} }
+
+
+/* UI-3D.20b — scroll interno del modal de pagos.
+   El form envuelve header/body/footer: es indispensable hacerlo flex para que
+   .modal-body reciba una altura limitada y pueda desplazarse. */
+.ventas-pago-modal .modal-dialog-scrollable {
+    height: calc(100% - var(--bs-modal-margin, 1.75rem) * 2);
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
 }
-@media (max-width: 620px) {
-    .ventas-list-filters { grid-template-columns: 1fr; }
-    .ventas-list-filter-actions { grid-column: auto; }
-    .ventas-list-filter-actions .sipres-btn { flex: 1; }
+.ventas-pago-modal .modal-dialog-scrollable > .modal-content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+}
+.ventas-pago-modal .modal-dialog-scrollable > .modal-content > form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1 1 auto;
+    max-height: 100%;
+    overflow: hidden;
+}
+.ventas-pago-modal .modal-dialog-scrollable .ventas-pago-modal__header,
+.ventas-pago-modal .modal-dialog-scrollable .ventas-pago-modal__footer {
+    flex: 0 0 auto;
+}
+.ventas-pago-modal .modal-dialog-scrollable .ventas-pago-modal__body {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #92a6c6 #e9eff7;
+}
+.ventas-pago-modal .ventas-pago-modal__body::-webkit-scrollbar {
+    width: 10px;
+}
+.ventas-pago-modal .ventas-pago-modal__body::-webkit-scrollbar-track {
+    background: #e9eff7;
+}
+.ventas-pago-modal .ventas-pago-modal__body::-webkit-scrollbar-thumb {
+    background: #92a6c6;
+    border: 2px solid #e9eff7;
+    border-radius: 999px;
+}
+.ventas-pago-modal .ventas-pago-modal__body::-webkit-scrollbar-thumb:hover {
+    background: #607ca8;
+}
+@media (max-width: 576px) {
+    .ventas-pago-modal .modal-dialog-scrollable {
+        max-height: calc(100vh - 1rem);
+        max-height: calc(100dvh - 1rem);
+    }
 }

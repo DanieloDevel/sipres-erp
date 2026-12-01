@@ -1,0 +1,168 @@
+/* UI-3D.13 · Dashboard principal de Ventas.
+   La hoja se carga únicamente en ventas/index.html. */
+.ventas-page.ventas-dashboard-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.ventas-dashboard-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ventas-dashboard-header {
+    width: 100%;
+    padding: 2px 0;
+}
+
+.ventas-dashboard-assistant,
+.ventas-dashboard-access {
+    width: 100%;
+    margin: 0;
+}
+
+.ventas-dashboard-assistant__body {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.ventas-dashboard-assistant__copy {
+    min-width: 0;
+}
+
+.ventas-dashboard-assistant__copy h3 {
+    margin: 0;
+    color: var(--sipres-text);
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.ventas-dashboard-assistant__copy p {
+    margin: 4px 0 0;
+    color: var(--sipres-muted);
+    font-size: .84rem;
+    line-height: 1.4;
+}
+
+.ventas-dashboard-assistant__copy .ventas-dashboard-assistant__hint {
+    margin-top: 8px;
+    color: var(--sipres-text);
+}
+
+.ventas-dashboard-assistant__action {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    white-space: nowrap;
+}
+
+.ventas-dashboard-kpis {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.ventas-dashboard-kpi {
+    min-width: 0;
+    height: 100%;
+}
+
+.ventas-dashboard-kpi > .sipres-panel__header {
+    min-height: 40px;
+}
+
+.ventas-dashboard-kpi > .sipres-panel__body {
+    display: flex;
+    align-items: center;
+    min-height: 58px;
+}
+
+.ventas-dashboard-kpi > .sipres-panel__body strong {
+    display: block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    color: var(--sipres-text);
+    font-size: clamp(1.45rem, 2.4vw, 1.8rem);
+    font-weight: 900;
+    line-height: 1;
+}
+
+.ventas-dashboard-access > .sipres-panel__body {
+    padding: 1rem;
+}
+
+.ventas-page.ventas-dashboard-page .ventas-dashboard-access-grid {
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.ventas-page.ventas-dashboard-page .ventas-dashboard-access-card {
+    min-width: 0;
+    min-height: 126px;
+    padding: 14px;
+    color: var(--sipres-text);
+    background: #f8fafc;
+    border-color: var(--sipres-border);
+}
+
+.ventas-page.ventas-dashboard-page .ventas-dashboard-access-card > i {
+    width: 36px;
+    height: 36px;
+    color: #001D6C;
+    background: #dfe7fa;
+    border-radius: 10px;
+}
+
+.ventas-page.ventas-dashboard-page .ventas-dashboard-access-card strong {
+    color: var(--sipres-text);
+}
+
+.ventas-page.ventas-dashboard-page .ventas-dashboard-access-card:hover {
+    border-color: #001D6C;
+    box-shadow: 0 8px 18px rgba(0, 29, 108, .10);
+}
+
+.ventas-page.ventas-dashboard-page .ventas-dashboard-access-card:focus-visible {
+    outline: 3px solid rgba(13, 110, 253, .28);
+    outline-offset: 2px;
+}
+
+@media (max-width: 1200px) {
+    .ventas-dashboard-kpis,
+    .ventas-page.ventas-dashboard-page .ventas-dashboard-access-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+    .ventas-dashboard-assistant__body {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .ventas-dashboard-assistant__action {
+        width: 100%;
+        white-space: normal;
+    }
+
+    .ventas-page.ventas-dashboard-page .ventas-dashboard-access-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .ventas-dashboard-kpis {
+        grid-template-columns: 1fr;
+    }
+}

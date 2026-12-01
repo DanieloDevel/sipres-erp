@@ -62,7 +62,7 @@
 
 .almacen-existencias-filtros label {
     display: block;
-    margin-bottom: 3px;
+    margin-bottom: var(--sipres-space-compact);
     color: var(--color-text-strong);
     font-size: 0.74rem;
     font-weight: 800;

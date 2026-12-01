@@ -117,7 +117,7 @@
 }
 
 .resguardo-cierre-help span {
-    margin-top: 3px;
+    margin-top: var(--sipres-space-compact);
     font-size: 12px;
     line-height: 1.4;
     color: #667085;

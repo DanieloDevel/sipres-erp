@@ -5,13 +5,13 @@
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet"
-      href="{% static 'css/modules/almacen/pages/orden_preparacion.css' %}?v=2">
+      href="{% static 'css/modules/almacen/pages/orden_preparacion.css' %}?v=20261124.imagen1">
 <link rel="stylesheet" href="{% static 'css/components/referencia_visual_material.css' %}">
 {% endblock %}
 
 {% block content %}
 
-<div class="almacen-page orden-preparacion-page">
+<div class="almacen-page orden-preparacion-page orden-preparacion-ui2">
 
 
     <!-- =========================================================
@@ -196,405 +196,89 @@
 
 
 
-    <!-- =========================================================
-         PREPARAR AHORA
-    ========================================================== -->
-
-    {% if preparar_ahora %}
-
-        <section class="orden-seccion">
-
-            <div class="orden-seccion-header">
-
-                <div>
-
-                    <h2>
-                        <i class="bi bi-box-seam-fill"></i>
-                        Preparar ahora
-                    </h2>
-
-                    <p>
-                        Estos materiales pueden comenzar a apartarse
-                        cuando inicies la preparación.
-                    </p>
-
-                </div>
-
-                <span class="orden-contador contador-preparar">
-                    {{ total_preparar }}
-                </span>
-
-            </div>
-
-
-            <div class="orden-lista">
-
-                {% for item in preparar_ahora %}
-
-                    <article class="orden-material-card material-preparar">
-                        <div class="orden-material-referencia">
-                            <div class="orden-material-numero">
-                                {{ item.detalle.partida }}
-                            </div>
-                            {% include 'components/referencia_visual_material.html' with url=item.validacion.referencia_visual.imagen_principal_url fuente=item.validacion.referencia_visual.imagen_principal_fuente etiqueta=item.detalle.descripcion identificador=item.validacion.pk prefijo='preparar' %}
-                            {% if item.validacion.referencia_visual.imagen_alternativa_url and item.producto == item.validacion.producto_alternativo %}
-                                <div class="text-center orden-material-alternativa"><span class="badge text-bg-info">Alternativa aceptada</span><img class="material-visual__img mt-1" src="{{ item.validacion.referencia_visual.imagen_alternativa_url }}" alt="Producto alternativo que se preparará" loading="lazy"></div>
-                            {% endif %}
-                        </div>
-
-
-                        <div class="orden-material-info">
-
-                            <div class="orden-material-superior">
-
-                                <h3>
-                                    {{ item.detalle.descripcion }}
-                                </h3>
-
-                                <span class="orden-estado estado-preparar">
-                                    <i class="bi bi-check-circle-fill"></i>
-                                    Preparar
-                                </span>
-
-                            </div>
-
-
-                            {% if item.producto %}
-
-                                <div class="orden-producto">
-
-                                    <span>
-                                        Producto en Almacén
-                                    </span>
-
-                                    <strong>
-                                        {{ item.producto.nombre }}
-                                    </strong>
-
-                                    {% if item.producto.codigo %}
-                                        <small>
-                                            {{ item.producto.codigo }}
-                                        </small>
-                                    {% endif %}
-
-                                </div>
-
-                            {% endif %}
-
-
-                            <div class="orden-cantidades">
-
-                                <div>
-                                    <span>Solicitado</span>
-
-                                    <strong>
-                                        {{ item.cantidad_solicitada|floatformat:2 }}
-                                    </strong>
-
-                                    <small>{{ item.unidad }}</small>
-                                </div>
-
-
-                                <div class="cantidad-destacada">
-                                    <span>Preparar ahora</span>
-
-                                    <strong>
-                                        {{ item.cantidad_preparar|floatformat:2 }}
-                                    </strong>
-
-                                    <small>{{ item.unidad }}</small>
-                                </div>
-
-
-                                {% if item.cantidad_compra > 0 %}
-
-                                    <div class="cantidad-compra">
-                                        <span>Pendiente compra</span>
-
-                                        <strong>
-                                            {{ item.cantidad_compra|floatformat:2 }}
-                                        </strong>
-
-                                        <small>{{ item.unidad }}</small>
-                                    </div>
-
-                                {% endif %}
-
-                            </div>
-
-
-                            <div class="orden-decision">
-
-                                <i class="bi bi-person-check"></i>
-
-                                <span>
-                                    Proyectos decidió:
-                                    <strong>{{ item.decision_label }}</strong>
-                                </span>
-
-                            </div>
-
-
-                            {% if item.validacion.observaciones_proyectos %}
-
-                                <div class="orden-observacion">
-
-                                    <i class="bi bi-chat-left-text"></i>
-
-                                    <span>
-                                        {{ item.validacion.observaciones_proyectos }}
-                                    </span>
-
-                                </div>
-
-                            {% endif %}
-
-                        </div>
-
-                    </article>
-
-                {% endfor %}
-
-            </div>
-
-        </section>
-
-    {% endif %}
-
-
-
-    <!-- =========================================================
-         ESPERANDO COMPRA
-    ========================================================== -->
-
-    {% if esperando_compra %}
-
-        <section class="orden-seccion">
-
-            <details open>
-
-                <summary class="orden-seccion-summary">
-
-                    <div>
-
-                        <h2>
-                            <i class="bi bi-cart3"></i>
-                            Esperando compra
-                        </h2>
-
-                        <p>
-                            Estas cantidades todavía no están disponibles
-                            para completar el servicio.
-                        </p>
-
-                    </div>
-
-
-                    <span class="orden-contador contador-compra">
-                        {{ total_esperando_compra }}
-                    </span>
-
-                </summary>
-
-
-                <div class="orden-lista">
-
-                    {% for item in esperando_compra %}
-
-                        <article class="orden-material-card material-compra">
-                            <div class="orden-material-referencia">
-                                <div class="orden-material-numero">
-                                    {{ item.detalle.partida }}
-                                </div>
-                                {% include 'components/referencia_visual_material.html' with url=item.validacion.referencia_visual.imagen_principal_url fuente=item.validacion.referencia_visual.imagen_principal_fuente etiqueta=item.detalle.descripcion identificador=item.validacion.pk prefijo='compra' %}
-                            </div>
-
-
-                            <div class="orden-material-info">
-
-                                <div class="orden-material-superior">
-
-                                    <h3>
-                                        {{ item.detalle.descripcion }}
-                                    </h3>
-
-                                    <span class="orden-estado estado-compra">
-                                        <i class="bi bi-cart3"></i>
-                                        Pendiente compra
-                                    </span>
-
-                                </div>
-
-
-                                <div class="orden-cantidades">
-
-                                    <div>
-                                        <span>Solicitado</span>
-
-                                        <strong>
-                                            {{ item.cantidad_solicitada|floatformat:2 }}
-                                        </strong>
-
-                                        <small>{{ item.unidad }}</small>
-                                    </div>
-
-
-                                    <div class="cantidad-compra">
-                                        <span>Falta comprar</span>
-
-                                        <strong>
-                                            {{ item.cantidad_compra|floatformat:2 }}
-                                        </strong>
-
-                                        <small>{{ item.unidad }}</small>
-                                    </div>
-
-
-                                    {% if item.cantidad_preparar > 0 %}
-
-                                        <div>
-                                            <span>Ya disponible</span>
-
-                                            <strong>
-                                                {{ item.cantidad_preparar|floatformat:2 }}
-                                            </strong>
-
-                                            <small>{{ item.unidad }}</small>
-                                        </div>
-
-                                    {% endif %}
-
-                                </div>
-
-
-                                <div class="orden-decision">
-
-                                    <i class="bi bi-person-check"></i>
-
-                                    <span>
-                                        Proyectos decidió:
-                                        <strong>{{ item.decision_label }}</strong>
-                                    </span>
-
-                                </div>
-
-                                {% if puede_registrar_alta and item.alta_contextual.cantidad_pendiente > 0 %}
-                                    <div class="mt-3 d-flex flex-wrap align-items-center gap-2">
-                                        <a class="btn btn-outline-primary"
-                                           href="{% url 'almacen:registrar_alta_compra_requisicion' requisicion.pk item.validacion.pk %}?embed=1">
-                                            <i class="bi bi-box-arrow-in-down"></i>
-                                            Registrar alta
-                                        </a>
-                                        <small class="text-muted">
-                                            Pendiente de ingreso físico:
-                                            {{ item.alta_contextual.cantidad_pendiente|floatformat:2 }} {{ item.unidad }}
-                                        </small>
-                                    </div>
-                                {% endif %}
-
-                            </div>
-
-                        </article>
-
-                    {% endfor %}
-
-                </div>
-
-            </details>
-
-        </section>
-
-    {% endif %}
-
-
-
-    <!-- =========================================================
-         OMITIDOS
-    ========================================================== -->
-
-    {% if omitidos %}
-
-        <section class="orden-seccion">
-
-            <details>
-
-                <summary class="orden-seccion-summary">
-
-                    <div>
-
-                        <h2>
-                            <i class="bi bi-dash-circle"></i>
-                            No se utilizarán
-                        </h2>
-
-                        <p>
-                            Proyectos indicó que estas partidas no deben
-                            prepararse ni generar compra.
-                        </p>
-
-                    </div>
-
-
-                    <span class="orden-contador contador-omitido">
-                        {{ total_omitidos }}
-                    </span>
-
-                </summary>
-
-
-                <div class="orden-lista">
-
-                    {% for item in omitidos %}
-
-                        <article class="orden-material-card material-omitido">
-
-                            <div class="orden-material-numero">
-                                {{ item.detalle.partida }}
-                            </div>
-
-
-                            <div class="orden-material-info">
-
-                                <div class="orden-material-superior">
-
-                                    <h3>
-                                        {{ item.detalle.descripcion }}
-                                    </h3>
-
-                                    <span class="orden-estado estado-omitido">
-                                        <i class="bi bi-dash-circle"></i>
-                                        No preparar
-                                    </span>
-
-                                </div>
-
-
-                                <div class="orden-decision">
-
-                                    <i class="bi bi-person-check"></i>
-
-                                    <span>
-                                        Proyectos decidió:
-                                        <strong>{{ item.decision_label }}</strong>
-                                    </span>
-
-                                </div>
-
-                            </div>
-
-                        </article>
-
-                    {% endfor %}
-
-                </div>
-
-            </details>
-
-        </section>
-
-    {% endif %}
-
-
+    <!-- UI 2.0: tabla única por partida. Las listas del backend pueden superponerse
+         (cantidad_preparar > 0 y cantidad_compra > 0 para la misma partida).
+         La fila de compra se omite cuando ya está en preparar_ahora. -->
+    <section class="orden-ui2-panel" aria-labelledby="orden-lista-titulo">
+      <div class="orden-ui2-panel-title">
+        <div><h2 id="orden-lista-titulo"><i class="bi bi-list-check"></i> Materiales de la orden</h2>
+          <p>Consulta qué preparar, qué falta comprar y las instrucciones de Proyectos.</p></div>
+        <span class="orden-ui2-results" aria-live="polite"></span>
+      </div>
+      <div class="orden-ui2-toolbar">
+        <label class="orden-ui2-search-wrap"><i class="bi bi-search" aria-hidden="true"></i>
+          <input class="form-control orden-ui2-search" type="search" autocomplete="off"
+                 placeholder="Buscar partida, material, código o decisión…" aria-label="Buscar materiales"></label>
+        <button type="button" class="btn btn-outline-primary orden-ui2-filter-button"
+                data-bs-toggle="modal" data-bs-target="#ordenFiltroUI2">
+          <i class="bi bi-funnel"></i> Filtros <span class="orden-ui2-filter-badge" hidden></span>
+        </button>
+        <button class="btn btn-outline-secondary orden-ui2-clear" type="button" hidden>Limpiar</button>
+      </div>
+      <div class="orden-ui2-table-scroll">
+        <table class="orden-ui2-table">
+          <thead><tr><th scope="col">#</th><th scope="col">Material solicitado</th><th scope="col">Solicitado</th>
+            <th scope="col">Preparar</th><th scope="col">Por comprar</th><th scope="col">Estado</th>
+            <th scope="col">Acciones</th></tr></thead>
+          <tbody>
+            {% for item in preparar_ahora %}
+              {% include 'almacen/preparaciones/partials/orden_fila_ui2.html' with item=item tipo='preparar' %}
+            {% endfor %}
+            {% for item in esperando_compra %}
+              {% if item.cantidad_preparar <= 0 %}
+                {% include 'almacen/preparaciones/partials/orden_fila_ui2.html' with item=item tipo='compra' %}
+              {% endif %}
+            {% endfor %}
+            {% for item in omitidos %}
+              {% include 'almacen/preparaciones/partials/orden_fila_ui2.html' with item=item tipo='omitido' %}
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="orden-ui2-empty" hidden role="status">No hay materiales que coincidan con la búsqueda o los filtros.</div>
+      </div>
+    </section>
+
+    <div class="modal fade" id="ordenFiltroUI2" tabindex="-1" aria-labelledby="ordenFiltroUI2Titulo" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content orden-ui2-filter-modal">
+        <div class="modal-header"><h2 class="modal-title fs-6" id="ordenFiltroUI2Titulo"><i class="bi bi-funnel"></i> Filtrar materiales</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div class="modal-body">
+          <label for="ordenFiltroEstado" class="form-label fw-semibold">Situación de la partida</label>
+          <select class="form-select orden-ui2-status-filter" id="ordenFiltroEstado">
+            <option value="todos">Todas las partidas</option>
+            <option value="preparar">Con material para preparar</option>
+            <option value="compra">Con material pendiente de compra</option>
+            <option value="omitido">No se utilizarán</option>
+          </select>
+          <p class="small text-muted mt-2 mb-0">Una partida puede aparecer tanto en “preparar” como en “compra” si tiene cantidades en ambas condiciones.</p>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary orden-ui2-filter-reset">Restablecer</button>
+          <button type="button" class="btn btn-primary orden-ui2-filter-apply" data-bs-dismiss="modal">Aplicar filtros</button></div>
+      </div></div>
+    </div>
+
+    <!-- Detalles de cada partida: modal informativo, sin cambiar estados ni datos -->
+    {% for item in preparar_ahora %}
+      {% include 'almacen/preparaciones/partials/orden_modal_ui2.html' with item=item tipo='preparar' %}
+    {% endfor %}
+    {% for item in esperando_compra %}
+      {% if item.cantidad_preparar <= 0 %}
+        {% include 'almacen/preparaciones/partials/orden_modal_ui2.html' with item=item tipo='compra' %}
+      {% endif %}
+    {% endfor %}
+    {% for item in omitidos %}
+      {% include 'almacen/preparaciones/partials/orden_modal_ui2.html' with item=item tipo='omitido' %}
+    {% endfor %}
+
+    <!-- Visores de imagen exclusivos de Orden de preparación; usan la URL original. -->
+    {% for item in preparar_ahora %}
+      {% include 'almacen/preparaciones/partials/orden_imagen_grande_ui2.html' with item=item %}
+    {% endfor %}
+    {% for item in esperando_compra %}
+      {% if item.cantidad_preparar <= 0 %}
+        {% include 'almacen/preparaciones/partials/orden_imagen_grande_ui2.html' with item=item %}
+      {% endif %}
+    {% endfor %}
 
     <!-- =========================================================
          ACCIÓN FINAL
@@ -664,4 +348,8 @@
 
 </div>
 
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/almacen/orden_preparacion_ui2.js' %}?v=20261124.ui2.1"></script>
 {% endblock %}

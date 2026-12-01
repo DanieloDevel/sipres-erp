@@ -1,0 +1,185 @@
+{% extends "base/base_embed.html" %}
+{% load static %}
+{% block title %}Detalle de catálogo SAT | SiPREs{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261130.fiscal1">
+<link rel="stylesheet" href="{% static 'css/modules/finanzas/catalogo_sat_detalle_ui2.css' %}?v=20261130.ui2a">
+{% endblock %}
+{% block content %}
+<main class="sipres-page finanzas-page finanzas-fiscal-page finanzas-sat-detail-page sipres-ui2-approved">
+  <header class="sipres-page-header sat-page-top">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow"><i class="bi bi-bank"></i> FINANZAS · CATÁLOGOS SAT</span>
+      <h1 class="sipres-page-title">{{ lote.get_tipo_display }}</h1>
+      <p class="sipres-page-subtitle">Versión {{ lote.version_fuente }} · Publicación {{ lote.fecha_publicacion|date:"d/m/Y" }}</p>
+    </div>
+    <div class="sipres-page-header__actions">
+      <a class="sipres-btn sipres-btn-outline" href="{% url 'finanzas:catalogos_sat' %}?embed=1"><i class="bi bi-arrow-left"></i> Volver a catálogos</a>
+    </div>
+  </header>
+
+  <section class="sipres-panel sat-panel sat-source-panel" aria-labelledby="satSourceHeading">
+    <div class="sipres-panel__header sat-panel-heading">
+      <div>
+        <h2 id="satSourceHeading"><i class="bi bi-shield-check"></i> Fuente y validación</h2>
+        <p>El lote se revisa antes de aprobarlo y promoverlo al catálogo operativo.</p>
+      </div>
+      <span class="finanzas-panel-count sat-state" aria-label="Estado del lote: {{ lote.get_estado_display }}">{{ lote.get_estado_display }}</span>
+    </div>
+    <div class="sipres-panel__body sat-panel-body">
+      <dl class="sat-source-stats">
+        <div class="sat-source-stat sat-source-stat--file">
+          <dt>Archivo cargado</dt><dd title="{{ lote.nombre_archivo }}">{{ lote.nombre_archivo }}</dd>
+        </div>
+        <div class="sat-source-stat">
+          <dt>Filas recibidas</dt><dd class="sat-stat-value">{{ lote.reporte.total|default:lote.reporte.filas_cargadas|default:"—" }}</dd>
+        </div>
+        <div class="sat-source-stat">
+          <dt>Registros válidos</dt><dd class="sat-stat-value">{{ lote.reporte.validos|default:"Pendiente" }}</dd>
+        </div>
+        <div class="sat-source-stat">
+          <dt>Registros inválidos</dt><dd class="sat-stat-value">{{ lote.reporte.invalidos|default:"Pendiente" }}</dd>
+        </div>
+      </dl>
+      <details class="sat-source-provenance">
+        <summary><i class="bi bi-file-earmark-lock"></i> Consultar procedencia y huella SHA-256</summary>
+        <div class="sat-provenance-grid">
+          <div><strong>Procedencia</strong><a href="{{ lote.origen_url }}" rel="noopener noreferrer" target="_blank">{{ lote.origen_url }}</a></div>
+          <div><strong>SHA-256 del archivo</strong><code>{{ lote.sha256 }}</code></div>
+        </div>
+      </details>
+      {% if lote.reporte.diferencias %}
+      <div class="sat-diff" aria-label="Diferencias del lote">
+        <strong>Diferencias frente al catálogo operativo</strong>
+        <span>Nuevas: <b>{{ lote.reporte.diferencias.nuevos }}</b></span>
+        <span>Descripciones distintas: <b>{{ lote.reporte.diferencias.cambios_descripcion }}</b></span>
+        <span>Sin cambios: <b>{{ lote.reporte.diferencias.sin_cambios }}</b></span>
+        <span>Claves en uso: <b>{{ lote.reporte.diferencias.claves_operativas_en_uso }}</b></span>
+      </div>
+      {% endif %}
+      <div class="sat-source-bottom">
+        <p><i class="bi bi-info-circle"></i> Validar, aprobar y promover son decisiones independientes.</p>
+        <div class="finanzas-fiscal-actions sat-source-actions">
+          {% if lote.estado == 'CARGADO' %}
+          <form method="post" action="{% url 'finanzas:catalogo_sat_validar' lote.pk %}">{% csrf_token %}<button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-check2-circle"></i> Validar staging</button></form>
+          {% endif %}
+          {% if lote.estado == 'VALIDADO' %}
+          <form method="post" action="{% url 'finanzas:catalogo_sat_aprobar' lote.pk %}">{% csrf_token %}<button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-check2-square"></i> Aprobar diferencias</button></form>
+          {% endif %}
+          {% if lote.estado == 'APROBADO' %}
+          <form method="post" action="{% url 'finanzas:catalogo_sat_promover' lote.pk %}">{% csrf_token %}<button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-box-arrow-in-down"></i> Promover claves inactivas</button></form>
+          {% endif %}
+        </div>
+      </div>
+      {% if lote.estado == 'PROMOVIDO' %}
+      <div class="alert alert-info mt-3 mb-0"><i class="bi bi-info-circle"></i> La promoción no activó claves ni reemplazó descripciones existentes. La activación se revisa individualmente en la administración operativa.</div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="sipres-panel sipres-panel--table sat-panel sat-explorer-panel" aria-labelledby="stagingCatalogoTitulo">
+    <div class="sipres-panel__header sat-panel-heading">
+      <div>
+        <h2 id="stagingCatalogoTitulo"><i class="bi bi-search"></i> Explorar catálogo</h2>
+        <p>Busca en todas las filas del lote. La consulta no activa ni asigna unidades.</p>
+      </div>
+      <span class="finanzas-panel-count sat-state">{{ total_lote }} registros</span>
+    </div>
+    <div class="sipres-panel__body sat-explorer-controls">
+      <form id="satStagingSearchForm" method="get" action="{% url 'finanzas:catalogo_sat_detalle' lote.pk %}" class="sat-search-form" role="search">
+        <input type="hidden" name="embed" value="1">
+        <div class="sat-search-field">
+          <label for="satStagingBusqueda">Clave o descripción</label>
+          <div class="sat-search-input-wrap"><i class="bi bi-search" aria-hidden="true"></i><input id="satStagingBusqueda" name="q" value="{{ busqueda }}" type="search" class="form-control" placeholder="Ej. MTR, metro, H87, E48…" autocomplete="off" aria-controls="satStagingResults"></div>
+        </div>
+        <button type="submit" class="sipres-btn sipres-btn-primary"><i class="bi bi-search"></i> Buscar</button>
+        <a class="sipres-btn sipres-btn-outline" href="{% url 'finanzas:catalogo_sat_detalle' lote.pk %}?embed=1"><i class="bi bi-x-circle"></i> Limpiar</a>
+      </form>
+      {% if lote.tipo == 'CLAVE_UNIDAD' %}
+      <div class="sat-shortcuts" aria-label="Búsquedas rápidas para GDS">
+        <span class="sat-shortcuts-label">Consultas frecuentes</span>
+        <a class="sat-shortcut" href="?q=MTR&amp;embed=1"><b>MTR</b> Metro</a>
+        <a class="sat-shortcut" href="?q=H87&amp;embed=1"><b>H87</b> Pieza</a>
+        <a class="sat-shortcut" href="?q=E48&amp;embed=1"><b>E48</b> Servicio</a>
+        <a class="sat-shortcut" href="?q=ACT&amp;embed=1"><b>ACT</b> Actividad</a>
+        <a class="sat-shortcut" href="?q=HUR&amp;embed=1"><b>HUR</b> Hora</a>
+      </div>
+      {% endif %}
+    </div>
+    <div id="satStagingResults" aria-live="polite" class="sat-staging-results">
+      <div class="sat-results-heading">
+        <span>
+          {% if pagina.paginator.count %}
+          Mostrando <strong>{{ pagina.start_index }}–{{ pagina.end_index }}</strong> de <strong>{{ pagina.paginator.count }}</strong> coincidencias
+          {% else %}
+          No se encontraron coincidencias
+          {% endif %}
+        </span>
+        <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+      </div>
+      <div class="sipres-table-wrap sat-table-scroll">
+        <table class="table sipres-table sat-results-table align-middle mb-0">
+          <thead><tr><th scope="col">Fila</th><th scope="col">Clave</th><th scope="col">Descripción</th><th scope="col">Vigencia</th><th scope="col">Validación</th></tr></thead>
+          <tbody>
+            {% for item in muestra %}
+            <tr>
+              <td>{{ item.numero_fila }}</td>
+              <td><code class="sat-key">{{ item.clave }}</code></td>
+              <td>{{ item.descripcion }}</td>
+              <td>{{ item.fecha_inicio_vigencia|date:"d/m/Y"|default:"—" }} – {{ item.fecha_fin_vigencia|date:"d/m/Y"|default:"Abierta" }}</td>
+              <td>{% if item.valido %}<span class="sipres-badge sipres-badge--success">Válido</span>{% else %}<span class="sipres-badge sipres-badge--danger" title="{{ item.errores|join:', ' }}">Revisar</span>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No hay coincidencias. Prueba otra clave o descripción.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if pagina.has_other_pages %}
+      <nav aria-label="Páginas del catálogo SAT" class="sat-pagination">
+        {% if pagina.has_previous %}<a class="sipres-btn sipres-btn-outline" href="?q={{ busqueda|urlencode }}&amp;pagina={{ pagina.previous_page_number }}&amp;embed=1"><i class="bi bi-chevron-left"></i> Anterior</a>{% endif %}
+        <span>{{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+        {% if pagina.has_next %}<a class="sipres-btn sipres-btn-outline" href="?q={{ busqueda|urlencode }}&amp;pagina={{ pagina.next_page_number }}&amp;embed=1">Siguiente <i class="bi bi-chevron-right"></i></a>{% endif %}
+      </nav>
+      {% endif %}
+    </div>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var form = document.getElementById('satStagingSearchForm');
+  var input = document.getElementById('satStagingBusqueda');
+  var resultado = document.getElementById('satStagingResults');
+  if (!form || !input || !resultado || !window.fetch || !window.DOMParser) return;
+  var temporizador = null;
+  var abortador = null;
+  input.addEventListener('input', function () {
+    window.clearTimeout(temporizador);
+    temporizador = window.setTimeout(async function () {
+      if (abortador) abortador.abort();
+      abortador = new AbortController();
+      var url = new URL(form.action, window.location.href);
+      url.searchParams.set('q', input.value.trim());
+      url.searchParams.set('embed', '1');
+      try {
+        var respuesta = await window.fetch(url.toString(), {
+          credentials: 'same-origin',
+          signal: abortador.signal,
+          headers: {'X-Requested-With': 'XMLHttpRequest'}
+        });
+        if (!respuesta.ok) return;
+        var documento = new DOMParser().parseFromString(await respuesta.text(), 'text/html');
+        var contenido = documento.getElementById('satStagingResults');
+        if (contenido) {
+          resultado.innerHTML = contenido.innerHTML;
+          window.history.replaceState(window.history.state, '', url.toString());
+        }
+      } catch (error) {
+        if (error.name !== 'AbortError') { /* El botón Buscar continúa como alternativa. */ }
+      }
+    }, 350);
+  });
+})();
+</script>
+{% endblock %}

@@ -2,15 +2,14 @@
 {% load static %}
 {% block title %}Proyectos - Servicios programados{% endblock %}
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/proyectos/servicios_programados.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/servicios_programados.css' %}?v=20261122.1">
 {% endblock %}
 {% block content %}
-<div class="sipres-page proyectos-programados">
+<main class="sipres-page sipres-ui2-approved proyectos-programados">
     <header class="sipres-page-header">
-        <div>
-            <p class="programados-kicker">PROYECTOS · SEGUIMIENTO OPERATIVO</p>
-            <h1 class="sipres-page-title"><i class="bi bi-calendar2-check"></i> Servicios programados</h1>
+        <div class="sipres-page-header__content">
+            <p class="sipres-page-eyebrow"><i class="bi bi-kanban" aria-hidden="true"></i> PROYECTOS · SEGUIMIENTO OPERATIVO</p>
+            <h1 class="sipres-page-title"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Servicios programados</h1>
             <p class="sipres-page-subtitle">Visitas programadas por Dirección. Consulta su personal, situación operativa y resultados relacionados.</p>
         </div>
         <div class="sipres-page-actions">
@@ -18,29 +17,50 @@
         </div>
     </header>
 
-    <section class="sipres-card programados-panel">
-        <form action="{% url 'proyectos:servicios_programados' %}" method="get" class="programados-filtros" role="search">
-            <input type="hidden" name="embed" value="1">
+    <form action="{% url 'proyectos:servicios_programados' %}" method="get" class="programados-search-form" role="search">
+        <input type="hidden" name="embed" value="1">
+        <div class="programados-search-row">
             <div class="programados-search">
-                <label for="buscar-servicio">Buscar servicio</label>
+                <label class="visually-hidden" for="buscar-servicio">Buscar servicio</label>
+                <i class="bi bi-search" aria-hidden="true"></i>
                 <input class="form-control" type="search" id="buscar-servicio" name="q"
-                       value="{{ q }}" placeholder="Cliente, requisición, cotización o expediente">
+                       value="{{ q }}"
+                       placeholder="Buscar cliente, requisición, cotización o expediente..."
+                       aria-controls="programados-lista"
+                       aria-describedby="programados-search-help programados-search-status"
+                       autocomplete="off">
             </div>
-            <button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-search"></i> Buscar</button>
             <a class="sipres-btn sipres-btn-secondary" href="{% url 'proyectos:servicios_programados' %}?embed=1">Ver todos</a>
-        </form>
-        {% if visita %}<p class="programados-nota">Mostrando la visita vinculada a la notificación. <a href="{% url 'proyectos:servicios_programados' %}?embed=1">Consultar todas las visitas</a>.</p>{% endif %}
+        </div>
+        <div class="programados-search-meta">
+            <p id="programados-search-help">Filtra los servicios cargados; presiona Enter para consultar todos los registros disponibles.</p>
+            <p id="programados-search-status" role="status" aria-live="polite"></p>
+        </div>
+        <button class="visually-hidden" type="submit">Buscar en todos los servicios</button>
+    </form>
 
-        <div class="programados-lista">
-            {% for item in pagina %}
-            <article class="programados-item">
+    <section class="sipres-panel programados-panel" aria-labelledby="programados-panel-title">
+        <div class="sipres-panel__header">
+            <div>
+                <h2 id="programados-panel-title"><i class="bi bi-calendar-week" aria-hidden="true"></i> Servicios programados</h2>
+                <p>Consulta de visitas, personal asignado y estado operativo.</p>
+            </div>
+        </div>
+        <div class="sipres-panel__body">
+            {% if visita %}<p class="programados-nota">Mostrando la visita vinculada a la notificación. <a href="{% url 'proyectos:servicios_programados' %}?embed=1">Consultar todas las visitas</a>.</p>{% endif %}
+
+            <div id="programados-lista" class="programados-lista">
+                {% for item in pagina %}
+                <article class="programados-item"
+                         data-programados-item
+                         data-search="{{ item.requisicion.folio }} Visita {{ item.numero_visita }} {{ item.requisicion.cliente.nombre_comercial|default:'Cliente sin nombre' }} {{ item.requisicion.expediente.folio|default:'Sin expediente' }} {{ item.requisicion.cotizacion.folio }} {{ item.estado_vista }} {{ item.fecha_programada|date:'d/m/Y' }} {% if item.hora_programada %}{{ item.hora_programada|time:'H:i' }}{% endif %} {% for persona in item.responsables_visibles %}{{ persona.nombre_completo }} {% endfor %}">
                 <div class="programados-item-top">
                     <div>
                         <span class="programados-folio">{{ item.requisicion.folio }} · Visita {{ item.numero_visita }}</span>
                         <h2>{{ item.requisicion.cliente.nombre_comercial|default:'Cliente sin nombre' }}</h2>
                         <p>{{ item.requisicion.expediente.folio|default:'Sin expediente' }} · {{ item.requisicion.cotizacion.folio }}</p>
                     </div>
-                    <span class="badge {% if item.clase_estado == 'success' %}bg-success{% elif item.clase_estado == 'warning' %}bg-warning text-dark{% else %}bg-primary{% endif %}">{{ item.estado_vista }}</span>
+                    <span class="badge sipres-badge {% if item.clase_estado == 'success' %}bg-success{% elif item.clase_estado == 'warning' %}bg-warning text-dark{% else %}bg-primary{% endif %}">{{ item.estado_vista }}</span>
                 </div>
                 <div class="programados-info">
                     <div><i class="bi bi-clock"></i><span><strong>{{ item.fecha_programada|date:'d/m/Y' }}</strong>{% if item.hora_programada %} · {{ item.hora_programada|time:'H:i' }} h{% endif %}</span></div>
@@ -60,18 +80,31 @@
                     <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="{% url 'proyectos:resultado_almacen' item.requisicion_id %}?embed=1&amp;origen=resultados_almacen"><i class="bi bi-box-seam"></i> Resultado de Almacén</a>
                     {% endif %}
                 </div>
-            </article>
-            {% empty %}
-            <div class="programados-vacio"><i class="bi bi-calendar-x"></i><strong>No hay servicios programados para mostrar</strong><p>Comprueba los filtros o espera a que Dirección programe una visita.</p></div>
-            {% endfor %}
+                </article>
+                {% empty %}
+                <div class="sipres-empty-state sipres-empty-state--compact programados-vacio" role="status">
+                    <i class="bi bi-calendar-x" aria-hidden="true"></i>
+                    <h4>No hay servicios programados para mostrar</h4>
+                    <p>Comprueba los filtros o espera a que Dirección programe una visita.</p>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div id="programados-local-empty" class="sipres-empty-state sipres-empty-state--compact programados-vacio" role="status" hidden>
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <h4>No se encontraron servicios</h4>
+                <p>Prueba otro término o borra la búsqueda para restaurar los resultados cargados.</p>
+            </div>
+
+            {% if pagina.has_other_pages %}
+            <nav aria-label="Páginas de servicios" class="programados-paginacion">
+                {% if pagina.has_previous %}<a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&amp;q={{ q|urlencode }}&amp;visita={{ visita|urlencode }}&amp;pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+                <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+                {% if pagina.has_next %}<a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&amp;q={{ q|urlencode }}&amp;visita={{ visita|urlencode }}&amp;pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+            </nav>
+            {% endif %}
         </div>
-        {% if pagina.has_other_pages %}
-        <nav aria-label="Páginas de servicios" class="programados-paginacion">
-            {% if pagina.has_previous %}<a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&amp;q={{ q|urlencode }}&amp;visita={{ visita|urlencode }}&amp;pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
-            <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
-            {% if pagina.has_next %}<a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&amp;q={{ q|urlencode }}&amp;visita={{ visita|urlencode }}&amp;pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
-        </nav>
-        {% endif %}
     </section>
-</div>
+</main>
+<script src="{% static 'js/modules/proyectos/servicios_programados.js' %}?v=20261122.1"></script>
 {% endblock %}

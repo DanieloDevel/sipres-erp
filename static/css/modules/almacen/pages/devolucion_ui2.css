@@ -1,0 +1,132 @@
+/* SiPREs — Almacén / Devolución UI 2.0
+   Presentación únicamente. Los formularios reales se conservan en DOM. */
+.devolucion-page { --dv-navy: #001D6C; --dv-blue: #0F62FF; --dv-line: #d6e0ef; --dv-muted: #607086; padding: 10px 10px 36px; }
+.devolucion-page .devolucion-header { align-items: center; margin-bottom: 12px; padding: 14px 16px; background: var(--bs-body-bg,#fff); border-radius: 11px; border-left: 4px solid var(--dv-navy); border-top: 1px solid var(--dv-line); border-right: 1px solid var(--dv-line); border-bottom: 1px solid var(--dv-line); }
+.devolucion-page .devolucion-header h1 { font-size: clamp(1.45rem,2.1vw,1.9rem); font-weight: 750; margin: 3px 0 2px; color: var(--dv-navy); }
+.devolucion-page .devolucion-header p { font-size: .88rem; }
+.devolucion-page .devolucion-resumen { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; margin: 0 0 12px; }
+.devolucion-page .devolucion-resumen>div { border-radius: 10px; padding: 12px 13px; min-width: 0; box-shadow: 0 2px 4px rgba(5,30,65,.035); }
+.devolucion-page .devolucion-resumen>div:nth-child(5) { border-top: 3px solid #e0a100; }
+.devolucion-page .devolucion-resumen>div:nth-child(6) { border-top: 3px solid #0F62FF; }
+.devolucion-page .devolucion-resumen span { font-weight: 550; font-size: .72rem; }
+.devolucion-page .devolucion-resumen strong { font-size: .99rem; font-weight: 750; line-height: 1.32; margin: 4px 0 0; color: var(--dv-navy); overflow-wrap: anywhere; }
+.devolucion-page .devolucion-resumen small { display: block; font-size: .69rem; margin-top: 5px; color: var(--dv-muted); }
+.devolucion-page > .alert-info { border-radius: 10px; padding: 9px 13px; font-size: .82rem; margin-bottom: 12px; }
+.devolucion-page > .alert-info strong { display: inline-block; margin-right: 7px; }
+.devolucion-page > .alert-info .mt-1 { display: inline; }
+.devolucion-page .devolucion-general-card { grid-template-columns: minmax(0,1fr) minmax(0,410px); align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 12px; border-radius: 10px; }
+.devolucion-page .devolucion-general-card h2 { font-size: .95rem; color: var(--dv-navy); font-weight: 700; }
+.devolucion-page .devolucion-general-card p { font-size: .78rem; line-height: 1.45; }
+.devolucion-page .devolucion-preview { max-height: 140px; }
+.devolucion-page .devolucion-observaciones-generales { padding: 13px 15px; margin-top: 12px; border-radius: 10px; }
+.devolucion-page .devolucion-observaciones-generales textarea { min-height: 58px; }
+.devolucion-page .devolucion-accion { background: white; border: 1px solid var(--dv-line); border-radius: 10px; padding: 13px 15px; margin-top: 12px; }
+.devolucion-page .devolucion-accion .btn-lg { font-size: .87rem; padding: 9px 13px; }
+.devolucion-page .devolucion-accion small { text-align: right; max-width: 750px; font-size: .73rem; }
+.devolucion-page .card h2.h5, .devolucion-page #distribucionAgrupada h2 { font-size: 1.02rem; font-weight: 700; color: var(--dv-navy); }
+.devolucion-page #distribucionAgrupada .card-body { padding: 12px; }
+
+/* Tabla operativa, visible sólo cuando se inicializa correctamente el JS. */
+.devolucion-page .dv-u2-panel { background: #fff; border: 1px solid var(--dv-line); border-radius: 12px; overflow: hidden; margin-top: 12px; box-shadow: 0 3px 9px rgba(11,33,72,.05); }
+.dv-u2-panel-head { background: var(--dv-navy); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 13px 14px; gap: 12px; }
+.dv-u2-panel-head strong { display: block; font-size: .95rem; font-weight: 730; }
+.dv-u2-panel-head small { display: block; color: #e2edff; font-size: .73rem; padding-top: 3px; }
+.dv-u2-count { flex-shrink: 0; background: white; color: var(--dv-navy); border-radius: 50px; padding: 5px 10px; font-size: .72rem; font-weight: 750; }
+.dv-u2-tools { display: flex; align-items: center; gap: 9px; padding: 10px 12px 4px; }
+.dv-u2-search { width: min(100%, 520px); font-size: .84rem; min-width: 0; }
+.dv-u2-filter-btn { flex-shrink: 0; font-size: .82rem; }
+.dv-u2-hint { display: block; margin: 6px 12px 10px; padding: 7px 10px; background: #f1f6ff; border: 1px solid #dce9ff; border-radius: 7px; color: #18418b; font-size: .73rem; }
+.dv-u2-table-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.dv-u2-table { width: 100%; min-width: 960px; border-collapse: collapse; font-size: .8rem; }
+.dv-u2-table thead { background: var(--dv-navy); color: #fff; }
+.dv-u2-table th { padding: 11px 10px; font-size: .7rem; text-transform: uppercase; letter-spacing: .025em; font-weight: 700; white-space: nowrap; }
+.dv-u2-table td { border-bottom: 1px solid #dce2ed; padding: 9px 10px; vertical-align: middle; }
+.dv-u2-table tr:last-child td { border-bottom: 0; }
+.dv-u2-table tbody tr:hover { background: #f5f8ff; }
+.dv-u2-table tr[hidden] { display: none !important; }
+.dv-u2-table td:nth-child(8),.dv-u2-table td:nth-child(9) { white-space: nowrap; }
+.dv-u2-num { color: var(--dv-navy); }
+.dv-u2-product { display: flex; gap: 9px; align-items: center; min-width: 210px; max-width: 440px; }
+.dv-u2-product strong { display: block; font-size: .8rem; line-height: 1.26; color: #172741; }
+.dv-u2-product small { display: block; font-size: .69rem; margin-top: 3px; color: var(--dv-muted); }
+.dv-u2-thumb { flex: 0 0 44px; width: 44px; height: 44px; object-fit: contain; background: #f3f6fb; border: 1px solid #e0e6ef; border-radius: 8px; }
+.dv-u2-thumb-empty { display: inline-flex; align-items: center; justify-content: center; color: #8ea4c7; font-size: 19px; }
+.dv-u2-kind { color: #315b9c; background: #eaf2ff; border-radius: 30px; padding: 4px 7px; white-space: nowrap; font-size: .7rem; font-weight: 680; }
+.dv-u2-kind.returnable { background: #fff3df; color: #925900; }
+.dv-u2-measure { white-space: nowrap; }
+.dv-u2-measure strong { color: #152e60; font-size: .82rem; }
+.dv-u2-measure small { color: var(--dv-muted); margin-left: 4px; font-size: .65rem; }
+.dv-u2-state { font-weight: 700; font-size: .69rem; border-radius: 40px; padding: 5px 8px; white-space: nowrap; }
+.dv-u2-state.pending { background: #fff3cf; color: #805600; }
+.dv-u2-state.draft { background: #e5efff; color: #0d52c6; }
+.dv-u2-state.resolved { background: #e5f7ec; color: #126e39; }
+.dv-u2-staged { background: #f8fbff; }
+.dv-u2-table .btn { white-space: nowrap; font-size: .72rem; padding: 6px 10px; }
+.dv-u2-empty { text-align: center; color: var(--dv-muted); padding: 26px; }
+.devolucion-page.dv-u2-ready .devolucion-lista { display: none; }
+
+/* Visor de conciliación por partida. Es el artículo ORIGINAL, con los inputs originales. */
+.devolucion-page .dv-u2-dialog, .devolucion-page .dv-u2-filter-dialog { color: #182c4d; background: #fff; padding: 0; border: 1px solid #c9d5e9; border-radius: 14px; box-shadow: 0 18px 65px rgba(8,26,68,.24); max-height: min(92dvh,1050px); }
+.devolucion-page .dv-u2-dialog::backdrop, .devolucion-page .dv-u2-filter-dialog::backdrop { background: rgba(8,16,35,.61); }
+.devolucion-page .dv-u2-dialog { width: min(1480px,96vw); max-width: 96vw; overflow: hidden; }
+.dv-u2-dialog-header, .dv-u2-filter-head { display: flex; align-items: center; justify-content: space-between; gap: 15px; background: #001D6C; color: #fff; padding: 12px 17px; }
+.dv-u2-dialog-title small { display: block; color: #cadcff; font-size: .67rem; font-weight: 700; }
+.dv-u2-dialog-title strong { display: block; font-size: clamp(.96rem,1.65vw,1.22rem); font-weight: 750; margin-top: 2px; }
+.dv-u2-close { border: none; background: transparent; color: #fff; font-size: 25px; line-height: 1; width: 36px; height: 36px; border-radius: 7px; }
+.dv-u2-close:hover,.dv-u2-close:focus-visible { background: rgba(255,255,255,.15); outline: 2px solid rgba(255,255,255,.55); }
+.dv-u2-dialog-body { padding: 14px; max-height: calc(92dvh - 125px); overflow-y: auto; overscroll-behavior: contain; }
+.dv-u2-dialog-foot, .dv-u2-filter-foot { background: #fff; display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 12px 15px; border-top: 1px solid #d7e1ef; }
+.dv-u2-dialog-foot span { font-size: .75rem; color: #566986; }
+.dv-u2-dialog-body .devolucion-item { opacity: 1; border: none; overflow: visible; }
+.dv-u2-dialog-body .devolucion-item-header { padding: 0 0 12px; }
+.dv-u2-dialog-body .devolucion-item-header h3 { font-size: 1rem; }
+.dv-u2-dialog-body .devolucion-cantidades { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); background: transparent; border: 0; gap: 7px; margin-bottom: 10px; }
+.dv-u2-dialog-body .devolucion-cantidades > div { background: #f5f7fb; border: 1px solid #d6e0ec; border-radius: 8px; padding: 9px 10px; min-width: 0; }
+.dv-u2-dialog-body .devolucion-cantidades span { font-size: .66rem; }
+.dv-u2-dialog-body .devolucion-cantidades strong { color: #001D6C; font-size: 1.05rem; }
+.dv-u2-dialog-body .devolucion-comparacion { border: 1px solid #d7e1ef; background: #f7f9fd; border-radius: 9px; padding: 10px 13px; margin-bottom: 11px; grid-template-columns: minmax(0,1fr) 30px minmax(0,1fr); }
+.dv-u2-dialog-body .devolucion-foto-contenedor { min-height: 105px; padding: 6px; background: #fff; }
+.dv-u2-dialog-body .devolucion-foto-contenedor img { max-height: 145px; height: 145px; }
+.dv-u2-dialog-body .devolucion-destinos { border: 1px solid #d6e0ef; border-radius: 10px; padding: 12px; gap: 7px; }
+.dv-u2-dialog-body .devolucion-destinos-encabezado { background: #eef4ff; padding: 9px 10px; border-radius: 7px; font-size: .72rem; }
+.dv-u2-dialog-body .devolucion-destinos-encabezado strong { color: #001D6C; }
+.dv-u2-dialog-body .devolucion-destino { min-width: 0; gap: 8px; grid-template-columns: minmax(170px,.8fr) 115px minmax(160px,1.2fr); padding: 7px 9px; font-size: .8rem; }
+.dv-u2-dialog-body .devolucion-destino-incidencia { grid-template-columns: minmax(170px,.8fr) 115px minmax(160px,1.2fr) minmax(170px,1.05fr); }
+.dv-u2-dialog-body .devolucion-destino .form-control { min-width: 0; font-size: .8rem; min-height: 33px; }
+.dv-u2-dialog-body .devolucion-destino textarea { height: 38px; resize: vertical; }
+.dv-u2-dialog-body .devolucion-destino .form-check { grid-column: 3/-1; }
+.dv-u2-dialog-body .devolucion-resuelto { background: #e7f7ec; border-radius: 8px; border: 1px solid #c1e8cc; color: #0e7032; font-size: .82rem; }
+
+.devolucion-page .dv-u2-filter-dialog { width: min(490px,94vw); max-width: 94vw; }
+.dv-u2-filter-head strong { font-size: 1rem; }
+.dv-u2-filter-body { padding: 18px; display: grid; gap: 14px; }
+.dv-u2-filter-body label { display: grid; gap: 5px; font-size: .83rem; font-weight: 650; }
+.dv-u2-filter-foot { justify-content: flex-end; }
+
+@media (max-width: 1280px) {
+ .devolucion-page .devolucion-resumen { grid-template-columns: repeat(3,minmax(0,1fr)); }
+ .dv-u2-dialog-body .devolucion-cantidades { grid-template-columns: repeat(3,minmax(0,1fr)); }
+ .dv-u2-dialog-body .devolucion-destino,.dv-u2-dialog-body .devolucion-destino-incidencia { grid-template-columns: minmax(180px,1fr) 115px minmax(0,1.5fr); }
+ .dv-u2-dialog-body .devolucion-destino-incidencia .devolucion-foto-destino { grid-column: 2/-1; }
+}
+@media (max-width: 760px) {
+ .devolucion-page { padding: 8px; }
+ .devolucion-page .devolucion-header { padding: 10px 12px; }
+ .devolucion-page .devolucion-resumen { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .devolucion-page .devolucion-general-card { grid-template-columns: 1fr; }
+ .dv-u2-panel-head { align-items: start; }
+ .dv-u2-tools { flex-wrap: wrap; }
+ .dv-u2-search { flex: 1; min-width: 170px; }
+ .devolucion-page .dv-u2-dialog { width: 97vw; max-width: 97vw; }
+ .dv-u2-dialog-body { padding: 9px; }
+ .dv-u2-dialog-body .devolucion-cantidades { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .dv-u2-dialog-body .devolucion-comparacion { grid-template-columns: 1fr; }
+ .dv-u2-dialog-body .devolucion-comparacion-icono { display: none; }
+ .dv-u2-dialog-body .devolucion-destino,.dv-u2-dialog-body .devolucion-destino-incidencia { grid-template-columns: 1fr; }
+ .dv-u2-dialog-body .devolucion-destino .form-check,.dv-u2-dialog-body .devolucion-destino-incidencia .devolucion-foto-destino { grid-column: auto; }
+ .dv-u2-dialog-foot { flex-wrap: wrap; }
+ .dv-u2-dialog-foot span { flex: 1 1 100%; }
+ .devolucion-page .devolucion-accion { align-items: stretch; }
+ .devolucion-page .devolucion-accion .d-flex { justify-content: stretch; }
+ .devolucion-page .devolucion-accion .btn { flex: 1 1 100%; }
+}

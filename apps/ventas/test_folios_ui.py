@@ -1,7 +1,7 @@
 """Pruebas de las pantallas de control de folios, con BD aislada de Django."""
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 from unittest.mock import patch
 
@@ -42,22 +42,21 @@ class PantallasFoliosTest(TestCase):
         })
         self.assertEqual(respuesta.status_code, 403)
 
-    @override_settings(COTIZACION_FOLIO_MODO="DESHABILITADO")
     def test_bandeja_visible_y_reserva_cerrada_sin_conciliacion(self):
         self.client.force_login(self.admin)
         respuesta = self.client.get(reverse("ventas:folios_index"))
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, "Emisión de folios deshabilitada")
+        self.assertContains(respuesta, "Serie pendiente de configuración")
+        self.assertContains(
+            respuesta, "No existe una serie activa, conciliada y confirmada."
+        )
+        self.assertNotContains(respuesta, "Emisión de folios deshabilitada")
         respuesta = self.client.post(reverse("ventas:folios_reservar_excel"), {
             "descripcion": "Prueba", "cotizador": self.admin.pk,
         }, follow=True)
         self.assertEqual(respuesta.status_code, 200)
         self.assertFalse(RegistroFolioCotizacion.objects.exists())
 
-    @override_settings(
-        COTIZACION_FOLIO_MODO="REGISTRO_CONCILIADO",
-        COTIZACION_FOLIO_SERIE_CLAVE="GDS_XAL",
-    )
     def test_reserva_excel_confirmacion_y_cancelacion_sin_reutilizar(self):
         SerieFolioCotizacion.objects.create(
             clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
@@ -88,10 +87,6 @@ class PantallasFoliosTest(TestCase):
         self.assertEqual(registro.historial.count(), 2)
         self.assertEqual(SerieFolioCotizacion.objects.get().siguiente_consecutivo, 10002)
 
-    @override_settings(
-        COTIZACION_FOLIO_MODO="REGISTRO_CONCILIADO",
-        COTIZACION_FOLIO_SERIE_CLAVE="GDS_XAL",
-    )
     def test_reserva_utilizada_no_se_puede_cancelar(self):
         SerieFolioCotizacion.objects.create(
             clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
@@ -115,10 +110,6 @@ class PantallasFoliosTest(TestCase):
         registro.refresh_from_db()
         self.assertEqual(registro.estado, RegistroFolioCotizacion.Estado.UTILIZADO)
 
-    @override_settings(
-        COTIZACION_FOLIO_MODO="REGISTRO_CONCILIADO",
-        COTIZACION_FOLIO_SERIE_CLAVE="GDS_XAL",
-    )
     def test_corregir_datos_no_renumera_y_registra_historial(self):
         SerieFolioCotizacion.objects.create(
             clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
@@ -147,6 +138,47 @@ class PantallasFoliosTest(TestCase):
         self.assertEqual(registro.descripcion, "Nueva descripcion")
         self.assertEqual(registro.folio, "GDS/XAL-10001")
         self.assertEqual(registro.historial.count(), 2)
+
+    def test_kpi_muestra_solo_los_dos_ultimos_folios_utilizados(self):
+        SerieFolioCotizacion.objects.create(
+            clave="GDS_XAL", serie="GDS", sucursal="XAL", prefijo="GDS/XAL-",
+            ancho_numerico=5, siguiente_consecutivo=10001,
+            ultimo_consecutivo_protegido=10000,
+            conciliada=True, confirmacion_administrativa=True, activa=True,
+        )
+        self.client.force_login(self.admin)
+        utilizados = []
+        for descripcion in ("Primero utilizado", "Segundo utilizado"):
+            self.client.post(reverse("ventas:folios_reservar_excel"), {
+                "descripcion": descripcion, "cotizador": self.admin.pk,
+            })
+            registro = RegistroFolioCotizacion.objects.order_by("-pk").first()
+            self.client.post(reverse("ventas:folio_marcar_utilizado", args=[registro.pk]))
+            utilizados.append(registro.pk)
+        self.client.post(reverse("ventas:folios_reservar_excel"), {
+            "descripcion": "Reserva pendiente", "cotizador": self.admin.pk,
+        })
+
+        respuesta = self.client.get(reverse("ventas:folios_index"))
+
+        resumen = respuesta.context["ultimos_folios_utilizados"]
+        self.assertEqual([item["registro"].pk for item in resumen], list(reversed(utilizados)))
+        self.assertTrue(all(
+            item["registro"].estado == RegistroFolioCotizacion.Estado.UTILIZADO
+            for item in resumen
+        ))
+
+    def test_modal_conserva_filtros_y_muestra_cantidad_activa(self):
+        self.client.force_login(self.admin)
+        respuesta = self.client.get(reverse("ventas:folios_index"), {
+            "q": "GDS/XAL",
+            "estado": RegistroFolioCotizacion.Estado.RESERVADO,
+        })
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.context["cantidad_filtros_activos"], 2)
+        self.assertContains(respuesta, 'id="modalFiltrosFolios"')
+        self.assertContains(respuesta, 'value="GDS/XAL"')
+        self.assertContains(respuesta, 'value="RESERVADO" selected')
 
     def test_acciones_de_escritura_rechazan_get(self):
         self.client.force_login(self.admin)

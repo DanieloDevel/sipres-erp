@@ -1,0 +1,109 @@
+/* UI-3D.21 · Dashboard principal de Proyectos.
+   Hoja exclusiva de proyectos/index.html. */
+.proyectos-dashboard-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.proyectos-dashboard-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.proyectos-dashboard-header {
+    width: 100%;
+    padding: 2px 0;
+}
+
+.proyectos-dashboard-access {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+}
+
+.proyectos-dashboard-access > .sipres-panel__body {
+    padding: 1rem;
+}
+
+.proyectos-dashboard-access-grid {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.proyectos-dashboard-access-card {
+    min-width: 0;
+    min-height: 142px;
+    padding: 14px;
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--sipres-text);
+    background: #f8fafc;
+    border: 1px solid var(--sipres-border);
+    border-radius: 11px;
+    text-decoration: none;
+    transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.proyectos-dashboard-access-card > i {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #001d6c;
+    background: #dfe7fa;
+    border-radius: 10px;
+    font-size: 1rem;
+}
+
+.proyectos-dashboard-access-card strong {
+    color: var(--sipres-text);
+    font-size: .9rem;
+    font-weight: 850;
+    line-height: 1.25;
+}
+
+.proyectos-dashboard-access-card span {
+    color: var(--sipres-muted);
+    font-size: .78rem;
+    line-height: 1.4;
+}
+
+.proyectos-dashboard-access-card:hover {
+    color: var(--sipres-text);
+    border-color: #001d6c;
+    box-shadow: 0 8px 18px rgba(0, 29, 108, .10);
+    transform: translateY(-1px);
+}
+
+.proyectos-dashboard-access-card:focus-visible {
+    outline: 3px solid rgba(13, 110, 253, .28);
+    outline-offset: 2px;
+}
+
+@media (max-width: 1200px) {
+    .proyectos-dashboard-access-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+    .proyectos-dashboard-access-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .proyectos-dashboard-access-card {
+        min-height: 0;
+    }
+}

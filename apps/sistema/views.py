@@ -61,6 +61,13 @@ FACULTADES_ALMACEN = (
     'puede_administrar_catalogos',
 )
 
+FACULTADES_PREFACTURACION = (
+    'puede_crear_prefactura', 'puede_editar_prefactura',
+    'puede_consultar_todas_prefacturas', 'puede_reasignar_prefactura',
+    'puede_confirmar_envio_prefactura',
+    'puede_registrar_aceptacion_prefactura',
+)
+
 from .models import NotificacionSistema
 
 @login_required
@@ -290,6 +297,14 @@ def rol_permisos_update(request, pk):
                 permiso.puede_administrar_folios = permiso.modulo.clave == 'VENTAS' and request.POST.get(f'{prefix}_administrar_folios') == 'on'
                 permiso.puede_administrar_emisores = permiso.modulo.clave == 'FINANZAS' and request.POST.get(f'{prefix}_administrar_emisores') == 'on'
                 permiso.puede_administrar_configuracion_fiscal = permiso.modulo.clave == 'FINANZAS' and request.POST.get(f'{prefix}_administrar_configuracion_fiscal') == 'on'
+                for campo in FACULTADES_PREFACTURACION:
+                    setattr(
+                        permiso, campo,
+                        permiso.modulo.clave == 'FINANZAS'
+                        and request.POST.get(
+                            f'{prefix}_{campo.removeprefix("puede_")}'
+                        ) == 'on',
+                    )
                 permiso.puede_registrar_entrada_manual = (
                     permiso.modulo.clave == 'ALMACEN'
                     and request.POST.get(f'{prefix}_registrar_entrada_manual') == 'on'
@@ -307,7 +322,9 @@ def rol_permisos_update(request, pk):
 
                 permiso.puede_ver = permiso.puede_ver or any(
                     getattr(permiso, campo) for campo in FACULTADES_ALMACEN
-                ) or permiso.puede_administrar_folios or permiso.puede_administrar_emisores or permiso.puede_administrar_configuracion_fiscal
+                ) or permiso.puede_administrar_folios or permiso.puede_administrar_emisores or permiso.puede_administrar_configuracion_fiscal or any(
+                    getattr(permiso, campo) for campo in FACULTADES_PREFACTURACION
+                )
 
                 permiso.save()
 
@@ -625,6 +642,14 @@ def usuario_permisos_update(request, pk):
                 permiso.puede_administrar_folios = permiso.modulo.clave == 'VENTAS' and request.POST.get(f'{prefix}_administrar_folios') == 'on'
                 permiso.puede_administrar_emisores = permiso.modulo.clave == 'FINANZAS' and request.POST.get(f'{prefix}_administrar_emisores') == 'on'
                 permiso.puede_administrar_configuracion_fiscal = permiso.modulo.clave == 'FINANZAS' and request.POST.get(f'{prefix}_administrar_configuracion_fiscal') == 'on'
+                for campo in FACULTADES_PREFACTURACION:
+                    setattr(
+                        permiso, campo,
+                        permiso.modulo.clave == 'FINANZAS'
+                        and request.POST.get(
+                            f'{prefix}_{campo.removeprefix("puede_")}'
+                        ) == 'on',
+                    )
                 permiso.puede_registrar_entrada_manual = (
                     permiso.modulo.clave == 'ALMACEN'
                     and request.POST.get(f'{prefix}_registrar_entrada_manual') == 'on'
@@ -653,6 +678,10 @@ def usuario_permisos_update(request, pk):
                     or permiso.puede_administrar_folios
                     or permiso.puede_administrar_emisores
                     or permiso.puede_administrar_configuracion_fiscal
+                    or any(
+                        getattr(permiso, campo)
+                        for campo in FACULTADES_PREFACTURACION
+                    )
                     or any(getattr(permiso, campo) for campo in FACULTADES_ALMACEN)
                 )
 
@@ -699,6 +728,8 @@ def usuario_permisos_update(request, pk):
             'rol_puede_administrar_emisores': resumen_roles['puede_administrar_emisores'],
             'rol_puede_administrar_configuracion_fiscal': resumen_roles['puede_administrar_configuracion_fiscal'],
         }
+        for campo in FACULTADES_PREFACTURACION:
+            item[f'rol_{campo}'] = resumen_roles[campo]
         for campo in FACULTADES_ALMACEN:
             item[f'rol_{campo}'] = resumen_roles[campo]
         permisos.append(item)

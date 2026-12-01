@@ -70,3 +70,17 @@
     color: var(--sipres-success);
     background: var(--sipres-success-soft);
 }
+
+.sipres-filter-modal .modal-dialog { max-width: 560px; }
+.sipres-filter-modal .sipres-form { gap: 0; }
+.sipres-filter-modal__subtitle {
+    margin: 0.15rem 0 0;
+    color: var(--sipres-muted);
+    font-size: 0.76rem;
+    line-height: 1.35;
+}
+
+@media (max-width: 600px) {
+    .sipres-filter-modal .modal-dialog { margin: 0.65rem; }
+    .sipres-filter-modal .modal-footer .sipres-btn { flex: 1; }
+}

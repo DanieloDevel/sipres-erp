@@ -4,11 +4,11 @@
 {% block title %}Checklist de inducción{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/reglamento/checklist_induccion.css' %}?v=20261115.1">
+<link rel="stylesheet" href="{% static 'css/modules/reglamento/checklist_induccion.css' %}?v=20261120.3">
 {% endblock %}
 
 {% block content %}
-<div class="ui-page sipres-page checklist-page">
+<div class="ui-page sipres-page checklist-page sipres-ui2-approved">
 
     <header class="sipres-page-header checklist-page-header">
         <div class="sipres-page-header__content">
@@ -181,15 +181,15 @@
 
     </div>
 
-    <section class="ui-card sipres-table-panel checklist-table-panel">
-        <div class="ui-card-header sipres-table-panel__header">
+    <section class="ui-card sipres-panel sipres-panel--table sipres-table-panel checklist-table-panel">
+        <div class="ui-card-header sipres-panel__header sipres-table-panel__header">
             <div>
-                <h2>Checklists registrados</h2>
-                <p>Consulta el avance y estado de cada inducción.</p>
+                <h2>Checklists de inducción</h2>
+                <p>Consulta y seguimiento de los procesos de inducción registrados.</p>
             </div>
         </div>
 
-        <div class="ui-table-responsive sipres-table-wrap">
+        <div class="ui-table-responsive sipres-panel__body sipres-panel__body--flush sipres-table-wrap">
             <table class="ui-table sipres-table">
                 <thead>
                     <tr>

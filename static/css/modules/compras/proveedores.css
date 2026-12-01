@@ -1,0 +1,343 @@
+/* UI-3D.26 · Catálogo y formulario de Proveedores de Compras. */
+.embed-main:has(.compras-proveedores-page),
+.embed-main:has(.compras-proveedor-form-page) {
+    padding: var(--sipres-embed-gutter, 10px);
+    background: var(--sipres-bg);
+}
+
+.compras-page.compras-proveedores-page,
+.compras-page.compras-proveedor-form-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.compras-proveedores-page > *,
+.compras-proveedor-form-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.compras-page .compras-proveedores-header {
+    width: 100%;
+    min-height: 0;
+    padding: 2px 0;
+    align-items: flex-start;
+    overflow: visible;
+    color: var(--sipres-text);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.compras-page .compras-proveedores-header::after {
+    display: none;
+}
+
+.compras-page .compras-proveedores-header > * {
+    position: static;
+}
+
+.compras-page .compras-proveedores-header .sipres-page-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--sipres-text);
+}
+
+.compras-page .compras-proveedores-header .sipres-page-title i,
+.compras-page .compras-proveedores-header .sipres-page-eyebrow,
+.compras-page .compras-proveedores-header .sipres-page-eyebrow i {
+    color: var(--sipres-primary);
+}
+
+.compras-page .compras-proveedores-header .sipres-page-subtitle {
+    color: var(--sipres-muted);
+}
+
+.compras-proveedores-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: #fff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.compras-proveedores-search__field {
+    position: relative;
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+.compras-proveedores-search__field > i {
+    position: absolute;
+    top: 50%;
+    left: 13px;
+    z-index: 1;
+    color: var(--sipres-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.compras-proveedores-search__field .form-control {
+    width: 100%;
+    padding-left: 38px;
+}
+
+.compras-proveedores-search__help,
+.compras-proveedores-search__status {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+.compras-proveedores-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.compras-proveedores-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+}
+
+.compras-proveedores-panel__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.compras-proveedores-count {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.compras-proveedores-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.compras-proveedores-table {
+    width: 100%;
+    min-width: 800px;
+}
+
+.compras-proveedores-table thead th,
+.compras-proveedores-table.sipres-table thead th {
+    padding: 0.7rem 0.75rem;
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+}
+
+.compras-proveedores-table tbody td,
+.compras-proveedores-table.sipres-table tbody td {
+    padding: 0.72rem 0.75rem;
+    color: #1f2933;
+    background: #fff;
+    border-bottom-color: #e5e7eb;
+    vertical-align: middle;
+}
+
+.compras-proveedores-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.compras-proveedores-name {
+    color: var(--sipres-primary-dark);
+}
+
+.compras-proveedores-table td:last-child {
+    min-width: 112px;
+    white-space: nowrap;
+}
+
+.compras-proveedores-empty {
+    min-height: 0;
+    margin: 0;
+    padding: 28px 20px;
+}
+
+.compras-proveedor-form-panel {
+    width: 100%;
+    max-width: 1160px;
+    min-width: 0;
+    margin: 0 auto;
+}
+
+.compras-proveedor-form-panel > .sipres-panel__body {
+    padding: 16px;
+}
+
+.compras-proveedor-form {
+    min-width: 0;
+}
+
+.compras-proveedor-form__errors {
+    margin: 0 0 14px;
+}
+
+.compras-proveedor-security {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-bottom: 16px;
+    padding: 10px 12px;
+    color: #7a4b00;
+    background: #fff8e6;
+    border: 1px solid #f4d58d;
+    border-radius: var(--sipres-radius-field);
+    font-size: 0.82rem;
+    line-height: 1.4;
+}
+
+.compras-proveedor-security i {
+    flex: 0 0 auto;
+    margin-top: 1px;
+}
+
+.compras-proveedor-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+}
+
+.compras-proveedor-field {
+    min-width: 0;
+}
+
+.compras-proveedor-field--full {
+    grid-column: 1 / -1;
+}
+
+.compras-proveedor-field .form-label {
+    margin-bottom: 6px;
+    color: var(--sipres-text);
+    font-size: 0.8rem;
+    font-weight: 750;
+}
+
+.compras-proveedor-field .form-label span {
+    color: var(--sipres-danger, #b42318);
+}
+
+.compras-proveedor-field :is(.form-control, .form-select) {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    border-color: var(--sipres-border-strong);
+    border-radius: var(--sipres-radius-field);
+}
+
+.compras-proveedor-field :is(.form-control, .form-select):focus {
+    border-color: var(--sipres-primary);
+    box-shadow: 0 0 0 3px rgba(15, 98, 255, 0.15);
+}
+
+.compras-proveedor-field--compact :is(.form-control, .form-select) {
+    max-width: 360px;
+}
+
+.compras-proveedor-field textarea.form-control {
+    min-height: 76px;
+    resize: vertical;
+}
+
+.compras-proveedor-field #id_observaciones {
+    min-height: 100px;
+}
+
+.compras-proveedor-field--active {
+    display: flex;
+    align-items: center;
+    min-height: 68px;
+}
+
+.compras-proveedor-field--active .form-check {
+    margin: 22px 0 0;
+}
+
+.compras-proveedor-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--sipres-border);
+}
+
+@media (max-width: 760px) {
+    .compras-proveedores-header,
+    .compras-proveedores-header .sipres-page-actions,
+    .compras-proveedores-header .sipres-btn {
+        width: 100%;
+    }
+
+    .compras-proveedores-search {
+        grid-template-columns: 1fr;
+    }
+
+    .compras-proveedores-search__status {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .compras-proveedores-panel__header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .compras-proveedor-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .compras-proveedor-field--full {
+        grid-column: auto;
+    }
+
+    .compras-proveedor-field--compact :is(.form-control, .form-select) {
+        max-width: none;
+    }
+
+    .compras-proveedor-form-panel > .sipres-panel__body {
+        padding: 12px;
+    }
+}
+
+@media (max-width: 480px) {
+    .compras-proveedor-actions {
+        align-items: stretch;
+        flex-direction: column-reverse;
+    }
+
+    .compras-proveedor-actions .sipres-btn {
+        width: 100%;
+        justify-content: center;
+    }
+}

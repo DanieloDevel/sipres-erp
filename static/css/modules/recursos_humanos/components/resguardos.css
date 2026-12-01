@@ -27,7 +27,7 @@
 
 .resguardo-history-header small {
     display: block;
-    margin-top: 3px;
+    margin-top: var(--sipres-space-compact);
     color: var(--ui-text-muted, #667085);
 }
 

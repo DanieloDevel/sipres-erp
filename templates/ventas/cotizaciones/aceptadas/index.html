@@ -2,62 +2,78 @@
 {% load static humanize l10n %}
 {% block extra_css %}
 <link rel="stylesheet"
-      href="{% static 'css/modules/ventas/cotizaciones/aceptadas.css' %}?v=2">
+      href="{% static 'css/modules/ventas/cotizaciones/aceptadas.css' %}?v=20261124.pagosv2.scroll1">
 {% endblock %}
 
 {% block content %}
-<div class="sipres-page ventas-page ventas-list-page">
-    <header class="sipres-page-header">
+<main class="sipres-page ventas-page ventas-aceptadas-page sipres-ui2-approved">
+    <header class="sipres-page-header ventas-aceptadas-header">
         <div class="sipres-page-header__content">
-            <h1 class="sipres-page-title">Cotizaciones aceptadas</h1>
+            <span class="sipres-page-eyebrow">
+                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                Ventas
+            </span>
+            <h1 class="sipres-page-title">
+                <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
+                Cotizaciones aceptadas
+            </h1>
             <p class="sipres-page-subtitle">
                 Da seguimiento a las cotizaciones aceptadas y a la condición de pago antes de liberar la operación.
             </p>
         </div>
+
+        <div class="sipres-page-actions">
+            <button type="button"
+                    class="sipres-btn sipres-btn-secondary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#ventasAceptadasFiltersModal"
+                    aria-controls="ventasAceptadasFiltersModal">
+                <i class="bi bi-funnel" aria-hidden="true"></i>
+                Filtros
+                {% if estado_anticipo %}<span class="ventas-aceptadas-filter-indicator" aria-label="Filtros activos"></span>{% endif %}
+            </button>
+        </div>
     </header>
 
-        <form method="get" class="sipres-card sipres-card--compact sipres-form ventas-list-filters">
-            <input type="hidden" name="embed" value="1">
+    {% if pago_nota_reciente %}
+    <div class="ventas-pago-nota-alert" role="status">
+        <div><i class="bi bi-check-circle-fill" aria-hidden="true"></i><strong>Pago en efectivo registrado.</strong> Puedes descargar la nota de remisión correspondiente al movimiento #{{ pago_nota_reciente.pk }}.</div>
+        <a class="sipres-btn sipres-btn-primary sipres-btn-sm" target="_blank" rel="noopener" href="{% url 'ventas:cotizacion_nota_remision_pdf' pago_nota_reciente.cotizacion_id pago_nota_reciente.pk %}"><i class="bi bi-file-earmark-pdf"></i> Descargar nota PDF</a>
+    </div>
+    {% endif %}
 
-            <div class="sipres-field ventas-list-filter-search">
-                <label class="sipres-label">Buscar</label>
-                <input type="text"
-                       name="q"
-                       value="{{ q }}"
-                       class="form-control sipres-input"
-                       placeholder="Folio, cliente, asunto o expediente">
+    <form method="get" id="ventasAceptadasFilters" class="ventas-aceptadas-search" role="search">
+        <input type="hidden" name="embed" value="1">
+        <div class="ventas-aceptadas-search__field">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="ventasAceptadasSearch"
+                   type="search"
+                   name="q"
+                   value="{{ q }}"
+                   class="form-control"
+                   placeholder="Buscar folio, cliente, asunto o expediente..."
+                   aria-label="Buscar folio, cliente, asunto o expediente"
+                   aria-describedby="ventasAceptadasSearchHelp ventasAceptadasSearchStatus"
+                   autocomplete="off">
+        </div>
+        <p id="ventasAceptadasSearchHelp" class="ventas-aceptadas-search__help">
+            Filtra las cotizaciones cargadas; presiona Enter para ejecutar la consulta global.
+        </p>
+        <p id="ventasAceptadasSearchStatus" class="ventas-aceptadas-search__status" role="status" aria-live="polite"></p>
+    </form>
+
+    <section class="sipres-panel sipres-panel--table ventas-aceptadas-panel" aria-labelledby="ventasAceptadasPanelTitle">
+        <div class="sipres-panel__header ventas-aceptadas-panel__header">
+            <div>
+                <h2 id="ventasAceptadasPanelTitle"><i class="bi bi-cash-stack" aria-hidden="true"></i> Seguimiento de cotizaciones aceptadas</h2>
+                <p>Consulta de anticipos, pagos recibidos y saldos pendientes.</p>
             </div>
-
-            <div class="sipres-field ventas-list-filter-state">
-                <label class="sipres-label">Estado anticipo</label>
-                <select name="estado_anticipo" class="form-select sipres-select">
-                    <option value="">Todos</option>
-
-                    {% for value, label in estados_anticipo %}
-                    <option value="{{ value }}" {% if estado_anticipo == value %}selected{% endif %}>
-                        {{ label }}
-                    </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="ventas-list-filter-actions">
-                <button type="submit" class="sipres-btn sipres-btn-primary">
-                    <i class="bi bi-search"></i>
-                    Filtrar
-                </button>
-
-                <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
-                   class="sipres-btn sipres-btn-secondary">
-                    <i class="bi bi-x-circle"></i>
-                    Limpiar
-                </a>
-            </div>
-        </form>
-
-    <section class="sipres-card ventas-list-card">
-        <div class="sipres-table-wrap">
-            <table class="sipres-table ventas-aceptadas-table">
+            <span id="ventasAceptadasSearchCount" class="ventas-aceptadas-count" aria-live="polite">{{ cotizaciones|length }} visibles</span>
+        </div>
+        <div class="sipres-panel__body">
+            {% if cotizaciones %}
+            <div class="sipres-table-wrap ventas-aceptadas-table-wrap">
+            <table id="ventasAceptadasTable" class="sipres-table ventas-aceptadas-table">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -78,7 +94,7 @@
 
                 <tbody>
                     {% for cotizacion in cotizaciones %}
-                    <tr>
+                    <tr data-search="{{ cotizacion.folio }} {{ cotizacion.folio_presentacion }} {{ cotizacion.cliente.nombre_comercial }} {{ cotizacion.asunto }} {% if cotizacion.expediente %}{{ cotizacion.expediente.folio }}{% endif %}">
                         <td>{{ forloop.counter }}</td>
 
                         <td>
@@ -179,428 +195,215 @@
                             </div>
                         </td>
                     </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="11">
-                            <div class="ventas-list-empty">
-                                <i class="bi bi-check2-circle"></i>
-                                <span>No hay cotizaciones aceptadas pendientes de seguimiento.</span>
-                            </div>
-                        </td>
-                    </tr>
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
+            <div id="ventasAceptadasLocalEmpty" class="sipres-empty-state ventas-aceptadas-empty" hidden>
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <strong>No se encontraron cotizaciones aceptadas</strong>
+                <p>No hay coincidencias entre los registros cargados en esta página.</p>
+            </div>
+            {% else %}
+            <div class="sipres-empty-state ventas-aceptadas-empty">
+                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                <strong>No hay cotizaciones aceptadas pendientes de seguimiento</strong>
+                <p>Las cotizaciones aceptadas aparecerán aquí cuando requieran seguimiento financiero.</p>
+            </div>
+            {% endif %}
         </div>
     </section>
-</div>
+</main>
 
-{% for cotizacion in cotizaciones %}
-
-<div class="modal fade"
-     id="modalAnticipo{{ cotizacion.pk }}"
+<div class="modal fade sipres-modal sipres-filter-modal ventas-aceptadas-filter-modal"
+     id="ventasAceptadasFiltersModal"
      tabindex="-1"
+     aria-labelledby="ventasAceptadasFiltersTitle"
      aria-hidden="true">
-
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-
-            <form method="post"
-                  action="{% url 'ventas:cotizacion_registrar_anticipo' cotizacion.pk %}"
-                  class="{% if not cotizacion.modo_consulta_pagos %}js-anticipo-form{% endif %}"
-                  data-total="{{ cotizacion.total|unlocalize }}"
-                  data-pagado="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_recibido|unlocalize }}{% else %}0.00{% endif %}">
-
-                {% if not cotizacion.modo_consulta_pagos %}
-                    {% csrf_token %}
-                    <input type="hidden" name="clave_idempotencia" value="{{ cotizacion.clave_idempotencia_pago }}">
-                {% endif %}
-
-                <div class="modal-header">
-
+            <div class="modal-header">
+                <div class="sipres-modal__heading">
+                    <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-funnel"></i></span>
                     <div>
-                        <h5 class="modal-title">
-                            {% if cotizacion.modo_consulta_pagos %}Historial financiero{% else %}Registrar pago{% endif %}
-                        </h5>
-
-                        <small class="text-muted">
-                            {{ cotizacion.folio_presentacion }}
-                        </small>
+                        <h2 class="sipres-modal__title" id="ventasAceptadasFiltersTitle">Filtros de cotizaciones aceptadas</h2>
+                        <p class="ventas-aceptadas-filter-modal__subtitle">Consulta el seguimiento por estado de anticipo.</p>
                     </div>
-
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal"
-                            aria-label="Cerrar">
-                    </button>
-
                 </div>
-
-
-                <div class="modal-body">
-
-                    <!-- ==========================================
-                         RESUMEN
-                    =========================================== -->
-
-                    <div class="ventas-pago-resumen">
-
-                        <div class="ventas-pago-resumen__item"><span>Total de la cotización</span><strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong></div>
-                        <div class="ventas-pago-resumen__item"><span>Anticipo requerido</span><strong>${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_requerido|floatformat:2|intcomma }}{% else %}0.00{% endif %}</strong></div>
-                        <div class="ventas-pago-resumen__item"><span>Anticipo recibido</span><strong>${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.anticipo_recibido|floatformat:2|intcomma }}{% else %}0.00{% endif %}</strong></div>
-                        <div class="ventas-pago-resumen__item"><span>Total abonado</span><strong class="js-total-pagado">${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_recibido|floatformat:2|intcomma }}{% else %}0.00{% endif %}</strong></div>
-                        <div class="ventas-pago-resumen__item"><span>Saldo pendiente</span><strong class="js-saldo-total">${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.saldo_total_pendiente|floatformat:2|intcomma }}{% else %}{{ cotizacion.total|floatformat:2|intcomma }}{% endif %}</strong></div>
-                        <div class="ventas-pago-resumen__item"><span>Liquidación</span><strong>{% if cotizacion.control_anticipo_obj.liquidada %}Liquidada{% else %}Pendiente{% endif %}</strong></div>
-
-                    </div>
-
-
-                    {% if not cotizacion.modo_consulta_pagos %}
-                    <!-- ==========================================
-                         PORCENTAJE
-                    =========================================== -->
-
-                    <div class="mb-3">
-
-                        <label class="form-label">
-                            Porcentaje requerido
-                        </label>
-
-                        <div class="input-group">
-
-                            <input type="number"
-                                   name="porcentaje_requerido"
-                                   class="form-control js-anticipo-porcentaje"
-                                   min="0"
-                                   max="100"
-                                   step="0.01"
-                                   value="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.porcentaje_requerido|unlocalize }}{% elif cotizacion.cliente.tipo_cliente == 'NUEVO' %}70.00{% else %}0.00{% endif %}">
-
-                            <span class="input-group-text">%</span>
-
-                        </div>
-
-                    </div>
-
-
-                    <!-- ==========================================
-                         MONTO REQUERIDO AUTOMÁTICO
-                    =========================================== -->
-
-                    <div class="alert alert-primary py-2">
-
-                        <div class="d-flex justify-content-between align-items-center">
-
-                            <span>
-                                Anticipo requerido
-                            </span>
-
-                            <strong class="js-anticipo-monto-requerido">
-                                $0.00
-                            </strong>
-
-                        </div>
-
-                    </div>
-
-
-                    <!-- ==========================================
-                         MONTO RECIBIDO
-                    =========================================== -->
-
-                    <div class="mb-3">
-
-                        <label class="form-label">
-                            Importe del nuevo pago
-                        </label>
-
-                        <div class="input-group">
-
-                            <span class="input-group-text">$</span>
-
-                            <input type="number"
-                                name="monto_pago"
-                                class="form-control js-anticipo-monto-recibido"
-                                min="0.01"
-                                step="0.01"
-                                max="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.saldo_total_pendiente|unlocalize }}{% else %}{{ cotizacion.total|unlocalize }}{% endif %}"
-                                value="">
-
-                        </div>
-
-                        <div class="d-flex gap-2 mt-2">
-
-                            <button type="button"
-                                    class="btn btn-outline-success btn-sm
-                                        js-anticipo-completo">
-
-                                <i class="bi bi-check2-circle"></i>
-                                Anticipo completo
-
-                            </button>
-
-
-                            <button type="button"
-                                    class="btn btn-success btn-sm
-                                        js-pago-total">
-
-                                <i class="bi bi-cash-stack"></i>
-                                Pago completo
-
-                            </button>
-
-                            <button type="button"
-                                    class="btn btn-outline-primary btn-sm js-restante-completo">
-
-                                <i class="bi bi-calculator"></i>
-                                Restante completo
-
-                            </button>
-
-                        </div>
-
-                    </div>
-
-
-                    <!-- ==========================================
-                         RESTANTE AUTOMÁTICO
-                    =========================================== -->
-
-                    <div class="alert alert-light border py-2">
-
-                        <div class="d-flex justify-content-between align-items-center">
-
-                            <span>
-                                Restante del anticipo
-                            </span>
-
-                            <strong class="js-anticipo-restante">
-                                $0.00
-                            </strong>
-
-                        </div>
-
-                        <div class="small text-muted mt-1">
-                            Monto pendiente para completar solamente el anticipo requerido.
-                        </div>
-
-                    </div>
-                    {% endif %}
-
-                    <div class="mb-3">
-                        <h6 class="mb-2"><i class="bi bi-clock-history"></i> Historial financiero</h6>
-                        {% if cotizacion.control_anticipo_obj and cotizacion.control_anticipo_obj.monto_historico > 0 %}
-                        <div class="small border rounded p-2 mb-2">
-                            <strong>Acumulado histórico anterior:</strong>
-                            ${{ cotizacion.control_anticipo_obj.monto_historico|floatformat:2|intcomma }}
-                        </div>
-                        {% endif %}
-                        {% for pago in cotizacion.pagos.all %}
-                        <div class="ventas-pago-movimiento">
-                            <div><strong>${{ pago.monto|floatformat:2|intcomma }}</strong> <span class="sipres-badge sipres-badge--success">Registrado</span></div>
-                            <div class="ventas-pago-movimiento__datos"><span>{{ pago.fecha_pago|date:"d/m/Y" }}</span><span>{{ pago.forma_pago }}</span><span>Referencia: {{ pago.referencia_pago|default:"No aplica" }}</span></div>
-                            <div class="text-muted">Responsable: {{ pago.registrado_por.get_full_name|default:pago.registrado_por.username|default:"Usuario no disponible" }}</div>
-                        </div>
-                        {% empty %}
-                            {% if not cotizacion.control_anticipo_obj or cotizacion.control_anticipo_obj.monto_historico <= 0 %}
-                            <div class="small text-muted">Sin movimientos individuales registrados.</div>
-                            {% endif %}
-                        {% endfor %}
-                    </div>
-
-
-                    {% if not cotizacion.modo_consulta_pagos %}
-                    <!-- ==========================================
-                         ESTADO AUTOMÁTICO
-                    =========================================== -->
-
-                    <div class="mb-3">
-
-                        <span class="text-muted small">
-                            Estado estimado
-                        </span>
-
-                        <div class="mt-1">
-
-                            <span class="badge bg-secondary js-anticipo-estado">
-                                Pendiente
-                            </span>
-
-                        </div>
-
-                    </div>
-
-
-                    <!-- ==========================================
-                         NO REQUIERE ANTICIPO
-                    =========================================== -->
-
-                    <div class="form-check mb-3">
-
-                        <input type="checkbox"
-                               name="no_requiere_anticipo"
-                               class="form-check-input js-anticipo-no-requiere"
-                               id="noRequiere{{ cotizacion.pk }}"
-                               {% if cotizacion.control_anticipo_obj and cotizacion.control_anticipo_obj.estado == "NO_REQUIERE" %}checked{% endif %}>
-
-                        <label class="form-check-label"
-                               for="noRequiere{{ cotizacion.pk }}">
-
-                            No requiere anticipo / crédito autorizado
-
-                        </label>
-
-                    </div>
-
-
-                    <!-- ==========================================
-                         DATOS DEL PAGO
-                         Solo aparecen si recibió dinero
-                    =========================================== -->
-
-                    <div class="js-anticipo-datos-pago">
-
-                        <hr>
-
-                        <h6 class="mb-3">
-                            <i class="bi bi-credit-card"></i>
-                            Datos del pago
-                        </h6>
-
-
-                        <div class="mb-3">
-
-                            <label class="form-label">
-                                Forma de pago
-                            </label>
-
-                            <select name="forma_pago"
-                                    class="form-select js-anticipo-forma-pago">
-
-                                <option value="">
-                                    Selecciona...
-                                </option>
-
-                                <option value="Transferencia"
-                                    {% if cotizacion.control_anticipo_obj.forma_pago == "Transferencia" %}selected{% endif %}>
-                                    Transferencia
-                                </option>
-
-                                <option value="Efectivo"
-                                    {% if cotizacion.control_anticipo_obj.forma_pago == "Efectivo" %}selected{% endif %}>
-                                    Efectivo
-                                </option>
-
-                                <option value="Cheque"
-                                    {% if cotizacion.control_anticipo_obj.forma_pago == "Cheque" %}selected{% endif %}>
-                                    Cheque
-                                </option>
-
-                                <option value="Depósito"
-                                    {% if cotizacion.control_anticipo_obj.forma_pago == "Depósito" %}selected{% endif %}>
-                                    Depósito
-                                </option>
-
-                                <option value="Tarjeta"
-                                    {% if cotizacion.control_anticipo_obj.forma_pago == "Tarjeta" %}selected{% endif %}>
-                                    Tarjeta
-                                </option>
-
-                                <option value="Otro"
-                                    {% if cotizacion.control_anticipo_obj.forma_pago == "Otro" %}selected{% endif %}>
-                                    Otro
-                                </option>
-
-                            </select>
-
-                        </div>
-
-
-                        <div class="mb-3 js-anticipo-referencia-grupo">
-
-                            <label class="form-label">
-                                Referencia del pago <span class="js-anticipo-referencia-requerida"></span>
-                            </label>
-
-                            <input type="text"
-                                   name="referencia_pago"
-                                   class="form-control js-anticipo-referencia"
-                                   placeholder="Folio SPEI, referencia bancaria, cheque..."
-                                   value="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.referencia_pago|default:'' }}{% endif %}">
-
-                            <div class="form-text js-anticipo-referencia-ayuda">
-                                Identificador verificable del movimiento.
-                            </div>
-
-                        </div>
-
-
-                        <div class="mb-3">
-
-                            <label class="form-label">
-                                Fecha de pago
-                            </label>
-
-                            <input type="date"
-                                   name="fecha_pago"
-                                   class="form-control js-anticipo-fecha-pago"
-                                   value="{% if cotizacion.control_anticipo_obj.fecha_pago %}{{ cotizacion.control_anticipo_obj.fecha_pago|date:'Y-m-d' }}{% endif %}">
-
-                        </div>
-
-                    </div>
-
-
-                    <!-- ==========================================
-                         OBSERVACIONES
-                    =========================================== -->
-
-                    <div class="mb-3">
-
-                        <label class="form-label">
-                            Observaciones
-                            <span class="text-muted">(opcional)</span>
-                        </label>
-
-                        <textarea name="observaciones"
-                                  class="form-control"
-                                  rows="3"
-                                  placeholder="Información adicional del pago o condición comercial.">{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.observaciones|default:'' }}{% endif %}</textarea>
-
-                    </div>
-                    {% endif %}
-
-                </div>
-
-
-                <div class="modal-footer">
-
-                    <button type="button"
-                            class="btn btn-outline-secondary"
-                            data-bs-dismiss="modal">
-                        Cerrar
-                    </button>
-
-                    {% if not cotizacion.modo_consulta_pagos %}
-                    <button type="submit"
-                            class="btn btn-primary">
-
-                        <i class="bi bi-save"></i>
-                        Guardar seguimiento
-
-                    </button>
-                    {% endif %}
-
-                </div>
-
-            </form>
-
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="ventasAceptadasStatus">Estado anticipo</label>
+                <select id="ventasAceptadasStatus" name="estado_anticipo" class="form-select" form="ventasAceptadasFilters">
+                    <option value="">Todos</option>
+                    {% for value, label in estados_anticipo %}
+                    <option value="{{ value }}" {% if estado_anticipo == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="modal-footer">
+                <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1" class="sipres-btn sipres-btn-secondary">Limpiar filtros</a>
+                <button type="submit" class="sipres-btn sipres-btn-primary" form="ventasAceptadasFilters"><i class="bi bi-check2" aria-hidden="true"></i> Aplicar filtros</button>
+            </div>
         </div>
     </div>
 </div>
 
+{% for cotizacion in cotizaciones %}
+<div class="modal fade ventas-pago-modal" id="modalAnticipo{{ cotizacion.pk }}"
+     tabindex="-1" aria-labelledby="tituloPago{{ cotizacion.pk }}" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable ventas-pago-modal__dialog">
+        <div class="modal-content">
+            <form method="post" action="{% url 'ventas:cotizacion_registrar_anticipo' cotizacion.pk %}"
+                  class="{% if not cotizacion.modo_consulta_pagos %}js-anticipo-form{% endif %}"
+                  data-total="{{ cotizacion.total|unlocalize }}"
+                  data-pagado="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_recibido|unlocalize }}{% else %}0.00{% endif %}">
+                {% if not cotizacion.modo_consulta_pagos %}
+                {% csrf_token %}
+                <input type="hidden" name="clave_idempotencia" value="{{ cotizacion.clave_idempotencia_pago }}">
+                {% endif %}
+                <div class="modal-header ventas-pago-modal__header">
+                    <div class="ventas-pago-modal__header-title">
+                        <div class="ventas-pago-modal__header-icon"><i class="bi bi-cash-stack" aria-hidden="true"></i></div>
+                        <div>
+                            <h2 class="modal-title" id="tituloPago{{ cotizacion.pk }}">{% if cotizacion.modo_consulta_pagos %}Seguimiento financiero{% else %}Registrar pago{% endif %}</h2>
+                            <p>{{ cotizacion.folio_presentacion }} · {{ cotizacion.cliente.nombre_comercial }}</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body ventas-pago-modal__body">
+                    <div class="ventas-pago-modal__context" aria-label="Identificación de la operación">
+                        <div><span>Folio de cotización</span><strong>{{ cotizacion.folio_presentacion }}</strong></div>
+                        <div><span>Cliente</span><strong>{{ cotizacion.cliente.nombre_comercial }}</strong></div>
+                        <div><span>Expediente</span><strong>{% if cotizacion.expediente %}{{ cotizacion.expediente.folio }}{% else %}Sin expediente{% endif %}</strong></div>
+                    </div>
+                    <section class="ventas-pago-modal__section" aria-label="Resumen financiero actual">
+                        <h3 class="ventas-pago-modal__section-heading"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Resumen financiero</h3>
+                        <div class="ventas-pago-resumen">
+                            <div class="ventas-pago-resumen__item"><span>Total de la cotización</span><strong>${{ cotizacion.total|floatformat:2|intcomma }}</strong></div>
+                            <div class="ventas-pago-resumen__item"><span>Anticipo requerido</span><strong>${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_requerido|floatformat:2|intcomma }}{% else %}0.00{% endif %}</strong></div>
+                            <div class="ventas-pago-resumen__item"><span>Anticipo recibido</span><strong>${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.anticipo_recibido|floatformat:2|intcomma }}{% else %}0.00{% endif %}</strong></div>
+                            <div class="ventas-pago-resumen__item"><span>Total abonado</span><strong class="js-total-pagado">${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.monto_recibido|floatformat:2|intcomma }}{% else %}0.00{% endif %}</strong></div>
+                            <div class="ventas-pago-resumen__item"><span>Saldo pendiente</span><strong class="js-saldo-total">${% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.saldo_total_pendiente|floatformat:2|intcomma }}{% else %}{{ cotizacion.total|floatformat:2|intcomma }}{% endif %}</strong></div>
+                            <div class="ventas-pago-resumen__item"><span>Liquidación</span><strong>{% if cotizacion.control_anticipo_obj.liquidada %}Liquidada{% else %}Pendiente{% endif %}</strong></div>
+                        </div>
+                    </section>
+
+                    <div class="ventas-pago-modal__columns">
+                        {% if not cotizacion.modo_consulta_pagos %}
+                        <section class="ventas-pago-modal__section ventas-pago-modal__operation" aria-labelledby="operacionPago{{ cotizacion.pk }}">
+                            <h3 class="ventas-pago-modal__section-heading" id="operacionPago{{ cotizacion.pk }}"><i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo movimiento financiero</h3>
+                            <p class="ventas-pago-modal__hint">El importe se registrará como un nuevo pago. No modifica los movimientos anteriores.</p>
+                            <div class="ventas-pago-modal__form-grid">
+                                <div>
+                                    <label class="form-label" for="porcentajePago{{ cotizacion.pk }}">Anticipo requerido (%)</label>
+                                    <div class="input-group">
+                                        <input id="porcentajePago{{ cotizacion.pk }}" type="number" name="porcentaje_requerido" class="form-control js-anticipo-porcentaje" min="0" max="100" step="0.01" value="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.porcentaje_requerido|unlocalize }}{% elif cotizacion.cliente.tipo_cliente == 'NUEVO' %}70.00{% else %}0.00{% endif %}">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+                                <div class="ventas-pago-modal__required-amount">
+                                    <span>Importe del anticipo requerido</span><strong class="js-anticipo-monto-requerido">$0.00</strong>
+                                </div>
+                            </div>
+                            <div class="ventas-pago-modal__payment-input">
+                                <label class="form-label" for="montoPago{{ cotizacion.pk }}">Importe del nuevo pago</label>
+                                <div class="input-group input-group-lg">
+                                    <span class="input-group-text">$</span>
+                                    <input id="montoPago{{ cotizacion.pk }}" type="number" name="monto_pago" class="form-control js-anticipo-monto-recibido" min="0.01" step="0.01" max="{% if cotizacion.control_anticipo_obj %}{{ cotizacion.control_anticipo_obj.saldo_total_pendiente|unlocalize }}{% else %}{{ cotizacion.total|unlocalize }}{% endif %}" value="" placeholder="0.00">
+                                </div>
+                                <div class="ventas-pago-modal__quick-buttons" aria-label="Completar monto automáticamente">
+                                    <button type="button" class="btn btn-outline-primary btn-sm js-anticipo-completo"><i class="bi bi-check2-circle"></i> Cubrir anticipo</button>
+                                    <button type="button" class="btn btn-outline-primary btn-sm js-restante-completo"><i class="bi bi-calculator"></i> Cubrir saldo restante</button>
+                                    <button type="button" class="btn btn-outline-success btn-sm js-pago-total"><i class="bi bi-cash-stack"></i> Pago total</button>
+                                </div>
+                            </div>
+                            <div class="js-anticipo-datos-pago ventas-pago-modal__payment-details">
+                                <h4>Datos del movimiento</h4>
+                                <div class="ventas-pago-modal__form-grid">
+                                    <div>
+                                        <label class="form-label" for="formaPago{{ cotizacion.pk }}">Forma de pago</label>
+                                        <select id="formaPago{{ cotizacion.pk }}" name="forma_pago" class="form-select js-anticipo-forma-pago">
+                                            <option value="">Seleccionar...</option>
+                                            <option value="Transferencia">Transferencia</option><option value="Efectivo">Efectivo</option>
+                                            <option value="Cheque">Cheque</option><option value="Depósito">Depósito</option>
+                                            <option value="Tarjeta">Tarjeta</option><option value="Otro">Otro</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="fechaPago{{ cotizacion.pk }}">Fecha en que se recibió</label>
+                                        <input id="fechaPago{{ cotizacion.pk }}" type="date" name="fecha_pago" class="form-control js-anticipo-fecha-pago">
+                                    </div>
+                                </div>
+                                <div class="js-anticipo-referencia-grupo mt-2">
+                                    <label class="form-label" for="referenciaPago{{ cotizacion.pk }}">Referencia bancaria <span class="js-anticipo-referencia-requerida"></span></label>
+                                    <input id="referenciaPago{{ cotizacion.pk }}" type="text" name="referencia_pago" class="form-control js-anticipo-referencia" placeholder="Folio SPEI, referencia de depósito o cheque" value="">
+                                    <div class="form-text">Identificador verificable; no aplica para efectivo.</div>
+                                </div>
+                                <div class="ventas-pago-modal__cash-note js-efectivo-nota d-none">
+                                    <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
+                                    <div>
+                                        <strong>Nota de remisión por pago en efectivo</strong>
+                                        <p>Se genera únicamente después de guardar el movimiento. Es un documento comercial, no un CFDI.</p>
+                                        <label class="form-check"><input type="checkbox" class="form-check-input js-efectivo-nota-checkbox" name="generar_nota_remision" value="1" checked> <span class="form-check-label">Ofrecer descarga de la nota al guardar</span></label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-check ventas-pago-modal__credit-option">
+                                <input id="sinAnticipo{{ cotizacion.pk }}" type="checkbox" name="no_requiere_anticipo" class="form-check-input js-anticipo-no-requiere" {% if cotizacion.control_anticipo_obj and cotizacion.control_anticipo_obj.estado == 'NO_REQUIERE' %}checked{% endif %}>
+                                <label class="form-check-label" for="sinAnticipo{{ cotizacion.pk }}">No requiere anticipo / crédito autorizado</label>
+                            </div>
+                            <div class="ventas-pago-modal__notes">
+                                <label class="form-label" for="observacionesPago{{ cotizacion.pk }}">Observaciones <span class="text-muted">(opcional)</span></label>
+                                <textarea id="observacionesPago{{ cotizacion.pk }}" name="observaciones" class="form-control" rows="3" placeholder="Información adicional del movimiento o condición comercial."></textarea>
+                            </div>
+                        </section>
+                        {% endif %}
+
+                        <section class="ventas-pago-modal__section ventas-pago-modal__history" aria-label="Seguimiento y movimientos registrados">
+                            <h3 class="ventas-pago-modal__section-heading"><i class="bi bi-clipboard-data" aria-hidden="true"></i> Estado y seguimiento</h3>
+                            {% if not cotizacion.modo_consulta_pagos %}
+                            <div class="ventas-pago-modal__balance-info"><span>Faltante para cubrir el anticipo</span><strong class="js-anticipo-restante">$0.00</strong></div>
+                            <div class="ventas-pago-modal__status-row"><span>Estado estimado</span><span class="badge bg-secondary js-anticipo-estado">Pendiente</span></div>
+                            {% else %}
+                            <div class="ventas-pago-modal__status-row"><span>Estado actual</span><span class="sipres-badge {{ cotizacion.estado_financiero_clase }}">{{ cotizacion.estado_financiero_texto }}</span></div>
+                            {% endif %}
+                            <p class="ventas-pago-modal__hint">El estado operativo depende de las condiciones autorizadas. Guardar un pago puede habilitar la siguiente etapa si cumple las reglas existentes.</p>
+                            <h4 class="ventas-pago-modal__history-title"><i class="bi bi-clock-history"></i> Historial de pagos</h4>
+                            <div class="ventas-pago-modal__history-list">
+                                {% if cotizacion.control_anticipo_obj and cotizacion.control_anticipo_obj.monto_historico > 0 %}
+                                <div class="ventas-pago-movimiento"><span>Acumulado histórico anterior</span><strong>${{ cotizacion.control_anticipo_obj.monto_historico|floatformat:2|intcomma }}</strong><div class="ventas-pago-movimiento__datos">Registrado antes del historial individual</div></div>
+                                {% endif %}
+                                {% for pago in cotizacion.pagos.all %}
+                                <div class="ventas-pago-movimiento">
+                                    <div class="ventas-pago-movimiento__primary"><strong>${{ pago.monto|floatformat:2|intcomma }}</strong><span class="sipres-badge sipres-badge--success">Registrado</span></div>
+                                    <div class="ventas-pago-movimiento__datos"><span>{{ pago.fecha_pago|date:'d/m/Y' }}</span><span>{{ pago.forma_pago }}</span><span>{{ pago.referencia_pago|default:'Sin referencia bancaria' }}</span></div>
+                                    <div class="ventas-pago-movimiento__responsable">Por: {{ pago.registrado_por.get_full_name|default:pago.registrado_por.username|default:'Usuario no disponible' }}</div>
+                                    {% if pago.forma_pago == 'Efectivo' %}<a class="ventas-pago-modal__remision-link" href="{% url 'ventas:cotizacion_nota_remision_pdf' cotizacion.pk pago.pk %}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> Descargar nota de remisión</a>{% endif %}
+                                </div>
+                                {% empty %}
+                                {% if not cotizacion.control_anticipo_obj or cotizacion.control_anticipo_obj.monto_historico <= 0 %}<div class="ventas-pago-modal__history-empty">No hay pagos individuales registrados.</div>{% endif %}
+                                {% endfor %}
+                            </div>
+                        </section>
+                    </div>
+                </div>
+                <div class="modal-footer ventas-pago-modal__footer">
+                    <div class="ventas-pago-modal__footer-help"><i class="bi bi-shield-check"></i> Cada pago se guarda con fecha, responsable y registro de auditoría.</div>
+                    <div class="ventas-pago-modal__footer-actions">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                        {% if not cotizacion.modo_consulta_pagos %}<button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar seguimiento</button>{% endif %}
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 {% endfor %}
 
-<script src="{% static 'js/modules/ventas/cotizaciones/anticipo_modal.js' %}?v=1"></script>
+<script src="{% static 'js/modules/ventas/cotizaciones/aceptadas_index.js' %}?v=20261122.1"></script>
+<script src="{% static 'js/modules/ventas/cotizaciones/anticipo_modal.js' %}?v=20261124.pagosv2.scroll1"></script>
 <script src="{% static 'js/modules/ventas/cotizaciones/listados_confirmacion.js' %}?v=2"></script>
 {% endblock %}

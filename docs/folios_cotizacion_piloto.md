@@ -1,21 +1,23 @@
-# Folio unico de cotizacion para el piloto
+# Folios de cotización — motor central permanente
 
-La emision queda cerrada por defecto. Para autorizar el unico folio reservado:
+El piloto de folio único fue retirado. Toda cotización base nueva obtiene su
+folio mediante `asignar_folio_cotizacion()` y el registro central formado por
+`SerieFolioCotizacion` y `RegistroFolioCotizacion`.
 
-```dotenv
-COTIZACION_FOLIO_MODO=PILOTO_UNICO
-COTIZACION_FOLIO_PILOTO_RESERVADO=09841
-```
+## Requisitos de operación
 
-El backend asigna `GDS/XAL-09841` a la primera cotizacion base. Si el
-consecutivo ya existe, cualquier nueva cotizacion base se rechaza sin avanzar a
-`09842`. Las versiones autorizadas conservan el consecutivo y usan `-V2`,
-`-V3`, etc.
+- Debe existir una serie activa, conciliada y confirmada administrativamente.
+- El siguiente consecutivo debe ser posterior al corte histórico protegido.
+- La asignación bloquea la fila de la serie dentro de una transacción.
+- Las reservas para Excel y las cotizaciones de SiPREs consumen la misma
+  secuencia y nunca reutilizan cancelaciones ni huecos históricos.
+- Si existe más de una serie operativa, `COTIZACION_FOLIO_SERIE_CLAVE`
+  selecciona inequívocamente la que corresponde a la instalación.
 
-No se debe reutilizar esta configuracion para SiPREs 1.0. Antes de produccion,
-GDS debe confirmar nuevamente el ultimo folio manual y debe sustituirse esta
-modalidad temporal por la politica definitiva.
+La conciliación se realiza desde **Ventas → Control de folios → Conciliar
+serie**. No es un interruptor de emisión: registra y protege el corte
+histórico que debe comprobarse contra la fuente institucional antes de
+confirmarlo.
 
-Una vez creada la cotizacion real, el respaldo operativo debe incluir la base,
-los archivos multimedia y las evidencias vinculadas antes de cualquier traslado
-o cambio de entorno.
+No se debe crear una serie ni escoger prefijo, ancho o consecutivo sin validar
+primero la libreta, Excel u otra fuente institucional vigente.

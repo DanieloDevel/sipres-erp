@@ -4,204 +4,194 @@
 {% block title %}Empresas | Dirección{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}?v=20261121.2">
 {% endblock %}
 
 {% block content %}
-
-<section class="ui-page">
-
-    <div class="ui-header">
-        <div>
-            <h2>
-                <i class="bi bi-buildings"></i>
-                Empresas
-            </h2>
-            <p>Administración de empresas, razones sociales y datos fiscales usados por SiPREs.</p>
-        </div>
-
-        <a href="{% url 'direccion:empresa_create' %}?embed=1"
-           class="ui-btn-primary"
-           data-open-tab="true"
-           data-tab-id="direccion-empresa-nueva"
-           data-tab-title="Dirección - Nueva empresa"
-           data-tab-icon="bi-building-add"
-           data-tab-url="{% url 'direccion:empresa_create' %}?embed=1">
-            <i class="bi bi-plus-circle"></i>
-            Nueva empresa
-        </a>
+<main class="direccion-empresas-page sipres-page sipres-ui2-approved">
+  <header class="sipres-page-header direccion-empresas-page__header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow">
+        <i class="bi bi-building" aria-hidden="true"></i>
+        Dirección
+      </span>
+      <h1 class="sipres-page-title">
+        <i class="bi bi-buildings" aria-hidden="true"></i>
+        Empresas
+      </h1>
+      <p class="sipres-page-subtitle">Administración de empresas, razones sociales y datos fiscales usados por SiPREs.</p>
     </div>
 
-    <div class="ui-dashboard-grid mt-3">
+    <div class="sipres-page-actions">
+      <a href="{% url 'direccion:empresa_create' %}?embed=1"
+         class="sipres-btn sipres-btn-primary"
+         data-open-tab="true"
+         data-tab-id="direccion-empresa-nueva"
+         data-tab-title="Dirección - Nueva empresa"
+         data-tab-icon="bi-building-add"
+         data-tab-url="{% url 'direccion:empresa_create' %}?embed=1">
+        <i class="bi bi-plus-circle" aria-hidden="true"></i>
+        Nueva empresa
+      </a>
+    </div>
+  </header>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-buildings"></i>
-            <div>
-                <span>Total empresas</span>
-                <strong>{{ total_empresas|default:"0" }}</strong>
-                <small>Registradas en Dirección</small>
-            </div>
-        </div>
+  <section class="direccion-empresas-kpis" aria-label="Indicadores del directorio de empresas">
+    <article class="sipres-panel sipres-panel--kpi direccion-empresas-kpi">
+      <div class="sipres-panel__header"><i class="bi bi-buildings" aria-hidden="true"></i><span>Total empresas</span></div>
+      <div class="sipres-panel__body"><strong>{{ total_empresas|default:"0" }}</strong><small>Registradas en Dirección</small></div>
+    </article>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-building-check"></i>
-            <div>
-                <span>Empresas activas</span>
-                <strong>{{ total_activas|default:"0" }}</strong>
-                <small>Disponibles para operación</small>
-            </div>
-        </div>
+    <article class="sipres-panel sipres-panel--kpi direccion-empresas-kpi">
+      <div class="sipres-panel__header"><i class="bi bi-building-check" aria-hidden="true"></i><span>Empresas activas</span></div>
+      <div class="sipres-panel__body"><strong>{{ total_activas|default:"0" }}</strong><small>Disponibles para operación</small></div>
+    </article>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-building-x"></i>
-            <div>
-                <span>Empresas inactivas</span>
-                <strong>{{ total_inactivas|default:"0" }}</strong>
-                <small>No disponibles temporalmente</small>
-            </div>
-        </div>
+    <article class="sipres-panel sipres-panel--kpi direccion-empresas-kpi">
+      <div class="sipres-panel__header"><i class="bi bi-building-x" aria-hidden="true"></i><span>Empresas inactivas</span></div>
+      <div class="sipres-panel__body"><strong>{{ total_inactivas|default:"0" }}</strong><small>No disponibles temporalmente</small></div>
+    </article>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-people"></i>
-            <div>
-                <span>Trabajadores vinculados</span>
-                <strong>{{ total_trabajadores|default:"0" }}</strong>
-                <small>Asignados a empresas</small>
-            </div>
-        </div>
+    <article class="sipres-panel sipres-panel--kpi direccion-empresas-kpi">
+      <div class="sipres-panel__header"><i class="bi bi-people" aria-hidden="true"></i><span>Trabajadores vinculados</span></div>
+      <div class="sipres-panel__body"><strong>{{ total_trabajadores|default:"0" }}</strong><small>Asignados a empresas</small></div>
+    </article>
+  </section>
 
+  <section class="sipres-panel sipres-panel--table direccion-empresas-panel" aria-labelledby="direccionEmpresasPanelTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="direccionEmpresasPanelTitulo"><i class="bi bi-list-ul" aria-hidden="true"></i> Directorio de empresas</h2>
+        <p>Consulta, edita o revisa la información fiscal y administrativa de cada empresa.</p>
+      </div>
+      <span class="direccion-empresas-panel__count">{{ total_empresas|default:"0" }} empresa{{ total_empresas|pluralize:"s" }}</span>
     </div>
 
-    <div class="ui-card mt-4">
-
-        <div class="ui-section-title">
-            <div>
-                <h3>
-                    <i class="bi bi-list-ul"></i>
-                    Directorio de empresas
-                </h3>
-                <p>Consulta, edita o revisa la información fiscal y administrativa de cada empresa.</p>
-            </div>
+    <div class="sipres-panel__body direccion-empresas-panel__body">
+      <section class="direccion-empresas-search" aria-label="Búsqueda de empresas cargadas">
+        <label class="visually-hidden" for="empresasSearch">Buscar empresas</label>
+        <div class="sipres-table-search direccion-empresas-search__field">
+          <i class="bi bi-search sipres-table-search__icon" aria-hidden="true"></i>
+          <input id="empresasSearch"
+                 class="sipres-table-search__input"
+                 type="search"
+                 placeholder="Buscar por nombre comercial, razón social, RFC, representante o lugar de firma..."
+                 autocomplete="off"
+                 spellcheck="false"
+                 aria-controls="empresasTable"
+                 aria-describedby="empresasSearchHelp empresasLiveStatus"
+                 data-sipres-live-search
+                 data-sipres-live-search-target="#empresasTable"
+                 data-sipres-live-search-empty="#empresasLiveEmpty"
+                 data-sipres-live-search-status="#empresasLiveStatus"
+                 data-sipres-live-search-label="empresas">
         </div>
+        <p id="empresasSearchHelp" class="direccion-empresas-search__help">
+          La búsqueda instantánea filtra las empresas cargadas en este directorio.
+        </p>
+        <p id="empresasLiveStatus" class="direccion-empresas-search__status" role="status" aria-live="polite">
+          {{ empresas|length }} empresa{{ empresas|length|pluralize:"s" }} visible{{ empresas|length|pluralize }}.
+        </p>
+      </section>
 
-        <div class="ui-toolbar">
-            <div class="ui-search">
-                <i class="bi bi-search"></i>
-                <input
-                    type="text"
-                    id="empresasSearch"
-                    placeholder="Buscar por nombre comercial, razón social, RFC, representante o lugar de firma..."
-                    autocomplete="off"
-                >
-            </div>
-        </div>
+      <div class="sipres-table-wrap direccion-empresas-table-wrap">
+        <table class="sipres-table direccion-empresas-table" id="empresasTable">
+          <thead>
+            <tr>
+              <th>Empresa</th>
+              <th>Razón social</th>
+              <th>RFC</th>
+              <th>Representante</th>
+              <th>Trabajadores</th>
+              <th>Estado</th>
+              <th class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for empresa in empresas %}
+            <tr data-search="{{ empresa.nombre_comercial }} {{ empresa.razon_social }} {{ empresa.rfc }} {{ empresa.representante_legal }} {{ empresa.lugar_firma }}">
+              <td>
+                <strong>{{ empresa.nombre_comercial }}</strong>
+                <small>{{ empresa.lugar_firma|default:"Sin lugar de firma" }}</small>
+              </td>
+              <td>
+                <strong>{{ empresa.razon_social }}</strong>
+                <small>{{ empresa.domicilio_fiscal|default:"Sin domicilio fiscal" }}</small>
+              </td>
+              <td>
+                {% if empresa.rfc %}
+                <span class="sipres-badge sipres-badge--muted">{{ empresa.rfc }}</span>
+                {% else %}
+                <span class="sipres-badge sipres-badge--muted">Sin RFC</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if empresa.representante_legal %}
+                <strong>{{ empresa.representante_legal }}</strong>
+                {% else %}
+                <span class="sipres-badge sipres-badge--muted">Sin representante</span>
+                {% endif %}
+              </td>
+              <td><span class="sipres-badge sipres-badge--muted">{{ empresa.total_trabajadores|default:"0" }} trabajador(es)</span></td>
+              <td>
+                {% if empresa.activa %}
+                <span class="sipres-badge sipres-badge--success">Activa</span>
+                {% else %}
+                <span class="sipres-badge sipres-badge--danger">Inactiva</span>
+                {% endif %}
+              </td>
+              <td class="direccion-empresas-actions">
+                <div class="direccion-empresas-actions__inner">
+                  <a href="{% url 'direccion:empresa_detail' empresa.id %}?embed=1"
+                     class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action"
+                     title="Ver empresa"
+                     data-open-tab="true"
+                     data-tab-id="direccion-empresa-{{ empresa.id }}"
+                     data-tab-title="Empresa - {{ empresa.nombre_comercial }}"
+                     data-tab-icon="bi-buildings"
+                     data-tab-url="{% url 'direccion:empresa_detail' empresa.id %}?embed=1">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                    Ver
+                  </a>
 
-        <div class="ui-table-wrap">
-            <table class="ui-table" id="empresasTable">
-                <thead>
-                    <tr>
-                        <th>Empresa</th>
-                        <th>Razón social</th>
-                        <th>RFC</th>
-                        <th>Representante</th>
-                        <th>Trabajadores</th>
-                        <th>Estado</th>
-                        <th></th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    {% for empresa in empresas %}
-                    <tr data-search="{{ empresa.nombre_comercial }} {{ empresa.razon_social }} {{ empresa.rfc }} {{ empresa.representante_legal }} {{ empresa.lugar_firma }}">
-                        <td>
-                            <strong>{{ empresa.nombre_comercial }}</strong>
-                            <small>{{ empresa.lugar_firma|default:"Sin lugar de firma" }}</small>
-                        </td>
-
-                        <td>
-                            <strong>{{ empresa.razon_social }}</strong>
-                            <small>{{ empresa.domicilio_fiscal|default:"Sin domicilio fiscal" }}</small>
-                        </td>
-
-                        <td>
-                            {% if empresa.rfc %}
-                                <span class="ui-badge muted">{{ empresa.rfc }}</span>
-                            {% else %}
-                                <span class="ui-badge muted">Sin RFC</span>
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            {% if empresa.representante_legal %}
-                                <strong>{{ empresa.representante_legal }}</strong>
-                            {% else %}
-                                <span class="ui-badge muted">Sin representante</span>
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            <span class="ui-badge muted">
-                                {{ empresa.total_trabajadores|default:"0" }} trabajador(es)
-                            </span>
-                        </td>
-
-                        <td>
-                            {% if empresa.activa %}
-                                <span class="ui-badge success">Activa</span>
-                            {% else %}
-                                <span class="ui-badge danger">Inactiva</span>
-                            {% endif %}
-                        </td>
-
-                        <td class="ui-actions">
-                            <div class="ui-actions-inner">
-
-                                <a href="{% url 'direccion:empresa_detail' empresa.id %}?embed=1"
-                                   title="Ver empresa"
-                                   data-open-tab="true"
-                                   data-tab-id="direccion-empresa-{{ empresa.id }}"
-                                   data-tab-title="Empresa - {{ empresa.nombre_comercial }}"
-                                   data-tab-icon="bi-buildings"
-                                   data-tab-url="{% url 'direccion:empresa_detail' empresa.id %}?embed=1">
-                                    <i class="bi bi-eye"></i>
-                                    Ver
-                                </a>
-
-                                <a href="{% url 'direccion:empresa_update' empresa.id %}?embed=1"
-                                   title="Editar empresa"
-                                   data-open-tab="true"
-                                   data-tab-id="direccion-empresa-editar-{{ empresa.id }}"
-                                   data-tab-title="Editar - {{ empresa.nombre_comercial }}"
-                                   data-tab-icon="bi-pencil-square"
-                                   data-tab-url="{% url 'direccion:empresa_update' empresa.id %}?embed=1">
-                                    <i class="bi bi-pencil-square"></i>
-                                    Editar
-                                </a>
-
-                            </div>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="7">
-                            <div class="ui-empty">
-                                <i class="bi bi-buildings"></i>
-                                <h4>Sin empresas registradas</h4>
-                                <p>Registra la primera empresa o razón social del sistema.</p>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-
-            </table>
-        </div>
-
+                  <a href="{% url 'direccion:empresa_update' empresa.id %}?embed=1"
+                     class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action"
+                     title="Editar empresa"
+                     data-open-tab="true"
+                     data-tab-id="direccion-empresa-editar-{{ empresa.id }}"
+                     data-tab-title="Editar - {{ empresa.nombre_comercial }}"
+                     data-tab-icon="bi-pencil-square"
+                     data-tab-url="{% url 'direccion:empresa_update' empresa.id %}?embed=1">
+                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                    Editar
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="7">
+                <div class="sipres-empty-state sipres-empty-state--compact direccion-empresas-empty">
+                  <i class="bi bi-buildings" aria-hidden="true"></i>
+                  <h4>Sin empresas registradas</h4>
+                  <p>Registra la primera empresa o razón social del sistema.</p>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+            <tr id="empresasLiveEmpty" hidden>
+              <td colspan="7">
+                <div class="sipres-empty-state sipres-empty-state--compact direccion-empresas-empty" role="status">
+                  <i class="bi bi-search" aria-hidden="true"></i>
+                  <h4>No se encontraron empresas</h4>
+                  <p>Prueba con otro nombre comercial, razón social, RFC, representante o lugar de firma.</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-
-</section>
-
-<script src="{% static 'js/modules/direccion/empresas/index.js' %}"></script>
-
+  </section>
+</main>
 {% endblock %}

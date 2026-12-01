@@ -4,224 +4,189 @@
 {% block title %}Autorizaciones | Dirección{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}?v=20261120.6">
 {% endblock %}
 
 {% block content %}
+<section class="direccion-autorizaciones-page sipres-page sipres-ui2-approved">
+  <header class="sipres-page-header direccion-autorizaciones-page__header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow">
+        <i class="bi bi-building" aria-hidden="true"></i>
+        Dirección
+      </span>
+      <h1 class="sipres-page-title">
+        <i class="bi bi-patch-check" aria-hidden="true"></i>
+        Autorizaciones
+      </h1>
+      <p class="sipres-page-subtitle">Bandeja ejecutiva para revisar y autorizar solicitudes pendientes del sistema.</p>
+    </div>
 
-<section class="ui-page">
+    <div class="sipres-page-actions">
+      <a href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1" class="sipres-btn sipres-btn-outline">
+        <i class="bi bi-speedometer2" aria-hidden="true"></i>
+        Dashboard
+      </a>
+    </div>
+  </header>
 
-    <div class="ui-header">
-        <div>
-            <h2>
-                <i class="bi bi-patch-check"></i>
-                Autorizaciones
-            </h2>
-            <p>Bandeja ejecutiva para revisar y autorizar solicitudes pendientes del sistema.</p>
-        </div>
+  <div class="direccion-autorizaciones-kpis" aria-label="Resumen de autorizaciones">
+    <article class="direccion-autorizaciones-kpi sipres-panel sipres-panel--kpi">
+      <div class="sipres-panel__header"><i class="bi bi-calendar-check" aria-hidden="true"></i><span>Vacaciones pendientes</span></div>
+      <div class="sipres-panel__body"><strong>{{ vacaciones_pendientes }}</strong><small>Solicitudes por revisar</small></div>
+    </article>
 
-        <a href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1" class="ui-btn-light">
-            <i class="bi bi-speedometer2"></i>
-            Dashboard
+    <article class="direccion-autorizaciones-kpi sipres-panel sipres-panel--kpi">
+      <div class="sipres-panel__header"><i class="bi bi-hourglass-split" aria-hidden="true"></i><span>Pendientes generales</span></div>
+      <div class="sipres-panel__body"><strong>{{ pendientes_generales }}</strong><small>Autorizaciones activas</small></div>
+    </article>
+
+    <article class="direccion-autorizaciones-kpi sipres-panel sipres-panel--kpi">
+      <div class="sipres-panel__header"><i class="bi bi-building-check" aria-hidden="true"></i><span>Área responsable</span></div>
+      <div class="sipres-panel__body"><strong>Dirección</strong><small>Validación ejecutiva</small></div>
+    </article>
+
+    <article class="direccion-autorizaciones-kpi sipres-panel sipres-panel--kpi">
+      <div class="sipres-panel__header"><i class="bi bi-diagram-3" aria-hidden="true"></i><span>Flujo del sistema</span></div>
+      <div class="sipres-panel__body"><strong>Activo</strong><small>Preparado para nuevos módulos</small></div>
+    </article>
+  </div>
+
+  <section class="sipres-panel direccion-autorizaciones-tray" aria-labelledby="direccionAutorizacionesTrayTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="direccionAutorizacionesTrayTitulo"><i class="bi bi-list-check" aria-hidden="true"></i> Bandeja de autorizaciones</h2>
+        <p>Selecciona el tipo de solicitud que deseas revisar.</p>
+      </div>
+    </div>
+
+    <div class="sipres-panel__body">
+      <div class="direccion-autorizaciones-grid">
+        <a href="{% url 'direccion:autorizaciones_vacaciones' %}?embed=1"
+           class="direccion-autorizaciones-card"
+           data-open-tab="true"
+           data-tab-id="direccion-autorizaciones-vacaciones"
+           data-tab-title="Dirección - Vacaciones"
+           data-tab-icon="bi-calendar-check"
+           data-tab-url="{% url 'direccion:autorizaciones_vacaciones' %}?embed=1">
+          <i class="bi bi-calendar-check" aria-hidden="true"></i>
+          <div>
+            <strong>Vacaciones</strong>
+            <span>{{ vacaciones_pendientes }} solicitud(es) pendiente(s)</span>
+          </div>
         </a>
+
+        <a href="{% url 'direccion:autorizaciones_cotizaciones' %}?embed=1"
+           class="direccion-autorizaciones-card"
+           data-open-tab="true"
+           data-tab-id="direccion-autorizaciones-cotizaciones"
+           data-tab-title="Dirección - Cotizaciones"
+           data-tab-icon="bi-cash-coin"
+           data-tab-url="{% url 'direccion:autorizaciones_cotizaciones' %}?embed=1">
+          <i class="bi bi-cash-coin" aria-hidden="true"></i>
+          <div>
+            <strong>Cotizaciones</strong>
+            <span>{{ cotizaciones_pendientes }} cotización(es) pendiente(s)</span>
+          </div>
+        </a>
+
+        <div class="direccion-autorizaciones-card direccion-autorizaciones-card--informative">
+          <i class="bi bi-cart-check" aria-hidden="true"></i>
+          <div>
+            <strong>Compras</strong>
+            <span>Disponible cuando se desarrolle el módulo Compras</span>
+          </div>
+        </div>
+
+        <a href="{% url 'direccion:autorizaciones_facturacion' %}?embed=1"
+           class="direccion-autorizaciones-card"
+           data-open-tab="true"
+           data-tab-id="direccion-autorizacion-postoperativa"
+           data-tab-title="Dirección - Cierre técnico"
+           data-tab-icon="bi-patch-check"
+           data-tab-url="{% url 'direccion:autorizaciones_facturacion' %}?embed=1">
+          <i class="bi bi-patch-check" aria-hidden="true"></i>
+          <div>
+            <strong>Cierre técnico y facturación</strong>
+            <span>{{ cierres_postoperativos_pendientes }} decisión(es) pendiente(s)</span>
+          </div>
+        </a>
+
+        <div class="direccion-autorizaciones-card direccion-autorizaciones-card--informative">
+          <i class="bi bi-wallet2" aria-hidden="true"></i>
+          <div>
+            <strong>Finanzas</strong>
+            <span>Disponible cuando se desarrolle el módulo Finanzas</span>
+          </div>
+        </div>
+
+        <div class="direccion-autorizaciones-card direccion-autorizaciones-card--informative">
+          <i class="bi bi-person-x" aria-hidden="true"></i>
+          <div>
+            <strong>Bajas laborales</strong>
+            <span>Disponible para futuras autorizaciones de RH</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sipres-panel sipres-panel--table direccion-autorizaciones-criteria" aria-labelledby="direccionAutorizacionesCriteriaTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="direccionAutorizacionesCriteriaTitulo"><i class="bi bi-info-circle" aria-hidden="true"></i> Criterio de autorización</h2>
+        <p>Esta sección concentrará las decisiones importantes que requieran validación ejecutiva.</p>
+      </div>
     </div>
 
-    <div class="ui-dashboard-grid mt-3">
+    <div class="sipres-panel__body sipres-panel__body--flush sipres-table-wrap">
+      <table class="sipres-table direccion-autorizaciones-table">
+        <thead>
+          <tr>
+            <th>Módulo</th>
+            <th>Tipo de autorización</th>
+            <th>Estado actual</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Recursos Humanos</strong><small>Vacaciones</small></td>
+            <td>Autorizar o rechazar solicitudes de vacaciones</td>
+            <td>
+              {% if vacaciones_pendientes > 0 %}
+              <span class="sipres-badge sipres-badge--warning">{{ vacaciones_pendientes }} pendiente(s)</span>
+              {% else %}
+              <span class="sipres-badge sipres-badge--success">Sin pendientes</span>
+              {% endif %}
+            </td>
+          </tr>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-calendar-check"></i>
-            <div>
-                <span>Vacaciones pendientes</span>
-                <strong>{{ vacaciones_pendientes }}</strong>
-                <small>Solicitudes por revisar</small>
-            </div>
-        </div>
+          <tr>
+            <td><strong>Ventas</strong><small>Cotizaciones</small></td>
+            <td>Aprobar, rechazar o solicitar cambios en cotizaciones</td>
+            <td>
+              {% if cotizaciones_pendientes > 0 %}
+              <span class="sipres-badge sipres-badge--warning">{{ cotizaciones_pendientes }} pendiente(s)</span>
+              {% else %}
+              <span class="sipres-badge sipres-badge--success">Sin pendientes</span>
+              {% endif %}
+            </td>
+          </tr>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-hourglass-split"></i>
-            <div>
-                <span>Pendientes generales</span>
-                <strong>{{ pendientes_generales }}</strong>
-                <small>Autorizaciones activas</small>
-            </div>
-        </div>
+          <tr>
+            <td><strong>Compras</strong><small>Órdenes o solicitudes de compra</small></td>
+            <td>Autorizar compras relevantes o materiales críticos</td>
+            <td><span class="sipres-badge sipres-badge--muted">Pendiente de desarrollo</span></td>
+          </tr>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-building-check"></i>
-            <div>
-                <span>Área responsable</span>
-                <strong>Dirección</strong>
-                <small>Validación ejecutiva</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card">
-            <i class="bi bi-diagram-3"></i>
-            <div>
-                <span>Flujo del sistema</span>
-                <strong>Activo</strong>
-                <small>Preparado para nuevos módulos</small>
-            </div>
-        </div>
-
+          <tr>
+            <td><strong>Finanzas</strong><small>Pagos, anticipos o gastos</small></td>
+            <td>Validar movimientos financieros que requieran aprobación</td>
+            <td><span class="sipres-badge sipres-badge--muted">Pendiente de desarrollo</span></td>
+          </tr>
+        </tbody>
+      </table>
     </div>
-
-    <div class="ui-card mt-4">
-        <div class="ui-section-title">
-            <div>
-                <h3>
-                    <i class="bi bi-list-check"></i>
-                    Bandeja de autorizaciones
-                </h3>
-                <p>Selecciona el tipo de solicitud que deseas revisar.</p>
-            </div>
-        </div>
-
-        <div class="ui-quick-actions">
-
-            <a href="{% url 'direccion:autorizaciones_vacaciones' %}?embed=1"
-            class="ui-action-card"
-            data-open-tab="true"
-            data-tab-id="direccion-autorizaciones-vacaciones"
-            data-tab-title="Dirección - Vacaciones"
-            data-tab-icon="bi-calendar-check"
-            data-tab-url="{% url 'direccion:autorizaciones_vacaciones' %}?embed=1">
-                <i class="bi bi-calendar-check"></i>
-                <div>
-                    <strong>Vacaciones</strong>
-                    <span>{{ vacaciones_pendientes }} solicitud(es) pendiente(s)</span>
-                </div>
-            </a>
-
-            <a href="{% url 'direccion:autorizaciones_cotizaciones' %}?embed=1"
-            class="ui-action-card"
-            data-open-tab="true"
-            data-tab-id="direccion-autorizaciones-cotizaciones"
-            data-tab-title="Dirección - Cotizaciones"
-            data-tab-icon="bi-cash-coin"
-            data-tab-url="{% url 'direccion:autorizaciones_cotizaciones' %}?embed=1">
-                <i class="bi bi-cash-coin"></i>
-                <div>
-                    <strong>Cotizaciones</strong>
-                    <span>{{ cotizaciones_pendientes }} cotización(es) pendiente(s)</span>
-                </div>
-            </a>
-
-            <div class="ui-action-card">
-                <i class="bi bi-cart-check"></i>
-                <div>
-                    <strong>Compras</strong>
-                    <span>Disponible cuando se desarrolle el módulo Compras</span>
-                </div>
-            </div>
-
-            <div class="ui-action-card">
-                <i class="bi bi-kanban"></i>
-                <div>
-                    <strong>Proyectos</strong>
-                    <span>Disponible cuando se desarrolle el módulo Proyectos</span>
-                </div>
-            </div>
-
-            <div class="ui-action-card">
-                <i class="bi bi-wallet2"></i>
-                <div>
-                    <strong>Finanzas</strong>
-                    <span>Disponible cuando se desarrolle el módulo Finanzas</span>
-                </div>
-            </div>
-
-            <div class="ui-action-card">
-                <i class="bi bi-person-x"></i>
-                <div>
-                    <strong>Bajas laborales</strong>
-                    <span>Disponible para futuras autorizaciones de RH</span>
-                </div>
-            </div>
-
-        </div>
-    </div>
-
-    <div class="ui-card mt-4">
-        <div class="ui-section-title">
-            <div>
-                <h3>
-                    <i class="bi bi-info-circle"></i>
-                    Criterio de autorización
-                </h3>
-                <p>Esta sección concentrará las decisiones importantes que requieran validación ejecutiva.</p>
-            </div>
-        </div>
-
-        <div class="ui-table-wrap">
-            <table class="ui-table">
-                <thead>
-                    <tr>
-                        <th>Módulo</th>
-                        <th>Tipo de autorización</th>
-                        <th>Estado actual</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    <tr>
-                        <td>
-                            <strong>Recursos Humanos</strong>
-                            <small>Vacaciones</small>
-                        </td>
-                        <td>Autorizar o rechazar solicitudes de vacaciones</td>
-                        <td>
-                            {% if vacaciones_pendientes > 0 %}
-                                <span class="ui-badge warning">{{ vacaciones_pendientes }} pendiente(s)</span>
-                            {% else %}
-                                <span class="ui-badge success">Sin pendientes</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td>
-                            <strong>Ventas</strong>
-                            <small>Cotizaciones</small>
-                        </td>
-                        <td>Aprobar, rechazar o solicitar cambios en cotizaciones</td>
-                        <td>
-                            {% if cotizaciones_pendientes > 0 %}
-                                <span class="ui-badge warning">{{ cotizaciones_pendientes }} pendiente(s)</span>
-                            {% else %}
-                                <span class="ui-badge success">Sin pendientes</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td>
-                            <strong>Compras</strong>
-                            <small>Órdenes o solicitudes de compra</small>
-                        </td>
-                        <td>Autorizar compras relevantes o materiales críticos</td>
-                        <td>
-                            <span class="ui-badge muted">Pendiente de desarrollo</span>
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td>
-                            <strong>Finanzas</strong>
-                            <small>Pagos, anticipos o gastos</small>
-                        </td>
-                        <td>Validar movimientos financieros que requieran aprobación</td>
-                        <td>
-                            <span class="ui-badge muted">Pendiente de desarrollo</span>
-                        </td>
-                    </tr>
-                </tbody>
-
-            </table>
-        </div>
-    </div>
-
+  </section>
 </section>
-
 {% endblock %}

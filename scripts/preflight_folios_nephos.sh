@@ -28,10 +28,10 @@ fi
 DC=("${DOCKER[@]}" compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" -p "$PROJECT")
 "${DC[@]}" config --quiet
 
-read -r compose_modo compose_serie < <(
+compose_serie="$(
   "${DC[@]}" config --format json \
-    | python3 -c 'import json,sys; e=json.load(sys.stdin)["services"]["web_servidor"]["environment"]; print(e.get("COTIZACION_FOLIO_MODO", ""), e.get("COTIZACION_FOLIO_SERIE_CLAVE", ""))'
-)
+    | python3 -c 'import json,sys; e=json.load(sys.stdin)["services"]["web_servidor"]["environment"]; print(e.get("COTIZACION_FOLIO_SERIE_CLAVE", ""))'
+)"
 
 valor_env() {
   local clave="$1"
@@ -43,13 +43,9 @@ valor_env() {
   ' "$ENV_FILE"
 }
 
-modo="$(valor_env COTIZACION_FOLIO_MODO)"
 serie="$(valor_env COTIZACION_FOLIO_SERIE_CLAVE)"
-[[ "$modo" == "REGISTRO_CONCILIADO" ]] \
-  || die "COTIZACION_FOLIO_MODO debe ser REGISTRO_CONCILIADO."
-[[ -n "$serie" ]] || die "COTIZACION_FOLIO_SERIE_CLAVE está vacía."
-[[ "$compose_modo" == "$modo" && "$compose_serie" == "$serie" ]] \
-  || die "Compose no transmite exactamente la configuración de folios esperada."
+[[ "$compose_serie" == "$serie" ]] \
+  || die "Compose no transmite la selección opcional de serie esperada."
 [[ "$ANCHO_ESPERADO" =~ ^[1-9][0-9]*$ ]] \
   || die "SIPRES_FOLIO_ANCHO_ESPERADO no es válido."
 
@@ -61,7 +57,7 @@ db_mount="$("${DOCKER[@]}" inspect -f '{{range .Mounts}}{{if eq .Destination "/v
 
 printf 'Repositorio: %s\n' "$(cd "$ROOT" && git rev-parse HEAD)"
 printf 'MariaDB: contenedor=%s imagen=%s volumen=%s\n' "${db_id:0:12}" "$db_image" "$db_mount"
-printf 'Configuración de folios: modo=%s serie=%s\n' "$modo" "$serie"
+printf 'Selección de serie: %s\n' "${serie:-automática (única operativa)}"
 
 migraciones="$("${DC[@]}" run --rm --no-deps web_servidor \
   python manage.py showmigrations sistema ventas --settings=config.settings_docker_servidor)"
@@ -78,7 +74,7 @@ printf '%s\n' "$migraciones" \
 
 "${DC[@]}" run --rm --no-deps web_servidor \
   python manage.py shell --settings=config.settings_docker_servidor -c \
-  'from django.conf import settings; from django.db.models import Max,Q; from apps.ventas.models import Cotizacion as C, RegistroFolioCotizacion as R, SerieFolioCotizacion as S; clave=settings.COTIZACION_FOLIO_SERIE_CLAVE; esperado=int('"$ANCHO_ESPERADO"'); series=list(S.objects.filter(clave=clave)); print(f"SERIES_COINCIDENTES={len(series)}"); s=series[0] if len(series)==1 else None; formado=s.formar_folio(s.siguiente_consecutivo) if s else ""; inconsistentes=R.objects.filter(serie_folio=s).exclude(folio__startswith=s.prefijo).count() if s else -1; conflicto=C.objects.filter(Q(consecutivo=s.siguiente_consecutivo)|Q(folio=formado)).count() if s else -1; maximo=C.objects.filter(version=1).aggregate(v=Max("consecutivo"))["v"] or 0; print({"clave": getattr(s,"clave",None), "ancho_numerico": getattr(s,"ancho_numerico",None), "corte": getattr(s,"ultimo_consecutivo_protegido",None), "siguiente": getattr(s,"siguiente_consecutivo",None), "siguiente_folio": formado, "maximo_cotizacion_base": maximo, "registros_centrales": R.objects.filter(serie_folio=s).count() if s else -1, "registros_prefijo_inconsistente": inconsistentes, "conflictos_siguiente": conflicto}); ok=bool(s and s.activa and s.conciliada and s.confirmacion_administrativa and s.ultimo_consecutivo_protegido is not None and s.siguiente_consecutivo>s.ultimo_consecutivo_protegido and s.ancho_numerico==esperado and inconsistentes==0 and conflicto==0 and maximo<s.siguiente_consecutivo); raise SystemExit(0 if ok else 3)' \
+  'from django.conf import settings; from django.db.models import Max,Q; from apps.ventas.models import Cotizacion as C, RegistroFolioCotizacion as R, SerieFolioCotizacion as S; clave=settings.COTIZACION_FOLIO_SERIE_CLAVE; esperado=int('"$ANCHO_ESPERADO"'); qs=S.objects.filter(clave=clave) if clave else S.objects.filter(activa=True,conciliada=True,confirmacion_administrativa=True,ultimo_consecutivo_protegido__isnull=False); series=list(qs[:2]); print(f"SERIES_COINCIDENTES={len(series)}"); s=series[0] if len(series)==1 else None; formado=s.formar_folio(s.siguiente_consecutivo) if s else ""; inconsistentes=R.objects.filter(serie_folio=s).exclude(folio__startswith=s.prefijo).count() if s else -1; conflicto=C.objects.filter(Q(consecutivo=s.siguiente_consecutivo)|Q(folio=formado)).count() if s else -1; maximo=C.objects.filter(version=1).aggregate(v=Max("consecutivo"))["v"] or 0; print({"clave": getattr(s,"clave",None), "ancho_numerico": getattr(s,"ancho_numerico",None), "corte": getattr(s,"ultimo_consecutivo_protegido",None), "siguiente": getattr(s,"siguiente_consecutivo",None), "siguiente_folio": formado, "maximo_cotizacion_base": maximo, "registros_centrales": R.objects.filter(serie_folio=s).count() if s else -1, "registros_prefijo_inconsistente": inconsistentes, "conflictos_siguiente": conflicto}); ok=bool(s and s.activa and s.conciliada and s.confirmacion_administrativa and s.ultimo_consecutivo_protegido is not None and s.siguiente_consecutivo>s.ultimo_consecutivo_protegido and s.ancho_numerico==esperado and inconsistentes==0 and conflicto==0 and maximo<s.siguiente_consecutivo); raise SystemExit(0 if ok else 3)' \
   || die "No se pudo consultar la serie configurada."
 
 printf 'PREFLIGHT_SOLO_LECTURA_OK\n'

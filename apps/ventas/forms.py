@@ -100,11 +100,53 @@ class ClienteForm(forms.ModelForm):
     )
 
     def __init__(self, *args, **kwargs):
+        # Se usa en las vistas de alta y edicion; fuera de ellas el valor
+        # conservador es no permitir promociones manuales.
+        usuario = kwargs.pop("usuario", None)
         requerir_datos_expediente = kwargs.pop("requerir_datos_expediente", False)
         super().__init__(*args, **kwargs)
+        self._puede_asignar_frecuente = bool(
+            usuario is not None
+            and getattr(usuario, "is_authenticated", False)
+            and getattr(usuario, "is_active", False)
+            and getattr(usuario, "is_superuser", False)
+        )
+        ya_es_frecuente = bool(
+            self.instance.pk
+            and self.instance.tipo_cliente == Cliente.TipoCliente.FRECUENTE
+        )
+        if not self._puede_asignar_frecuente:
+            # Una ficha ya FRECUENTE puede seguir editandose sin cambiar tipo.
+            # Los demas usuarios no pueden crear ni promover clientes a FRECUENTE,
+            # incluso enviando un POST alterado que omita el selector de pantalla.
+            if not ya_es_frecuente:
+                self.fields["tipo_cliente"].choices = [
+                    (valor, etiqueta)
+                    for valor, etiqueta in self.fields["tipo_cliente"].choices
+                    if valor != Cliente.TipoCliente.FRECUENTE
+                ]
+            self.fields["tipo_cliente"].help_text = (
+                "Cliente frecuente se asigna al completar tres expedientes "
+                "tecnicamente concluidos y conciliados."
+            )
         if requerir_datos_expediente:
             self.fields["contacto_nombre"].required = True
             self.fields["direccion_servicio"].required = True
+
+    def clean_tipo_cliente(self):
+        tipo = self.cleaned_data["tipo_cliente"]
+        if tipo == Cliente.TipoCliente.FRECUENTE:
+            ya_es_frecuente = bool(
+                self.instance.pk
+                and self.instance.tipo_cliente == Cliente.TipoCliente.FRECUENTE
+            )
+            if not self._puede_asignar_frecuente and not ya_es_frecuente:
+                raise forms.ValidationError(
+                    "La categoria frecuente se asigna automaticamente al "
+                    "completar tres servicios; la reclasificacion manual "
+                    "esta reservada al superusuario tecnico."
+                )
+        return tipo
 
     class Meta:
         model = Cliente
@@ -986,6 +1028,12 @@ class CotizacionDetalleManualForm(forms.ModelForm):
                 self.instance.costo_unitario or Decimal("0.00")
             )
             self.fields["costo_unitario"].initial = self.instance.precio_unitario
+
+    def clean_unidad(self):
+        unidad = str(self.cleaned_data.get("unidad") or "").strip().upper()
+        if not unidad or len(unidad) > 30:
+            raise forms.ValidationError("La unidad debe tener de 1 a 30 caracteres.")
+        return unidad
 
     def clean(self):
         cleaned = super().clean()

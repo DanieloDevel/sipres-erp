@@ -61,7 +61,7 @@
 .almacen-page-description {
     max-width: 760px;
 
-    margin: 3px 0 0;
+    margin: var(--sipres-space-compact) 0 0;
 
     color: var(--color-text-muted);
 

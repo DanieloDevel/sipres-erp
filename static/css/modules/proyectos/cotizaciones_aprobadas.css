@@ -1,10 +1,43 @@
 .proyectos-cotizaciones-page {
-    gap: 14px;
-    padding: 14px 16px;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.proyectos-cotizaciones-page .sipres-page-header {
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+}
+
+.proyectos-cotizaciones-page .sipres-page-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.proyectos-cotizaciones-page .sipres-page-title i,
+.proyectos-cotizaciones-page .sipres-page-eyebrow i {
+    color: var(--sipres-primary);
+}
+
+.proyectos-cotizaciones-panel {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+}
+
+.proyectos-cotizaciones-panel > .sipres-panel__body {
+    min-width: 0;
+    padding: 16px;
 }
 
 .proyectos-cotizaciones-list {
     display: grid;
+    min-width: 0;
     gap: 10px;
 }
 
@@ -13,6 +46,11 @@
     align-items: center;
     justify-content: space-between;
     gap: 20px;
+    min-width: 0;
+    padding: 14px 16px;
+    background: #fff;
+    border: 1px solid var(--sipres-border, #d9e0ea);
+    border-radius: 10px;
 }
 
 .proyectos-cotizacion-main {
@@ -81,10 +119,10 @@
 }
 
 .proyectos-cotizaciones-empty {
-    padding: 28px 18px;
+    min-height: 0;
+    padding: 28px 20px;
     text-align: center;
     color: var(--sipres-muted);
-    border-style: dashed;
 }
 
 .proyectos-cotizaciones-empty i {
@@ -104,19 +142,38 @@
 }
 
 @media (max-width: 850px) {
-    .proyectos-cotizaciones-page { padding: 12px; }
+    .proyectos-cotizaciones-panel > .sipres-panel__body {
+        padding: 12px;
+    }
+
     .proyectos-cotizacion-card {
         align-items: stretch;
         flex-direction: column;
+        gap: 14px;
     }
+
     .proyectos-cotizacion-actions {
         width: 100%;
         flex-direction: row;
         flex-wrap: wrap;
     }
+
     .proyectos-cotizacion-actions form,
     .proyectos-cotizacion-actions .sipres-btn {
         width: auto;
         flex: 1 1 190px;
+    }
+}
+
+@media (max-width: 520px) {
+    .proyectos-cotizaciones-panel > .sipres-panel__body,
+    .proyectos-cotizacion-card {
+        padding: 12px;
+    }
+
+    .proyectos-cotizacion-actions form,
+    .proyectos-cotizacion-actions .sipres-btn {
+        width: 100%;
+        flex-basis: 100%;
     }
 }

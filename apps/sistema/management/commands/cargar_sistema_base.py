@@ -222,6 +222,10 @@ class Command(BaseCommand):
             'puede_administrar_folios',
             'puede_administrar_emisores',
             'puede_administrar_configuracion_fiscal',
+            'puede_crear_prefactura', 'puede_editar_prefactura',
+            'puede_consultar_todas_prefacturas', 'puede_reasignar_prefactura',
+            'puede_confirmar_envio_prefactura',
+            'puede_registrar_aceptacion_prefactura',
             'puede_ver_logs_operativos', 'puede_preparar_material',
             'puede_entregar_material', 'puede_conciliar_devolucion',
             'puede_ajustar_inventario', 'puede_trasladar_inventario',
@@ -241,6 +245,17 @@ class Command(BaseCommand):
                     permiso.puede_editar = rol.jerarquia != RolSistema.Jerarquia.AUXILIAR_AREA
                     permiso.puede_autorizar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
                     permiso.puede_enviar = rol.jerarquia == RolSistema.Jerarquia.JEFE_AREA
+                # Política institucional de Finanzas: todas las jerarquías de
+                # Ventas preparan y editan sus propios borradores. Las reglas
+                # de propiedad, estado y elegibilidad siguen en los servicios
+                # de prefacturación; no se derivan facultades fiscales extra.
+                if (
+                    rol.area == RolSistema.AreaSistema.VENTAS
+                    and modulo.clave == 'FINANZAS'
+                ):
+                    permiso.puede_ver = True
+                    permiso.puede_crear_prefactura = True
+                    permiso.puede_editar_prefactura = True
                 if rol.area == RolSistema.AreaSistema.TECNICOS and modulo.clave == 'CENTRO_REPORTES':
                     permiso.puede_ver = True
                 if rol.area == RolSistema.AreaSistema.CHOFERES and modulo.clave == 'PARQUE_VEHICULAR':

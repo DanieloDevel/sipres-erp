@@ -4,9 +4,9 @@
 {% block title %}Seguimiento de servicios{% endblock %}
 
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/modules/ventas/seguimiento/index.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/seguimiento/index.css' %}?v=20261120.1">
 
-<section class="seguimiento-page">
+<section class="seguimiento-page sipres-ui2-approved">
     <div class="seguimiento-header">
         <div>
             <span class="seguimiento-eyebrow">
@@ -21,107 +21,160 @@
     </div>
 
     <div class="seguimiento-kpis">
-        <div class="seguimiento-kpi">
-            <span>En proceso</span>
-            <strong>{{ kpis.en_proceso }}</strong>
-            <i class="bi bi-arrow-repeat"></i>
+        <div class="seguimiento-kpi sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                <span>En proceso</span>
+            </div>
+            <div class="sipres-panel__body">
+                <strong>{{ kpis.en_proceso }}</strong>
+            </div>
         </div>
 
-        <div class="seguimiento-kpi seguimiento-kpi-alerta">
-            <span>Requieren atención</span>
-            <strong>{{ kpis.requiere_atencion }}</strong>
-            <i class="bi bi-exclamation-triangle"></i>
+        <div class="seguimiento-kpi sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <span>Requieren atención</span>
+            </div>
+            <div class="sipres-panel__body">
+                <strong>{{ kpis.requiere_atencion }}</strong>
+            </div>
         </div>
 
-        <div class="seguimiento-kpi">
-            <span>Terminados</span>
-            <strong>{{ kpis.terminados }}</strong>
-            <i class="bi bi-check-circle"></i>
+        <div class="seguimiento-kpi sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header">
+                <i class="bi bi-check-circle" aria-hidden="true"></i>
+                <span>Terminados</span>
+            </div>
+            <div class="sipres-panel__body">
+                <strong>{{ kpis.terminados }}</strong>
+            </div>
         </div>
 
-        <div class="seguimiento-kpi">
-            <span>Total visible</span>
-            <strong>{{ kpis.total }}</strong>
-            <i class="bi bi-list-check"></i>
+        <div class="seguimiento-kpi sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header">
+                <i class="bi bi-list-check" aria-hidden="true"></i>
+                <span>Total visible</span>
+            </div>
+            <div class="sipres-panel__body">
+                <strong>{{ kpis.total }}</strong>
+            </div>
         </div>
     </div>
 
     <form method="get"
           id="seguimientoFilters"
-          class="seguimiento-filtros"
+          class="seguimiento-tools"
           autocomplete="off">
 
         <input type="hidden" name="embed" value="1">
 
-        <div class="seguimiento-filtro seguimiento-filtro-busqueda">
-            <label for="seguimiento-q">Buscar</label>
+        <div class="seguimiento-toolbar">
+          <div class="seguimiento-filtro seguimiento-filtro-busqueda">
+            <label class="visually-hidden" for="seguimiento-q">Buscar servicios en esta página</label>
             <div class="seguimiento-input-icon">
                 <i class="bi bi-search"></i>
                 <input id="seguimiento-q"
+                       class="form-control"
                        type="search"
                        name="q"
                        value="{{ q }}"
-                       placeholder="Expediente, cliente, cotización, asunto o Site Survey">
+                       placeholder="Buscar cliente, asunto o expediente..."
+                       data-sipres-live-search
+                       data-sipres-live-search-target="#seguimientoServiciosTable"
+                       data-sipres-live-search-empty="#seguimientoLiveEmpty"
+                       data-sipres-live-search-status="#seguimientoLiveStatus"
+                       data-sipres-live-search-label="servicios"
+                       aria-describedby="seguimientoLiveStatus">
             </div>
+          </div>
+          <button type="button"
+                  class="sipres-btn sipres-btn-outline seguimiento-filter-button"
+                  data-bs-toggle="modal"
+                  data-bs-target="#modalFiltrosSeguimiento"
+                  {% if etapa or responsable or estado_general %}aria-label="Filtros activos"{% endif %}>
+              <i class="bi bi-funnel" aria-hidden="true"></i>
+              Filtros
+              {% if etapa or responsable or estado_general %}<span class="sipres-filter-indicator" aria-hidden="true"></span>{% endif %}
+          </button>
         </div>
 
-        <div class="seguimiento-filtro">
-            <label for="seguimiento-etapa">Etapa</label>
-            <select id="seguimiento-etapa" name="etapa">
-                <option value="">Todas</option>
-                {% for value, label in etapas %}
-                <option value="{{ value }}" {% if etapa == value %}selected{% endif %}>
-                    {{ label }}
-                </option>
-                {% endfor %}
-            </select>
+        <div class="modal fade sipres-modal sipres-filter-modal seguimiento-filter-modal"
+             id="modalFiltrosSeguimiento"
+             tabindex="-1"
+             aria-labelledby="modalFiltrosSeguimientoTitulo"
+             aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+              <div class="modal-header">
+                <div class="sipres-modal__heading">
+                  <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-funnel"></i></span>
+                  <div>
+                    <h2 class="sipres-modal__title" id="modalFiltrosSeguimientoTitulo">Filtros</h2>
+                    <p class="sipres-filter-modal__subtitle">Acota el seguimiento por etapa, responsable o estado.</p>
+                  </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+              </div>
+              <div class="modal-body">
+                <div class="seguimiento-filter-grid">
+                  <div class="seguimiento-filtro">
+                    <label for="seguimiento-etapa">Etapa</label>
+                    <select id="seguimiento-etapa" name="etapa" class="form-select">
+                      <option value="">Todas</option>
+                      {% for value, label in etapas %}
+                      <option value="{{ value }}" {% if etapa == value %}selected{% endif %}>{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="seguimiento-filtro">
+                    <label for="seguimiento-responsable">Responsable</label>
+                    <select id="seguimiento-responsable" name="responsable" class="form-select">
+                      <option value="">Todos</option>
+                      {% for value, label in responsables %}
+                      <option value="{{ value }}" {% if responsable == value %}selected{% endif %}>{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="seguimiento-filtro">
+                    <label for="seguimiento-estado">Estado</label>
+                    <select id="seguimiento-estado" name="estado_general" class="form-select">
+                      <option value="">Todos</option>
+                      {% for value, label in estados_generales %}
+                      <option value="{{ value }}" {% if estado_general == value %}selected{% endif %}>{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <a href="{% url 'ventas:seguimiento_servicios' %}?embed=1" class="sipres-btn sipres-btn-secondary">
+                  <i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar filtros
+                </a>
+                <button type="submit" class="sipres-btn sipres-btn-primary">
+                  <i class="bi bi-funnel" aria-hidden="true"></i> Aplicar filtros
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
-
-        <div class="seguimiento-filtro">
-            <label for="seguimiento-responsable">Responsable</label>
-            <select id="seguimiento-responsable" name="responsable">
-                <option value="">Todos</option>
-                {% for value, label in responsables %}
-                <option value="{{ value }}" {% if responsable == value %}selected{% endif %}>
-                    {{ label }}
-                </option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <div class="seguimiento-filtro">
-            <label for="seguimiento-estado">Estado</label>
-            <select id="seguimiento-estado" name="estado_general">
-                <option value="">Todos</option>
-                {% for value, label in estados_generales %}
-                <option value="{{ value }}" {% if estado_general == value %}selected{% endif %}>
-                    {{ label }}
-                </option>
-                {% endfor %}
-            </select>
-        </div>
-
-        {% if q or etapa or responsable or estado_general %}
-        <div class="seguimiento-limpiar-wrap">
-            <a href="{% url 'ventas:seguimiento_servicios' %}?embed=1"
-               class="btn btn-outline-secondary">
-                <i class="bi bi-x-circle"></i>
-                Limpiar
-            </a>
-        </div>
-        {% endif %}
     </form>
 
-    <div class="seguimiento-card">
-        <div class="seguimiento-card-header">
+    <section class="seguimiento-card sipres-panel sipres-panel--table">
+        <div class="seguimiento-card-header sipres-panel__header">
             <div>
                 <h2>Servicios</h2>
-                <p>{{ total_resultados }} resultado{{ total_resultados|pluralize:"s" }}</p>
+                <p id="seguimientoLiveStatus"
+                   role="status"
+                   aria-live="polite"
+                   data-server-total="{{ total_resultados }}">
+                    {{ page_obj|length }} servicio{{ page_obj|length|pluralize:"s" }} visible{{ page_obj|length|pluralize:"s" }} en esta página{% if page_obj.paginator.num_pages > 1 %} · {{ total_resultados }} resultados del servidor{% endif %}.
+                </p>
             </div>
         </div>
 
-        <div class="table-responsive">
-            <table class="seguimiento-table">
+        <div class="table-responsive sipres-panel__body sipres-panel__body--flush">
+            <table class="seguimiento-table sipres-table" id="seguimientoServiciosTable">
                 <thead>
                     <tr>
                         <th>Servicio</th>
@@ -139,7 +192,7 @@
 
                 <tbody>
                 {% for fila in page_obj %}
-                    <tr>
+                    <tr data-search="{{ fila.cliente|default:'' }} {{ fila.asunto|default:'' }} {{ fila.folio|default:'' }}">
                         <td>
                             <div class="seguimiento-servicio">
                                 {% if fila.tipo_raiz == "SITE_SURVEY_PENDIENTE" %}
@@ -159,7 +212,8 @@
                         <td>
                             <div class="seguimiento-cliente">
                                 <strong>{{ fila.cliente|default:"Sin cliente" }}</strong>
-                                <small>{{ fila.asunto|default:"Sin descripción" }}</small>
+                                <small class="seguimiento-descripcion"
+                                       data-full-description="{{ fila.asunto|default:'Sin descripción' }}">{{ fila.asunto|default:"Sin descripción"|striptags|truncatechars:151 }}</small>
                             </div>
                         </td>
 
@@ -241,6 +295,15 @@
                         </td>
                     </tr>
                 {% endfor %}
+                    <tr id="seguimientoLiveEmpty" hidden>
+                        <td colspan="10">
+                            <div class="seguimiento-empty" role="status">
+                                <i class="bi bi-search" aria-hidden="true"></i>
+                                <strong>No se encontraron servicios</strong>
+                                <span>Prueba con otro cliente, asunto o expediente.</span>
+                            </div>
+                        </td>
+                    </tr>
                 </tbody>
             </table>
         </div>
@@ -264,8 +327,8 @@
             {% endif %}
         </nav>
         {% endif %}
-    </div>
+    </section>
 </section>
 
-<script src="{% static 'js/modules/ventas/seguimiento/index.js' %}?v=1"></script>
+<script src="{% static 'js/modules/ventas/seguimiento/index.js' %}?v=20261120.1"></script>
 {% endblock %}

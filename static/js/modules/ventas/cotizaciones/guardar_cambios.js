@@ -25,6 +25,56 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const detallesDirty = new Set();
 
+    // La unidad comercial es texto libre, pero siempre en MAYÚSCULAS.
+    // El listener en captura normaliza antes de que se marque la fila dirty.
+    function normalizarUnidadControl(control) {
+        if (!control || control.readOnly || control.disabled) return;
+        const original = control.value;
+        const mayusculas = original.toUpperCase();
+        if (original === mayusculas) return;
+        const inicio = control.selectionStart;
+        const fin = control.selectionEnd;
+        control.value = mayusculas;
+        if (inicio !== null && fin !== null) {
+            try { control.setSelectionRange(inicio, fin); } catch (_err) { /* Sin selección */ }
+        }
+    }
+
+    document.addEventListener("input", function (event) {
+        if (event.target.matches('[data-cotizador-unidad], #modalConceptoManual input[name="unidad"]')) {
+            normalizarUnidadControl(event.target);
+        }
+    }, true);
+
+    // Servicios antiguos con PZA: propuesta visible y pendiente de guardar.
+    // Nunca se modifica una cotización bloqueada ni la base de datos al abrir la página.
+    document.querySelectorAll('input[data-cotizador-unidad][data-servicio="1"]')
+        .forEach(function (control) {
+            if (control.readOnly || control.disabled) return;
+            if (!["PZA", ""].includes(control.value.trim().toUpperCase())) return;
+            control.value = "SERV";
+            control.title = "Sugerencia SERV aplicada; pulsa Guardar cambios para conservarla";
+            // Diferimos el evento para que los oyentes del sistema de guardado estén listos.
+            queueMicrotask(function () {
+                control.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+        });
+
+    // El formulario de alta manual mantiene la misma normalización.
+    const modalManual = document.querySelector("#modalConceptoManual");
+    if (modalManual) {
+        const tipoManual = modalManual.querySelector('[name="tipo"]');
+        const unidadManual = modalManual.querySelector('input[name="unidad"]');
+        if (tipoManual && unidadManual) {
+            tipoManual.addEventListener("change", function () {
+                if (["SERVICIO", "MANO_OBRA"].includes(tipoManual.value)
+                    && ["PZA", ""].includes(unidadManual.value.trim().toUpperCase())) {
+                    unidadManual.value = "SERV";
+                }
+            });
+        }
+    }
+
     let guardando = false;
 
 
@@ -294,6 +344,12 @@ document.addEventListener("DOMContentLoaded", function () {
                     "clave_sat"
                 ),
 
+            unidad:
+                obtenerValor(
+                    detalleId,
+                    "unidad"
+                ),
+
             costo_unitario:
                 obtenerValor(
                     detalleId,
@@ -359,6 +415,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const campos = [
             "cantidad",
             "clave_sat",
+            "unidad",
             "costo_unitario",
             "precio_unitario",
             "porcentaje_ganancia",

@@ -7,61 +7,272 @@
 {% block navigation_context_data %}{% url 'ventas:index' as nav_module_url %}{% url 'ventas:site_surveys_asignacion_index' as nav_section_url %}{% sipres_navigation_context 'ventas' 'asignacion-sitesurveys' 'Asignación de cotizaciones' 'Ventas' nav_module_url 'Asignación' nav_section_url 'ventas-asignacion-sitesurveys' %}{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/site_surveys.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/site_surveys.css' %}?v=20261121.1">
 {% endblock %}
 {% block content %}
-<main class="ui-page ventas-page site-surveys-page">
-  <header class="ui-header site-surveys-header"><div>
-    <span class="ui-eyebrow"><i class="bi bi-person-check"></i> Ventas</span>
-    <h1>Asignación de cotizaciones</h1>
-    <p>Revisa el levantamiento, registra o vincula el cliente y crea el expediente para asignar cotizador.</p>
-  </div><div class="ui-header-actions"><a class="btn btn-outline-secondary" href="{% url 'ventas:site_surveys_index' %}?embed=1"><i class="bi bi-clipboard-data"></i> Recepción de Site Surveys</a></div></header>
+<main class="ventas-page site-surveys-page site-surveys-assignment-page sipres-page sipres-ui2-approved">
+  <header class="sipres-page-header site-surveys-assignment-header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow"><i class="bi bi-person-check" aria-hidden="true"></i> Ventas</span>
+      <h1 class="sipres-page-title"><i class="bi bi-person-check" aria-hidden="true"></i> Asignación de cotizaciones</h1>
+      <p class="sipres-page-subtitle">Revisa el levantamiento, registra o vincula el cliente y crea el expediente para asignar cotizador.</p>
+    </div>
+    <div class="sipres-page-actions">
+      <button type="button"
+              class="sipres-btn sipres-btn-secondary"
+              data-bs-toggle="modal"
+              data-bs-target="#siteSurveyAssignmentFiltersModal"
+              aria-controls="siteSurveyAssignmentFiltersModal">
+        <i class="bi bi-funnel" aria-hidden="true"></i>
+        Filtros
+        {% if etapa %}<span class="site-surveys-filter-indicator" aria-label="Filtro activo"></span>{% endif %}
+      </button>
+      <a class="sipres-btn sipres-btn-secondary" href="{% url 'ventas:site_surveys_index' %}?embed=1">
+        <i class="bi bi-clipboard-data" aria-hidden="true"></i>
+        Recepción de Site Surveys
+      </a>
+    </div>
+  </header>
 
-  <section class="site-survey-kpis" aria-label="Resumen de trabajo">
-    <article><i class="bi bi-file-earmark-text"></i><div><strong>{{ resumen.recibidos }}</strong><span>Recibidos</span></div></article>
-    <article class="is-warning"><i class="bi bi-clock"></i><div><strong>{{ resumen.pendientes_revision }}</strong><span>Pendientes de revisar</span></div></article>
-    <article class="is-primary"><i class="bi bi-person-plus"></i><div><strong>{{ resumen.por_preparar }}</strong><span>Cliente o expediente pendiente</span></div></article>
-    <article class="is-success"><i class="bi bi-person-check"></i><div><strong>{{ resumen.con_expediente }}</strong><span>Expedientes creados</span></div></article>
+  <section class="site-surveys-assignment-kpis" aria-label="Resumen de trabajo">
+    <article class="sipres-panel sipres-panel--kpi site-surveys-assignment-kpi">
+      <div class="sipres-panel__header"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span>Recibidos</span></div>
+      <div class="sipres-panel__body"><strong>{{ resumen.recibidos }}</strong></div>
+    </article>
+    <article class="sipres-panel sipres-panel--kpi site-surveys-assignment-kpi">
+      <div class="sipres-panel__header"><i class="bi bi-clock" aria-hidden="true"></i><span>Pendientes de revisar</span></div>
+      <div class="sipres-panel__body"><strong>{{ resumen.pendientes_revision }}</strong></div>
+    </article>
+    <article class="sipres-panel sipres-panel--kpi site-surveys-assignment-kpi">
+      <div class="sipres-panel__header"><i class="bi bi-person-plus" aria-hidden="true"></i><span>Cliente o expediente pendiente</span></div>
+      <div class="sipres-panel__body"><strong>{{ resumen.por_preparar }}</strong></div>
+    </article>
+    <article class="sipres-panel sipres-panel--kpi site-surveys-assignment-kpi">
+      <div class="sipres-panel__header"><i class="bi bi-person-check" aria-hidden="true"></i><span>Expedientes creados</span></div>
+      <div class="sipres-panel__body"><strong>{{ resumen.con_expediente }}</strong></div>
+    </article>
   </section>
 
-  <section class="ui-card site-surveys-workspace">
-    <form method="get" class="site-survey-filters">
-      <input type="hidden" name="embed" value="1">
-      <div class="site-survey-search"><i class="bi bi-search"></i><input type="search" name="q" class="form-control" value="{{ q }}" placeholder="Folio, cliente, proyecto o expediente" aria-label="Buscar"></div>
-      <select name="etapa" class="form-select" aria-label="Etapa"><option value="">Todas las etapas</option><option value="PENDIENTE_REVISION" {% if etapa == 'PENDIENTE_REVISION' %}selected{% endif %}>Por revisar</option><option value="PREPARACION" {% if etapa == 'PREPARACION' %}selected{% endif %}>Por preparar</option><option value="ASIGNADO" {% if etapa == 'ASIGNADO' %}selected{% endif %}>Con expediente</option></select>
-      <button class="btn btn-primary" type="submit"><i class="bi bi-funnel"></i> Filtrar</button>
-      <a class="btn btn-outline-secondary" href="{% url 'ventas:site_surveys_asignacion_index' %}?embed=1">Limpiar</a>
-    </form>
-    <div class="table-responsive"><table class="table ui-table site-surveys-table align-middle"><thead><tr>
-      <th>Site Survey</th><th>Cliente / proyecto</th><th>Etapa real</th><th>Expediente</th><th>Cotizador responsable</th><th class="text-end">Acción</th>
-    </tr></thead><tbody>
-      {% for item in site_surveys %}<tr>
-        <td><strong>{{ item.folio_externo }}</strong><small>{{ item.recibido_en|date:'d/m/Y H:i' }}</small></td>
-        <td><strong>{{ item.cliente_nombre }}</strong><small>{{ item.titulo_proyecto|truncatechars:75 }}</small></td>
-        <td>{% if item.expediente_id %}<span class="site-status is-success">Expediente creado</span>{% elif not item.fecha_revision %}<span class="site-status is-warning">Por revisar</span>{% elif not item.cliente_vinculado_id %}<span class="site-status is-primary">Registrar cliente</span>{% else %}<span class="site-status is-primary">Crear expediente</span>{% endif %}</td>
-        <td>{% if item.expediente %}{{ item.expediente.folio }}{% else %}—{% endif %}</td>
-        <td>{% if item.expediente and item.expediente.cotizador_responsable %}{{ item.expediente.cotizador_responsable.get_full_name|default:item.expediente.cotizador_responsable.username }}{% else %}—{% endif %}</td>
-        <td class="text-end"><div class="site-row-actions">
-          {% if item.expediente_id %}
-            <button type="button" class="btn btn-sm btn-outline-primary js-reasignar-expediente" data-bs-toggle="offcanvas" data-bs-target="#drawerReasignacion" aria-controls="drawerReasignacion" data-url="{% url 'ventas:site_survey_reasignar_expediente' item.pk %}" data-folio="{{ item.expediente.folio }}" data-cliente="{{ item.cliente_nombre }}" data-responsable-id="{{ item.expediente.cotizador_responsable_id|default:'' }}"><i class="bi bi-arrow-left-right"></i> Reasignar</button>
-          {% else %}
-            <a class="btn btn-sm btn-primary" href="{% url 'ventas:site_survey_detail' item.pk %}?embed=1" data-open-tab="true" data-tab-id="site-survey-{{ item.pk }}" data-tab-title="Site Survey {{ item.folio_externo }}" data-tab-icon="bi-clipboard-data" data-tab-url="{% url 'ventas:site_survey_detail' item.pk %}?embed=1"><i class="bi bi-arrow-right-circle"></i> {% if not item.fecha_revision %}Revisar{% elif not item.cliente_vinculado_id %}Registrar cliente{% else %}Crear expediente{% endif %}</a>
+  <form method="get" id="siteSurveyAssignmentFilters" class="site-surveys-assignment-search" role="search">
+    <input type="hidden" name="embed" value="1">
+    <div class="site-surveys-assignment-search__field">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input id="siteSurveyAssignmentSearch"
+             type="search"
+             name="q"
+             class="form-control"
+             value="{{ q }}"
+             placeholder="Buscar Site Survey, cliente, proyecto o expediente..."
+             aria-label="Buscar Site Survey, cliente, proyecto o expediente"
+             aria-controls="siteSurveyAssignmentTable"
+             aria-describedby="siteSurveyAssignmentSearchHelp siteSurveyAssignmentSearchStatus"
+             autocomplete="off"
+             data-sipres-live-search
+             data-sipres-live-search-target="#siteSurveyAssignmentTable"
+             data-sipres-live-search-empty="#siteSurveyAssignmentLocalEmpty"
+             data-sipres-live-search-status="#siteSurveyAssignmentSearchStatus"
+             data-sipres-live-search-label="levantamientos">
+    </div>
+    <p id="siteSurveyAssignmentSearchHelp" class="site-surveys-assignment-search__help">
+      Filtra las filas cargadas; presiona Enter o aplica los filtros para consultar todos los registros del servidor.
+    </p>
+    <p id="siteSurveyAssignmentSearchStatus" class="site-surveys-assignment-search__status" role="status" aria-live="polite"></p>
+  </form>
+
+  <section class="sipres-panel sipres-panel--table site-surveys-assignment-panel" aria-labelledby="siteSurveyAssignmentPanelTitle">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="siteSurveyAssignmentPanelTitle"><i class="bi bi-diagram-3" aria-hidden="true"></i> Site Surveys y asignaciones</h2>
+        <p>Levantamientos recibidos y responsables de cotización.</p>
+      </div>
+    </div>
+    <div class="sipres-panel__body">
+      {% if site_surveys %}
+      <div class="sipres-table-wrap site-surveys-assignment-table-wrap">
+        <table id="siteSurveyAssignmentTable" class="sipres-table site-surveys-table align-middle">
+          <thead>
+            <tr>
+              <th>Site Survey</th>
+              <th>Cliente / proyecto</th>
+              <th>Etapa real</th>
+              <th>Expediente</th>
+              <th>Cotizador responsable</th>
+              <th class="text-end">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in site_surveys %}
+            <tr data-search="{{ item.folio_externo }} {{ item.cliente_nombre }} {{ item.titulo_proyecto }} {% if item.expediente %}{{ item.expediente.folio }}{% endif %}">
+              <td><strong>{{ item.folio_externo }}</strong><small>{{ item.recibido_en|date:'d/m/Y H:i' }}</small></td>
+              <td><strong>{{ item.cliente_nombre }}</strong><small title="{{ item.titulo_proyecto }}">{{ item.titulo_proyecto|truncatechars:150 }}</small></td>
+              <td>
+                {% if item.expediente_id %}
+                <span class="site-status is-success">Expediente creado</span>
+                {% elif not item.fecha_revision %}
+                <span class="site-status is-warning">Por revisar</span>
+                {% elif not item.cliente_vinculado_id %}
+                <span class="site-status is-primary">Registrar cliente</span>
+                {% else %}
+                <span class="site-status is-primary">Crear expediente</span>
+                {% endif %}
+              </td>
+              <td>{% if item.expediente %}{{ item.expediente.folio }}{% else %}—{% endif %}</td>
+              <td>{% if item.expediente and item.expediente.cotizador_responsable %}{{ item.expediente.cotizador_responsable.get_full_name|default:item.expediente.cotizador_responsable.username }}{% else %}—{% endif %}</td>
+              <td class="text-end">
+                <div class="site-row-actions">
+                  {% if item.expediente_id %}
+                  <button type="button"
+                          class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action js-reasignar-expediente"
+                          data-bs-toggle="offcanvas"
+                          data-bs-target="#drawerReasignacion"
+                          aria-controls="drawerReasignacion"
+                          data-url="{% url 'ventas:site_survey_reasignar_expediente' item.pk %}"
+                          data-folio="{{ item.expediente.folio }}"
+                          data-cliente="{{ item.cliente_nombre }}"
+                          data-responsable-id="{{ item.expediente.cotizador_responsable_id|default:'' }}"
+                          data-responsable-nombre="{% if item.expediente.cotizador_responsable %}{{ item.expediente.cotizador_responsable.get_full_name|default:item.expediente.cotizador_responsable.username }}{% endif %}">
+                    <i class="bi bi-arrow-left-right" aria-hidden="true"></i> Reasignar
+                  </button>
+                  {% else %}
+                  <a class="sipres-btn sipres-btn-primary sipres-btn-sm sipres-btn-table-action"
+                     href="{% url 'ventas:site_survey_detail' item.pk %}?embed=1"
+                     data-open-tab="true"
+                     data-tab-id="site-survey-{{ item.pk }}"
+                     data-tab-title="Site Survey {{ item.folio_externo }}"
+                     data-tab-icon="bi-clipboard-data"
+                     data-tab-url="{% url 'ventas:site_survey_detail' item.pk %}?embed=1">
+                    <i class="bi bi-arrow-right-circle" aria-hidden="true"></i>
+                    {% if not item.fecha_revision %}Revisar{% elif not item.cliente_vinculado_id %}Registrar cliente{% else %}Crear expediente{% endif %}
+                  </a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div id="siteSurveyAssignmentLocalEmpty" class="sipres-empty-state site-surveys-assignment-empty" hidden>
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <strong>No se encontraron levantamientos</strong>
+        <p>No hay coincidencias entre los registros cargados en esta página.</p>
+      </div>
+      {% else %}
+      <div class="sipres-empty-state site-surveys-assignment-empty">
+        <i class="bi bi-inbox" aria-hidden="true"></i>
+        <strong>No hay Site Surveys para esta selección</strong>
+        <p>Los levantamientos aparecerán aquí cuando cumplan los filtros aplicados.</p>
+      </div>
+      {% endif %}
+
+      {% if site_surveys.paginator.num_pages > 1 %}
+      <nav class="site-survey-pagination" aria-label="Paginación">
+        <span>{{ site_surveys.paginator.count }} levantamientos</span>
+        <div>
+          {% if site_surveys.has_previous %}
+          <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&page={{ site_surveys.previous_page_number }}&q={{ q|urlencode }}&etapa={{ etapa|urlencode }}">Anterior</a>
           {% endif %}
-        </div></td>
-      </tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-5">No hay Site Surveys para esta selección.</td></tr>{% endfor %}
-    </tbody></table></div>
-    {% if site_surveys.paginator.num_pages > 1 %}<nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Paginación"><span>{{ site_surveys.paginator.count }} levantamientos</span><div class="d-flex gap-2">{% if site_surveys.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?embed=1&page={{ site_surveys.previous_page_number }}&q={{ q|urlencode }}&etapa={{ etapa|urlencode }}">Anterior</a>{% endif %}<span class="small align-self-center">Página {{ site_surveys.number }} de {{ site_surveys.paginator.num_pages }}</span>{% if site_surveys.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?embed=1&page={{ site_surveys.next_page_number }}&q={{ q|urlencode }}&etapa={{ etapa|urlencode }}">Siguiente</a>{% endif %}</div></nav>{% endif %}
+          <span class="small">Página {{ site_surveys.number }} de {{ site_surveys.paginator.num_pages }}</span>
+          {% if site_surveys.has_next %}
+          <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&page={{ site_surveys.next_page_number }}&q={{ q|urlencode }}&etapa={{ etapa|urlencode }}">Siguiente</a>
+          {% endif %}
+        </div>
+      </nav>
+      {% endif %}
+    </div>
   </section>
 </main>
-<div class="offcanvas offcanvas-end" tabindex="-1" id="drawerReasignacion" aria-labelledby="tituloDrawerReasignacion">
-  <div class="offcanvas-header"><h5 id="tituloDrawerReasignacion">Reasignar expediente</h5><button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button></div>
-  <form method="post" class="offcanvas-body d-flex flex-column js-form-reasignar-expediente" action="">{% csrf_token %}
-    <p class="text-muted">Cambiar únicamente el cotizador responsable del expediente, sin alterar la cotización.</p>
-    <div class="alert alert-light"><strong class="js-reasignar-folio"></strong><div class="js-reasignar-cliente"></div></div>
-    <label class="form-label" for="nuevoCotizador">Cotizador responsable</label><select class="form-select" name="cotizador" id="nuevoCotizador" required><option value="">Seleccionar cotizador…</option>{% for cotizador in cotizadores %}<option value="{{ cotizador.pk }}">{{ cotizador.get_full_name|default:cotizador.username }}</option>{% endfor %}</select>
-    <label class="form-label mt-3" for="notaAsignacion">Motivo o comentario (opcional)</label><textarea class="form-control" name="comentario" id="notaAsignacion" rows="3" maxlength="500"></textarea>
-    <div class="mt-auto pt-4 d-flex gap-2 justify-content-end"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">Cancelar</button><button type="submit" class="btn btn-primary">Guardar reasignación</button></div>
+
+<div class="modal fade sipres-modal sipres-filter-modal site-surveys-assignment-filter-modal"
+     id="siteSurveyAssignmentFiltersModal"
+     tabindex="-1"
+     aria-labelledby="siteSurveyAssignmentFiltersTitle"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="sipres-modal__heading">
+          <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-funnel"></i></span>
+          <div>
+            <h2 class="sipres-modal__title" id="siteSurveyAssignmentFiltersTitle">Filtros de asignación</h2>
+            <p class="site-surveys-assignment-filter-modal__subtitle">Limita la bandeja según la etapa operativa.</p>
+          </div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label" for="siteSurveyAssignmentStage">Etapa</label>
+        <select id="siteSurveyAssignmentStage" name="etapa" class="form-select" form="siteSurveyAssignmentFilters" aria-label="Etapa">
+          <option value="">Todas las etapas</option>
+          <option value="PENDIENTE_REVISION" {% if etapa == 'PENDIENTE_REVISION' %}selected{% endif %}>Por revisar</option>
+          <option value="PREPARACION" {% if etapa == 'PREPARACION' %}selected{% endif %}>Por preparar</option>
+          <option value="ASIGNADO" {% if etapa == 'ASIGNADO' %}selected{% endif %}>Con expediente</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <a class="sipres-btn sipres-btn-secondary" href="{% url 'ventas:site_surveys_asignacion_index' %}?embed=1">Limpiar filtros</a>
+        <button type="submit" class="sipres-btn sipres-btn-primary" form="siteSurveyAssignmentFilters">
+          <i class="bi bi-check2" aria-hidden="true"></i> Aplicar filtros
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="offcanvas offcanvas-end site-survey-reassignment"
+     tabindex="-1"
+     id="drawerReasignacion"
+     aria-labelledby="tituloDrawerReasignacion"
+     data-bs-backdrop="true"
+     data-bs-keyboard="true">
+  <div class="offcanvas-header site-survey-reassignment__header">
+    <div>
+      <h2 id="tituloDrawerReasignacion"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Reasignar cotizador</h2>
+      <p>Cambia al responsable comercial sin alterar el expediente ni su cotización.</p>
+    </div>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+  </div>
+  <form method="post" class="offcanvas-body site-survey-reassignment__form js-form-reasignar-expediente" action="">
+    {% csrf_token %}
+    <div class="site-survey-reassignment__body">
+      <div class="site-survey-reassignment__summary" aria-label="Expediente seleccionado">
+        <i class="bi bi-folder2-open" aria-hidden="true"></i>
+        <dl>
+          <dt>Expediente</dt>
+          <dd class="js-reasignar-folio">—</dd>
+          <dt>Cliente</dt>
+          <dd class="js-reasignar-cliente">—</dd>
+          <dt>Cotizador actual</dt>
+          <dd class="js-reasignar-responsable">—</dd>
+        </dl>
+      </div>
+
+      <p class="site-survey-reassignment__notice">Selecciona únicamente al nuevo cotizador responsable. La cotización y la trazabilidad del expediente permanecen intactas.</p>
+
+      <div class="site-survey-reassignment__field">
+        <label class="form-label" for="nuevoCotizador">Nuevo cotizador responsable</label>
+        <select class="form-select" name="cotizador" id="nuevoCotizador" required>
+          <option value="">Seleccionar cotizador…</option>
+          {% for cotizador in cotizadores %}
+          <option value="{{ cotizador.pk }}">{{ cotizador.get_full_name|default:cotizador.username }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="site-survey-reassignment__field">
+        <label class="form-label" for="notaAsignacion">Motivo o comentario (opcional)</label>
+        <textarea class="form-control" name="comentario" id="notaAsignacion" rows="3" maxlength="500"></textarea>
+        <small class="form-text">Máximo 500 caracteres.</small>
+      </div>
+    </div>
+    <div class="site-survey-reassignment__footer">
+      <button type="button" class="sipres-btn sipres-btn-secondary" data-bs-dismiss="offcanvas">Cancelar</button>
+      <button type="submit" class="sipres-btn sipres-btn-primary js-reasignar-submit">
+        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+        Guardar reasignación
+      </button>
+    </div>
   </form>
 </div>
-<script src="{% static 'js/modules/ventas/asignacion_expedientes.js' %}?v=1"></script>
+<script src="{% static 'js/modules/ventas/asignacion_expedientes.js' %}?v=20261121.1"></script>
 {% endblock %}

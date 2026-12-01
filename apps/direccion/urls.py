@@ -57,6 +57,31 @@ urlpatterns = [
         name="autorizaciones_cotizaciones",
     ),
     path(
+        "autorizaciones/facturacion-postoperativa/",
+        views.autorizaciones_facturacion_index,
+        name="autorizaciones_facturacion",
+    ),
+    path(
+        "autorizaciones/facturacion-postoperativa/<int:pk>/",
+        views.autorizacion_facturacion_detalle,
+        name="autorizacion_facturacion_detalle",
+    ),
+    path(
+        "autorizaciones/facturacion-postoperativa/<int:pk>/cierre-tecnico/",
+        views.cierre_tecnico_direccion_decidir,
+        name="cierre_tecnico_direccion_decidir",
+    ),
+    path(
+        "autorizaciones/facturacion-postoperativa/<int:pk>/reabrir/",
+        views.decision_facturacion_reabrir,
+        name="decision_facturacion_reabrir",
+    ),
+    path(
+        "autorizaciones/facturacion-postoperativa/<int:pk>/decidir/",
+        views.autorizacion_facturacion_decidir,
+        name="autorizacion_facturacion_decidir",
+    ),
+    path(
         "autorizaciones/cotizaciones/<int:pk>/",
         views.cotizacion_autorizacion_detail,
         name="autorizaciones_cotizacion_detail",

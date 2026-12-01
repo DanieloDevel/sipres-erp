@@ -28,6 +28,7 @@ from django.db.models import (
     Max,
     Prefetch,
     Q,
+    Sum,
 )
 
 from django.http import (
@@ -176,6 +177,7 @@ from .models import (
     CorreccionCotizacion,
     DireccionCliente,
     ExpedienteServicio,
+    PagoCotizacion,
     PrecioProductoCotizable,
     ProductoCotizable,
     ReglaSugerenciaServicio,
@@ -539,6 +541,7 @@ def cliente_create(request):
     if request.method == "POST":
         form = ClienteForm(
             request.POST,
+            usuario=request.user,
             requerir_datos_expediente=desde_asistente,
         )
 
@@ -590,6 +593,7 @@ def cliente_create(request):
             return redirect("ventas:cliente_detail", pk=cliente.pk)
     else:
         form = ClienteForm(
+            usuario=request.user,
             requerir_datos_expediente=desde_asistente,
             initial={
                 "activo": True,
@@ -637,7 +641,7 @@ def cliente_update(request, pk):
     cliente = get_object_or_404(Cliente.objects.select_for_update(), pk=pk)
 
     if request.method == "POST":
-        form = ClienteForm(request.POST, instance=cliente)
+        form = ClienteForm(request.POST, instance=cliente, usuario=request.user)
 
         if form.is_valid():
             antes = {"tipo": cliente.tipo_cliente, "activo": cliente.activo}
@@ -661,7 +665,7 @@ def cliente_update(request, pk):
             )
             return redirect("ventas:cliente_detail", pk=cliente.pk)
     else:
-        form = ClienteForm(instance=cliente)
+        form = ClienteForm(instance=cliente, usuario=request.user)
 
     context = {
         "form": form,
@@ -3623,6 +3627,21 @@ def cotizacion_create(request, expediente_pk):
             cotizacion.cliente = expediente.cliente
             cotizacion.creada_por = request.user
             cotizacion.estado = Cotizacion.EstadoCotizacion.BORRADOR
+            # Condición comercial de esta NUEVA cotización: snapshot estable.
+            # Nunca se reescriben condiciones de versiones ya creadas.
+            if (
+                expediente.cliente.es_frecuente
+                and cotizacion.condicion_pago == Cotizacion.CondicionPago.CONTADO
+            ):
+                cotizacion.condiciones_comerciales = (
+                    "Los precios anteriores son expresados en M.N.\n"
+                    "Los precios anteriores pueden variar sin previo aviso.\n"
+                    "Pago del 100% al finalizar la instalación y concluir el servicio.\n"
+                    "No se requiere anticipo para iniciar la operación.\n"
+                    "Vigencia de cotización {vigencia} días hábiles\n"
+                    "Cotizó: I.S.C. Jaime Antonio Sánchez Andrade\n"
+                    "Tiempo de entrega de equipo / material: {tiempo_entrega}"
+                )
             asignar_folio_cotizacion(cotizacion, usuario=request.user)
             _vincular_site_survey_a_nueva_cotizacion(cotizacion)
 
@@ -3878,6 +3897,12 @@ def cotizacion_detail(request, pk):
         "puede_enviar_cotizacion": puede_enviar_cotizacion,
         "envio_autorizado_pendiente": envio_autorizado_pendiente,
         "mostrar_asistente_flujo": mostrar_asistente_flujo,
+        "mostrar_aviso_autorizacion_cotizador": (
+            request.GET.get("aviso_autorizacion_cotizador") == "1"
+            and cotizacion.aprobada_por_id is not None
+            and cotizacion.expediente_id is not None
+            and cotizacion.expediente.cotizador_responsable_id == request.user.pk
+        ),
         "acciones_ajuste": acciones_ajuste_cliente(request.user, cotizacion),
         "servicios_sugeridos": servicios_sugeridos,
         "productos_agregados_ids": productos_agregados_ids,
@@ -4255,7 +4280,11 @@ def cotizacion_agregar_producto(request, pk):
         ),
         cantidad=cantidad_decimal,
         descripcion=producto.descripcion_cotizacion,
-        unidad=producto.unidad_cotizacion,
+        unidad=(
+            "SERV" if es_servicio_catalogo and
+            str(producto.unidad_cotizacion or "").strip().upper() in {"", "PZA"}
+            else str(producto.unidad_cotizacion or "PZA").strip().upper()
+        ),
         clave_sat=producto.clave_sat.clave if producto.clave_sat else "",
         unidad_sat=producto.unidad_sat.clave if producto.unidad_sat else "",
         costo_unitario=producto.costo_vigente,
@@ -4924,6 +4953,11 @@ def cotizacion_detalle_inline_update(request, pk):
             Decimal("0.00") if detalle.es_servicio else porcentaje_ganancia
         )
         detalle.sin_costo_adicional = sin_costo_adicional
+        unidad = str(request.POST.get("unidad", detalle.unidad) or "").strip().upper()
+        if not unidad or len(unidad) > 30:
+            messages.error(request, "La unidad comercial debe tener de 1 a 30 caracteres.")
+            return redirect("ventas:cotizacion_detail", pk=cotizacion.pk)
+        detalle.unidad = unidad
         detalle.clave_sat = request.POST.get("clave_sat", "").strip()
         if detalle.es_servicio or not detalle.producto_cotizable_id:
             nombre_concepto = request.POST.get(
@@ -5131,6 +5165,16 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
             )
             continue
 
+        unidad = str(item.get("unidad", detalle.unidad) or "").strip().upper()
+        if not unidad or len(unidad) > 30:
+            errores.append({
+                "detalle_id": detalle.pk,
+                "partida": detalle.partida,
+                "campo": "unidad",
+                "error": "La unidad comercial debe tener de 1 a 30 caracteres.",
+            })
+            continue
+
         detalle.cantidad = cantidad
         detalle.costo_unitario = costo_unitario
         detalle.precio_unitario = precio_unitario
@@ -5138,6 +5182,7 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
             Decimal("0.00") if detalle.es_servicio else porcentaje_ganancia
         )
         detalle.sin_costo_adicional = sin_costo_adicional
+        detalle.unidad = unidad
 
         detalle.clave_sat = str(
             item.get(
@@ -5199,6 +5244,7 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
             "nombre_concepto",
             "descripcion",
             "clave_sat",
+            "unidad",
             "costo_unitario",
             "porcentaje_ganancia",
             "sin_costo_adicional",
@@ -5225,7 +5271,7 @@ def cotizacion_detalles_guardar_cambios_ajax(request, pk):
             "detalles_ids": [detalle.pk for detalle in detalles_actualizar],
             "campos_modificados": [
                 "cantidad", "nombre_concepto", "descripcion", "clave_sat",
-                "costo_unitario", "porcentaje_ganancia", "sin_costo_adicional",
+                "unidad", "costo_unitario", "porcentaje_ganancia", "sin_costo_adicional",
             ],
         },
     )
@@ -5813,7 +5859,10 @@ def cotizacion_agregar_servicio_sugerido(request, pk, regla_pk):
         tipo=servicio.tipo,
         cantidad=Decimal("1.00"),
         descripcion=servicio.descripcion_cotizacion,
-        unidad=servicio.unidad_cotizacion,
+        unidad=(
+            "SERV" if str(servicio.unidad_cotizacion or "").strip().upper() in {"", "PZA"}
+            else str(servicio.unidad_cotizacion).strip().upper()
+        ),
         clave_sat=servicio.clave_sat.clave if servicio.clave_sat else "",
         unidad_sat=servicio.unidad_sat.clave if servicio.unidad_sat else "",
         costo_unitario=servicio.costo_vigente,
@@ -6482,6 +6531,16 @@ def cotizaciones_aceptadas_index(request):
     if estado_anticipo:
         cotizaciones = cotizaciones.filter(control_anticipo__estado=estado_anticipo)
 
+    pago_nota_reciente = None
+    pago_nota_id = request.GET.get("nota_remision_pago", "").strip()
+    if pago_nota_id.isdigit():
+        pago_nota_reciente = PagoCotizacion.objects.select_related("cotizacion").filter(
+            pk=int(pago_nota_id),
+            forma_pago="Efectivo",
+            cotizacion__estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+            cotizacion__activo=True,
+        ).first()
+
     cotizaciones = list(cotizaciones)
 
     for cotizacion in cotizaciones:
@@ -6592,12 +6651,93 @@ def cotizaciones_aceptadas_index(request):
 
     context = {
         "cotizaciones": cotizaciones,
+        "pago_nota_reciente": pago_nota_reciente,
         "q": q,
         "estado_anticipo": estado_anticipo,
         "estados_anticipo": ControlAnticipoCotizacion.EstadoAnticipo.choices,
     }
 
     return render(request, "ventas/cotizaciones/aceptadas/index.html", context)
+
+
+def _pdf_nota_remision_efectivo(request, cotizacion, pago_id):
+    """PDF comercial, vinculado a un pago en efectivo real; sin timbrado."""
+    from django.contrib.staticfiles import finders
+    from django.templatetags.static import static
+
+    if not str(pago_id).isdigit():
+        raise Http404("La nota solicitada no existe.")
+    pago = get_object_or_404(
+        PagoCotizacion.objects.select_related("registrado_por"),
+        pk=int(pago_id),
+        cotizacion=cotizacion,
+        forma_pago="Efectivo",
+    )
+    anteriores = PagoCotizacion.objects.filter(
+        cotizacion=cotizacion, pk__lt=pago.pk
+    ).aggregate(total=Sum("monto"))["total"] or Decimal("0.00")
+    todos = PagoCotizacion.objects.filter(cotizacion=cotizacion).aggregate(
+        total=Sum("monto")
+    )["total"] or Decimal("0.00")
+    control = ControlAnticipoCotizacion.objects.filter(cotizacion=cotizacion).first()
+    historico = max(
+        (control.monto_recibido or Decimal("0.00")) - todos,
+        Decimal("0.00"),
+    ) if control else Decimal("0.00")
+    saldo_anterior = max((cotizacion.total or Decimal("0.00")) - historico - anteriores, Decimal("0.00"))
+    saldo_posterior = max(saldo_anterior - pago.monto, Decimal("0.00"))
+    folio_nota = f"REM-{pago.creado_en.year}-{pago.pk:06d}"
+
+    def logo_existente(candidatos):
+        for ruta in candidatos:
+            if finders.find(ruta):
+                return request.build_absolute_uri(static(ruta))
+        return None
+
+    # SiPREs tiene logo en el sidebar. Para GDS se buscan nombres comunes,
+    # y se ofrece una marca tipográfica si aún no se localiza el archivo real.
+    logo_sipres = logo_existente(("img/logo/sipres_icon.png",))
+    logo_gds = logo_existente((
+        "img/logo/gds.png", "img/logo/GDS.png", "img/logo/logo_gds.png",
+        "img/logo/gds_logo.png", "img/logo/logo-gds.png",
+        "img/gds.png", "img/gds_logo.png", "img/logos/gds.png",
+    ))
+    context = {
+        "cotizacion": cotizacion,
+        "pago": pago,
+        "folio_nota": folio_nota,
+        "saldo_anterior": saldo_anterior,
+        "saldo_posterior": saldo_posterior,
+        "total_abonado_hasta_pago": historico + anteriores + pago.monto,
+        "logo_sipres": logo_sipres,
+        "logo_gds": logo_gds,
+    }
+    html = render_to_string("ventas/cotizaciones/aceptadas/nota_remision_pdf.html", context)
+    base_url = request.build_absolute_uri("/")
+    pdf = HTML(
+        string=html,
+        base_url=base_url,
+        url_fetcher=crear_url_fetcher_estaticos(base_url=base_url),
+    ).write_pdf()
+    response = HttpResponse(pdf, content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="{folio_nota}.pdf"'
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@login_required
+@permiso_modulo_required("VENTAS", "ver")
+@require_GET
+def cotizacion_nota_remision_pdf(request, pk, pago_id):
+    """Descarga segura de la nota comercial vinculada a un pago real en efectivo."""
+    cotizacion = get_object_or_404(
+        Cotizacion.objects.select_related("cliente", "expediente"),
+        pk=pk,
+        estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+        activo=True,
+    )
+    return _pdf_nota_remision_efectivo(request, cotizacion, pago_id)
 
 
 @login_required
@@ -6623,6 +6763,8 @@ def cotizacion_registrar_anticipo(request, pk):
         return redirect("ventas:cotizaciones_aceptadas")
 
     control = obtener_o_crear_control_anticipo(cotizacion, usuario=request.user)
+
+    pago_registrado = None
 
     if request.method == "POST":
         expediente_anterior = estado_expediente(cotizacion.expediente) if cotizacion.expediente else None
@@ -6682,7 +6824,7 @@ def cotizacion_registrar_anticipo(request, pk):
             )
         else:
             try:
-                _, control = registrar_pago_cotizacion(
+                pago_registrado, control = registrar_pago_cotizacion(
                     cotizacion.pk,
                     request.user,
                     monto_pago,
@@ -6729,6 +6871,15 @@ def cotizacion_registrar_anticipo(request, pk):
             f"Se actualizó el control de anticipo de la cotización {cotizacion.folio_presentacion}.",
         )
 
+    if (
+        pago_registrado is not None
+        and pago_registrado.forma_pago == "Efectivo"
+        and request.POST.get("generar_nota_remision") == "1"
+    ):
+        return redirect(
+            reverse("ventas:cotizaciones_aceptadas")
+            + f"?embed=1&nota_remision_pago={pago_registrado.pk}"
+        )
     return redirect("ventas:cotizaciones_aceptadas")
 
 
@@ -8269,8 +8420,48 @@ def site_survey_detail(request, pk):
         origen = ""
         expediente_origen_id = ""
 
+    # El origen puede ser un objeto {"materiales": [...], "servicios": [...]}
+    # o una lista de alternativas. Reusar el extractor de Cotizaciones evita
+    # interpretar las claves de un diccionario como propuestas independientes.
+    partidas_estructuradas = extraer_propuestas_estructuradas_site_survey(
+        site_survey.propuestas_json
+    )
+    materiales_estructurados = [
+        partida for partida in partidas_estructuradas
+        if partida["tipo_detectado"] == "MATERIAL"
+    ]
+    servicios_estructurados = [
+        partida for partida in partidas_estructuradas
+        if partida["tipo_detectado"] == "SERVICIO"
+    ]
+    # Solo una lista de alternativas con contenedores explícitos constituye
+    # propuestas agrupadas. Un objeto plano no representa dos alternativas.
+    grupos_propuestas = []
+    if isinstance(site_survey.propuestas_json, list):
+        for indice, grupo in enumerate(site_survey.propuestas_json, start=1):
+            if not isinstance(grupo, dict) or not any(
+                isinstance(grupo.get(clave), (dict, list))
+                for clave in ("materiales", "servicios")
+            ):
+                continue
+            partidas_grupo = extraer_propuestas_estructuradas_site_survey(grupo)
+            grupos_propuestas.append({
+                "nombre": grupo.get("nombre") or grupo.get("titulo") or f"Alternativa {indice}",
+                "materiales_count": sum(
+                    partida["tipo_detectado"] == "MATERIAL"
+                    for partida in partidas_grupo
+                ),
+                "servicios_count": sum(
+                    partida["tipo_detectado"] == "SERVICIO"
+                    for partida in partidas_grupo
+                ),
+            })
+
     context = {
         "site_survey": site_survey,
+        "materiales_estructurados": materiales_estructurados,
+        "servicios_estructurados": servicios_estructurados,
+        "grupos_propuestas": grupos_propuestas,
         "solo_consulta_coordinacion": bool(
             puede_gestionar_site_surveys(request.user)
             and not es_jefatura_ventas(request.user)
@@ -9378,7 +9569,7 @@ def site_survey_agregar_sugerencia_cotizacion(request, pk):
 
     texto_original = request.POST.get("texto_original", "").strip()
     texto = request.POST.get("texto", "").strip()
-    unidad = request.POST.get("unidad", "").strip() or "PZA"
+    unidad = request.POST.get("unidad", "").strip().upper() or "PZA"
     tipo_detectado = request.POST.get("tipo_detectado", "").strip() or "MATERIAL"
     producto_id = request.POST.get("producto_id", "").strip()
 

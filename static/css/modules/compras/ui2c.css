@@ -1,7 +1,7 @@
 /* UI-2C: puente institucional limitado a las tres vistas marcadas .compras-ui2c. */
 .compras-ui2c {
     max-width: 1500px;
-    padding: 0 0 1.5rem !important;
+    padding: 0 0 1.5rem;
 }
 
 .compras-ui2c.compras-page {
@@ -170,4 +170,22 @@
     .compras-ui2c .compras-filter-search { grid-column: auto; }
     .compras-ui2c .compras-filter-actions .sipres-btn { width: 100%; }
     .compras-ui2c .compras-pagination { justify-content: space-between; flex-wrap: wrap; }
+}
+
+/* Solicitudes: el gutter pertenece exclusivamente a .embed-main. */
+.embed-main:has(.compras-solicitudes-page) {
+    padding: var(--sipres-embed-gutter, 10px);
+    background: var(--sipres-bg);
+}
+
+.compras-ui2c.compras-solicitudes-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin-inline: 0;
+    padding: 0;
+}
+
+.compras-solicitudes-page .compras-header {
+    padding: 0;
 }

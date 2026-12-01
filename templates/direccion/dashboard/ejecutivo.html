@@ -4,13 +4,12 @@
 {% block title %}Dashboard Ejecutivo | Dirección{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}?v=20261114.2">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}?v=20261120.3">
 {% endblock %}
 
 {% block content %}
 
-<section class="ui-page direccion-dashboard-page">
+<section class="ui-page direccion-dashboard-page sipres-ui2-approved">
 
     <header class="sipres-page-header">
         <div class="sipres-page-header__content">
@@ -22,10 +21,10 @@
             <p class="sipres-page-subtitle">Indicadores calculados con base en el periodo importado o filtros seleccionados.</p>
         </div>
 
-        <a href="{% url 'direccion:asistencias_diarias' %}?embed=1" class="sipres-btn sipres-btn-outline">
-            <i class="bi bi-calendar-week"></i>
-            Ver asistencias
-        </a>
+        <div class="sipres-page-actions">
+            <a href="{% url 'direccion:asistencias_diarias' %}?embed=1" class="sipres-btn sipres-btn-outline"><i class="bi bi-calendar-week"></i> Ver asistencias</a>
+            <button type="button" class="sipres-btn sipres-btn-outline" data-bs-toggle="modal" data-bs-target="#modalFiltrosDireccion"><i class="bi bi-funnel"></i> Filtros{% if fecha_inicio or fecha_fin or empresa_id %}<span class="sipres-filter-indicator" aria-label="Filtros activos"></span>{% endif %}</button>
+        </div>
     </header>
     {% if usando_ultimo_periodo and ultima_importacion %}
     <div class="alert alert-info mt-3">
@@ -37,9 +36,11 @@
     </div>
     {% endif %}
 
-    <div class="ui-card direccion-dashboard-filter-card">
-        <form method="get" class="row g-3 direccion-dashboard-filters" data-loader="true" data-loader-title="Cargando dashboard..."
-            data-loader-text="Consultando indicadores ejecutivos.">
+    <div class="modal fade sipres-modal sipres-filter-modal" id="modalFiltrosDireccion" tabindex="-1" aria-labelledby="modalFiltrosDireccionTitulo" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h2 class="sipres-modal__title" id="modalFiltrosDireccionTitulo"><i class="bi bi-funnel"></i> Filtros del dashboard</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <form method="get" class="direccion-dashboard-filters" data-loader="true" data-loader-title="Cargando dashboard..." data-loader-text="Consultando indicadores ejecutivos.">
+          <div class="modal-body"><div class="row g-3">
 
             <input type="hidden" name="embed" value="1">
 
@@ -65,85 +66,73 @@
                 </select>
             </div>
 
-            <div class="col-md-2 d-flex align-items-end">
-                <button type="submit" class="sipres-btn sipres-btn-primary w-100">
-                    <i class="bi bi-funnel"></i>
-                    Filtrar
-                </button>
-            </div>
-
+          </div></div>
+          <div class="modal-footer"><a href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1" class="sipres-btn sipres-btn-secondary">Limpiar</a><button type="submit" class="sipres-btn sipres-btn-primary"><i class="bi bi-funnel"></i> Aplicar filtros</button></div>
         </form>
+      </div></div>
     </div>
 
     <div class="ui-dashboard-grid direccion-dashboard-kpis">
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-people"></i>
-            <div>
-                <span>Trabajadores activos</span>
+        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header"><i class="bi bi-people"></i><span>Trabajadores activos</span></div>
+            <div class="sipres-panel__body">
                 <strong>{{ total_trabajadores }}</strong>
                 <small>Según filtros aplicados</small>
             </div>
         </div>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-table"></i>
-            <div>
-                <span>Total registros</span>
+        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header"><i class="bi bi-table"></i><span>Total registros</span></div>
+            <div class="sipres-panel__body">
                 <strong>{{ total_registros }}</strong>
                 <small>Asistencias encontradas</small>
             </div>
         </div>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-check-circle"></i>
-            <div>
-                <span>Completas</span>
+        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header"><i class="bi bi-check-circle"></i><span>Completas</span></div>
+            <div class="sipres-panel__body">
                 <strong>{{ total_completas }}</strong>
                 <small>Sin incidencia fuerte</small>
             </div>
         </div>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-exclamation-triangle"></i>
-            <div>
-                <span>Incidencias</span>
+        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header"><i class="bi bi-exclamation-triangle"></i><span>Incidencias</span></div>
+            <div class="sipres-panel__body">
                 <strong>{{ total_incidencias }}</strong>
                 <small>Requieren revisión</small>
             </div>
         </div>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-calendar-x"></i>
-            <div>
-                <span>Faltas</span>
+        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header"><i class="bi bi-calendar-x"></i><span>Faltas</span></div>
+            <div class="sipres-panel__body">
                 <strong>{{ total_faltas }}</strong>
                 <small>Días laborables sin checada</small>
             </div>
         </div>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-clock-history"></i>
-            <div>
-                <span>Retardos</span>
+        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header"><i class="bi bi-clock-history"></i><span>Retardos</span></div>
+            <div class="sipres-panel__body">
                 <strong>{{ total_retardos }}</strong>
                 <small>Llegadas tarde</small>
             </div>
         </div>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-box-arrow-left"></i>
-            <div>
-                <span>Salidas anticipadas</span>
+        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header"><i class="bi bi-box-arrow-left"></i><span>Salidas anticipadas</span></div>
+            <div class="sipres-panel__body">
                 <strong>{{ total_salidas_anticipadas }}</strong>
                 <small>Salida antes del horario</small>
             </div>
         </div>
 
-        <div class="ui-kpi-card">
-            <i class="bi bi-heart-pulse"></i>
-            <div>
-                <span>Incapacidades activas</span>
+        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
+            <div class="sipres-panel__header"><i class="bi bi-heart-pulse"></i><span>Incapacidades activas</span></div>
+            <div class="sipres-panel__body">
                 <strong>{{ total_incapacidades_activas }}</strong>
                 <small>Dentro del periodo</small>
             </div>
@@ -151,11 +140,11 @@
 
     </div>
 
-    <div class="row g-4 mt-1">
+    <div class="direccion-dashboard-charts">
 
-        <div class="col-xl-4">
-            <div class="ui-card h-100">
-                <div class="ui-section-title">
+        <div class="direccion-dashboard-chart-column">
+            <div class="ui-card h-100 sipres-panel sipres-panel--chart">
+                <div class="ui-section-title sipres-panel__header">
                     <div>
                         <h3>
                             <i class="bi bi-pie-chart"></i>
@@ -165,15 +154,19 @@
                     </div>
                 </div>
 
-                <div style="height: 300px;">
-                    <canvas id="chartEstados"></canvas>
+                <div class="direccion-dashboard-chart sipres-panel__body" data-chart-container>
+                    <canvas id="chartEstados" role="img" aria-label="Gráfica de distribución de asistencias por estado"></canvas>
+                    <div class="direccion-dashboard-chart-empty" data-chart-empty hidden role="status">
+                        <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
+                        <span>Sin registros para el periodo</span>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <div class="col-xl-4">
-            <div class="ui-card h-100">
-                <div class="ui-section-title">
+        <div class="direccion-dashboard-chart-column">
+            <div class="ui-card h-100 sipres-panel sipres-panel--chart">
+                <div class="ui-section-title sipres-panel__header">
                     <div>
                         <h3>
                             <i class="bi bi-bar-chart"></i>
@@ -183,15 +176,19 @@
                     </div>
                 </div>
 
-                <div style="height: 300px;">
-                    <canvas id="chartEmpresas"></canvas>
+                <div class="direccion-dashboard-chart sipres-panel__body" data-chart-container>
+                    <canvas id="chartEmpresas" role="img" aria-label="Gráfica de incidencias por empresa"></canvas>
+                    <div class="direccion-dashboard-chart-empty" data-chart-empty hidden role="status">
+                        <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
+                        <span>Sin registros para el periodo</span>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <div class="col-xl-4">
-            <div class="ui-card h-100">
-                <div class="ui-section-title">
+        <div class="direccion-dashboard-chart-column">
+            <div class="ui-card h-100 sipres-panel sipres-panel--chart">
+                <div class="ui-section-title sipres-panel__header">
                     <div>
                         <h3>
                             <i class="bi bi-graph-up"></i>
@@ -201,16 +198,20 @@
                     </div>
                 </div>
 
-                <div style="height: 300px;">
-                    <canvas id="chartTendencia"></canvas>
+                <div class="direccion-dashboard-chart sipres-panel__body" data-chart-container>
+                    <canvas id="chartTendencia" role="img" aria-label="Gráfica de tendencia diaria de asistencias"></canvas>
+                    <div class="direccion-dashboard-chart-empty" data-chart-empty hidden role="status">
+                        <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
+                        <span>Sin registros para el periodo</span>
+                    </div>
                 </div>
             </div>
         </div>
 
     </div>
 
-    <div class="ui-card mt-4">
-        <div class="ui-section-title">
+    <div class="ui-card mt-4 sipres-panel sipres-panel--table">
+        <div class="ui-section-title sipres-panel__header">
             <div>
                 <h3>
                     <i class="bi bi-building"></i>
@@ -220,8 +221,8 @@
             </div>
         </div>
 
-        <div class="ui-table-wrap">
-            <table class="ui-table">
+        <div class="ui-table-wrap sipres-panel__body sipres-panel__body--flush">
+            <table class="ui-table sipres-table">
                 <thead>
                     <tr>
                         <th>Empresa</th>
@@ -298,8 +299,8 @@
     </div>
 
     {% if top_trabajadores %}
-    <details class="ui-card mt-4">
-        <summary class="ui-section-title" style="cursor: pointer;">
+    <details class="ui-card mt-4 sipres-panel sipres-panel--table">
+        <summary class="ui-section-title sipres-panel__header direccion-dashboard-disclosure">
             <div>
                 <h3>
                     <i class="bi bi-person-lines-fill"></i>
@@ -309,8 +310,8 @@
             </div>
         </summary>
 
-        <div class="ui-table-wrap mt-2">
-            <table class="ui-table">
+        <div class="ui-table-wrap sipres-panel__body sipres-panel__body--flush">
+            <table class="ui-table sipres-table">
                 <thead>
                     <tr>
                         <th>Trabajador</th>
@@ -366,8 +367,8 @@
     </details>
     {% endif %}
 
-    <details class="ui-card mt-4">
-        <summary class="ui-section-title" style="cursor: pointer;">
+    <details class="ui-card mt-4 sipres-panel direccion-dashboard-followup">
+        <summary class="ui-section-title sipres-panel__header direccion-dashboard-disclosure">
             <div>
                 <h3>
                     <i class="bi bi-exclamation-circle"></i>
@@ -377,11 +378,11 @@
             </div>
         </summary>
 
-        <div class="row g-4 mt-2">
+        <div class="row g-4 sipres-panel__body direccion-dashboard-followup__body">
 
             <div class="col-xl-7">
-                <div class="ui-card h-100">
-                    <div class="ui-section-title">
+                <div class="ui-card h-100 sipres-panel sipres-panel--table">
+                    <div class="ui-section-title sipres-panel__header">
                         <div>
                             <h3>
                                 <i class="bi bi-exclamation-circle"></i>
@@ -391,8 +392,8 @@
                         </div>
                     </div>
 
-                    <div class="ui-table-wrap">
-                        <table class="ui-table">
+                    <div class="ui-table-wrap sipres-panel__body sipres-panel__body--flush">
+                        <table class="ui-table sipres-table">
                             <thead>
                                 <tr>
                                     <th>Fecha</th>
@@ -466,8 +467,8 @@
             </div>
 
             <div class="col-xl-5">
-                <div class="ui-card h-100">
-                    <div class="ui-section-title">
+                <div class="ui-card h-100 sipres-panel sipres-panel--table">
+                    <div class="ui-section-title sipres-panel__header">
                         <div>
                             <h3>
                                 <i class="bi bi-heart-pulse"></i>
@@ -477,8 +478,8 @@
                         </div>
                     </div>
 
-                    <div class="ui-table-wrap">
-                        <table class="ui-table">
+                    <div class="ui-table-wrap sipres-panel__body sipres-panel__body--flush">
+                        <table class="ui-table sipres-table">
                             <thead>
                                 <tr>
                                     <th>Trabajador</th>
@@ -542,5 +543,5 @@
 {{ grafica_tendencia_json|json_script:"grafica-tendencia-data" }}
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="{% static 'js/modules/direccion/dashboard.js' %}"></script>
+<script src="{% static 'js/modules/direccion/dashboard.js' %}?v=20261120.1"></script>
 {% endblock %}

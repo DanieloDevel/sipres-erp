@@ -11,11 +11,12 @@
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/pages/validar_requisicion_sipres.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/components/referencia_visual_material.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/validar_requisicion_tabla_modal.css' %}?v=20261124.1">
 {% endblock %}
 
 {% block content %}
 
-<div class="sipres-page almacen-page validar-detalle-simple">
+<div class="sipres-page almacen-page validar-detalle-simple{% if request.GET.modal == '1' %} almacen-revision-enmarcada{% endif %}">
 
 
     <!-- =========================================================
@@ -626,11 +627,22 @@
 
 
 
+        {% if request.GET.modal == '1' %}
+        <div class="almacen-revision-pregunta" data-revision-pregunta>
+          <div><strong>¿El producto encontrado y las cantidades son correctos?</strong>
+               <span>Comprueba el material y el resultado de existencias antes de confirmar.</span></div>
+          <div class="almacen-revision-pregunta__acciones">
+            <button type="submit" name="accion_validacion" value="confirmar" class="sipres-btn sipres-btn-success"><i class="bi bi-check-circle"></i> Sí, confirmar</button>
+            <button type="button" class="sipres-btn sipres-btn-secondary" data-abrir-ajuste><i class="bi bi-pencil-square"></i> No, corregir</button>
+          </div>
+        </div>
+        {% endif %}
+
         <!-- =====================================================
              CAMPOS OCULTOS / AJUSTE MANUAL
         ====================================================== -->
 
-        <details class="validar-ajuste-manual">
+        <details class="validar-ajuste-manual" data-revision-ajuste>
 
             <summary>
 
@@ -898,7 +910,7 @@
              CONFIRMAR RESULTADO
         ====================================================== -->
 
-        <div class="validar-confirmar-card">
+        <div class="validar-confirmar-card{% if request.GET.modal == '1' %} d-none{% endif %}">
 
 
             <div>

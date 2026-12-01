@@ -1,13 +1,200 @@
-/* =========================
-   VENTAS - CATÁLOGO INDEX
-========================= */
+/* UI-3D.17 · Catálogo comercial de Ventas.
+   Esta hoja se carga únicamente en ventas/catalogo/index.html. */
+.ventas-page.ventas-catalogo-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.ventas-catalogo-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ventas-catalogo-header {
+    width: 100%;
+    padding: 2px 0;
+}
+
+.ventas-catalogo-filter-indicator {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    display: inline-block;
+    background: #0d6efd;
+    border-radius: 50%;
+}
+
+.ventas-catalogo-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: #ffffff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.ventas-catalogo-search__field {
+    position: relative;
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+.ventas-catalogo-search__field > i {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 13px;
+    color: var(--sipres-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.ventas-catalogo-search__field .form-control {
+    width: 100%;
+    padding-left: 38px;
+}
+
+.ventas-catalogo-search__help,
+.ventas-catalogo-search__status {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: .75rem;
+    line-height: 1.35;
+}
+
+.ventas-catalogo-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.ventas-catalogo-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.ventas-catalogo-panel > .sipres-panel__body {
+    overflow: visible;
+}
+
+.ventas-catalogo-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.ventas-catalogo-table {
+    width: 100%;
+    min-width: 1700px;
+}
 
 .ventas-catalogo-table thead th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom: 1px solid #d1d5db;
+    font-weight: 800;
     white-space: nowrap;
 }
 
 .ventas-catalogo-table tbody td {
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom: 1px solid #e5e7eb;
     vertical-align: middle;
+}
+
+.ventas-catalogo-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.ventas-product-cell {
+    min-width: 300px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.ventas-product-thumb {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    object-fit: cover;
+    border: 1px solid #dbe2ea;
+    border-radius: 8px;
+}
+
+.ventas-product-thumb-empty {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+    background: #f1f5f9;
+}
+
+.ventas-product-copy {
+    min-width: 0;
+}
+
+.ventas-product-copy > strong,
+.ventas-product-copy > small {
+    display: block;
+}
+
+.ventas-product-copy > strong {
+    color: #172033;
+    font-size: .82rem;
+    line-height: 1.3;
+}
+
+.ventas-product-copy > small {
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: .72rem;
+    line-height: 1.35;
+}
+
+.ventas-catalogo-description {
+    max-width: 330px;
+}
+
+.ventas-copy-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.ventas-copy-button {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ventas-copy-button.is-copied {
+    color: #166534;
+    background: #dcfce7;
+    border-color: #86efac;
+}
+
+.ventas-catalogo-muted {
+    color: var(--sipres-muted);
+    font-size: .75rem;
 }
 
 .ventas-catalogo-almacen-vinculo {
@@ -16,7 +203,7 @@
     padding: 8px 10px;
     background: var(--color-surface-muted);
     border: 1px dashed var(--color-border-strong);
-    border-radius: 12px;
+    border-radius: 10px;
 }
 
 .ventas-catalogo-almacen-vinculo.is-linked {
@@ -35,38 +222,132 @@
     color: #0f766e;
     background: #ccfbf1;
     border-radius: 999px;
-    font-size: 0.66rem;
-    font-weight: 950;
+    font-size: .66rem;
+    font-weight: 900;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: .03em;
 }
 
 .ventas-catalogo-almacen-badge.is-empty {
-    color: var(--color-warning);
+    color: #92400e;
     background: #fef3c7;
 }
 
 .ventas-catalogo-almacen-vinculo strong {
     display: block;
     color: var(--color-text);
-    font-size: 0.78rem;
-    font-weight: 950;
+    font-size: .78rem;
+    font-weight: 900;
     line-height: 1.25;
 }
 
 .ventas-catalogo-almacen-vinculo p {
     margin: 3px 0 0;
     color: var(--color-text-muted);
-    font-size: 0.72rem;
+    font-size: .72rem;
     line-height: 1.3;
 }
 
-.ventas-catalogo-table .ventas-product-cell {
-    min-width: 260px;
+.ventas-catalogo-money {
+    min-width: 105px;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.ventas-catalogo-badge {
+    white-space: nowrap;
+}
+
+.ventas-catalogo-badge--type {
+    color: #1e3a8a;
+    background: #dfe7fa;
+}
+
+.ventas-catalogo-badge--success {
+    color: #166534;
+    background: #dcfce7;
+}
+
+.ventas-catalogo-badge--warning {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.ventas-catalogo-badge--muted {
+    color: #475569;
+    background: #e2e8f0;
+}
+
+.ventas-catalogo-actions {
+    min-width: 105px;
+    white-space: nowrap;
+}
+
+.ventas-catalogo-actions .sipres-btn-table-action {
+    width: auto;
+    min-width: 0;
+}
+
+.ventas-catalogo-empty {
+    margin: .5rem;
+}
+
+.ventas-catalogo-filter-modal .modal-header {
+    color: #ffffff;
+    background: #001d6c;
+    border-bottom-color: #001d6c;
+}
+
+.ventas-catalogo-filter-modal .modal-header .sipres-modal__icon {
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
+}
+
+.ventas-catalogo-filter-modal .modal-header .sipres-modal__title,
+.ventas-catalogo-filter-modal .modal-header i {
+    color: #ffffff;
+}
+
+.ventas-catalogo-filter-modal__subtitle {
+    margin: .15rem 0 0;
+    color: #dfe7fa;
+    font-size: .76rem;
+    line-height: 1.35;
+}
+
+.ventas-catalogo-filter-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
 }
 
 @media (max-width: 1200px) {
     .ventas-catalogo-almacen-vinculo {
         min-width: 220px;
+    }
+}
+
+@media (max-width: 700px) {
+    .ventas-catalogo-header,
+    .ventas-catalogo-header .sipres-page-actions {
+        width: 100%;
+    }
+
+    .ventas-catalogo-header .sipres-btn {
+        flex: 1 1 100%;
+    }
+
+    .ventas-catalogo-search {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-catalogo-search__status {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .ventas-catalogo-filter-fields {
+        grid-template-columns: 1fr;
     }
 }

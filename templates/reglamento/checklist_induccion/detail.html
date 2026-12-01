@@ -4,11 +4,11 @@
 {% block title %}Detalle checklist de inducción{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/reglamento/checklist_induccion.css' %}?v=20261114.2">
+<link rel="stylesheet" href="{% static 'css/modules/reglamento/checklist_induccion.css' %}?v=20261117.1">
 {% endblock %}
 
 {% block content %}
-<div class="ui-page sipres-page checklist-page checklist-detail-page">
+<div class="ui-page sipres-page checklist-page checklist-detail-page sipres-ui2-approved">
 
     <header class="sipres-page-header checklist-page-header">
         <div class="sipres-page-header__content">
@@ -137,8 +137,8 @@
         </section>
     {% endif %}
 
-    <section class="ui-card">
-        <div class="ui-card-header">
+    <section class="ui-card sipres-table-panel">
+        <div class="ui-card-header sipres-table-panel__header">
             <div>
                 <h2>Puntos de inducción</h2>
                 <p>Marca cada punto cuando haya sido explicado a la persona.</p>
@@ -150,8 +150,8 @@
               data-sipres-page-loader="true">
             {% csrf_token %}
 
-            <div class="ui-table-responsive">
-                <table class="ui-table">
+            <div class="ui-table-responsive sipres-table-wrap">
+                <table class="ui-table sipres-table">
                     <thead>
                         <tr>
                             <th style="width: 70px;">Listo</th>

@@ -166,7 +166,7 @@
 }
 
 .rrhh-inducciones-pendientes__header h2 {
-    margin: 2px 0 3px;
+    margin: 2px 0 var(--sipres-space-compact);
     color: var(--sipres-text);
     font-size: 1rem;
     font-weight: 800;
@@ -211,7 +211,7 @@
 }
 
 .rrhh-induccion-origin p {
-    margin: 3px 0 0;
+    margin: var(--sipres-space-compact) 0 0;
     color: var(--sipres-muted);
     font-size: .8rem;
 }
@@ -265,4 +265,239 @@
   [data-bs-theme="dark"] .trabajadores-table td.is-column-hover { background-color: rgba(76, 145, 255, .12); }
   [data-bs-theme="dark"] .trabajadores-table td.is-row-hover { background-color: rgba(76, 145, 255, .17); }
   [data-bs-theme="dark"] .trabajadores-table td.is-cell-hover { background-color: rgba(76, 145, 255, .26); }
+}
+
+/* UI-3D.12 · Listados documentales de Recursos Humanos. El alcance queda
+   limitado a Memorándums, Cartas de recomendación y Renuncias voluntarias. */
+.rrhh-document-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.rrhh-document-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.rrhh-document-page__header {
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+}
+
+.rrhh-documents-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.rrhh-documents-panel > .sipres-panel__header {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.rrhh-documents-panel__count {
+    align-self: center;
+    padding: .25rem .55rem;
+    color: #ffffff;
+    background: rgba(255, 255, 255, .16);
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: var(--sipres-radius-pill);
+    font-size: .74rem;
+    font-weight: 750;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.rrhh-documents-panel > .rrhh-documents-panel__body {
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+    overflow: visible;
+}
+
+.rrhh-documents-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: #ffffff;
+    border-bottom: 1px solid var(--sipres-border);
+}
+
+.rrhh-documents-search__field {
+    width: 100%;
+    max-width: none;
+    grid-column: 1 / -1;
+}
+
+.rrhh-documents-search__help,
+.rrhh-documents-search__status {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: .75rem;
+    line-height: 1.35;
+}
+
+.rrhh-documents-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.rrhh-documents-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.rrhh-documents-table {
+    width: 100%;
+}
+
+.rrhh-memorandums-table {
+    min-width: 1240px;
+}
+
+.rrhh-cartas-table {
+    min-width: 1180px;
+}
+
+.rrhh-renuncias-intenciones-table {
+    min-width: 1160px;
+}
+
+.rrhh-renuncias-generadas-table {
+    min-width: 1240px;
+}
+
+.rrhh-documents-table th,
+.rrhh-documents-table.sipres-table th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.rrhh-documents-table td,
+.rrhh-documents-table.sipres-table td {
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom-color: #e5e7eb;
+    vertical-align: middle;
+}
+
+.rrhh-documents-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.rrhh-documents-table td > small {
+    display: block;
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: .72rem;
+    line-height: 1.35;
+}
+
+.rrhh-documents-actions {
+    min-width: 330px;
+    text-align: right;
+}
+
+.rrhh-documents-actions__inner,
+.rrhh-renuncias-documents__inner {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.rrhh-documents-actions .sipres-btn-table-action,
+.rrhh-renuncias-followup .sipres-btn-table-action,
+.rrhh-renuncias-documents .sipres-btn-table-action {
+    width: auto;
+    min-width: 0;
+    padding: .38rem .68rem;
+    white-space: nowrap;
+}
+
+.rrhh-renuncias-summary {
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+
+.rrhh-renuncias-summary h2 {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.rrhh-renuncias-summary::after {
+    margin-left: 0;
+    color: #ffffff;
+}
+
+.rrhh-renuncias-intenciones__content {
+    padding: 0;
+    background: #ffffff;
+    border-top: 0;
+}
+
+.rrhh-renuncias-followup {
+    min-width: 150px;
+    white-space: nowrap;
+}
+
+.rrhh-renuncias-documents {
+    min-width: 470px;
+}
+
+.rrhh-renuncias-documents__inner > form {
+    margin: 0;
+}
+
+.rrhh-documents-empty {
+    margin: .5rem;
+}
+
+@media (max-width: 767.98px) {
+    .rrhh-document-page__header,
+    .rrhh-document-page__header .sipres-page-actions {
+        width: 100%;
+    }
+
+    .rrhh-document-page__header .sipres-btn {
+        width: 100%;
+    }
+
+    .rrhh-documents-search {
+        grid-template-columns: 1fr;
+    }
+
+    .rrhh-documents-search__status {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .rrhh-documents-panel > .sipres-panel__header,
+    .rrhh-renuncias-summary {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .rrhh-renuncias-summary::after {
+        margin-left: 0;
+    }
 }

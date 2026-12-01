@@ -57,6 +57,45 @@ def _disponibilidad():
         return {"disponible": False, "motivo": str(error)}
 
 
+def _nombre_usuario(usuario):
+    if not usuario:
+        return ""
+    return usuario.get_full_name().strip() or usuario.get_username()
+
+
+def _ultimos_folios_utilizados():
+    """Prepara los dos ultimos folios usados sin reservar ni consumir secuencia."""
+    registros = (
+        RegistroFolioCotizacion.objects.filter(
+            estado=RegistroFolioCotizacion.Estado.UTILIZADO
+        )
+        .select_related(
+            "cotizador",
+            "cotizacion",
+            "cotizacion__creada_por",
+            "cotizacion__expediente__cotizador_responsable",
+        )
+        .order_by("-utilizado_en", "-asignado_en", "-pk")[:2]
+    )
+    resultado = []
+    for registro in registros:
+        cotizacion = registro.cotizacion
+        responsable = registro.cotizador
+        if not responsable and cotizacion:
+            responsable = getattr(cotizacion.expediente, "cotizador_responsable", None)
+        if not responsable and cotizacion:
+            responsable = cotizacion.creada_por
+        resultado.append({
+            "registro": registro,
+            "asunto": (
+                (cotizacion.asunto or "").strip()
+                if cotizacion else (registro.descripcion or "").strip()
+            ) or "Sin descripción asociada",
+            "responsable": _nombre_usuario(responsable) or "Sin responsable asociado",
+        })
+    return resultado
+
+
 @login_required
 def folios_index(request):
     _exigir_consulta(request.user)
@@ -74,6 +113,8 @@ def folios_index(request):
         registros = registros.filter(
             Q(folio__icontains=q)
             | Q(descripcion__icontains=q)
+            | Q(cotizacion__asunto__icontains=q)
+            | Q(cotizacion__folio__icontains=q)
             | Q(cotizador__username__icontains=q)
             | Q(cotizador__first_name__icontains=q)
             | Q(cotizador__last_name__icontains=q)
@@ -107,6 +148,10 @@ def folios_index(request):
     pagina = Paginator(registros.order_by("-asignado_en", "-pk"), 25).get_page(
         request.GET.get("page")
     )
+    disponibilidad = _disponibilidad()
+    cantidad_filtros_activos = sum(bool(valor) for valor in (
+        q, origen, estado, cotizador, fecha_desde, fecha_hasta,
+    ))
     return render(request, "ventas/folios/index.html", {
         "pagina": pagina,
         "q": q,
@@ -121,7 +166,9 @@ def folios_index(request):
         "puede_administrar": usuario_tiene_permiso(
             request.user, "VENTAS", "administrar_folios"
         ),
-        "disponibilidad": _disponibilidad(),
+        "disponibilidad": disponibilidad,
+        "ultimos_folios_utilizados": _ultimos_folios_utilizados(),
+        "cantidad_filtros_activos": cantidad_filtros_activos,
     })
 
 
@@ -132,7 +179,7 @@ def folios_reservar_excel(request):
     form = ReservaFolioExcelForm(request.POST or None)
     if request.method == "POST":
         if not disponibilidad.get("disponible"):
-            messages.error(request, "La serie no esta habilitada para reservar folios.")
+            messages.error(request, "La serie comercial no esta lista para reservar folios.")
         elif form.is_valid():
             try:
                 registro = reservar_folio_excel(

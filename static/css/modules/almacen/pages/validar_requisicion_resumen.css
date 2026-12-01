@@ -18,7 +18,7 @@
 }
 
 .validar-simple-header h1 {
-    margin: 3px 0 4px;
+    margin: var(--sipres-space-compact) 0 4px;
     font-size: 2rem;
     font-weight: 750;
     color: var(--color-text);
@@ -302,7 +302,7 @@
     align-items: center;
     gap: 7px;
 
-    margin-bottom: 3px;
+    margin-bottom: var(--sipres-space-compact);
 }
 
 .validar-partida {
@@ -528,7 +528,7 @@
 }
 
 .validar-final-info h3 {
-    margin: 0 0 3px;
+    margin: 0 0 var(--sipres-space-compact);
     font-size: 1rem;
 }
 

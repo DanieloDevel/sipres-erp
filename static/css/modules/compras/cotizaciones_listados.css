@@ -1,0 +1,263 @@
+/* UI-3D.27 · Listados de Cotizaciones de proveedores y Capturar propuestas. */
+.embed-main:has(.compras-cotizaciones-page),
+.embed-main:has(.compras-propuestas-page) {
+    padding: var(--sipres-embed-gutter, 10px);
+    background: var(--sipres-bg);
+}
+
+.compras-page.compras-cotizaciones-list-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.compras-cotizaciones-list-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.compras-page .compras-cotizaciones-header {
+    width: 100%;
+    min-height: 0;
+    padding: 2px 0;
+    align-items: flex-start;
+    overflow: visible;
+    color: var(--sipres-text);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.compras-page .compras-cotizaciones-header::after { display: none; }
+.compras-page .compras-cotizaciones-header > * { position: static; }
+
+.compras-page .compras-cotizaciones-header .sipres-page-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--sipres-text);
+}
+
+.compras-page .compras-cotizaciones-header .sipres-page-title i,
+.compras-page .compras-cotizaciones-header .sipres-page-eyebrow,
+.compras-page .compras-cotizaciones-header .sipres-page-eyebrow i {
+    color: var(--sipres-primary);
+}
+
+.compras-page .compras-cotizaciones-header .sipres-page-subtitle { color: var(--sipres-muted); }
+
+.compras-cotizaciones-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: #fff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.compras-cotizaciones-search__field {
+    position: relative;
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+.compras-cotizaciones-search__field > i {
+    position: absolute;
+    top: 50%;
+    left: 13px;
+    z-index: 1;
+    color: var(--sipres-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.compras-cotizaciones-search__field .form-control {
+    width: 100%;
+    padding-left: 38px;
+}
+
+.compras-cotizaciones-search__help,
+.compras-cotizaciones-search__status {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+.compras-cotizaciones-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.compras-cotizaciones-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+}
+
+.compras-cotizaciones-panel__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.compras-cotizaciones-count {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.compras-cotizaciones-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.compras-cotizaciones-table {
+    width: 100%;
+    min-width: 1040px;
+}
+
+.compras-propuestas-table {
+    width: 100%;
+    min-width: 900px;
+}
+
+.compras-cotizaciones-table thead th,
+.compras-cotizaciones-table.sipres-table thead th,
+.compras-propuestas-table thead th,
+.compras-propuestas-table.sipres-table thead th {
+    padding: 0.7rem 0.75rem;
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom-color: #d1d5db;
+    font-weight: 800;
+}
+
+.compras-cotizaciones-table tbody td,
+.compras-cotizaciones-table.sipres-table tbody td,
+.compras-propuestas-table tbody td,
+.compras-propuestas-table.sipres-table tbody td {
+    padding: 0.72rem 0.75rem;
+    color: #1f2933;
+    background: #fff;
+    border-bottom-color: #e5e7eb;
+    vertical-align: middle;
+}
+
+.compras-cotizaciones-table tbody tr:hover td,
+.compras-propuestas-table tbody tr:hover td { background: #f8fafc; }
+
+.compras-cotizaciones-folio {
+    color: var(--sipres-primary-dark);
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.compras-cotizaciones-meta {
+    display: block;
+    margin: 3px 0 6px;
+    color: var(--sipres-muted);
+    font-size: 0.73rem;
+}
+
+.compras-cotizaciones-amount {
+    min-width: 142px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.compras-cotizaciones-amount .sipres-badge {
+    display: flex;
+    width: max-content;
+    margin: 5px 0 0 auto;
+}
+
+.compras-cotizaciones-actions {
+    min-width: 280px;
+    text-align: right;
+}
+
+.compras-cotizaciones-actions__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.compras-propuestas-partidas { min-width: 340px; }
+
+.compras-propuestas-partida {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.compras-propuestas-partida:last-child { margin-bottom: 0; }
+.compras-propuestas-partida > div:last-child { min-width: 0; }
+
+.compras-propuestas-partida span {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.76rem;
+    line-height: 1.35;
+}
+
+.compras-cotizaciones-empty {
+    min-height: 0;
+    margin: 0;
+    padding: 28px 20px;
+}
+
+.compras-cotizaciones-pagination {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: minmax(80px, 1fr) auto minmax(80px, 1fr);
+    align-items: center;
+    gap: 12px;
+    color: var(--sipres-muted);
+    background: #fff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+    font-size: 0.8rem;
+}
+
+.compras-cotizaciones-pagination a:last-child,
+.compras-cotizaciones-pagination span:last-child { justify-self: end; }
+.compras-cotizaciones-pagination > span:nth-child(2) { text-align: center; }
+
+@media (max-width: 700px) {
+    .compras-cotizaciones-search { grid-template-columns: 1fr; }
+    .compras-cotizaciones-search__status { text-align: left; white-space: normal; }
+    .compras-cotizaciones-panel__header { align-items: flex-start; }
+    .compras-cotizaciones-actions__inner { justify-content: flex-start; }
+    .compras-cotizaciones-pagination { grid-template-columns: 1fr; text-align: center; }
+    .compras-cotizaciones-pagination > *,
+    .compras-cotizaciones-pagination a:last-child,
+    .compras-cotizaciones-pagination span:last-child { justify-self: center; }
+}

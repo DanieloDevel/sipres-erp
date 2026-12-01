@@ -1,1 +1,108 @@
-{% extends 'base/base_embed.html' %}{% load static %}{% block title %}Compras - Proveedores | SiPREs{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}{% block content %}<main class="compras-page container-fluid py-4"><header class="compras-header mb-4"><div><span class="compras-kicker">Compras</span><h1>Proveedores</h1><p>Catálogo institucional sin credenciales ni información bancaria.</p></div><a class="btn btn-primary" href="{% url 'compras:proveedor_nuevo' %}?embed=1"><i class="bi bi-plus-circle"></i> Nuevo proveedor</a></header><form method="get" class="card compras-card mb-3"><div class="card-body input-group"><input class="form-control" name="q" value="{{ q }}" placeholder="Nombre, RFC o contacto"><button class="btn btn-primary"><i class="bi bi-search"></i></button></div></form><section class="card compras-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Proveedor</th><th>RFC</th><th>Contacto</th><th>Correo</th><th>Estado</th><th></th></tr></thead><tbody>{% for item in pagina %}<tr><td><strong>{{ item.nombre }}</strong></td><td>{{ item.rfc|default:'—' }}</td><td>{{ item.contacto|default:'—' }}</td><td>{{ item.correo|default:'—' }}</td><td>{% if item.activo %}<span class="badge text-bg-success">Activo</span>{% else %}<span class="badge text-bg-secondary">Inactivo</span>{% endif %}</td><td><a class="btn btn-sm btn-outline-primary" href="{% url 'compras:proveedor_editar' item.pk %}?embed=1">Editar</a></td></tr>{% empty %}<tr><td colspan="6" class="text-center py-5 text-muted">No hay proveedores registrados.</td></tr>{% endfor %}</tbody></table></div></section></main>{% endblock %}
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}Compras - Proveedores | SiPREs{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}?v=20261123.1">
+<link rel="stylesheet" href="{% static 'css/modules/compras/proveedores.css' %}?v=20261123.1">
+{% endblock %}
+{% block content %}
+<main class="compras-page compras-proveedores-page sipres-page sipres-ui2-approved">
+    <header class="compras-header compras-proveedores-header sipres-page-header">
+        <div class="sipres-page-header__content">
+            <span class="compras-kicker sipres-page-eyebrow"><i class="bi bi-cart-check" aria-hidden="true"></i> Compras</span>
+            <h1 class="sipres-page-title"><i class="bi bi-truck" aria-hidden="true"></i> Proveedores</h1>
+            <p class="sipres-page-subtitle">Catálogo institucional de proveedores.</p>
+        </div>
+        <div class="sipres-page-actions">
+            <a class="sipres-btn sipres-btn-primary" href="{% url 'compras:proveedor_nuevo' %}?embed=1">
+                <i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo proveedor
+            </a>
+        </div>
+    </header>
+
+    <form method="get" id="comprasProveedoresSearchForm" class="compras-proveedores-search" role="search">
+        <input type="hidden" name="embed" value="1">
+        <div class="compras-proveedores-search__field">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <label class="visually-hidden" for="comprasProveedoresSearch">Buscar proveedores</label>
+            <input id="comprasProveedoresSearch"
+                   class="form-control"
+                   type="search"
+                   name="q"
+                   value="{{ q }}"
+                   placeholder="Buscar proveedor, RFC o contacto..."
+                   aria-controls="comprasProveedoresTable"
+                   aria-describedby="comprasProveedoresSearchHelp comprasProveedoresSearchStatus"
+                   autocomplete="off">
+        </div>
+        <p id="comprasProveedoresSearchHelp" class="compras-proveedores-search__help">
+            Filtra los proveedores cargados; presiona Enter para ejecutar la búsqueda global.
+        </p>
+        <p id="comprasProveedoresSearchStatus" class="compras-proveedores-search__status" role="status" aria-live="polite"></p>
+        <button class="visually-hidden" type="submit">Buscar en todos los proveedores</button>
+    </form>
+
+    <section class="sipres-panel sipres-panel--table compras-proveedores-panel" aria-labelledby="comprasProveedoresPanelTitle">
+        <div class="sipres-panel__header compras-proveedores-panel__header">
+            <div>
+                <h2 id="comprasProveedoresPanelTitle"><i class="bi bi-buildings" aria-hidden="true"></i> Directorio de proveedores</h2>
+                <p>Consulta de proveedores registrados y sus datos de contacto.</p>
+            </div>
+            <span id="comprasProveedoresSearchCount" class="compras-proveedores-count" aria-live="polite">{{ pagina|length }} visibles</span>
+        </div>
+        <div class="sipres-panel__body">
+            {% if pagina.object_list %}
+            <div class="sipres-table-wrap compras-proveedores-table-wrap">
+                <table id="comprasProveedoresTable" class="sipres-table compras-proveedores-table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Proveedor</th>
+                            <th>RFC</th>
+                            <th>Contacto</th>
+                            <th>Correo</th>
+                            <th>Estado</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in pagina %}
+                        <tr data-search="{{ item.nombre }} {{ item.rfc|default:'' }} {{ item.contacto|default:'' }} {{ item.correo|default:'' }} {% if item.activo %}Activo{% else %}Inactivo{% endif %}">
+                            <td><strong class="compras-proveedores-name">{{ item.nombre }}</strong></td>
+                            <td>{{ item.rfc|default:'—' }}</td>
+                            <td>{{ item.contacto|default:'—' }}</td>
+                            <td>{{ item.correo|default:'—' }}</td>
+                            <td>
+                                {% if item.activo %}
+                                <span class="sipres-badge sipres-badge--success">Activo</span>
+                                {% else %}
+                                <span class="sipres-badge sipres-badge--muted">Inactivo</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <a class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action"
+                                   href="{% url 'compras:proveedor_editar' item.pk %}?embed=1">
+                                    <i class="bi bi-pencil-square" aria-hidden="true"></i> Editar
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div id="comprasProveedoresLocalEmpty" class="sipres-empty-state compras-proveedores-empty" role="status" hidden>
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <strong>No se encontraron proveedores</strong>
+                <p>No hay coincidencias entre los registros cargados. Prueba otro término o borra la búsqueda.</p>
+            </div>
+            {% else %}
+            <div class="sipres-empty-state compras-proveedores-empty" role="status">
+                <i class="bi bi-truck" aria-hidden="true"></i>
+                <strong>No hay proveedores registrados</strong>
+                <p>Los proveedores aparecerán aquí cuando sean incorporados al catálogo institucional.</p>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+</main>
+<script src="{% static 'js/modules/compras/proveedores.js' %}?v=20261123.1"></script>
+{% endblock %}

@@ -4,8 +4,7 @@
 {% block title %}Cartas de recomendación | Recursos Humanos{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}?v=20261121.1">
 {% endblock %}
 
 {% block content %}
@@ -14,140 +13,166 @@
 {% tiene_permiso user "RRHH" "editar" as puede_editar_rh %}
 {% tiene_permiso user "DIRECCION" "editar" as puede_editar_direccion %}
 
-<section class="ui-page">
-
-    <div class="ui-header">
-        <div>
-            <h2>
-                <i class="bi bi-file-earmark-person"></i>
-                Cartas de recomendación
-            </h2>
-            <p>Registro, generación y control de cartas de recomendación emitidas por la empresa.</p>
-        </div>
-
-        {% if puede_crear_rh or puede_crear_direccion %}<a href="{% url 'recursos_humanos:carta_recomendacion_create' %}?embed=1" class="ui-btn-primary">
-            <i class="bi bi-plus-circle"></i>
-            Nueva carta
-        </a>{% endif %}
+<main class="rrhh-document-page sipres-page sipres-ui2-approved">
+  <header class="sipres-page-header rrhh-document-page__header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow">
+        <i class="bi bi-people" aria-hidden="true"></i>
+        Recursos Humanos
+      </span>
+      <h1 class="sipres-page-title">
+        <i class="bi bi-file-earmark-person" aria-hidden="true"></i>
+        Cartas de recomendación
+      </h1>
+      <p class="sipres-page-subtitle">Registro, generación y control de cartas de recomendación emitidas por la empresa.</p>
     </div>
 
-    <div class="ui-card">
+    {% if puede_crear_rh or puede_crear_direccion %}
+    <div class="sipres-page-actions">
+      <a href="{% url 'recursos_humanos:carta_recomendacion_create' %}?embed=1" class="sipres-btn sipres-btn-primary">
+        <i class="bi bi-plus-circle" aria-hidden="true"></i>
+        Nueva carta
+      </a>
+    </div>
+    {% endif %}
+  </header>
 
-        <div class="ui-toolbar">
-            <div class="ui-search">
-                <i class="bi bi-search"></i>
-                <input 
-                    type="text" 
-                    id="cartasRecomendacionSearch" 
-                    placeholder="Buscar por persona, empresa, destinatario o estado"
-                    autocomplete="off"
-                >
-            </div>
-        </div>
-
-        <div class="ui-table-wrap">
-            <table class="ui-table">
-                <thead>
-                    <tr>
-                        <th>Persona recomendada</th>
-                        <th>Empresa</th>
-                        <th>Destinatario</th>
-                        <th>Fecha</th>
-                        <th>Estado</th>
-                        <th>Documento</th>
-                        <th></th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    {% for carta in cartas %}
-                    <tr data-search="{{ carta.persona_recomendada }} {{ carta.empresa_nombre }} {{ carta.destinatario }} {{ carta.get_estado_display }} {{ carta.get_tipo_persona_display }}">
-                        <td>
-                            <strong>{{ carta.persona_recomendada }}</strong>
-                            <small>{{ carta.get_tipo_persona_display }}</small>
-                        </td>
-
-                        <td>{{ carta.empresa_nombre|default:"Sin empresa" }}</td>
-
-                        <td>
-                            <strong>{{ carta.destinatario }}</strong>
-                            <small>{{ carta.asunto }}</small>
-                        </td>
-
-                        <td>{{ carta.fecha_emision|date:"d/m/Y" }}</td>
-
-                        <td>
-                            {% if carta.estado == 'FIRMADA' %}
-                                <span class="ui-badge success">{{ carta.get_estado_display }}</span>
-                            {% elif carta.estado == 'CANCELADA' %}
-                                <span class="ui-badge danger">{{ carta.get_estado_display }}</span>
-                            {% elif carta.estado == 'GENERADA' %}
-                                <span class="ui-badge warning">{{ carta.get_estado_display }}</span>
-                            {% else %}
-                                <span class="ui-badge muted">{{ carta.get_estado_display }}</span>
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            {% if carta.documento_firmado %}
-                                <span class="ui-badge success">Firmada</span>
-                            {% elif carta.documento_generado %}
-                                <span class="ui-badge warning">Generada</span>
-                            {% else %}
-                                <span class="ui-badge muted">Pendiente</span>
-                            {% endif %}
-                        </td>
-
-                        <td class="ui-actions">
-                            <div class="ui-actions-inner">
-                                <a href="{% url 'recursos_humanos:carta_recomendacion_detail' carta.id %}?embed=1"
-                                   title="Ver carta">
-                                    <i class="bi bi-eye"></i>
-                                </a>
-
-                                {% if carta.estado != 'FIRMADA' and puede_editar_rh or carta.estado != 'FIRMADA' and puede_editar_direccion %}
-                                <a href="{% url 'recursos_humanos:carta_recomendacion_update' carta.id %}?embed=1"
-                                   title="Editar carta">
-                                    <i class="bi bi-pencil-square"></i>
-                                </a>
-                                {% endif %}
-
-                                {% if carta.documento_generado %}
-                                <a href="{% url 'recursos_humanos:carta_recomendacion_download_generada' carta.id %}"
-                                   title="Descargar carta generada">
-                                    <i class="bi bi-file-earmark-word"></i>
-                                </a>
-                                {% endif %}
-
-                                {% if carta.documento_firmado %}
-                                <a href="{% url 'recursos_humanos:carta_recomendacion_download_firmada' carta.id %}"
-                                   title="Descargar carta firmada">
-                                    <i class="bi bi-file-earmark-check"></i>
-                                </a>
-                                {% endif %}
-                            </div>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="7">
-                            <div class="ui-empty">
-                                <i class="bi bi-file-earmark-person"></i>
-                                <h4>Sin cartas de recomendación</h4>
-                                <p>Registra la primera carta de recomendación.</p>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-
-            </table>
-        </div>
-
+  <section class="sipres-panel sipres-panel--table rrhh-documents-panel" aria-labelledby="cartasPanelTitle">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="cartasPanelTitle"><i class="bi bi-envelope-paper" aria-hidden="true"></i> Cartas de recomendación registradas</h2>
+        <p>Consulta y seguimiento de cartas emitidas por la empresa.</p>
+      </div>
+      <span class="rrhh-documents-panel__count">{{ cartas|length }} registro{{ cartas|length|pluralize:"s" }}</span>
     </div>
 
-</section>
+    <div class="sipres-panel__body rrhh-documents-panel__body">
+      <section class="rrhh-documents-search" aria-label="Búsqueda de cartas cargadas">
+        <label class="visually-hidden" for="cartasRecomendacionSearch">Buscar cartas de recomendación</label>
+        <div class="sipres-table-search rrhh-documents-search__field">
+          <i class="bi bi-search sipres-table-search__icon" aria-hidden="true"></i>
+          <input id="cartasRecomendacionSearch"
+                 class="sipres-table-search__input"
+                 type="search"
+                 placeholder="Buscar por persona, empresa, destinatario o estado..."
+                 autocomplete="off"
+                 spellcheck="false"
+                 aria-controls="cartasRecomendacionTable"
+                 aria-describedby="cartasSearchHelp cartasLiveStatus"
+                 data-sipres-live-search
+                 data-sipres-live-search-target="#cartasRecomendacionTable"
+                 data-sipres-live-search-empty="#cartasLiveEmpty"
+                 data-sipres-live-search-status="#cartasLiveStatus"
+                 data-sipres-live-search-label="cartas">
+        </div>
+        <p id="cartasSearchHelp" class="rrhh-documents-search__help">La búsqueda instantánea filtra las cartas cargadas en esta pantalla.</p>
+        <p id="cartasLiveStatus" class="rrhh-documents-search__status" role="status" aria-live="polite">
+          {{ cartas|length }} carta{{ cartas|length|pluralize:"s" }} visible{{ cartas|length|pluralize }}.
+        </p>
+      </section>
 
-<script src="{% static 'js/modules/recursos_humanos/cartas_recomendacion.js' %}"></script>
+      <div class="sipres-table-wrap rrhh-documents-table-wrap">
+        <table class="sipres-table rrhh-documents-table rrhh-cartas-table" id="cartasRecomendacionTable">
+          <thead>
+            <tr>
+              <th>Persona recomendada</th>
+              <th>Empresa</th>
+              <th>Destinatario</th>
+              <th>Fecha</th>
+              <th>Estado</th>
+              <th>Documento</th>
+              <th class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for carta in cartas %}
+            <tr data-search="{{ carta.persona_recomendada }} {{ carta.empresa_nombre }} {{ carta.destinatario }} {{ carta.get_estado_display }} {{ carta.get_tipo_persona_display }}">
+              <td>
+                <strong>{{ carta.persona_recomendada }}</strong>
+                <small>{{ carta.get_tipo_persona_display }}</small>
+              </td>
+              <td>{{ carta.empresa_nombre|default:"Sin empresa" }}</td>
+              <td>
+                <strong>{{ carta.destinatario }}</strong>
+                <small>{{ carta.asunto }}</small>
+              </td>
+              <td>{{ carta.fecha_emision|date:"d/m/Y" }}</td>
+              <td>
+                <span class="sipres-badge {% if carta.estado == 'FIRMADA' %}sipres-badge--success{% elif carta.estado == 'CANCELADA' %}sipres-badge--danger{% elif carta.estado == 'GENERADA' %}sipres-badge--warning{% else %}sipres-badge--muted{% endif %}">
+                  {{ carta.get_estado_display }}
+                </span>
+              </td>
+              <td>
+                {% if carta.documento_firmado %}
+                <span class="sipres-badge sipres-badge--success">Firmada</span>
+                {% elif carta.documento_generado %}
+                <span class="sipres-badge sipres-badge--warning">Generada</span>
+                {% else %}
+                <span class="sipres-badge sipres-badge--muted">Pendiente</span>
+                {% endif %}
+              </td>
+              <td class="rrhh-documents-actions">
+                <div class="rrhh-documents-actions__inner">
+                  <a href="{% url 'recursos_humanos:carta_recomendacion_detail' carta.id %}?embed=1"
+                     class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action"
+                     title="Ver carta">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                    Ver
+                  </a>
 
+                  {% if carta.estado != 'FIRMADA' and puede_editar_rh or carta.estado != 'FIRMADA' and puede_editar_direccion %}
+                  <a href="{% url 'recursos_humanos:carta_recomendacion_update' carta.id %}?embed=1"
+                     class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action"
+                     title="Editar carta">
+                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                    Editar
+                  </a>
+                  {% endif %}
+
+                  {% if carta.documento_generado %}
+                  <a href="{% url 'recursos_humanos:carta_recomendacion_download_generada' carta.id %}"
+                     class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action"
+                     title="Descargar carta generada">
+                    <i class="bi bi-file-earmark-word" aria-hidden="true"></i>
+                    Generada
+                  </a>
+                  {% endif %}
+
+                  {% if carta.documento_firmado %}
+                  <a href="{% url 'recursos_humanos:carta_recomendacion_download_firmada' carta.id %}"
+                     class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action"
+                     title="Descargar carta firmada">
+                    <i class="bi bi-file-earmark-check" aria-hidden="true"></i>
+                    Firmada
+                  </a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="7">
+                <div class="sipres-empty-state sipres-empty-state--compact rrhh-documents-empty">
+                  <i class="bi bi-file-earmark-person" aria-hidden="true"></i>
+                  <h4>Sin cartas de recomendación</h4>
+                  <p>Registra la primera carta de recomendación.</p>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+            <tr id="cartasLiveEmpty" hidden>
+              <td colspan="7">
+                <div class="sipres-empty-state sipres-empty-state--compact rrhh-documents-empty" role="status">
+                  <i class="bi bi-search" aria-hidden="true"></i>
+                  <h4>No se encontraron cartas de recomendación</h4>
+                  <p>Prueba con otra persona, empresa, destinatario o estado.</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
 {% endblock %}

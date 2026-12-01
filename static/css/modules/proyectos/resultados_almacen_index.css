@@ -1,82 +1,125 @@
-/* =========================
-   VENTAS - RESULTADOS DE ALMACÉN
-========================= */
-
-.ventas-resultados-page {
-    padding-bottom: 28px;
+/* UI-3D.24 · Resultados de Almacén de Proyectos. */
+.proyectos-resultados-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
 }
 
-.ventas-resultados-header {
-    display: grid !important;
-    grid-template-columns: minmax(360px, 1fr) minmax(620px, 820px);
-    align-items: end !important;
-    gap: 18px;
-    margin-bottom: 16px;
+.proyectos-resultados-page > * {
+    min-width: 0;
+    max-width: 100%;
 }
 
-.ventas-resultados-header h1 {
-    margin-bottom: 4px;
-    color: var(--color-text);
-    font-size: 2.05rem;
-    font-weight: 950;
-    letter-spacing: -0.04em;
+.proyectos-resultados-header {
+    width: 100%;
+    padding: 2px 0;
 }
 
-.ventas-resultados-header p {
-    max-width: 760px;
-    margin-bottom: 0;
-    color: var(--color-text-secondary);
-    font-size: 0.94rem;
+.proyectos-resultados-page .sipres-page-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 
-.ventas-resultados-filtros {
-    display: grid;
-    grid-template-columns: minmax(210px, 1fr) 170px 180px auto;
-    align-items: end;
-    gap: 8px;
+.proyectos-resultados-page .sipres-page-title i,
+.proyectos-resultados-page .sipres-page-eyebrow i {
+    color: var(--sipres-primary);
+}
+
+.proyectos-resultados-filter-indicator {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    display: inline-block;
+    background: #0d6efd;
+    border-radius: 50%;
+}
+
+.proyectos-resultados-search {
+    width: 100%;
+    min-width: 0;
     padding: 12px;
-    background: var(--color-surface);
-    border: 1px solid #dbe4ef;
-    border-radius: 18px;
-    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
-}
-
-.ventas-resultados-filtros label {
-    display: block;
-    margin-bottom: 5px;
-    color: var(--color-text-strong);
-    font-size: 0.72rem;
-    font-weight: 900;
-    text-transform: uppercase;
-}
-
-.ventas-resultados-filtros .form-control,
-.ventas-resultados-filtros .form-select {
-    min-height: 38px;
-    border-color: #d5dfec;
-    border-radius: 12px;
-    color: var(--color-text);
-    font-size: 0.88rem;
-}
-
-.ventas-resultados-filter-actions {
-    display: inline-flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 7px;
+    gap: 4px 12px;
+    background: #fff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
 }
 
-.ventas-resultados-filter-actions .btn {
-    min-height: 38px;
-    display: inline-flex;
+.proyectos-resultados-search__field {
+    position: relative;
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+.proyectos-resultados-search__field > i {
+    position: absolute;
+    top: 50%;
+    left: 13px;
+    z-index: 1;
+    color: var(--sipres-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.proyectos-resultados-search__field .form-control {
+    width: 100%;
+    padding-left: 38px;
+}
+
+.proyectos-resultados-search__help,
+.proyectos-resultados-search__status {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+.proyectos-resultados-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.proyectos-resultados-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+}
+
+.proyectos-resultados-panel > .sipres-panel__body {
+    min-width: 0;
+    padding: 16px;
+}
+
+.proyectos-resultados-panel__header {
+    display: flex;
     align-items: center;
-    gap: 6px;
-    border-radius: 12px;
-    font-size: 0.86rem;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.proyectos-resultados-count {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    font-size: 0.7rem;
     font-weight: 800;
+    white-space: nowrap;
 }
 
 .ventas-resultados-list {
     display: grid;
+    min-width: 0;
     gap: 12px;
 }
 
@@ -85,6 +128,7 @@
     grid-template-columns: minmax(300px, 1.25fr) minmax(230px, 0.75fr) minmax(220px, 280px);
     gap: 18px;
     align-items: stretch;
+    min-width: 0;
     padding: 18px;
     background: var(--color-surface);
     border: 1px solid #dbe4ef;
@@ -160,9 +204,13 @@
 }
 
 .ventas-resultado-service {
+    display: block;
+    max-width: 100%;
     margin: 0;
+    overflow-wrap: anywhere;
     color: var(--color-text-secondary);
     font-size: 0.87rem;
+    line-height: 1.42;
 }
 
 .ventas-resultado-meta {
@@ -320,7 +368,8 @@
     border-radius: 10px;
     font-size: 0.79rem;
     font-weight: 800;
-    white-space: nowrap;
+    text-align: center;
+    white-space: normal;
 }
 
 .ventas-resultados-secondary-actions {
@@ -329,18 +378,54 @@
     gap: 7px;
 }
 
-.ventas-resultados-empty {
-    padding: 52px 24px;
-    text-align: center;
-    background: var(--color-surface);
-    border: 1px dashed #b8cae2;
-    border-radius: 18px;
-    color: var(--color-text-muted);
+.ventas-resultados-actions form,
+.ventas-resultados-actions form .btn {
+    width: 100%;
 }
 
-.ventas-resultados-empty i { font-size: 2rem; color: #2457c5; }
-.ventas-resultados-empty h2 { margin: 10px 0 4px; color: var(--color-text); font-size: 1.05rem; }
-.ventas-resultados-empty p { margin: 0; }
+.proyectos-resultados-empty {
+    min-height: 0;
+    margin: 0;
+    padding: 28px 20px;
+}
+
+.proyectos-resultados-empty i {
+    color: var(--sipres-primary);
+}
+
+.proyectos-resultados-filter-modal .modal-header {
+    color: #fff;
+    background-color: #001d6c;
+    border-bottom-color: #001d6c;
+}
+
+.proyectos-resultados-filter-modal .modal-header .sipres-modal__icon {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.proyectos-resultados-filter-modal .modal-header .sipres-modal__title,
+.proyectos-resultados-filter-modal .modal-header i {
+    color: #fff;
+}
+
+.proyectos-resultados-filter-modal .modal-header .btn-close {
+    opacity: 0.9;
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+.proyectos-resultados-filter-modal__subtitle {
+    margin: 0.15rem 0 0;
+    color: #dfe7fa;
+    font-size: 0.76rem;
+    line-height: 1.35;
+}
+
+.proyectos-resultados-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
 
 @media (max-width: 1180px) {
     .ventas-resultado-card {
@@ -350,7 +435,7 @@
     .ventas-resultados-actions {
         grid-column: 1 / -1;
         display: grid;
-        grid-template-columns: repeat(3, auto);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         padding-top: 14px;
         padding-left: 0;
         border-top: 1px solid #e5ebf3;
@@ -362,32 +447,32 @@
     }
 }
 
-@media (max-width: 1300px) {
-    .ventas-resultados-header {
-        grid-template-columns: 1fr !important;
-    }
-
-    .ventas-resultados-filtros {
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .ventas-resultados-filter-actions {
-        justify-content: flex-end;
-    }
-}
-
 @media (max-width: 768px) {
-    .ventas-resultados-header h1 {
-        font-size: 1.65rem;
+    .proyectos-resultados-header,
+    .proyectos-resultados-header .sipres-page-actions {
+        width: 100%;
     }
 
-    .ventas-resultados-filtros {
+    .proyectos-resultados-header .sipres-btn {
+        flex: 1 1 100%;
+    }
+
+    .proyectos-resultados-search {
         grid-template-columns: 1fr;
     }
 
-    .ventas-resultados-filter-actions {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
+    .proyectos-resultados-search__status {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .proyectos-resultados-panel__header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .proyectos-resultados-panel > .sipres-panel__body {
+        padding: 12px;
     }
 
     .ventas-resultado-card {
@@ -418,5 +503,15 @@
 
     .ventas-resultados-secondary-actions {
         grid-template-columns: 1fr 1fr;
+    }
+
+    .proyectos-resultados-filter-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 520px) {
+    .ventas-resultados-secondary-actions {
+        grid-template-columns: 1fr;
     }
 }

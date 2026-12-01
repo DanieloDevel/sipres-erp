@@ -53,7 +53,7 @@
 
 .almacen-productos-filtros label {
     display: block;
-    margin-bottom: 3px;
+    margin-bottom: var(--sipres-space-compact);
     color: var(--color-text-strong);
     font-size: 0.74rem;
     font-weight: 800;
@@ -187,6 +187,9 @@
 }
 .almacen-productos-page .almacen-productos-table-card { padding: 0; overflow: hidden; }
 .almacen-productos-page .almacen-productos-table-card > .sipres-table-wrap { border: 0; border-radius: inherit; }
+.almacen-productos-page .almacen-productos-table {
+    min-width: 1180px;
+}
 .almacen-productos-page .almacen-productos-table thead th {
     padding: 0.68rem 0.72rem;
     background: var(--sipres-primary-dark);
@@ -194,4 +197,15 @@
 }
 .almacen-productos-page .almacen-productos-table tbody td { padding: 0.68rem 0.72rem; }
 .almacen-productos-page .almacen-productos-table tbody tr:hover { background: var(--sipres-surface-hover); }
+.almacen-productos-page .almacen-productos-table :is(th, td):last-child {
+    width: 176px;
+    min-width: 176px;
+}
+.almacen-productos-page .almacen-actions {
+    width: max-content;
+    display: inline-flex;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+}
 .almacen-productos-page .almacen-empty { padding: 1.6rem 1rem !important; }

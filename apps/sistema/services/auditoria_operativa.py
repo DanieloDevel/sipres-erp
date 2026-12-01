@@ -150,6 +150,10 @@ def _validar_contenedor_anidado(accion, seccion, contenedor, valor, esquema):
                     "registrar_entrada_manual", "registrar_pago", "ver_logs_operativos",
                     "administrar_folios",
                     "administrar_emisores", "administrar_configuracion_fiscal",
+                    "crear_prefactura", "editar_prefactura",
+                    "consultar_todas_prefacturas", "reasignar_prefactura",
+                    "confirmar_envio_prefactura",
+                    "registrar_aceptacion_prefactura",
                 }
                 for item in facultades
             ):

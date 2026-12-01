@@ -1,0 +1,72 @@
+.finanzas-vinculada{padding:22px 22px 30px;max-width:100%;color:#152039;background:#f4f7fb;min-height:calc(100vh - 100px)}
+.finanzas-vinculada__top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:14px}
+.finanzas-vinculada__eyebrow{font-size:11px;font-weight:800;letter-spacing:.055em;color:#294c88}
+.finanzas-vinculada h1{font-size:25px;font-weight:750;line-height:1.3;margin:3px 0 4px}
+.finanzas-vinculada__top p{margin:0;color:#596779;font-size:13px}
+.finanzas-vinculada__notice{display:flex;gap:10px;align-items:center;border:1px solid #c5d8f6;background:#eaf3ff;padding:11px 13px;border-radius:8px;font-size:12px;margin-bottom:15px}
+.finanzas-vinculada__notice i{font-size:18px;color:#1452a0;flex:none}
+.finanzas-vinculada__message{padding:12px 14px;border-radius:7px;margin-bottom:12px;font-size:13px;background:#e6f7ee;border:1px solid #a5dfbe;color:#125c30}
+.finanzas-vinculada__message.is-error{background:#fff0f1;border-color:#ffc3c9;color:#9f1525}
+.finanzas-vinculada__meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:15px}
+.finanzas-vinculada__meta>div{background:#fff;border:1px solid #dbe2ec;border-radius:9px;padding:11px 13px;min-width:0}
+.finanzas-vinculada__meta small{display:block;color:#67778f;font-size:10px;margin-bottom:5px}
+.finanzas-vinculada__meta strong{display:block;font-size:13px;overflow-wrap:anywhere}
+.finanzas-vinculada__meta span{display:block;color:#637189;font-size:11px;margin-top:4px;overflow-wrap:anywhere}
+.finanzas-vinculada__meta a{color:#1257b9}
+.finanzas-vinculada__table-section,.finanzas-vinculada__panel{background:#fff;border:1px solid #dbe2ec;border-radius:10px;overflow:hidden;box-shadow:0 2px 9px #0e2c5e08}
+.finanzas-vinculada__section-head{background:#001d6c;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:15px;padding:12px 15px}
+.finanzas-vinculada__section-head h2,.finanzas-vinculada__panel h2{color:inherit;font-size:15px;font-weight:750;margin:0}
+.finanzas-vinculada__section-head p{font-size:11px;color:#dce6ff;margin:4px 0 0}
+.finanzas-vinculada__counter{font-size:11px;color:#fff;background:#123781;border:1px solid #4869a8;padding:7px 10px;border-radius:7px;white-space:nowrap}
+.finanzas-vinculada__tools{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border-bottom:1px solid #e2e7ef}
+.finanzas-vinculada__search{position:relative;display:block;width:min(410px,100%)}
+.finanzas-vinculada__search i{position:absolute;top:9px;left:10px;color:#8491a1}
+.finanzas-vinculada__search input{width:100%;border:1px solid #cbd5e2;border-radius:6px;padding:8px 10px 8px 32px;font-size:12px;outline-offset:2px}
+.finanzas-vinculada__helper{font-size:11px;color:#68788e}
+.finanzas-vinculada__table-scroll{overflow-x:auto;width:100%}
+.finanzas-vinculada__table{width:100%;border-collapse:collapse;min-width:1080px;font-size:12px}
+.finanzas-vinculada__table thead{background:#001d6c;color:#fff}
+.finanzas-vinculada__table th{text-align:left;font-size:11px;font-weight:750;padding:10px 11px;white-space:nowrap}
+.finanzas-vinculada__table td{padding:10px 11px;border-bottom:1px solid #e6eaf2;vertical-align:middle}
+.finanzas-vinculada__table tr:hover td{background:#f7faff}
+.finanzas-vinculada__concept strong{display:block;max-width:330px;font-size:12px}
+.finanzas-vinculada__concept small{display:block;color:#667589;font-size:10px;margin-top:3px;max-width:330px}
+.finanzas-vinculada__table td strong[data-clave-label],.finanzas-vinculada__table td strong[data-unidad-label]{display:block;font-family:inherit}
+.finanzas-vinculada__table td small[data-clave-sub],.finanzas-vinculada__table td small[data-unidad-sub]{display:block;color:#728098;font-size:10px;max-width:180px}
+.finanzas-vinculada__estado{background:#fff1d2;color:#865409;border-radius:15px;padding:4px 9px;font-weight:750;font-size:10px;white-space:nowrap}
+.finanzas-vinculada__estado.is-filled{background:#e3f1ff;color:#124d91}
+.finanzas-vinculada__empty{padding:15px;text-align:center;color:#758199}
+.finanzas-vinculada__bottom-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:13px;margin-top:13px}
+.finanzas-vinculada__panel header{padding:11px 14px;background:#001d6c;color:#fff}
+.finanzas-vinculada__panel>div,.finanzas-vinculada__panel dl{padding:12px 14px;margin:0}
+.finanzas-vinculada__panel label{display:block;font-size:11px;font-weight:750;margin-bottom:6px}
+.finanzas-vinculada__panel textarea{width:100%;border:1px solid #cbd4e1;border-radius:6px;padding:10px;resize:vertical;font-size:12px}
+.finanzas-vinculada__totales div{display:flex;justify-content:space-between;margin-bottom:6px;font-size:12px}
+.finanzas-vinculada__totales .total{margin:8px -14px -12px;background:#eef3ff;padding:11px 14px;font-size:15px;font-weight:800;color:#001d6c}
+.finanzas-vinculada__panel>p{margin:11px 14px;color:#637189;font-size:11px}
+.finanzas-vinculada__footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;margin-top:17px}
+.finanzas-vinculada__footer-note{text-align:right;font-size:11px;color:#66758a;margin:8px 0 0}
+.finanzas-vinculada__dialog-backdrop{position:fixed;inset:0;z-index:9999;background:#10182a9a;display:flex;align-items:center;justify-content:center;padding:14px}
+.finanzas-vinculada__dialog-backdrop[hidden]{display:none!important}
+.finanzas-vinculada__dialog{background:#fff;border-radius:11px;width:min(760px,100%);max-height:min(93vh,810px);overflow:auto;box-shadow:0 20px 80px #0005}
+.finanzas-vinculada__dialog header{background:#001d6c;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:14px 17px}
+.finanzas-vinculada__dialog header small{font-size:10px;color:#c9d8ff}
+.finanzas-vinculada__dialog header h2{font-size:19px;font-weight:800;margin:3px 0 0}
+.finanzas-vinculada__dialog-close{border:0;background:transparent;color:#fff;font-size:18px;padding:5px}
+.finanzas-vinculada__dialog-body{padding:17px}
+.finanzas-vinculada__dialog-concept{font-size:15px;font-weight:750;margin:0 0 6px}
+.finanzas-vinculada__dialog-meta{font-size:12px;color:#63718a;border-bottom:1px solid #e5e9f2;padding-bottom:12px}
+.finanzas-vinculada__dialog-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:15px 0}
+.finanzas-vinculada__dialog-fields label{display:block;font-weight:750;font-size:12px;margin-bottom:7px}
+.finanzas-vinculada__dialog-fields input{border:1px solid #c6d0e0;border-radius:6px;padding:10px 11px;width:100%;font-size:14px}
+.finanzas-vinculada__dialog-fields small{display:block;color:#63738b;font-size:11px;margin-top:6px;min-height:33px;overflow-wrap:anywhere}
+.finanzas-vinculada__dialog-warning{padding:10px;background:#f1f5fc;border-radius:6px;font-size:11px;color:#455673}
+.finanzas-vinculada__dialog footer{display:flex;justify-content:flex-end;gap:9px;padding:13px 17px;border-top:1px solid #e5e9f2}
+@media(max-width:1050px){.finanzas-vinculada__meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.finanzas-vinculada{padding:12px 10px 25px}.finanzas-vinculada__top h1{font-size:21px}.finanzas-vinculada__meta{grid-template-columns:1fr}.finanzas-vinculada__section-head{align-items:flex-start;flex-direction:column}.finanzas-vinculada__tools{align-items:stretch;flex-direction:column}.finanzas-vinculada__search{width:100%}.finanzas-vinculada__helper{font-size:10px}.finanzas-vinculada__bottom-grid{grid-template-columns:1fr}.finanzas-vinculada__dialog-fields{grid-template-columns:1fr}.finanzas-vinculada__footer{flex-direction:column}.finanzas-vinculada__footer .sipres-btn{width:100%;justify-content:center}.finanzas-vinculada__footer-note{text-align:left}}
+
+/* Selección SAT controlada: abreviaturas solo sugieren, nunca se almacenan como clave. */
+.finanzas-vinculada__unit-options{display:flex;flex-direction:column;gap:5px;max-height:180px;overflow-y:auto;margin-top:8px}
+.finanzas-vinculada__unit-option{display:block;width:100%;text-align:left;border:1px solid #cddcf0;border-radius:6px;background:#f5f8ff;color:#153b76;padding:8px 10px;font-size:12px;line-height:1.35;cursor:pointer}
+.finanzas-vinculada__unit-option:hover,.finanzas-vinculada__unit-option:focus-visible{border-color:#1263d9;background:#eaf3ff}
+.finanzas-vinculada__unit-option.is-inactive{cursor:default;border-color:#f2dbab;background:#fffaf0;color:#79551c}

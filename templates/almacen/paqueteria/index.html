@@ -1,55 +1,311 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/paqueteria.css' %}">{% endblock %}
+
+{% block title %}Almacén - Paquetería | SiPREs{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/paqueteria.css' %}?v=20261124.3">
+{% endblock %}
+
 {% block content %}
-<main class="sipres-page paqueteria-page">
-  <header class="sipres-page-header">
-    <div><h1 class="sipres-page-title">Paquetería</h1><p class="sipres-page-subtitle">Recepción, resguardo y entrega de paquetes en Almacén.</p></div>
-    <a class="sipres-btn sipres-btn-primary" href="{% url 'almacen:paqueteria_registrar' %}?embed=1"><i class="bi bi-box-arrow-in-down"></i> Registrar paquete</a>
-  </header>
-  <section class="sipres-card paqueteria-proximas" id="proximas-entregas">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-      <div><h2 class="h5 mb-1"><i class="bi bi-truck"></i> Próximas entregas</h2>
-      <p class="text-muted mb-0">Pedidos confirmados por el proveedor y aún pendientes de recepción física. Compras avisa desde la confirmación, aunque no haya guía de envío.</p></div>
-      <span class="sipres-badge">{{ proximas_entregas|length }} pedidos pendientes</span>
+<main class="sipres-page sipres-ui2-approved paqueteria-page paqueteria-index-page">
+  <header class="sipres-page-header paqueteria-page__header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow">
+        <i class="bi bi-box-seam" aria-hidden="true"></i>
+        Almacén
+      </span>
+      <h1 class="sipres-page-title">Paquetería</h1>
+      <p class="sipres-page-subtitle">Recepción, resguardo y entrega de paquetes en Almacén.</p>
     </div>
-    <div class="sipres-table-wrap"><table class="sipres-table">
-      <thead><tr><th>Orden y proveedor</th><th>Material pendiente</th><th>Fecha estimada</th><th>Seguimiento y recepción</th></tr></thead>
-      <tbody>{% for aviso in proximas_entregas %}<tr>
-        <td><strong>{{ aviso.orden.folio }}</strong><small>{{ aviso.orden.proveedor.nombre }}</small>
-          {% if aviso.confirmacion.numero_pedido_externo %}<small>Pedido externo: {{ aviso.confirmacion.numero_pedido_externo }}</small>{% endif %}
-          <small>Destino: {% if aviso.almacenes %}{{ aviso.almacenes|join:", " }}{% else %}Por confirmar{% endif %}</small></td>
-        <td>{% for material in aviso.materiales %}<div>{{ material }}</div>{% endfor %}</td>
-        <td>{% if aviso.confirmacion.entrega_estimada %}<strong>{{ aviso.confirmacion.entrega_estimada|date:"d/m/Y" }}</strong>{% else %}Por confirmar{% endif %}</td>
-        <td>{% if aviso.envio_reportado %}<span class="sipres-badge">Envío reportado</span>{% else %}<span class="sipres-badge">Pedido confirmado, aún sin envío reportado</span>{% endif %}
-          {% for guia in aviso.guias %}<div><small>Guía: {{ guia }}</small></div>{% endfor %}
-          <div class="mt-2"><a class="sipres-btn sipres-btn-primary" href="{% url 'almacen:paqueteria_registrar' %}?orden_compra={{ aviso.orden.pk }}&amp;embed=1"><i class="bi bi-box-arrow-in-down"></i> Registrar llegada</a></div></td>
-      </tr>{% empty %}<tr><td colspan="4" class="paqueteria-vacio">No hay pedidos confirmados pendientes de recepción.</td></tr>{% endfor %}</tbody>
-    </table></div>
-    <p class="text-muted small mt-2 mb-0"><strong>Aviso preventivo:</strong> un pedido confirmado o una entrega reportada no acredita recepción física ni autoriza ingresar mercancía al inventario.</p>
+    <div class="sipres-page-actions paqueteria-page__actions">
+      <button type="button"
+              class="sipres-btn sipres-btn-outline"
+              data-bs-toggle="modal"
+              data-bs-target="#paqueteriaFiltrosModal">
+        <i class="bi bi-funnel" aria-hidden="true"></i>
+        Filtros
+        {% if estado or clasificacion %}<span class="sipres-filter-indicator" aria-label="Filtros activos"></span>{% endif %}
+      </button>
+      <a class="sipres-btn sipres-btn-primary" href="{% url 'almacen:paqueteria_registrar' %}?embed=1">
+        <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>
+        Registrar paquete
+      </a>
+    </div>
+  </header>
+
+  <form method="get" class="paqueteria-search" id="paqueteriaSearchForm" data-global-search-form>
+    <input type="hidden" name="embed" value="1">
+    <input type="hidden" name="estado" value="{{ estado }}">
+    <input type="hidden" name="clasificacion" value="{{ clasificacion }}">
+    <label class="paqueteria-search__field" for="paqueteriaSearch">
+      <span class="visually-hidden">Buscar paquetes registrados</span>
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search"
+             class="form-control"
+             id="paqueteriaSearch"
+             name="q"
+             value="{{ q }}"
+             autocomplete="off"
+             placeholder="Buscar paquete por folio, contenido o trabajador..."
+             data-live-search>
+    </label>
+    <p class="paqueteria-search__help">
+      Filtra los paquetes cargados. Presiona Enter para consultar el servidor sin afectar Próximas entregas.
+    </p>
+  </form>
+
+  <section class="sipres-panel sipres-panel--table paqueteria-panel paqueteria-proximas"
+           id="proximas-entregas"
+           aria-labelledby="proximasEntregasTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="proximasEntregasTitulo">
+          <i class="bi bi-truck" aria-hidden="true"></i>
+          Próximas entregas
+        </h2>
+        <p>Pedidos confirmados por el proveedor que aún están pendientes de recepción física.</p>
+      </div>
+      <span class="paqueteria-panel__count" aria-live="polite">
+        {{ proximas_entregas|length }} pedidos pendientes
+      </span>
+    </div>
+    <div class="sipres-panel__body">
+      <div class="sipres-table-wrap">
+        <table class="sipres-table paqueteria-table paqueteria-proximas-table">
+          <thead>
+            <tr>
+              <th>Orden y proveedor</th>
+              <th>Material pendiente</th>
+              <th>Fecha estimada</th>
+              <th>Seguimiento y recepción</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for aviso in proximas_entregas %}
+              <tr>
+                <td>
+                  <strong class="paqueteria-table__folio">{{ aviso.orden.folio }}</strong>
+                  <small>{{ aviso.orden.proveedor.nombre }}</small>
+                  {% if aviso.confirmacion.numero_pedido_externo %}
+                    <small>Pedido externo: {{ aviso.confirmacion.numero_pedido_externo }}</small>
+                  {% endif %}
+                  <small>Destino: {% if aviso.almacenes %}{{ aviso.almacenes|join:", " }}{% else %}Por confirmar{% endif %}</small>
+                </td>
+                <td>
+                  {% for material in aviso.materiales %}<div class="paqueteria-material">{{ material }}</div>{% endfor %}
+                </td>
+                <td class="text-nowrap">
+                  {% if aviso.confirmacion.entrega_estimada %}
+                    <strong>{{ aviso.confirmacion.entrega_estimada|date:"d/m/Y" }}</strong>
+                  {% else %}
+                    Por confirmar
+                  {% endif %}
+                </td>
+                <td>
+                  {% if aviso.envio_reportado %}
+                    <span class="sipres-badge sipres-badge--info">Envío reportado</span>
+                  {% else %}
+                    <span class="sipres-badge sipres-badge--warning">Pedido confirmado, aún sin envío reportado</span>
+                  {% endif %}
+                  {% for guia in aviso.guias %}<small>Guía: {{ guia }}</small>{% endfor %}
+                  <div class="mt-2">
+                    <a class="sipres-btn sipres-btn-primary sipres-btn-sm sipres-btn-table-action"
+                       href="{% url 'almacen:paqueteria_registrar' %}?orden_compra={{ aviso.orden.pk }}&amp;embed=1">
+                      <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>
+                      Registrar llegada
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="4">
+                  <div class="sipres-empty-state paqueteria-empty">
+                    <i class="bi bi-truck" aria-hidden="true"></i>
+                    <h3>No hay pedidos pendientes de recepción</h3>
+                    <p>Los pedidos confirmados por proveedores aparecerán aquí mientras esperan recepción física.</p>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="paqueteria-preventive-note" role="note">
+        <i class="bi bi-info-circle" aria-hidden="true"></i>
+        <span><strong>Aviso preventivo:</strong> un pedido confirmado o una entrega reportada no acredita recepción física ni autoriza ingresar mercancía al inventario.</span>
+      </div>
+    </div>
   </section>
-  <section class="sipres-card sipres-card--compact">
-    <form method="get" class="sipres-form paqueteria-filtros">
-      <input type="hidden" name="embed" value="1">
-      <input class="sipres-input" name="q" value="{{ q }}" placeholder="Folio, contenido o trabajador">
-      <select class="sipres-select" name="estado"><option value="">Todos los estados</option>{% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select>
-      <select class="sipres-select" name="clasificacion"><option value="">Todas las clasificaciones</option>{% for valor, etiqueta in clasificaciones %}<option value="{{ valor }}" {% if clasificacion == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select>
-      <button class="sipres-btn sipres-btn-secondary" type="submit"><i class="bi bi-funnel"></i> Filtrar</button>
-    </form>
+
+  <section class="sipres-panel sipres-panel--table paqueteria-panel paqueteria-registrados"
+           aria-labelledby="paquetesRegistradosTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="paquetesRegistradosTitulo">
+          <i class="bi bi-boxes" aria-hidden="true"></i>
+          Paquetes registrados
+        </h2>
+        <p>Consulta el estado, destinatario, resguardo y recepción de los paquetes.</p>
+      </div>
+      <span class="paqueteria-panel__count" data-visible-count aria-live="polite">
+        {{ pagina|length }} visibles
+      </span>
+    </div>
+    <div class="sipres-panel__body">
+      <div class="sipres-table-wrap">
+        <table class="sipres-table paqueteria-table paqueteria-registrados-table">
+          <thead>
+            <tr>
+              <th>Paquete</th>
+              <th>Clasificación</th>
+              <th>Destinatario/contenido</th>
+              <th>Resguardo</th>
+              <th>Estado</th>
+              <th>Recepción</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for paquete in pagina %}
+              <tr data-paquete-row
+                  data-search-text="{{ paquete.folio }} {{ paquete.almacen_receptor }} {{ paquete.get_clasificacion_display }} {{ paquete.trabajador_destinatario.nombre_completo|default:'' }} {{ paquete.descripcion_contenido|default:'' }} {{ paquete.ubicacion_resguardo|default:'' }} {{ paquete.get_estado_display }}">
+                <td>
+                  <strong class="paqueteria-table__folio">{{ paquete.folio }}</strong>
+                  <small>{{ paquete.almacen_receptor }}</small>
+                </td>
+                <td><span class="sipres-badge sipres-badge--info">{{ paquete.get_clasificacion_display }}</span></td>
+                <td>
+                  {% if paquete.trabajador_destinatario %}
+                    <strong>{{ paquete.trabajador_destinatario.nombre_completo }}</strong>
+                  {% else %}
+                    <span title="{{ paquete.descripcion_contenido|default:'Pendiente de identificar' }}">
+                      {{ paquete.descripcion_contenido|default:"Pendiente de identificar"|truncatechars:100 }}
+                    </span>
+                  {% endif %}
+                </td>
+                <td>{{ paquete.ubicacion_resguardo|default:"Sin asignar" }}</td>
+                <td>
+                  <span class="sipres-badge paqueteria-estado paqueteria-estado--{{ paquete.estado|lower }}">
+                    {{ paquete.get_estado_display }}
+                  </span>
+                </td>
+                <td class="text-nowrap">{{ paquete.fecha_recepcion|date:"d/m/Y H:i" }}</td>
+                <td>
+                  <a class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action"
+                     href="{% url 'almacen:paqueteria_detalle' paquete.pk %}?embed=1">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                    Abrir
+                  </a>
+                </td>
+              </tr>
+            {% empty %}
+              <tr data-server-empty>
+                <td colspan="7">
+                  <div class="sipres-empty-state paqueteria-empty">
+                    <i class="bi bi-box-seam" aria-hidden="true"></i>
+                    {% if q or estado or clasificacion %}
+                      <h3>No se encontraron paquetes</h3>
+                      <p>Prueba con otro término o ajusta los filtros.</p>
+                    {% else %}
+                      <h3>No hay paquetes registrados</h3>
+                      <p>Los paquetes recibidos o registrados aparecerán aquí.</p>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            <tr data-local-empty hidden>
+              <td colspan="7">
+                <div class="sipres-empty-state paqueteria-empty">
+                  <i class="bi bi-search" aria-hidden="true"></i>
+                  <h3>No se encontraron paquetes</h3>
+                  <p>Prueba con otro término o ajusta los filtros.</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </section>
-  <section class="sipres-card">
-    <div class="sipres-table-wrap"><table class="sipres-table">
-      <thead><tr><th>Paquete</th><th>Clasificación</th><th>Destinatario/contenido</th><th>Resguardo</th><th>Estado</th><th>Recepción</th><th>Acciones</th></tr></thead>
-      <tbody>{% for paquete in pagina %}<tr>
-        <td><strong>{{ paquete.folio }}</strong><small>{{ paquete.almacen_receptor }}</small></td>
-        <td>{{ paquete.get_clasificacion_display }}</td>
-        <td>{% if paquete.trabajador_destinatario %}<strong>{{ paquete.trabajador_destinatario.nombre_completo }}</strong>{% else %}{{ paquete.descripcion_contenido|default:"Pendiente de identificar"|truncatechars:80 }}{% endif %}</td>
-        <td>{{ paquete.ubicacion_resguardo|default:"Sin asignar" }}</td>
-        <td><span class="sipres-badge paqueteria-estado paqueteria-estado--{{ paquete.estado|lower }}">{{ paquete.get_estado_display }}</span></td>
-        <td>{{ paquete.fecha_recepcion|date:"d/m/Y H:i" }}</td>
-        <td><a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:paqueteria_detalle' paquete.pk %}?embed=1"><i class="bi bi-eye"></i> Abrir</a></td>
-      </tr>{% empty %}<tr><td colspan="7" class="paqueteria-vacio">No hay paquetes con estos filtros.</td></tr>{% endfor %}</tbody>
-    </table></div>
-  </section>
+
+  {% if pagina.has_other_pages %}
+    <nav class="paqueteria-pagination" aria-label="Paginación de paquetes">
+      <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+      <div>
+        {% if pagina.has_previous %}
+          <a class="sipres-btn sipres-btn-secondary"
+             href="?embed=1&amp;page={{ pagina.previous_page_number }}&amp;q={{ q|urlencode }}&amp;estado={{ estado|urlencode }}&amp;clasificacion={{ clasificacion|urlencode }}">
+            Anterior
+          </a>
+        {% endif %}
+        {% if pagina.has_next %}
+          <a class="sipres-btn sipres-btn-secondary"
+             href="?embed=1&amp;page={{ pagina.next_page_number }}&amp;q={{ q|urlencode }}&amp;estado={{ estado|urlencode }}&amp;clasificacion={{ clasificacion|urlencode }}">
+            Siguiente
+          </a>
+        {% endif %}
+      </div>
+    </nav>
+  {% endif %}
+
+  <div class="modal fade paqueteria-filter-modal"
+       id="paqueteriaFiltrosModal"
+       tabindex="-1"
+       aria-labelledby="paqueteriaFiltrosTitulo"
+       aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form method="get" class="modal-content" id="paqueteriaFiltrosForm">
+        <input type="hidden" name="embed" value="1">
+        <input type="hidden" name="q" value="{{ q }}" data-filter-search-value>
+        <div class="modal-header">
+          <div class="paqueteria-filter-modal__heading">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            <div>
+              <h2 class="modal-title" id="paqueteriaFiltrosTitulo">Filtros de paquetería</h2>
+              <p>Acota los paquetes registrados por estado y clasificación.</p>
+            </div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div>
+            <label class="form-label" for="paqueteriaEstado">Estado</label>
+            <select id="paqueteriaEstado" class="form-select" name="estado">
+              <option value="">Todos los estados</option>
+              {% for valor, etiqueta in estados %}
+                <option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="paqueteriaClasificacion">Clasificación</label>
+            <select id="paqueteriaClasificacion" class="form-select" name="clasificacion">
+              <option value="">Todas las clasificaciones</option>
+              {% for valor, etiqueta in clasificaciones %}
+                <option value="{{ valor }}" {% if clasificacion == valor %}selected{% endif %}>{{ etiqueta }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <a class="sipres-btn sipres-btn-secondary"
+             href="{% url 'almacen:paqueteria' %}?embed=1{% if q %}&amp;q={{ q|urlencode }}{% endif %}">
+            Limpiar filtros
+          </a>
+          <button type="submit" class="sipres-btn sipres-btn-primary">
+            <i class="bi bi-check2" aria-hidden="true"></i>
+            Aplicar filtros
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 </main>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/modules/almacen/paqueteria_index.js' %}?v=20261124.2"></script>
 {% endblock %}

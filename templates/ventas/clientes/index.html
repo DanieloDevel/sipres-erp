@@ -4,165 +4,214 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/clientes_index.css' %}?v=20261121.1">
 {% endblock %}
 
 {% block content %}
-<div class="ui-page ventas-page">
-    
-    <div class="ui-header">
-        <div>
-            <span class="ui-eyebrow">
-                <i class="bi bi-building"></i>
+<main class="ventas-page ventas-clientes-page sipres-page sipres-ui2-approved">
+    <header class="sipres-page-header ventas-clientes-header">
+        <div class="sipres-page-header__content">
+            <span class="sipres-page-eyebrow">
+                <i class="bi bi-building" aria-hidden="true"></i>
                 Ventas
             </span>
-            <h1>Clientes</h1>
-            <p>
+            <h1 class="sipres-page-title">
+                <i class="bi bi-buildings" aria-hidden="true"></i>
+                Clientes
+            </h1>
+            <p class="sipres-page-subtitle">
                 Registro y consulta de clientes comerciales para solicitudes, expedientes y cotizaciones.
             </p>
         </div>
 
-        <div class="ui-header-actions">
+        <div class="sipres-page-actions">
+            <button type="button"
+                    class="sipres-btn sipres-btn-secondary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#ventasClientesFiltersModal"
+                    aria-controls="ventasClientesFiltersModal">
+                <i class="bi bi-funnel" aria-hidden="true"></i>
+                Filtros
+                {% if tipo or estado %}<span class="ventas-clientes-filter-indicator" aria-label="Filtros activos"></span>{% endif %}
+            </button>
             <a href="{% url 'ventas:cliente_create' %}?embed=1"
-               class="btn btn-primary"
+               class="sipres-btn sipres-btn-primary"
                data-open-tab="true"
                data-tab-id="ventas-cliente-nuevo"
                data-tab-title="Ventas - Nuevo cliente"
                data-tab-icon="bi-building-add"
                data-tab-url="{% url 'ventas:cliente_create' %}?embed=1">
-                <i class="bi bi-plus-circle"></i>
+                <i class="bi bi-plus-circle" aria-hidden="true"></i>
                 Nuevo cliente
             </a>
         </div>
-    </div>
+    </header>
 
-    <div class="ui-card">
+    <form method="get" id="ventasClientesFilters" class="ventas-clientes-search" role="search">
+        <input type="hidden" name="embed" value="1">
+        <div class="ventas-clientes-search__field">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="ventasClientesSearch"
+                   type="search"
+                   name="q"
+                   value="{{ q }}"
+                   class="form-control"
+                   placeholder="Buscar cliente, RFC, razón social, teléfono o correo..."
+                   aria-label="Buscar cliente, RFC, razón social, teléfono o correo"
+                   aria-controls="ventasClientesTable"
+                   aria-describedby="ventasClientesSearchHelp ventasClientesSearchStatus"
+                   autocomplete="off"
+                   data-sipres-live-search
+                   data-sipres-live-search-target="#ventasClientesTable"
+                   data-sipres-live-search-empty="#ventasClientesLocalEmpty"
+                   data-sipres-live-search-status="#ventasClientesSearchStatus"
+                   data-sipres-live-search-label="clientes">
+        </div>
+        <p id="ventasClientesSearchHelp" class="ventas-clientes-search__help">
+            Filtra los clientes cargados; presiona Enter o aplica los filtros para ejecutar la consulta global.
+        </p>
+        <p id="ventasClientesSearchStatus" class="ventas-clientes-search__status" role="status" aria-live="polite"></p>
+    </form>
 
-        <form method="get" class="ui-filters-form js-ventas-clientes-filtros">
-            <div class="row g-2 align-items-end">
-                <div class="col-12 col-lg-5">
-                    <label class="form-label">Buscar</label>
-                    <input type="search"
-                           name="q"
-                           value="{{ q }}"
-                           class="form-control js-ventas-auto-submit"
-                           placeholder="Nombre, RFC, razón social, teléfono o correo">
-                </div>
-
-                <div class="col-12 col-lg-3">
-                    <label class="form-label">Tipo de cliente</label>
-                    <select name="tipo" class="form-select js-ventas-auto-submit">
-                        <option value="">Todos</option>
-                        {% for value, label in tipos_cliente %}
-                            <option value="{{ value }}" {% if tipo == value %}selected{% endif %}>
-                                {{ label }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-12 col-lg-2">
-                    <label class="form-label">Estado</label>
-                    <select name="estado" class="form-select js-auto-submit">
-                        <option value="">Todos</option>
-                        <option value="activos" {% if estado == "activos" %}selected{% endif %}>Activos</option>
-                        <option value="inactivos" {% if estado == "inactivos" %}selected{% endif %}>Inactivos</option>
-                    </select>
-                </div>
-
-                <div class="col-12 col-lg-2">
-                    <a href="{% url 'ventas:clientes' %}?embed=1" class="btn btn-outline-secondary w-100">
-                        <i class="bi bi-x-circle"></i>
-                        Limpiar
-                    </a>
-                </div>
+    <section class="sipres-panel sipres-panel--table ventas-clientes-panel" aria-labelledby="ventasClientesPanelTitle">
+        <div class="sipres-panel__header">
+            <div>
+                <h2 id="ventasClientesPanelTitle"><i class="bi bi-building" aria-hidden="true"></i> Directorio de clientes</h2>
+                <p>Consulta y seguimiento de clientes comerciales y sus datos fiscales.</p>
             </div>
-        </form>
-
-        <div class="table-responsive mt-3">
-            <table class="table ui-table align-middle">
-                <thead>
-                    <tr>
-                        <th>Cliente</th>
-                        <th>Tipo</th>
-                        <th>Teléfono</th>
-                        <th>Correo</th>
-                        <th>Fiscal</th>
-                        <th>Estado</th>
-                        <th class="text-end">Acciones</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    {% for cliente in clientes %}
-                    <tr>
-                        <td>
-                            <strong>{{ cliente.nombre_comercial }}</strong>
-                            <div class="text-muted small">
-                                Registrado: {{ cliente.creado_en|date:"d/m/Y" }}
-                            </div>
-                        </td>
-
-                        <td>
-                            <span class="badge bg-light text-dark">
-                                {{ cliente.get_tipo_cliente_display }}
-                            </span>
-                        </td>
-
-                        <td>{{ cliente.telefono|default:"Sin teléfono" }}</td>
-
-                        <td>{{ cliente.correo|default:"Sin correo" }}</td>
-
-                        <td>
-                            {% if cliente.datos_fiscales %}
-                                <span class="badge bg-success-subtle text-success">
-                                    Con datos fiscales
-                                </span>
-                            {% else %}
-                                <span class="badge bg-warning-subtle text-warning">
-                                    Pendiente
-                                </span>
-                            {% endif %}
-                        </td>
-
-                        <td>
-                            {% if cliente.activo %}
-                                <span class="badge bg-success-subtle text-success">Activo</span>
-                            {% else %}
-                                <span class="badge bg-secondary">Inactivo</span>
-                            {% endif %}
-                        </td>
-
-                        <td class="text-end">
-                            <a href="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1"
-                               class="btn btn-sm btn-outline-primary"
-                               data-open-tab="true"
-                               data-tab-id="ventas-cliente-{{ cliente.pk }}"
-                               data-tab-title="Cliente - {{ cliente.nombre_comercial }}"
-                               data-tab-icon="bi-building"
-                               data-tab-url="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1">
-                                Ver
-                            </a>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="7">
-                            <div class="ui-empty">
-                                <i class="bi bi-building"></i>
-                                <h4>No hay clientes registrados</h4>
-                                <p>Registra el primer cliente comercial para comenzar.</p>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
         </div>
 
+        <div class="sipres-panel__body">
+            {% if clientes %}
+            <div class="sipres-table-wrap ventas-clientes-table-wrap">
+                <table id="ventasClientesTable" class="sipres-table ventas-clientes-table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Cliente</th>
+                            <th>Tipo</th>
+                            <th>Teléfono</th>
+                            <th>Correo</th>
+                            <th>Fiscal</th>
+                            <th>Estado</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cliente in clientes %}
+                        <tr data-search="{{ cliente.nombre_comercial }} {{ cliente.telefono }} {{ cliente.correo }} {{ cliente.get_tipo_cliente_display }} {% if cliente.datos_fiscales %}{{ cliente.datos_fiscales.rfc }} {{ cliente.datos_fiscales.razon_social }}{% endif %} {% if cliente.activo %}Activo{% else %}Inactivo{% endif %}">
+                            <td>
+                                <strong>{{ cliente.nombre_comercial }}</strong>
+                                <small>Registrado: {{ cliente.creado_en|date:"d/m/Y" }}</small>
+                            </td>
+                            <td>
+                                <span class="sipres-badge ventas-clientes-badge ventas-clientes-badge--type">
+                                    {{ cliente.get_tipo_cliente_display }}
+                                </span>
+                            </td>
+                            <td>{{ cliente.telefono|default:"Sin teléfono" }}</td>
+                            <td>{{ cliente.correo|default:"Sin correo" }}</td>
+                            <td>
+                                {% if cliente.datos_fiscales %}
+                                <span class="sipres-badge ventas-clientes-badge ventas-clientes-badge--success">
+                                    <i class="bi bi-check-circle" aria-hidden="true"></i>
+                                    Con datos fiscales
+                                </span>
+                                {% else %}
+                                <span class="sipres-badge ventas-clientes-badge ventas-clientes-badge--warning">
+                                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                                    Pendiente
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if cliente.activo %}
+                                <span class="sipres-badge ventas-clientes-badge ventas-clientes-badge--success">Activo</span>
+                                {% else %}
+                                <span class="sipres-badge ventas-clientes-badge ventas-clientes-badge--muted">Inactivo</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end ventas-clientes-actions">
+                                <a href="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1"
+                                   class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action"
+                                   data-open-tab="true"
+                                   data-tab-id="ventas-cliente-{{ cliente.pk }}"
+                                   data-tab-title="Cliente - {{ cliente.nombre_comercial }}"
+                                   data-tab-icon="bi-building"
+                                   data-tab-url="{% url 'ventas:cliente_detail' cliente.pk %}?embed=1">
+                                    <i class="bi bi-eye" aria-hidden="true"></i>
+                                    Ver
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="ventasClientesLocalEmpty" class="sipres-empty-state ventas-clientes-empty" hidden>
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <strong>No se encontraron clientes</strong>
+                <p>No hay coincidencias entre los registros cargados en esta página.</p>
+            </div>
+            {% else %}
+            <div class="sipres-empty-state ventas-clientes-empty">
+                <i class="bi bi-building" aria-hidden="true"></i>
+                <strong>No hay clientes registrados</strong>
+                <p>Registra el primer cliente comercial para comenzar.</p>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+</main>
+
+<div class="modal fade sipres-modal sipres-filter-modal ventas-clientes-filter-modal"
+     id="ventasClientesFiltersModal"
+     tabindex="-1"
+     aria-labelledby="ventasClientesFiltersTitle"
+     aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="sipres-modal__heading">
+                    <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-funnel"></i></span>
+                    <div>
+                        <h2 class="sipres-modal__title" id="ventasClientesFiltersTitle">Filtros de clientes</h2>
+                        <p class="ventas-clientes-filter-modal__subtitle">Consulta el directorio por clasificación comercial y estado.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="ventas-clientes-filter-fields">
+                    <div>
+                        <label class="form-label" for="ventasClientesType">Tipo de cliente</label>
+                        <select id="ventasClientesType" name="tipo" class="form-select" form="ventasClientesFilters">
+                            <option value="">Todos</option>
+                            {% for value, label in tipos_cliente %}
+                            <option value="{{ value }}" {% if tipo == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="ventasClientesStatus">Estado</label>
+                        <select id="ventasClientesStatus" name="estado" class="form-select" form="ventasClientesFilters">
+                            <option value="">Todos</option>
+                            <option value="activos" {% if estado == "activos" %}selected{% endif %}>Activos</option>
+                            <option value="inactivos" {% if estado == "inactivos" %}selected{% endif %}>Inactivos</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a href="{% url 'ventas:clientes' %}?embed=1" class="sipres-btn sipres-btn-secondary">
+                    Limpiar filtros
+                </a>
+                <button type="submit" class="sipres-btn sipres-btn-primary" form="ventasClientesFilters">
+                    <i class="bi bi-check2" aria-hidden="true"></i>
+                    Aplicar filtros
+                </button>
+            </div>
+        </div>
     </div>
-
 </div>
-
-<script src="{% static 'js/modules/ventas/clientes_index.js' %}"></script>
-
 {% endblock %}

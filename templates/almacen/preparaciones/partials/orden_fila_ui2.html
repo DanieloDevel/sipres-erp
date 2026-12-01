@@ -1,0 +1,37 @@
+<tr class="orden-ui2-row" data-orden-busqueda="{{ item.detalle.partida }} {{ item.detalle.descripcion }} {{ item.producto.nombre|default:'' }} {{ item.producto.codigo|default:'' }} {{ item.decision_label }}"
+    data-orden-preparar="{% if item.cantidad_preparar > 0 %}si{% else %}no{% endif %}"
+    data-orden-compra="{% if item.cantidad_compra > 0 %}si{% else %}no{% endif %}"
+    data-orden-omitido="{% if tipo == 'omitido' %}si{% else %}no{% endif %}">
+  <td class="orden-ui2-number">{{ item.detalle.partida }}</td>
+  <td><div class="orden-ui2-material">
+    <div class="orden-ui2-visual">
+      {% if tipo != 'omitido' and item.validacion.referencia_visual.imagen_principal_url %}
+        <button type="button" class="orden-ui2-image-trigger" data-bs-toggle="modal"
+                data-bs-target="#ordenImagenGrande{{ item.validacion.pk }}"
+                aria-label="Ampliar imagen de {{ item.detalle.descripcion }}" title="Ampliar imagen">
+          <img src="{{ item.validacion.referencia_visual.imagen_principal_url }}"
+               alt="{{ item.detalle.descripcion }}" loading="lazy" decoding="async">
+        </button>
+      {% else %}<i class="bi bi-box-seam" aria-hidden="true"></i>{% endif %}
+    </div>
+    <div class="orden-ui2-material-copy"><strong>{{ item.detalle.descripcion }}</strong>
+      {% if item.producto %}<span>{{ item.producto.nombre }}{% if item.producto.codigo %} · {{ item.producto.codigo }}{% endif %}</span>{% endif %}
+      <small>Decisión de Proyectos: {{ item.decision_label }}</small>
+    </div>
+  </div></td>
+  <td class="orden-ui2-number-cell">{{ item.cantidad_solicitada|floatformat:2 }} <small>{{ item.unidad }}</small></td>
+  <td class="orden-ui2-number-cell orden-ui2-ready">{{ item.cantidad_preparar|floatformat:2 }} <small>{{ item.unidad }}</small></td>
+  <td class="orden-ui2-number-cell {% if item.cantidad_compra > 0 %}orden-ui2-pending{% endif %}">{{ item.cantidad_compra|floatformat:2 }} <small>{{ item.unidad }}</small></td>
+  <td>{% if tipo == 'omitido' %}<span class="orden-ui2-chip orden-ui2-chip-muted">No utilizar</span>
+      {% elif item.cantidad_preparar > 0 and item.cantidad_compra > 0 %}<span class="orden-ui2-chip orden-ui2-chip-mixed">Parcial + compra</span>
+      {% elif item.cantidad_preparar > 0 %}<span class="orden-ui2-chip orden-ui2-chip-success">Preparar</span>
+      {% else %}<span class="orden-ui2-chip orden-ui2-chip-warning">Esperando compra</span>{% endif %}</td>
+  <td><div class="orden-ui2-actions">
+    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#ordenItemUI2{{ item.validacion.pk }}">
+      <i class="bi bi-eye"></i> Detalles</button>
+    {% if puede_registrar_alta and item.cantidad_compra > 0 and item.alta_contextual.cantidad_pendiente > 0 %}
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'almacen:registrar_alta_compra_requisicion' requisicion.pk item.validacion.pk %}?embed=1">
+      <i class="bi bi-box-arrow-in-down"></i> Registrar alta</a>
+    {% endif %}
+  </div></td>
+</tr>

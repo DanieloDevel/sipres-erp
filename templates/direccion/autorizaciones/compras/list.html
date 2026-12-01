@@ -1,9 +1,197 @@
-{% extends 'base/base_embed.html' %}{% load static %}
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
 {% block title %}Dirección - Autorizaciones de compras | SiPREs{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}
-{% block content %}<main class="compras-page container-fluid py-4">
-<header class="compras-header mb-4"><div><span class="compras-kicker">Dirección</span><h1>Autorizaciones de compras</h1><p>Decisiones económicas sobre versiones inmutables presentadas por Compras.</p></div></header>
-<form method="get" class="card compras-card mb-3"><div class="card-body row g-3 align-items-end"><div class="col-md-8"><label class="form-label" for="q">Buscar</label><input class="form-control" id="q" name="q" value="{{ q }}" placeholder="Folio de autorización o solicitud"></div><div class="col-md-3"><label class="form-label" for="estado">Estado</label><select class="form-select" id="estado" name="estado"><option value="">Todos</option>{% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div><div class="col-md-1 d-grid"><button class="btn btn-primary" aria-label="Buscar"><i class="bi bi-search"></i></button></div></div></form>
-<section class="card compras-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Autorización</th><th>Solicitud / origen</th><th>Proveedores</th><th>Importe presentado</th><th>Solicitante</th><th>Fecha / prioridad</th><th>Estado</th><th></th></tr></thead><tbody>
-{% for item in pagina %}<tr><td><strong>{{ item.folio }}</strong><div class="small text-muted">Versión {{ item.version }}</div></td><td>{{ item.comparativo.solicitud.folio }}<div class="small">{{ item.comparativo.solicitud.get_origen_display }}</div></td><td>{% for propuesta in item.snapshot_economico.propuestas %}<span class="badge text-bg-light border me-1">{{ propuesta.proveedor }}</span>{% endfor %}</td><td>{% for moneda, total in item.totales_por_moneda.items %}<div><strong>{{ moneda }} ${{ total }}</strong></div>{% endfor %}</td><td>{{ item.solicitada_por.get_full_name|default:item.solicitada_por.username }}</td><td>{{ item.solicitada_en|date:'d/m/Y H:i' }}<div class="small">{{ item.comparativo.solicitud.get_prioridad_display }}</div></td><td><span class="badge {% if item.estado == 'AUTORIZADA' %}text-bg-success{% elif item.estado == 'PENDIENTE' %}text-bg-warning{% elif item.estado == 'RECHAZADA' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ item.get_estado_display }}</span></td><td><a class="btn btn-sm btn-outline-primary" href="{% url 'direccion:autorizacion_compra_detalle' item.pk %}?embed=1">Revisar</a></td></tr>{% empty %}<tr><td colspan="8" class="text-center text-muted py-5">No hay autorizaciones con estos criterios.</td></tr>{% endfor %}</tbody></table></div></section>
-</main>{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}?v=20261121.1">
+{% endblock %}
+
+{% block content %}
+<main class="direccion-compras-review-page direccion-autorizaciones-compras-page sipres-page sipres-ui2-approved">
+  <form method="get" id="direccionAutorizacionesComprasFilters" autocomplete="off">
+    <input type="hidden" name="embed" value="1">
+
+    <header class="sipres-page-header direccion-compras-review-page__header">
+      <div class="sipres-page-header__content">
+        <span class="sipres-page-eyebrow">
+          <i class="bi bi-shield-check" aria-hidden="true"></i>
+          Dirección
+        </span>
+        <h1 class="sipres-page-title">
+          <i class="bi bi-cash-coin" aria-hidden="true"></i>
+          Autorizaciones de compras
+        </h1>
+        <p class="sipres-page-subtitle">Decisiones económicas sobre versiones inmutables presentadas por Compras.</p>
+      </div>
+
+      <div class="sipres-page-actions">
+        <button type="button"
+                class="sipres-btn sipres-btn-outline"
+                data-bs-toggle="modal"
+                data-bs-target="#modalFiltrosAutorizacionesCompras"
+                {% if estado %}aria-label="Filtros, 1 filtro activo"{% endif %}>
+          <i class="bi bi-funnel" aria-hidden="true"></i>
+          Filtros
+          {% if estado %}<span class="sipres-filter-count" aria-hidden="true">1</span>{% endif %}
+        </button>
+      </div>
+    </header>
+
+    <section class="direccion-compras-review-search" aria-label="Búsqueda de autorizaciones cargadas">
+      <label class="visually-hidden" for="direccion-autorizaciones-compras-q">Buscar autorizaciones de compras</label>
+      <div class="sipres-table-search direccion-compras-review-search__field">
+        <i class="bi bi-search sipres-table-search__icon" aria-hidden="true"></i>
+        <input id="direccion-autorizaciones-compras-q"
+               class="sipres-table-search__input"
+               type="search"
+               name="q"
+               value="{{ q }}"
+               placeholder="Buscar autorización, solicitud o proveedor..."
+               autocomplete="off"
+               spellcheck="false"
+               aria-controls="direccionAutorizacionesComprasTable"
+               aria-describedby="direccionAutorizacionesComprasSearchHelp direccionAutorizacionesComprasLiveStatus"
+               data-sipres-live-search
+               data-sipres-live-search-target="#direccionAutorizacionesComprasTable"
+               data-sipres-live-search-empty="#direccionAutorizacionesComprasLiveEmpty"
+               data-sipres-live-search-status="#direccionAutorizacionesComprasLiveStatus"
+               data-sipres-live-search-label="autorizaciones">
+      </div>
+      <p id="direccionAutorizacionesComprasSearchHelp" class="direccion-compras-review-search__help">
+        La búsqueda instantánea filtra las autorizaciones cargadas en esta página. Pulsa Enter para consultar folios en todos los registros del servidor.
+      </p>
+      <p id="direccionAutorizacionesComprasLiveStatus" class="direccion-compras-review-search__status" role="status" aria-live="polite">
+        {{ pagina|length }} autorización{{ pagina|length|pluralize:"es" }} visible{{ pagina|length|pluralize }} en esta página.
+      </p>
+    </section>
+
+    <div class="modal fade sipres-modal sipres-filter-modal direccion-compras-review-filter-modal"
+         id="modalFiltrosAutorizacionesCompras"
+         tabindex="-1"
+         aria-labelledby="modalFiltrosAutorizacionesComprasTitulo"
+         aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div class="sipres-modal__heading">
+              <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-funnel"></i></span>
+              <div>
+                <h2 class="sipres-modal__title" id="modalFiltrosAutorizacionesComprasTitulo">Filtros de autorizaciones de compras</h2>
+                <p class="sipres-filter-modal__subtitle">Consulta las decisiones económicas por su estado actual.</p>
+              </div>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+          <div class="modal-body">
+            <label class="form-label" for="direccion-autorizaciones-compras-estado">Estado</label>
+            <select class="form-select" id="direccion-autorizaciones-compras-estado" name="estado">
+              <option value="">Todos</option>
+              {% for valor, etiqueta in estados %}
+              <option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="modal-footer">
+            <a class="sipres-btn sipres-btn-secondary" href="{% url 'direccion:autorizaciones_compras' %}?embed=1">Limpiar filtros</a>
+            <button class="sipres-btn sipres-btn-primary" type="submit">
+              <i class="bi bi-check2" aria-hidden="true"></i>
+              Aplicar filtros
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <section class="sipres-panel sipres-panel--table direccion-compras-review-panel" aria-labelledby="direccionAutorizacionesComprasPanelTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="direccionAutorizacionesComprasPanelTitulo"><i class="bi bi-check2-square" aria-hidden="true"></i> Autorizaciones de compras</h2>
+        <p>Versiones económicas presentadas por Compras para decisión institucional.</p>
+      </div>
+      <span class="direccion-compras-review-panel__count">{{ pagina.paginator.count }} registro{{ pagina.paginator.count|pluralize }}</span>
+    </div>
+
+    <div class="sipres-panel__body sipres-panel__body--flush sipres-table-wrap">
+      <table class="sipres-table direccion-compras-review-table direccion-autorizaciones-compras-table" id="direccionAutorizacionesComprasTable">
+        <thead>
+          <tr>
+            <th>Autorización</th>
+            <th>Solicitud / origen</th>
+            <th>Proveedores</th>
+            <th class="text-end">Importe presentado</th>
+            <th>Solicitante</th>
+            <th>Fecha / prioridad</th>
+            <th>Estado</th>
+            <th class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in pagina %}
+          <tr data-search="{{ item.folio }} {{ item.comparativo.solicitud.folio }} {% for propuesta in item.snapshot_economico.propuestas %}{{ propuesta.proveedor }} {% endfor %}{{ item.solicitada_por.get_full_name|default:item.solicitada_por.username }}">
+            <td><strong>{{ item.folio }}</strong><small>Versión {{ item.version }}</small></td>
+            <td>{{ item.comparativo.solicitud.folio }}<small>{{ item.comparativo.solicitud.get_origen_display }}</small></td>
+            <td>{% for propuesta in item.snapshot_economico.propuestas %}<span class="sipres-badge sipres-badge--muted me-1">{{ propuesta.proveedor }}</span>{% endfor %}</td>
+            <td class="direccion-compras-review-amount">{% for moneda, total in item.totales_por_moneda.items %}<div><strong>{{ moneda }} &#36;{{ total }}</strong></div>{% endfor %}</td>
+            <td>{{ item.solicitada_por.get_full_name|default:item.solicitada_por.username }}</td>
+            <td>{{ item.solicitada_en|date:'d/m/Y H:i' }}<small>{{ item.comparativo.solicitud.get_prioridad_display }}</small></td>
+            <td>
+              <span class="sipres-badge {% if item.estado == 'AUTORIZADA' %}sipres-badge--success{% elif item.estado == 'PENDIENTE' %}sipres-badge--warning{% elif item.estado == 'RECHAZADA' %}sipres-badge--danger{% else %}sipres-badge--muted{% endif %}">
+                {{ item.get_estado_display }}
+              </span>
+            </td>
+            <td class="direccion-compras-review-actions">
+              <a class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action"
+                 href="{% url 'direccion:autorizacion_compra_detalle' item.pk %}?embed=1">
+                <i class="bi bi-eye" aria-hidden="true"></i>
+                Revisar
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="8">
+              <div class="sipres-empty-state sipres-empty-state--compact direccion-compras-review-empty">
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                <h4>No hay autorizaciones con estos criterios</h4>
+                <p>Las autorizaciones aparecerán aquí cuando coincidan con los filtros aplicados.</p>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+          <tr id="direccionAutorizacionesComprasLiveEmpty" hidden>
+            <td colspan="8">
+              <div class="sipres-empty-state sipres-empty-state--compact direccion-compras-review-empty" role="status">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <h4>No se encontraron autorizaciones en esta página</h4>
+                <p>Prueba con otra autorización, solicitud, proveedor o solicitante.</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    {% if pagina.paginator.num_pages > 1 %}
+    <nav class="direccion-compras-review-pagination" aria-label="Paginación de autorizaciones de compras">
+      <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+      <div>
+        {% if pagina.has_previous %}
+        <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&page={{ pagina.previous_page_number }}&q={{ q|urlencode }}&estado={{ estado|urlencode }}">
+          <i class="bi bi-chevron-left" aria-hidden="true"></i>
+          Anterior
+        </a>
+        {% endif %}
+        {% if pagina.has_next %}
+        <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&page={{ pagina.next_page_number }}&q={{ q|urlencode }}&estado={{ estado|urlencode }}">
+          Siguiente
+          <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+        {% endif %}
+      </div>
+    </nav>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

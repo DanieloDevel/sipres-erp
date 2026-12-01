@@ -1,0 +1,344 @@
+/* Almacén · Solicitudes enviadas — UI institucional */
+.embed-main:has(.compras-page.almacen-solicitudes-page) {
+    padding: var(--sipres-embed-gutter, 10px);
+    background: var(--sipres-bg);
+}
+
+.compras-page.almacen-solicitudes-page {
+    display: grid;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0 0 20px;
+    gap: 14px;
+    color: var(--sipres-text);
+}
+
+.almacen-solicitudes-page__header {
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}
+
+.almacen-solicitudes-page__header .sipres-page-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #001D6C;
+    font-size: .72rem;
+    font-weight: 850;
+    letter-spacing: .075em;
+    text-transform: uppercase;
+}
+
+.almacen-solicitudes-page__header .sipres-page-title {
+    margin: 4px 0;
+    font-size: clamp(1.45rem, 2vw, 1.9rem);
+    line-height: 1.12;
+}
+
+.almacen-solicitudes-page__header .sipres-page-subtitle {
+    max-width: 82ch;
+    margin: 0;
+    color: var(--sipres-muted);
+}
+
+.almacen-solicitudes-page__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.almacen-solicitudes-page__actions .sipres-btn {
+    min-height: 40px;
+}
+
+.almacen-solicitudes-page__alert { margin: 0; }
+
+.almacen-solicitudes-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px 14px;
+    width: 100%;
+    min-width: 0;
+    padding: 12px 14px;
+    background: #fff;
+    border: 1px solid #d8e0ec;
+    border-radius: var(--sipres-radius-card);
+    box-shadow: 0 4px 14px rgba(11, 18, 32, .05);
+}
+
+.almacen-solicitudes-search__field {
+    position: relative;
+    display: block;
+    min-width: 0;
+    grid-column: 1 / -1;
+}
+
+.almacen-solicitudes-search__field > i {
+    position: absolute;
+    top: 50%;
+    left: 13px;
+    z-index: 2;
+    color: #64748b;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.almacen-solicitudes-search__field .form-control {
+    min-height: 42px;
+    padding-left: 38px;
+}
+
+.almacen-solicitudes-search__help {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: #64748b;
+    font-size: .74rem;
+    line-height: 1.35;
+}
+
+.almacen-solicitudes-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    box-shadow: 0 5px 16px rgba(11, 18, 32, .055);
+}
+
+.almacen-solicitudes-panel > .sipres-panel__header {
+    align-items: center;
+    min-height: 72px;
+    padding: 13px 16px;
+}
+
+.almacen-solicitudes-panel > .sipres-panel__header h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.almacen-solicitudes-panel > .sipres-panel__header .almacen-solicitudes-panel__count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 0 11px;
+    color: #001D6C;
+    background: #fff;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.almacen-solicitudes-panel > .sipres-panel__body {
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.almacen-solicitudes-panel .sipres-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 0;
+    border-radius: 0;
+}
+
+.almacen-solicitudes-table {
+    width: 100%;
+    min-width: 1060px;
+    margin: 0;
+    table-layout: auto;
+}
+
+.sipres-ui2-approved.almacen-solicitudes-page .almacen-solicitudes-table thead th {
+    padding: 11px 12px;
+    color: #374151;
+    background: #F3F4F6;
+    border-bottom: 1px solid #d8e0ec;
+    font-size: .7rem;
+    font-weight: 800;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.sipres-ui2-approved.almacen-solicitudes-page .almacen-solicitudes-table tbody td {
+    padding: 11px 12px;
+    color: #273244;
+    background: #fff;
+    border-bottom: 1px solid #e5e9f0;
+    vertical-align: middle;
+}
+
+.almacen-solicitudes-table tbody tr:last-child > td { border-bottom: 0; }
+.almacen-solicitudes-table__folio {
+    color: #001D6C;
+    font-weight: 850;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.almacen-solicitudes-table__folio:hover { text-decoration: underline; }
+.almacen-solicitudes-table .sipres-btn-table-action { min-width: 132px; }
+
+.sipres-ui2-approved.almacen-solicitudes-page .almacen-solicitudes-table [data-server-empty] > td,
+.sipres-ui2-approved.almacen-solicitudes-page .almacen-solicitudes-table [data-local-empty] > td {
+    padding: 16px;
+    background: #fff;
+}
+
+.sipres-ui2-approved .almacen-solicitudes-empty {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    min-height: 180px;
+    margin: 0;
+    padding: 26px 18px;
+    text-align: center;
+    background: #f8fafc;
+    border: 1px dashed #9fb2d1;
+    border-radius: 10px;
+}
+
+.sipres-ui2-approved .almacen-solicitudes-empty > i {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 10px;
+    color: #001D6C;
+    background: #dfe7fa;
+    border-radius: 50%;
+    font-size: 1.2rem;
+}
+
+.sipres-ui2-approved .almacen-solicitudes-empty h3 {
+    margin: 0 0 4px;
+    color: #111827;
+    font-size: .95rem;
+    font-weight: 800;
+}
+
+.sipres-ui2-approved .almacen-solicitudes-empty p {
+    margin: 0;
+    color: #64748b;
+    font-size: .78rem;
+}
+
+.almacen-solicitudes-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: #64748b;
+    font-size: .78rem;
+}
+
+.almacen-solicitudes-pagination > div {
+    display: flex;
+    gap: 8px;
+}
+
+.almacen-solicitudes-filter-modal .modal-content {
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--sipres-radius-modal);
+}
+
+.sipres-ui2-approved .almacen-solicitudes-filter-modal .modal-content > .modal-header {
+    padding: 14px 16px;
+    color: #fff;
+    background-color: #001D6C;
+    border: 0;
+}
+
+.almacen-solicitudes-filter-modal__heading {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+}
+
+.almacen-solicitudes-filter-modal__heading > i {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    color: #fff;
+    background: rgba(255, 255, 255, .14);
+    border-radius: 10px;
+}
+
+.almacen-solicitudes-filter-modal__heading h2 {
+    margin: 0;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.almacen-solicitudes-filter-modal__heading p {
+    margin: 3px 0 0;
+    color: #dfe7fa;
+    font-size: .74rem;
+}
+
+.sipres-ui2-approved .almacen-solicitudes-filter-modal .modal-header .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+    opacity: .95;
+}
+
+.almacen-solicitudes-filter-modal .modal-body {
+    display: grid;
+    gap: 14px;
+    padding: 16px;
+    background: #fff;
+}
+
+.almacen-solicitudes-filter-modal .form-label {
+    margin-bottom: 5px;
+    color: #1f2937;
+    font-size: .78rem;
+    font-weight: 750;
+}
+
+.almacen-solicitudes-filter-modal__dates {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.almacen-solicitudes-filter-modal .modal-footer {
+    gap: 8px;
+    padding: 12px 16px;
+    background: #f8fafc;
+}
+
+@media (max-width: 767.98px) {
+    .almacen-solicitudes-page__header { gap: 10px; }
+    .almacen-solicitudes-page__actions,
+    .almacen-solicitudes-page__actions .sipres-btn { width: 100%; }
+    .almacen-solicitudes-page__actions .sipres-btn { flex: 1; }
+    .almacen-solicitudes-panel > .sipres-panel__header { align-items: flex-start; }
+    .almacen-solicitudes-pagination { align-items: stretch; flex-direction: column; }
+    .almacen-solicitudes-pagination > div,
+    .almacen-solicitudes-pagination .sipres-btn { width: 100%; }
+    .almacen-solicitudes-pagination .sipres-btn { flex: 1; }
+}
+
+@media (max-width: 560px) {
+    .compras-page.almacen-solicitudes-page { gap: 12px; }
+    .almacen-solicitudes-filter-modal__dates { grid-template-columns: 1fr; }
+    .almacen-solicitudes-filter-modal .modal-footer {
+        align-items: stretch;
+        flex-direction: column-reverse;
+    }
+    .almacen-solicitudes-filter-modal .modal-footer .sipres-btn { width: 100%; }
+}

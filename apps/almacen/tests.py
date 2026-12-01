@@ -139,6 +139,7 @@ from apps.ventas.models import (
     SiteSurveyInstaladorAsignado,
 )
 from apps.ventas.services.pagos import registrar_pago_cotizacion
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from apps.almacen.views import (
     configurar_estado_operativo_requisicion,
     generar_preparacion_servicio,
@@ -166,7 +167,7 @@ class FlujoDecisionProyectosTests(TestCase):
 
         cliente = Cliente.objects.create(nombre_comercial="Cliente decisión técnica")
         expediente = ExpedienteServicio.objects.create(cliente=cliente, descripcion_solicitud="Servicio técnico")
-        cotizacion = Cotizacion.objects.create(expediente=expediente, cliente=cliente, asunto="Cotización", estado="ACEPTADA")
+        cotizacion = crear_cotizacion_con_folio_prueba(expediente=expediente, cliente=cliente, asunto="Cotización", estado="ACEPTADA")
         self.requisicion = RequisicionMaterialVenta.objects.create(
             cotizacion=cotizacion, expediente=expediente, cliente=cliente,
             estado=RequisicionMaterialVenta.EstadoRequisicion.CON_ALTERNATIVAS_PENDIENTES,
@@ -395,7 +396,7 @@ class ReaperturaValidacionTests(TestCase):
             cliente=cliente,
             descripcion_solicitud="Prueba de reapertura",
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=expediente,
             cliente=cliente,
             asunto="Cotización pruebas",
@@ -456,7 +457,7 @@ class RelacionCompletaValidacionAlmacenTests(TestCase):
             cliente=cliente,
             descripcion_solicitud="Validación física completa",
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=expediente,
             cliente=cliente,
             asunto="Cotización relación completa",
@@ -691,7 +692,7 @@ class ReservaMaterialServiceTests(TestCase):
             cliente=cliente,
             descripcion_solicitud="Prueba de reservas",
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=expediente,
             cliente=cliente,
             asunto="Cotización reservas",
@@ -2566,7 +2567,46 @@ class ReservaMaterialServiceTests(TestCase):
             tipo=EvidenciaEntregaAlmacen.Tipo.VALE_FIRMADO
         )
         self.assertContains(respuesta, "Ver vale firmado")
-        self.assertContains(respuesta, evidencia_firmada.archivo.url)
+        self.assertContains(
+            respuesta,
+            reverse("almacen:ver_evidencia_entrega", args=[evidencia_firmada.pk]),
+        )
+
+    def test_evidencia_entrega_privada_exige_autenticacion(self):
+        vale = self._generar_vale_listo()
+        evidencia = EvidenciaEntregaAlmacen.objects.create(
+            vale=vale,
+            tipo=EvidenciaEntregaAlmacen.Tipo.MATERIAL_CONJUNTO,
+            archivo=SimpleUploadedFile("material.png", b"imagen", content_type="image/png"),
+            cargada_por=self.usuario,
+        )
+        url = reverse("almacen:ver_evidencia_entrega", args=[evidencia.pk])
+        respuesta = self.client.get(url)
+        self.assertEqual(respuesta.status_code, 302)
+
+    def test_evidencia_entrega_privada_permite_ver_archivo_almacen(self):
+        vale = self._generar_vale_listo()
+        evidencia = EvidenciaEntregaAlmacen.objects.create(
+            vale=vale,
+            tipo=EvidenciaEntregaAlmacen.Tipo.MATERIAL_CONJUNTO,
+            archivo=SimpleUploadedFile("material.png", b"imagen", content_type="image/png"),
+            cargada_por=self.usuario,
+        )
+        self.client.force_login(self.usuario)
+        respuesta = self.client.get(
+            reverse("almacen:ver_evidencia_entrega", args=[evidencia.pk])
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta["Content-Type"], "image/png")
+        self.assertEqual(respuesta["Cache-Control"], "private, no-store")
+        self.assertTrue(b"".join(respuesta.streaming_content).startswith(b"\x89PNG"))
+
+    def test_evidencia_entrega_privada_inexistente_retorna_404(self):
+        self.client.force_login(self.usuario)
+        respuesta = self.client.get(
+            reverse("almacen:ver_evidencia_entrega", args=[999999999])
+        )
+        self.assertEqual(respuesta.status_code, 404)
 
     def test_requisicion_entregada_muestra_estado_en_sitio(self):
         vale = self._generar_vale_listo()
@@ -4950,11 +4990,19 @@ class UbicacionesFisicasGDSTests(TestCase):
             unidad=unidad,
             ubicacion_predeterminada=ubicacion_demo,
         )
+        # La plantilla solo ofrece Ver mapa a personal operativo autorizado.
+        # Sin request.user, la plantilla oculta correctamente esos controles.
+        from django.test import RequestFactory
+        solicitud = RequestFactory().get("/almacen/productos/")
+        solicitud.user = get_user_model().objects.create_superuser(
+            username="mapa-operativo-prueba", password=None,
+        )
         html_inventario = render_to_string(
             "almacen/productos/index.html",
             {
                 "productos": [producto_principal, producto, producto_demo],
                 "q": "",
+                "request": solicitud,
             },
         )
 
@@ -4964,6 +5012,19 @@ class UbicacionesFisicasGDSTests(TestCase):
         self.assertNotIn('data-ubicacion="DEMO', html_inventario)
         self.assertIn("almacen_principal.png", html_inventario)
         self.assertIn("almacen_trasero.png", html_inventario)
+
+        # El mismo catálogo no expone acciones operativas a un visitante anónimo.
+        from django.contrib.auth.models import AnonymousUser
+        solicitud.user = AnonymousUser()
+        html_sin_permiso = render_to_string(
+            "almacen/productos/index.html",
+            {
+                "productos": [producto_principal, producto, producto_demo],
+                "q": "",
+                "request": solicitud,
+            },
+        )
+        self.assertNotIn("Ver mapa", html_sin_permiso)
 
     def test_almacen_demo_no_aporta_stock_ni_ubicaciones_operativas(self):
         demo = AlmacenFisico.objects.create(

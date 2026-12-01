@@ -1,6 +1,107 @@
 {% extends 'base/base_embed.html' %}
+{% load static %}
+
 {% block title %}Anticipos insuficientes{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}?v=20261120.4">
+{% endblock %}
+
 {% block content %}
-<div class="container-fluid py-3"><h1 class="h3">Inicio excepcional de servicios</h1><p class="text-muted">Solicitudes automáticas cuando el pago confirmado no cubre el anticipo configurado.</p><div class="card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Cotización</th><th>Cliente</th><th>Pagado</th><th>Requerido</th><th>Estado</th><th>Decisión</th></tr></thead><tbody>
-{% for item in solicitudes %}<tr><td><strong>{{ item.cotizacion.folio }}</strong></td><td>{{ item.cotizacion.cliente.nombre_comercial }}</td><td>${{ item.monto_pagado_solicitud|floatformat:2 }}</td><td>${{ item.monto_requerido|floatformat:2 }}</td><td><span class="badge {% if item.estado == 'PENDIENTE' %}bg-warning text-dark{% elif item.estado == 'AUTORIZADA' or item.estado == 'SUPERADA' %}bg-success{% else %}bg-secondary{% endif %}">{{ item.get_estado_display }}</span></td><td>{% if item.estado == 'PENDIENTE' %}<form method="post" action="{% url 'direccion:decidir_anticipo_operacion' item.pk %}">{% csrf_token %}<textarea class="form-control form-control-sm mb-2" name="motivo" required placeholder="Motivo obligatorio"></textarea><div class="d-flex gap-2"><button class="btn btn-sm btn-success" name="decision" value="AUTORIZAR">Autorizar inicio</button><button class="btn btn-sm btn-outline-danger" name="decision" value="RECHAZAR">Rechazar</button></div></form>{% else %}<small>{{ item.motivo_decision|default:"—" }}{% if item.decidida_por %}<br>{{ item.decidida_por.get_full_name|default:item.decidida_por.username }}{% endif %}</small>{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-4">No existen solicitudes.</td></tr>{% endfor %}</tbody></table></div></div></div>
+<section class="direccion-anticipos-page sipres-ui2-approved">
+  <header class="sipres-page-header direccion-anticipos-page__header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow">
+        <i class="bi bi-shield-check" aria-hidden="true"></i>
+        Dirección
+      </span>
+      <h1 class="sipres-page-title">Inicio excepcional de servicios</h1>
+      <p class="sipres-page-subtitle">Solicitudes automáticas cuando el pago confirmado no cubre el anticipo configurado.</p>
+    </div>
+  </header>
+
+  <section class="sipres-panel sipres-panel--table direccion-anticipos-panel" aria-labelledby="direccionAnticiposTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="direccionAnticiposTitulo">
+          <i class="bi bi-cash-coin" aria-hidden="true"></i>
+          Solicitudes de autorización excepcional
+        </h2>
+        <p>Revisa el anticipo confirmado y registra la decisión institucional correspondiente.</p>
+      </div>
+    </div>
+
+    <div class="sipres-panel__body sipres-panel__body--flush sipres-table-wrap">
+      <table class="sipres-table direccion-anticipos-table">
+        <thead>
+          <tr>
+            <th>Cotización</th>
+            <th>Cliente</th>
+            <th class="text-end">Pagado</th>
+            <th class="text-end">Requerido</th>
+            <th>Estado</th>
+            <th>Decisión</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in solicitudes %}
+          <tr>
+            <td><strong>{{ item.cotizacion.folio }}</strong></td>
+            <td>{{ item.cotizacion.cliente.nombre_comercial }}</td>
+            <td class="text-end direccion-anticipos-amount">${{ item.monto_pagado_solicitud|floatformat:2 }}</td>
+            <td class="text-end direccion-anticipos-amount">${{ item.monto_requerido|floatformat:2 }}</td>
+            <td>
+              <span class="sipres-badge {% if item.estado == 'PENDIENTE' %}sipres-badge--warning{% elif item.estado == 'AUTORIZADA' or item.estado == 'SUPERADA' %}sipres-badge--success{% elif item.estado == 'RECHAZADA' %}sipres-badge--danger{% else %}sipres-badge--muted{% endif %}">
+                {{ item.get_estado_display }}
+              </span>
+            </td>
+            <td class="direccion-anticipos-decision">
+              {% if item.estado == 'PENDIENTE' %}
+              <form method="post"
+                    action="{% url 'direccion:decidir_anticipo_operacion' item.pk %}"
+                    class="direccion-anticipos-form">
+                {% csrf_token %}
+                <label class="visually-hidden" for="motivo-anticipo-{{ item.pk }}">Motivo de la decisión para {{ item.cotizacion.folio }}</label>
+                <textarea id="motivo-anticipo-{{ item.pk }}"
+                          class="form-control form-control-sm"
+                          name="motivo"
+                          required
+                          placeholder="Motivo obligatorio"></textarea>
+                <div class="direccion-anticipos-actions">
+                  <button class="btn btn-sm btn-success" name="decision" value="AUTORIZAR" type="submit">
+                    <i class="bi bi-check-circle" aria-hidden="true"></i>
+                    Autorizar inicio
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger" name="decision" value="RECHAZAR" type="submit">
+                    <i class="bi bi-x-circle" aria-hidden="true"></i>
+                    Rechazar
+                  </button>
+                </div>
+              </form>
+              {% else %}
+              <small class="direccion-anticipos-decision__result">
+                {{ item.motivo_decision|default:"—" }}
+                {% if item.decidida_por %}
+                <span>{{ item.decidida_por.get_full_name|default:item.decidida_por.username }}</span>
+                {% endif %}
+              </small>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6">
+              <div class="sipres-empty-state sipres-empty-state--compact direccion-anticipos-empty">
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                <h4>No hay solicitudes pendientes</h4>
+                <p>Las solicitudes de autorización aparecerán aquí cuando se registren.</p>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</section>
 {% endblock %}

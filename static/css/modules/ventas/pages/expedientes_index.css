@@ -1,0 +1,241 @@
+/* UI-3D.16 · Listado de Expedientes de servicio.
+   La hoja se carga únicamente en ventas/expedientes/index.html. */
+.ventas-page.ventas-expedientes-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+}
+
+.ventas-expedientes-page > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ventas-expedientes-header {
+    width: 100%;
+    padding: 2px 0;
+}
+
+.ventas-expedientes-filter-indicator {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    display: inline-block;
+    background: #0d6efd;
+    border-radius: 50%;
+}
+
+.ventas-expedientes-search {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    background: #ffffff;
+    border: 1px solid var(--sipres-border);
+    border-radius: var(--sipres-radius-card);
+    box-shadow: var(--sipres-shadow-card);
+}
+
+.ventas-expedientes-search__field {
+    position: relative;
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+.ventas-expedientes-search__field > i {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 13px;
+    color: var(--sipres-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.ventas-expedientes-search__field .form-control {
+    width: 100%;
+    padding-left: 38px;
+}
+
+.ventas-expedientes-search__help,
+.ventas-expedientes-search__status {
+    margin: 0;
+    color: var(--sipres-muted);
+    font-size: .75rem;
+    line-height: 1.35;
+}
+
+.ventas-expedientes-search__status {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.ventas-expedientes-panel {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.ventas-expedientes-panel > .sipres-panel__body {
+    overflow: visible;
+}
+
+.ventas-expedientes-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 0;
+    border-radius: 0;
+}
+
+.ventas-expedientes-table {
+    width: 100%;
+    min-width: 1320px;
+}
+
+.ventas-expedientes-table thead th {
+    color: #1f2933;
+    background: #f3f4f6;
+    border-bottom: 1px solid #d1d5db;
+    font-weight: 800;
+}
+
+.ventas-expedientes-table tbody td {
+    color: #1f2933;
+    background: #ffffff;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.ventas-expedientes-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.ventas-expedientes-table td > strong,
+.ventas-expedientes-table td > small {
+    display: block;
+}
+
+.ventas-expedientes-table td > small {
+    margin-top: 3px;
+    color: var(--sipres-muted);
+    font-size: .72rem;
+    line-height: 1.35;
+}
+
+.ventas-expedientes-folio {
+    color: #0d6efd;
+    white-space: nowrap;
+}
+
+.ventas-expedientes-origin {
+    width: 290px;
+    min-width: 250px;
+    max-width: 330px;
+}
+
+.ventas-expedientes-origin-summary {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+}
+
+.ventas-expedientes-badge {
+    white-space: nowrap;
+}
+
+.ventas-expedientes-badge--success {
+    color: #166534;
+    background: #dcfce7;
+}
+
+.ventas-expedientes-badge--warning {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.ventas-expedientes-badge--muted {
+    color: #475569;
+    background: #e2e8f0;
+}
+
+.ventas-expedientes-badge--state {
+    color: #1e3a8a;
+    background: #dfe7fa;
+}
+
+.ventas-expedientes-actions {
+    min-width: 105px;
+    white-space: nowrap;
+}
+
+.ventas-expedientes-actions .sipres-btn-table-action {
+    width: auto;
+    min-width: 0;
+}
+
+.ventas-expedientes-empty {
+    margin: .5rem;
+}
+
+.ventas-expedientes-filter-modal .modal-header {
+    color: #ffffff;
+    background: #001D6C;
+    border-bottom-color: #001D6C;
+}
+
+.ventas-expedientes-filter-modal .modal-header .sipres-modal__icon {
+    color: #ffffff;
+    background: rgba(255, 255, 255, .14);
+}
+
+.ventas-expedientes-filter-modal .modal-header .sipres-modal__title,
+.ventas-expedientes-filter-modal .modal-header i {
+    color: #ffffff;
+}
+
+.ventas-expedientes-filter-modal__subtitle {
+    margin: .15rem 0 0;
+    color: #dfe7fa;
+    font-size: .76rem;
+    line-height: 1.35;
+}
+
+.ventas-expedientes-filter-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+@media (max-width: 700px) {
+    .ventas-expedientes-header,
+    .ventas-expedientes-header .sipres-page-actions {
+        width: 100%;
+    }
+
+    .ventas-expedientes-header .sipres-btn {
+        flex: 1 1 100%;
+    }
+
+    .ventas-expedientes-search {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-expedientes-search__status {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .ventas-expedientes-filter-fields {
+        grid-template-columns: 1fr;
+    }
+}

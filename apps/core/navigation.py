@@ -1,10 +1,16 @@
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+import re
 
 
 SENSITIVE_QUERY_KEYS = {
     "csrfmiddlewaretoken", "csrf", "token", "access_token", "refresh_token",
     "password", "passwd", "secret", "signature", "api_key", "apikey", "key", "next",
 }
+
+
+# `origen` es un identificador interno (p. ej. proyectos_aprobadas).
+# No conservar URLs externas ni valores arbitrarios en WorkTabs.
+INTERNAL_ORIGIN_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z", re.ASCII)
 
 
 def safe_navigation_url(value):
@@ -15,11 +21,17 @@ def safe_navigation_url(value):
     if (parsed.scheme or parsed.netloc or "\\" in parsed.path
             or not parsed.path.startswith("/") or parsed.path.startswith("//")):
         return ""
-    query = urlencode(
-        [(key, val) for key, val in parse_qsl(parsed.query, keep_blank_values=True)
-         if key.lower() not in SENSITIVE_QUERY_KEYS],
-        doseq=True,
-    )
+    safe_query_items = []
+    for key, val in parse_qsl(parsed.query, keep_blank_values=True):
+        key_lower = key.lower()
+        if key_lower in SENSITIVE_QUERY_KEYS:
+            continue
+        # `origen` solo admite tokens de navegación internos. Evita que una
+        # URL aportada por el cliente acabe en `canonicalUrl` / WorkTabs.
+        if key_lower == "origen" and not INTERNAL_ORIGIN_PATTERN.fullmatch(val):
+            continue
+        safe_query_items.append((key, val))
+    query = urlencode(safe_query_items, doseq=True)
     return urlunsplit(("", "", parsed.path, query, parsed.fragment))
 
 

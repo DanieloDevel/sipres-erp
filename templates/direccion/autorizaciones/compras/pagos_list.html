@@ -1,21 +1,214 @@
-{% extends 'base/base_embed.html' %}{% load static %}
+{% extends 'base/base_embed.html' %}
+{% load static %}
+
 {% block title %}Solicitudes de pago | Dirección{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}">{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}?v=20261120.1">
+{% endblock %}
+
 {% block content %}
-<main class="compras-page container-fluid py-4">
-  <header class="compras-header mb-4">
-    <div><span class="compras-kicker">Dirección</span><h1>Solicitudes de pago</h1><p>Consulta y registro de desembolsos efectuados en sistemas externos autorizados.</p></div>
-  </header>
-  <div class="alert alert-info d-flex gap-2 align-items-start"><i class="bi bi-info-circle mt-1"></i><div><strong>Responsabilidades separadas.</strong> El gasto autorizado, la solicitud de pago, la transferencia reportada y la confirmación del proveedor son etapas distintas.</div></div>
-  <section class="card compras-card mb-4"><div class="card-body"><form method="get" class="row g-3 align-items-end">
-    <div class="col-lg-6"><label class="form-label" for="q">Buscar</label><input class="form-control" id="q" name="q" value="{{ q }}" placeholder="Folio o proveedor"></div>
-    <div class="col-md-4"><label class="form-label" for="estado">Estado</label><select class="form-select" id="estado" name="estado"><option value="">Todos</option>{% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div>
-    <div class="col-md-2 d-grid"><button class="btn btn-primary"><i class="bi bi-search me-1"></i>Filtrar</button></div>
-  </form></div></section>
-  <section class="card compras-card"><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Orden</th><th>Proveedor</th><th>Importe</th><th>Solicitante</th><th>Fecha</th><th>Estado</th><th class="text-end">Acción</th></tr></thead><tbody>
-    {% for s in pagina %}<tr><td><strong>{{ s.orden.folio }}</strong><div class="small text-muted">{% if s.orden.adjudicacion_id %}{{ s.orden.adjudicacion.folio }}{% else %}{{ s.orden.autorizacion.folio }}{% endif %}</div></td><td>{{ s.orden.proveedor }}{% if not s.orden.adjudicacion_id %}<div class="small text-muted">{{ s.beneficiario }}</div>{% endif %}</td><td><strong>{{ s.moneda }} ${{ s.importe }}</strong></td><td>{{ s.solicitada_por.get_full_name|default:s.solicitada_por.username }}</td><td>{{ s.solicitada_en|date:'d/m/Y H:i' }}</td><td><span class="badge {% if s.estado == 'PAGADA' %}text-bg-success{% elif s.estado == 'DEVUELTA' or s.estado == 'RECHAZADA' %}text-bg-danger{% else %}text-bg-warning{% endif %}">{{ s.get_estado_display }}</span></td><td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'direccion:solicitud_pago_compra_detalle' s.pk %}?embed=1" data-open-tab="true" data-tab-id="direccion-pago-{{ s.pk }}" data-tab-title="Pago {{ s.orden.folio }}" data-tab-icon="bi-bank" data-tab-url="{% url 'direccion:solicitud_pago_compra_detalle' s.pk %}?embed=1">Ver expediente</a></td></tr>
-    {% empty %}<tr><td colspan="7"><div class="compras-empty">No hay solicitudes con estos filtros.</div></td></tr>{% endfor %}
-  </tbody></table></div>
-  {% if pagina.paginator.num_pages > 1 %}<div class="card-footer bg-transparent d-flex justify-content-between"><span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span><div>{% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.previous_page_number }}&q={{ q|urlencode }}&estado={{ estado }}">Anterior</a>{% endif %}{% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.next_page_number }}&q={{ q|urlencode }}&estado={{ estado }}">Siguiente</a>{% endif %}</div></div>{% endif %}</section>
+<main class="direccion-pagos-page sipres-page sipres-ui2-approved">
+  <form method="get" id="direccionPagosFilters" autocomplete="off">
+    <input type="hidden" name="embed" value="1">
+
+    <header class="sipres-page-header direccion-pagos-page__header">
+      <div class="sipres-page-header__content">
+        <span class="sipres-page-eyebrow">
+          <i class="bi bi-bank" aria-hidden="true"></i>
+          Dirección
+        </span>
+        <h1 class="sipres-page-title">
+          <i class="bi bi-cash-stack" aria-hidden="true"></i>
+          Solicitudes de pago
+        </h1>
+        <p class="sipres-page-subtitle">Consulta y registro de desembolsos efectuados en sistemas externos autorizados.</p>
+      </div>
+
+      <div class="sipres-page-actions">
+        <button type="button"
+                class="sipres-btn sipres-btn-outline"
+                data-bs-toggle="modal"
+                data-bs-target="#modalFiltrosSolicitudesPago"
+                {% if estado %}aria-label="Filtros, 1 filtro activo"{% endif %}>
+          <i class="bi bi-funnel" aria-hidden="true"></i>
+          Filtros
+          {% if estado %}<span class="sipres-filter-count" aria-hidden="true">1</span>{% endif %}
+        </button>
+      </div>
+    </header>
+
+    <section class="direccion-pagos-search" aria-label="Búsqueda de solicitudes cargadas">
+      <label class="visually-hidden" for="direccion-pagos-q">Buscar solicitudes de pago</label>
+      <div class="sipres-table-search direccion-pagos-search__field">
+        <i class="bi bi-search sipres-table-search__icon" aria-hidden="true"></i>
+        <input id="direccion-pagos-q"
+               class="sipres-table-search__input"
+               type="search"
+               name="q"
+               value="{{ q }}"
+               placeholder="Buscar por folio, proveedor o solicitante..."
+               autocomplete="off"
+               spellcheck="false"
+               aria-controls="direccionPagosTable"
+               aria-describedby="direccionPagosSearchHelp direccionPagosLiveStatus"
+               data-sipres-live-search
+               data-sipres-live-search-target="#direccionPagosTable"
+               data-sipres-live-search-empty="#direccionPagosLiveEmpty"
+               data-sipres-live-search-status="#direccionPagosLiveStatus"
+               data-sipres-live-search-label="solicitudes">
+      </div>
+      <p id="direccionPagosSearchHelp" class="direccion-pagos-search__help">
+        La búsqueda instantánea filtra las solicitudes cargadas en esta página. Pulsa Enter para consultar todos los registros del servidor.
+      </p>
+      <p id="direccionPagosLiveStatus" class="direccion-pagos-search__status" role="status" aria-live="polite">
+        {{ pagina|length }} solicitud{{ pagina|length|pluralize:"es" }} visible{{ pagina|length|pluralize }} en esta página.
+      </p>
+    </section>
+
+    <div class="modal fade sipres-modal sipres-filter-modal direccion-pagos-filter-modal"
+         id="modalFiltrosSolicitudesPago"
+         tabindex="-1"
+         aria-labelledby="modalFiltrosSolicitudesPagoTitulo"
+         aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div class="sipres-modal__heading">
+              <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-funnel"></i></span>
+              <div>
+                <h2 class="sipres-modal__title" id="modalFiltrosSolicitudesPagoTitulo">Filtros de solicitudes</h2>
+                <p class="sipres-filter-modal__subtitle">Consulta las solicitudes por su estado actual.</p>
+              </div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+          <div class="modal-body">
+            <label class="form-label" for="direccion-pagos-estado">Estado</label>
+            <select class="form-select" id="direccion-pagos-estado" name="estado">
+              <option value="">Todos</option>
+              {% for valor, etiqueta in estados %}
+              <option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ etiqueta }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="modal-footer">
+            <a class="sipres-btn sipres-btn-secondary" href="{% url 'direccion:solicitudes_pago_compras' %}?embed=1">Limpiar filtros</a>
+            <button class="sipres-btn sipres-btn-primary" type="submit">
+              <i class="bi bi-check2" aria-hidden="true"></i>
+              Aplicar filtros
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="alert alert-info direccion-pagos-notice d-flex gap-2 align-items-start" role="note">
+    <i class="bi bi-info-circle mt-1" aria-hidden="true"></i>
+    <div><strong>Responsabilidades separadas.</strong> El gasto autorizado, la solicitud de pago, la transferencia reportada y la confirmación del proveedor son etapas distintas.</div>
+  </div>
+
+  <section class="sipres-panel sipres-panel--table direccion-pagos-panel" aria-labelledby="direccionPagosPanelTitulo">
+    <div class="sipres-panel__header">
+      <div>
+        <h2 id="direccionPagosPanelTitulo">
+          <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
+          Solicitudes de pago
+        </h2>
+        <p>Órdenes y solicitudes registradas para seguimiento.</p>
+      </div>
+      <span class="direccion-pagos-panel__count">{{ pagina.paginator.count }} registro{{ pagina.paginator.count|pluralize }}</span>
+    </div>
+
+    <div class="sipres-panel__body sipres-panel__body--flush sipres-table-wrap">
+      <table class="sipres-table direccion-pagos-table" id="direccionPagosTable">
+        <thead>
+          <tr>
+            <th>Orden</th>
+            <th>Proveedor</th>
+            <th class="text-end">Importe</th>
+            <th>Solicitante</th>
+            <th>Fecha</th>
+            <th>Estado</th>
+            <th class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in pagina %}
+          <tr data-search="{{ s.orden.folio }} {{ s.orden.proveedor }} {{ s.beneficiario }} {{ s.solicitada_por.get_full_name|default:s.solicitada_por.username }}">
+            <td>
+              <strong>{{ s.orden.folio }}</strong>
+              <small>{% if s.orden.adjudicacion_id %}{{ s.orden.adjudicacion.folio }}{% else %}{{ s.orden.autorizacion.folio }}{% endif %}</small>
+            </td>
+            <td>
+              {{ s.orden.proveedor }}
+              {% if not s.orden.adjudicacion_id %}<small>{{ s.beneficiario }}</small>{% endif %}
+            </td>
+            <td class="text-end direccion-pagos-amount"><strong>{{ s.moneda }} ${{ s.importe }}</strong></td>
+            <td>{{ s.solicitada_por.get_full_name|default:s.solicitada_por.username }}</td>
+            <td><time datetime="{{ s.solicitada_en|date:'c' }}">{{ s.solicitada_en|date:'d/m/Y H:i' }}</time></td>
+            <td>
+              <span class="sipres-badge {% if s.estado == 'PAGADA' %}sipres-badge--success{% elif s.estado == 'DEVUELTA' or s.estado == 'RECHAZADA' %}sipres-badge--danger{% elif s.estado == 'PENDIENTE' %}sipres-badge--warning{% else %}sipres-badge--info{% endif %}">
+                {{ s.get_estado_display }}
+              </span>
+            </td>
+            <td class="direccion-pagos-actions">
+              <a class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action"
+                 href="{% url 'direccion:solicitud_pago_compra_detalle' s.pk %}?embed=1"
+                 data-open-tab="true"
+                 data-tab-id="direccion-pago-{{ s.pk }}"
+                 data-tab-title="Pago {{ s.orden.folio }}"
+                 data-tab-icon="bi-bank"
+                 data-tab-url="{% url 'direccion:solicitud_pago_compra_detalle' s.pk %}?embed=1">
+                <i class="bi bi-eye" aria-hidden="true"></i>
+                Ver expediente
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7">
+              <div class="sipres-empty-state sipres-empty-state--compact direccion-pagos-empty">
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                <h4>No hay solicitudes con estos filtros</h4>
+                <p>Las solicitudes aparecerán aquí cuando coincidan con los criterios aplicados.</p>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+          <tr id="direccionPagosLiveEmpty" hidden>
+            <td colspan="7">
+              <div class="sipres-empty-state sipres-empty-state--compact direccion-pagos-empty" role="status">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <h4>No se encontraron solicitudes en esta página</h4>
+                <p>Prueba con otro folio, proveedor o solicitante.</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    {% if pagina.paginator.num_pages > 1 %}
+    <nav class="direccion-pagos-pagination" aria-label="Paginación de solicitudes de pago">
+      <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+      <div>
+        {% if pagina.has_previous %}
+        <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&page={{ pagina.previous_page_number }}&q={{ q|urlencode }}&estado={{ estado|urlencode }}">
+          <i class="bi bi-chevron-left" aria-hidden="true"></i>
+          Anterior
+        </a>
+        {% endif %}
+        {% if pagina.has_next %}
+        <a class="sipres-btn sipres-btn-secondary sipres-btn-sm" href="?embed=1&page={{ pagina.next_page_number }}&q={{ q|urlencode }}&estado={{ estado|urlencode }}">
+          Siguiente
+          <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+        {% endif %}
+      </div>
+    </nav>
+    {% endif %}
+  </section>
 </main>
 {% endblock %}

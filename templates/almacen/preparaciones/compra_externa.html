@@ -5,70 +5,48 @@
 <link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/adicionales_servicio.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/adicionales_servicio_ui2.css' %}?v=20261124.1">
 {% endblock %}
 
 {% block content %}
-<main class="urgente-page">
-    <header class="urgente-header">
-        <div>
-            <span class="almacen-modulo-label">Almacén · Visita {{ preparacion.numero_visita }}</span>
-            <h1>Material externo directo al sitio</h1>
-            <p>{{ preparacion.requisicion.folio }} · {{ preparacion.requisicion.cliente.nombre_comercial }}</p>
-        </div>
-        <a class="btn btn-outline-secondary" href="{% url 'almacen:requisiciones_pendientes' %}?embed=1">
-            <i class="bi bi-arrow-left"></i> Volver a requisiciones
-        </a>
-    </header>
+<main class="urgente-page adicionales-ui2 adicionales-ui2--externo">
+  <header class="urgente-header ad2-hero">
+    <div class="ad2-hero-copy"><span class="ad2-kicker"><i class="bi bi-receipt" aria-hidden="true"></i> ALMACÉN · VISITA {{ preparacion.numero_visita }}</span><h1>Material externo directo al sitio</h1><p>Registra material comprado para el servicio que se entrega directamente en el lugar de instalación.</p></div>
+    <a class="btn btn-outline-secondary ad2-volver" href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a requisiciones</a>
+  </header>
 
-    <section class="urgente-panel">
-        <h2><i class="bi bi-receipt"></i> Registrar material comprado externamente</h2>
-        <p>
-            Este material llega directamente al sitio y no se descuenta de Almacén.
-            El comprobante y su conciliación quedarán ligados a esta visita.
-        </p>
-        <form method="post" enctype="multipart/form-data"
-              action="{% url 'almacen:registrar_compra_externa_servicio' preparacion.pk %}?embed=1"
-              class="urgente-form">
-            {% csrf_token %}
-            <input class="form-control" name="descripcion" placeholder="Descripción del material" required>
-            <div class="urgente-conciliacion">
-                <input class="form-control" name="unidad" placeholder="Unidad" required>
-                <input class="form-control" type="number" min="0.01" step="0.01" name="cantidad" placeholder="Cantidad" required>
-                <input class="form-control" type="number" min="0" step="0.01" name="costo_unitario" placeholder="Costo unitario" required>
-            </div>
-            <input class="form-control" name="proveedor" placeholder="Proveedor (opcional)">
-            <select class="form-select" name="producto_id">
-                <option value="">Sin relación con catálogo</option>
-                {% for producto in productos %}<option value="{{ producto.pk }}">{{ producto.nombre }}</option>{% endfor %}
-            </select>
-            <div class="form-text">
-                Relaciónalo con el catálogo si un posible sobrante debe ingresar después a Almacén.
-            </div>
-            <textarea class="form-control" name="motivo" rows="3" placeholder="Motivo de la compra urgente" required></textarea>
-            <label class="form-label">Ticket, factura o comprobante</label>
-            <input class="form-control" type="file" name="comprobante" accept=".pdf,.jpg,.jpeg,.png,.webp" required>
-            <button class="btn btn-warning" type="submit">
-                <i class="bi bi-receipt"></i> Registrar material externo
-            </button>
-        </form>
-    </section>
+  <section class="ad2-contexto" aria-label="Datos de la visita">
+    <div><span class="ad2-etiqueta">REQUISICIÓN</span><strong>{{ preparacion.requisicion.folio }}</strong></div>
+    <div><span class="ad2-etiqueta">CLIENTE</span><strong>{{ preparacion.requisicion.cliente.nombre_comercial }}</strong></div>
+    <div><span class="ad2-etiqueta">VISITA</span><strong>Visita {{ preparacion.numero_visita }}</strong></div>
+    <div><span class="ad2-etiqueta">TIPO DE MOVIMIENTO</span><strong class="ad2-estado ad2-estado--ambar"><i class="bi bi-receipt" aria-hidden="true"></i> Compra externa</strong></div>
+  </section>
 
-    {% if compras_externas %}
-    <section class="urgente-panel mt-3">
-        <h2>Material externo registrado en esta visita</h2>
-        <p>La conciliación se realiza junto con la devolución de materiales al terminar la visita.</p>
-        <div class="urgente-lista">
-            {% for compra in compras_externas %}
-            <article class="urgente-item">
-                <strong>{{ compra.descripcion }} · {{ compra.cantidad_comprada }} {{ compra.unidad }}</strong>
-                <div class="urgente-meta">
-                    {{ compra.get_estado_display }} · ${{ compra.importe_total|floatformat:2 }} ·
-                    <a target="_blank" href="{{ compra.comprobante.url }}">Ver comprobante</a>
-                </div>
-            </article>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
+  <div class="ad2-aviso ad2-aviso--ambar" role="note"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><div><strong>Esta compra no descuenta existencias de Almacén.</strong><span>El material llega directamente al sitio; el comprobante y la conciliación posterior quedan vinculados a esta visita.</span></div></div>
+
+  <section class="urgente-panel ad2-panel">
+    <div class="ad2-panel-titulo"><div><h2><i class="bi bi-bag-plus" aria-hidden="true"></i> Registrar material comprado externamente</h2><p>Captura los datos del material, el motivo de la compra y su comprobante.</p></div><span class="ad2-contador">Registro de compra</span></div>
+    <form method="post" enctype="multipart/form-data" action="{% url 'almacen:registrar_compra_externa_servicio' preparacion.pk %}?embed=1" class="urgente-form ad2-form">
+      {% csrf_token %}
+      <section class="ad2-form-seccion"><h3><span class="ad2-paso">1</span> Datos del material</h3><div class="ad2-campos ad2-campos--3">
+        <div class="ad2-campo ad2-campo--full"><label class="form-label" for="ad2Descripcion">Descripción del material <span aria-hidden="true">*</span></label><input id="ad2Descripcion" class="form-control" name="descripcion" placeholder="Nombre y características del material adquirido" required></div>
+        <div class="ad2-campo"><label class="form-label" for="ad2Unidad">Unidad <span aria-hidden="true">*</span></label><input id="ad2Unidad" class="form-control" name="unidad" placeholder="Ej. PZA, MTS, SERV" required></div>
+        <div class="ad2-campo"><label class="form-label" for="ad2Cantidad">Cantidad <span aria-hidden="true">*</span></label><input id="ad2Cantidad" class="form-control" type="number" min="0.01" step="0.01" name="cantidad" placeholder="0.00" required></div>
+        <div class="ad2-campo"><label class="form-label" for="ad2Costo">Costo unitario <span aria-hidden="true">*</span></label><div class="input-group"><span class="input-group-text">$</span><input id="ad2Costo" class="form-control" type="number" min="0" step="0.01" name="costo_unitario" placeholder="0.00" required></div></div>
+      </div></section>
+
+      <section class="ad2-form-seccion"><h3><span class="ad2-paso">2</span> Proveedor y referencia de catálogo</h3><div class="ad2-campos ad2-campos--2"><div class="ad2-campo"><label class="form-label" for="ad2Proveedor">Proveedor <span class="ad2-opcional">(opcional)</span></label><input id="ad2Proveedor" class="form-control" name="proveedor" placeholder="Nombre del proveedor"></div><div class="ad2-campo"><label class="form-label" for="ad2Producto">Relacionar con catálogo <span class="ad2-opcional">(opcional)</span></label><select id="ad2Producto" class="form-select" name="producto_id"><option value="">Sin relación con catálogo</option>{% for producto in productos %}<option value="{{ producto.pk }}">{{ producto.nombre }}</option>{% endfor %}</select></div></div><p class="ad2-ayuda"><i class="bi bi-info-circle" aria-hidden="true"></i> Relaciona el producto si un sobrante pudiera ingresar después al inventario. No se registran existencias automáticamente.</p></section>
+
+      <section class="ad2-form-seccion"><h3><span class="ad2-paso">3</span> Justificación y evidencia</h3><div class="ad2-campos ad2-campos--2"><div class="ad2-campo"><label class="form-label" for="ad2Motivo">Motivo de la compra urgente <span aria-hidden="true">*</span></label><textarea id="ad2Motivo" class="form-control" name="motivo" rows="4" placeholder="Indica por qué se adquirió este material directamente para el servicio" required></textarea></div><div class="ad2-campo"><label class="form-label" for="ad2Comprobante">Ticket, factura o comprobante <span aria-hidden="true">*</span></label><div class="ad2-archivo"><i class="bi bi-paperclip" aria-hidden="true"></i><input id="ad2Comprobante" class="form-control" type="file" name="comprobante" accept=".pdf,.jpg,.jpeg,.png,.webp" required><span>PDF, JPG, PNG o WEBP.</span></div></div></div></section>
+
+      <footer class="ad2-form-acciones"><div><strong><i class="bi bi-shield-check" aria-hidden="true"></i> Registro con trazabilidad</strong><span>La compra quedará pendiente de conciliación al finalizar la visita.</span></div><button class="btn btn-primary" type="submit"><i class="bi bi-receipt" aria-hidden="true"></i> Registrar material externo</button></footer>
+    </form>
+  </section>
+
+  {% if compras_externas %}
+  <section class="urgente-panel ad2-panel ad2-historial"><div class="ad2-panel-titulo"><div><h2><i class="bi bi-clock-history" aria-hidden="true"></i> Material externo registrado</h2><p>La conciliación se realiza junto con la devolución de materiales al terminar la visita.</p></div><span class="ad2-contador">{{ compras_externas|length }} registros</span></div>
+    <div class="ad2-tabla-scroll"><table class="table table-hover mb-0"><thead><tr><th>MATERIAL</th><th>CANTIDAD</th><th>IMPORTE</th><th>ESTADO</th><th class="text-end">COMPROBANTE</th></tr></thead><tbody>{% for compra in compras_externas %}<tr><td><strong>{{ compra.descripcion }}</strong></td><td>{{ compra.cantidad_comprada }} {{ compra.unidad }}</td><td>${{ compra.importe_total|floatformat:2|intcomma }}</td><td><span class="ad2-estado ad2-estado--gris">{{ compra.get_estado_display }}</span></td><td class="text-end"><a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener" href="{{ compra.comprobante.url }}"><i class="bi bi-eye" aria-hidden="true"></i> Ver comprobante</a></td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  {% endif %}
 </main>
 {% endblock %}

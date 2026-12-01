@@ -1222,7 +1222,7 @@ class Cotizacion(models.Model):
                 registro = None
         else:
             registro = getattr(self, "_registro_folio_base_presentacion", None)
-            if registro is None:
+            if registro is None and not getattr(self, "_folio_base_precargado_selector", False):
                 registro = (
                     RegistroFolioCotizacion.objects.select_related("serie_folio")
                     .filter(

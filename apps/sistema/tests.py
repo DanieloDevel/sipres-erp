@@ -219,6 +219,31 @@ class MatrizJerarquiaTests(TestCase):
         self.assertFalse(permiso.puede_editar)
         self.assertFalse(permiso.puede_autorizar)
 
+    def test_todas_las_jerarquias_de_ventas_preparan_prefacturas(self):
+        for jerarquia in RolSistema.Jerarquia.values:
+            with self.subTest(jerarquia=jerarquia):
+                permiso = self.permiso("VENTAS", jerarquia, "FINANZAS")
+                self.assertTrue(permiso.puede_ver)
+                self.assertTrue(permiso.puede_crear_prefactura)
+                self.assertTrue(permiso.puede_editar_prefactura)
+                self.assertFalse(permiso.puede_crear)
+                self.assertFalse(permiso.puede_editar)
+                self.assertFalse(permiso.puede_consultar_todas_prefacturas)
+                self.assertFalse(permiso.puede_reasignar_prefactura)
+                self.assertFalse(permiso.puede_confirmar_envio_prefactura)
+                self.assertFalse(permiso.puede_registrar_aceptacion_prefactura)
+                self.assertFalse(permiso.puede_administrar_emisores)
+                self.assertFalse(
+                    permiso.puede_administrar_configuracion_fiscal
+                )
+
+    def test_contabilidad_no_hereda_creacion_ni_edicion_de_prefacturas(self):
+        for jerarquia in RolSistema.Jerarquia.values:
+            with self.subTest(jerarquia=jerarquia):
+                permiso = self.permiso("CONTADURIA", jerarquia, "FINANZAS")
+                self.assertFalse(permiso.puede_crear_prefactura)
+                self.assertFalse(permiso.puede_editar_prefactura)
+
     def test_recursos_humanos_tiene_roles_formales(self):
         self.assertEqual(RolSistema.objects.filter(area="RRHH").count(), 3)
         permiso = self.permiso("RRHH", "JEFE_AREA", "RRHH")

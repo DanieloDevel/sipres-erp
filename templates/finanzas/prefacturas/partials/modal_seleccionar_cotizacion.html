@@ -1,0 +1,124 @@
+<div class="modal fade sipres-modal finanzas-cotizacion-modal"
+     id="finanzasModalSeleccionarCotizacion" tabindex="-1" aria-hidden="true"
+     aria-labelledby="finanzasModalSeleccionarCotizacionTitulo"
+     aria-describedby="finanzasModalCotizacionAyuda">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="sipres-modal__heading">
+          <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-file-earmark-text"></i></span>
+          <div>
+            <h2 id="finanzasModalSeleccionarCotizacionTitulo" class="sipres-modal__title">Seleccionar cotización</h2>
+            <p class="finanzas-cotizacion-modal__subtitle">Emisor seleccionado: <strong data-finanzas-emisor-seleccionado>Sin seleccionar</strong></p>
+          </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+
+      <div class="modal-body">
+        <div id="finanzasModalCotizacionAyuda" class="finanzas-cotizacion-modal__aviso" role="note">
+          <i class="bi bi-shield-check" aria-hidden="true"></i>
+          <p>Selecciona una cotización aceptada con cierre técnico y autorización de Dirección. Las claves y unidades SAT se completan dentro del editor; ninguna partida comercial podrá eliminarse.</p>
+        </div>
+
+        <div class="finanzas-cotizacion-modal__herramientas">
+          <div class="sipres-table-search finanzas-cotizacion-modal__busqueda">
+            <i class="bi bi-search sipres-table-search__icon" aria-hidden="true"></i>
+            <label class="visually-hidden" for="finanzasModalBuscarCotizacion">Buscar por cliente, folio o asunto</label>
+            <input id="finanzasModalBuscarCotizacion" class="sipres-table-search__input"
+                   type="search" placeholder="Buscar cliente, folio o asunto"
+                   autocomplete="off" spellcheck="false"
+                   data-finanzas-cotizacion-busqueda>
+          </div>
+          <div>
+            <label class="visually-hidden" for="finanzasModalEstadoComercial">Estado comercial</label>
+            <select id="finanzasModalEstadoComercial" class="form-select" data-finanzas-cotizacion-estado>
+              <option value="">Todos los estados comerciales</option>
+              <option value="ACEPTADA">Aceptada</option>
+              <option value="PENDIENTE">Pendiente de aceptación</option>
+              <option value="NO_FACTURABLE">Rechazada, cancelada o inactiva</option>
+            </select>
+          </div>
+          <div>
+            <label class="visually-hidden" for="finanzasModalEstadoOperativo">Situación operativa</label>
+            <select id="finanzasModalEstadoOperativo" class="form-select" data-finanzas-cotizacion-evaluacion>
+              <option value="">Todas las situaciones</option>
+              <option value="PENDIENTE_COMERCIAL">Aceptación pendiente</option>
+              <option value="PENDIENTE_OPERACION">Operación pendiente</option>
+              <option value="PENDIENTE_AUTORIZACION_FINAL">Autorización final pendiente</option>
+              <option value="PENDIENTE_DATOS_FISCALES">Datos SAT pendientes</option>
+              <option value="PENDIENTE_RECEPTOR_FISCAL">Receptor fiscal pendiente</option>
+              <option value="AUTORIZADA">Lista para prefactura</option>
+              <option value="NO_FACTURABLE">No facturable</option>
+            </select>
+          </div>
+        </div>
+
+        <p class="visually-hidden" role="status" aria-live="polite"
+           data-finanzas-cotizacion-status></p>
+
+        <fieldset class="finanzas-cotizacion-modal__resultados">
+          <legend class="visually-hidden">Cotizaciones de las que eres responsable actual</legend>
+          {% for evaluacion in cotizaciones_para_prefactura %}
+            <div class="finanzas-cotizacion-modal__item{% if not evaluacion.puede_seleccionarse %} is-disabled{% endif %}"
+                   data-finanzas-cotizacion-item
+                   data-search="{{ evaluacion.clave_busqueda }}"
+                   data-comercial="{% if evaluacion.estado == 'NO_FACTURABLE' %}NO_FACTURABLE{% elif evaluacion.cotizacion.estado == 'ACEPTADA' %}ACEPTADA{% else %}PENDIENTE{% endif %}"
+                   data-evaluacion="{{ evaluacion.estado }}"
+                   for="finanzasModalCotizacion{{ evaluacion.cotizacion.pk }}">
+              <input class="form-check-input" type="radio" name="cotizacion_seleccionada"
+                     id="finanzasModalCotizacion{{ evaluacion.cotizacion.pk }}"
+                     value="{{ evaluacion.cotizacion.pk }}"
+                     {% if not evaluacion.puede_seleccionarse %}disabled{% endif %}>
+              <label class="finanzas-cotizacion-modal__contenido" for="finanzasModalCotizacion{{ evaluacion.cotizacion.pk }}">
+                <span class="finanzas-cotizacion-modal__cabecera">
+                  <strong>{{ evaluacion.cotizacion.folio_presentacion }}</strong>
+                  <span class="sipres-badge {% if evaluacion.estado == 'AUTORIZADA' %}sipres-badge--success{% elif evaluacion.estado == 'NO_FACTURABLE' %}sipres-badge--danger{% elif evaluacion.estado == 'PENDIENTE_AUTORIZACION_FINAL' %}sipres-badge--attention{% else %}sipres-badge--warning{% endif %}">{{ evaluacion.etiqueta_estado }}</span>
+                </span>
+                <span class="finanzas-cotizacion-modal__cliente">{{ evaluacion.cotizacion.cliente.nombre_comercial }}</span>
+                <span class="finanzas-cotizacion-modal__asunto">{{ evaluacion.cotizacion.asunto|default:"Sin asunto" }}</span>
+                <span class="finanzas-cotizacion-modal__meta">Versión {{ evaluacion.cotizacion.version }} · {{ evaluacion.cotizacion.get_estado_display }}</span>
+                <span class="finanzas-cotizacion-modal__motivo">{{ evaluacion.motivo }}</span>
+              </label>
+                {% if evaluacion.requiere_clasificacion_fiscal %}
+                  <p class="small text-muted mt-2 mb-0"><i class="bi bi-pencil-square" aria-hidden="true"></i> Completa claves y unidades SAT dentro de la mesa de trabajo.</p>
+                {% elif evaluacion.requiere_receptor_fiscal %}
+                  <p class="small text-muted mt-2 mb-0"><i class="bi bi-person-vcard" aria-hidden="true"></i> Podrás preparar el borrador y versionar el receptor antes de finalizarlo.</p>
+                {% endif %}
+            </div>
+          {% empty %}
+            <div class="finanzas-cotizacion-modal__vacio" role="status">
+              <i class="bi bi-inbox" aria-hidden="true"></i>
+              <div><strong>No hay cadenas comerciales a tu cargo</strong><p>Solo se muestran cotizaciones cuyo responsable actual eres tú.</p></div>
+            </div>
+          {% endfor %}
+          <div class="finanzas-cotizacion-modal__vacio" hidden data-finanzas-cotizacion-vacio>
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <div><strong>No hay coincidencias</strong><p>Ajusta la búsqueda o los filtros seleccionados.</p></div>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="modal-footer finanzas-cotizacion-modal__footer">
+        <button type="button" class="sipres-btn sipres-btn-secondary" data-finanzas-volver-emisores>
+          <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a emisores
+        </button>
+        <form method="get" action="{% url 'finanzas:prefactura_nueva' %}" class="finanzas-cotizacion-modal__independiente">
+          <input type="hidden" name="configuracion_emisor" value="" data-finanzas-configuracion-independiente>
+          <input type="hidden" name="embed" value="1">
+          <button type="submit" class="sipres-btn sipres-btn-outline" data-finanzas-continuar-independiente disabled>
+            Continuar sin cotización
+          </button>
+        </form>
+        <form method="get" action="{% url 'finanzas:prefactura_vinculada_preparar' %}" class="finanzas-cotizacion-modal__vinculada" data-finanzas-vinculacion-form>
+          <input type="hidden" name="embed" value="1">
+          <input type="hidden" name="configuracion_emisor" value="" data-finanzas-configuracion-vinculada>
+          <input type="hidden" name="cotizacion" value="" data-finanzas-cotizacion-vinculada>
+          <button type="submit" class="sipres-btn sipres-btn-primary" disabled data-finanzas-continuar-vinculada>
+            <i class="bi bi-link-45deg" aria-hidden="true"></i> Preparar prefactura vinculada
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

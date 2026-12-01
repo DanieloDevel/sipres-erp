@@ -97,3 +97,48 @@
 .almacen-selector-ubicacion { border-top: 1px solid #e2e8f0; margin-top: .35rem; padding-top: 1rem; }
 .almacen-selector-ubicacion-acciones { align-items: center; display: flex; flex-wrap: wrap; gap: .75rem; }
 .almacen-fallback-ubicacion { margin-top: 1rem; max-width: 720px; }
+
+
+/* UI 2.0 - Alta de existencias desde ficha de producto (solo esta pantalla). */
+.almacen-producto-entrada-page { padding: 10px; color: #0f172a; }
+.almacen-producto-entrada-page *, .almacen-producto-entrada-page *::before, .almacen-producto-entrada-page *::after { box-sizing: border-box; }
+.producto-entrada-encabezado { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; background: #fff; border: 1px solid #d5dfec; border-left: 4px solid #001D6C; border-radius: 10px; padding: 16px 17px; margin-bottom: 12px; }
+.producto-entrada-eyebrow { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; color: #001D6C; text-transform: uppercase; letter-spacing: .04em; }
+.producto-entrada-encabezado h1 { margin: 7px 0 4px; font-size: clamp(21px, 2.1vw, 27px); color: #0d203e; line-height: 1.2; font-weight: 800; }
+.producto-entrada-encabezado p { margin: 0; color: #687b92; font-size: 12px; }
+.producto-entrada-encabezado .btn { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; min-height: 36px; font-weight: 700; }
+.producto-entrada-contexto { background: #fff; border: 1px solid #d5dfec; border-radius: 11px; display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(240px, .85fr); gap: 14px; align-items: center; padding: 14px; margin-bottom: 12px; }
+.producto-entrada-contexto__icono { height: 46px; width: 46px; display: flex; align-items: center; justify-content: center; border-radius: 11px; color: #0f62ff; background: #e8f1ff; font-size: 21px; }
+.producto-entrada-contexto__producto, .producto-entrada-contexto__ubicacion { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.producto-entrada-contexto__ubicacion { padding: 2px 0 2px 16px; border-left: 1px solid #d5dfec; }
+.producto-entrada-contexto__producto > span, .producto-entrada-contexto__ubicacion > span { font-size: 10px; font-weight: 800; color: #6b7c91; text-transform: uppercase; }
+.producto-entrada-contexto__producto > strong, .producto-entrada-contexto__ubicacion > strong { font-size: 13px; font-weight: 750; color: #172640; overflow-wrap: anywhere; }
+.producto-entrada-contexto__producto > small { font-size: 11px; color: #0f62ff; font-weight: 750; }
+.producto-entrada-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, .75fr); gap: 12px; align-items: start; }
+.producto-entrada-panel { background: #fff; border: 1px solid #d5dfec; border-radius: 11px; min-width: 0; overflow: hidden; }
+.producto-entrada-panel__cabecera { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-height: 51px; padding: 11px 14px; background: #001D6C; color: #fff; }
+.producto-entrada-panel__cabecera h2 { display: flex; align-items: center; gap: 8px; color: inherit; margin: 0; font-size: 14px; font-weight: 800; }
+.producto-entrada-panel__cabecera > span { font-size: 10px; color: #d7e4ff; }
+.producto-entrada-panel__cuerpo { padding: 16px; }
+.producto-entrada-campos { display: grid; grid-template-columns: minmax(175px, .45fr) minmax(0, 1fr); gap: 14px 16px; align-items: start; }
+.producto-entrada-campo { min-width: 0; }
+.producto-entrada-campo--evidencia { grid-column: 1 / -1; border-top: 1px solid #e6ebf3; padding-top: 14px; }
+.producto-entrada-campo .form-label { display: block; color: #263954; font-size: 12px; font-weight: 750; margin-bottom: 6px; }
+.producto-entrada-campo .form-label span { color: #d32f2f; }
+.producto-entrada-campo :is(input.form-control, textarea.form-control) { width: 100%; min-height: 38px; border-color: #ccd6e3; border-radius: 7px; font-size: 13px; }
+.producto-entrada-campo textarea.form-control { resize: vertical; min-height: 102px; }
+.producto-entrada-campo small { display: block; color: #697d95; font-size: 11px; margin-top: 6px; }
+.producto-entrada-campo .errorlist { margin: 5px 0 0; padding-left: 16px; color: #b42318; font-size: 11px; }
+.producto-entrada-resumen { margin: 0; }
+.producto-entrada-resumen div { padding: 0 0 12px; margin-bottom: 12px; border-bottom: 1px solid #e7edf5; }
+.producto-entrada-resumen div:last-child { margin: 0; padding: 0; border-bottom: 0; }
+.producto-entrada-resumen dt { font-size: 10px; color: #6a7c90; font-weight: 800; text-transform: uppercase; margin: 0 0 4px; }
+.producto-entrada-resumen dd { margin: 0; color: #1f2c42; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.producto-entrada-movimiento { display: inline-flex; gap: 6px; align-items: center; color: #166534; background: #e9fbea; padding: 5px 8px; border-radius: 999px; font-size: 11px; }
+.producto-entrada-ayuda { display: flex; gap: 9px; align-items: flex-start; color: #315480; font-size: 11px; line-height: 1.6; background: #edf5ff; border-radius: 8px; padding: 10px; margin: 18px 0 0; }
+.producto-entrada-ayuda i { flex-shrink: 0; font-size: 14px; }
+.almacen-producto-entrada-page .producto-entrada-acciones { background: #fff; border: 1px solid #d5dfec; border-radius: 10px; padding: 10px 13px; margin-top: 12px; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.almacen-producto-entrada-page .producto-entrada-acciones .btn { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; min-height: 37px; font-weight: 700; }
+.almacen-producto-entrada-page .btn-primary { background: #0f62ff; border-color: #0f62ff; }
+@media(max-width: 1000px) { .producto-entrada-grid { grid-template-columns: 1fr; } }
+@media(max-width: 680px) { .producto-entrada-contexto { grid-template-columns: 42px minmax(0, 1fr); } .producto-entrada-contexto__icono { width: 42px; height: 42px; } .producto-entrada-contexto__ubicacion { grid-column: 1 / -1; padding: 10px 0 0; border-left: 0; border-top: 1px solid #e1e7ef; } .producto-entrada-campos { grid-template-columns: 1fr; } .producto-entrada-campo--evidencia { grid-column: auto; } }

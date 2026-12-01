@@ -1,23 +1,48 @@
-<section class="sipres-card preparacion-evidencias" id="evidencias-entrega">
-    <div class="preparacion-evidencias-header">
-        <div>
-            <span class="preparacion-evidencias-eyebrow">Confirmación de entrega</span>
-        <strong>Evidencias de {{ vale_salida.folio }}</strong>
-        {% if faltantes_evidencia %}
-        <span>Falta: {{ faltantes_evidencia|join:", " }}.</span>
-        {% else %}
-        <span>Expediente completo. Ya puedes confirmar esta entrega física.</span>
-        {% endif %}
-        </div>
-        <i class="bi bi-clipboard2-check"></i>
+<section class="sipres-card preparacion-evidencias entrega-confirm-ui2" id="evidencias-entrega" aria-label="Confirmación de entrega">
+    <div class="entrega-confirm-ui2__heading">
+      <div><i class="bi bi-check2-circle" aria-hidden="true"></i><strong>Confirmación de entrega</strong></div>
+      <span class="entrega-confirm-ui2__folio"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Vale de salida: {{ vale_salida.folio }}</span>
     </div>
-
-    <form method="post" enctype="multipart/form-data"
+    <div class="entrega-confirm-ui2__layout">
+      <div class="entrega-confirm-ui2__estado">
+        <div class="entrega-confirm-ui2__estado-figura" aria-hidden="true"><i class="bi bi-check-lg"></i></div>
+        <div class="entrega-confirm-ui2__estado-copia">
+          <span class="entrega-confirm-ui2__eyebrow">Estado de la entrega</span>
+          <strong>Preparación cerrada y lista para entregar</strong>
+          <p>El vale {{ vale_salida.folio }} ya fue generado. {% if faltantes_evidencia %}Carga las evidencias pendientes antes de confirmar la salida.{% else %}Las evidencias están completas. Verifica que el material se entregue físicamente al personal antes de registrar la salida.{% endif %}</p>
+        </div>
+        {% if solicitud_reprogramacion_pendiente %}
+        <div class="sipres-alert sipres-alert--warning entrega-confirm-ui2__aviso">
+          <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+          <div><strong>Solicitud pendiente de Dirección</strong><span>Horario solicitado: {{ solicitud_reprogramacion_pendiente.horario_solicitado|date:"d/m/Y H:i" }}. La programación vigente no cambia hasta que Dirección confirme.</span></div>
+        </div>
+        {% endif %}
+        <div class="entrega-confirm-ui2__accion">
+          {% if puede_operar_entrega %}
+          <button type="button" class="sipres-btn sipres-btn-success" data-bs-toggle="modal" data-bs-target="#modalConfirmarEntregaProgramada" {% if faltantes_evidencia %}disabled{% endif %}>
+            <i class="bi bi-truck" aria-hidden="true"></i> Entregar esta salida y descontar inventario
+          </button>
+          {% if faltantes_evidencia %}<small><i class="bi bi-info-circle" aria-hidden="true"></i> Completa las evidencias requeridas para habilitar la confirmación.</small>{% else %}<small><i class="bi bi-shield-check" aria-hidden="true"></i> Se solicitará confirmación antes de registrar la salida y descontar inventario.</small>{% endif %}
+          {% else %}
+          <div class="entrega-confirm-ui2__solo-lectura"><i class="bi bi-lock" aria-hidden="true"></i> Solo consulta: no cuentas con autorización para confirmar esta salida.</div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="entrega-confirm-ui2__documentos">
+        <div class="entrega-confirm-ui2__documentos-heading">
+          <span class="entrega-confirm-ui2__documento-icon" aria-hidden="true"><i class="bi bi-file-earmark-check"></i></span>
+          <div><strong>Evidencias de {{ vale_salida.folio }}</strong>
+          {% if faltantes_evidencia %}<small>Documentación pendiente: {{ faltantes_evidencia|join:", " }}.</small>
+          {% else %}<small>Expediente completo. Puedes revisar las evidencias antes de confirmar.</small>{% endif %}
+          </div>
+        </div>
+<form method="post" enctype="multipart/form-data"
           action="{% url 'almacen:cargar_evidencia_entrega' vale_salida.pk %}"
-          class="sipres-form vale-form preparacion-evidencias-form">
+          class="sipres-form vale-form preparacion-evidencias-form entrega-confirm-ui2__form">
         {% csrf_token %}
 
         <div class="evidencia-item">
+            <span class="entrega-confirm-ui2__evidencia-icon {% if evidencia_material_actual %}is-ready{% endif %}" aria-hidden="true"><i class="bi {% if evidencia_material_actual %}bi-check-lg{% else %}bi-clock{% endif %}"></i></span>
             <div class="evidencia-item-info">
                 <strong>Material en conjunto</strong>
                 <span class="evidencia-file-name" data-file-name-for="foto-material-{{ vale_salida.pk }}">{% if evidencia_material_actual %}Documento cargado{% else %}Sin archivo seleccionado{% endif %}</span>
@@ -29,13 +54,14 @@
             </label>
             <button class="sipres-btn sipres-btn-secondary js-ver-evidencia" type="button"
                     data-input-id="foto-material-{{ vale_salida.pk }}"
-                    data-existing-url="{% if evidencia_material_actual %}{{ evidencia_material_actual.archivo.url }}{% endif %}"
+                    data-existing-url="{% if evidencia_material_actual %}{% url 'almacen:ver_evidencia_entrega' evidencia_material_actual.pk %}{% endif %}"
                     {% if not evidencia_material_actual %}disabled{% endif %}>
                 <i class="bi bi-eye"></i> <span>Ver documento cargado</span>
             </button>
         </div>
 
         <div class="evidencia-item">
+            <span class="entrega-confirm-ui2__evidencia-icon {% if evidencia_herramienta_actual %}is-ready{% endif %}" aria-hidden="true"><i class="bi {% if evidencia_herramienta_actual %}bi-check-lg{% else %}bi-clock{% endif %}"></i></span>
             <div class="evidencia-item-info">
                 <strong>Herramientas y condición</strong>
                 <span class="evidencia-file-name" data-file-name-for="foto-herramienta-{{ vale_salida.pk }}">{% if evidencia_herramienta_actual %}Documento cargado{% else %}Sin archivo seleccionado{% endif %}</span>
@@ -47,13 +73,14 @@
             </label>
             <button class="sipres-btn sipres-btn-secondary js-ver-evidencia" type="button"
                     data-input-id="foto-herramienta-{{ vale_salida.pk }}"
-                    data-existing-url="{% if evidencia_herramienta_actual %}{{ evidencia_herramienta_actual.archivo.url }}{% endif %}"
+                    data-existing-url="{% if evidencia_herramienta_actual %}{% url 'almacen:ver_evidencia_entrega' evidencia_herramienta_actual.pk %}{% endif %}"
                     {% if not evidencia_herramienta_actual %}disabled{% endif %}>
                 <i class="bi bi-eye"></i> <span>Ver documento cargado</span>
             </button>
         </div>
 
         <div class="evidencia-item">
+            <span class="entrega-confirm-ui2__evidencia-icon {% if evidencia_vale_firmado_actual %}is-ready{% endif %}" aria-hidden="true"><i class="bi {% if evidencia_vale_firmado_actual %}bi-check-lg{% else %}bi-clock{% endif %}"></i></span>
             <div class="evidencia-item-info">
                 <strong>Vale firmado</strong>
                 <span class="evidencia-file-name" data-file-name-for="vale-firmado-{{ vale_salida.pk }}">{% if evidencia_vale_firmado_actual %}Documento cargado{% else %}Sin archivo seleccionado{% endif %}</span>
@@ -65,28 +92,25 @@
             </label>
             <button class="sipres-btn sipres-btn-secondary js-ver-evidencia" type="button"
                     data-input-id="vale-firmado-{{ vale_salida.pk }}"
-                    data-existing-url="{% if evidencia_vale_firmado_actual %}{{ evidencia_vale_firmado_actual.archivo.url }}{% endif %}"
+                    data-existing-url="{% if evidencia_vale_firmado_actual %}{% url 'almacen:ver_evidencia_entrega' evidencia_vale_firmado_actual.pk %}{% endif %}"
                     {% if not evidencia_vale_firmado_actual %}disabled{% endif %}>
                 <i class="bi bi-eye"></i> <span>Ver documento cargado</span>
             </button>
         </div>
 
-        <textarea class="sipres-textarea" name="observaciones_evidencia" rows="2"
-                  placeholder="Observaciones de evidencia"></textarea>
-        <button class="sipres-btn sipres-btn-primary preparacion-evidencias-submit" type="submit">
+        <div class="entrega-confirm-ui2__form-footer">
+          <div class="entrega-confirm-ui2__observaciones">
+            <label for="observaciones-evidencia-{{ vale_salida.pk }}">Observaciones de evidencia <span>(opcional)</span></label>
+            <textarea id="observaciones-evidencia-{{ vale_salida.pk }}" class="sipres-textarea" name="observaciones_evidencia" rows="2"
+                  placeholder="Agrega observaciones relevantes sobre la documentación de la entrega..."></textarea>
+          </div>
+          <button class="sipres-btn sipres-btn-primary preparacion-evidencias-submit" type="submit">
             <i class="bi bi-cloud-arrow-up"></i> Cargar evidencias de esta salida
-        </button>
+          </button>
+        </div>
     </form>
-
-    {% if solicitud_reprogramacion_pendiente %}
-    <div class="sipres-alert sipres-alert--warning">
-        <i class="bi bi-hourglass-split"></i>
-        <div><strong>Solicitud pendiente de Dirección</strong><span>Horario solicitado: {{ solicitud_reprogramacion_pendiente.horario_solicitado|date:"d/m/Y H:i" }}. La programación vigente no cambia hasta que Dirección confirme.</span></div>
+      </div>
     </div>
-    {% endif %}
-    {% if puede_operar_entrega %}<button type="button" class="sipres-btn sipres-btn-success" data-bs-toggle="modal" data-bs-target="#modalConfirmarEntregaProgramada" {% if faltantes_evidencia %}disabled{% endif %}>
-        <i class="bi bi-check2-circle"></i> Entregar esta salida y descontar inventario
-    </button>{% endif %}
 </section>
 
 {% if puede_operar_entrega %}

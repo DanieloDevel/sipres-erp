@@ -123,7 +123,7 @@
 }
 
 .ui-document-card-header p {
-    margin: 3px 0 0;
+    margin: var(--sipres-space-compact) 0 0;
     font-size: 0.78rem;
     color: #667085;
 }
@@ -142,7 +142,7 @@
     padding: 10px 12px;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: var(--sipres-space-compact);
 }
 
 .ui-document-current small {
@@ -250,7 +250,7 @@
 }
 
 .ui-doc-manage-info p {
-    margin: 3px 0 8px;
+    margin: var(--sipres-space-compact) 0 8px;
     font-size: 0.78rem;
     color: #667085;
 }

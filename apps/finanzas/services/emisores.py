@@ -30,15 +30,26 @@ def es_representante_legal(user):
     return bool(perfil and any(rol.clave == ROL_REPRESENTANTE_LEGAL for rol in roles_efectivos_perfil(perfil)))
 
 
+def _superusuario_tecnico_activo(user):
+    """Acceso administrativo de un superusuario real, sin suplantar roles."""
+    return bool(
+        user and user.is_authenticated and user.is_active and user.is_superuser
+    )
+
+
 def puede_administrar_emisores(user):
-    return es_representante_legal(user) and usuario_tiene_permiso(
-        user, MODULO_FINANZAS, ACCION_ADMINISTRAR_EMISORES,
+    return _superusuario_tecnico_activo(user) or (
+        es_representante_legal(user) and usuario_tiene_permiso(
+            user, MODULO_FINANZAS, ACCION_ADMINISTRAR_EMISORES,
+        )
     )
 
 
 def puede_administrar_configuracion(user):
-    return es_representante_legal(user) and usuario_tiene_permiso(
-        user, MODULO_FINANZAS, ACCION_ADMINISTRAR_CONFIGURACION_FISCAL,
+    return _superusuario_tecnico_activo(user) or (
+        es_representante_legal(user) and usuario_tiene_permiso(
+            user, MODULO_FINANZAS, ACCION_ADMINISTRAR_CONFIGURACION_FISCAL,
+        )
     )
 
 
