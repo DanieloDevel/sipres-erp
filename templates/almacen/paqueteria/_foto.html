@@ -1,0 +1,11 @@
+<div class="paqueteria-field paqueteria-foto" data-paq-foto>
+  <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+  <img class="paqueteria-foto-preview" alt="Vista previa de {{ field.label }}" hidden>
+  <div class="paqueteria-foto-actions">
+    <button type="button" class="sipres-btn sipres-btn-primary" data-paq-camera aria-label="Tomar foto de {{ field.label }}"><i class="bi bi-camera" aria-hidden="true"></i> Tomar foto</button>
+  </div>
+  {{ field }}
+  <input type="file" accept="image/*" capture="environment" data-paq-native-file hidden aria-label="Capturar {{ field.label }}">
+  <span class="paqueteria-help" data-paq-status aria-live="polite"></span>
+  {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+</div>

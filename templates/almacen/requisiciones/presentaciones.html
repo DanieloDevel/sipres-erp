@@ -1,0 +1,22 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}"><link rel="stylesheet" href="{% static 'css/modules/almacen/pages/existencias_form.css' %}"><link rel="stylesheet" href="{% static 'css/modules/almacen/pages/presentaciones_requisicion.css' %}?v=20261203.1">{% endblock %}
+{% block content %}
+<div class="almacen-page almacen-existencia-form-page almacen-producto-entrada-page sipres-ui2-approved">
+  <header class="producto-entrada-encabezado"><div><span class="producto-entrada-eyebrow">Almacén / Requisición {{ requisicion.folio }}</span><h1>Presentaciones disponibles</h1><p>{{ producto.codigo }} · {{ producto.nombre }}</p></div><a class="btn btn-outline-secondary" href="{{ url_retorno }}"><i class="bi bi-arrow-left"></i> Volver</a></header>
+  <div data-presentaciones-contenido class="almacen-presentaciones-consulta">
+  <div class="almacen-presentaciones-producto"><span class="almacen-presentaciones-icono"><i class="bi bi-rulers" aria-hidden="true"></i></span><div><small>PRODUCTO SELECCIONADO</small><strong>{{ producto.nombre }}</strong><span>{{ producto.codigo }}</span></div></div>
+  {% if not producto.control_longitudinal %}<div class="alert alert-warning">El producto aún no tiene control longitudinal activo. Sus saldos históricos no se recomiendan como metros disponibles.</div>{% endif %}
+  <div class="row g-3 mb-3 almacen-presentaciones-kpis"><div class="col-md-4"><div class="card p-3"><small><i class="bi bi-clipboard-check" aria-hidden="true"></i> Requerido</small><strong class="fs-4">{{ recomendacion.requerido|floatformat:3 }} m</strong></div></div><div class="col-md-4"><div class="card p-3"><small><i class="bi bi-box-seam" aria-hidden="true"></i> Total disponible</small><strong class="fs-4">{{ recomendacion.total|floatformat:3 }} m</strong></div></div><div class="col-md-4"><div class="card p-3"><small><i class="bi bi-collection" aria-hidden="true"></i> Presentaciones disponibles</small><strong class="fs-4">{{ recomendacion.cantidad }}</strong></div></div></div>
+  {% include 'almacen/requisiciones/partials/aviso_recomendacion_longitudinal.html' %}
+  <section class="producto-entrada-panel"><div class="producto-entrada-panel__cabecera"><h2><i class="bi bi-list-check" aria-hidden="true"></i> Relación de bobinas y pedacerías</h2></div><div class="producto-entrada-panel__cuerpo">
+    <p class="text-muted">Consulta informativa. No reserva material; la elección definitiva se registra en la preparación del servicio.</p>
+    <div class="table-responsive"><table class="table align-middle almacen-presentaciones-tabla"><thead><tr><th>Identificador</th><th>Presentación</th><th>Metraje</th><th>Ubicación</th><th>Evaluación</th></tr></thead><tbody>
+    {% for fila in recomendacion.filas %}{% with unidad=fila.unidad %}<tr><td><strong>{{ unidad.identificador }}</strong></td><td>{{ unidad.get_presentacion_display }} · {{ unidad.get_estado_uso_display }}</td><td>{{ unidad.metraje_actual|floatformat:3 }} m</td><td>{{ unidad.ubicacion_fisica.etiqueta_completa }}</td><td>{% include 'almacen/requisiciones/partials/evaluacion_longitudinal.html' %}</td></tr>{% endwith %}{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">No hay presentaciones disponibles.</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% if no_disponibles %}<details class="mt-3 mb-3"><summary>Otras presentaciones no disponibles</summary><p class="small text-muted">No se incluyen en el total disponible ni en las recomendaciones.</p><div class="table-responsive"><table class="table table-sm align-middle almacen-presentaciones-tabla"><thead><tr><th>Identificador</th><th>Presentación</th><th>Metraje</th><th>Estado</th></tr></thead><tbody>{% for unidad in no_disponibles %}<tr><td>{{ unidad.identificador }}</td><td>{{ unidad.get_estado_uso_display }}</td><td>{{ unidad.metraje_actual|floatformat:3 }} m</td><td>{% if unidad.estado_operativo == 'DISPONIBLE' %}Ubicación no operativa{% else %}{{ unidad.get_estado_operativo_display }}{% endif %}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
+    {% if puede_registrar_entrada_manual and producto.ubicacion_predeterminada.es_operativa %}<a class="sipres-btn sipres-btn-secondary" href="{% url 'almacen:requisicion_agregar_existencias' requisicion.pk validacion.pk producto.pk %}?embed=1">Agregar existencias</a>{% endif %}
+  </div></section>
+  </div>
+</div>
+{% endblock %}

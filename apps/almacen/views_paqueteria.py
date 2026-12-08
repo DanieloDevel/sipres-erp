@@ -1,10 +1,11 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Q, Sum
-from django.core.exceptions import ValidationError
-from decimal import Decimal, InvalidOperation
+from django.db.models import Q, Sum, Exists, OuterRef
+from django.core.exceptions import ValidationError, ObjectDoesNotExist
+from decimal import Decimal
 from django.shortcuts import get_object_or_404, redirect, render
+from django.http import Http404
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -30,8 +31,10 @@ from apps.compras.models import (
     OrdenCompra,
     PartidaRecepcionCompra,
 )
-from apps.compras.services.recepciones import registrar_recepcion_compra
-from .services.recepcion_fisica import clasificacion_pedido_esperado
+from apps.compras.services.recepciones import registrar_recepcion_compra, envios_aplicables, _cantidad
+from .services.recepcion_fisica import contexto_pedido_esperado
+from .services.recepcion_guiada import es_guiada, verificar_recepcion_guiada, preparar_contenido_guiado, pendientes_preparacion_guiada
+from .services.ingresos_compras import validar_compra_protegida, ErrorIngresoCompraProtegido
 from .services.paqueteria import (
     ErrorPaqueteria,
     actualizar_identificacion,
@@ -52,7 +55,7 @@ def _detalle_url(paquete):
 def paqueteria_index(request):
     paquetes = PaqueteAlmacen.objects.select_related(
         "almacen_receptor", "ubicacion_resguardo", "trabajador_destinatario", "orden_compra_esperada",
-    )
+    ).annotate(tiene_recepcion=Exists(RecepcionCompra.objects.filter(paquete_id=OuterRef("pk"))))
     q = request.GET.get("q", "").strip()
     estado = request.GET.get("estado", "").strip()
     clasificacion = request.GET.get("clasificacion", "").strip()
@@ -79,12 +82,24 @@ def paqueteria_index(request):
         .order_by("-registrado_en")[:150]
     )
     ordenes_ids = [c.orden_id for c in confirmaciones]
-    recibidas = {
-        fila["partida_envio__partida_orden_id"]: fila["total"]
+    paquetes_activos_por_orden = {}
+    for paquete in (
+        PaqueteAlmacen.objects.filter(orden_compra_esperada_id__in=ordenes_ids)
+        .exclude(estado__in=[PaqueteAlmacen.Estado.CANCELADO,
+                             PaqueteAlmacen.Estado.INGRESADO_INVENTARIO,
+                             PaqueteAlmacen.Estado.ENTREGADO])
+        .annotate(tiene_recepcion=Exists(RecepcionCompra.objects.filter(paquete_id=OuterRef("pk"))))
+        .filter(tiene_recepcion=False)
+        .select_related("almacen_receptor")
+        .order_by("-fecha_recepcion", "-pk")
+    ):
+        paquetes_activos_por_orden.setdefault(paquete.orden_compra_esperada_id, paquete)
+    recepciones = {
+        fila["partida_envio__partida_orden_id"]: fila
         for fila in (
             PartidaRecepcionCompra.objects.filter(recepcion__envio__orden_id__in=ordenes_ids)
             .values("partida_envio__partida_orden_id")
-            .annotate(total=Sum("cantidad_recibida"))
+            .annotate(recibida=Sum("cantidad_recibida"), aceptada=Sum("cantidad_aceptada"), rechazada=Sum("cantidad_rechazada"))
         )
     }
     ids_almacen = set()
@@ -99,11 +114,22 @@ def paqueteria_index(request):
     for confirmacion in confirmaciones:
         orden = confirmacion.orden
         pendientes = []
+        incidencias = []
         for partida in orden.partidas.all():
-            falta = max(partida.cantidad - (recibidas.get(partida.pk) or Decimal("0")), Decimal("0"))
+            resumen = recepciones.get(partida.pk, {})
+            recibida = resumen.get("recibida") or Decimal("0")
+            aceptada = resumen.get("aceptada") or Decimal("0")
+            rechazada = resumen.get("rechazada") or Decimal("0")
+            falta = max(partida.cantidad - recibida, Decimal("0"))
+            sin_clasificar = max(recibida - aceptada - rechazada, Decimal("0"))
+            falta_aceptar = max(partida.cantidad - aceptada, Decimal("0"))
             if falta > 0:
                 pendientes.append(f"{falta:g} {partida.unidad} · {partida.descripcion}")
-        if not pendientes:
+            if rechazada > 0 or sin_clasificar > 0:
+                incidencias.append({"material": partida.descripcion, "unidad": partida.unidad,
+                                    "rechazada": rechazada, "sin_clasificar": sin_clasificar,
+                                    "falta_aceptar": falta_aceptar})
+        if not pendientes and not incidencias:
             continue
         envios = list(orden.envios.all())
         enviado = any(e.estado in (EnvioOrdenCompra.Estado.ENVIADO, EnvioOrdenCompra.Estado.ENTREGA_REPORTADA) for e in envios)
@@ -115,9 +141,10 @@ def paqueteria_index(request):
         })
         proximas_entregas.append({
             "orden": orden, "confirmacion": confirmacion,
-            "materiales": pendientes, "almacenes": nombres_destino,
+            "materiales": pendientes, "incidencias": incidencias, "almacenes": nombres_destino,
             "envio_reportado": enviado,
             "guias": [e.guia for e in envios if e.guia and e.estado != EnvioOrdenCompra.Estado.CANCELADO],
+            "paquete_activo": paquetes_activos_por_orden.get(orden.pk),
         })
     proximas_entregas.sort(key=lambda x: (x["confirmacion"].entrega_estimada is None, x["confirmacion"].entrega_estimada or timezone.localdate(), x["orden"].pk))
     return render(request, "almacen/paqueteria/index.html", {
@@ -131,21 +158,20 @@ def paqueteria_index(request):
 @login_required
 @permiso_modulo_required("ALMACEN", "preparar_material")
 def paqueteria_registrar(request):
-    initial = {}
-    if request.method == "GET":
+    orden = None
+    if "orden_compra" in request.GET:
         orden_id = request.GET.get("orden_compra", "")
-        if orden_id.isdecimal():
-            orden = (OrdenCompra.objects.filter(pk=int(orden_id), confirmacion_proveedor__pedido_confirmado=True)
-                     .exclude(estado=OrdenCompra.Estado.CANCELADA)
-                     .prefetch_related("partidas").first())
-            if orden:
-                materiales = ", ".join(f"{partida.cantidad:g} {partida.unidad} · {partida.descripcion}" for partida in orden.partidas.all())
-                initial = {
-                    "orden_compra_esperada": orden.pk,
-                    "clasificacion": clasificacion_pedido_esperado(orden),
-                    "descripcion_contenido": materiales,
-                }
-    form = PaqueteRecepcionForm(request.POST or None, request.FILES or None, initial=initial)
+        if not orden_id.isdecimal():
+            raise Http404("Pedido esperado no válido.")
+        orden = get_object_or_404(
+            OrdenCompra.objects.filter(confirmacion_proveedor__pedido_confirmado=True)
+            .exclude(estado=OrdenCompra.Estado.CANCELADA), pk=int(orden_id),
+        )
+    form = PaqueteRecepcionForm(
+        request.POST if request.method == "POST" else None,
+        request.FILES if request.method == "POST" else None,
+        orden_contextual=orden,
+    )
     if request.method == "POST" and form.is_valid():
         try:
             paquete = registrar_paquete(form=form, usuario=request.user)
@@ -157,6 +183,8 @@ def paqueteria_registrar(request):
     return render(request, "almacen/paqueteria/form.html", {
         "form": form,
         "almacen_receptor_fijo": form.almacen_receptor_fijo,
+        "orden_contextual": orden,
+        "contexto_pedido": form.contexto_pedido,
     })
 
 
@@ -175,25 +203,34 @@ def paqueteria_detalle(request, pk):
     )
     envio_id = request.GET.get("envio_compra", "")
     envio_seleccionado = None
-    if envio_id.isdecimal() and not hasattr(paquete, "recepcion_compra"):
-        consulta_envio = EnvioOrdenCompra.objects.filter(pk=int(envio_id)).exclude(
-            estado=EnvioOrdenCompra.Estado.CANCELADO,
-        )
-        if paquete.orden_compra_esperada_id:
-            consulta_envio = consulta_envio.filter(orden_id=paquete.orden_compra_esperada_id)
-        envio_seleccionado = consulta_envio.prefetch_related("partidas__partida_orden").first()
-    envios_compra = EnvioOrdenCompra.objects.exclude(
-        estado=EnvioOrdenCompra.Estado.CANCELADO,
-    ).select_related("orden").order_by("-pk")
-    if paquete.orden_compra_esperada_id:
-        envios_compra = envios_compra.filter(orden_id=paquete.orden_compra_esperada_id)
-    else:
-        envios_compra = envios_compra[:100]
-    if not envio_id and paquete.orden_compra_esperada_id and not hasattr(paquete, "recepcion_compra"):
-        envios_existentes = list(envios_compra[:2])
-        if len(envios_existentes) == 1:
-            envio_seleccionado = (EnvioOrdenCompra.objects.filter(pk=envios_existentes[0].pk)
-                                  .prefetch_related("partidas__partida_orden").first())
+    recepcion = RecepcionCompra.objects.filter(paquete=paquete).select_related("envio__orden").prefetch_related("partidas__partida_envio__partida_orden").first()
+    terminal = paquete.estado in {PaqueteAlmacen.Estado.CANCELADO, PaqueteAlmacen.Estado.INGRESADO_INVENTARIO, PaqueteAlmacen.Estado.ENTREGADO}
+    envios_compra = []
+    if not recepcion and not terminal:
+        consulta = envios_aplicables(paquete.orden_compra_esperada_id)
+        envios_compra = list(consulta if paquete.orden_compra_esperada_id else consulta[:100])
+        if envio_id.isdecimal():
+            envio_seleccionado = next((e for e in envios_compra if e.pk == int(envio_id)), None)
+        if paquete.orden_compra_esperada_id and len(envios_compra) == 1:
+            envio_seleccionado = envios_compra[0]
+    recepcion_clasificada = bool(recepcion and all(
+        p.cantidad_recibida == p.cantidad_aceptada + p.cantidad_rechazada for p in recepcion.partidas.all()
+    ))
+    recepcion_con_aceptadas = bool(recepcion and any(p.cantidad_aceptada > 0 for p in recepcion.partidas.all()))
+    estado_operativo = paquete.get_estado_display()
+    if not terminal and paquete.orden_compra_esperada_id:
+        if recepcion:
+            estado_operativo = "Recepción cuantificada; pendiente de conciliación e ingreso"
+            if not recepcion_clasificada:
+                estado_operativo = "Recepción histórica con cantidades sin clasificar"
+            elif not recepcion_con_aceptadas:
+                estado_operativo = "Material rechazado; pendiente de resolución con Compras"
+        elif not envios_compra:
+            estado_operativo = "Llegada registrada; pendiente de envío aplicable de Compras"
+        elif not envio_seleccionado:
+            estado_operativo = "Identificar envío recibido"
+        else:
+            estado_operativo = "Verificar material recibido"
     conciliaciones_destino = []
     if hasattr(paquete, "recepcion_compra"):
         conciliaciones = list(
@@ -239,11 +276,38 @@ def paqueteria_detalle(request, pk):
                 "clave_idempotencia": str(uuid4()),
             })
 
-    return render(request, "almacen/paqueteria/detalle.html", {
+    guiada = es_guiada(paquete)
+    lista_ingreso = False
+    bloqueo_ingreso = ""
+    if recepcion and not terminal:
+        try:
+            validar_compra_protegida(paquete_id=paquete.pk)
+        except ErrorIngresoCompraProtegido as exc:
+            bloqueo_ingreso = str(exc)
+        else:
+            lista_ingreso = True
+            estado_operativo = "Listo para ingresar"
+    # Las recepciones manuales históricas conservan una vía explícita de revisión.
+    revision_legacy = bool(guiada and paquete.contenidos_reabastecimiento.exists() and not lista_ingreso and not terminal)
+    plantilla = "almacen/paqueteria/detalle_guiado.html" if guiada and not (revision_legacy and request.GET.get("modo") == "revision") else "almacen/paqueteria/detalle.html"
+    return render(request, plantilla, {
+        "terminal": terminal,
+        "lista_ingreso": lista_ingreso,
+        "bloqueo_ingreso": bloqueo_ingreso,
+        "revision_legacy": revision_legacy,
+        "pendientes_preparacion": pendientes_preparacion_guiada(paquete, recepcion) if guiada and not terminal else [],
+        "recepcion_con_aceptadas": recepcion_con_aceptadas,
+        "recepcion_clasificada": recepcion_clasificada,
         "paquete": paquete,
+        "contexto_pedido": contexto_pedido_esperado(paquete.orden_compra_esperada) if paquete.orden_compra_esperada_id else None,
         "envios_compra": envios_compra,
+        "envio_unico": bool(paquete.orden_compra_esperada_id and envio_seleccionado and len(envios_compra) == 1),
         "envio_compra_seleccionado": envio_seleccionado,
-        "recepcion_compra": RecepcionCompra.objects.filter(paquete=paquete).select_related("envio__orden").prefetch_related("partidas__partida_envio__partida_orden").first(),
+        "recepcion_compra": recepcion,
+        "estado_operativo": estado_operativo,
+        "puede_iniciar_ingreso": not terminal and (
+            lista_ingreso if recepcion else not paquete.orden_compra_esperada_id
+        ),
         "identificacion_form": PaqueteIdentificacionForm(instance=paquete),
         "evidencia_form": EvidenciaPaqueteForm(),
         "contenido_form": ContenidoReabastecimientoForm(paquete=paquete),
@@ -253,6 +317,50 @@ def paqueteria_detalle(request, pk):
         }),
         "conciliaciones_destino": conciliaciones_destino,
     })
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "preparar_material")
+@require_POST
+def paqueteria_verificar_guiada(request, pk):
+    paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
+    try:
+        accion = request.POST.get("accion")
+        if accion == "preparar":
+            preparar_contenido_guiado(paquete_id=pk, usuario=request.user)
+            messages.success(request, "Material conciliado y listo para confirmar ingreso.")
+        elif accion == "verificar":
+            envio_id = request.POST.get("envio_id", "")
+            if not envio_id.isdecimal():
+                raise ValidationError("Identifica un envío válido.")
+            envio = get_object_or_404(EnvioOrdenCompra, pk=int(envio_id), orden_id=paquete.orden_compra_esperada_id)
+            ids = set(envio.partidas.values_list("pk", flat=True))
+            cantidades = {}
+            for clave in request.POST:
+                if clave.startswith(("recibida_", "rechazada_")):
+                    sufijo = clave.split("_", 1)[1]
+                    if not sufijo.isdecimal() or int(sufijo) not in ids or len(request.POST.getlist(clave)) != 1:
+                        raise ValidationError("La captura contiene partidas inválidas o duplicadas.")
+            for item in ids:
+                if f"recibida_{item}" in request.POST or f"rechazada_{item}" in request.POST:
+                    cantidades[item] = (request.POST.get(f"recibida_{item}", ""), request.POST.get(f"rechazada_{item}", ""))
+            _, bloqueo = verificar_recepcion_guiada(paquete_id=pk, envio_id=envio.pk, cantidades=cantidades,
+                                                     usuario=request.user, observaciones=request.POST.get("observaciones", ""))
+            if bloqueo:
+                messages.warning(request, "Verificación guardada, sin modificar inventario. " + bloqueo)
+            else:
+                messages.success(request, "Verificación y conciliación completadas. Confirma el ingreso cuando estés listo.")
+        else:
+            raise ValidationError("Acción no válida.")
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    except ObjectDoesNotExist:
+        messages.error(request, "Un registro del pedido ya no está disponible. Actualiza y revisa el pedido.")
+    url = _detalle_url(paquete)
+    envio_id = request.POST.get("envio_id", "")
+    if envio_id.isdecimal():
+        url += f"&envio_compra={int(envio_id)}"
+    return redirect(url)
 
 
 @login_required
@@ -317,7 +425,7 @@ def paqueteria_ingresar_inventario(request, pk):
     paquete = get_object_or_404(PaqueteAlmacen, pk=pk)
     try:
         ingresar_reabastecimiento(paquete_id=pk, usuario=request.user)
-        messages.success(request, "Reabastecimiento ingresado al inventario.")
+        messages.success(request, "Material ingresado y reservado para el servicio." if paquete.clasificacion == PaqueteAlmacen.Clasificacion.SERVICIO else "Material ingresado al inventario.")
     except ErrorPaqueteria as exc:
         messages.error(request, str(exc))
     return redirect(_detalle_url(paquete))
@@ -355,12 +463,15 @@ def paqueteria_vincular_compra(request, pk):
         return redirect(_detalle_url(paquete))
     partidas = {}
     for item in envio.partidas.all():
-        recibida = request.POST.get(f"recibida_{item.pk}", "0")
         try:
-            if Decimal(recibida) > 0:
-                partidas[item.pk] = (recibida, request.POST.get(f"aceptada_{item.pk}", "0"), request.POST.get(f"rechazada_{item.pk}", "0"))
-        except (InvalidOperation, ValueError, TypeError):
-            messages.error(request, "Una cantidad recibida es inválida.")
+            recibida, aceptada, rechazada = (_cantidad(request.POST.get(f"{campo}_{item.pk}", "0"))
+                                              for campo in ("recibida", "aceptada", "rechazada"))
+            if recibida == 0 and (aceptada or rechazada):
+                raise ValidationError("No se puede aceptar o rechazar material que no se recibió.")
+            if recibida > 0:
+                partidas[item.pk] = (recibida, aceptada, rechazada)
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
             return redirect(_detalle_url(paquete))
     try:
         registrar_recepcion_compra(envio_id=envio.pk, paquete_id=paquete.pk, partidas=partidas, usuario=request.user, observaciones=request.POST.get("observaciones", ""))

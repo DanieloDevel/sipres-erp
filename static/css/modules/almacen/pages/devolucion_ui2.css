@@ -130,3 +130,52 @@
  .devolucion-page .devolucion-accion .d-flex { justify-content: stretch; }
  .devolucion-page .devolucion-accion .btn { flex: 1 1 100%; }
 }
+
+
+/* Flujo guiado e intuición de captura */
+.devolucion-page { scroll-behavior:smooth; }
+.devolucion-page .dv-flow .card-body { padding: 14px 16px; }
+.devolucion-page .dv-flow-head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:12px; }
+.devolucion-page .dv-flow-head h2 { font-size:1.02rem; font-weight:750; color:var(--dv-navy); margin:0 0 4px; }
+.devolucion-page .dv-flow-head p { margin:0; font-size:.79rem; color:var(--dv-muted); }
+.devolucion-page .dv-flow-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.devolucion-page .dv-flow-step { display:grid; align-content:start; gap:6px; padding:12px; border:1px solid #d7e2f0; border-radius:12px; background:#fff; color:#182c4d; text-decoration:none; box-shadow:0 2px 5px rgba(8,26,68,.04); }
+.devolucion-page .dv-flow-step:hover { border-color:#8bb3ff; box-shadow:0 8px 18px rgba(15,98,255,.08); }
+.devolucion-page .dv-flow-step.is-current { border-color:#0F62FF; background:#f5f8ff; }
+.devolucion-page .dv-flow-step-num { display:inline-grid; place-items:center; width:30px; height:30px; border-radius:999px; background:#001D6C; color:#fff; font-size:.8rem; font-weight:750; }
+.devolucion-page .dv-flow-step strong { font-size:.88rem; color:var(--dv-navy); }
+.devolucion-page .dv-flow-step small { font-size:.73rem; color:var(--dv-muted); line-height:1.45; }
+.devolucion-page .dv-flow-state { display:inline-flex; justify-self:start; margin-top:2px; border-radius:999px; padding:4px 9px; font-size:.69rem; font-weight:720; background:#eef4ff; color:#17438b; }
+.devolucion-page .dv-flow-state.is-ready { background:#e7f7ec; color:#116b34; }
+.devolucion-page .dv-flow-state.is-current { background:#fff3cf; color:#8a6100; }
+.devolucion-page .dv-section-title { display:flex; align-items:flex-start; gap:12px; margin-bottom:12px; }
+.devolucion-page .dv-section-title-inline { margin-bottom:14px; }
+.devolucion-page .dv-section-step { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; min-width:66px; padding:5px 10px; border-radius:999px; background:#eaf2ff; color:#001D6C; font-size:.72rem; font-weight:760; }
+.devolucion-page .dv-section-title h2 { font-size:1rem; margin:0 0 3px; font-weight:750; color:var(--dv-navy); }
+.devolucion-page .dv-section-title p { margin:0; font-size:.77rem; color:var(--dv-muted); line-height:1.45; }
+.devolucion-page .dv-helper-box { border:1px solid #d8e3f2; background:#f8fbff; border-radius:10px; padding:11px 12px; }
+.devolucion-page .dv-helper-box strong { display:block; margin-bottom:6px; color:#123b85; font-size:.82rem; }
+.devolucion-page .dv-helper-box ol { padding-left:1.1rem; color:#41566f; font-size:.76rem; line-height:1.45; }
+.devolucion-page .dv-helper-box li + li { margin-top:3px; }
+.devolucion-page .dv-main-toggle { border:1px solid #d8e3f2; border-radius:10px; background:#fff; padding:10px 12px; }
+.devolucion-page .dv-return-card { box-shadow:0 2px 8px rgba(6,29,69,.05); }
+.devolucion-page .dv-return-card.is-selected { border-color:#0F62FF !important; box-shadow:0 0 0 3px rgba(15,98,255,.08); }
+.devolucion-page .dv-liberacion-wrap { margin-top:12px; }
+.devolucion-page .devolucion-accion { position:sticky; bottom:0; z-index:20; box-shadow:0 -8px 18px rgba(8,16,35,.06); }
+
+@media (max-width: 1080px) {
+ .devolucion-page .dv-flow-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+ .devolucion-page .dv-flow-head { flex-direction:column; }
+ .devolucion-page .dv-flow-grid { grid-template-columns:1fr; }
+ .devolucion-page .dv-section-title { flex-direction:column; gap:8px; }
+ .devolucion-page .dv-section-step { min-width:unset; justify-self:start; }
+}
+
+.devolucion-page .dv-long-head h2 {color:#fff !important;}
+.devolucion-page .dv-long-subtitle {color:#e2edff;font-size:.82rem;}
+.devolucion-page .dv-return-card .badge {align-self:flex-start;}
+.devolucion-page .dv-main-toggle {padding-left:2.2rem;}
+.devolucion-page .dv-main-toggle .form-check-input {margin-left:-1.5rem;}
+.devolucion-page #seccionFotoGeneral .dv-section-title {margin-bottom:0;}

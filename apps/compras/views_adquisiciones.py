@@ -16,7 +16,7 @@ from apps.sistema.services.permisos_service import usuario_tiene_permiso
 from .forms import PagoExternoCompraForm, SolicitudPagoCompraForm
 from .models import ConfirmacionProveedorCompra, EnvioOrdenCompra, OrdenCompra, PagoExternoCompra, SolicitudAutorizacionCompra, SolicitudPagoCompra
 from .services.adquisiciones import (
-    confirmar_proveedor, crear_ordenes_desde_adjudicacion, crear_ordenes_desde_autorizacion, devolver_solicitud_pago,
+    confirmar_compra_y_despacho, confirmar_proveedor, crear_ordenes_desde_adjudicacion, crear_ordenes_desde_autorizacion, devolver_solicitud_pago,
     registrar_envio, registrar_pago_externo, reportar_entrega_envio, solicitar_pago,
 )
 
@@ -81,6 +81,10 @@ def orden_detalle(request, pk):
         OrdenCompra.Estado.PREPARACION, OrdenCompra.Estado.PAGO_SOLICITADO,
     }
     confirmacion = getattr(orden, "confirmacion_proveedor", None)
+    pago_reportado = PagoExternoCompra.objects.filter(solicitud_pago__orden=orden,
+        estado__in=[PagoExternoCompra.Estado.REPORTADO, PagoExternoCompra.Estado.EN_VERIFICACION]).exists()
+    puede_confirmar_compra = (puede_editar and pago_reportado and orden.estado != OrdenCompra.Estado.CANCELADA
+        and (hay_pendiente_envio or not (confirmacion and confirmacion.pedido_confirmado)))
     return render(request, "compras/adquisiciones/detail.html", {
         "orden": orden,
         "pago_form": SolicitudPagoCompraForm(
@@ -90,7 +94,8 @@ def orden_detalle(request, pk):
         "puede_editar": puede_editar, "puede_solicitar_pago": puede_solicitar_pago,
         "saldo_solicitable": saldo_solicitable, "comprometido": comprometido,
         "total_enviado": total_enviado, "total_entregado": total_entregado,
-        "hay_pendiente_envio": hay_pendiente_envio,
+        "hay_pendiente_envio": hay_pendiente_envio, "puede_confirmar_compra": puede_confirmar_compra,
+        "pago_reportado": pago_reportado,
         "puede_registrar_envio": puede_editar and hay_pendiente_envio and bool(confirmacion and confirmacion.pedido_confirmado),
     })
 
@@ -174,6 +179,34 @@ def solicitar_pago_view(request, pk):
 def confirmar_proveedor_view(request, pk):
     if not usuario_tiene_permiso(request.user, "COMPRAS", "editar"):
         raise PermissionDenied
+    accion = request.POST.get('accion', '')
+    if accion in {'confirmar_despacho', 'confirmar_sin_despacho'}:
+        get_object_or_404(OrdenCompra, pk=pk)
+        try:
+            cantidades, saldos = {}, {}
+            for campo in request.POST:
+                if campo.startswith(('enviada_', 'saldo_')):
+                    prefijo, _, sufijo = campo.partition('_')
+                    if not sufijo.isdecimal() or len(request.POST.getlist(campo)) != 1:
+                        raise ValidationError('Partida de envío inválida o duplicada.')
+                    (cantidades if prefijo == 'enviada' else saldos)[int(sufijo)] = request.POST[campo]
+            _, envio = confirmar_compra_y_despacho(
+                orden_id=pk, usuario=request.user, despachado=accion == 'confirmar_despacho',
+                cantidades=cantidades, saldos_vistos=saldos,
+                numero_pedido=request.POST.get('numero_pedido'),
+                entrega_estimada=request.POST.get('entrega_estimada'),
+                paqueteria=request.POST.get('paqueteria', ''), guia=request.POST.get('guia', ''),
+                enlace_rastreo=request.POST.get('enlace_rastreo', ''),
+                observaciones=request.POST.get('observaciones', ''), evidencia=request.FILES.get('evidencia'),
+            )
+        except ValidationError as exc:
+            messages.error(request, _error(exc))
+        else:
+            if envio:
+                messages.success(request, 'Pedido confirmado y envío reportado. Almacén puede continuar la recepción cuando llegue el material.')
+            else:
+                messages.success(request, 'Pedido confirmado. Almacén recibió el preaviso; el despacho sigue pendiente.')
+        return redirect(f"{reverse('compras:orden_detalle', args=[pk])}?embed=1")
     try:
         confirmar_proveedor(
             orden_id=pk, usuario=request.user,

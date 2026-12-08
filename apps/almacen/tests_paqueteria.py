@@ -250,3 +250,30 @@ class PaqueteriaAlmacenTests(TestCase):
         respuesta = self.client.get(reverse("almacen:paqueteria_detalle", args=[paquete.pk]), {"embed": 1})
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, paquete.folio)
+
+    def test_paq_rc1_normaliza_formatos_por_contenido(self):
+        from .services.paqueteria import normalizar_evidencia_paquete
+        for formato in ('JPEG', 'PNG', 'WEBP', 'BMP', 'TIFF', 'GIF'):
+            with self.subTest(formato=formato):
+                salida = BytesIO()
+                Image.new('RGB', (10, 8), 'blue').save(salida, format=formato)
+                archivo = SimpleUploadedFile('foto.extension-distinta', salida.getvalue())
+                resultado = normalizar_evidencia_paquete(archivo)
+                self.assertTrue(resultado.name.endswith('.png'))
+                with Image.open(resultado) as foto:
+                    self.assertEqual(foto.format, 'PNG')
+                    self.assertEqual(foto.size, (10, 8))
+        with self.assertRaises(ErrorPaqueteria):
+            normalizar_evidencia_paquete(SimpleUploadedFile('falsa.png', b'<svg>no es una foto</svg>'))
+
+    def test_paq_rc1_ubicacion_habitual_no_inventa_rack(self):
+        from .services.recepcion_fisica import ubicacion_habitual_stock
+        self.assertIsNone(ubicacion_habitual_stock(self.producto, self.principal.pk))
+        ExistenciaAlmacen.objects.create(producto=self.producto, ubicacion=self.ubicacion_principal, cantidad_total=Decimal('0'))
+        self.assertEqual(ubicacion_habitual_stock(self.producto, self.principal.pk), self.ubicacion_principal)
+        otra = UbicacionAlmacen.objects.create(almacen=self.principal, nombre='Rack alterno PAQ')
+        ExistenciaAlmacen.objects.create(producto=self.producto, ubicacion=otra, cantidad_total=Decimal('1'))
+        self.assertIsNone(ubicacion_habitual_stock(self.producto, self.principal.pk))
+        self.producto.ubicacion_predeterminada = otra
+        self.producto.save(update_fields=['ubicacion_predeterminada'])
+        self.assertEqual(ubicacion_habitual_stock(self.producto, self.principal.pk), otra)

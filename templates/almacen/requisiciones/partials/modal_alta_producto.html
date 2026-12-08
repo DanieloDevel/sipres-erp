@@ -60,6 +60,11 @@
               {{ producto_alta_form.categoria }}
             </div>
             <div class="almacen-alta-producto__campo">
+              <label for="{{ producto_alta_form.modalidad_inventario.id_for_label }}">Modalidad de inventario</label>
+              {{ producto_alta_form.modalidad_inventario }}
+              <small>Selecciona Longitudinal para cables por bobinas y pedacerías. La unidad será Metro.</small>
+            </div>
+            <div class="almacen-alta-producto__campo">
               <label for="{{ producto_alta_form.unidad.id_for_label }}">Unidad {% if producto_alta_form.unidad.field.required %}<span aria-label="obligatorio">*</span>{% endif %}</label>
               {{ producto_alta_form.unidad }}
             </div>

@@ -2,6 +2,7 @@ import uuid
 
 from django import forms
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.core.validadores_archivos import validar_archivo_privado
 from apps.compras.models import PartidaRecepcionCompra
@@ -226,6 +227,7 @@ class ProductoAlmacenForm(forms.ModelForm):
             'unidad',
             'ubicacion_predeterminada',
             'tipo_control',
+            'modalidad_inventario',
             'imagen',
             'stock_minimo',
             'maneja_caducidad',
@@ -273,6 +275,7 @@ class ProductoAlmacenForm(forms.ModelForm):
                 'class': 'form-select'
             }),
             'ubicacion_predeterminada': forms.HiddenInput(),
+            'modalidad_inventario': forms.Select(attrs={'class': 'form-select'}),
             'tipo_control': forms.Select(attrs={
                 'class': 'form-select'
             }),
@@ -330,6 +333,12 @@ class ProductoAlmacenForm(forms.ModelForm):
             )
         self.fields['categoria'].queryset = categorias.order_by('nombre')
         self.fields['unidad'].queryset = unidades.order_by('nombre', 'clave')
+        if not self.instance.pk:
+            self.fields['unidad'].required = False
+        self.metro_catalogo = unidades.filter(clave='M', activo=True).first()
+        if self.instance.pk and self.instance.control_longitudinal:
+            self.fields['unidad'].disabled = True
+            self.fields['unidad'].help_text = 'Unidad protegida por el control longitudinal activo.'
         self.fields['almacen'].queryset = AlmacenFisico.objects.filter(
             activo=True, empresa__in=AlmacenFisico.Empresa.values,
         ).order_by('empresa', 'nombre')
@@ -355,6 +364,9 @@ class ProductoAlmacenForm(forms.ModelForm):
                 almacen_id = ubicacion.almacen_id if ubicacion else None
             if almacen_id:
                 self.initial.setdefault('almacen', almacen_id)
+        # Compatibilidad con altas contextuales y clientes anteriores sin este campo.
+        # Ausencia conserva el valor anterior; un valor explícito inválido se rechaza.
+        self.fields['modalidad_inventario'].required = False
         self.fields['tipo_control'].required = True
         self.fields['tipo_control'].choices = [
             ('', 'Selecciona el tipo de control'),
@@ -370,6 +382,16 @@ class ProductoAlmacenForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        if not self.has_error('modalidad_inventario') and not cleaned.get('modalidad_inventario'):
+            cleaned['modalidad_inventario'] = self.instance.modalidad_inventario
+        if not self.instance.pk:
+            if cleaned.get('modalidad_inventario') == ProductoAlmacen.ModalidadInventario.LONGITUDINAL:
+                if self.metro_catalogo is None:
+                    self.add_error('unidad', 'Se requiere la unidad M (Metro) activa.')
+                elif not self.has_error('unidad'):
+                    cleaned['unidad'] = self.metro_catalogo
+            elif not cleaned.get('unidad') and not self.has_error('unidad'):
+                self.add_error('unidad', 'Selecciona la unidad de medida.')
         almacen = cleaned.get('almacen')
         ubicacion = cleaned.get('ubicacion_predeterminada')
         if almacen and not ubicacion:
@@ -382,6 +404,10 @@ class ProductoAlmacenForm(forms.ModelForm):
 
     def save(self, commit=True):
         producto = super().save(commit=False)
+        if producto._state.adding and producto.es_longitudinal:
+            producto.control_longitudinal = True
+            producto.activacion_longitudinal_en = timezone.now()
+            producto._alta_longitudinal_directa = True
         if commit and producto._state.adding:
             from .services.codigos_producto import crear_producto_con_codigo_automatico
             with crear_producto_con_codigo_automatico(producto):

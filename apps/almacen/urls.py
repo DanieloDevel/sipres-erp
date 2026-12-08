@@ -2,6 +2,7 @@ from django.urls import path
 
 from apps.proyectos import views as proyectos_views
 from . import views
+from . import views_longitudinal
 from . import views_evidencias_devolucion_privadas
 from . import views_evidencias_privadas
 from . import views_paqueteria
@@ -36,6 +37,7 @@ urlpatterns = [
     path("paqueteria/", views_paqueteria.paqueteria_index, name="paqueteria"),
     path("paqueteria/registrar/", views_paqueteria.paqueteria_registrar, name="paqueteria_registrar"),
     path("paqueteria/<int:pk>/", views_paqueteria.paqueteria_detalle, name="paqueteria_detalle"),
+    path("paqueteria/<int:pk>/verificar/", views_paqueteria.paqueteria_verificar_guiada, name="paqueteria_verificar_guiada"),
     path("paqueteria/<int:pk>/identificar/", views_paqueteria.paqueteria_identificar, name="paqueteria_identificar"),
     path("paqueteria/<int:pk>/evidencias/", views_paqueteria.paqueteria_evidencia, name="paqueteria_evidencia"),
     path("paqueteria/<int:pk>/contenido/", views_paqueteria.paqueteria_contenido, name="paqueteria_contenido"),
@@ -76,7 +78,17 @@ urlpatterns = [
         name="requisicion_dar_alta_producto",
     ),
     path("productos/<int:pk>/", views.producto_detail, name="producto_detail"),
+    path("productos/<int:pk>/unidades-longitudinales/", views_longitudinal.unidades_longitudinales, name="unidades_longitudinales"),
+    path("productos/<int:pk>/unidades-longitudinales/preparar/", views_longitudinal.preparar_inventario, name="preparar_inventario_longitudinal"),
+    path("productos/<int:pk>/unidades-longitudinales/activar/", views_longitudinal.activar_inventario, name="activar_inventario_longitudinal"),
+    path("productos/<int:pk>/unidades-longitudinales/nueva/", views_longitudinal.operacion_longitudinal, {"tipo": "ENTRADA"}, name="alta_longitudinal_preparatoria"),
+    path("productos/<int:pk>/unidades-longitudinales/<uuid:codigo>/ajustar/", views_longitudinal.operacion_longitudinal, {"tipo": "AJUSTE"}, name="ajuste_longitudinal_preparatorio"),
+    path("productos/<int:pk>/unidades-longitudinales/<uuid:codigo>/trasladar/", views_longitudinal.operacion_longitudinal, {"tipo": "TRASLADO"}, name="traslado_longitudinal_preparatorio"),
+    path("productos/<int:pk>/unidades-longitudinales/<uuid:codigo>/", views_longitudinal.unidad_longitudinal_detalle, name="unidad_longitudinal_detalle"),
+    path("productos/<int:pk>/medicion-longitudinal/", views_longitudinal.medicion_longitudinal, name="medicion_longitudinal"),
     path("productos/<int:pk>/agregar-existencias/", views.producto_agregar_existencias, name="producto_agregar_existencias"),
+    path("requisiciones/<int:pk>/validar/<int:validacion_pk>/productos/<int:producto_pk>/presentaciones/",
+         views.requisicion_presentaciones, name="requisicion_presentaciones"),
     path(
         "requisiciones/<int:pk>/validar/<int:validacion_pk>/productos/<int:producto_pk>/agregar-existencias/",
         views.requisicion_agregar_existencias,
@@ -194,6 +206,11 @@ urlpatterns = [
         "preparaciones/<int:pk>/detalles/<int:detalle_pk>/apartado/",
         views.actualizar_apartado_preparacion,
         name="actualizar_apartado_preparacion",
+    ),
+    path(
+        "preparaciones/<int:pk>/detalles/<int:detalle_pk>/apartado-longitudinal/",
+        views.actualizar_apartado_longitudinal,
+        name="actualizar_apartado_longitudinal",
     ),
     path(
         "preparaciones/<int:pk>/solicitar-reprogramacion/",

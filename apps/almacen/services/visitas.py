@@ -482,10 +482,21 @@ def crear_preparacion_siguiente_visita(requisicion_id, usuario, partidas, observ
 
 
 def visita_logisticamente_terminada(vale):
+    """Valida saldos pendientes convencionales y físicos longitudinales."""
+    from .longitudinal_operativo import metraje_pendiente_devolucion_longitudinal
+
     detalles = list(vale.detalles.all())
-    return bool(detalles) and all(
-        cantidad_disponible_devolucion_detalle(detalle) <= Decimal("0.00")
-        for detalle in detalles
+    longitudinales = list(vale.detalles_longitudinales.all())
+    return (
+        bool(detalles or longitudinales)
+        and all(
+            cantidad_disponible_devolucion_detalle(detalle) <= Decimal("0.00")
+            for detalle in detalles
+        )
+        and all(
+            metraje_pendiente_devolucion_longitudinal(detalle) <= Decimal("0.000")
+            for detalle in longitudinales
+        )
     )
 
 

@@ -25,7 +25,7 @@
       <a class="btn btn-outline-secondary" href="{% url 'almacen:productos' %}?embed=1"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver</a>
       {% if almacen_operativo %}
       <a class="btn btn-outline-primary" href="{% url 'almacen:producto_update' producto.pk %}?embed=1"><i class="bi bi-pencil-square" aria-hidden="true"></i> Editar</a>
-      {% if puede_registrar_entrada_manual and producto.ubicacion_predeterminada and producto.ubicacion_predeterminada.es_operativa %}
+      {% if puede_registrar_entrada_manual and producto.ubicacion_predeterminada and producto.ubicacion_predeterminada.es_operativa and not producto.es_longitudinal %}
       <a class="btn btn-primary" href="{% url 'almacen:producto_agregar_existencias' producto.pk %}?embed=1"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Agregar existencias</a>
       {% endif %}
       {% endif %}
@@ -57,6 +57,7 @@
           <div><dt>Categoría</dt><dd>{{ producto.categoria }}</dd></div>
           <div><dt>Unidad</dt><dd>{{ producto.unidad }}</dd></div>
           <div><dt>Marca / modelo</dt><dd>{{ producto.marca|default:'—' }} / {{ producto.modelo|default:'—' }}</dd></div>
+          <div><dt>Modalidad de inventario</dt><dd>{{ producto.get_modalidad_inventario_display }}</dd></div>
           <div><dt>Tipo de control</dt><dd>{{ producto.get_tipo_control_display }}</dd></div>
           <div class="producto-ficha-lista__full"><dt>Ubicación predeterminada</dt><dd><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ producto.ubicacion_predeterminada.etiqueta_completa|default:'Sin ubicación asignada' }}</dd></div>
         </dl>
@@ -65,19 +66,34 @@
 
     <section class="producto-ficha-panel producto-ficha-stock" aria-labelledby="productoStockTitulo">
       <div class="producto-ficha-panel__encabezado"><h2 id="productoStockTitulo"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Resumen de existencias</h2></div>
+      {% if producto.es_longitudinal and not producto.control_longitudinal %}
+      <div class="alert alert-warning m-3">Pendiente de regularización histórica. No hay metraje operativo verificado. Saldo anterior: {{ producto.stock_total|floatformat:3 }} {{ producto.unidad.nombre }} (no equivale a metros disponibles). Registra todas las presentaciones reales y confirma la regularización una sola vez.</div>
+      {% else %}
       <div class="producto-ficha-stock__grid">
-        <div class="producto-ficha-metrica"><span class="producto-ficha-metrica__etiqueta"><i class="bi bi-boxes" aria-hidden="true"></i> Total</span><strong>{{ producto.stock_total|floatformat:2 }}</strong><small>Unidades registradas</small></div>
-        <div class="producto-ficha-metrica"><span class="producto-ficha-metrica__etiqueta"><i class="bi bi-bookmark-check" aria-hidden="true"></i> Reservado</span><strong>{{ producto.stock_reservado|floatformat:2 }}</strong><small>Unidades comprometidas</small></div>
-        <div class="producto-ficha-metrica producto-ficha-metrica--disponible"><span class="producto-ficha-metrica__etiqueta"><i class="bi bi-check2-circle" aria-hidden="true"></i> Disponible</span><strong>{{ producto.stock_disponible|floatformat:2 }}</strong><small>Saldo utilizable</small></div>
+        <div class="producto-ficha-metrica"><span class="producto-ficha-metrica__etiqueta"><i class="bi bi-boxes" aria-hidden="true"></i> Total</span><strong>{% if producto.control_longitudinal %}{{ producto.stock_total|floatformat:3 }} m{% else %}{{ producto.stock_total|floatformat:2 }}{% endif %}</strong><small>{% if producto.control_longitudinal %}Metros físicos en Almacén{% else %}Unidades registradas{% endif %}</small></div>
+        <div class="producto-ficha-metrica"><span class="producto-ficha-metrica__etiqueta"><i class="bi bi-bookmark-check" aria-hidden="true"></i> Reservado</span><strong>{% if producto.control_longitudinal %}{{ producto.stock_reservado|floatformat:3 }} m{% else %}{{ producto.stock_reservado|floatformat:2 }}{% endif %}</strong><small>{% if producto.control_longitudinal %}Metros inmovilizados{% else %}Unidades comprometidas{% endif %}</small></div>
+        <div class="producto-ficha-metrica producto-ficha-metrica--disponible"><span class="producto-ficha-metrica__etiqueta"><i class="bi bi-check2-circle" aria-hidden="true"></i> Disponible</span><strong>{% if producto.control_longitudinal %}{{ producto.stock_disponible|floatformat:3 }} m{% else %}{{ producto.stock_disponible|floatformat:2 }}{% endif %}</strong><small>Saldo utilizable</small></div>
       </div>
+      {% endif %}
     </section>
   </div>
+
+  {% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
+  {% if mostrar_longitudinal %}
+  <section class="producto-ficha-panel" aria-labelledby="unidadesLongTitulo">
+    <div class="producto-ficha-panel__encabezado producto-ficha-panel__encabezado--flex">
+      <h2 id="unidadesLongTitulo"><i class="bi bi-rulers" aria-hidden="true"></i> Unidades longitudinales</h2>
+      <a class="btn btn-outline-primary" href="{% url 'almacen:unidades_longitudinales' producto.pk %}?embed=1">Consultar unidades ({{ cantidad_unidades_longitudinales }})</a>
+    </div>
+    {% include 'almacen/productos/_catalogo_unidades_longitudinales.html' with parametro_pagina='pagina_longitudinal' %}
+  </section>
+  {% endif %}
 
   <section class="producto-ficha-panel producto-ficha-ubicaciones" aria-labelledby="productoUbicacionesTitulo">
     <div class="producto-ficha-panel__encabezado producto-ficha-panel__encabezado--flex">
       <div>
         <h2 id="productoUbicacionesTitulo"><i class="bi bi-geo-alt" aria-hidden="true"></i> Existencias por ubicación</h2>
-        <p>Distribución del inventario registrado por ubicación física.</p>
+        <p>{% if producto.es_longitudinal and not producto.control_longitudinal %}Saldos históricos pendientes de regularización; no son metraje disponible.{% else %}Distribución del inventario registrado por ubicación física.{% endif %}</p>
       </div>
       <span class="producto-ficha-conteo">{{ existencias|length }} ubicaciones</span>
     </div>
@@ -89,9 +105,9 @@
         <tr>
           <td class="producto-ficha-tabla__almacen">{{ existencia.ubicacion.almacen }}</td>
           <td>{{ existencia.ubicacion.etiqueta_completa }}</td>
-          <td class="text-end">{{ existencia.cantidad_total|floatformat:2 }}</td>
-          <td class="text-end">{{ existencia.cantidad_reservada|floatformat:2 }}</td>
-          <td class="text-end fw-semibold">{{ existencia.cantidad_disponible|floatformat:2 }}</td>
+          <td class="text-end">{% if producto.control_longitudinal %}{{ existencia.cantidad_total|floatformat:3 }} m{% else %}{{ existencia.cantidad_total|floatformat:2 }}{% endif %}</td>
+          <td class="text-end">{% if producto.control_longitudinal %}{{ existencia.cantidad_reservada|floatformat:3 }} m{% else %}{{ existencia.cantidad_reservada|floatformat:2 }}{% endif %}</td>
+          <td class="text-end fw-semibold">{% if producto.control_longitudinal %}{{ existencia.cantidad_disponible|floatformat:3 }} m{% else %}{{ existencia.cantidad_disponible|floatformat:2 }}{% endif %}</td>
           <td>{% if existencia.activo and existencia.ubicacion.es_operativa %}<span class="badge bg-success">Operativa</span>{% else %}<span class="badge bg-secondary">Inactiva</span>{% endif %}</td>
         </tr>
         {% empty %}
@@ -102,4 +118,5 @@
     </div>
   </section>
 </div>
+{% if puede_operar_longitudinal %}{% include 'almacen/productos/_modal_alta_longitudinal.html' %}{% endif %}
 {% endblock %}

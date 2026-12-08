@@ -1,0 +1,28 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_detail.css' %}?v=20261124.ui2producto">
+{% endblock %}
+{% block content %}
+<div class="almacen-page almacen-producto-detalle sipres-ui2-approved">
+<header class="producto-ficha-encabezado"><div class="producto-ficha-encabezado__texto"><span class="producto-ficha-eyebrow">Almacén / Unidad longitudinal</span><h1>{{ unidad.identificador }}</h1><p>{{ producto.codigo }} · {{ producto.nombre }}</p></div><a class="btn btn-outline-secondary" href="{% url 'almacen:unidades_longitudinales' producto.pk %}?embed=1">Volver a unidades</a></header>
+{% if not producto.control_longitudinal %}<div class="alert alert-warning">Registro físico individual. Aún no disponible para servicio.</div>{% endif %}
+{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
+{% if puede_preparar %}<div class="d-flex gap-2 mb-3"><a class="btn btn-outline-primary" href="{% url 'almacen:ajuste_longitudinal_preparatorio' producto.pk unidad.codigo %}?embed=1">Ajustar metraje</a><a class="btn btn-outline-primary" href="{% url 'almacen:traslado_longitudinal_preparatorio' producto.pk unidad.codigo %}?embed=1">Trasladar ubicación</a></div>{% endif %}
+<section class="producto-ficha-panel"><div class="producto-ficha-panel__encabezado"><h2>Expediente individual</h2></div><div class="producto-ficha-panel__contenido"><dl class="row mb-0">
+<dt class="col-sm-4">Presentación / uso</dt><dd class="col-sm-8">{{ unidad.get_presentacion_display }} · {{ unidad.get_estado_uso_display }}</dd>
+<dt class="col-sm-4">Metraje inicial</dt><dd class="col-sm-8">{{ unidad.metraje_inicial|floatformat:3 }} m</dd>
+<dt class="col-sm-4">Metraje actual</dt><dd class="col-sm-8">{{ unidad.metraje_actual|floatformat:3 }} m</dd>
+<dt class="col-sm-4">Estado registrado</dt><dd class="col-sm-8">{% if producto.control_longitudinal %}{{ unidad.get_estado_operativo_display }}{% else %}{{ unidad.get_estado_operativo_display }} (registro físico){% endif %}</dd>
+<dt class="col-sm-4">Ubicación registrada</dt><dd class="col-sm-8">{{ unidad.ubicacion_fisica.etiqueta_completa }} {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=unidad.ubicacion_fisica producto=producto.nombre %}</dd>
+<dt class="col-sm-4">Unidad de origen</dt><dd class="col-sm-8">{% if unidad.unidad_origen %}<a href="{% url 'almacen:unidad_longitudinal_detalle' producto.pk unidad.unidad_origen.codigo %}?embed=1">{{ unidad.unidad_origen.identificador }}</a>{% else %}Sin referencia{% endif %}</dd>
+<dt class="col-sm-4">Registro</dt><dd class="col-sm-8">{{ unidad.creado_en|date:"d/m/Y H:i" }} · {{ unidad.creado_por }}</dd>
+<dt class="col-sm-4">Observaciones</dt><dd class="col-sm-8">{{ unidad.observaciones|default:"—" }}</dd>
+</dl></div></section>
+<section class="producto-ficha-panel mt-3"><div class="producto-ficha-panel__encabezado"><h2>Historial individual</h2></div><div class="table-responsive"><table class="table producto-ficha-tabla align-middle mb-0"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Anterior (m)</th><th>Posterior (m)</th><th>Referencia</th><th>Usuario</th></tr></thead><tbody>
+{% for movimiento in pagina %}<tr><td>{{ movimiento.creado_en|date:"d/m/Y H:i" }}</td><td>{{ movimiento.get_tipo_display }}</td><td>{{ movimiento.metraje_anterior|floatformat:3 }}</td><td>{{ movimiento.metraje_posterior|floatformat:3 }}</td><td>{{ movimiento.referencia|default:"—" }}{% if movimiento.detalle_preparatorio.motivo %}<div>{{ movimiento.detalle_preparatorio.motivo }}</div>{% endif %}{% if movimiento.detalle_preparatorio.origen %}<div>Origen: {{ movimiento.detalle_preparatorio.origen }}</div><div>Destino: {{ movimiento.detalle_preparatorio.destino }}</div>{% elif movimiento.detalle_preparatorio.ubicacion %}<div>{{ movimiento.detalle_preparatorio.ubicacion }}</div>{% endif %}</td><td>{{ movimiento.registrado_por }}</td></tr>{% empty %}<tr><td colspan="6">Sin movimientos registrados.</td></tr>{% endfor %}</tbody></table></div><nav class="d-flex gap-2 align-items-center p-3" aria-label="Paginación">
+{% if pagina.has_previous %}<a class="btn btn-outline-secondary" href="?embed=1&amp;page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+<span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+{% if pagina.has_next %}<a class="btn btn-outline-secondary" href="?embed=1&amp;page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}</nav></section></div>{% include 'almacen/partials/modal_mapa_rack.html' %}{% endblock %}

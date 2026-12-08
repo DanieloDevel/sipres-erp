@@ -4,6 +4,9 @@
       <a class="btn btn-sm btn-outline-primary" href="{{ url_entrada }}">
         <i class="bi bi-box-arrow-in-down"></i> Agregar existencias
       </a>
+      {% if puede_editar_productos and requisicion and validacion and not producto.es_longitudinal %}
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'almacen:producto_update' producto.pk %}?embed=1">Editar producto</a>
+      {% endif %}
     {% else %}
       <span class="small text-warning">
         <i class="bi bi-exclamation-triangle"></i>
@@ -16,4 +19,8 @@
       {% endif %}
     {% endif %}
   </div>
+{% endif %}
+
+{% if producto.es_longitudinal and requisicion and validacion %}
+<a class="btn btn-sm btn-outline-secondary mt-2" data-presentaciones-requisicion href="{% url 'almacen:requisicion_presentaciones' requisicion.pk validacion.pk producto.pk %}?embed=1"><i class="bi bi-rulers"></i> Ver presentaciones disponibles</a>
 {% endif %}

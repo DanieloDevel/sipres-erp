@@ -406,3 +406,28 @@ class ComprasIncrementoCincoC2Tests(TestCase):
             ),
             Decimal("2.00"),
         )
+
+    def test_rc2b_servicio_guiado_reserva_solo_al_ingresar(self):
+        from apps.almacen.models import PaqueteAlmacen, UbicacionAlmacen
+        from apps.almacen.services.recepcion_guiada import verificar_recepcion_guiada
+        requisicion, detalle_req, destino, _ = self._configurar_origen_servicio()
+        self._crear_preparacion(requisicion, detalle_req, objetivo='2')
+        envio, partida = self.preparar_envio()
+        ubicacion = UbicacionAlmacen.objects.create(almacen=self.almacen, nombre='Servicio RC2B')
+        self.producto.ubicacion_predeterminada = ubicacion
+        self.producto.save(update_fields=['ubicacion_predeterminada'])
+        paquete = PaqueteAlmacen.objects.create(orden_compra_esperada=envio.orden,
+            clasificacion='SERVICIO', almacen_receptor=self.almacen, recibido_por=self.compras)
+        recepcion, bloqueo = verificar_recepcion_guiada(paquete_id=paquete.pk, envio_id=envio.pk,
+            cantidades={partida.pk:('1','0')}, usuario=self.compras)
+        self.assertEqual(bloqueo, '')
+        self.assertFalse(ExistenciaAlmacen.objects.exists())
+        self.assertFalse(ReservaMaterialAlmacen.objects.exists())
+        self.client.force_login(self.compras)
+        detalle = self.client.get(reverse('almacen:paqueteria_detalle', args=[paquete.pk]))
+        self.assertContains(detalle, 'Confirmar ingreso y reserva')
+        ingresar_reabastecimiento(paquete_id=paquete.pk, usuario=self.compras)
+        existencia = ExistenciaAlmacen.objects.get()
+        self.assertEqual(existencia.cantidad_total, Decimal('1'))
+        self.assertEqual(existencia.cantidad_reservada, Decimal('1'))
+        self.assertEqual(existencia.cantidad_disponible, Decimal('0'))

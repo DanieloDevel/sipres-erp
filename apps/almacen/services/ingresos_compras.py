@@ -51,8 +51,11 @@ def _error_validacion(exc):
 
 
 def _validar_paquete(paquete):
-    if paquete.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
-        raise ErrorIngresoCompraProtegido("El paquete no es un reabastecimiento.")
+    if not (paquete.clasificacion == PaqueteAlmacen.Clasificacion.REABASTECIMIENTO
+            or (paquete.orden_compra_esperada_id and paquete.clasificacion in {
+                PaqueteAlmacen.Clasificacion.SERVICIO, PaqueteAlmacen.Clasificacion.MIXTO,
+            })):
+        raise ErrorIngresoCompraProtegido("El paquete no corresponde a material identificable de Compras.")
     if paquete.estado == PaqueteAlmacen.Estado.INGRESADO_INVENTARIO:
         raise ErrorIngresoCompraProtegido("El paquete ya fue ingresado al inventario.")
     if paquete.estado in {
@@ -118,9 +121,20 @@ def _resolver_detalle_preparacion(destino, producto_id):
 
 @transaction.atomic
 def ingresar_compra_protegida(*, paquete_id, usuario):
+    return _procesar_compra_protegida(paquete_id=paquete_id, usuario=usuario, solo_validar=False)
+
+
+@transaction.atomic
+def validar_compra_protegida(*, paquete_id):
+    """Prevalidación interna sin escrituras; el ingreso vuelve a validar."""
+    return _procesar_compra_protegida(paquete_id=paquete_id, usuario=None, solo_validar=True)
+
+
+@transaction.atomic
+def _procesar_compra_protegida(*, paquete_id, usuario, solo_validar):
     """Ingresa una recepción de Compras y reserva sus destinos de servicio."""
 
-    if not usuario_tiene_permiso(usuario, "ALMACEN", "ajustar_inventario"):
+    if not solo_validar and not usuario_tiene_permiso(usuario, "ALMACEN", "ajustar_inventario"):
         raise PermissionDenied(
             "No tienes autorización para ingresar compras al inventario."
         )
@@ -201,6 +215,8 @@ def ingresar_compra_protegida(*, paquete_id, usuario):
         totales_partida[partida.pk] += conciliacion.cantidad_conciliada
 
     for partida in partidas:
+        if partida.cantidad_recibida != partida.cantidad_aceptada + partida.cantidad_rechazada:
+            raise ErrorIngresoCompraProtegido("La recepción histórica contiene cantidades sin clasificar; resuélvelas con Compras antes del ingreso.")
         if totales_partida[partida.pk] != partida.cantidad_aceptada:
             raise ErrorIngresoCompraProtegido(
                 "La cantidad conciliada no coincide con la aceptada."
@@ -254,7 +270,9 @@ def ingresar_compra_protegida(*, paquete_id, usuario):
         total_asignado = sum((item.cantidad_asignada for item in asignadas), CERO)
         partida_orden = conciliacion.partida_recepcion.partida_envio.partida_orden
         es_stock_legacy_sin_destinos = (
-            not asignadas
+            paquete.clasificacion == PaqueteAlmacen.Clasificacion.REABASTECIMIENTO
+            and partida_orden.partida_solicitud.solicitud.origen == 'REABASTECIMIENTO'
+            and not asignadas
             and not (partida_orden.destino_snapshot or [])
             and not destinos_registrados_por_partida.get(
                 partida_orden.partida_solicitud_id
@@ -342,14 +360,16 @@ def ingresar_compra_protegida(*, paquete_id, usuario):
         .order_by("pk")
     }
 
-    entradas = []
-    trazas = []
-    reservas_creadas = []
     for contenido in contenidos:
         producto = productos.get(contenido.producto_id)
         ubicacion = ubicaciones.get(contenido.ubicacion_destino_id)
         if not producto:
             raise ErrorIngresoCompraProtegido("Uno de los productos ya no está operativo.")
+        if producto.es_longitudinal:
+            raise ErrorIngresoCompraProtegido(
+                "La recepción convencional no aplica a un producto longitudinal "
+                "(regularizado o pendiente); registra cada unidad física recibida."
+            )
         if (
             not ubicacion
             or not ubicacion.es_operativa
@@ -365,6 +385,17 @@ def ingresar_compra_protegida(*, paquete_id, usuario):
             raise ErrorIngresoCompraProtegido(
                 "Una posición producto/ubicación está inactiva; reactívala antes del ingreso."
             )
+    if solo_validar:
+        return paquete
+
+    entradas = []
+    trazas = []
+    reservas_creadas = []
+    for contenido in contenidos:
+        producto = productos[contenido.producto_id]
+        ubicacion = ubicaciones[contenido.ubicacion_destino_id]
+        clave_existencia = (producto.pk, ubicacion.pk)
+        existencia = existencias.get(clave_existencia)
         if not existencia:
             existencia = ExistenciaAlmacen.objects.create(
                 producto=producto,

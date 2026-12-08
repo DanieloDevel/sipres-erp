@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/preparacion_apartados_ui2.css' %}?v=20261124.1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/vale_salida_ui2.css' %}?v=20261124.1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/entrega_confirmacion_ui2.css' %}?v=20261124.1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/seleccion_unidades_longitudinales.css' %}?v=20261203.2">
 {% endblock %}
 
 {% block content %}
@@ -279,6 +280,14 @@
                     <td>{{ reserva.existencia.ubicacion.etiqueta_completa }}</td>
                     <td>{{ reserva.cantidad }} {{ detalle.producto.unidad.nombre }}</td>
                     <td><input type="text" class="form-control" name="observacion_reserva_{{ reserva.pk }}" maxlength="250" aria-label="Observaciones de {{ detalle.producto.nombre }} reserva {{ reserva.pk }}" placeholder="Sin observaciones"></td></tr>
+                {% endfor %}{% endfor %}
+                {% for detalle in detalles %}{% for reserva in detalle.reservas_longitudinales_activas_visual %}
+                  <tr>
+                    <td>{{ detalle.producto.nombre }}<br><small>{{ reserva.unidad.identificador }} · {{ detalle.producto.codigo }}</small></td>
+                    <td>{{ reserva.unidad.ubicacion_fisica.etiqueta_completa }}</td>
+                    <td><strong>{{ reserva.metraje_fisico|floatformat:3 }} m físicos</strong><br><small>{{ reserva.metraje_aplicado|floatformat:3 }} m requeridos</small></td>
+                    <td><span class="text-muted">Unidad física completa; identidad preservada en el vale.</span></td>
+                  </tr>
                 {% endfor %}{% endfor %}
                 </tbody>
               </table>
@@ -569,6 +578,26 @@
 
                                         </span>
 
+                                    {% elif detalle.es_longitudinal_operativo and detalle.puede_modificar_reserva %}
+
+                                        {% if detalle.reservas_longitudinales_activas_visual %}
+                                        <form method="post"
+                                              action="{% url 'almacen:actualizar_apartado_longitudinal' preparacion.pk detalle.pk %}?embed=1">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="accion" value="liberar">
+                                            <button type="submit" class="sipres-btn sipres-btn-secondary sipres-btn-sm">
+                                                <i class="bi bi-unlock"></i> Liberar unidades
+                                            </button>
+                                        </form>
+                                        {% endif %}
+                                        {% if detalle.unidades_longitudinales_disponibles %}
+                                        <button type="button" class="sipres-btn sipres-btn-primary sipres-btn-sm"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalUnidadesLongitudinales{{ detalle.pk }}">
+                                            <i class="bi bi-rulers"></i> {% if detalle.reservas_longitudinales_activas_visual %}Agregar unidades{% else %}Seleccionar unidades{% endif %}
+                                        </button>
+                                        {% endif %}
+
                                     {% elif detalle.puede_modificar_reserva %}
 
                                         <div class="preparacion-check-control">
@@ -765,7 +794,11 @@
                                 <td>
 
                                     <strong class="preparacion-cantidad-apartar">
-                                        {{ detalle.cantidad_apartar|floatformat:2 }}
+                                        {% if detalle.es_longitudinal_operativo %}
+                                            {{ detalle.cantidad_apartar|floatformat:3 }}
+                                        {% else %}
+                                            {{ detalle.cantidad_apartar|floatformat:2 }}
+                                        {% endif %}
                                     </strong>
 
                                     {% if detalle.producto %}
@@ -779,8 +812,14 @@
                                     {% endif %}
 
                                     <small class="preparacion-cantidad-estado">
-                                        Reservado: {{ detalle.cantidad_reservada_actual|floatformat:2 }}<br>
-                                        Pendiente: {{ detalle.cantidad_pendiente_actual|floatformat:2 }}
+                                        {% if detalle.es_longitudinal_operativo %}
+                                            Aplicado: {{ detalle.cantidad_reservada_actual|floatformat:3 }}<br>
+                                            Pendiente: {{ detalle.cantidad_pendiente_actual|floatformat:3 }}<br>
+                                            Físico reservado: {{ detalle.metraje_fisico_reservado|floatformat:3 }} m
+                                        {% else %}
+                                            Reservado: {{ detalle.cantidad_reservada_actual|floatformat:2 }}<br>
+                                            Pendiente: {{ detalle.cantidad_pendiente_actual|floatformat:2 }}
+                                        {% endif %}
                                     </small>
 
                                 </td>
@@ -841,7 +880,23 @@
 
                                 <td>
 
-                                    {% if detalle.reservas_activas_visual %}
+                                    {% if detalle.reservas_longitudinales_activas_visual %}
+
+                                        <div class="preparacion-reservas-lista">
+                                            {% for reserva in detalle.reservas_longitudinales_activas_visual %}
+                                            <div class="preparacion-ubicacion reserva-activa">
+                                                <i class="bi bi-rulers"></i>
+                                                <div>
+                                                    <small>{{ reserva.unidad.ubicacion_fisica.almacen.nombre }}</small>
+                                                    <strong>{{ reserva.unidad.identificador }} · {{ reserva.metraje_fisico|floatformat:3 }} m físicos</strong>
+                                                    <small>{% if reserva.metraje_aplicado == 0 %}Respaldo adicional · 0 m aplicados{% else %}{{ reserva.metraje_aplicado|floatformat:3 }} m aplicados al requerimiento{% endif %}</small>
+                                                    {% include 'almacen/partials/boton_mapa_rack.html' with ubicacion=reserva.unidad.ubicacion_fisica producto=detalle.producto.nombre cantidad=reserva.metraje_fisico %}
+                                                </div>
+                                            </div>
+                                            {% endfor %}
+                                        </div>
+
+                                    {% elif detalle.reservas_activas_visual %}
 
                                         <div class="preparacion-reservas-lista">
 
@@ -984,6 +1039,77 @@
         </div>
 
     </section>
+
+    {% for detalle in detalles %}
+    {% if detalle.es_longitudinal_operativo and detalle.puede_modificar_reserva and detalle.unidades_longitudinales_disponibles %}
+    <div class="modal fade sipres-modal prep-unidades-longitudinales-modal" id="modalUnidadesLongitudinales{{ detalle.pk }}" tabindex="-1"
+         aria-labelledby="modalUnidadesLongitudinalesTitulo{{ detalle.pk }}" aria-hidden="true">
+      <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div>
+              <span class="prep-unidades-eyebrow"><i class="bi bi-box-seam"></i> ALMACÉN / PREPARACIÓN DEL SERVICIO</span>
+              <h5 class="modal-title" id="modalUnidadesLongitudinalesTitulo{{ detalle.pk }}">
+                <i class="bi bi-rulers"></i> Seleccionar unidades físicas
+              </h5>
+              <small class="prep-unidades-subtitulo">{{ detalle.producto.nombre }} · requiere {{ detalle.cantidad_apartar|floatformat:3 }} m · pendiente {{ detalle.cantidad_pendiente_actual|floatformat:3 }} m</small>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+          <form class="prep-unidades-form" data-pendiente="{{ detalle.cantidad_pendiente_actual|floatformat:'3u' }}" method="post" action="{% url 'almacen:actualizar_apartado_longitudinal' preparacion.pk detalle.pk %}?embed=1">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="reservar">
+            <input type="hidden" name="clave_idempotencia" value="{% firstof detalle.clave_reserva_longitudinal '' %}">
+            <div class="modal-body">
+              <div class="prep-unidades-kpis">
+                <div class="prep-unidades-kpi"><small><i class="bi bi-rulers"></i> Pendiente</small><strong>{{ detalle.recomendacion_longitudinal.requerido|floatformat:3 }} m</strong></div>
+                <div class="prep-unidades-kpi"><small><i class="bi bi-box-seam"></i> Total disponible</small><strong>{{ detalle.recomendacion_longitudinal.total|floatformat:3 }} m</strong></div>
+                <div class="prep-unidades-kpi"><small><i class="bi bi-layers"></i> Presentaciones</small><strong>{{ detalle.recomendacion_longitudinal.cantidad }}</strong></div>
+              </div>
+              <div class="prep-unidades-kpis" aria-live="polite">
+                <div class="prep-unidades-kpi"><small>Unidades seleccionadas</small><strong data-respaldo-count>0</strong></div>
+                <div class="prep-unidades-kpi"><small>Metraje seleccionado</small><strong data-respaldo-total>0.000 m</strong></div>
+                <div class="prep-unidades-kpi"><small>Metraje adicional de esta selección</small><strong data-respaldo-extra>0.000 m</strong></div>
+              </div>
+              <div class="alert alert-info py-2">
+                Se reserva cada unidad física completa. Puedes agregar presentaciones de respaldo incluso después de cubrir el requerimiento. El metraje aplicado no excede lo solicitado. Las selecciones parciales siguen permitidas.
+              </div>
+              {% include 'almacen/requisiciones/partials/aviso_recomendacion_longitudinal.html' with recomendacion=detalle.recomendacion_longitudinal %}
+              <section class="prep-unidades-panel" aria-label="Relación de bobinas y pedacerías">
+                <h6 class="prep-unidades-panel-heading"><i class="bi bi-list-check"></i> Relación de bobinas y pedacerías</h6>
+                <div class="prep-unidades-panel-body">
+                <div class="sipres-table-wrap prep-unidades-tabla-wrap">
+                <table class="table align-middle mb-0 prep-unidades-tabla">
+                  <thead><tr><th>Elegir</th><th>Identificador</th><th>Metraje físico</th><th>Presentación</th><th>Ubicación</th><th>Evaluación</th></tr></thead>
+                  <tbody>
+                    {% for fila in detalle.recomendacion_longitudinal.filas %}{% with unidad=fila.unidad %}
+                    <tr>
+                      <td><input class="form-check-input" type="checkbox" name="unidad_id" value="{{ unidad.pk }}" data-metraje="{{ unidad.metraje_actual|floatformat:'3u' }}" aria-label="Seleccionar {{ unidad.identificador }}"></td>
+                      <td><strong>{{ unidad.identificador }}</strong></td>
+                      <td>{{ unidad.metraje_actual|floatformat:3 }} m</td>
+                      <td>{{ unidad.get_presentacion_display }} · {{ unidad.get_estado_uso_display }}</td>
+                      <td>{{ unidad.ubicacion_fisica.etiqueta_completa }}</td>
+                      <td>{% include 'almacen/requisiciones/partials/evaluacion_longitudinal.html' %}</td>
+                    </tr>{% endwith %}
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-4">No hay unidades físicas disponibles.</td></tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+                </div>
+                </div>
+              </section>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+              <button type="submit" class="btn btn-primary" {% if not detalle.unidades_longitudinales_disponibles %}disabled{% endif %}><i class="bi bi-box-seam" aria-hidden="true"></i> Reservar unidades seleccionadas</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+    {% endfor %}
 
     <div class="modal fade sipres-modal prep-filtros-modal" id="modalFiltrosPreparacion" tabindex="-1"
          aria-labelledby="prepFiltrosTitulo" aria-hidden="true">
@@ -1560,4 +1686,5 @@ document.querySelectorAll(".js-ver-evidencia").forEach(boton => {
 {% block extra_js %}
 <script src="{% static 'js/modules/almacen/preparacion_servicio_sipres.js' %}?v=1"></script>
 <script src="{% static 'js/modules/almacen/preparacion_apartados_ui2.js' %}?v=20261124.1"></script>
+<script src="{% static 'js/modules/almacen/respaldo_longitudinal.js' %}?v=20261203.1"></script>
 {% endblock %}

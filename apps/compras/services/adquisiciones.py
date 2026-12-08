@@ -4,6 +4,7 @@ import uuid
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 
+from django import forms
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Sum
@@ -21,7 +22,7 @@ from ..models import (
     ConfirmacionProveedorCompra, EnvioOrdenCompra, HistorialAdquisicionCompra,
     OrdenCompra, PagoExternoCompra, PartidaCotizacionProveedor, PartidaEnvioOrdenCompra,
     PartidaOrdenCompra, SolicitudAutorizacionCompra, SolicitudPagoCompra,
-    redondear_moneda,
+    redondear_moneda, validar_documento_cotizacion_proveedor,
 )
 from .alcances import validacion_alcance_vigente
 from .adjudicaciones import construir_snapshot_adjudicacion
@@ -588,13 +589,17 @@ def avisar_pedido_confirmado_almacen(*, orden, confirmacion):
         destinos = "por confirmar"
     numero = (confirmacion.numero_pedido_externo or "").strip()
     referencia = f" Pedido del proveedor: {numero}." if numero else ""
+    despachos = list(orden.envios.filter(estado__in=[
+        EnvioOrdenCompra.Estado.ENVIADO, EnvioOrdenCompra.Estado.ENTREGA_REPORTADA,
+    ]).order_by('pk').values_list('guia', flat=True))
+    seguimiento = (f" Envíos reportados: {len(despachos)}." if despachos else "")
     return notificar_evento_flujo(
         evento=AVISO_PEDIDO_ESPERADO_ALMACEN,
         referencia_id=orden.pk,
         titulo=f"Mercancía próxima a llegar · {orden.folio}",
         mensaje=(
             f"Compras confirmó el pedido de {orden.proveedor.nombre}. "
-            f"Entrega estimada: {fecha}.{referencia} "
+            f"Entrega estimada: {fecha}.{referencia}{seguimiento} "
             f"Destino previsto: {destinos or 'por confirmar'}. "
             f"Material esperado: {resumen or 'ver orden de compra'}. "
             "Almacén debe estar atento. Todavía NO es una recepción física ni una entrada a inventario."
@@ -678,6 +683,85 @@ def registrar_envio(*, orden_id, usuario, estado, partidas, **datos):
     orden.save(update_fields=["estado", "actualizado_en"])
     HistorialAdquisicionCompra.objects.create(orden=orden, accion="ENVIO_REGISTRADO", descripcion="Se registró seguimiento logístico; no constituye recepción física.", actor=usuario)
     return envio
+
+
+@transaction.atomic
+def confirmar_compra_y_despacho(*, orden_id, usuario, despachado, cantidades=None,
+                                  saldos_vistos=None, numero_pedido=None,
+                                  entrega_estimada=None, paqueteria='', guia='',
+                                  enlace_rastreo='', observaciones='', evidencia=None):
+    """Una operación de Compras; no reporta transferencias ni recepciones físicas.
+
+    La orden se bloquea antes de comparar saldos. Una pestaña desactualizada o
+    una repetición del POST no puede convertir un envío parcial en dos envíos.
+    Se conservan los límites acumulados del servicio de logística existente.
+    """
+    if not usuario_tiene_permiso(usuario, 'COMPRAS', 'editar'):
+        raise PermissionDenied
+    orden = OrdenCompra.objects.select_for_update().get(pk=orden_id)
+    if orden.estado == OrdenCompra.Estado.CANCELADA:
+        raise ValidationError('La orden está cancelada.')
+    if not PagoExternoCompra.objects.filter(solicitud_pago__orden=orden,
+            estado__in=[PagoExternoCompra.Estado.REPORTADO,
+                        PagoExternoCompra.Estado.EN_VERIFICACION]).exists():
+        raise ValidationError('Dirección todavía no ha reportado el pago.')
+    confirmacion = ConfirmacionProveedorCompra.objects.filter(orden=orden).first()
+    if not despachado and (orden.envios.exists() or (confirmacion and confirmacion.pedido_confirmado)):
+        raise ValidationError('El pedido ya está confirmado. No se vuelve a registrar esa etapa.')
+    fecha = forms.DateField(required=False, input_formats=['%Y-%m-%d']).clean(entrega_estimada)
+    numero = forms.CharField(required=False, max_length=180).clean(numero_pedido)
+    paqueteria = forms.CharField(required=False, max_length=120).clean(paqueteria)
+    guia = forms.CharField(required=False, max_length=180).clean(guia)
+    enlace = forms.URLField(required=False, max_length=200).clean(enlace_rastreo)
+    if enlace and not enlace.lower().startswith(('https://','http://')):
+        raise ValidationError('El enlace de rastreo debe ser HTTP o HTTPS.')
+    if evidencia:
+        validar_documento_cotizacion_proveedor(evidencia)
+    partidas_envio = []
+    if despachado:
+        pendientes = {}
+        for partida in orden.partidas.order_by('pk'):
+            enviada = partida.partidas_envio.aggregate(total=Sum('cantidad_enviada'))['total'] or Decimal('0')
+            saldo = partida.cantidad - enviada
+            if saldo > 0:
+                pendientes[partida.pk] = (partida, saldo)
+        if not pendientes or set(cantidades or {}) != set(pendientes) or set(saldos_vistos or {}) != set(pendientes):
+            raise ValidationError('Las partidas pendientes cambiaron. Actualiza la orden antes de registrar otro envío.')
+        for pk, (partida, saldo) in pendientes.items():
+            visto = _cantidad_verificada(saldos_vistos[pk], 'Saldo mostrado')
+            enviada = _cantidad_verificada(cantidades[pk], 'Cantidad enviada')
+            if visto != saldo:
+                raise ValidationError('Ya cambió el saldo de la orden. Revisa los envíos registrados; no se duplicó el envío.')
+            if enviada > saldo:
+                raise ValidationError('La cantidad enviada excede el saldo de la partida.')
+            if enviada:
+                partidas_envio.append((partida, enviada, Decimal('0')))
+        if not partidas_envio:
+            raise ValidationError('Indica al menos una cantidad efectivamente despachada.')
+    # Una confirmación ya válida no se vuelve a registrar por cada paquete.
+    # Solo actualizamos los datos del pedido si el usuario aporta cambios.
+    confirmar = (not confirmacion or not confirmacion.pago_reconocido
+                 or not confirmacion.pedido_confirmado
+                 or (numero and numero != confirmacion.numero_pedido_externo)
+                 or (fecha and fecha != confirmacion.entrega_estimada))
+    if confirmar:
+        confirmacion = confirmar_proveedor(
+            orden_id=orden.pk, usuario=usuario, pago_reconocido=True,
+            pedido_confirmado=True, numero_pedido=numero or None,
+            entrega_estimada=fecha if fecha else None,
+            incidencia=observaciones if not despachado and observaciones else None,
+            evidencia=evidencia if not despachado else None,
+        )
+    if not despachado:
+        return confirmacion, None
+    envio = registrar_envio(orden_id=orden.pk, usuario=usuario,
+        estado=EnvioOrdenCompra.Estado.ENVIADO, partidas=partidas_envio,
+        paqueteria=paqueteria, guia=guia, enlace_rastreo=enlace,
+        entrega_estimada=fecha, observaciones=observaciones,
+        evidencia=evidencia if evidencia else '')
+    # El preaviso existente se actualiza en la misma transacción.
+    avisar_pedido_confirmado_almacen(orden=orden, confirmacion=confirmacion)
+    return confirmacion, envio
 
 
 @transaction.atomic

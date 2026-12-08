@@ -145,3 +145,32 @@ document.addEventListener("DOMContentLoaded", function () {
  });
  modal?.addEventListener("hidden.bs.modal",()=>{controller?.abort();content.replaceChildren();loading.hidden=true;});
 })();
+
+/* Consulta longitudinal sin alterar la validación ni reservar material. */
+(() => {
+ const modal = document.getElementById('modalPresentacionesRequisicion');
+ if (!modal) return;
+ const body = modal.querySelector('[data-presentaciones-modal-body]');
+ let controller;
+ document.addEventListener('click', async event => {
+   const link = event.target.closest('a[data-presentaciones-requisicion]');
+   if (!link || link.closest('.modal') || !window.bootstrap?.Modal || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+   event.preventDefault();
+   event.stopPropagation();
+   controller?.abort(); controller = new AbortController();
+   const signal = controller.signal;
+   body.textContent = 'Consultando presentaciones disponibles…';
+   bootstrap.Modal.getOrCreateInstance(modal).show();
+   try {
+     const response = await fetch(link.href, {credentials:'same-origin', signal});
+     if (!response.ok) throw Error('No se pudo consultar el inventario.');
+     const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+     const content = doc.querySelector('[data-presentaciones-contenido]');
+     if (!content) throw Error('No se encontró el inventario solicitado.');
+     if (!signal.aborted) body.replaceChildren(document.importNode(content, true));
+   } catch (err) {
+     if (!signal.aborted) body.textContent = err.message || 'No fue posible consultar el material.';
+   }
+ }, true);
+ modal.addEventListener('hidden.bs.modal', () => { controller?.abort(); body.replaceChildren(); });
+})();

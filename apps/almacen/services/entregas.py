@@ -13,9 +13,12 @@ from apps.almacen.models import (
     PreparacionServicioDetalle,
     PrestamoHerramientaAlmacen,
     ProductoAlmacen,
+    ReservaLongitudinalAlmacen,
     ReservaMaterialAlmacen,
+    UnidadLongitudinalAlmacen,
     ValeSalidaAlmacen,
     ValeSalidaAlmacenDetalle,
+    ValeSalidaLongitudinalDetalle,
     ValeSalidaAlmacenInstalador,
 )
 from apps.recursos_humanos.services.instaladores_service import (
@@ -115,14 +118,19 @@ def vale_operativo_preparacion(preparacion):
 
     # Import local para evitar acoplar la carga de ambos servicios.
     from .devoluciones import cantidad_disponible_devolucion_detalle
+    from .longitudinal_operativo import metraje_pendiente_devolucion_longitudinal
 
     for vale in vales:
         if vale.estado != ValeSalidaAlmacen.Estado.ENTREGADO:
             continue
         detalles = list(vale.detalles.all())
-        if not detalles or any(
+        detalles_longitudinales = list(vale.detalles_longitudinales.all())
+        if (not detalles and not detalles_longitudinales) or any(
             cantidad_disponible_devolucion_detalle(detalle) > CERO
             for detalle in detalles
+        ) or any(
+            metraje_pendiente_devolucion_longitudinal(detalle) > CERO
+            for detalle in detalles_longitudinales
         ):
             return vale
 
@@ -142,6 +150,7 @@ def vales_preparacion_terminados(preparacion):
         return False
 
     from .devoluciones import cantidad_disponible_devolucion_detalle
+    from .longitudinal_operativo import metraje_pendiente_devolucion_longitudinal
 
     for vale in vales:
         if vale.estado in {
@@ -151,9 +160,13 @@ def vales_preparacion_terminados(preparacion):
             return False
         if vale.estado == ValeSalidaAlmacen.Estado.ENTREGADO:
             detalles = list(vale.detalles.all())
-            if not detalles or any(
+            detalles_longitudinales = list(vale.detalles_longitudinales.all())
+            if (not detalles and not detalles_longitudinales) or any(
                 cantidad_disponible_devolucion_detalle(detalle) > CERO
                 for detalle in detalles
+            ) or any(
+                metraje_pendiente_devolucion_longitudinal(detalle) > CERO
+                for detalle in detalles_longitudinales
             ):
                 return False
     return True
@@ -232,7 +245,19 @@ def generar_vale_preparacion(preparacion_id, usuario, observaciones=None, observ
         )
         .order_by("pk")
     )
-    if not reservas:
+    reservas_longitudinales = list(
+        ReservaLongitudinalAlmacen.objects.select_for_update()
+        .select_related(
+            "detalle_preparacion__producto",
+            "unidad__existencia__ubicacion",
+        )
+        .filter(
+            detalle_preparacion__preparacion=preparacion,
+            estado=ReservaLongitudinalAlmacen.Estado.ACTIVA,
+        )
+        .order_by("pk")
+    )
+    if not reservas and not reservas_longitudinales:
         raise ErrorEntregaAlmacen("No existen reservas activas para generar el vale.")
 
     notas = {}
@@ -275,6 +300,25 @@ def generar_vale_preparacion(preparacion_id, usuario, observaciones=None, observ
             producto_codigo=producto.codigo or None,
             unidad=_unidad_snapshot(producto),
             observaciones_salida=notas.get(reserva.pk, "Sin observaciones"),
+        )
+    for reserva in reservas_longitudinales:
+        detalle = reserva.detalle_preparacion
+        producto = detalle.producto
+        unidad = reserva.unidad
+        ValeSalidaLongitudinalDetalle.objects.create(
+            vale=vale,
+            reserva=reserva,
+            detalle_preparacion=detalle,
+            unidad=unidad,
+            producto=producto,
+            existencia_origen=unidad.existencia,
+            identificador=unidad.identificador,
+            producto_nombre=producto.nombre,
+            producto_codigo=producto.codigo or None,
+            ubicacion_origen=unidad.ubicacion_fisica.etiqueta_completa,
+            metraje_fisico=reserva.metraje_fisico,
+            metraje_requerido=reserva.metraje_aplicado,
+            observaciones_salida="Sin observaciones",
         )
     registrar_evento_servicio(
         modulo="ALMACEN", accion="VALE_GENERADO",
@@ -693,12 +737,16 @@ def _resultado_desde_vale(vale, sin_cambios=False):
             "producto",
         ).all()
     )
+    detalles_longitudinales = list(vale.detalles_longitudinales.all())
 
     total_cantidad = sum(
         (
             detalle.cantidad or CERO
             for detalle in detalles
         ),
+        CERO,
+    ) + sum(
+        (detalle.metraje_fisico or CERO for detalle in detalles_longitudinales),
         CERO,
     )
 
@@ -709,6 +757,9 @@ def _resultado_desde_vale(vale, sin_cambios=False):
             if detalle.tipo_control
             == ProductoAlmacen.TipoControl.CONSUMIBLE
         ),
+        CERO,
+    ) + sum(
+        (detalle.metraje_fisico or CERO for detalle in detalles_longitudinales),
         CERO,
     )
 
@@ -725,7 +776,7 @@ def _resultado_desde_vale(vale, sin_cambios=False):
     total_partidas = len(
         {
             detalle.detalle_preparacion_id
-            for detalle in detalles
+            for detalle in [*detalles, *detalles_longitudinales]
         }
     )
 
@@ -889,6 +940,12 @@ def confirmar_entrega_preparacion(
             flat=True,
         )
     )
+    detalle_ids_vale.update(
+        vale_existente.detalles_longitudinales.values_list(
+            "detalle_preparacion_id",
+            flat=True,
+        )
+    )
 
     if not detalle_ids_vale:
 
@@ -939,10 +996,6 @@ def confirmar_entrega_preparacion(
         )
     )
 
-    if not reserva_ids_vale:
-        raise ErrorEntregaAlmacen(
-            "El vale pendiente no contiene reservas asociadas."
-        )
     reservas = list(
         ReservaMaterialAlmacen.objects
         .select_for_update()
@@ -963,7 +1016,26 @@ def confirmar_entrega_preparacion(
         )
     )
 
-    if not reservas:
+    reserva_ids_longitudinales = set(
+        vale_existente.detalles_longitudinales.values_list(
+            "reserva_id", flat=True
+        )
+    )
+    reservas_longitudinales = list(
+        ReservaLongitudinalAlmacen.objects.select_for_update()
+        .select_related(
+            "detalle_preparacion__producto__unidad",
+            "unidad__existencia__ubicacion",
+        )
+        .filter(
+            pk__in=reserva_ids_longitudinales,
+            detalle_preparacion__preparacion=preparacion,
+            estado=ReservaLongitudinalAlmacen.Estado.ACTIVA,
+        )
+        .order_by("unidad_id", "pk")
+    )
+
+    if not reservas and not reservas_longitudinales:
 
         raise ErrorEntregaAlmacen(
             (
@@ -977,6 +1049,9 @@ def confirmar_entrega_preparacion(
     ids_detalles_reservados = {
         reserva.detalle_preparacion_id for reserva in reservas
     }
+    ids_detalles_reservados.update(
+        reserva.detalle_preparacion_id for reserva in reservas_longitudinales
+    )
     detalles_operativos = [
         detalle
         for detalle in detalles_operativos
@@ -986,6 +1061,9 @@ def confirmar_entrega_preparacion(
         reserva.detalle_preparacion_id
         for reserva in reservas
     }
+    ids_detalles_reservados.update(
+        reserva.detalle_preparacion_id for reserva in reservas_longitudinales
+    )
 
     if ids_detalles_reservados != detalle_ids_vale:
         raise ErrorEntregaAlmacen(
@@ -1019,6 +1097,15 @@ def confirmar_entrega_preparacion(
             reserva.detalle_preparacion_id
         ] += reserva.cantidad
 
+    reservado_longitudinal_por_detalle = {}
+    for reserva in reservas_longitudinales:
+        reservado_longitudinal_por_detalle.setdefault(
+            reserva.detalle_preparacion_id, CERO
+        )
+        reservado_longitudinal_por_detalle[
+            reserva.detalle_preparacion_id
+        ] += reserva.metraje_aplicado
+
 
     for detalle in detalles_operativos:
 
@@ -1027,10 +1114,10 @@ def confirmar_entrega_preparacion(
             or CERO
         )
 
-        reservado = reservado_por_detalle.get(
-            detalle.pk,
-            CERO,
-        )
+        if detalle.producto.control_longitudinal:
+            reservado = reservado_longitudinal_por_detalle.get(detalle.pk, CERO)
+        else:
+            reservado = reservado_por_detalle.get(detalle.pk, CERO)
 
         if objetivo <= CERO:
 
@@ -1176,6 +1263,26 @@ def confirmar_entrega_preparacion(
                     f"{producto.nombre} no está clasificado "
                     "como consumible o retornable."
                 )
+            )
+
+    for reserva in reservas_longitudinales:
+        unidad = reserva.unidad
+        producto = reserva.detalle_preparacion.producto
+        if not producto.control_longitudinal or not producto.es_longitudinal:
+            raise ErrorEntregaAlmacen(
+                f"{producto.nombre} ya no tiene control longitudinal activo."
+            )
+        if unidad.existencia.producto_id != producto.pk:
+            raise ErrorEntregaAlmacen(
+                f"La unidad {unidad.identificador} pertenece a otro producto."
+            )
+        if (
+            unidad.estado_operativo
+            != UnidadLongitudinalAlmacen.EstadoOperativo.RESERVADO
+            or unidad.metraje_actual != reserva.metraje_fisico
+        ):
+            raise ErrorEntregaAlmacen(
+                f"La unidad {unidad.identificador} cambió después de reservarse."
             )
 
 
@@ -1340,6 +1447,53 @@ def confirmar_entrega_preparacion(
         partidas_entregadas.add(
             detalle.pk
         )
+
+    for reserva in reservas_longitudinales:
+        unidad = UnidadLongitudinalAlmacen.objects.select_for_update().get(
+            pk=reserva.unidad_id
+        )
+        unidad.estado_operativo = UnidadLongitudinalAlmacen.EstadoOperativo.ENTREGADO
+        unidad.save(update_fields=["estado_operativo", "actualizado_en"])
+        reserva.estado = ReservaLongitudinalAlmacen.Estado.ENTREGADA
+        reserva.entregada_por = usuario
+        reserva.fecha_entrega = ahora
+        reserva.save(
+            update_fields=[
+                "estado",
+                "entregada_por",
+                "fecha_entrega",
+                "actualizado_en",
+            ]
+        )
+        from .longitudinal_operativo import _uuid_movimiento
+        from apps.almacen.models import MovimientoLongitudinalAlmacen
+
+        MovimientoLongitudinalAlmacen.objects.create(
+            unidad=unidad,
+            tipo="ENTREGA",
+            metraje_anterior=unidad.metraje_actual,
+            metraje_posterior=unidad.metraje_actual,
+            clave_idempotencia=_uuid_movimiento("ENTREGA", reserva.pk),
+            referencia=vale.folio,
+            detalle_preparatorio={
+                "reserva_id": reserva.pk,
+                "metraje_fisico": str(reserva.metraje_fisico),
+                "metraje_requerido": str(reserva.metraje_aplicado),
+            },
+            registrado_por=usuario,
+        )
+        total_cantidad += reserva.metraje_fisico
+        total_consumibles += reserva.metraje_fisico
+        partidas_entregadas.add(reserva.detalle_preparacion_id)
+
+    if reservas_longitudinales:
+        from .saldos_longitudinales import sincronizar_existencias_longitudinales
+
+        for producto_id in {
+            reserva.detalle_preparacion.producto_id
+            for reserva in reservas_longitudinales
+        }:
+            sincronizar_existencias_longitudinales(producto_id)
 
 
     # ============================================================

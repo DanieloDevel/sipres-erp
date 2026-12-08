@@ -44,6 +44,11 @@ def registrar_entrega_interna(*, trabajador, vale_autorizado, evidencia, observa
         cantidad = item["cantidad"]
         if not existencia or not existencia.es_operativa or existencia.ubicacion.almacen.empresa != "GDS":
             raise ErrorEntregaInterna("Una existencia seleccionada no es operativa para GDS.")
+        if existencia.producto.es_longitudinal:
+            raise ErrorEntregaInterna(
+                "La salida interna convencional no aplica a un producto "
+                "longitudinal."
+            )
         acumulados[existencia.pk] = acumulados.get(existencia.pk, Decimal("0")) + cantidad
         if item.get("requiere_devolucion"):
             if not (item.get("material_devuelto") or "").strip() or (item.get("cantidad_devuelta") or 0) <= 0:

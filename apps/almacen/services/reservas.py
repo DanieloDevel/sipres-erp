@@ -30,7 +30,9 @@ class ResultadoReservaMaterial:
     sin_cambios: bool = False
 
 
-def _validar_preparacion_modificable(detalle, para_reservar=True):
+def _validar_preparacion_modificable(
+    detalle, para_reservar=True, permitir_longitudinal=False
+):
     from .preparaciones import (
         ErrorSolicitudPreparacion,
         asegurar_preparacion_enviada_almacen,
@@ -78,6 +80,13 @@ def _validar_preparacion_modificable(detalle, para_reservar=True):
 
     if not detalle.producto.activo:
         raise ErrorReservaMaterial("El producto de la partida está inactivo.")
+
+    if detalle.producto.es_longitudinal and not detalle.producto.control_longitudinal:
+        raise ErrorReservaMaterial("Regulariza las presentaciones físicas del producto antes de apartarlo.")
+    if detalle.producto.control_longitudinal and not permitir_longitudinal:
+        raise ErrorReservaMaterial(
+            "Este producto se aparta seleccionando unidades físicas longitudinales."
+        )
 
 
 def _estado_por_cantidades(cantidad_objetivo, cantidad_reservada):

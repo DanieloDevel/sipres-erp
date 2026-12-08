@@ -1,0 +1,7 @@
+{% if recomendacion.exacta %}
+<div class="alert alert-warning py-2"><i class="bi bi-exclamation-triangle"></i> La presentación ideal coincide exactamente con {{ recomendacion.requerido|floatformat:3 }} m y no deja margen. Se recomienda entregar una de mayor longitud para evitar faltantes.{% if recomendacion.superior %} Alternativa: <strong>{{ recomendacion.superior.identificador }} · {{ recomendacion.superior.metraje_actual|floatformat:3 }} m</strong>.{% else %} No hay otra presentación de mayor longitud disponible.{% endif %}</div>
+{% elif recomendacion.sin_tramo %}
+<div class="alert alert-warning py-2"><i class="bi bi-exclamation-triangle"></i> Ninguna presentación individual cubre {{ recomendacion.requerido|floatformat:3 }} m. {% if recomendacion.total >= recomendacion.requerido %}El total agregado es suficiente, pero no equivale a un tramo continuo.{% else %}El total disponible tampoco cubre el requerimiento.{% endif %} Revisa si el servicio admite varios tendidos independientes.</div>
+{% elif recomendacion.ideal %}
+<div class="alert alert-info py-2">Presentación ideal: <strong>{{ recomendacion.ideal.identificador }} · {{ recomendacion.ideal.metraje_actual|floatformat:3 }} m</strong>. Es la menor longitud disponible que cubre el requerimiento.</div>
+{% endif %}

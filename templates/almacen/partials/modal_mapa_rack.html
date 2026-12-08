@@ -1,17 +1,25 @@
 {% load static %}
 <link rel="stylesheet" href="{% static 'css/modules/almacen/components/mapa_racks.css' %}?v=1">
-<div class="mapa-rack-modal" id="mapaRackModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="mapaRackTitulo"{% if modo_seleccion %} data-modo-seleccion="true"{% endif %}>
+<div class="mapa-rack-modal" id="mapaRackModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="mapaRackTitulo"{% if selector_longitudinal %} data-long-map="true"{% endif %}{% if modo_seleccion %} data-modo-seleccion="true"{% endif %}>
     <div class="mapa-rack-dialog">
         <header class="mapa-rack-header">
-            <div><span id="mapaRackAlmacen">GDS · Almacén</span><h2 id="mapaRackTitulo">Ubicación del producto</h2></div>
+            <div><span id="mapaRackAlmacen">GDS · Almacén</span><h2 id="mapaRackTitulo">{% if selector_longitudinal %}Seleccionar ubicación física{% else %}Ubicación del producto{% endif %}</h2></div>
             <button type="button" class="mapa-rack-cerrar js-cerrar-mapa-rack" aria-label="Cerrar mapa"><i class="bi bi-x-lg"></i></button>
         </header>
         <div class="mapa-rack-resumen">
             <div><small>Producto</small><strong id="mapaRackProducto">Material seleccionado</strong></div>
-            <div><small>Dirígete a</small><strong id="mapaRackDestino">Rack</strong></div>
+            <div><small>{% if selector_longitudinal %}Zona{% else %}Dirígete a{% endif %}</small><strong id="mapaRackDestino">Rack</strong></div>
             <div><small>Ubicación exacta</small><strong id="mapaRackUbicacion">—</strong></div>
-            <div id="mapaRackCantidadGrupo"><small>Cantidad a tomar</small><strong id="mapaRackCantidad">—</strong></div>
+            <div id="mapaRackCantidadGrupo"><small>{% if selector_longitudinal %}Metraje capturado{% else %}Cantidad a tomar{% endif %}</small><strong id="mapaRackCantidad">—</strong></div>
         </div>
+        {% if selector_longitudinal %}
+        <div class="long-map-tools">
+            <div><label for="long-map-warehouse">Almacén físico</label><select id="long-map-warehouse" class="form-select"></select></div>
+            <div><label for="long-map-search">Buscar ubicación</label><input id="long-map-search" type="search" class="form-control" placeholder="Nombre, código, rack o espacio"></div>
+            <div class="long-map-list"><label for="long-map-list">Ubicación por listado</label><select id="long-map-list" class="form-select"></select></div>
+        </div>
+        <p id="long-map-status" role="status" aria-live="polite" class="mapa-rack-ayuda"></p>
+        {% endif %}
         <div class="mapa-rack-lienzo" data-mapa-lienzo="PRINCIPAL">
             <img src="{% static 'img/almacen/almacen_principal.png' %}" alt="Plano del Almacén Principal GDS">
             <span class="mapa-zona" data-zona="RACK-A" style="--x:23.60%;--y:10.75%;--w:10.73%;--h:13.75%;">A</span>
@@ -78,7 +86,10 @@
             <div class="mapa-rack-espacios" id="mapaRackEspacios"></div>
         </section>
         {% endif %}
+        {% if selector_longitudinal %}
+        <footer class="long-map-actions"><button type="button" class="btn btn-outline-secondary js-cerrar-mapa-rack">Cancelar</button><button type="button" id="long-map-confirm" class="btn btn-primary" disabled>Seleccionar ubicación</button></footer>
+        {% endif %}
     </div>
 </div>
 <script src="{% static 'js/modules/almacen/mapas_osfra.js' %}?v=1"></script>
-<script src="{% static 'js/modules/almacen/mapa_racks.js' %}?v=1"></script>
+{% if not selector_longitudinal %}<script src="{% static 'js/modules/almacen/mapa_racks.js' %}?v=1"></script>{% endif %}

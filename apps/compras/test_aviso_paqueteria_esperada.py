@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import transaction
 from django.test import TestCase
@@ -21,9 +22,9 @@ from apps.sistema.models import ModuloSistema, NotificacionSistema, PerfilUsuari
 from apps.sistema.services.flujo_notificaciones_service import clave_evento_flujo
 from apps.sistema.views import obtener_notificaciones_visibles_usuario
 
-from .models import PagoExternoCompra, ConfirmacionProveedorCompra
+from .models import PagoExternoCompra, ConfirmacionProveedorCompra, EnvioOrdenCompra, OrdenCompra
 from .services.adquisiciones import (
-    AVISO_PEDIDO_ESPERADO_ALMACEN, confirmar_proveedor, registrar_pago_externo,
+    AVISO_PEDIDO_ESPERADO_ALMACEN, confirmar_proveedor, confirmar_compra_y_despacho, registrar_pago_externo,
     solicitar_pago,
 )
 from .test_incremento4 import ComprasIncrementoCuatroTests
@@ -56,6 +57,107 @@ class AvisoPaqueteriaEsperadaTests(ComprasIncrementoCuatroTests):
             referencia_id=orden.pk,
             modulo_destino=NotificacionSistema.ModuloDestino.ALMACEN,
         )
+
+    def test_confirmacion_despacho_unificados_habilitan_paqueteria(self):
+        from .services.recepciones import envios_aplicables
+        orden = self.preparar_orden_pagada()
+        partida = orden.partidas.get()
+        antes = MovimientoInventarioAlmacen.objects.count()
+        self.client.force_login(self.compras)
+        url = reverse('compras:orden_detalle', args=[orden.pk])
+        self.assertContains(self.client.get(url), 'Confirmar pago, pedido y envío')
+        datos = {'accion': 'confirmar_despacho', 'numero_pedido': 'DEMO-UNIFICADO',
+                 f'enviada_{partida.pk}': str(partida.cantidad), f'saldo_{partida.pk}': str(partida.cantidad)}
+        respuesta = self.client.post(reverse('compras:confirmar_proveedor', args=[orden.pk]), datos)
+        self.assertEqual(respuesta.status_code, 302)
+        orden.refresh_from_db()
+        self.assertEqual(orden.estado, OrdenCompra.Estado.EN_SEGUIMIENTO)
+        self.assertTrue(orden.confirmacion_proveedor.pago_reconocido)
+        self.assertTrue(orden.confirmacion_proveedor.pedido_confirmado)
+        envio = envios_aplicables(orden.pk).get()
+        self.assertEqual(envio.partidas.get().cantidad_enviada, partida.cantidad)
+        self.assertEqual(envio.partidas.get().cantidad_entrega_reportada, 0)
+        self.assertEqual(self.aviso_para(orden).count(), 1)
+        self.assertIn('Envíos reportados: 1', self.aviso_para(orden).get().mensaje)
+        self.assertEqual(MovimientoInventarioAlmacen.objects.count(), antes)
+        self.assertFalse(PaqueteAlmacen.objects.filter(orden_compra_esperada=orden).exists())
+        self.client.post(reverse('compras:confirmar_proveedor', args=[orden.pk]), datos)
+        self.assertEqual(EnvioOrdenCompra.objects.filter(orden=orden).count(), 1)
+
+    def test_despacho_desde_valores_renderizados_en_espanol(self):
+        from html.parser import HTMLParser
+        from django.utils import translation
+
+        class Campos(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.inputs = {}
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == 'input' and attrs.get('name'):
+                    self.inputs[attrs['name']] = attrs
+
+        orden = self.preparar_orden_pagada()
+        partida = orden.partidas.get()
+        confirmar_proveedor(orden_id=orden.pk, usuario=self.compras,
+                            pago_reconocido=True, pedido_confirmado=True)
+        self.client.force_login(self.compras)
+        with translation.override('es-mx'):
+            respuesta = self.client.get(reverse('compras:orden_detalle', args=[orden.pk]))
+            self.assertContains(respuesta, 'Confirmar despacho')
+            parser = Campos()
+            parser.feed(respuesta.content.decode(respuesta.charset))
+            esperada = format(partida.cantidad, '.2f')
+            saldo = parser.inputs[f'saldo_{partida.pk}']['value']
+            enviada = parser.inputs[f'enviada_{partida.pk}']
+            self.assertEqual(saldo, esperada)
+            self.assertEqual(enviada['value'], esperada)
+            self.assertEqual(enviada['max'], esperada)
+            datos = {'accion': 'confirmar_despacho', f'saldo_{partida.pk}': saldo,
+                     f'enviada_{partida.pk}': enviada['value']}
+            url = reverse('compras:confirmar_proveedor', args=[orden.pk])
+            self.assertEqual(self.client.post(url, datos).status_code, 302)
+            self.assertEqual(orden.envios.count(), 1)
+            self.assertEqual(orden.envios.get().partidas.get().cantidad_enviada, partida.cantidad)
+            self.client.post(url, datos)
+            self.assertEqual(orden.envios.count(), 1)
+
+    def test_confirmar_sin_despacho_no_inventa_envio(self):
+        orden = self.preparar_orden_pagada()
+        confirmacion, envio = confirmar_compra_y_despacho(orden_id=orden.pk,
+            usuario=self.compras, despachado=False, numero_pedido='AUN-NO-ENVIADO')
+        self.assertTrue(confirmacion.pedido_confirmado)
+        self.assertIsNone(envio)
+        self.assertFalse(orden.envios.exists())
+        self.assertEqual(self.aviso_para(orden).count(), 1)
+
+    def test_despacho_parcial_rechaza_repeticion_y_permite_saldo_nuevo(self):
+        orden = self.preparar_orden_pagada()
+        partida = orden.partidas.get()
+        cantidad = partida.cantidad / Decimal('2')
+        kwargs = dict(orden_id=orden.pk, usuario=self.compras, despachado=True)
+        confirmar_compra_y_despacho(**kwargs, cantidades={partida.pk: cantidad}, saldos_vistos={partida.pk: partida.cantidad})
+        with self.assertRaises(ValidationError):
+            confirmar_compra_y_despacho(**kwargs, cantidades={partida.pk: cantidad}, saldos_vistos={partida.pk: partida.cantidad})
+        self.assertEqual(orden.envios.count(), 1)
+        confirmar_compra_y_despacho(**kwargs, cantidades={partida.pk: cantidad}, saldos_vistos={partida.pk: cantidad})
+        self.assertEqual(orden.envios.count(), 2)
+
+    def test_confirmacion_unificada_no_puede_inventar_pago(self):
+        orden = self.crear_orden()
+        with self.assertRaises(ValidationError):
+            confirmar_compra_y_despacho(orden_id=orden.pk, usuario=self.compras, despachado=False)
+        self.assertFalse(ConfirmacionProveedorCompra.objects.filter(orden=orden).exists())
+
+    def test_confirmacion_unificada_rechaza_excedente_sin_confirmar_pedido(self):
+        orden = self.preparar_orden_pagada()
+        partida = orden.partidas.get()
+        with self.assertRaises(ValidationError):
+            confirmar_compra_y_despacho(orden_id=orden.pk, usuario=self.compras,
+                despachado=True, cantidades={partida.pk: partida.cantidad + 1},
+                saldos_vistos={partida.pk: partida.cantidad})
+        self.assertFalse(ConfirmacionProveedorCompra.objects.filter(orden=orden).exists())
+        self.assertFalse(orden.envios.exists())
 
     def test_confirmar_emite_un_solo_preaviso_con_fecha_y_cantidad(self):
         orden = self.preparar_orden_pagada()

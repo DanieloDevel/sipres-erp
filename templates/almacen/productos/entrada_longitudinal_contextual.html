@@ -1,0 +1,42 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/existencias_form.css' %}">
+{% endblock %}
+{% block content %}
+<div class="almacen-page almacen-existencia-form-page almacen-producto-entrada-page sipres-ui2-approved">
+  <header class="producto-entrada-encabezado">
+    <div><span class="producto-entrada-eyebrow">Almacén / {{ contexto_origen }}</span><h1>Agregar existencias de cable</h1><p>Registra bobinas y pedacerías por su longitud física.</p></div>
+    <a class="btn btn-outline-secondary" href="{{ url_retorno }}"><i class="bi bi-arrow-left"></i> Volver</a>
+  </header>
+  <section class="producto-entrada-contexto">
+    <div class="producto-entrada-contexto__icono"><i class="bi bi-rulers"></i></div>
+    <div class="producto-entrada-contexto__producto"><span>Producto seleccionado</span><strong>{{ producto.nombre }}</strong><small>{{ producto.codigo }}</small></div>
+    <div class="producto-entrada-contexto__ubicacion"><span>Ubicación de entrada</span><strong>{{ ubicacion.etiqueta_completa }}</strong></div>
+  </section>
+  {% if not producto.control_longitudinal %}<div class="alert alert-warning">El control longitudinal todavía no está activo. Solo se permite iniciarlo desde aquí si no hay saldos ni antecedentes; en caso contrario regulariza primero desde la <a href="{% url 'almacen:producto_detail' producto.pk %}?embed=1#unidadesLongTitulo">ficha del producto</a>.</div>{% endif %}
+  <form method="post" data-loader="true" data-loader-title="Registrando presentaciones" id="entradaLongitudinalContextual">
+    {% csrf_token %}{{ form.clave }}{{ form.clave.errors }}{{ form.ubicacion_id }}{{ form.ubicacion_id.errors }}{{ form.non_field_errors }}{{ formset.management_form }}{{ formset.non_form_errors }}
+    <div class="producto-entrada-grid">
+      <section class="producto-entrada-panel">
+        <div class="producto-entrada-panel__cabecera"><h2>Presentaciones físicas a ingresar</h2><span>Máximo 100 unidades por entrada</span></div>
+        <div class="producto-entrada-panel__cuerpo">
+          <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Presentación</th><th>Metros por unidad</th><th>Cantidad</th><th>Quitar</th></tr></thead><tbody id="filasPresentaciones">
+          {% for fila in formset %}{% include 'almacen/productos/_fila_entrada_longitudinal.html' with fila=fila %}{% endfor %}
+          </tbody></table></div>
+          <template id="plantillaPresentacion">{% include 'almacen/productos/_fila_entrada_longitudinal.html' with fila=formset.empty_form %}</template>
+          <button type="button" class="btn btn-outline-primary mb-3" id="agregarPresentacion"><i class="bi bi-plus-circle"></i> Agregar otra presentación</button>
+          <div><label class="form-label" for="{{ form.motivo.id_for_label }}">{{ form.motivo.label }} *</label>{{ form.motivo }}{{ form.motivo.errors }}</div>
+        </div>
+      </section>
+      <aside class="producto-entrada-panel producto-entrada-panel--resumen"><div class="producto-entrada-panel__cabecera"><h2>Resumen de la operación</h2></div><div class="producto-entrada-panel__cuerpo">
+        <dl class="producto-entrada-resumen"><div><dt>Presentaciones</dt><dd id="totalPresentaciones">0</dd></div><div><dt>Metros a ingresar</dt><dd id="totalMetros">0.000 m</dd></div><div><dt>Ubicación de destino</dt><dd>{{ ubicacion.etiqueta_completa }}</dd></div></dl>
+        <p class="producto-entrada-ayuda">Cada unidad tendrá su propio identificador. No se registra una entrada convencional ni se reserva material.</p>
+      </div></aside>
+    </div>
+    <footer class="almacen-form-footer producto-entrada-acciones"><a class="btn btn-outline-secondary" href="{{ url_retorno }}">Cancelar</a><button class="btn btn-primary" type="submit">Registrar presentaciones</button></footer>
+  </form>
+</div>
+<script src="{% static 'js/modules/almacen/entrada_longitudinal_contextual.js' %}" defer></script>
+{% endblock %}

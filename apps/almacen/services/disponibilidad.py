@@ -13,7 +13,7 @@ def consultar_disponibilidad_producto(producto, cantidad_requerida):
     """Devuelve una fotografía de existencias sin reservar ni modificar inventario."""
     cantidad_requerida = Decimal(cantidad_requerida or "0.00")
 
-    if not producto.activo:
+    if not producto.activo or (producto.es_longitudinal and not producto.control_longitudinal):
         return {
             "producto": producto,
             "cantidad_requerida": cantidad_requerida,
@@ -22,7 +22,7 @@ def consultar_disponibilidad_producto(producto, cantidad_requerida):
             "stock_disponible": Decimal("0.00"),
             "estado": ESTADO_NO_DISPONIBLE,
             "estado_etiqueta": "No disponible",
-            "mensaje": "El producto de Almacén no está operativo.",
+            "mensaje": ("Producto longitudinal pendiente de regularización física." if producto.activo else "El producto de Almacén no está operativo."),
             "existencias": [],
         }
 

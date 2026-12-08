@@ -1,0 +1,5 @@
+{{ fila.non_field_errors }}
+<div class="longitudinal-row">
+{% for field in fila.visible_fields %}{% if field.name == 'DELETE' %}<div class="longitudinal-delete">{{ field }}{{ field.errors }}<button type="button" class="btn btn-outline-danger long-remove" aria-label="Eliminar unidad"><i class="bi bi-trash"></i></button></div>{% else %}<div>{{ field.label_tag }}{% if field.name == 'ubicacion' %}<div class="long-location-control">{{ field }}<button type="button" class="btn btn-outline-primary long-map-open" title="Buscar en mapa" aria-label="Buscar ubicación en mapa" aria-haspopup="dialog"><i class="bi bi-map" aria-hidden="true"></i><span>Mapa</span></button></div>{% else %}{{ field }}{% endif %}{{ field.errors }}</div>{% endif %}{% endfor %}
+{% for field in fila.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+</div>

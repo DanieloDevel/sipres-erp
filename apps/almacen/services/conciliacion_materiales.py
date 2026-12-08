@@ -4,15 +4,20 @@ from django.db.models import Prefetch
 
 from apps.almacen.models import (
     CompraExternaServicio,
+    DevolucionLongitudinalAlmacenDetalle,
     DevolucionAlmacenDetalle,
     IncidenciaDevolucionAlmacen,
     PreparacionServicioAlmacen,
     ValeSalidaAlmacen,
     ValeSalidaAlmacenDetalle,
+    ValeSalidaLongitudinalDetalle,
     ValidacionRequisicionAlmacen,
 )
 from apps.almacen.services.devoluciones import (
     cantidad_disponible_devolucion_detalle,
+)
+from apps.almacen.services.longitudinal_operativo import (
+    metraje_pendiente_devolucion_longitudinal,
 )
 from apps.almacen.services.incidencias import cuarentenas_bloqueantes_visita
 
@@ -52,6 +57,12 @@ def obtener_conciliacion_visita(preparacion):
                     "detalles_devolucion",
                     "incidencias_devolucion",
                 ),
+            ),
+            Prefetch(
+                "detalles_longitudinales",
+                queryset=ValeSalidaLongitudinalDetalle.objects.select_related(
+                    "producto", "unidad", "existencia_origen__ubicacion"
+                ).prefetch_related("detalle_devolucion"),
             ),
             "incidencias_devolucion",
         )
@@ -131,6 +142,52 @@ def obtener_conciliacion_visita(preparacion):
                 incidencias_resultado.append(
                     {"incidencia": incidencia, "vale": vale, "detalle": detalle}
                 )
+
+        for detalle in vale.detalles_longitudinales.all():
+            try:
+                retorno = detalle.detalle_devolucion
+            except DevolucionLongitudinalAlmacenDetalle.DoesNotExist:
+                retorno = None
+            recuperado = retorno.metraje_recuperado if retorno else CERO
+            diferencia = retorno.metraje_diferencia if retorno else CERO
+            destino = retorno.destino_diferencia if retorno else "PENDIENTE"
+            datos = {
+                "detalle": detalle,
+                "producto": detalle.producto,
+                "producto_nombre": (
+                    f"{detalle.producto_nombre} · {detalle.identificador}"
+                ),
+                "unidad": "m",
+                "entregado": detalle.metraje_fisico or CERO,
+                "devuelto_bueno": recuperado,
+                "consumido": (
+                    diferencia if destino == "CONSUMIDO" else CERO
+                ),
+                "danado": diferencia if destino == "DANADO" else CERO,
+                "incompleto": CERO,
+                "perdido": diferencia if destino == "PERDIDO" else CERO,
+                "pendiente": metraje_pendiente_devolucion_longitudinal(detalle),
+                "incidencias": [],
+                "longitudinal": True,
+                "identificador": detalle.identificador,
+            }
+            datos["conciliado"] = datos["pendiente"] <= CERO
+            vale_conciliado = vale_conciliado and datos["conciliado"]
+            partidas.append(datos)
+            for clave in totales:
+                totales[clave] += datos[clave]
+            resumen_unidad = totales_por_unidad.setdefault(
+                "m",
+                {
+                    "unidad": "m",
+                    **{
+                        clave: CERO
+                        for clave in CLAVES_CANTIDAD_CONCILIACION
+                    },
+                },
+            )
+            for clave in CLAVES_CANTIDAD_CONCILIACION:
+                resumen_unidad[clave] += datos[clave]
 
         vale_conciliado = vale_conciliado and vale.estado in {
             ValeSalidaAlmacen.Estado.VISITA_TERMINADA,

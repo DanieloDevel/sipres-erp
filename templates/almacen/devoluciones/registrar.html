@@ -1,4 +1,5 @@
 {% extends 'base/base_embed.html' %}
+{% load l10n %}
 {% load static humanize %}
 
 {% block extra_css %}
@@ -6,7 +7,7 @@
       href="{% static 'css/modules/almacen/almacen.css' %}?v=1">
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/pages/devolucion_registrar.css' %}?v=1">
-<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/devolucion_ui2.css' %}?v=20261124.1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/devolucion_ui2.css' %}?v=20261203.guia2">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/devolucion_camara_general.css' %}?v=20261124.1">
 {% endblock %}
 
@@ -210,6 +211,50 @@
     </div>
 
 
+    <!-- =========================================================
+         GUÍA RÁPIDA
+    ========================================================== -->
+
+    <section class="dv-flow card border-0 shadow-sm mb-3" id="guiaDevolucion">
+        <div class="card-body">
+            <div class="dv-flow-head">
+                <div>
+                    <h2><i class="bi bi-signpost-split"></i> ¿Por dónde empiezo?</h2>
+                    <p>Concilia la devolución en este orden. Puedes volver a cualquier paso sin perder el contexto.</p>
+                </div>
+                <button type="button" class="btn btn-outline-primary btn-sm" id="btnIrPrimerPendiente">
+                    <i class="bi bi-arrow-down-circle"></i> Ir al primer pendiente
+                </button>
+            </div>
+            <div class="dv-flow-grid">
+                <a class="dv-flow-step is-current" href="#seccionFotoGeneral" data-step="1">
+                    <span class="dv-flow-step-num">1</span>
+                    <strong>Fotografía general</strong>
+                    <small>Captura una imagen de todo el material recibido.</small>
+                    <span class="dv-flow-state" data-flow-state="foto">Pendiente</span>
+                </a>
+                <a class="dv-flow-step" href="#seccionConciliacion" data-step="2">
+                    <span class="dv-flow-step-num">2</span>
+                    <strong>Conciliar materiales</strong>
+                    <small>Registra qué regresó, qué se usó y qué quedó pendiente.</small>
+                    <span class="dv-flow-state" data-flow-state="partidas">En proceso</span>
+                </a>
+                <a class="dv-flow-step" href="#seccionObservaciones" data-step="3">
+                    <span class="dv-flow-step-num">3</span>
+                    <strong>Observaciones</strong>
+                    <small>Agrega notas generales si necesitas dejar contexto del regreso.</small>
+                    <span class="dv-flow-state" data-flow-state="observaciones">Opcional</span>
+                </a>
+                <a class="dv-flow-step" href="#seccionCierre" data-step="4">
+                    <span class="dv-flow-step-num">4</span>
+                    <strong>Liberar y confirmar</strong>
+                    <small>Selecciona al personal que ya regresó y guarda o confirma.</small>
+                    <span class="dv-flow-state" data-flow-state="confirmacion">Último paso</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
 
     <!-- =========================================================
          FORMULARIO
@@ -229,28 +274,24 @@
         <input type="hidden"
                name="clave_idempotencia"
                value="{{ clave_idempotencia }}">
+        <input type="hidden"
+               name="clave_idempotencia_longitudinal"
+               value="{{ clave_idempotencia_longitudinal }}">
 
 
         <!-- =====================================================
              EVIDENCIA GENERAL
         ====================================================== -->
 
-        <section class="devolucion-general-card">
+        <section class="devolucion-general-card" id="seccionFotoGeneral">
 
-            <div>
-
-                <h2>
-                    <i class="bi bi-images"></i>
-                    Fotografía general del regreso
-                </h2>
-
-                <p>
-                    Toma una fotografía de todo el material que
-                    Almacén está recibiendo en este movimiento.
-                </p>
-
+            <div class="dv-section-title">
+                <span class="dv-section-step">Paso 1</span>
+                <div>
+                    <h2><i class="bi bi-images"></i> Fotografía general del regreso</h2>
+                    <p>Si recibes material físicamente, toma o adjunta una fotografía de todo lo recibido. Si no regresó material, continúa con la conciliación.</p>
+                </div>
             </div>
-
 
             <div class="devolucion-general-evidencia">
 
@@ -374,7 +415,99 @@
              PARTIDAS
         ====================================================== -->
 
+        <div id="seccionConciliacion"></div>
+        {% if detalles_longitudinales %}
+        <section class="card border-0 shadow-sm mb-4">
+          <div class="card-header dv-long-head text-white" style="background:#001D6C">
+            <h2 class="h5 mb-1"><i class="bi bi-rulers"></i> Paso 2 · Conciliación de bobinas y pedacerías</h2>
+            <p class="mb-0 dv-long-subtitle">Registra cada presentación recuperada. El consumo es la diferencia justificada, no el metraje de la bobina entregada.</p>
+          </div>
+          <div class="card-body">
+            {% for detalle in detalles_longitudinales %}
+            <article class="border rounded p-3 mb-3 dv-return-card {% if not detalle.retorno_resuelto %}conciliacion-longitudinal-partida{% endif %}" data-presentacion="{{ detalle.unidad.presentacion }}" data-estado-uso="{{ detalle.unidad.estado_uso }}" data-entregado="{{ detalle.metraje_fisico|unlocalize }}" data-pendiente="{{ detalle.metraje_pendiente_visual|unlocalize }}" data-tipo="{% if detalle.devolucion_longitudinal_visual %}resolver{% else %}recibir{% endif %}">
+              <div class="d-flex justify-content-between gap-3 flex-wrap mb-3">
+                <div>
+                  <strong>{{ detalle.producto_nombre }} · {{ detalle.identificador }}</strong>
+                  <div class="small text-muted">Entregado físicamente: {{ detalle.metraje_fisico|floatformat:3 }} m · {% if detalle.metraje_requerido == 0 %}Presentación de respaldo{% else %}Requerimiento cubierto: {{ detalle.metraje_requerido|floatformat:3 }} m{% endif %}</div>
+                  {% if not detalle.devolucion_longitudinal_visual %}<div>Presentación entregada: {{ detalle.unidad.get_estado_uso_display }}</div>{% endif %}
+                </div>
+                {% if detalle.retorno_resuelto %}<span class="badge text-bg-success">Conciliada</span>{% else %}<span class="badge text-bg-warning">Pendiente</span>{% endif %}
+              </div>
+              {% if detalle.devolucion_longitudinal_visual %}
+              <div class="row g-3 mb-3">
+                <div class="col-md-4"><span class="small text-muted d-block">Recuperado</span><strong>{{ detalle.devolucion_longitudinal_visual.metraje_recuperado|floatformat:3 }} m</strong></div>
+                <div class="col-md-4"><span class="small text-muted d-block">Diferencia</span><strong>{{ detalle.devolucion_longitudinal_visual.metraje_diferencia|floatformat:3 }} m</strong></div>
+                <div class="col-md-4"><span class="small text-muted d-block">Destino</span><strong>{% if not detalle.devolucion_longitudinal_visual.metraje_diferencia %}Devolución completa · sin diferencia{% else %}{{ detalle.devolucion_longitudinal_visual.get_destino_diferencia_display }}{% endif %}</strong></div>
+              </div>
+              {% for presentacion in detalle.devolucion_longitudinal_visual.presentaciones_recuperadas %}
+                <div class="small">{{ presentacion.identificador }} · {% if presentacion.estado_uso == 'NUEVO' %}Bobina nueva{% elif presentacion.estado_uso == 'USADO' %}Bobina usada{% else %}Pedacería{% endif %} · {{ presentacion.metraje }} m</div>
+              {% endfor %}
+              {% if not detalle.retorno_resuelto %}
+              <label class="form-check mt-3"><input class="form-check-input js-long-seleccionar" type="checkbox" name="resolver_longitudinal_{{ detalle.pk }}" value="1"> Justificar diferencia pendiente (sin modificar el inventario)</label>
+              <div class="row g-3 mt-1 js-long-campos">
+                <div class="col-md-5"><label class="form-label">Destino de la diferencia</label><select class="form-select js-long-destino" name="resolver_destino_{{ detalle.pk }}"><option value="PENDIENTE">Selecciona destino</option><option value="CONSUMIDO">Utilizado en el servicio</option><option value="DANADO">Dañado / no recuperable</option><option value="PERDIDO">Perdido</option></select></div>
+                <div class="col-md-7"><label class="form-label">Justificación</label><textarea class="form-control js-long-nota" name="resolver_observacion_{{ detalle.pk }}" rows="2"></textarea></div>
+              </div>
+              {% endif %}
+              {% else %}
+              <div class="dv-helper-box mb-3">
+                <strong><i class="bi bi-lightbulb"></i> Cómo capturar esta presentación</strong>
+                <ol class="mb-0">
+                  <li>Activa la casilla para indicar que vas a registrar esta presentación.</li>
+                  <li>Escribe cuánto regresó de la presentación original.</li>
+                  <li>Si regresaron tramos separados, captura una pedacería por línea.</li>
+                  <li>Indica el destino de la diferencia y agrega una observación si hace falta.</li>
+                </ol>
+              </div>
+              <label class="form-check mb-3 dv-main-toggle"><input class="form-check-input js-long-seleccionar" type="checkbox" name="procesar_longitudinal_{{ detalle.pk }}" value="1"> Registrar regreso de esta presentación</label>
+              <div class="row g-3 js-long-campos">
+                <div class="col-md-4">
+                  <label class="form-label" for="metrajeRecuperado{{ detalle.pk }}">Metraje restante en la presentación original</label>
+                  <div class="input-group"><input class="form-control js-long-principal" id="metrajeRecuperado{{ detalle.pk }}" name="metraje_recuperado_{{ detalle.pk }}" type="number" min="0" max="{{ detalle.metraje_fisico|unlocalize }}" step="0.001" placeholder="Ej. 250"><span class="input-group-text">m</span></div>
+                  <div class="form-text">Escribe 0 si no regresa la presentación original.</div>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="tramosRecuperados{{ detalle.pk }}">Pedacerías separadas que regresan</label>
+                  <textarea class="form-control js-long-tramos" id="tramosRecuperados{{ detalle.pk }}" name="tramos_recuperados_{{ detalle.pk }}" rows="3" placeholder="10&#10;15&#10;17"></textarea>
+                  <div class="form-text">Un metraje en metros por línea. Cada tramo recibe su identificador propio.</div>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="existenciaDestino{{ detalle.pk }}">Ubicación de regreso (todas las piezas)</label>
+                  <select class="form-select" id="existenciaDestino{{ detalle.pk }}" name="existencia_destino_{{ detalle.pk }}">
+                    {% for existencia in detalle.existencias_destino %}<option value="{{ existencia.pk }}" {% if existencia.pk == detalle.existencia_origen_id %}selected{% endif %}>{{ existencia.ubicacion.etiqueta_completa }}</option>{% endfor %}
+                  </select>
+                </div>
+                <div class="col-md-5">
+                  <label class="form-label" for="destinoDiferencia{{ detalle.pk }}">Destino de la diferencia</label>
+                  <select class="form-select js-long-destino" id="destinoDiferencia{{ detalle.pk }}" name="destino_diferencia_{{ detalle.pk }}">
+                    <option value="PENDIENTE">Pendiente de aclarar</option><option value="CONSUMIDO">Utilizado en el servicio</option><option value="DANADO">Dañado / no recuperable</option><option value="PERDIDO">No regresó / perdido</option>
+                  </select>
+                </div>
+                <div class="col-md-7"><label class="form-label" for="observacionLong{{ detalle.pk }}">Observaciones de conciliación</label><textarea class="form-control js-long-nota" id="observacionLong{{ detalle.pk }}" name="observaciones_longitudinal_{{ detalle.pk }}" rows="2" placeholder="Justifica la diferencia"></textarea></div>
+                <div class="col-12"><div class="row g-2 bg-light rounded p-3">
+                  <div class="col-md-3">Presentación que regresa: <strong class="js-long-estado">—</strong></div>
+                  <div class="col-md-3">Total recuperado: <strong class="js-long-recuperado">—</strong></div>
+                  <div class="col-md-3">Diferencia: <strong class="js-long-diferencia">—</strong></div>
+                  <div class="col-md-3">Consumo del servicio: <strong class="js-long-consumo">—</strong></div>
+                  <div class="col-12 text-danger small js-long-error" role="alert"></div>
+                </div></div>
+              </div>
+              {% endif %}
+            </article>
+            {% endfor %}
+          </div>
+        </section>
+        {% endif %}
+
         <div class="devolucion-lista">
+
+            <div class="dv-section-title dv-section-title-inline">
+                <span class="dv-section-step">Paso 2</span>
+                <div>
+                    <h2>Conciliar partidas convencionales</h2>
+                    <p>Distribuye cada cantidad pendiente entre regresó, se utilizó, se dañó, quedó incompleta o no regresó.</p>
+                </div>
+            </div>
 
 
             {% for detalle in detalles %}
@@ -677,12 +810,13 @@
 
             {% empty %}
 
-
+                {% if not detalles_longitudinales %}
                 <div class="alert alert-secondary">
 
                     Este vale no contiene partidas.
 
                 </div>
+                {% endif %}
 
 
             {% endfor %}
@@ -696,7 +830,15 @@
              OBSERVACIONES GENERALES
         ====================================================== -->
 
-        <section class="devolucion-observaciones-generales">
+        <section class="devolucion-observaciones-generales" id="seccionObservaciones">
+
+            <div class="dv-section-title dv-section-title-inline">
+                <span class="dv-section-step">Paso 3</span>
+                <div>
+                    <h2>Observaciones generales</h2>
+                    <p>Usa este espacio para resumir condiciones del regreso, incidencias o aclaraciones generales.</p>
+                </div>
+            </div>
 
             <label class="form-label"
                    for="observaciones">
@@ -713,10 +855,20 @@
 
         </section>
 
+        <div id="seccionCierre"></div>
         {% if total_disponible_devolucion > 0 or vale.estado == "ENTREGADO" %}
+        <section id="seccionLiberacion" class="dv-liberacion-wrap">
+            <div class="dv-section-title dv-section-title-inline">
+                <span class="dv-section-step">Paso 4</span>
+                <div>
+                    <h2>Liberación de personal y cierre</h2>
+                    <p>Marca solo a quienes ya regresaron. Después guarda avance o confirma la conciliación final.</p>
+                </div>
+            </div>
             {% with preparacion=vale.preparacion liberacion_integrada_regreso=True %}
                 {% include "almacen/preparaciones/partials/liberar_personal.html" %}
             {% endwith %}
+        </section>
         {% endif %}
 
 
@@ -727,7 +879,7 @@
 
         {% if total_disponible_devolucion > 0 %}
 
-            <div class="devolucion-accion">
+            <div class="devolucion-accion" id="seccionConfirmacion">
                 <div class="d-flex flex-wrap gap-2">
                     <button class="btn btn-outline-primary btn-lg"
                             type="submit" name="accion" value="guardar_avance"
@@ -760,7 +912,7 @@
             </div>
 
             {% if vale.estado == "ENTREGADO" %}
-                <div class="devolucion-accion">
+                <div class="devolucion-accion" id="seccionConfirmacion">
                     <button class="btn btn-success btn-lg"
                             type="submit"
                             name="accion"
@@ -1356,7 +1508,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 </script>{% endcomment %}
 
-<script src="{% static 'js/modules/almacen/devolucion_registrar.js' %}?v=2"></script>
+<script src="{% static 'js/modules/almacen/devolucion_registrar.js' %}?v=20261203.guia2"></script>
 <script defer src="{% static 'js/modules/almacen/devolucion_ui2.js' %}?v=20261128.enter1"></script>
 <script defer src="{% static 'js/modules/almacen/devolucion_camara_general.js' %}?v=20261124.1"></script>
 

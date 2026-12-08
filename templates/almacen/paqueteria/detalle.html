@@ -12,7 +12,7 @@
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/paqueteria.css' %}?v=20261124.3">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/paqueteria.css' %}?v=20261207.paq1">
 {% endblock %}
 
 {% block content %}
@@ -43,11 +43,11 @@
     </div>
     <div class="sipres-panel__body">
       <div class="paqueteria-resumen">
-        <div><span>Estado</span><strong><span class="sipres-badge paqueteria-estado paqueteria-estado--{{ paquete.estado|lower }}">{{ paquete.get_estado_display }}</span></strong></div>
+        <div><span>Estado</span><strong><span class="sipres-badge paqueteria-estado paqueteria-estado--{{ paquete.estado|lower }}">{{ estado_operativo }}</span></strong></div>
         <div><span>Clasificación</span><strong>{{ paquete.get_clasificacion_display }}</strong></div>
         <div><span>Almacén receptor</span><strong>{{ paquete.almacen_receptor }}</strong></div>
-        <div><span>Resguardo</span><strong>{{ paquete.ubicacion_resguardo|default:"Sin asignar" }}</strong></div>
-        <div><span>Destinatario</span><strong>{{ paquete.trabajador_destinatario.nombre_completo|default:"Sin identificar" }}</strong></div>
+        {% if paquete.clasificacion != 'REABASTECIMIENTO' or not paquete.orden_compra_esperada_id %}<div><span>Resguardo</span><strong>{{ paquete.ubicacion_resguardo|default:"Sin asignar" }}</strong></div>{% endif %}
+        {% if paquete.clasificacion != 'REABASTECIMIENTO' %}<div><span>Destinatario</span><strong>{{ paquete.trabajador_destinatario.nombre_completo|default:"Consultar destino por partida" }}</strong></div>{% endif %}
         <div><span>Recibido</span><strong>{{ paquete.fecha_recepcion|date:"d/m/Y H:i" }}</strong></div>
       </div>
     </div>
@@ -62,7 +62,7 @@
         </div>
       </div>
       <div class="sipres-panel__body">
-        <p>Orden <strong>{{ paquete.orden_compra_esperada.folio }}</strong> de <strong>{{ paquete.orden_compra_esperada.proveedor.nombre }}</strong>.</p>
+        {% include 'almacen/paqueteria/_pedido_contexto.html' with orden_contextual=paquete.orden_compra_esperada %}
         {% if recepcion_compra %}
           <p class="sipres-alert sipres-alert-success mb-0">Recepción física vinculada y cuantificada. Inventario independiente.</p>
         {% else %}
@@ -86,11 +86,11 @@
               class="sipres-form paqueteria-detail-form">
           {% csrf_token %}
           {% for field in identificacion_form %}
-            <div class="paqueteria-field">
+            {% if not field.field.disabled %}<div class="paqueteria-field">
               <label for="{{ field.id_for_label }}">{{ field.label }}</label>
               {{ field }}
               {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
-            </div>
+            </div>{% endif %}
           {% endfor %}
           <button class="sipres-btn sipres-btn-primary" type="submit">
             <i class="bi bi-save" aria-hidden="true"></i>
@@ -123,7 +123,9 @@
               action="{% url 'almacen:paqueteria_evidencia' paquete.pk %}?embed=1"
               class="sipres-form paqueteria-evidencia-form paqueteria-detail-form">
           {% csrf_token %}
-          {{ evidencia_form.as_p }}
+          <div class="paqueteria-field"><label for="{{ evidencia_form.tipo.id_for_label }}">Tipo</label>{{ evidencia_form.tipo }}</div>
+          {% include 'almacen/paqueteria/_foto.html' with field=evidencia_form.archivo %}
+          <div class="paqueteria-field"><label for="{{ evidencia_form.observaciones.id_for_label }}">Observaciones</label>{{ evidencia_form.observaciones }}</div>
           <button class="sipres-btn sipres-btn-secondary" type="submit">
             <i class="bi bi-plus-circle" aria-hidden="true"></i>
             Agregar evidencia
@@ -133,11 +135,11 @@
     </section>
   </div>
 
-  {% if paquete.clasificacion == 'REABASTECIMIENTO' %}
+  {% if paquete.clasificacion == 'REABASTECIMIENTO' or paquete.orden_compra_esperada_id and paquete.clasificacion == 'SERVICIO' or paquete.orden_compra_esperada_id and paquete.clasificacion == 'MIXTO' %}
     <section class="sipres-panel sipres-panel--table paqueteria-detail-panel" aria-labelledby="paqueteriaReabastecimientoTitulo">
       <div class="sipres-panel__header">
         <div>
-          <h2 id="paqueteriaReabastecimientoTitulo"><i class="bi bi-boxes" aria-hidden="true"></i> Reabastecimiento</h2>
+          <h2 id="paqueteriaReabastecimientoTitulo"><i class="bi bi-boxes" aria-hidden="true"></i> Contenido recibido</h2>
           <p>Contenido físico identificado y destino de resguardo.</p>
         </div>
       </div>
@@ -160,11 +162,17 @@
                 action="{% url 'almacen:paqueteria_contenido' paquete.pk %}?embed=1"
                 class="sipres-form paqueteria-inline-form">
             {% csrf_token %}
-            {{ contenido_form.as_p }}
+            {% for field in contenido_form %}
+              <div class="paqueteria-field" {% if field.name == 'ubicacion_destino' %}data-paq-ubicacion{% endif %}>
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                {% if field.name == 'ubicacion_destino' %}<span data-paq-ubicacion-auto class="paqueteria-help" aria-live="polite"></span>{% endif %}
+              </div>
+            {% endfor %}
+            {{ contenido_form.ubicaciones_automaticas|json_script:"paqUbicacionesAutomaticas" }}
             <button class="sipres-btn sipres-btn-secondary" type="submit">Agregar producto</button>
           </form>
           {% tiene_permiso request.user 'ALMACEN' 'ajustar_inventario' as puede_autorizar %}
-          {% if puede_autorizar %}
+          {% if puede_autorizar and puede_iniciar_ingreso %}
             <form method="post" action="{% url 'almacen:paqueteria_ingresar_inventario' paquete.pk %}?embed=1" class="paqueteria-single-action">
               {% csrf_token %}
               <button class="sipres-btn sipres-btn-success" type="submit">
@@ -203,7 +211,7 @@
     <div class="sipres-alert sipres-alert-success">Entregado a {{ paquete.entrega.recibido_por_nombre }} el {{ paquete.entrega.fecha_entrega|date:"d/m/Y H:i" }}.</div>
   {% endif %}
 
-  {% if paquete.clasificacion == 'REABASTECIMIENTO' %}
+  {% if paquete.clasificacion == 'REABASTECIMIENTO' or paquete.orden_compra_esperada_id and paquete.clasificacion == 'SERVICIO' or paquete.orden_compra_esperada_id and paquete.clasificacion == 'MIXTO' %}
     <section class="sipres-panel paqueteria-detail-panel" aria-labelledby="paqueteriaComprasTitulo">
       <div class="sipres-panel__header">
         <div>
@@ -308,17 +316,19 @@
         {% elif paquete.estado != 'INGRESADO_INVENTARIO' and paquete.estado != 'CANCELADO' %}
           {% tiene_permiso request.user 'ALMACEN' 'preparar_material' as puede_vincular_compra %}
           {% if puede_vincular_compra %}
-            <form method="get" class="paqueteria-detail-form paqueteria-link-form">
+            {% if not envios_compra %}
+              <p class="sipres-alert sipres-alert-warning">Llegada registrada. No hay un envío aplicable con saldo pendiente. Compras debe revisar el seguimiento; no registres otra llegada para este paquete.</p>
+            {% elif not envio_unico %}<form method="get" class="paqueteria-detail-form paqueteria-link-form">
               <input type="hidden" name="embed" value="1">
               <label for="envio_compra">Envío de Compras</label>
               <select id="envio_compra" name="envio_compra" class="sipres-select" required>
                 <option value="">Seleccionar envío</option>
                 {% for envio in envios_compra %}
-                  <option value="{{ envio.pk }}" {% if envio_compra_seleccionado.pk == envio.pk %}selected{% endif %}>{{ envio.orden.folio }} · envío #{{ envio.pk }}</option>
+                  <option value="{{ envio.pk }}" {% if envio_compra_seleccionado.pk == envio.pk %}selected{% endif %}>{{ envio.orden.folio }} · envío #{{ envio.pk }}{% if envio.guia %} · Guía {{ envio.guia }}{% endif %}</option>
                 {% endfor %}
               </select>
               <button class="sipres-btn sipres-btn-secondary" type="submit">Mostrar partidas</button>
-            </form>
+            </form>{% endif %}
             {% if envio_compra_seleccionado %}
               <form method="post"
                     action="{% url 'almacen:paqueteria_vincular_compra' paquete.pk %}?embed=1"
@@ -327,13 +337,13 @@
                 <input type="hidden" name="envio_id" value="{{ envio_compra_seleccionado.pk }}">
                 <div class="sipres-table-wrap">
                   <table class="sipres-table paqueteria-detail-table">
-                    <thead><tr><th>Material</th><th>Enviado</th><th>Recibido</th><th>Aceptado</th><th>Rechazado</th></tr></thead>
+                    <thead><tr><th>Material</th><th>Pendiente físico del envío</th><th>Recibido</th><th>Aceptado</th><th>Rechazado</th></tr></thead>
                     <tbody>
-                      {% for partida in envio_compra_seleccionado.partidas.all %}
+                      {% for partida in envio_compra_seleccionado.partidas_pendientes %}
                         <tr>
                           <td>{{ partida.partida_orden.descripcion }}</td>
-                          <td>{{ partida.cantidad_enviada }}</td>
-                          <td><input type="number" name="recibida_{{ partida.pk }}" min="0" max="{{ partida.cantidad_enviada }}" step="0.01" value="0" required></td>
+                          <td>{{ partida.pendiente }}</td>
+                          <td><input type="number" name="recibida_{{ partida.pk }}" min="0" max="{{ partida.pendiente|stringformat:'f' }}" step="0.01" value="0" required></td>
                           <td><input type="number" name="aceptada_{{ partida.pk }}" min="0" step="0.01" value="0" required></td>
                           <td><input type="number" name="rechazada_{{ partida.pk }}" min="0" step="0.01" value="0" required></td>
                         </tr>
@@ -374,5 +384,7 @@
       </ol>
     </div>
   </section>
+  {% include 'almacen/paqueteria/_camara.html' %}
 </main>
 {% endblock %}
+{% block extra_js %}<script src="{% static 'js/modules/almacen/paqueteria_camara.js' %}?v=20261207.paq1"></script>{% endblock %}

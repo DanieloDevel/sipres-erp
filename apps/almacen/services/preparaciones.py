@@ -8,6 +8,7 @@ from django.utils import timezone
 from apps.almacen.models import (
     PreparacionServicioAlmacen,
     PreparacionServicioDetalle,
+    ReservaLongitudinalAlmacen,
     ReservaMaterialAlmacen,
 )
 
@@ -250,6 +251,15 @@ def cerrar_preparacion_para_entrega(preparacion_id, usuario=None):
                     reservas__estado=ReservaMaterialAlmacen.Estado.ACTIVA
                 ).values_list("reservas__cantidad", flat=True),
                 CERO,
+            ) + sum(
+                preparacion.detalles.filter(
+                    reservas_longitudinales__estado=(
+                        ReservaLongitudinalAlmacen.Estado.ACTIVA
+                    )
+                ).values_list(
+                    "reservas_longitudinales__metraje_aplicado", flat=True
+                ),
+                CERO,
             ),
             sin_cambios=True,
         )
@@ -273,7 +283,7 @@ def cerrar_preparacion_para_entrega(preparacion_id, usuario=None):
 
     detalles = list(
         PreparacionServicioDetalle.objects.select_for_update()
-        .select_related("detalle_requisicion")
+        .select_related("detalle_requisicion", "producto")
         .filter(preparacion=preparacion)
         .order_by("pk")
     )
@@ -302,6 +312,23 @@ def cerrar_preparacion_para_entrega(preparacion_id, usuario=None):
         reservado_por_detalle.setdefault(reserva.detalle_preparacion_id, CERO)
         reservado_por_detalle[reserva.detalle_preparacion_id] += reserva.cantidad
 
+    reservas_longitudinales = list(
+        ReservaLongitudinalAlmacen.objects.select_for_update()
+        .filter(
+            detalle_preparacion__preparacion=preparacion,
+            estado=ReservaLongitudinalAlmacen.Estado.ACTIVA,
+        )
+        .order_by("detalle_preparacion_id", "unidad_id", "pk")
+    )
+    reservado_longitudinal_por_detalle = {}
+    for reserva in reservas_longitudinales:
+        reservado_longitudinal_por_detalle.setdefault(
+            reserva.detalle_preparacion_id, CERO
+        )
+        reservado_longitudinal_por_detalle[
+            reserva.detalle_preparacion_id
+        ] += reserva.metraje_aplicado
+
     detalles_omitidos_ids = {
         detalle.pk
         for detalle in detalles
@@ -309,6 +336,7 @@ def cerrar_preparacion_para_entrega(preparacion_id, usuario=None):
     }
     if any(
         reservado_por_detalle.get(detalle_id, CERO) > CERO
+        or reservado_longitudinal_por_detalle.get(detalle_id, CERO) > CERO
         for detalle_id in detalles_omitidos_ids
     ):
         raise ErrorCierrePreparacion(
@@ -320,7 +348,10 @@ def cerrar_preparacion_para_entrega(preparacion_id, usuario=None):
 
     for detalle in detalles_operativos:
         objetivo = detalle.cantidad_objetivo or CERO
-        reservado = reservado_por_detalle.get(detalle.pk, CERO)
+        if detalle.producto_id and detalle.producto.control_longitudinal:
+            reservado = reservado_longitudinal_por_detalle.get(detalle.pk, CERO)
+        else:
+            reservado = reservado_por_detalle.get(detalle.pk, CERO)
         total_reservado += reservado
 
         if (

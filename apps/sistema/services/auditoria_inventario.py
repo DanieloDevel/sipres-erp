@@ -70,7 +70,10 @@ for accion in ACCIONES:
                            "cantidad_devuelta", "cantidad_utilizada", "cantidad_sobrante",
                            "cantidad_merma"),
                 "atributos": ("codigo", "nombre", "activo", "ubicacion_predeterminada_id",
-                              "almacen_id", "oculta_en_listado", "origen_oculto"),
+                              "almacen_id", "oculta_en_listado", "origen_oculto") + (
+                    ("modalidad_inventario", "control_longitudinal", "unidad_id")
+                    if accion in ("PRODUCTO_ALMACEN_CREADO", "PRODUCTO_ALMACEN_EDITADO") else ()
+                ),
             },
             "despues": {
                 "estado": ("codigo", "anulada", "vale", "incidencia", "correccion"),
@@ -78,7 +81,10 @@ for accion in ACCIONES:
                            "cantidad_devuelta", "cantidad_utilizada", "cantidad_sobrante",
                            "cantidad_merma"),
                 "atributos": ("codigo", "nombre", "activo", "ubicacion_predeterminada_id",
-                              "almacen_id", "oculta_en_listado", "origen_oculto"),
+                              "almacen_id", "oculta_en_listado", "origen_oculto") + (
+                    ("modalidad_inventario", "control_longitudinal", "unidad_id")
+                    if accion in ("PRODUCTO_ALMACEN_CREADO", "PRODUCTO_ALMACEN_EDITADO") else ()
+                ),
             },
         },
     )

@@ -1,4 +1,10 @@
 from decimal import Decimal
+from io import BytesIO
+from uuid import uuid4
+import warnings
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image, ImageOps
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -13,6 +19,8 @@ from apps.core.validadores_archivos import validar_archivo_privado
 
 from .recepcion_fisica import (
     clasificacion_pedido_esperado,
+    contexto_pedido_esperado,
+    ubicacion_habitual_stock,
     obtener_almacen_receptor_paqueteria,
 )
 
@@ -41,6 +49,50 @@ def validar_evidencia_paquete(archivo):
         validar_archivo_privado(archivo, requerido=True, max_bytes=TAMANO_MAXIMO)
     except ValidationError as error:
         raise ErrorPaqueteria(" ".join(error.messages)) from error
+
+
+
+def normalizar_evidencia_paquete(archivo):
+    """Decodificar por contenido, quitar metadatos y guardar PNG real.
+
+    No cambia el validador compartido con Entregas Internas. Límite de
+    entrada/salida y de píxeles para evitar imágenes desproporcionadas.
+    """
+    if not archivo or not 0 < getattr(archivo, 'size', 0) <= TAMANO_MAXIMO:
+        raise ErrorPaqueteria('Selecciona una fotografía válida de hasta 15 MB.')
+    formatos = {'JPEG', 'PNG', 'WEBP', 'BMP', 'TIFF', 'GIF', 'AVIF', 'HEIF', 'HEIC', 'JPEG2000', 'MPO'}
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', Image.DecompressionBombWarning)
+            archivo.seek(0)
+            with Image.open(archivo) as imagen:
+                if imagen.format not in formatos or imagen.width * imagen.height > 40_000_000:
+                    raise ErrorPaqueteria('Formato fotográfico no compatible o imagen superior a 40 megapíxeles.')
+                imagen.verify()
+            archivo.seek(0)
+            with Image.open(archivo) as imagen:
+                imagen.load()
+                orientada = ImageOps.exif_transpose(imagen)
+                modo = 'RGBA' if 'A' in orientada.getbands() or 'transparency' in orientada.info else 'RGB'
+                convertida = orientada.convert(modo)
+                # Copia sin EXIF, GPS, perfiles ni otros metadatos de origen.
+                foto = Image.new(modo, convertida.size)
+                foto.paste(convertida)
+                foto.thumbnail((4096, 4096), Image.Resampling.LANCZOS)
+                while True:
+                    salida = BytesIO()
+                    foto.save(salida, format='PNG')
+                    if salida.tell() <= TAMANO_MAXIMO:
+                        return SimpleUploadedFile(f'{uuid4().hex}.png', salida.getvalue(), content_type='image/png')
+                    if max(foto.size) <= 640:
+                        raise ErrorPaqueteria('No se pudo ajustar la fotografía al límite de almacenamiento.')
+                    foto.thumbnail(tuple(max(1, int(d * .8)) for d in foto.size), Image.Resampling.LANCZOS)
+    except ErrorPaqueteria:
+        raise
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise ErrorPaqueteria('No se pudo leer la fotografía. Usa una imagen fotográfica válida compatible con el servidor.') from exc
+    finally:
+        archivo.seek(0)
 
 
 def _historial(paquete, usuario, accion, anterior, detalle=""):
@@ -79,8 +131,10 @@ def estado_operativo_paquete(paquete):
 
 @transaction.atomic
 def registrar_paquete(*, form, usuario):
-    for nombre in ("evidencia_caja", "evidencia_etiqueta", "evidencia_contenido"):
-        validar_evidencia_paquete(form.cleaned_data[nombre])
+    evidencias = {
+        nombre: normalizar_evidencia_paquete(form.cleaned_data[nombre])
+        for nombre in ("evidencia_caja", "evidencia_etiqueta", "evidencia_contenido")
+    }
     paquete = form.save(commit=False)
     receptor = obtener_almacen_receptor_paqueteria()
     if receptor is None:
@@ -96,6 +150,12 @@ def registrar_paquete(*, form, usuario):
             raise ErrorPaqueteria("La orden ya no está confirmada y no puede identificarse como entrega esperada.")
         if paquete.clasificacion != clasificacion_pedido_esperado(orden):
             raise ErrorPaqueteria("La clasificación del paquete no coincide con los destinos de la orden de Compras.")
+        paquete.trabajador_destinatario = contexto_pedido_esperado(orden)["destinatario"]
+        paquete.descripcion_contenido = ", ".join(
+            f"{p.cantidad:g} {p.unidad} · {p.descripcion}" for p in orden.partidas.all()
+        )
+        if paquete.clasificacion == PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
+            paquete.ubicacion_resguardo = None
     paquete.recibido_por = usuario
     paquete.estado = estado_operativo_paquete(paquete)
     paquete.save()
@@ -105,12 +165,14 @@ def registrar_paquete(*, form, usuario):
         (EvidenciaPaqueteAlmacen.Tipo.CONTENIDO, "evidencia_contenido"),
     ):
         EvidenciaPaqueteAlmacen.objects.create(
-            paquete=paquete, tipo=tipo, archivo=form.cleaned_data[nombre], cargada_por=usuario,
+            paquete=paquete, tipo=tipo, archivo=evidencias[nombre], cargada_por=usuario,
         )
     _historial(paquete, usuario, "RECEPCION", "", "Paquete recibido con evidencias iniciales.")
     if paquete.clasificacion == PaqueteAlmacen.Clasificacion.TRABAJADOR:
         _notificar_trabajador(paquete)
     if paquete.orden_compra_esperada_id:
+        from apps.compras.services.recepciones import envios_aplicables
+        falta_envio = not envios_aplicables(orden.pk).exists()
         notificar_evento_flujo(
             evento="PAQUETE_ESPERADO_RECIBIDO_ALMACEN",
             referencia_id=paquete.pk,
@@ -119,6 +181,7 @@ def registrar_paquete(*, form, usuario):
                 f"Almacén registró el paquete {paquete.folio} correspondiente al pedido "
                 f"{orden.folio} de {orden.proveedor.nombre}. La llegada física está documentada, "
                 "pero falta cuantificar/validar el contenido. No se ha ingresado inventario."
+                + (" No hay un envío aplicable con saldo físico: Compras debe revisar el seguimiento antes de vincular la recepción." if falta_envio else "")
             ),
             modulo_origen="ALMACEN",
             modulo_destino=NotificacionSistema.ModuloDestino.COMPRAS,
@@ -151,6 +214,10 @@ def actualizar_identificacion(*, paquete_id, form, usuario):
             raise ErrorPaqueteria("No puedes reclasificar una entrega esperada de Compras.")
         if actualizado.almacen_receptor_id != paquete.almacen_receptor_id:
             raise ErrorPaqueteria("No puedes cambiar el almacén de esta entrega esperada.")
+        if actualizado.trabajador_destinatario_id != paquete.trabajador_destinatario_id:
+            raise ErrorPaqueteria("El destinatario de la orden no se modifica desde Paquetería.")
+        if actualizado.descripcion_contenido != paquete.descripcion_contenido:
+            raise ErrorPaqueteria("El contenido esperado proviene de la orden de Compras.")
     if hasattr(paquete, "recepcion_compra"):
         if actualizado.clasificacion != paquete.clasificacion:
             raise ErrorPaqueteria(
@@ -203,7 +270,7 @@ def actualizar_identificacion(*, paquete_id, form, usuario):
 
 @transaction.atomic
 def agregar_evidencia(*, paquete_id, tipo, archivo, observaciones, usuario):
-    validar_evidencia_paquete(archivo)
+    archivo = normalizar_evidencia_paquete(archivo)
     paquete = PaqueteAlmacen.objects.select_for_update().get(pk=paquete_id)
     evidencia = EvidenciaPaqueteAlmacen.objects.create(
         paquete=paquete, tipo=tipo, archivo=archivo,
@@ -289,6 +356,11 @@ def ingresar_reabastecimiento(*, paquete_id, usuario):
         ).filter(pk=item.ubicacion_destino_id).first()
         if not producto:
             raise ErrorPaqueteria("Uno de los productos ya no está operativo.")
+        if producto.es_longitudinal:
+            raise ErrorPaqueteria(
+                "El ingreso convencional no aplica a un producto longitudinal "
+                "(regularizado o pendiente); registra cada unidad física."
+            )
         if (
             not ubicacion
             or not ubicacion.es_operativa

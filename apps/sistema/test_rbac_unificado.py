@@ -696,17 +696,33 @@ class NucleoRBACUnificadoTests(TestCase):
             usuario=self.superusuario,
             accion="FINANZAS.MODULO.VER",
         )
-        emisor = comparar_autorizacion(
-            usuario=self.superusuario,
-            accion="FINANZAS.EMISOR.ADMINISTRAR",
-        )
-
         self.assertEqual(acceso.estado, EstadoComparacion.EQUIVALENTE)
         self.assertTrue(acceso.heredada.permitido)
         self.assertTrue(acceso.nueva.permitido)
-        self.assertEqual(emisor.estado, EstadoComparacion.EQUIVALENTE)
-        self.assertFalse(emisor.heredada.permitido)
-        self.assertFalse(emisor.nueva.permitido)
+
+        # El servicio fiscal operativo permite al superusuario activo;
+        # el evaluador institucional en sombra conserva el requisito de rol.
+        for accion in (
+            "FINANZAS.EMISOR.ADMINISTRAR",
+            "FINANZAS.CONFIGURACION_FISCAL.ADMINISTRAR",
+        ):
+            with self.subTest(accion=accion):
+                comparacion = comparar_autorizacion(
+                    usuario=self.superusuario, accion=accion,
+                )
+                self.assertEqual(
+                    comparacion.estado,
+                    EstadoComparacion.CAMBIO_INSTITUCIONAL_PREVISTO,
+                )
+                self.assertEqual(
+                    comparacion.motivo,
+                    "RESTRICCION_INSTITUCIONAL_APROBADA_NO_ACTIVA",
+                )
+                self.assertTrue(comparacion.heredada.permitido)
+                self.assertFalse(comparacion.nueva.permitido)
+                self.assertEqual(
+                    comparacion.nueva.motivo, "REQUIERE_REPRESENTANTE_LEGAL",
+                )
 
     def test_modo_sombra_cubre_operaciones_finanzas_por_nivel(self):
         self.habilitar_finanzas(

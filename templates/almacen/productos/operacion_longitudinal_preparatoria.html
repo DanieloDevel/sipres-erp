@@ -1,0 +1,22 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_detail.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/medicion_longitudinal.css' %}">
+{% endblock %}
+{% block content %}
+<div class="almacen-page almacen-producto-detalle sipres-ui2-approved longitudinal-ui1">
+<header class="producto-ficha-encabezado"><div class="producto-ficha-encabezado__texto"><span class="producto-ficha-eyebrow">Almacén / Inventario longitudinal</span><h1>{{ titulo }}</h1><div class="producto-ficha-meta"><span>{{ producto.codigo }}</span><span>{{ producto.nombre }}</span></div></div><a class="btn btn-outline-secondary" href="{% url 'almacen:producto_detail' producto.pk %}?embed=1#unidadesLongTitulo">Volver al producto</a></header>
+<div class="alert alert-warning">El registro físico todavía no modifica el saldo convencional ni se utiliza en reservas o salidas.</div>
+{% if not unidad and not usa_mapa %}<p>Selecciona la última medición completa del producto. No se acumulan mediciones históricas.</p>{% endif %}
+{% if unidad %}<div class="alert alert-info">{{ unidad.identificador }} · Metraje inicial {{ unidad.metraje_inicial|floatformat:3 }} m · Metraje actual {{ unidad.metraje_actual|floatformat:3 }} m · {{ unidad.ubicacion_fisica.etiqueta_completa }}</div>{% endif %}
+<section class="producto-ficha-panel"><div class="producto-ficha-panel__encabezado"><h2>Datos de la operación</h2></div><div class="producto-ficha-panel__contenido">
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}
+{% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+<div id="medicion-filas"><div class="medicion-fila">
+{% for field in form.visible_fields %}<div class="mb-3">{{ field.label_tag }}{% if field.name == 'ubicacion' %}<div class="long-location-control">{{ field }}<button type="button" class="btn btn-outline-primary long-map-open" aria-label="Buscar ubicación en mapa" aria-haspopup="dialog"><i class="bi bi-map"></i> Mapa</button></div>{% else %}{{ field }}{% endif %}{{ field.errors }}</div>{% endfor %}
+</div></div><button class="btn btn-primary" type="submit">Guardar</button></form></div></section></div>
+{% if usa_mapa %}{{ ubicaciones_mapa|json_script:'long-map-data' }}{% include 'almacen/partials/modal_mapa_rack.html' with modo_seleccion=True selector_longitudinal=True %}<script src="{% static 'js/modules/almacen/medicion_longitudinal_mapa.js' %}?v=20261202.ui2" defer></script>{% endif %}
+{% endblock %}

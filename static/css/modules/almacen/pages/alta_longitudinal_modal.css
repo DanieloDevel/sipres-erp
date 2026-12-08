@@ -1,0 +1,5 @@
+#altaLongitudinalModal .modal-dialog{max-width:600px}
+#altaLongitudinalModal .alta-long-header{background:#061c68;color:#fff}
+#altaLongitudinalModal .medicion-fila{padding:0;border:0;background:transparent;margin:0}
+#altaLongitudinalModal .medicion-fila>div:last-child{margin-bottom:0!important}
+#altaLongitudinalModal .mapa-rack-modal{z-index:2100}

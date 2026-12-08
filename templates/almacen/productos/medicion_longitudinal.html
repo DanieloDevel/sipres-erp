@@ -1,0 +1,57 @@
+{% extends 'base/base_embed.html' %}
+{% load static navigation_tags %}
+{% block navigation_module %}almacen{% endblock %}{% block navigation_section %}productos{% endblock %}{% block navigation_tab_id %}almacen-productos{% endblock %}
+{% block navigation_context_data %}{% url 'almacen:index' as nav_module_url %}{% url 'almacen:productos' as nav_section_url %}{% sipres_navigation_context 'almacen' 'productos' producto.codigo 'Almacén' nav_module_url 'Productos' nav_section_url 'almacen-productos' %}{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/almacen.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/inventory_ui.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/productos_detail.css' %}?v=20261124.ui2producto">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/medicion_longitudinal.css' %}?v=20261202.ui2">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/components/mapa_racks_selector.css' %}?v=1">
+{% endblock %}
+{% block content %}
+<div class="almacen-page almacen-producto-detalle sipres-ui2-approved longitudinal-ui1">
+  <header class="producto-ficha-encabezado">
+    <div class="producto-ficha-encabezado__texto"><span class="producto-ficha-eyebrow"><i class="bi bi-rulers"></i> Almacén / Productos</span><h1>Medición longitudinal preparatoria</h1><div class="producto-ficha-meta"><span class="producto-ficha-codigo">{{ producto.codigo }}</span><span>{{ producto.nombre }}</span></div></div>
+    <nav class="producto-ficha-acciones"><a class="btn btn-outline-secondary" href="{% url 'almacen:producto_detail' producto.pk %}?embed=1"><i class="bi bi-arrow-left"></i> Volver al producto</a></nav>
+  </header>
+  <section class="producto-ficha-panel mb-3"><div class="producto-ficha-panel__encabezado"><h2><i class="bi bi-box-seam"></i> Producto de referencia</h2></div><div class="producto-ficha-panel__contenido producto-ficha-datos">
+    <div class="producto-ficha-imagen">{% if producto.imagen %}<img src="{{ producto.imagen_url_protegida }}" alt="Imagen del producto">{% elif producto.imagen_referencia_ventas %}<img src="{{ producto.imagen_referencia_ventas_url_protegida }}" alt="Imagen de referencia">{% else %}<div class="producto-ficha-imagen__vacia"><i class="bi bi-box-seam"></i><span>Sin imagen</span></div>{% endif %}</div>
+    <dl class="producto-ficha-lista"><div class="producto-ficha-lista__full"><dt>Producto</dt><dd>{{ producto.nombre }}</dd></div><div><dt>Marca / modelo</dt><dd>{{ producto.marca|default:'—' }} / {{ producto.modelo|default:'—' }}</dd></div><div><dt>Unidad actual</dt><dd>{{ producto.unidad.nombre }}</dd></div></dl>
+  </div></section>
+  <div class="alert alert-warning producto-ficha-aviso" role="alert"><i class="bi bi-exclamation-triangle"></i> Captura preparatoria: no modifica existencias, reservas ni disponibilidad. Utilizar únicamente para materiales longitudinales.</div>
+  {% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
+  <form method="post" id="medicion-longitudinal-form">
+    {% csrf_token %}{{ cabecera.non_field_errors }}{{ cabecera.clave }}{{ cabecera.clave.errors }}
+    <section class="producto-ficha-panel mb-3"><div class="producto-ficha-panel__encabezado"><h2><i class="bi bi-clipboard-data"></i> Registro de medición</h2></div>
+    <div class="producto-ficha-panel__contenido">
+    <div class="longitudinal-kpis" aria-live="polite">
+    <div class="producto-ficha-metrica"><span class="producto-ficha-metrica__etiqueta">Unidades medidas</span><strong id="long-count">0</strong></div>
+    <div class="producto-ficha-metrica"><span class="producto-ficha-metrica__etiqueta">Bobinas nuevas</span><strong id="long-new">0</strong></div>
+    <div class="producto-ficha-metrica"><span class="producto-ficha-metrica__etiqueta">Bobinas usadas</span><strong id="long-used">0</strong></div>
+    <div class="producto-ficha-metrica"><span class="producto-ficha-metrica__etiqueta">Pedacería</span><strong id="long-scrap">0</strong></div>
+    <div class="producto-ficha-metrica producto-ficha-metrica--disponible"><span class="producto-ficha-metrica__etiqueta">Metraje capturado</span><strong id="long-total">0 m</strong><small>Vista previa, no stock</small></div></div>
+    <div class="mb-3">{{ cabecera.justificacion.label_tag }}{{ cabecera.justificacion }}{{ cabecera.justificacion.errors }}</div>
+    {{ filas.management_form }}{{ filas.non_form_errors }}
+    <div id="medicion-filas">
+    {% for fila in filas %}<div class="medicion-fila">{% include 'almacen/productos/_fila_medicion_longitudinal.html' with fila=fila %}</div>{% endfor %}
+    </div>
+    <template id="medicion-fila-vacia"><div class="medicion-fila">{% include 'almacen/productos/_fila_medicion_longitudinal.html' with fila=filas.empty_form %}</div></template>
+    <div class="producto-ficha-acciones longitudinal-actions"><button type="button" id="medicion-agregar" class="btn btn-outline-primary"><i class="bi bi-plus-lg"></i> Agregar bobina o tramo</button>
+    <button type="submit" class="btn btn-primary"><i class="bi bi-floppy"></i> Guardar medición preparatoria</button></div></div></section>
+  </form>
+  <section class="producto-ficha-panel"><div class="producto-ficha-panel__encabezado"><h2><i class="bi bi-clock-history"></i> Últimas mediciones preparatorias (no disponibles para servicio)</h2></div><div class="producto-ficha-panel__contenido">
+  {% for medicion in mediciones %}<div class="card mb-3"><div class="card-body">
+    <h3 class="h6">Captura #{{ medicion.pk }} · {{ medicion.creado_en|date:'d/m/Y H:i' }} · {{ medicion.registrado_por }} · {{ medicion.detalle_medicion|length }} unidades</h3>
+    <p>{{ medicion.justificacion }} · Total medido: <strong>{{ medicion.metraje_verificado|floatformat:'-3u' }} m</strong></p>
+    <p>Saldo registrado al capturar: {{ medicion.cantidad_anterior|floatformat:'-3u' }} {{ medicion.unidad_anterior }}</p>
+    <div class="table-responsive"><table class="table producto-ficha-tabla align-middle mb-0"><thead><tr><th>Estado</th><th>Metraje (m)</th><th>Ubicación</th><th>Observaciones</th></tr></thead><tbody>
+    {% for item in medicion.detalle_medicion %}<tr><td>{% if item.estado == 'NUEVO' %}Bobina nueva{% elif item.estado == 'USADO' %}Bobina usada{% else %}Pedacería{% endif %}</td><td>{{ item.metraje|floatformat:'-3u' }}</td><td>{{ item.ubicacion }}</td><td>{{ item.observaciones }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div></div>{% empty %}<p>Sin mediciones preparatorias.</p>{% endfor %}
+</div>
+{{ ubicaciones_mapa|json_script:"long-map-data" }}
+{% include 'almacen/partials/modal_mapa_rack.html' with modo_seleccion=True selector_longitudinal=True %}
+<script src="{% static 'js/modules/almacen/medicion_longitudinal_mapa.js' %}?v=20261202.ui2" defer></script>
+<script src="{% static 'js/modules/almacen/medicion_longitudinal.js' %}?v=20261201.ui1" defer></script>
+{% endblock %}

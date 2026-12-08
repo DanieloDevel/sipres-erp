@@ -1,0 +1,34 @@
+{# Datos autorizados, no controles de formulario. #}
+<div class="paqueteria-resumen">
+  <div><span>Orden de compra</span><strong>{{ orden_contextual.folio }}</strong></div>
+  <div><span>Proveedor</span><strong>{{ orden_contextual.proveedor.nombre }}</strong></div>
+  {% if almacen_receptor_fijo %}<div><span>Recepción física</span><strong>{{ almacen_receptor_fijo }}</strong></div>{% endif %}
+</div>
+<div class="sipres-table-wrap">
+  <table class="sipres-table paqueteria-detail-table">
+    <thead><tr><th>Material esperado</th><th>Cantidad del pedido</th><th>Motivo</th><th>Destino autorizado</th></tr></thead>
+    <tbody>
+      {% for fila in contexto_pedido.filas %}
+        <tr>
+          <td>{{ fila.partida.descripcion }}</td>
+          <td>{{ fila.cantidad }} {{ fila.partida.unidad }}</td>
+          <td>{{ fila.motivo }}</td>
+          <td>
+            {% if fila.stock %}
+              {% if fila.ubicacion %}
+                <strong><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ fila.ubicacion.etiqueta_completa }}</strong>
+                {% if fila.almacen %}<br><span class="paqueteria-help">Almacén destino: {{ fila.almacen }}</span>{% endif %}
+              {% else %}
+                {{ fila.almacen|default:"Almacén no identificado" }}<br>
+                <span class="paqueteria-help">El sistema no pudo determinar una única ubicación operativa para este producto. Revísala en el catálogo antes del ingreso.</span>
+              {% endif %}
+            {% elif fila.servicio %}
+              {% if fila.requisicion %}{{ fila.requisicion }}<br>{% endif %}
+              <strong>Cotizador: {{ fila.destinatario|default:"No identificado en la requisición" }}</strong>
+            {% else %}<span class="paqueteria-help">Consultar destino con Compras.</span>{% endif %}
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="4">La orden no tiene partidas identificadas.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>

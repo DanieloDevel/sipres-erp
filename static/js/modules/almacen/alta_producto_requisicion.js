@@ -17,6 +17,8 @@ document.addEventListener("DOMContentLoaded", function () {
         validationId = button.dataset.validacionId;
         errorsBox.classList.add("d-none");
         messageBox.classList.add("d-none");
+        const modalidad = form.querySelector("[name='modalidad_inventario']");
+        if (modalidad) modalidad.value = "CONVENCIONAL";
         form.querySelector("[name='nombre']").value = button.dataset.nombre || "";
         form.querySelector("[name='descripcion']").value = button.dataset.descripcion || "";
     });

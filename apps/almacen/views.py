@@ -80,7 +80,7 @@ from difflib import SequenceMatcher
 from decimal import Decimal, InvalidOperation
 
 from django.urls import reverse
-from django.db import IntegrityError, transaction
+from django.db import DataError, IntegrityError, transaction
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET, require_POST
 from django.core.paginator import Paginator
@@ -174,6 +174,17 @@ from .models import (
     ConclusionVisitaAlmacen,
     CorreccionDevolucionAlmacen,
     CompraExternaServicio,
+    DevolucionLongitudinalAlmacenDetalle,
+    ReservaLongitudinalAlmacen,
+    ValeSalidaLongitudinalDetalle,
+)
+from .services.longitudinal_operativo import (
+    ErrorOperacionLongitudinal,
+    liberar_reservas_longitudinales,
+    metraje_pendiente_devolucion_longitudinal,
+    registrar_devolucion_longitudinal,
+    reservar_unidades_longitudinales,
+    unidades_disponibles_detalle,
 )
 
 
@@ -388,6 +399,9 @@ def crear_sugerencias_toma(validacion, producto, cantidad_requerida, tipo_sugere
         validacion=validacion,
         tipo_sugerencia=tipo_sugerencia,
     ).delete()
+
+    if producto.es_longitudinal and not producto.control_longitudinal:
+        return Decimal("0.00"), Decimal("0.00")
 
     cantidad_pendiente = cantidad_requerida
     cantidad_cubierta = Decimal("0.00")
@@ -1690,6 +1704,10 @@ def preparacion_servicio(request, pk):
             "reservas__existencia",
             "reservas__existencia__ubicacion",
             "reservas__existencia__ubicacion__almacen",
+            "reservas_longitudinales",
+            "reservas_longitudinales__unidad",
+            "reservas_longitudinales__unidad__existencia__ubicacion",
+            "reservas_longitudinales__unidad__existencia__ubicacion__almacen",
             "producto__existencias",
             "producto__existencias__ubicacion",
             "producto__existencias__ubicacion__almacen",
@@ -1738,6 +1756,14 @@ def preparacion_servicio(request, pk):
             for reserva in detalle.reservas.all()
             if reserva.estado == reserva.Estado.ACTIVA
         ]
+        detalle.reservas_longitudinales_activas_visual = [
+            reserva
+            for reserva in detalle.reservas_longitudinales.all()
+            if reserva.estado == ReservaLongitudinalAlmacen.Estado.ACTIVA
+        ]
+        detalle.es_longitudinal_operativo = bool(
+            producto and producto.control_longitudinal
+        )
         detalle.reservas_compra_protegida = [
             reserva
             for reserva in detalle.reservas.all()
@@ -1750,14 +1776,40 @@ def preparacion_servicio(request, pk):
         detalle.tiene_compra_protegida = bool(
             detalle.reservas_compra_protegida
         )
-        detalle.cantidad_reservada_actual = sum(
-            (reserva.cantidad for reserva in detalle.reservas_activas_visual),
-            Decimal("0.00"),
-        )
+        if detalle.es_longitudinal_operativo:
+            detalle.clave_reserva_longitudinal = uuid.uuid4()
+            detalle.cantidad_reservada_actual = sum(
+                (
+                    reserva.metraje_aplicado
+                    for reserva in detalle.reservas_longitudinales_activas_visual
+                ),
+                Decimal("0.000"),
+            )
+            detalle.metraje_fisico_reservado = sum(
+                (
+                    reserva.metraje_fisico
+                    for reserva in detalle.reservas_longitudinales_activas_visual
+                ),
+                Decimal("0.000"),
+            )
+            detalle.unidades_longitudinales_disponibles = list(
+                unidades_disponibles_detalle(detalle)
+            )
+        else:
+            detalle.cantidad_reservada_actual = sum(
+                (reserva.cantidad for reserva in detalle.reservas_activas_visual),
+                Decimal("0.00"),
+            )
+            detalle.metraje_fisico_reservado = Decimal("0.000")
+            detalle.unidades_longitudinales_disponibles = []
         detalle.cantidad_pendiente_actual = max(
             detalle.cantidad_apartar - detalle.cantidad_reservada_actual,
             Decimal("0.00"),
         )
+        if detalle.es_longitudinal_operativo:
+            from .services.requisiciones_longitudinales import recomendar_presentaciones
+            detalle.recomendacion_longitudinal = recomendar_presentaciones(
+                detalle.unidades_longitudinales_disponibles, detalle.cantidad_pendiente_actual)
         detalle.esta_apartado = detalle.cantidad_apartar > Decimal(
             "0.00"
         ) and detalle.cantidad_pendiente_actual == Decimal("0.00")
@@ -1788,10 +1840,19 @@ def preparacion_servicio(request, pk):
             # DISPONIBILIDAD TOTAL DEL PRODUCTO
             # ========================================================
 
-            detalle.disponible_actual = sum(
-                (existencia.cantidad_disponible or Decimal("0.00"))
-                for existencia in existencias
-            )
+            if detalle.es_longitudinal_operativo:
+                detalle.disponible_actual = sum(
+                    (
+                        unidad.metraje_actual
+                        for unidad in detalle.unidades_longitudinales_disponibles
+                    ),
+                    Decimal("0.000"),
+                )
+            else:
+                detalle.disponible_actual = sum(
+                    (existencia.cantidad_disponible or Decimal("0.00"))
+                    for existencia in existencias
+                )
 
             # ========================================================
             # CANTIDAD LIBRE QUE QUEDARÍA AL APARTAR EL PENDIENTE
@@ -2629,12 +2690,17 @@ def registrar_devolucion(request, vale_id):
             "detalles__evidencias_devolucion",
             "detalles__detalles_devolucion",
             "detalles__incidencias_devolucion",
+            "detalles_longitudinales__producto",
+            "detalles_longitudinales__unidad",
+            "detalles_longitudinales__existencia_origen__ubicacion",
+            "detalles_longitudinales__detalle_devolucion",
             "instaladores",
         ),
         pk=vale_id,
     )
 
     detalles = list(vale.detalles.all())
+    detalles_longitudinales = list(vale.detalles_longitudinales.all())
     grupos_distribucion = grupos_distribuibles_visita(vale.preparacion)
     es_distribucion_agrupada = (
         request.method == "POST"
@@ -2739,6 +2805,38 @@ def registrar_devolucion(request, vale_id):
                     ),
                 }
 
+        partidas_longitudinales = {}
+        diferencias_longitudinales = {}
+        for detalle in detalles_longitudinales:
+            if request.POST.get(f"resolver_longitudinal_{detalle.pk}") == "1":
+                diferencias_longitudinales[detalle.pk] = {
+                    "destino_diferencia": request.POST.get(f"resolver_destino_{detalle.pk}"),
+                    "observaciones": request.POST.get(f"resolver_observacion_{detalle.pk}"),
+                }
+            if request.POST.get(f"procesar_longitudinal_{detalle.pk}") != "1":
+                continue
+            partidas_longitudinales[detalle.pk] = {
+                "metraje_recuperado": request.POST.get(
+                    f"metraje_recuperado_{detalle.pk}", "0"
+                ),
+                "existencia_destino_id": request.POST.get(
+                    f"existencia_destino_{detalle.pk}",
+                    detalle.existencia_origen_id,
+                ),
+                "crear_tramo_recuperado": (
+                    request.POST.get(f"crear_tramo_{detalle.pk}") == "1"
+                ),
+                "tramos_recuperados": [valor.strip() for valor in request.POST.get(
+                    f"tramos_recuperados_{detalle.pk}", ""
+                ).splitlines() if valor.strip()],
+                "destino_diferencia": request.POST.get(
+                    f"destino_diferencia_{detalle.pk}", "PENDIENTE"
+                ),
+                "observaciones": request.POST.get(
+                    f"observaciones_longitudinal_{detalle.pk}", ""
+                ),
+            }
+
         try:
             accion_formulario = request.POST.get("accion")
             if accion_formulario is not None and accion_formulario not in {"guardar_avance", "confirmar_regreso"}:
@@ -2756,7 +2854,9 @@ def registrar_devolucion(request, vale_id):
             from .services.devoluciones import _normalizar_partidas
 
             hay_movimientos = bool(_normalizar_partidas(partidas))
+            hay_movimientos_longitudinales = bool(partidas_longitudinales)
             resultado = None
+            resultado_longitudinal = None
             cierre_nuevo = False
 
             with transaction.atomic():
@@ -2774,12 +2874,30 @@ def registrar_devolucion(request, vale_id):
                         observaciones=request.POST.get("observaciones"),
                         foto_general=request.FILES.get("foto_general"),
                         finalizar_si_completa=(
-                            es_confirmacion_final or es_solicitud_legacy
+                            (es_confirmacion_final or es_solicitud_legacy)
+                            and not hay_movimientos_longitudinales and not diferencias_longitudinales
                         ),
                     )
-                elif es_confirmacion_final:
+                if diferencias_longitudinales:
+                    from .services.longitudinal_operativo import resolver_diferencias_longitudinales
+                    resolver_diferencias_longitudinales(vale.pk, request.user, diferencias_longitudinales)
+                    resultado_longitudinal = True
+                if hay_movimientos_longitudinales:
+                    resultado_longitudinal = registrar_devolucion_longitudinal(
+                        vale_id=vale.pk,
+                        usuario=request.user,
+                        clave_idempotencia=request.POST.get(
+                            "clave_idempotencia_longitudinal"
+                        ),
+                        partidas=partidas_longitudinales,
+                        observaciones=request.POST.get("observaciones"),
+                        finalizar_si_completa=es_confirmacion_final or es_solicitud_legacy,
+                        foto_general=request.FILES.get("foto_general"),
+                        exigir_evidencia=True,
+                    )
+                elif (es_confirmacion_final and (not hay_movimientos or diferencias_longitudinales)) or (es_solicitud_legacy and diferencias_longitudinales):
                     finalizar_vale_conciliado(vale.pk, request.user)
-                else:
+                elif not hay_movimientos and not diferencias_longitudinales:
                     raise ErrorDevolucionAlmacen(
                         "Captura cantidades para guardar un avance."
                     )
@@ -2844,10 +2962,16 @@ def registrar_devolucion(request, vale_id):
                         )
 
             if resultado is None:
-                messages.success(
-                    request,
-                    "Conciliación confirmada sin nuevos movimientos.",
-                )
+                if resultado_longitudinal:
+                    messages.success(
+                        request,
+                        "La devolución longitudinal quedó registrada.",
+                    )
+                else:
+                    messages.success(
+                        request,
+                        "Conciliación confirmada sin nuevos movimientos.",
+                    )
             elif resultado.sin_cambios:
 
                 messages.info(
@@ -2904,13 +3028,21 @@ def registrar_devolucion(request, vale_id):
                         estado=ValeSalidaAlmacen.Estado.ENTREGADO,
                     )
                     .exclude(pk=vale.pk)
-                    .prefetch_related("detalles__detalles_devolucion", "detalles__incidencias_devolucion")
+                    .prefetch_related(
+                        "detalles__detalles_devolucion",
+                        "detalles__incidencias_devolucion",
+                        "detalles_longitudinales__detalle_devolucion",
+                    )
                     .order_by("numero_salida", "pk")
                 ):
                     if any(
                         cantidad_disponible_devolucion_detalle(detalle)
                         > Decimal("0.00")
                         for detalle in candidato.detalles.all()
+                    ) or any(
+                        metraje_pendiente_devolucion_longitudinal(detalle)
+                        > Decimal("0.000")
+                        for detalle in candidato.detalles_longitudinales.all()
                     ):
                         siguiente_vale = candidato
                         break
@@ -2922,6 +3054,8 @@ def registrar_devolucion(request, vale_id):
 
         except (
             ErrorDevolucionAlmacen,
+            ErrorOperacionLongitudinal,
+            ValidationError,
             ValueError,
         ) as error:
 
@@ -2996,6 +3130,28 @@ def registrar_devolucion(request, vale_id):
                 setattr(detalle, f"cantidad_{condicion.lower()}_form", "0")
                 setattr(detalle, f"observaciones_{condicion.lower()}_form", "")
 
+    for detalle in detalles_longitudinales:
+        try:
+            detalle.devolucion_longitudinal_visual = detalle.detalle_devolucion
+        except DevolucionLongitudinalAlmacenDetalle.DoesNotExist:
+            detalle.devolucion_longitudinal_visual = None
+        detalle.metraje_pendiente_visual = (
+            metraje_pendiente_devolucion_longitudinal(detalle)
+        )
+        detalle.retorno_resuelto = detalle.metraje_pendiente_visual <= Decimal(
+            "0.000"
+        )
+        detalle.existencias_destino = list(
+            ExistenciaAlmacen.objects.filter(
+                producto_id=detalle.producto_id,
+                activo=True,
+                ubicacion__activo=True,
+                ubicacion__almacen__activo=True,
+            )
+            .select_related("ubicacion__almacen")
+            .order_by("ubicacion__almacen__nombre", "ubicacion__nombre", "pk")
+        )
+
     # ============================================================
     # RESUMEN
     # ============================================================
@@ -3010,6 +3166,7 @@ def registrar_devolucion(request, vale_id):
         "devuelto": Decimal("0.00"),
         "perdido": Decimal("0.00"),
         "consumido": Decimal("0.00"),
+        "danado_longitudinal": Decimal("0.000"),
         "pendiente": Decimal("0.00"),
         "retorno_obligatorio": Decimal("0.00"),
     })
@@ -3025,6 +3182,20 @@ def registrar_devolucion(request, vale_id):
         cantidades["pendiente"] += detalle.cantidad_disponible_devolucion_visual
         cantidades["retorno_obligatorio"] += detalle.cantidad_pendiente_visual
 
+    for detalle in detalles_longitudinales:
+        cantidades = resumen_por_unidad["m"]
+        cantidades["entregado"] += detalle.metraje_fisico or Decimal("0.000")
+        retorno = detalle.devolucion_longitudinal_visual
+        if retorno:
+            cantidades["devuelto"] += retorno.metraje_recuperado
+            if retorno.destino_diferencia == "CONSUMIDO":
+                cantidades["consumido"] += retorno.metraje_diferencia
+            elif retorno.destino_diferencia == "PERDIDO":
+                cantidades["perdido"] += retorno.metraje_diferencia
+            elif retorno.destino_diferencia == "DANADO":
+                cantidades["danado_longitudinal"] += retorno.metraje_diferencia
+        cantidades["pendiente"] += detalle.metraje_pendiente_visual
+
     resumen_unidades = [
         {"unidad": unidad, **cantidades}
         for unidad, cantidades in sorted(resumen_por_unidad.items())
@@ -3034,15 +3205,31 @@ def registrar_devolucion(request, vale_id):
         1 for detalle in detalles
         if detalle.cantidad_disponible_devolucion_visual > Decimal("0.00")
     )
+    partidas_pendientes_conciliacion += sum(
+        1
+        for detalle in detalles_longitudinales
+        if detalle.metraje_pendiente_visual > Decimal("0.000")
+    )
 
     total_entregado = sum(
         (detalle.cantidad or Decimal("0.00") for detalle in detalles),
         Decimal("0.00"),
+    ) + sum(
+        (detalle.metraje_fisico or Decimal("0.000") for detalle in detalles_longitudinales),
+        Decimal("0.000"),
     )
 
     total_devuelto = sum(
         (detalle.cantidad_devuelta_visual for detalle in detalles),
         Decimal("0.00"),
+    ) + sum(
+        (
+            detalle.devolucion_longitudinal_visual.metraje_recuperado
+            if detalle.devolucion_longitudinal_visual
+            else Decimal("0.000")
+            for detalle in detalles_longitudinales
+        ),
+        Decimal("0.000"),
     )
 
     total_perdido = sum(
@@ -3062,6 +3249,9 @@ def registrar_devolucion(request, vale_id):
     total_disponible_devolucion = sum(
         (detalle.cantidad_disponible_devolucion_visual for detalle in detalles),
         Decimal("0.00"),
+    ) + sum(
+        (detalle.metraje_pendiente_visual for detalle in detalles_longitudinales),
+        Decimal("0.000"),
     )
 
     vales_visita = list(
@@ -3075,18 +3265,28 @@ def registrar_devolucion(request, vale_id):
         .prefetch_related(
             "detalles__detalles_devolucion",
             "detalles__incidencias_devolucion",
+            "detalles_longitudinales__detalle_devolucion",
         )
         .order_by("numero_salida", "pk")
     )
     for vale_visita in vales_visita:
         vale_visita.es_actual_devolucion = vale_visita.pk == vale.pk
         vale_visita.partidas_devolucion = list(vale_visita.detalles.all())
+        vale_visita.partidas_longitudinales_devolucion = list(
+            vale_visita.detalles_longitudinales.all()
+        )
         vale_visita.cantidad_pendiente_registro = sum(
             (
                 cantidad_disponible_devolucion_detalle(detalle)
                 for detalle in vale_visita.partidas_devolucion
             ),
             Decimal("0.00"),
+        ) + sum(
+            (
+                metraje_pendiente_devolucion_longitudinal(detalle)
+                for detalle in vale_visita.partidas_longitudinales_devolucion
+            ),
+            Decimal("0.000"),
         )
         vale_visita.devolucion_resuelta = (
             vale_visita.cantidad_pendiente_registro <= Decimal("0.00")
@@ -3133,7 +3333,9 @@ def registrar_devolucion(request, vale_id):
         {
             "vale": vale,
             "detalles": detalles,
+            "detalles_longitudinales": detalles_longitudinales,
             "clave_idempotencia": uuid.uuid4(),
+            "clave_idempotencia_longitudinal": uuid.uuid4(),
             "condiciones_devolucion": (DevolucionAlmacenDetalle.Condicion.choices),
             "resumen_unidades": resumen_unidades,
             "partidas_pendientes_conciliacion": partidas_pendientes_conciliacion,
@@ -3299,6 +3501,55 @@ def actualizar_apartado_preparacion(request, pk, detalle_pk):
     return redirect(
         f"{reverse('almacen:preparacion_servicio', args=[pk])}"
         f"?embed=1&enfoque={enfoque}"
+    )
+
+
+@login_required
+@permiso_modulo_required("ALMACEN", "preparar_material")
+@require_POST
+def actualizar_apartado_longitudinal(request, pk, detalle_pk):
+    detalle = get_object_or_404(
+        PreparacionServicioDetalle.objects.select_related("producto"),
+        pk=detalle_pk,
+        preparacion_id=pk,
+    )
+    accion = request.POST.get("accion", "").strip().lower()
+    try:
+        if accion == "reservar":
+            resultado = reservar_unidades_longitudinales(
+                detalle.pk,
+                request.POST.getlist("unidad_id"),
+                request.user,
+                request.POST.get("clave_idempotencia"),
+            )
+            if resultado.sin_cambios:
+                messages.info(request, "La partida ya conserva su apartado longitudinal.")
+            elif resultado.completa:
+                messages.success(
+                    request,
+                    (
+                        f"Se reservaron {resultado.total_unidades} unidad(es) "
+                        f"física(s), con {resultado.metraje_fisico} m entregables."
+                    ),
+                )
+            else:
+                messages.warning(
+                    request,
+                    f"El apartado quedó parcial; faltan {resultado.metraje_pendiente} m.",
+                )
+        elif accion == "liberar":
+            resultado = liberar_reservas_longitudinales(detalle.pk, request.user)
+            if resultado.sin_cambios:
+                messages.info(request, "La partida ya no tenía unidades reservadas.")
+            else:
+                messages.success(request, "Las unidades físicas quedaron liberadas.")
+        else:
+            raise ErrorOperacionLongitudinal("La acción longitudinal no es válida.")
+    except (ErrorOperacionLongitudinal, ErrorReservaMaterial, ValidationError) as error:
+        messages.error(request, "; ".join(getattr(error, "messages", [str(error)])))
+    return redirect(
+        f"{reverse('almacen:preparacion_servicio', args=[pk])}"
+        f"?embed=1&enfoque=detalle-{detalle.pk}"
     )
 
 
@@ -3969,6 +4220,9 @@ def producto_create(request):
                         despues={"atributos": {"codigo": producto.codigo or "",
                                                 "nombre": producto.nombre,
                                                 "activo": producto.activo,
+                                                "modalidad_inventario": producto.modalidad_inventario,
+                                                "control_longitudinal": producto.control_longitudinal,
+                                                "unidad_id": producto.unidad_id,
                                                 "ubicacion_predeterminada_id": producto.ubicacion_predeterminada_id}},
                         referencias={"producto_id": producto.pk,
                                      "ubicacion_id": producto.ubicacion_predeterminada_id},
@@ -3994,6 +4248,8 @@ def producto_create(request):
                     if contexto_validado.get("vale_id"):
                         query += f"&vale_id={contexto_validado['vale_id']}"
                     return redirect(url + query)
+                if producto.control_longitudinal:
+                    return redirect(reverse("almacen:producto_detail", args=[producto.pk]) + "?embed=1#unidadesLongTitulo")
                 return redirect("almacen:productos")
     else:
         form = ProductoAlmacenForm()
@@ -4140,6 +4396,7 @@ def requisicion_dar_alta_producto(request, pk, validacion_pk):
         "almacen/requisiciones/partials/producto_vinculado.html",
         {
             "producto": producto,
+            "validacion": validacion, "requisicion": requisicion,
             "url_entrada": url_entrada,
             "puede_registrar_entrada_manual": usuario_puede_registrar_entrada_manual(
                 request.user
@@ -4161,7 +4418,7 @@ def requisicion_dar_alta_producto(request, pk, validacion_pk):
 
 @login_required
 @permiso_modulo_required("ALMACEN", "ver")
-def producto_detail(request, pk):
+def producto_detail(request, pk, formulario_alta=None):
     producto = get_object_or_404(
         ProductoAlmacen.objects.select_related(
             "categoria", "unidad", "ubicacion_predeterminada__almacen"
@@ -4171,19 +4428,46 @@ def producto_detail(request, pk):
         producto.existencias.select_related("ubicacion__almacen")
         .order_by("ubicacion__almacen__empresa", "ubicacion__almacen__nombre", "ubicacion__nombre")
     )
+    from .models import UnidadLongitudinalAlmacen
+    unidades = UnidadLongitudinalAlmacen.objects.filter(Q(existencia__producto=producto) | Q(plan_preparatorio__producto=producto))
+    tiene_mediciones = producto.regularizaciones_longitudinales.filter(clave_captura__isnull=False).exists()
+    cantidad_unidades = unidades.count()
+    from .views_longitudinal import resumen_unidades, contexto_modal_alta, contexto_modales_operacion
+    from django.core.paginator import Paginator
+    pagina_longitudinal = Paginator(unidades.select_related("existencia__ubicacion__almacen", "ubicacion_preparatoria__almacen", "plan_preparatorio__producto").order_by("identificador"), 50).get_page(request.GET.get("pagina_longitudinal"))
     asignar_imagenes_referencia_ventas([producto])
+    puede = producto.es_longitudinal and producto.activo and usuario_puede_registrar_entrada_manual(request.user)
     return render(request, "almacen/productos/detail.html", {
         "producto": producto,
         "existencias": existencias,
+        "mostrar_longitudinal": producto.es_longitudinal,
+        "cantidad_unidades_longitudinales": cantidad_unidades,
+        "pagina": pagina_longitudinal,
+        "resumen_longitudinal": resumen_unidades(unidades),
+        "puede_preparar": puede and not producto.control_longitudinal,
+        "puede_operar_longitudinal": puede,
+        "puede_activar_longitudinal": bool(
+            request.user.is_superuser
+            and not producto.control_longitudinal
+            and hasattr(producto, 'plan_longitudinal')
+        ),
+        **(contexto_modal_alta(producto, formulario_alta) if puede else {}),
+        **(contexto_modales_operacion(producto) if puede else {}),
+        "tiene_mediciones_longitudinales": tiene_mediciones,
         "puede_registrar_entrada_manual": usuario_puede_registrar_entrada_manual(request.user),
     })
 
 
 def _registrar_entrada_producto_contextual(
-    request, *, producto, url_retorno, contexto_origen=""
+    request, *, producto, url_retorno, contexto_origen="", origen_longitudinal=None
 ):
     if not usuario_puede_registrar_entrada_manual(request.user):
         return render(request, "sistema/acceso_denegado.html", status=403)
+    if producto.es_longitudinal and origen_longitudinal:
+        return _entrada_longitudinal_contextual(request, producto=producto, url_retorno=url_retorno, contexto_origen=contexto_origen, origen=origen_longitudinal)
+    if producto.es_longitudinal:
+        messages.info(request, "Registra las bobinas y pedacerías desde las presentaciones físicas del producto.")
+        return redirect(reverse("almacen:producto_detail", args=[producto.pk]) + "?embed=1#unidadesLongTitulo")
     ubicacion = producto.ubicacion_predeterminada
     if not ubicacion or not ubicacion.es_operativa:
         messages.warning(
@@ -4219,6 +4503,65 @@ def _registrar_entrada_producto_contextual(
         "url_retorno": url_retorno,
         "contexto_origen": contexto_origen,
     })
+
+
+
+def _entrada_longitudinal_contextual(request, *, producto, url_retorno, contexto_origen, origen):
+    from .forms_longitudinal import EntradaContextualLongitudinalForm, EntradaContextualLongitudinalFormSet
+    from .services.requisiciones_longitudinales import registrar_presentaciones_contextuales
+    ubicacion = producto.ubicacion_predeterminada
+    if not ubicacion or not ubicacion.es_operativa:
+        messages.warning(request, "Asigna una ubicación predeterminada operativa.")
+        return redirect(url_retorno)
+    datos = request.POST if request.method == 'POST' else None
+    form = EntradaContextualLongitudinalForm(datos, initial={'clave': uuid.uuid4(), 'ubicacion_id': ubicacion.pk})
+    formset = EntradaContextualLongitudinalFormSet(datos, prefix='presentaciones')
+    if request.method == 'POST':
+        cabecera_valida, filas_validas = form.is_valid(), formset.is_valid()
+    else:
+        cabecera_valida = filas_validas = False
+    if cabecera_valida and filas_validas:
+        filas = [f.cleaned_data for f in formset.forms if f.cleaned_data and not f.cleaned_data.get('DELETE')]
+        try:
+            nuevas = registrar_presentaciones_contextuales(producto_id=producto.pk, ubicacion_id=form.cleaned_data['ubicacion_id'],
+                usuario=request.user, motivo=form.cleaned_data['motivo'], clave=form.cleaned_data['clave'],
+                filas=filas, origen=origen)
+        except ValidationError as exc:
+            form.add_error(None, ValidationError(exc.messages))
+        except (IntegrityError, DataError):
+            form.add_error(None, 'Conflicto o metraje fuera del rango de inventario. No se registró ninguna presentación.')
+        else:
+            messages.success(request, f'Se registraron {nuevas} presentaciones físicas.' if nuevas else 'Esta entrada ya fue registrada.')
+            return redirect(url_retorno)
+    return render(request, 'almacen/productos/entrada_longitudinal_contextual.html', {
+        'producto': producto, 'ubicacion': ubicacion, 'form': form, 'formset': formset,
+        'contexto_origen': contexto_origen, 'url_retorno': url_retorno})
+
+
+@login_required
+@permiso_modulo_required('ALMACEN', 'preparar_material')
+@require_GET
+def requisicion_presentaciones(request, pk, validacion_pk, producto_pk):
+    from .services.requisiciones_longitudinales import unidades_disponibles_producto, recomendar_presentaciones
+    validacion = get_object_or_404(ValidacionRequisicionAlmacen.objects.select_related(
+        'requisicion', 'detalle_requisicion', 'producto_exacto', 'producto_alternativo'),
+        pk=validacion_pk, requisicion_id=pk, requisicion__activo=True, detalle_requisicion__activo=True)
+    asegurar_requisicion_enviada_almacen(validacion.requisicion)
+    producto = next((p for p in (validacion.producto_exacto, validacion.producto_alternativo)
+                     if p and p.pk == producto_pk and p.activo and p.es_longitudinal), None)
+    if producto is None:
+        raise PermissionDenied('El producto no es longitudinal o no corresponde a esta partida.')
+    disponibles = unidades_disponibles_producto(producto)
+    recomendacion = recomendar_presentaciones(disponibles, validacion.detalle_requisicion.cantidad_requerida)
+    from .models import UnidadLongitudinalAlmacen
+    no_disponibles = (UnidadLongitudinalAlmacen.objects.select_related('existencia__ubicacion__almacen')
+        .filter(existencia__producto=producto, metraje_actual__gt=0)
+        .exclude(pk__in=[fila['unidad'].pk for fila in recomendacion['filas']])
+        .order_by('estado_operativo', 'identificador') if producto.control_longitudinal else UnidadLongitudinalAlmacen.objects.none())
+    return render(request, 'almacen/requisiciones/presentaciones.html', {
+        'producto': producto, 'validacion': validacion, 'requisicion': validacion.requisicion,
+        'recomendacion': recomendacion, 'no_disponibles': no_disponibles, 'puede_registrar_entrada_manual': usuario_puede_registrar_entrada_manual(request.user),
+        'url_retorno': reverse('almacen:validar_requisicion', args=[pk])+'?embed=1'})
 
 
 @login_required
@@ -4270,6 +4613,8 @@ def requisicion_agregar_existencias(request, pk, validacion_pk, producto_pk):
     )
     if not producto or not producto.activo:
         raise PermissionDenied("El producto relacionado no está operativo.")
+    if producto.es_longitudinal and (not validacion.detalle_requisicion.activo or validacion.requisicion.estado == RequisicionMaterialVenta.EstadoRequisicion.CANCELADA):
+        raise PermissionDenied("La partida o requisición ya no está operativa.")
     return _registrar_entrada_producto_contextual(
         request,
         producto=producto,
@@ -4278,6 +4623,7 @@ def requisicion_agregar_existencias(request, pk, validacion_pk, producto_pk):
             "?embed=1"
         ),
         contexto_origen=f"Requisición {validacion.requisicion.folio}",
+        origen_longitudinal={"requisicion_id": pk, "validacion_id": validacion_pk},
     )
 
 
@@ -4311,6 +4657,7 @@ def preparacion_agregar_existencias(request, pk, detalle_pk):
         contexto_origen=(
             f"Preparación de la requisición {detalle.preparacion.requisicion.folio}"
         ),
+        origen_longitudinal={"preparacion_id": pk, "detalle_id": detalle_pk},
     )
 
 
@@ -4416,6 +4763,7 @@ def producto_update(request, pk):
         producto = get_object_or_404(queryset, pk=pk, activo=True)
         anterior = {"codigo": producto.codigo or "", "nombre": producto.nombre,
                     "activo": producto.activo,
+                    "modalidad_inventario": producto.modalidad_inventario,
                     "ubicacion_predeterminada_id": producto.ubicacion_predeterminada_id}
 
         if request.method == "POST":
@@ -4427,6 +4775,7 @@ def producto_update(request, pk):
                 producto.save()
                 posterior = {"codigo": producto.codigo or "", "nombre": producto.nombre,
                              "activo": producto.activo,
+                             "modalidad_inventario": producto.modalidad_inventario,
                              "ubicacion_predeterminada_id": producto.ubicacion_predeterminada_id}
                 cambios = [campo for campo in posterior if anterior[campo] != posterior[campo]]
                 if cambios:
@@ -5131,7 +5480,7 @@ def validar_requisicion(request, pk):
             validacion.producto_exacto or validacion.producto_alternativo
         )
 
-        if validacion.producto_resultado:
+        if validacion.producto_resultado and not (validacion.producto_resultado.es_longitudinal and not validacion.producto_resultado.control_longitudinal):
             # La consulta operativa debe reflejar el inventario actual sin
             # persistir una nueva validación ni generar reservas/sugerencias.
             validacion.disponible_visual = disponibilidad_actual_por_producto.get(
@@ -5553,7 +5902,7 @@ def validar_requisicion_detalle(request, pk, validacion_pk):
         validacion.producto_exacto or validacion.producto_alternativo
     )
 
-    if validacion.producto_resultado:
+    if validacion.producto_resultado and not (validacion.producto_resultado.es_longitudinal and not validacion.producto_resultado.control_longitudinal):
         validacion.disponible_visual = validacion.producto_resultado.stock_disponible
 
     else:

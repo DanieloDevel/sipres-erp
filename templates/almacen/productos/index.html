@@ -138,17 +138,21 @@
                         </td>
 
                         <td>
+                            {% if producto.es_longitudinal and not producto.control_longitudinal %}
+                            <span class="text-warning">Pendiente de regularización</span><div class="small text-muted">Saldo anterior: {{ producto.stock_total|floatformat:3 }} {{ producto.unidad.nombre }}</div>
+                            {% else %}
                             <strong class="{% if producto.esta_bajo_minimo %}text-danger{% else %}text-success{% endif %}">
-                                {{ producto.stock_disponible|floatformat:2 }}
+                                {% if producto.control_longitudinal %}{{ producto.stock_disponible|floatformat:3 }} m{% else %}{{ producto.stock_disponible|floatformat:2 }}{% endif %}
                             </strong>
 
                             <div class="small text-muted">
-                                Total: {{ producto.stock_total|floatformat:2 }}
+                                Total: {% if producto.control_longitudinal %}{{ producto.stock_total|floatformat:3 }} m{% else %}{{ producto.stock_total|floatformat:2 }}{% endif %}
                             </div>
 
                             <div class="small text-muted">
-                                Reservado: {{ producto.stock_reservado|floatformat:2 }}
+                                Reservado: {% if producto.control_longitudinal %}{{ producto.stock_reservado|floatformat:3 }} m{% else %}{{ producto.stock_reservado|floatformat:2 }}{% endif %}
                             </div>
+                            {% endif %}
                         </td>
 
                         <td>
@@ -156,7 +160,9 @@
                         </td>
 
                         <td>
-                            {% if producto.esta_bajo_minimo %}
+                            {% if producto.es_longitudinal and not producto.control_longitudinal %}
+                                <span class="badge text-bg-warning">Por regularizar</span>
+                            {% elif producto.esta_bajo_minimo %}
                                 <span class="badge sipres-badge sipres-badge--danger">
                                     Bajo mínimo
                                 </span>

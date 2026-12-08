@@ -1,0 +1,68 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/medicion_longitudinal.css' %}?v=20261202.ui2">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/alta_longitudinal_modal.css' %}?v=1">
+<div id="longitudinal-modal-root" data-long-map-root>
+<div class="modal longitudinal-ui1" id="altaLongitudinalModal" tabindex="-1" aria-labelledby="altaLongitudinalTitulo" aria-hidden="true" data-reabrir="{{ abrir_modal_alta|yesno:'1,0' }}">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <form class="modal-content" method="post" action="{% url 'almacen:alta_longitudinal_preparatoria' producto.pk %}?embed=1">
+      <div class="modal-header alta-long-header"><h2 class="modal-title fs-5" id="altaLongitudinalTitulo"><i class="bi bi-box-seam"></i> Agregar unidad física</h2><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+      <div class="modal-body">
+        <p class="text-muted small producto-ficha-meta"><span>{{ producto.codigo }}</span> · <span>{{ producto.nombre }}</span></p>
+        {% if producto.control_longitudinal %}<p class="alert alert-info small py-2">La unidad se incorporará al saldo longitudinal operativo sin crear un saldo convencional adicional.</p>{% else %}<p class="alert alert-warning small py-2">El registro físico todavía no modifica el saldo convencional ni se utiliza en reservas o salidas.</p>{% endif %}
+        {% csrf_token %}<input type="hidden" name="desde_modal" value="1">{{ form_alta_longitudinal.non_field_errors }}
+        {% for field in form_alta_longitudinal.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+        <div id="medicion-filas"><div class="medicion-fila">
+        {% for field in form_alta_longitudinal.visible_fields %}<div class="mb-3">{{ field.label_tag }}{% if field.name == 'ubicacion' %}<div class="long-location-control">{{ field }}<button type="button" class="btn btn-outline-primary long-map-open" aria-haspopup="dialog"><i class="bi bi-map"></i> Mapa</button></div>{% else %}{{ field }}{% endif %}{{ field.errors }}</div>{% endfor %}
+        </div></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar unidad</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal longitudinal-ui1" id="ajusteLongitudinalModal" tabindex="-1" aria-labelledby="ajusteLongitudinalTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" data-long-form="ajuste">
+      <div class="modal-header alta-long-header"><h2 class="modal-title fs-5" id="ajusteLongitudinalTitulo"><i class="bi bi-rulers"></i> Editar metraje</h2><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+      <div class="modal-body">
+        {% csrf_token %}<input type="hidden" name="operacion-clave"><input type="hidden" name="operacion-version">
+        <p class="small text-muted">Unidad <strong data-long-identificador>—</strong>. No se permite editar una unidad reservada o entregada.</p>
+        <div class="mb-3"><label class="form-label" for="ajusteLongitudinalMetraje">Metraje verificado (m)</label><input class="form-control" id="ajusteLongitudinalMetraje" name="operacion-metraje" inputmode="decimal" required></div>
+        <div class="mb-0"><label class="form-label" for="ajusteLongitudinalMotivo">Motivo</label><textarea class="form-control" id="ajusteLongitudinalMotivo" name="operacion-motivo" rows="2" maxlength="500" required></textarea></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar metraje</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal longitudinal-ui1" id="trasladoLongitudinalModal" tabindex="-1" aria-labelledby="trasladoLongitudinalTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" data-long-form="traslado">
+      <div class="modal-header alta-long-header"><h2 class="modal-title fs-5" id="trasladoLongitudinalTitulo"><i class="bi bi-geo-alt"></i> Trasladar unidad</h2><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+      <div class="modal-body">
+        {% csrf_token %}<input type="hidden" name="operacion-clave"><input type="hidden" name="operacion-version">
+        <p class="small text-muted">Unidad <strong data-long-identificador>—</strong>. El identificador y el historial se conservarán.</p>
+        <div class="mb-3 long-location-row"><label class="form-label" for="trasladoLongitudinalUbicacion">Ubicación destino</label><div class="long-location-control"><select class="form-select" id="trasladoLongitudinalUbicacion" name="operacion-ubicacion" required><option value="">Seleccionar ubicación</option>{% for ubicacion in form_alta_longitudinal.fields.ubicacion.queryset %}<option value="{{ ubicacion.pk }}">{{ ubicacion.etiqueta_completa }}</option>{% endfor %}</select><button type="button" class="btn btn-outline-primary long-map-open" aria-haspopup="dialog"><i class="bi bi-map"></i> Mapa</button></div></div>
+        <div class="mb-0"><label class="form-label" for="trasladoLongitudinalMotivo">Motivo</label><textarea class="form-control" id="trasladoLongitudinalMotivo" name="operacion-motivo" rows="2" maxlength="500" required></textarea></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary"><i class="bi bi-truck"></i> Trasladar unidad</button></div>
+    </form>
+  </div>
+</div>
+
+{% if puede_activar_longitudinal %}
+<div class="modal longitudinal-ui1" id="activarLongitudinalModal" tabindex="-1" aria-labelledby="activarLongitudinalTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" action="{% url 'almacen:activar_inventario_longitudinal' producto.pk %}?embed=1">{% csrf_token %}
+    <div class="modal-header alta-long-header"><h2 class="modal-title fs-5" id="activarLongitudinalTitulo"><i class="bi bi-shield-check"></i> Activar control longitudinal</h2><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-body"><div class="alert alert-warning">Esta operación cambia la unidad de inventario a Metro (M) y sustituye el saldo convencional por la suma del metraje físico verificado, en una sola transacción. Conserva la unidad y el saldo anteriores en el expediente. No utiliza equivalencias automáticas. Revisa el mínimo de inventario después de activar.</div><div class="form-check"><input class="form-check-input" type="checkbox" value="1" id="activarLongitudinalConfirmar" name="confirmar" required><label class="form-check-label" for="activarLongitudinalConfirmar">Confirmo la activación y la conciliación del inventario medido.</label></div></div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-danger">Activar y conciliar</button></div>
+  </form></div>
+</div>
+{% endif %}
+
+{{ ubicaciones_alta_mapa|json_script:'long-map-data' }}
+{% include 'almacen/partials/modal_mapa_rack.html' with modo_seleccion=True selector_longitudinal=True %}
+</div>
+<script src="{% static 'js/modules/almacen/medicion_longitudinal_mapa.js' %}?v=20261202.ui2" defer></script>
+<script src="{% static 'js/modules/almacen/alta_longitudinal_modal.js' %}?v=1" defer></script>
+<script src="{% static 'js/modules/almacen/operaciones_longitudinales_modal.js' %}?v=1" defer></script>

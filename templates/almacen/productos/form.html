@@ -116,8 +116,15 @@
                             <label class="form-label">Unidad</label>
                             {{ form.unidad }}
                             {{ form.unidad.errors }}
+                            {% if not producto and form.metro_catalogo %}<span id="metroLongitudinal" data-metro="{{ form.metro_catalogo.pk }}" hidden></span>{% endif %}
                         </div>
 
+                        <div class="col-md-4">
+                            <label class="form-label" for="{{ form.modalidad_inventario.id_for_label }}">Modalidad de inventario</label>
+                            {{ form.modalidad_inventario }}
+                            {{ form.modalidad_inventario.errors }}
+                            <div class="form-text">Longitudinal: los productos nuevos operan directamente en metros, desde sus bobinas y pedacerías. Los saldos históricos requieren regularización.</div>
+                        </div>
                         {% if form.ubicacion_predeterminada %}
                         <div class="col-md-6"><label class="form-label">Almacén sugerido</label>{{ form.almacen }}{{ form.almacen.errors }}</div>
                         <div class="col-md-6">
@@ -257,4 +264,24 @@
 {% include 'almacen/partials/modal_mapa_rack.html' with modo_seleccion=True %}
 <script src="{% static 'js/modules/almacen/selector_ubicacion_mapa.js' %}?v=1"></script>
 <script src="{% static 'js/modules/almacen/existencias_form.js' %}?v=2"></script>
+<script>
+(function () {
+    const marker = document.getElementById('metroLongitudinal');
+    const mode = document.getElementById('id_modalidad_inventario');
+    const unit = document.getElementById('id_unidad');
+    if (!marker || !mode || !unit) return;
+    let previous = unit.value;
+    const sync = () => {
+        if (mode.value === 'LONGITUDINAL') {
+            unit.value = marker.dataset.metro;
+            unit.disabled = true;
+        } else {
+            if (unit.disabled) unit.value = previous;
+            unit.disabled = false;
+        }
+    };
+    mode.addEventListener('change', () => { if (!unit.disabled) previous = unit.value; sync(); });
+    sync();
+})();
+</script>
 {% endblock %}

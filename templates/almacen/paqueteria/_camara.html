@@ -1,0 +1,13 @@
+<dialog class="paqueteria-camera-dialog" data-paq-dialog aria-labelledby="paqCameraTitle">
+  <h2 id="paqCameraTitle">Tomar fotografía</h2>
+  <p data-paq-camera-message aria-live="polite"></p>
+  <video data-paq-video autoplay playsinline muted hidden></video>
+  <img data-paq-capture alt="Fotografía capturada" hidden>
+  <div class="paqueteria-actions">
+    <button type="button" class="sipres-btn sipres-btn-secondary" data-paq-cancel>Cancelar</button>
+    <button type="button" class="sipres-btn sipres-btn-secondary" data-paq-fallback hidden>Usar cámara del dispositivo</button>
+    <button type="button" class="sipres-btn sipres-btn-secondary" data-paq-repeat hidden>Repetir</button>
+    <button type="button" class="sipres-btn sipres-btn-primary" data-paq-shoot hidden><i class="bi bi-camera" aria-hidden="true"></i> Capturar</button>
+    <button type="button" class="sipres-btn sipres-btn-primary" data-paq-use hidden>Usar foto</button>
+  </div>
+</dialog>

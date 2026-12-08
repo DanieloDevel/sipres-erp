@@ -1,0 +1,130 @@
+{% extends 'base/base_embed.html' %}
+{% load static permisos_tags navigation_tags %}
+{% block title %}Almacén - {{ paquete.folio }} | SiPREs{% endblock %}
+{% block navigation_module %}almacen{% endblock %}
+{% block navigation_section %}paqueteria{% endblock %}
+{% block navigation_tab_id %}almacen-paqueteria{% endblock %}
+{% block navigation_context_data %}
+  {% url 'almacen:index' as nav_module_url %}
+  {% url 'almacen:paqueteria' as nav_section_url %}
+  {% sipres_navigation_context 'almacen' 'paqueteria' paquete.folio 'Almacén' nav_module_url 'Paquetería' nav_section_url 'almacen-paqueteria' %}
+{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/paqueteria.css' %}?v=20261207.paq2b1v2">{% endblock %}
+{% block content %}
+{% tiene_permiso request.user 'ALMACEN' 'preparar_material' as puede_preparar %}
+{% tiene_permiso request.user 'ALMACEN' 'ajustar_inventario' as puede_ingresar %}
+<main class="sipres-page sipres-ui2-approved paqueteria-page paqueteria-detail-page paq-guiada">
+  <header class="sipres-page-header">
+    <div class="sipres-page-header__content">
+      <span class="sipres-page-eyebrow">Almacén · Paquetería</span>
+      <h1 class="sipres-page-title">{% if terminal %}Consultar recepción{% elif lista_ingreso %}Confirmar ingreso{% elif recepcion_compra %}Resolver verificación{% else %}Verificar material recibido{% endif %}</h1>
+      <p class="sipres-page-subtitle">{{ paquete.folio }} · {{ paquete.get_clasificacion_display }}</p>
+    </div>
+    <a class="sipres-btn sipres-btn-secondary paq-back-link" href="{% url 'almacen:paqueteria' %}?embed=1"><i class="bi bi-arrow-left"></i> Volver a Paquetería</a>
+  </header>
+  <ol class="paq-pasos" aria-label="Progreso de recepción">
+    <li class="paq-hecho"><i class="bi bi-check-circle-fill"></i> 1. Llegada registrada</li>
+    <li class="{% if recepcion_compra %}paq-hecho{% else %}paq-actual{% endif %}"><i class="bi bi-clipboard-check"></i> 2. Verificar material</li>
+    <li class="{% if paquete.estado == 'INGRESADO_INVENTARIO' %}paq-hecho{% elif lista_ingreso %}paq-actual{% endif %}"><i class="bi bi-box-arrow-in-down"></i> 3. Ingreso</li>
+  </ol>
+  <section class="sipres-panel paqueteria-detail-panel">
+    <div class="sipres-panel__header"><h2>Pedido y destino</h2></div>
+    <div class="sipres-panel__body">
+      <div class="paqueteria-resumen">
+        <div><span>Estado</span><strong>{{ estado_operativo }}</strong></div>
+        <div><span>Recepción física</span><strong>{{ paquete.almacen_receptor }}</strong></div>
+        <div><span>Fecha</span><strong>{{ paquete.fecha_recepcion|date:'d/m/Y H:i' }}</strong></div>
+      </div>
+      {% include 'almacen/paqueteria/_pedido_contexto.html' with orden_contextual=paquete.orden_compra_esperada %}
+    </div>
+  </section>
+  <section class="sipres-panel paqueteria-detail-panel">
+    <div class="sipres-panel__header"><h2>Recepción y vinculación con Compras</h2></div>
+    <div class="sipres-panel__body paqueteria-detail-flow">
+    {% if terminal %}
+      <p class="sipres-alert sipres-alert-success">{% if paquete.estado == 'INGRESADO_INVENTARIO' %}Ingreso completado. No se requiere otra acción.{% else %}Paquete finalizado: {{ paquete.get_estado_display }}.{% endif %}</p>
+    {% elif not recepcion_compra %}
+      {% if not envios_compra %}
+        <p class="sipres-alert sipres-alert-warning">No hay un envío aplicable con saldo pendiente. Compras debe revisar el seguimiento. La llegada ya quedó registrada; no registres otra.</p>
+      {% elif puede_preparar %}
+        {% if not envio_unico %}
+          <form method="get" class="paqueteria-detail-form paqueteria-link-form">
+            <input type="hidden" name="embed" value="1">
+            <label>Identifica la guía del paquete<select name="envio_compra" class="sipres-select" required><option value="">Seleccionar envío</option>{% for envio in envios_compra %}<option value="{{ envio.pk }}" {% if envio_compra_seleccionado.pk == envio.pk %}selected{% endif %}>{{ envio.guia|default:'Sin guía' }} · envío #{{ envio.pk }}</option>{% endfor %}</select></label>
+            <button type="submit" class="sipres-btn sipres-btn-secondary">Mostrar material</button>
+          </form>
+        {% endif %}
+        {% if envio_compra_seleccionado %}
+          <p>Envío #{{ envio_compra_seleccionado.pk }} · Guía {{ envio_compra_seleccionado.guia|default:'Sin guía' }}</p>
+          <form method="post" action="{% url 'almacen:paqueteria_verificar_guiada' paquete.pk %}?embed=1" class="paqueteria-detail-form" data-paq-verificar>
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="verificar"><input type="hidden" name="envio_id" value="{{ envio_compra_seleccionado.pk }}">
+            <p class="paqueteria-help">Cuenta el material y registra las piezas rechazadas. Las aceptadas se calculan automáticamente. Si llegó otro producto o un excedente, no lo cuentes como material del pedido; describe la incidencia y contacta a Compras.</p>
+            <button type="button" class="sipres-btn sipres-btn-secondary" data-paq-todo><i class="bi bi-check2-all"></i> Todo llegó correctamente</button>
+            <div class="paq-partidas">
+              {% for partida in envio_compra_seleccionado.partidas_pendientes %}
+                <article class="paqueteria-work-item paq-partida" data-paq-fila data-pendiente="{{ partida.pendiente|floatformat:"2u" }}">
+                  <strong>{{ partida.partida_orden.descripcion }}</strong>
+                  <span>Esperado en este envío: {{ partida.pendiente }} {{ partida.partida_orden.unidad }}</span>
+                  <div class="paq-cantidades">
+                    <label>Recibidas<input class="form-control" type="number" name="recibida_{{ partida.pk }}" data-paq-recibida min="0" max="{{ partida.pendiente|floatformat:"2u" }}" step="0.01" value="0" required></label>
+                    <label>Rechazadas<input class="form-control" type="number" name="rechazada_{{ partida.pk }}" data-paq-rechazada min="0" step="0.01" value="0" required></label>
+                    <div><span>Aceptadas</span><output data-paq-aceptada aria-live="polite">0</output></div>
+                  </div>
+                </article>
+              {% endfor %}
+            </div>
+            <label>Observaciones de verificación<textarea class="sipres-textarea" name="observaciones" data-paq-observaciones placeholder="Obligatorias si hay material rechazado"></textarea></label>
+            <button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-check-circle"></i> Confirmar verificación</button>
+          </form>
+        {% endif %}
+      {% else %}<p>Se requiere un usuario autorizado para verificar material.</p>{% endif %}
+    {% elif lista_ingreso %}
+      <p class="sipres-alert sipres-alert-success">Verificación y conciliación completadas. Revisa las ubicaciones y confirma el ingreso físico.</p>
+    {% else %}
+      <p class="sipres-alert sipres-alert-warning">La verificación física ya está guardada. No vuelvas a capturar las cantidades.</p>
+      {% if not recepcion_clasificada %}<p>Recepción histórica con cantidades sin clasificar: requiere revisión con Compras.</p>
+      {% elif not recepcion_con_aceptadas %}<p>Material rechazado; pendiente de resolución con Compras.</p>
+      {% else %}
+        {% for pendiente in pendientes_preparacion %}<p class="sipres-alert sipres-alert-warning">{{ pendiente }}</p>{% empty %}<p>{{ bloqueo_ingreso }}</p>{% endfor %}
+        {% if puede_preparar %}
+          {% if revision_legacy %}<a class="sipres-btn sipres-btn-secondary" href="?embed=1&amp;modo=revision">Revisar preparación existente</a>
+          {% else %}<form method="post" action="{% url 'almacen:paqueteria_verificar_guiada' paquete.pk %}?embed=1">{% csrf_token %}<input type="hidden" name="accion" value="preparar"><button class="sipres-btn sipres-btn-primary" type="submit">Reintentar preparación automática</button></form>{% endif %}
+        {% endif %}
+      {% endif %}
+    {% endif %}
+    {% if recepcion_compra %}
+      <div class="sipres-table-wrap"><table class="sipres-table paqueteria-detail-table"><thead><tr><th>Material verificado</th><th>Recibido</th><th>Aceptado</th><th>Rechazado</th></tr></thead><tbody>{% for p in recepcion_compra.partidas.all %}<tr><td>{{ p.partida_envio.partida_orden.descripcion }}</td><td>{{ p.cantidad_recibida }}</td><td>{{ p.cantidad_aceptada }}</td><td>{{ p.cantidad_rechazada }}</td></tr>{% endfor %}</tbody></table></div>
+      {% if recepcion_compra.observaciones %}<p><strong>Observaciones:</strong> {{ recepcion_compra.observaciones }}</p>{% endif %}
+    {% endif %}
+    {% if paquete.contenidos_reabastecimiento.all %}
+      <h3>Ubicaciones y destinos</h3>
+      <div class="sipres-table-wrap"><table class="sipres-table"><thead><tr><th>Producto</th><th>Cantidad</th><th>Ubicación física</th><th>Destino</th></tr></thead><tbody>{% for c in paquete.contenidos_reabastecimiento.all %}<tr><td>{{ c.producto }}</td><td>{{ c.cantidad }}</td><td>{{ c.ubicacion_destino.etiqueta_completa }}</td><td>{% if paquete.clasificacion == 'SERVICIO' %}Reserva para servicio{% else %}Stock disponible{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+    {% endif %}
+    </div>
+  </section>
+  {% if lista_ingreso and not terminal %}
+  <section class="sipres-panel paqueteria-detail-panel">
+    <div class="sipres-panel__header"><h2>3. Confirmar ingreso</h2></div>
+    <div class="sipres-panel__body paqueteria-detail-flow">
+      <p class="sipres-alert sipres-alert-success">El material ya quedó verificado y preparado con sus ubicaciones de destino. Solo falta registrar la entrada física al inventario.</p>
+      {% if puede_ingresar %}
+        <form method="post" action="{% url 'almacen:paqueteria_ingresar_inventario' paquete.pk %}?embed=1" class="paqueteria-single-action">{% csrf_token %}<button class="sipres-btn sipres-btn-success" type="submit"><i class="bi bi-box-arrow-in-down"></i> {% if paquete.clasificacion == 'SERVICIO' %}Confirmar ingreso y reserva{% else %}Confirmar ingreso a inventario{% endif %}</button></form>
+      {% else %}<p>Un usuario con permiso de ajuste de inventario debe confirmar el ingreso.</p>{% endif %}
+    </div>
+  </section>
+  {% endif %}
+  <section class="sipres-panel paqueteria-detail-panel">
+    <details><summary class="paq-resumen-secundario"><i class="bi bi-images"></i> Evidencias ({{ paquete.evidencias.count }}) y observaciones de llegada</summary>
+      <div class="sipres-panel__body">
+        <div class="paqueteria-evidencias">{% for evidencia in paquete.evidencias.all %}<a href="{{ evidencia.archivo.url }}" target="_blank" rel="noopener"><img loading="lazy" src="{{ evidencia.archivo.url }}" alt="{{ evidencia.get_tipo_display }}"><span>{{ evidencia.get_tipo_display }}</span></a>{% empty %}<p>Sin evidencias.</p>{% endfor %}</div>
+        <p>{{ paquete.observaciones|default:'Sin observaciones.' }}</p>
+        {% if puede_preparar and not terminal %}<form method="post" enctype="multipart/form-data" action="{% url 'almacen:paqueteria_evidencia' paquete.pk %}?embed=1" class="sipres-form paqueteria-detail-form">{% csrf_token %}<label>Tipo {{ evidencia_form.tipo }}</label>{% include 'almacen/paqueteria/_foto.html' with field=evidencia_form.archivo %}<label>Observaciones {{ evidencia_form.observaciones }}</label><button class="sipres-btn sipres-btn-secondary" type="submit">Agregar evidencia</button></form>{% endif %}
+      </div>
+    </details>
+  </section>
+  <section class="sipres-panel paqueteria-detail-panel"><details><summary class="paq-resumen-secundario"><i class="bi bi-clock-history"></i> Historial y trazabilidad</summary><div class="sipres-panel__body"><ol class="paqueteria-historial">{% for evento in paquete.historial.all %}<li><strong>{{ evento.accion }}</strong><span>{{ evento.creado_en|date:'d/m/Y H:i' }} · {{ evento.usuario.get_full_name|default:evento.usuario.username }}</span><p>{{ evento.detalle }}</p></li>{% empty %}<li>Sin movimientos.</li>{% endfor %}</ol></div></details></section>
+  {% include 'almacen/paqueteria/_camara.html' %}
+</main>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/modules/almacen/paqueteria_camara.js' %}?v=20261207.paq1"></script><script src="{% static 'js/modules/almacen/paqueteria_guiada.js' %}?v=20261207.paq2b"></script>{% endblock %}

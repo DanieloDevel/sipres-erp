@@ -4,7 +4,7 @@
 {% block title %}Almacén - Paquetería | SiPREs{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/paqueteria.css' %}?v=20261124.3">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/paqueteria.css' %}?v=20261207.paq2b1v2">
 {% endblock %}
 
 {% block content %}
@@ -29,7 +29,7 @@
       </button>
       <a class="sipres-btn sipres-btn-primary" href="{% url 'almacen:paqueteria_registrar' %}?embed=1">
         <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>
-        Registrar paquete
+        Registrar paquete no anunciado
       </a>
     </div>
   </header>
@@ -64,7 +64,7 @@
           <i class="bi bi-truck" aria-hidden="true"></i>
           Próximas entregas
         </h2>
-        <p>Pedidos confirmados por el proveedor que aún están pendientes de recepción física.</p>
+        <p>Pedidos confirmados con entregas físicas pendientes o incidencias de recepción.</p>
       </div>
       <span class="paqueteria-panel__count" aria-live="polite">
         {{ proximas_entregas|length }} pedidos pendientes
@@ -93,7 +93,14 @@
                   <small>Destino: {% if aviso.almacenes %}{{ aviso.almacenes|join:", " }}{% else %}Por confirmar{% endif %}</small>
                 </td>
                 <td>
-                  {% for material in aviso.materiales %}<div class="paqueteria-material">{{ material }}</div>{% endfor %}
+                  {% for material in aviso.materiales %}<div class="paqueteria-material">{{ material }}</div>{% empty %}<small>Sin saldo físico de la orden original.</small>{% endfor %}
+                  {% for incidencia in aviso.incidencias %}
+                    <div class="paqueteria-material"><strong>Revisión con Compras:</strong> {{ incidencia.material }}.
+                      {% if incidencia.rechazada %}Rechazadas acumuladas: {{ incidencia.rechazada }} {{ incidencia.unidad }}. {% endif %}
+                      {% if incidencia.sin_clasificar %}Sin clasificar: {{ incidencia.sin_clasificar }} {{ incidencia.unidad }}. {% endif %}
+                      Pendiente de aceptación: {{ incidencia.falta_aceptar }} {{ incidencia.unidad }}.
+                    </div>
+                  {% endfor %}
                 </td>
                 <td class="text-nowrap">
                   {% if aviso.confirmacion.entrega_estimada %}
@@ -109,13 +116,22 @@
                     <span class="sipres-badge sipres-badge--warning">Pedido confirmado, aún sin envío reportado</span>
                   {% endif %}
                   {% for guia in aviso.guias %}<small>Guía: {{ guia }}</small>{% endfor %}
-                  <div class="mt-2">
+                  {% if aviso.paquete_activo %}
+                    <span class="sipres-badge sipres-badge--info">Recepción iniciada</span>
+                    <div class="mt-2">
+                      <a class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action"
+                         href="{% url 'almacen:paqueteria_detalle' aviso.paquete_activo.pk %}?embed=1">
+                        <i class="bi bi-arrow-right-circle" aria-hidden="true"></i>
+                        Continuar recepción
+                      </a>
+                    </div>
+                  {% elif aviso.materiales %}<div class="mt-2">
                     <a class="sipres-btn sipres-btn-primary sipres-btn-sm sipres-btn-table-action"
                        href="{% url 'almacen:paqueteria_registrar' %}?orden_compra={{ aviso.orden.pk }}&amp;embed=1">
                       <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>
                       Registrar llegada
                     </a>
-                  </div>
+                  </div>{% else %}<small>Compras debe resolver la incidencia antes de una reposición.</small>{% endif %}
                 </td>
               </tr>
             {% empty %}
@@ -185,7 +201,7 @@
                     </span>
                   {% endif %}
                 </td>
-                <td>{{ paquete.ubicacion_resguardo|default:"Sin asignar" }}</td>
+                <td>{% if paquete.clasificacion == 'REABASTECIMIENTO' and paquete.orden_compra_esperada_id %}Por producto{% else %}{{ paquete.ubicacion_resguardo|default:"Sin asignar" }}{% endif %}</td>
                 <td>
                   <span class="sipres-badge paqueteria-estado paqueteria-estado--{{ paquete.estado|lower }}">
                     {{ paquete.get_estado_display }}
@@ -196,7 +212,7 @@
                   <a class="sipres-btn sipres-btn-outline sipres-btn-sm sipres-btn-table-action"
                      href="{% url 'almacen:paqueteria_detalle' paquete.pk %}?embed=1">
                     <i class="bi bi-eye" aria-hidden="true"></i>
-                    Abrir
+                    {% if paquete.estado == "INGRESADO_INVENTARIO" or paquete.estado == "ENTREGADO" or paquete.estado == "CANCELADO" %}Consultar{% elif paquete.orden_compra_esperada_id and not paquete.tiene_recepcion %}Verificar material{% elif paquete.orden_compra_esperada_id %}Continuar recepción{% else %}Abrir{% endif %}
                   </a>
                 </td>
               </tr>

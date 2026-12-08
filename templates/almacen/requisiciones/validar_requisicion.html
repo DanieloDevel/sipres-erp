@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/alta_producto_requisicion.css' %}?v=20261124.ui2">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/validar_requisicion_detalle_simple.css' %}?v=1">
 <link rel="stylesheet" href="{% static 'css/modules/almacen/pages/validar_requisicion_tabla_modal.css' %}?v=20261124.4">
+<link rel="stylesheet" href="{% static 'css/modules/almacen/pages/presentaciones_requisicion.css' %}?v=20261203.1">
 {% endblock %}
 
 {% block content %}
@@ -456,11 +457,19 @@
  </div>
 </div>
 
+<div class="modal fade almacen-presentaciones-modal" id="modalPresentacionesRequisicion" tabindex="-1" aria-labelledby="tituloPresentacionesRequisicion" aria-hidden="true">
+ <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><div><span class="almacen-presentaciones-eyebrow"><i class="bi bi-box-seam" aria-hidden="true"></i> ALMACÉN / REQUISICIÓN {{ requisicion.folio }}</span><h2 class="modal-title" id="tituloPresentacionesRequisicion">Presentaciones disponibles</h2></div><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+  <div class="modal-body" data-presentaciones-modal-body></div>
+  <div class="modal-footer"><button class="sipres-btn sipres-btn-secondary" type="button" data-bs-dismiss="modal">Cerrar</button></div>
+ </div></div>
+</div>
+
 
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/modules/almacen/validar_requisicion.js' %}?v=20261124.3"></script>
+<script src="{% static 'js/modules/almacen/validar_requisicion.js' %}?v=20261203.longreq"></script>
 <script src="{% static 'js/modules/almacen/selector_ubicacion_mapa.js' %}?v=1"></script>
-<script src="{% static 'js/modules/almacen/alta_producto_requisicion.js' %}?v=20261124.2"></script>
+<script src="{% static 'js/modules/almacen/alta_producto_requisicion.js' %}?v=20261203.longreq"></script>
 {% endblock %}

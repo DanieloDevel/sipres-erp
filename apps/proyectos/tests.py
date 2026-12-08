@@ -119,10 +119,11 @@ class ProyectosIndexTests(TestCase):
         self.assertNotContains(response, "Revisión postoperativa")
         self.assertNotContains(response, reverse("proyectos:cierres_postoperativos") + "?embed=1")
 
-    def test_app_no_declara_modelos(self):
-        modelos = list(apps.get_app_config("proyectos").get_models())
-
-        self.assertEqual(modelos, [])
+    def test_app_solo_declara_modelo_postoperativo_autorizado(self):
+        # La migración 0001 de Proyectos incorpora este registro institucional.
+        # Conservar el contrato estricto: no se admiten otros modelos propios.
+        modelos = {modelo._meta.label for modelo in apps.get_app_config("proyectos").get_models()}
+        self.assertEqual(modelos, {"proyectos.AutorizacionFacturacionPostoperativa"})
 
     def test_urls_operativas_utilizan_namespace_proyectos(self):
         casos = (

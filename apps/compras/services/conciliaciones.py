@@ -28,8 +28,11 @@ def conciliar_contenido_compra(*, partida_recepcion_id, contenido_id, usuario):
         pk=contenido_base.paquete_id
     )
 
-    if paquete.clasificacion != PaqueteAlmacen.Clasificacion.REABASTECIMIENTO:
-        raise ValidationError("El paquete no es un reabastecimiento.")
+    if not (paquete.clasificacion == PaqueteAlmacen.Clasificacion.REABASTECIMIENTO
+            or (paquete.orden_compra_esperada_id and paquete.clasificacion in {
+                PaqueteAlmacen.Clasificacion.SERVICIO, PaqueteAlmacen.Clasificacion.MIXTO,
+            })):
+        raise ValidationError("El paquete no corresponde a material identificable de Compras.")
 
     if paquete.estado in {
         PaqueteAlmacen.Estado.CANCELADO,

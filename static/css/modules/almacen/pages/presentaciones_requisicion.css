@@ -1,0 +1,72 @@
+/* SiPREs UI 2.0 — Consulta longitudinal de requisiciones.
+   Estilos compartidos entre la vista directa y el contenido importado por AJAX.
+   No afectan a otros modales, tablas ni formularios de Almacén. */
+.almacen-presentaciones-modal .modal-dialog {
+    --bs-modal-width: 1240px;
+    max-width: min(1240px, calc(100vw - 40px));
+}
+.almacen-presentaciones-modal .modal-content {
+    border: 1px solid #d6dfed;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: var(--sipres-shadow-popover, 0 12px 28px #0f172a24);
+}
+.almacen-presentaciones-modal .modal-header {
+    background: #001D6C; color: #fff; padding: 14px 18px;
+}
+.almacen-presentaciones-modal .modal-title {
+    color: #fff; font-size: 1.15rem; font-weight: 800; line-height: 1.3; margin: 3px 0 0;
+}
+.almacen-presentaciones-eyebrow {
+    display: block; color: #cad9ff; font-weight: 800; font-size: .7rem; letter-spacing: .03em;
+}
+.almacen-presentaciones-modal .modal-body { background: #f4f7fc; padding: 14px; }
+.almacen-presentaciones-modal .modal-footer { background: #fff; padding: 10px 18px; border-color: #d6dfed; }
+.almacen-presentaciones-consulta { color: #182846; font-size: .83rem; min-width: 0; }
+.almacen-presentaciones-consulta .almacen-presentaciones-producto {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px;
+    background: #fff; border: 1px solid #d6dfed; border-radius: 10px;
+}
+.almacen-presentaciones-producto > div { min-width: 0; }
+.almacen-presentaciones-producto small, .almacen-presentaciones-producto strong, .almacen-presentaciones-producto div > span { display: block; overflow-wrap: anywhere; }
+.almacen-presentaciones-producto small { color: #61718f; font-size: .68rem; font-weight: 800; }
+.almacen-presentaciones-producto strong { color: #101f36; font-size: .92rem; }
+.almacen-presentaciones-producto div > span { color: #185ac5; font-size: .74rem; font-weight: 700; }
+.almacen-presentaciones-icono { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 9px; background: #e8efff; color: #2563eb; font-size: 1.15rem; }
+.almacen-presentaciones-consulta .almacen-presentaciones-kpis { --bs-gutter-x: 12px; --bs-gutter-y: 10px; margin-bottom: 12px !important; }
+.almacen-presentaciones-kpis .card { height: 100%; background: #fff; border: 1px solid #d6dfed; border-radius: 10px; padding: 12px 14px !important; box-shadow: 0 2px 8px #08265c0d; }
+.almacen-presentaciones-kpis .card small { color: #61718f; font-size: .7rem; font-weight: 750; text-transform: uppercase; letter-spacing: .025em; }
+.almacen-presentaciones-kpis .card small i { margin-right: 4px; color: #2563eb; }
+.almacen-presentaciones-kpis .card strong { font-size: 1.35rem !important; color: #001D6C; font-variant-numeric: tabular-nums; line-height: 1.4; overflow-wrap: anywhere; }
+.almacen-presentaciones-consulta .alert { border-radius: 9px; margin-bottom: 12px; padding: 11px 14px !important; font-size: .8rem; line-height: 1.5; }
+.almacen-presentaciones-consulta .alert-warning { background: #fffbeb; border: 1px solid #f3d283; border-left: 4px solid #d69b15; color: #92400e; }
+.almacen-presentaciones-consulta .alert-info { background: #eff6ff; border: 1px solid #bfd4f6; border-left: 4px solid #2563eb; color: #153c88; }
+.almacen-presentaciones-consulta .producto-entrada-panel { background: #fff; border: 1px solid #d6dfed; border-radius: 11px; overflow: hidden; min-width: 0; }
+.almacen-presentaciones-consulta .producto-entrada-panel__cabecera { background: #001D6C; color: #fff; padding: 12px 14px; min-height: 0; }
+.almacen-presentaciones-consulta .producto-entrada-panel__cabecera h2 { display: flex; align-items: center; gap: 7px; margin: 0; color: #fff; font-size: 1.02rem; font-weight: 750; }
+.almacen-presentaciones-consulta .producto-entrada-panel__cuerpo { padding: 12px 14px; }
+.almacen-presentaciones-consulta .producto-entrada-panel__cuerpo > p { font-size: .78rem; color: #61718f !important; margin: 0 0 12px; }
+.almacen-presentaciones-consulta .table-responsive { border: 1px solid #e0e7f1; border-radius: 8px; overflow-x: auto; }
+.almacen-presentaciones-consulta .almacen-presentaciones-tabla { width: 100%; min-width: 690px; margin: 0; font-size: .81rem; --bs-table-bg: #fff; --bs-table-color: #182846; }
+.almacen-presentaciones-tabla thead th { background: #001D6C; color: #fff; padding: 10px; font-size: .69rem; text-transform: uppercase; letter-spacing: .03em; font-weight: 750; white-space: nowrap; border: 0; }
+.almacen-presentaciones-tabla tbody td { padding: 10px; border-bottom: 1px solid #e5eaf2; vertical-align: middle; }
+.almacen-presentaciones-tabla tbody tr:last-child td { border-bottom: 0; }
+.almacen-presentaciones-tabla tbody tr:nth-child(even) td { background: #f8faff; }
+.almacen-presentaciones-tabla tbody tr:hover td { background: #eef4ff; }
+.almacen-presentaciones-tabla td:first-child strong { color: #001D6C; white-space: nowrap; }
+.almacen-presentaciones-tabla th:nth-child(3), .almacen-presentaciones-tabla td:nth-child(3) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.almacen-presentaciones-tabla td:last-child strong.text-success, .almacen-presentaciones-tabla td:last-child strong.text-primary, .almacen-presentaciones-tabla td:last-child span.text-danger { display: inline-flex; padding: 3px 8px; border-radius: 999px; font-size: .72rem; font-weight: 750; }
+.almacen-presentaciones-tabla td:last-child strong.text-success { color: #166534 !important; background: #dcfce7; }
+.almacen-presentaciones-tabla td:last-child strong.text-primary { color: #1d4ed8 !important; background: #dbeafe; }
+.almacen-presentaciones-tabla td:last-child span.text-danger { color: #991b1b !important; background: #fee2e2; }
+.almacen-presentaciones-tabla td:last-child small { font-size: .72rem; color: #61718f !important; margin-top: 4px; }
+.almacen-presentaciones-consulta details { border: 1px solid #d6dfed; border-radius: 8px; padding: 10px 12px; background: #f8faff; }
+.almacen-presentaciones-consulta details summary { color: #001D6C; font-weight: 750; cursor: pointer; }
+.almacen-presentaciones-consulta details[open] summary { margin-bottom: 8px; }
+.almacen-presentaciones-consulta .producto-entrada-panel__cuerpo > a { margin-top: 12px; }
+@media (max-width: 767px) {
+    .almacen-presentaciones-modal .modal-dialog { max-width: calc(100vw - 16px); margin-left: auto; margin-right: auto; }
+    .almacen-presentaciones-modal .modal-body { padding: 10px; }
+    .almacen-presentaciones-consulta .producto-entrada-panel__cuerpo { padding: 10px; }
+    .almacen-presentaciones-kpis .card { padding: 8px 12px !important; }
+}

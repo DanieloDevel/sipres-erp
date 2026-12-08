@@ -120,6 +120,10 @@ def ajustar_inventario(
         .select_related("producto", "ubicacion__almacen")
         .get(pk=existencia_id)
     )
+    if existencia.producto.control_longitudinal:
+        raise ErrorMovimientoInventario(
+            "El ajuste convencional no aplica a un producto longitudinal activo."
+        )
     if not existencia.es_operativa:
         raise ErrorMovimientoInventario("La posición de inventario no está operativa.")
     if existencia.cantidad_total != esperado:
@@ -139,6 +143,7 @@ def ajustar_inventario(
     existencia.save(update_fields=["cantidad_total", "cantidad_disponible", "actualizado_en"])
     _actualizar_fecha_producto(existencia.producto)
     movimiento = MovimientoInventarioAlmacen.objects.create(
+        unidad_historica=existencia.producto.unidad.nombre,
         existencia=existencia,
         tipo=(MovimientoInventarioAlmacen.Tipo.AJUSTE_POSITIVO
               if diferencia > 0 else MovimientoInventarioAlmacen.Tipo.AJUSTE_NEGATIVO),
@@ -220,6 +225,10 @@ def trasladar_inventario(
         pk=existencia_origen_id
     )
     producto = ProductoAlmacen.objects.select_for_update().get(pk=origen_base.producto_id)
+    if producto.control_longitudinal:
+        raise ErrorMovimientoInventario(
+            "El traslado convencional no aplica a un producto longitudinal activo."
+        )
     ubicaciones = {
         ubicacion.pk: ubicacion
         for ubicacion in UbicacionAlmacen.objects.select_for_update()
@@ -318,6 +327,7 @@ def trasladar_inventario(
     _actualizar_fecha_producto(producto)
 
     salida = MovimientoInventarioAlmacen.objects.create(
+        unidad_historica=origen.producto.unidad.nombre,
         existencia=origen, tipo=MovimientoInventarioAlmacen.Tipo.TRASLADO_SALIDA,
         origen=MovimientoInventarioAlmacen.Origen.TRASLADO, cantidad=cantidad,
         saldo_total_anterior=origen_anterior, saldo_total_posterior=origen.cantidad_total,
@@ -329,6 +339,7 @@ def trasladar_inventario(
         ocultar_origen_vacio=ocultar_origen_vacio,
     )
     entrada = MovimientoInventarioAlmacen.objects.create(
+        unidad_historica=destino.producto.unidad.nombre,
         existencia=destino, tipo=MovimientoInventarioAlmacen.Tipo.TRASLADO_ENTRADA,
         origen=MovimientoInventarioAlmacen.Origen.TRASLADO, cantidad=cantidad,
         saldo_total_anterior=destino_anterior, saldo_total_posterior=destino.cantidad_total,

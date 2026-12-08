@@ -1,0 +1,27 @@
+/* RC2-C1-UI1: estilos locales, reutiliza ficha institucional. */
+.longitudinal-ui1 .longitudinal-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.longitudinal-ui1 .medicion-fila{border:1px solid #d5dfec;border-radius:9px;background:#f7f9fd;padding:12px;margin-bottom:9px}
+.longitudinal-ui1 .longitudinal-row{display:grid;grid-template-columns:minmax(140px,1fr) minmax(100px,.65fr) minmax(160px,1.3fr) minmax(140px,1fr) auto;gap:10px;align-items:start}
+.longitudinal-ui1 label{display:block;font-size:12px;font-weight:700;color:#22395e;margin-bottom:5px}
+.longitudinal-ui1 .form-control,.longitudinal-ui1 .form-select{font-size:12px;min-height:36px}
+.longitudinal-ui1 .longitudinal-delete{padding-top:23px}.longitudinal-ui1 .longitudinal-delete input{display:none}
+.longitudinal-ui1 .long-remove{min-height:36px}.longitudinal-ui1 .longitudinal-actions{margin-top:14px}
+.longitudinal-ui1 .errorlist{color:#b91c1c;font-size:12px;margin:5px 0;padding-left:18px}
+.longitudinal-ui1 .medicion-fila[hidden]{display:none!important}
+@media(max-width:1100px){.longitudinal-ui1 .longitudinal-row{grid-template-columns:repeat(2,minmax(0,1fr))}.longitudinal-ui1 .longitudinal-delete{padding-top:0}.longitudinal-ui1 .longitudinal-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.longitudinal-ui1 .longitudinal-row{grid-template-columns:1fr}.longitudinal-ui1 .longitudinal-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* UI2: selector local; no altera otros consumidores del mapa. */
+.longitudinal-ui1 .long-location-control{display:flex;gap:5px;align-items:stretch;min-width:0}
+.longitudinal-ui1 .long-location-control select{flex:1;min-width:0;width:0}
+.longitudinal-ui1 .long-map-open{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px;padding:5px 8px;color:#001d6c;border-color:#a5b8d3}
+.longitudinal-ui1 .long-map-open:hover{color:#fff;background:#001d6c;border-color:#001d6c}
+#mapaRackModal[data-long-map] .long-map-tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+#mapaRackModal[data-long-map] .long-map-list{grid-column:1/-1}
+#mapaRackModal[data-long-map] label{font-size:.8rem;font-weight:700;display:block;margin-bottom:4px;color:#22395e}
+#mapaRackModal[data-long-map] .long-map-actions{position:sticky;bottom:0;background:#fff;display:flex;justify-content:flex-end;gap:8px;padding:12px 0 2px;border-top:1px solid #d5dfec;margin-top:12px;z-index:2}
+#mapaRackModal[data-long-map] .mapa-zona:focus-visible{outline:3px solid #2563eb;outline-offset:1px;color:#001d6c;background:#dbeafe}
+#mapaRackModal[data-long-map] .mapa-zona[aria-disabled=true]{cursor:not-allowed;opacity:.3}
+#mapaRackModal[data-long-map] .mapa-rack-selector[hidden]{display:none}
+#mapaRackModal[data-long-map] .mapa-rack-espacio.is-selected{outline:2px solid #001d6c}
+@media(max-width:650px){#mapaRackModal[data-long-map] .long-map-tools{grid-template-columns:1fr}}

@@ -160,6 +160,11 @@ def registrar_entrada_manual(
         )
     if not producto.activo:
         raise ErrorEntradaInventario("El producto está inactivo.")
+    if producto.es_longitudinal:
+        raise ErrorEntradaInventario(
+            "La entrada convencional no aplica a un producto longitudinal; "
+            "registra sus unidades físicas."
+        )
     if not ubicacion.es_operativa:
         raise ErrorEntradaInventario("La ubicación o su almacén no está operativo.")
     if ubicacion.almacen.empresa not in AlmacenFisico.Empresa.values:
@@ -204,6 +209,7 @@ def registrar_entrada_manual(
     producto.save(update_fields=["fecha_ultimo_movimiento", "actualizado_en"])
 
     movimiento = MovimientoInventarioAlmacen.objects.create(
+        unidad_historica=existencia.producto.unidad.nombre,
         existencia=existencia,
         tipo=MovimientoInventarioAlmacen.Tipo.ENTRADA_MANUAL,
         origen=MovimientoInventarioAlmacen.Origen.MANUAL,

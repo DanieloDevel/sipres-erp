@@ -138,6 +138,11 @@ def conciliar_compra_externa(
         ).filter(pk=producto_pk, activo=True).first()
         if not producto:
             raise ErrorCompraExterna("El producto seleccionado no está operativo.")
+        if producto.es_longitudinal:
+            raise ErrorCompraExterna(
+                "El sobrante de un producto longitudinal debe recibirse "
+                "como unidad física individual."
+            )
         if not _unidad_producto_compatible(compra, producto):
             raise ErrorCompraExterna(
                 f"La unidad de la compra ({compra.unidad}) no coincide con la unidad "

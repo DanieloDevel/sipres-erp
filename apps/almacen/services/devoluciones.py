@@ -402,7 +402,12 @@ def finalizar_vale_conciliado(vale_id, usuario):
         .order_by("pk")
     )
 
-    if not detalles:
+    from .longitudinal_operativo import metraje_pendiente_devolucion_longitudinal
+    detalles_longitudinales = list(
+        vale.detalles_longitudinales.select_for_update().order_by("pk")
+    )
+
+    if not detalles and not detalles_longitudinales:
         raise ErrorDevolucionAlmacen(
             "No se puede finalizar un vale sin partidas."
         )
@@ -411,8 +416,13 @@ def finalizar_vale_conciliado(vale_id, usuario):
         detalle for detalle in detalles
         if cantidad_disponible_devolucion_detalle(detalle) > CERO
     ]
+    pendientes_longitudinales = [
+        detalle
+        for detalle in detalles_longitudinales
+        if metraje_pendiente_devolucion_longitudinal(detalle) > CERO
+    ]
 
-    if pendientes:
+    if pendientes or pendientes_longitudinales:
         raise ErrorDevolucionAlmacen(
             "No se puede finalizar el vale: todavía existen "
             "materiales pendientes de justificar."
@@ -1136,9 +1146,21 @@ def registrar_devolucion_vale(
     detalles_visita = list(
         ValeSalidaAlmacenDetalle.objects.select_for_update().filter(vale=vale)
     )
-    if finalizar_si_completa and detalles_visita and all(
+    from .longitudinal_operativo import metraje_pendiente_devolucion_longitudinal
+    detalles_longitudinales_visita = list(
+        vale.detalles_longitudinales.select_for_update().order_by("pk")
+    )
+    if (
+        finalizar_si_completa
+        and (detalles_visita or detalles_longitudinales_visita)
+        and all(
         cantidad_disponible_devolucion_detalle(detalle) <= CERO
         for detalle in detalles_visita
+        )
+        and all(
+            metraje_pendiente_devolucion_longitudinal(detalle) <= CERO
+            for detalle in detalles_longitudinales_visita
+        )
     ):
         vale.estado = ValeSalidaAlmacen.Estado.VISITA_TERMINADA
         vale.fecha_visita_terminada = devolucion.fecha_recepcion

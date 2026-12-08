@@ -4,7 +4,7 @@ import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, router, transaction
 from django.db.models import F, Q, Sum
 from decimal import Decimal
 from django.utils import timezone
@@ -43,6 +43,23 @@ class UnidadMedidaAlmacen(models.Model):
 
     def __str__(self):
         return f"{self.nombre} ({self.clave})"
+
+    def clean(self):
+        super().clean()
+        if self.pk and (self.clave != "M" or not self.activo) and ProductoAlmacen.objects.filter(
+            unidad_id=self.pk, control_longitudinal=True
+        ).exists():
+            raise ValidationError("No se puede cambiar la clave M ni desactivar Metro mientras existan productos longitudinales activos.")
+
+    def save(self, *args, **kwargs):
+        campos = kwargs.get("update_fields")
+        if not self._state.adding and self.pk and (campos is None or {"clave", "activo"}.intersection(campos)):
+            using = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+            with transaction.atomic(using=using):
+                type(self).objects.using(using).select_for_update().get(pk=self.pk)
+                self.clean()
+                return super().save(*args, **kwargs)
+        return super().save(*args, **kwargs)
 
 
 class AlmacenFisico(models.Model):
@@ -364,6 +381,17 @@ class ProductoAlmacen(models.Model):
             "o si debe regresar a Almacén."
         ),
     )
+    class ModalidadInventario(models.TextChoices):
+        CONVENCIONAL = "CONVENCIONAL", "Convencional"
+        LONGITUDINAL = "LONGITUDINAL", "Longitudinal"
+
+    modalidad_inventario = models.CharField(
+        max_length=15, choices=ModalidadInventario.choices,
+        default=ModalidadInventario.CONVENCIONAL,
+        help_text="Longitudinal: catálogo de bobinas, rollos y pedacería por metraje.",
+    )
+    control_longitudinal = models.BooleanField(default=False, editable=False)
+    activacion_longitudinal_en = models.DateTimeField(null=True, blank=True, editable=False)
     activo = models.BooleanField(default=True)
 
     creado_por = models.ForeignKey(
@@ -391,6 +419,24 @@ class ProductoAlmacen(models.Model):
         verbose_name = "Producto de almacén"
         verbose_name_plural = "Productos de almacén"
         ordering = ["nombre"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(control_longitudinal=False)
+                | Q(modalidad_inventario="LONGITUDINAL"),
+                name="alm_long_control_modalidad",
+            ),
+            models.CheckConstraint(
+                condition=Q(control_longitudinal=False, activacion_longitudinal_en__isnull=True)
+                | Q(control_longitudinal=True, activacion_longitudinal_en__isnull=False),
+                name="alm_long_control_constancia",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    modalidad_inventario__in=["CONVENCIONAL", "LONGITUDINAL"]
+                ),
+                name="alm_modalidad_inventario_valida",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.codigo} - {self.nombre}"
@@ -409,8 +455,65 @@ class ProductoAlmacen(models.Model):
             getattr(self, "imagen_referencia_ventas", None)
         )
 
+    @property
+    def es_longitudinal(self):
+        return self.modalidad_inventario == self.ModalidadInventario.LONGITUDINAL
+
     def clean(self):
         super().clean()
+        if self.modalidad_inventario not in self.ModalidadInventario.values:
+            raise ValidationError({"modalidad_inventario": "Modalidad de inventario inválida."})
+        if self.control_longitudinal != (self.activacion_longitudinal_en is not None):
+            raise ValidationError("El control longitudinal requiere una constancia de activación coherente.")
+        if self.control_longitudinal and not self.es_longitudinal:
+            raise ValidationError({
+                "modalidad_inventario": (
+                    "El control longitudinal solo puede activarse en productos "
+                    "de modalidad longitudinal."
+                )
+            })
+        if self.pk:
+            anterior = type(self).objects.filter(pk=self.pk).values(
+                "control_longitudinal", "unidad_id"
+            ).first()
+            if anterior and anterior["unidad_id"] != self.unidad_id:
+                activacion_autorizada = (
+                    getattr(self, "_activar_longitudinal_autorizado", False)
+                    and not anterior["control_longitudinal"] and self.control_longitudinal
+                )
+                if not activacion_autorizada and (
+                    anterior["control_longitudinal"]
+                    or PlanInventarioLongitudinal.objects.filter(producto_id=self.pk).exists()
+                ):
+                    raise ValidationError({"unidad": "La unidad de medida está protegida por el plan longitudinal. Solo la activación autorizada puede convertirla."})
+            if (
+                anterior
+                and anterior["control_longitudinal"]
+                and not self.control_longitudinal
+                and (
+                    UnidadLongitudinalAlmacen.objects.filter(
+                        existencia__producto_id=self.pk
+                    ).exists()
+                    or ReservaLongitudinalAlmacen.objects.filter(
+                        unidad__existencia__producto_id=self.pk
+                    ).exists()
+                    or MovimientoLongitudinalAlmacen.objects.filter(
+                        unidad__existencia__producto_id=self.pk
+                    ).exists()
+                )
+            ):
+                raise ValidationError({
+                    "control_longitudinal": (
+                        "No se puede desactivar: existe historial operativo "
+                        "longitudinal."
+                    )
+                })
+        if self.pk and not self.es_longitudinal and (
+            PlanInventarioLongitudinal.objects.filter(producto_id=self.pk).exists()
+            or RegularizacionLongitudinalAlmacen.objects.filter(producto_id=self.pk).exists()
+            or UnidadLongitudinalAlmacen.objects.filter(existencia__producto_id=self.pk).exists()
+        ):
+            raise ValidationError({"modalidad_inventario": "No se puede cambiar a convencional: existe historial longitudinal."})
         if not self.pk or self.activo:
             return
         if not type(self).objects.filter(pk=self.pk, activo=True).exists():
@@ -438,6 +541,25 @@ class ProductoAlmacen(models.Model):
             })
 
     def save(self, *args, **kwargs):
+        campos = kwargs.get("update_fields")
+        if self._state.adding and self.control_longitudinal:
+            using = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+            with transaction.atomic(using=using):
+                if not (getattr(self, "_alta_longitudinal_directa", False)
+                        and self.es_longitudinal and self.unidad_id
+                        and UnidadMedidaAlmacen.objects.using(using).select_for_update().filter(pk=self.unidad_id, clave="M", activo=True).exists()):
+                    raise ValidationError("El control longitudinal se activa mediante el alta de catálogo o el servicio autorizado.")
+                self.clean()
+                return super().save(*args, **kwargs)
+        if self.pk and (campos is None or {"control_longitudinal", "activacion_longitudinal_en", "modalidad_inventario", "unidad", "unidad_id"}.intersection(campos)):
+            using = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+            with transaction.atomic(using=using):
+                previo = type(self).objects.using(using).select_for_update().filter(pk=self.pk).first()
+                if previo and (previo.control_longitudinal, previo.activacion_longitudinal_en) != (self.control_longitudinal, self.activacion_longitudinal_en):
+                    if not (getattr(self, "_activar_longitudinal_autorizado", False) and not previo.control_longitudinal and self.control_longitudinal):
+                        raise ValidationError("El control longitudinal solo se activa mediante el servicio autorizado.")
+                self.clean()
+                return super().save(*args, **kwargs)
         self.clean()
         return super().save(*args, **kwargs)
 
@@ -616,10 +738,24 @@ class ExistenciaAlmacen(models.Model):
             raise ValidationError(errores)
 
     def save(self, *args, **kwargs):
+        campos_saldo = {"cantidad_total", "cantidad_reservada", "cantidad_disponible"}
+        campos = kwargs.get("update_fields")
+        producto = self.producto if self.producto_id else None
+        if producto and producto.control_longitudinal and not getattr(
+            self, "_sincronizacion_longitudinal_autorizada", False
+        ):
+            cambia_saldo = self._state.adding or campos is None or bool(
+                campos_saldo.intersection(campos)
+            )
+            if cambia_saldo:
+                raise ValidationError(
+                    "Los saldos de un producto longitudinal activo se calculan "
+                    "exclusivamente desde sus unidades físicas."
+                )
         self.clean()
         self.cantidad_disponible = self.cantidad_total - self.cantidad_reservada
 
-        update_fields = kwargs.get("update_fields")
+        update_fields = campos
         if update_fields and {
             "cantidad_total",
             "cantidad_reservada",
@@ -665,6 +801,7 @@ class MovimientoInventarioAlmacen(models.Model):
         choices=Origen.choices,
         default=Origen.MANUAL,
     )
+    unidad_historica = models.CharField(max_length=80, blank=True, default="")
     cantidad = models.DecimalField(max_digits=13, decimal_places=3)
     saldo_total_anterior = models.DecimalField(max_digits=13, decimal_places=3)
     saldo_total_posterior = models.DecimalField(max_digits=13, decimal_places=3)
@@ -2738,8 +2875,11 @@ class PaqueteAlmacen(models.Model):
             errores["clasificacion"] = "Una entrega esperada de Compras no es una compra para trabajador."
         if self.clasificacion == self.Clasificacion.TRABAJADOR and not self.trabajador_destinatario_id:
             errores["trabajador_destinatario"] = "Selecciona al trabajador destinatario."
-        if self.clasificacion != self.Clasificacion.TRABAJADOR and self.trabajador_destinatario_id:
-            errores["trabajador_destinatario"] = "El destinatario solo aplica a compras para trabajador."
+        if self.trabajador_destinatario_id and not (
+            self.clasificacion == self.Clasificacion.TRABAJADOR
+            or (self.clasificacion == self.Clasificacion.SERVICIO and self.orden_compra_esperada_id)
+        ):
+            errores["trabajador_destinatario"] = "El destinatario solo aplica a compras para trabajador o servicios identificados de Compras."
         if errores:
             raise ValidationError(errores)
 
@@ -2964,3 +3104,396 @@ class HistorialEntregaInternaAlmacen(models.Model):
 
     class Meta:
         ordering = ["creado_en", "pk"]
+
+
+class ConsecutivoLongitudinalAlmacen(models.Model):
+    prefijo = models.CharField(max_length=3, primary_key=True, choices=[("BOB", "Bobina"), ("PED", "Pedacería")])
+    ultimo = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(prefijo__in=["BOB", "PED"]), name="alm_long_consecutivo_prefijo")]
+
+
+class UnidadLongitudinalAlmacen(models.Model):
+    """Infraestructura inactiva en RC2-B; no representa stock operativo aún."""
+    class Presentacion(models.TextChoices):
+        BOBINA = "BOBINA", "Bobina"
+        TRAMO = "TRAMO", "Tramo suelto"
+
+    class EstadoUso(models.TextChoices):
+        NUEVO = "NUEVO", "Nuevo"
+        USADO = "USADO", "Usado"
+        PEDACERIA = "PEDACERIA", "Pedacería"
+
+    class EstadoOperativo(models.TextChoices):
+        DISPONIBLE = "DISPONIBLE", "Disponible"
+        RESERVADO = "RESERVADO", "Reservado"
+        ENTREGADO = "ENTREGADO", "Entregado"
+        AGOTADO = "AGOTADO", "Agotado"
+        CUARENTENA = "CUARENTENA", "Cuarentena"
+
+    codigo = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    identificador = models.CharField(max_length=24, unique=True, editable=False)
+    existencia = models.ForeignKey(ExistenciaAlmacen, on_delete=models.PROTECT, related_name="unidades_longitudinales", null=True, blank=True)
+    plan_preparatorio = models.ForeignKey("PlanInventarioLongitudinal", on_delete=models.PROTECT, related_name="unidades", null=True, blank=True)
+    ubicacion_preparatoria = models.ForeignKey(UbicacionAlmacen, on_delete=models.PROTECT, related_name="unidades_longitudinales_preparatorias", null=True, blank=True)
+    presentacion = models.CharField(max_length=10, choices=Presentacion.choices)
+    estado_uso = models.CharField(max_length=15, choices=EstadoUso.choices)
+    estado_operativo = models.CharField(max_length=15, choices=EstadoOperativo.choices, default=EstadoOperativo.DISPONIBLE)
+    metraje_inicial = models.DecimalField(max_digits=13, decimal_places=3)
+    metraje_actual = models.DecimalField(max_digits=13, decimal_places=3)
+    unidad_origen = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True, related_name="tramos_derivados")
+    observaciones = models.TextField(blank=True)
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="unidades_longitudinales_creadas")
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(existencia__isnull=False, plan_preparatorio__isnull=True, ubicacion_preparatoria__isnull=True) | Q(existencia__isnull=True, plan_preparatorio__isnull=False, ubicacion_preparatoria__isnull=False, estado_operativo__in=["DISPONIBLE", "AGOTADO"]), name="alm_long_vinculo_exclusivo"),
+            models.CheckConstraint(condition=Q(presentacion="BOBINA", identificador__startswith="BOB-") | Q(presentacion="TRAMO", identificador__startswith="PED-"), name="alm_long_identificador_prefijo"),
+            models.CheckConstraint(condition=Q(metraje_inicial__gt=0, metraje_actual__gte=0, metraje_actual__lte=F("metraje_inicial")), name="alm_long_metrajes_validos"),
+            models.CheckConstraint(condition=Q(presentacion="TRAMO", estado_uso="PEDACERIA") | Q(presentacion="BOBINA", estado_uso__in=["NUEVO", "USADO"]), name="alm_long_presentacion_uso"),
+            models.CheckConstraint(condition=Q(estado_operativo="AGOTADO", metraje_actual=0) | Q(estado_operativo__in=["DISPONIBLE", "RESERVADO", "ENTREGADO", "CUARENTENA"], metraje_actual__gt=0), name="alm_long_estado_metraje"),
+            models.CheckConstraint(condition=~Q(estado_uso="NUEVO") | Q(metraje_actual=F("metraje_inicial")), name="alm_long_nueva_completa"),
+        ]
+
+    @property
+    def producto(self):
+        return self.plan_preparatorio.producto if self.plan_preparatorio_id else self.existencia.producto
+
+    @property
+    def ubicacion_fisica(self):
+        return self.ubicacion_preparatoria if self.plan_preparatorio_id else self.existencia.ubicacion
+
+    def clean(self):
+        super().clean()
+        from .services.precision_cantidades import metraje_decimal
+        metraje_decimal(self.metraje_inicial)
+        metraje_decimal(self.metraje_actual, permite_cero=True)
+        if (self.existencia_id or self.plan_preparatorio_id) and not self.producto.es_longitudinal:
+            raise ValidationError("El producto no está configurado como longitudinal.")
+        if self.existencia_id and self.existencia.producto.unidad.clave != "M":
+            raise ValidationError("La unidad de inventario longitudinal debe ser M (Metro).")
+        if self.plan_preparatorio_id:
+            if self.existencia_id or not self.ubicacion_preparatoria_id:
+                raise ValidationError("Vínculo preparatorio incompatible.")
+            if self.plan_preparatorio.producto.control_longitudinal:
+                raise ValidationError("El producto ya tiene control operativo.")
+            if self.plan_preparatorio.captura_id and self.plan_preparatorio.captura.producto_id != self.plan_preparatorio.producto_id:
+                raise ValidationError("La captura no pertenece al producto del plan.")
+            if self.estado_operativo not in ("DISPONIBLE", "AGOTADO"):
+                raise ValidationError("Una unidad preparatoria no puede salir a servicio.")
+        elif not self.existencia_id or self.ubicacion_preparatoria_id:
+            raise ValidationError("Vínculo de existencia incompatible.")
+        if self.unidad_origen_id:
+            origen = self.unidad_origen
+            if origen.pk == self.pk or origen.producto.pk != self.producto.pk:
+                raise ValidationError("Origen longitudinal incompatible.")
+            if self.presentacion != self.Presentacion.TRAMO:
+                raise ValidationError("Solo un tramo puede derivarse de otra unidad.")
+            vistos = {self.pk} if self.pk else set()
+            while origen is not None:
+                if origen.pk in vistos:
+                    raise ValidationError("La procedencia longitudinal no puede ser circular.")
+                vistos.add(origen.pk)
+                origen = origen.unidad_origen
+
+    def save(self, *args, **kwargs):
+        using = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        kwargs["using"] = using
+        with transaction.atomic(using=using):
+            if self._state.adding:
+                if self.identificador:
+                    raise ValidationError("El identificador longitudinal se asigna automáticamente.")
+                prefijo = {"BOBINA": "BOB", "TRAMO": "PED"}.get(self.presentacion)
+                if not prefijo:
+                    raise ValidationError("Presentación longitudinal inválida.")
+                secuencia, _ = ConsecutivoLongitudinalAlmacen.objects.using(using).select_for_update().get_or_create(prefijo=prefijo)
+                secuencia.ultimo += 1
+                secuencia.save(using=using, update_fields=["ultimo"])
+                self.identificador = f"{prefijo}-{secuencia.ultimo:05d}"
+                try:
+                    self.full_clean()
+                    return super().save(*args, **kwargs)
+                except Exception:
+                    self.identificador = ""
+                    raise
+            anterior = type(self).objects.using(using).select_for_update().get(pk=self.pk)
+            if (self.identificador, self.codigo, self.presentacion) != (anterior.identificador, anterior.codigo, anterior.presentacion):
+                raise ValidationError("La identidad y presentación de la unidad son inmutables.")
+            permite_activacion = getattr(self, "_permitir_activacion_operativa", False)
+            if (
+                self.metraje_inicial != anterior.metraje_inicial
+                or (
+                    self.plan_preparatorio_id != anterior.plan_preparatorio_id
+                    and not permite_activacion
+                )
+            ):
+                raise ValidationError("El plan y metraje inicial son inmutables en esta fase.")
+            self.full_clean()
+            return super().save(*args, **kwargs)
+
+
+class PlanInventarioLongitudinal(models.Model):
+    """Expediente único preparatorio: no convierte saldos ni unidades de medida."""
+    producto = models.OneToOneField(ProductoAlmacen, on_delete=models.PROTECT, related_name="plan_longitudinal")
+    captura = models.OneToOneField("RegularizacionLongitudinalAlmacen", on_delete=models.PROTECT, related_name="plan_inventario", null=True, blank=True)
+    fotografia = models.JSONField(default=dict)
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="planes_longitudinales_registrados")
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+
+class MovimientoLongitudinalAlmacen(models.Model):
+    """Estructura de auditoría; los servicios operativos se integrarán después."""
+    unidad = models.ForeignKey(UnidadLongitudinalAlmacen, on_delete=models.PROTECT, related_name="movimientos")
+    tipo = models.CharField(max_length=30, choices=[("ENTRADA", "Entrada"), ("RESERVA", "Reserva"), ("LIBERACION", "Liberación"), ("ENTREGA", "Entrega"), ("DEVOLUCION", "Devolución"), ("TRASLADO", "Traslado"), ("AJUSTE", "Ajuste"), ("BAJA", "Baja"), ("DERIVACION", "Derivación")])
+    metraje_anterior = models.DecimalField(max_digits=13, decimal_places=3)
+    metraje_posterior = models.DecimalField(max_digits=13, decimal_places=3)
+    clave_idempotencia = models.UUIDField(unique=True, editable=False)
+    referencia = models.CharField(max_length=180, blank=True)
+    detalle_preparatorio = models.JSONField(default=dict, blank=True)
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="movimientos_longitudinales_registrados")
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(metraje_anterior__gte=0, metraje_posterior__gte=0), name="alm_long_mov_no_negativo")]
+
+
+class ReservaLongitudinalAlmacen(models.Model):
+    """Apartado de una unidad física completa para una partida de servicio."""
+
+    class Estado(models.TextChoices):
+        ACTIVA = "ACTIVA", "Reservada"
+        LIBERADA = "LIBERADA", "Liberada"
+        ENTREGADA = "ENTREGADA", "Entregada"
+        CANCELADA = "CANCELADA", "Cancelada"
+
+    detalle_preparacion = models.ForeignKey(
+        PreparacionServicioDetalle,
+        on_delete=models.PROTECT,
+        related_name="reservas_longitudinales",
+    )
+    unidad = models.ForeignKey(
+        UnidadLongitudinalAlmacen,
+        on_delete=models.PROTECT,
+        related_name="reservas_servicio",
+    )
+    metraje_fisico = models.DecimalField(max_digits=13, decimal_places=3)
+    metraje_aplicado = models.DecimalField(max_digits=13, decimal_places=3)
+    estado = models.CharField(
+        max_length=15, choices=Estado.choices, default=Estado.ACTIVA
+    )
+    bloqueo_activo = models.CharField(
+        max_length=6,
+        default="ACTIVA",
+        blank=True,
+        null=True,
+        editable=False,
+    )
+    clave_idempotencia = models.UUIDField(unique=True, editable=False)
+    reservada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reservas_longitudinales_realizadas",
+    )
+    liberada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reservas_longitudinales_liberadas",
+        blank=True,
+        null=True,
+    )
+    entregada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reservas_longitudinales_entregadas",
+        blank=True,
+        null=True,
+    )
+    fecha_reserva = models.DateTimeField(auto_now_add=True)
+    fecha_liberacion = models.DateTimeField(blank=True, null=True)
+    fecha_entrega = models.DateTimeField(blank=True, null=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["fecha_reserva", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(metraje_fisico__gt=0),
+                name="alm_long_res_fisico_gt0",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    metraje_aplicado__gte=0,
+                    metraje_aplicado__lte=F("metraje_fisico"),
+                ),
+                name="alm_long_res_aplicado_valido",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(estado="ACTIVA", bloqueo_activo="ACTIVA")
+                    | (~Q(estado="ACTIVA") & Q(bloqueo_activo__isnull=True))
+                ),
+                name="alm_long_res_bloqueo_estado",
+            ),
+            models.UniqueConstraint(
+                fields=["unidad", "bloqueo_activo"],
+                name="alm_long_unidad_reserva_activa",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        self.bloqueo_activo = "ACTIVA" if self.estado == self.Estado.ACTIVA else None
+        campos = kwargs.get("update_fields")
+        if campos is not None:
+            kwargs["update_fields"] = set(campos) | {"bloqueo_activo"}
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.unidad.identificador} · {self.metraje_fisico} m"
+
+
+class ValeSalidaLongitudinalDetalle(models.Model):
+    """Fotografía física de la unidad longitudinal incluida en un vale."""
+
+    vale = models.ForeignKey(
+        ValeSalidaAlmacen,
+        on_delete=models.PROTECT,
+        related_name="detalles_longitudinales",
+    )
+    reserva = models.OneToOneField(
+        ReservaLongitudinalAlmacen,
+        on_delete=models.PROTECT,
+        related_name="detalle_vale",
+    )
+    detalle_preparacion = models.ForeignKey(
+        PreparacionServicioDetalle,
+        on_delete=models.PROTECT,
+        related_name="detalles_vale_longitudinales",
+    )
+    unidad = models.ForeignKey(
+        UnidadLongitudinalAlmacen,
+        on_delete=models.PROTECT,
+        related_name="detalles_vale",
+    )
+    producto = models.ForeignKey(
+        ProductoAlmacen,
+        on_delete=models.PROTECT,
+        related_name="detalles_vale_longitudinales",
+    )
+    existencia_origen = models.ForeignKey(
+        ExistenciaAlmacen,
+        on_delete=models.PROTECT,
+        related_name="detalles_vale_longitudinales",
+    )
+    identificador = models.CharField(max_length=24)
+    producto_nombre = models.CharField(max_length=255)
+    producto_codigo = models.CharField(max_length=100, blank=True, null=True)
+    ubicacion_origen = models.CharField(max_length=255)
+    metraje_fisico = models.DecimalField(max_digits=13, decimal_places=3)
+    metraje_requerido = models.DecimalField(max_digits=13, decimal_places=3)
+    observaciones_salida = models.TextField(blank=True, null=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(metraje_fisico__gt=0),
+                name="alm_long_vale_fisico_gt0",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    metraje_requerido__gte=0,
+                    metraje_requerido__lte=F("metraje_fisico"),
+                ),
+                name="alm_long_vale_requerido_valido",
+            ),
+        ]
+
+
+class DevolucionLongitudinalAlmacenDetalle(models.Model):
+    """Regreso y conciliación explícita de una unidad física entregada."""
+
+    class DestinoDiferencia(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente de aclarar"
+        CONSUMIDO = "CONSUMIDO", "Utilizado en el servicio"
+        DANADO = "DANADO", "Dañado / no recuperable"
+        PERDIDO = "PERDIDO", "No regresó / perdido"
+
+    devolucion = models.ForeignKey(
+        DevolucionAlmacen,
+        on_delete=models.PROTECT,
+        related_name="detalles_longitudinales",
+    )
+    detalle_vale = models.OneToOneField(
+        ValeSalidaLongitudinalDetalle,
+        on_delete=models.PROTECT,
+        related_name="detalle_devolucion",
+    )
+    unidad_salida = models.ForeignKey(
+        UnidadLongitudinalAlmacen,
+        on_delete=models.PROTECT,
+        related_name="devoluciones_como_salida",
+    )
+    unidad_recuperada = models.ForeignKey(
+        UnidadLongitudinalAlmacen,
+        on_delete=models.PROTECT,
+        related_name="devoluciones_como_recuperada",
+        blank=True,
+        null=True,
+    )
+    existencia_destino = models.ForeignKey(
+        ExistenciaAlmacen,
+        on_delete=models.PROTECT,
+        related_name="devoluciones_longitudinales",
+        blank=True,
+        null=True,
+    )
+    metraje_recuperado = models.DecimalField(max_digits=13, decimal_places=3)
+    presentaciones_recuperadas = models.JSONField(default=list, blank=True)
+    metraje_diferencia = models.DecimalField(max_digits=13, decimal_places=3)
+    destino_diferencia = models.CharField(
+        max_length=15,
+        choices=DestinoDiferencia.choices,
+        default=DestinoDiferencia.PENDIENTE,
+    )
+    observaciones = models.TextField(blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    metraje_recuperado__gte=0,
+                    metraje_diferencia__gte=0,
+                ),
+                name="alm_long_dev_no_negativa",
+            ),
+        ]
+
+    @property
+    def conciliada(self):
+        return (
+            self.metraje_diferencia == Decimal("0.000")
+            or self.destino_diferencia != self.DestinoDiferencia.PENDIENTE
+        )
+
+
+class RegularizacionLongitudinalAlmacen(models.Model):
+    """Expediente de planificación, sin conversión automática ni ejecución en RC2-B."""
+    producto = models.ForeignKey(ProductoAlmacen, on_delete=models.PROTECT, related_name="regularizaciones_longitudinales")
+    unidad_anterior = models.CharField(max_length=80)
+    cantidad_anterior = models.DecimalField(max_digits=13, decimal_places=3)
+    metraje_verificado = models.DecimalField(max_digits=13, decimal_places=3)
+    detalle_medicion = models.JSONField(default=list)
+    clave_captura = models.UUIDField(null=True, blank=True, unique=True, editable=False)
+    justificacion = models.TextField()
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="regularizaciones_longitudinales_registradas")
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(cantidad_anterior__gte=0, metraje_verificado__gte=0), name="alm_long_reg_no_negativa")]
