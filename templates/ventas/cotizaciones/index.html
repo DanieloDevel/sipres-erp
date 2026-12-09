@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizaciones_index.css' %}?v=20261122.1">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizaciones_index.css' %}?v=20261208.cotui02">
 {% endblock %}
 
 {% block content %}
@@ -23,133 +23,74 @@
             <p class="sipres-page-subtitle">Consulta de cotizaciones generadas desde expedientes de servicio.</p>
         </div>
 
-        <div class="sipres-page-actions">
-            <button type="button"
-                    class="sipres-btn sipres-btn-secondary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#ventasCotizacionesFiltersModal"
-                    aria-controls="ventasCotizacionesFiltersModal">
-                <i class="bi bi-funnel" aria-hidden="true"></i>
-                Filtros
-                {% if estado or tipo %}<span class="ventas-cotizaciones-filter-indicator" aria-label="Filtros activos"></span>{% endif %}
-            </button>
+        <div class="ventas-cotizaciones-toolbar">
+            <form method="get" id="ventasCotizacionesFilters" class="ventas-cotizaciones-search" role="search">
+                <input type="hidden" name="embed" value="1">
+                <input type="hidden" name="alcance" value="{{ alcance }}">
+
+                {% if es_jefatura_ventas %}
+                <div class="ventas-cotizaciones-scope" role="group" aria-label="Alcance de cotizaciones">
+                    <a class="ventas-cotizaciones-scope__option{% if alcance != 'mias' %} is-active{% endif %}"
+                       href="?embed=1&amp;alcance=todas&amp;q={{ q|urlencode }}&amp;estado={{ estado|urlencode }}&amp;tipo={{ tipo|urlencode }}"
+                       {% if alcance != 'mias' %}aria-current="page"{% endif %}>
+                        Todas
+                    </a>
+                    <a class="ventas-cotizaciones-scope__option{% if alcance == 'mias' %} is-active{% endif %}"
+                       href="?embed=1&amp;alcance=mias&amp;q={{ q|urlencode }}&amp;estado={{ estado|urlencode }}&amp;tipo={{ tipo|urlencode }}"
+                       {% if alcance == 'mias' %}aria-current="page"{% endif %}>
+                        Mías
+                    </a>
+                </div>
+                {% endif %}
+
+                <div class="ventas-cotizaciones-search__field">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input id="ventasCotizacionesSearch"
+                           type="search"
+                           name="q"
+                           value="{{ q }}"
+                           class="form-control"
+                           placeholder="Buscar folio, cliente, expediente o asunto..."
+                           aria-label="Buscar folio, cliente, expediente o asunto"
+                           aria-describedby="ventasCotizacionesSearchHelp"
+                           autocomplete="off">
+                </div>
+                <p id="ventasCotizacionesSearchHelp" class="ventas-cotizaciones-search__help">
+                    Filtra al escribir; Enter busca en todos los registros.
+                </p>
+            </form>
+            <div class="sipres-page-actions">
+                <button type="button"
+                        class="sipres-btn sipres-btn-secondary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#ventasCotizacionesFiltersModal"
+                        aria-controls="ventasCotizacionesFiltersModal">
+                    <i class="bi bi-funnel" aria-hidden="true"></i>
+                    Filtros
+                    {% if estado or tipo %}<span class="ventas-cotizaciones-filter-indicator" aria-label="Filtros activos"></span>{% endif %}
+                </button>
+            </div>
         </div>
     </header>
 
-    <form method="get" id="ventasCotizacionesFilters" class="ventas-cotizaciones-search" role="search">
-        <input type="hidden" name="embed" value="1">
-        <input type="hidden" name="alcance" value="{{ alcance }}">
-
-        {% if es_jefatura_ventas %}
-        <div class="ventas-cotizaciones-scope" role="group" aria-label="Alcance de cotizaciones">
-            <a class="ventas-cotizaciones-scope__option{% if alcance != 'mias' %} is-active{% endif %}"
-               href="?embed=1&amp;alcance=todas&amp;q={{ q|urlencode }}&amp;estado={{ estado|urlencode }}&amp;tipo={{ tipo|urlencode }}"
-               {% if alcance != 'mias' %}aria-current="page"{% endif %}>
-                Todas
-            </a>
-            <a class="ventas-cotizaciones-scope__option{% if alcance == 'mias' %} is-active{% endif %}"
-               href="?embed=1&amp;alcance=mias&amp;q={{ q|urlencode }}&amp;estado={{ estado|urlencode }}&amp;tipo={{ tipo|urlencode }}"
-               {% if alcance == 'mias' %}aria-current="page"{% endif %}>
-                Mías
-            </a>
-        </div>
-        {% endif %}
-
-        <div class="ventas-cotizaciones-search__field">
-            <i class="bi bi-search" aria-hidden="true"></i>
-            <input id="ventasCotizacionesSearch"
-                   type="search"
-                   name="q"
-                   value="{{ q }}"
-                   class="form-control"
-                   placeholder="Buscar folio, cliente, expediente o asunto..."
-                   aria-label="Buscar folio, cliente, expediente o asunto"
-                   aria-describedby="ventasCotizacionesSearchHelp"
-                   autocomplete="off">
-        </div>
-        <p id="ventasCotizacionesSearchHelp" class="ventas-cotizaciones-search__help">
-            Filtra los registros cargados en ambas secciones; presiona Enter para ejecutar la consulta global.
-        </p>
-    </form>
-
-    <section class="sipres-panel sipres-panel--table ventas-cotizaciones-panel" aria-labelledby="ventasPendientesTitle">
+    <section class="sipres-panel sipres-panel--table ventas-cotizaciones-panel" aria-labelledby="ventasCotizacionesTitle">
         <div class="sipres-panel__header ventas-cotizaciones-panel__header">
             <div>
-                <h2 id="ventasPendientesTitle"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Pendientes de cotizar</h2>
-                <p>Expedientes asignados que aún no tienen cotización creada.</p>
+                <h2 id="ventasCotizacionesTitle"><i class="bi bi-receipt" aria-hidden="true"></i> Cotizaciones y pendientes</h2>
+                <p>Expedientes por cotizar y cotizaciones en seguimiento.</p>
             </div>
-            <span id="ventasPendientesCount" class="ventas-cotizaciones-count" aria-live="polite">{{ pendientes_cotizacion|length }} visibles</span>
+            <div class="ventas-cotizaciones-counts" aria-live="polite" aria-atomic="true">
+                <span id="ventasPendientesCount" class="ventas-cotizaciones-count">{{ pendientes_cotizacion|length }} pendientes</span>
+                <span id="ventasSeguimientoCount" class="ventas-cotizaciones-count">{{ cotizaciones|length }} en seguimiento</span>
+            </div>
         </div>
         <div class="sipres-panel__body">
-            {% if pendientes_cotizacion %}
-            <div class="sipres-table-wrap ventas-cotizaciones-table-wrap">
-                <table id="ventasPendientesTable" class="sipres-table ventas-cotizaciones-table ventas-cotizaciones-table--pending align-middle">
+            {% if pendientes_cotizacion or cotizaciones %}
+            <div id="ventasCotizacionesTableWrap" class="sipres-table-wrap ventas-cotizaciones-table-wrap">
+                <table id="ventasCotizacionesTable" class="sipres-table ventas-cotizaciones-table ventas-cotizaciones-table--unified align-middle">
                     <thead>
                         <tr>
-                            <th>Expediente</th>
-                            <th>Cliente</th>
-                            <th>Responsable</th>
-                            <th>Estado</th>
-                            <th class="text-end">Acción</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for expediente in pendientes_cotizacion %}
-                        <tr data-search="{{ expediente.folio }} {{ expediente.cliente.nombre_comercial }} {{ expediente.cotizador_responsable.get_full_name }} {{ expediente.cotizador_responsable.username }} {{ expediente.get_estado_display }} {{ expediente.descripcion_solicitud }}">
-                            <td><strong class="ventas-cotizaciones-folio">{{ expediente.folio }}</strong></td>
-                            <td>{{ expediente.cliente.nombre_comercial }}</td>
-                            <td>{{ expediente.cotizador_responsable.get_full_name|default:expediente.cotizador_responsable.username }}</td>
-                            <td>
-                                <span class="sipres-badge ventas-cotizaciones-badge {% if expediente.estado == 'LISTO_PARA_COTIZAR' %}ventas-cotizaciones-badge--success{% elif expediente.requiere_site_survey %}ventas-cotizaciones-badge--warning{% else %}ventas-cotizaciones-badge--info{% endif %}">
-                                    {{ expediente.get_estado_display }}
-                                </span>
-                            </td>
-                            <td class="text-end ventas-cotizaciones-actions">
-                                {% if expediente.estado == 'LISTO_PARA_COTIZAR' %}
-                                <a class="sipres-btn sipres-btn-primary sipres-btn-sm sipres-btn-table-action" href="{% url 'ventas:cotizacion_create' expediente.pk %}?embed=1">Crear cotización</a>
-                                {% elif expediente.requiere_site_survey and not expediente.site_survey_externo_id %}
-                                <a class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action" href="{% url 'ventas:site_surveys_index' %}?embed=1&amp;expediente={{ expediente.pk }}&amp;importar=1">Importar Site Survey JSON</a>
-                                {% elif expediente.requiere_site_survey %}
-                                <a class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action" href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1">Revisar Site Survey</a>
-                                {% else %}
-                                <a class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action" href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1">Revisar expediente</a>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            <div id="ventasPendientesLocalEmpty" class="sipres-empty-state ventas-cotizaciones-empty" hidden>
-                <i class="bi bi-search" aria-hidden="true"></i>
-                <strong>Sin pendientes coincidentes</strong>
-                <p>No hay expedientes pendientes que coincidan con la búsqueda local.</p>
-            </div>
-            {% else %}
-            <div class="sipres-empty-state ventas-cotizaciones-empty">
-                <i class="bi bi-check2-circle" aria-hidden="true"></i>
-                <strong>No hay expedientes pendientes</strong>
-                <p>No hay expedientes pendientes en este alcance.</p>
-            </div>
-            {% endif %}
-        </div>
-    </section>
-
-    <section class="sipres-panel sipres-panel--table ventas-cotizaciones-panel" aria-labelledby="ventasSeguimientoTitle">
-        <div class="sipres-panel__header ventas-cotizaciones-panel__header">
-            <div>
-                <h2 id="ventasSeguimientoTitle"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Cotizaciones en seguimiento</h2>
-                <p>Consulta de cotizaciones registradas y su estado comercial.</p>
-            </div>
-            <span id="ventasSeguimientoCount" class="ventas-cotizaciones-count" aria-live="polite">{{ cotizaciones|length }} visibles</span>
-        </div>
-        <div class="sipres-panel__body">
-            {% if cotizaciones %}
-            <div class="sipres-table-wrap ventas-cotizaciones-table-wrap">
-                <table id="ventasSeguimientoTable" class="sipres-table ventas-cotizaciones-table ventas-cotizaciones-table--tracking align-middle">
-                    <thead>
-                        <tr>
-                            <th>Folio</th>
+                            <th>Folio / expediente</th>
                             <th>Cliente</th>
                             <th>Cotizador responsable</th>
                             <th>Formato</th>
@@ -162,8 +103,36 @@
                         </tr>
                     </thead>
                     <tbody>
+                        {% for expediente in pendientes_cotizacion %}
+                        <tr data-kind="pending" data-search="Pendiente de cotizar {{ expediente.folio }} {{ expediente.cliente.nombre_comercial }} {{ expediente.cotizador_responsable.get_full_name }} {{ expediente.cotizador_responsable.username }} {{ expediente.get_estado_display }} {{ expediente.descripcion_solicitud }}">
+                            <td><strong class="ventas-cotizaciones-folio">{{ expediente.folio }}</strong><small>Pendiente de cotizar</small></td>
+                            <td>{{ expediente.cliente.nombre_comercial }}</td>
+                            <td>{{ expediente.cotizador_responsable.get_full_name|default:expediente.cotizador_responsable.username }}</td>
+                            <td class="ventas-cotizaciones-na">—</td>
+                            <td>
+                                <span class="sipres-badge ventas-cotizaciones-badge {% if expediente.estado == 'LISTO_PARA_COTIZAR' %}ventas-cotizaciones-badge--success{% elif expediente.requiere_site_survey %}ventas-cotizaciones-badge--warning{% else %}ventas-cotizaciones-badge--info{% endif %}">
+                                    {{ expediente.get_estado_display }}
+                                </span>
+                            </td>
+                            <td class="ventas-cotizaciones-money ventas-cotizaciones-na">—</td>
+                            <td class="ventas-cotizaciones-money ventas-cotizaciones-na">—</td>
+                            <td class="ventas-cotizaciones-money ventas-cotizaciones-na">—</td>
+                            <td class="ventas-cotizaciones-date ventas-cotizaciones-na">—</td>
+                            <td class="text-end ventas-cotizaciones-actions">
+                                {% if expediente.estado == 'LISTO_PARA_COTIZAR' %}
+                                <a class="sipres-btn sipres-btn-primary sipres-btn-sm ventas-cotizaciones-text-action" href="{% url 'ventas:cotizacion_create' expediente.pk %}?embed=1">Crear cotización</a>
+                                {% elif expediente.requiere_site_survey and not expediente.site_survey_externo_id %}
+                                <a class="sipres-btn sipres-btn-secondary sipres-btn-sm ventas-cotizaciones-text-action" href="{% url 'ventas:site_surveys_index' %}?embed=1&amp;expediente={{ expediente.pk }}&amp;importar=1">Importar Site Survey JSON</a>
+                                {% elif expediente.requiere_site_survey %}
+                                <a class="sipres-btn sipres-btn-secondary sipres-btn-sm ventas-cotizaciones-text-action" href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1">Revisar Site Survey</a>
+                                {% else %}
+                                <a class="sipres-btn sipres-btn-secondary sipres-btn-sm ventas-cotizaciones-text-action" href="{% url 'ventas:expediente_detail' expediente.pk %}?embed=1">Revisar expediente</a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
                         {% for cotizacion in cotizaciones %}
-                        <tr data-search="{{ cotizacion.folio }} {{ cotizacion.folio_base }} {{ cotizacion.cliente.nombre_comercial }} {{ cotizacion.expediente.folio }} {{ cotizacion.asunto }} {{ cotizacion.expediente.cotizador_responsable.get_full_name }} {{ cotizacion.expediente.cotizador_responsable.username }} {{ cotizacion.get_tipo_formato_display }} {{ cotizacion.get_estado_display }}">
+                        <tr data-kind="tracking" data-search="{{ cotizacion.folio }} {{ cotizacion.folio_base }} {{ cotizacion.cliente.nombre_comercial }} {{ cotizacion.expediente.folio }} {{ cotizacion.asunto }} {{ cotizacion.expediente.cotizador_responsable.get_full_name }} {{ cotizacion.expediente.cotizador_responsable.username }} {{ cotizacion.get_tipo_formato_display }} {{ cotizacion.get_estado_display }}">
                             <td>
                                 <strong class="ventas-cotizaciones-folio">{{ cotizacion.folio_base }}</strong>
                                 <small>Última versión: V{{ cotizacion.ultima_version }}</small>
@@ -190,7 +159,8 @@
                             <td class="ventas-cotizaciones-date">{{ cotizacion.fecha|date:"d/m/Y" }}</td>
                             <td class="text-end ventas-cotizaciones-actions">
                                 <a href="{% url 'ventas:cotizacion_versiones' cotizacion.consecutivo %}?embed=1"
-                                   class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action"
+                                   data-ventas-versiones-trigger aria-haspopup="dialog"
+                                   class="sipres-btn sipres-btn-secondary sipres-btn-sm sipres-btn-table-action ventas-cotizaciones-icon-action"
                                    title="Ver versiones de la cotización"
                                    aria-label="Ver versiones de la cotización {{ cotizacion.folio_base }}">
                                     <i class="bi bi-layers" aria-hidden="true"></i>
@@ -201,16 +171,16 @@
                     </tbody>
                 </table>
             </div>
-            <div id="ventasSeguimientoLocalEmpty" class="sipres-empty-state ventas-cotizaciones-empty" hidden>
+            <div id="ventasCotizacionesLocalEmpty" class="sipres-empty-state ventas-cotizaciones-empty" hidden>
                 <i class="bi bi-search" aria-hidden="true"></i>
-                <strong>Sin cotizaciones coincidentes</strong>
-                <p>No hay cotizaciones en seguimiento que coincidan con la búsqueda local.</p>
+                <strong>Sin registros coincidentes</strong>
+                <p>No hay expedientes ni cotizaciones que coincidan con la búsqueda local.</p>
             </div>
             {% else %}
             <div class="sipres-empty-state ventas-cotizaciones-empty">
                 <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
-                <strong>No hay cotizaciones registradas</strong>
-                <p>Primero crea una cotización desde un expediente de servicio.</p>
+                <strong>No hay registros en este alcance</strong>
+                <p>Revisa los filtros o los expedientes asignados.</p>
             </div>
             {% endif %}
         </div>
@@ -260,5 +230,28 @@
     </div>
 </div>
 
-<script src="{% static 'js/modules/ventas/cotizaciones_index.js' %}?v=20261122.1"></script>
+<div class="modal fade sipres-modal ventas-versiones-modal" id="ventasVersionesModal"
+     tabindex="-1" aria-labelledby="ventasVersionesTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="sipres-modal__heading">
+                    <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-layers"></i></span>
+                    <h2 class="sipres-modal__title" id="ventasVersionesTitle">Versiones de cotización</h2>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div data-versiones-status role="status" aria-live="polite"></div>
+                <div data-versiones-body></div>
+            </div>
+            <div class="modal-footer">
+                <a data-versiones-fallback class="sipres-btn sipres-btn-secondary" hidden>Abrir vista completa</a>
+                <button type="button" class="sipres-btn sipres-btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{% static 'js/modules/ventas/cotizaciones_index.js' %}?v=20261208.cotui02"></script>
 {% endblock %}

@@ -3,6 +3,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}?v=cotizaciones-versiones-1">
+<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/cotizaciones_index.css' %}?v=20261208.cotui02">
 {% endblock %}
 
 {% block content %}
@@ -29,24 +30,25 @@
         </div>
     </div>
 
-    <div class="ui-card">
+    <section class="ventas-versiones-content" data-ventas-versiones-content>
+    <div class="ventas-versiones-summary">
         <div class="row g-3">
             <div class="col-md-4">
-                <div class="ventas-kpi-card">
+                <div class="ventas-versiones-kpi">
                     <span>Folio base</span>
                     <strong>{{ cotizacion_base.folio_base }}</strong>
                 </div>
             </div>
 
             <div class="col-md-4">
-                <div class="ventas-kpi-card">
+                <div class="ventas-versiones-kpi">
                     <span>Cliente</span>
                     <strong>{{ cotizacion_base.cliente.nombre_comercial }}</strong>
                 </div>
             </div>
 
             <div class="col-md-4">
-                <div class="ventas-kpi-card">
+                <div class="ventas-versiones-kpi">
                     <span>Total de versiones</span>
                     <strong>{{ cotizaciones|length }}</strong>
                 </div>
@@ -54,9 +56,9 @@
         </div>
     </div>
 
-    <div class="ui-card">
+    <div class="ventas-versiones-panel">
         <div class="table-responsive">
-            <table class="table ui-table ventas-envio-table align-middle">
+            <table class="table align-middle ventas-versiones-table">
                 <thead>
                     <tr>
                         <th>Versión</th>
@@ -99,13 +101,13 @@
                         </td>
 
                         <td>
-                            <span class="badge bg-light text-dark">
+                            <span class="sipres-badge ventas-versiones-state">
                                 {{ cotizacion.get_estado_display }}
                             </span>
                         </td>
 
                         <td>
-                            <span class="badge bg-info text-dark">
+                            <span class="sipres-badge ventas-versiones-state">
                                 {{ cotizacion.get_estado_envio_display }}
                             </span>
                         </td>
@@ -138,9 +140,9 @@
                         </td>
 
                         <td>
-                            <div class="ventas-envio-actions">
+                            <div class="ventas-versiones-actions">
                                 <a href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=versiones"
-                                   class="btn btn-sm btn-outline-primary"
+                                   data-ventas-version-action class="sipres-btn sipres-btn-secondary sipres-btn-sm"
                                    title="Abrir esta versión">
                                     <i class="bi bi-eye"></i>
                                     Abrir versión
@@ -148,7 +150,7 @@
 
                                 {% if cotizacion.estado == "RECHAZADA" %}
                                     <a href="{% url 'ventas:cotizacion_detail' cotizacion.pk %}?embed=1&origen=versiones"
-                                       class="btn btn-sm btn-outline-warning">
+                                       data-ventas-version-action class="sipres-btn sipres-btn-secondary sipres-btn-sm">
                                         <i class="bi bi-arrow-repeat"></i>
                                         {% if cotizacion.acciones_ajuste.puede_avisar %}Gestionar ajuste{% elif cotizacion.acciones_ajuste.puede_crear %}Crear nueva versión{% else %}Ver rechazo{% endif %}
                                     </a>
@@ -169,5 +171,6 @@
         </div>
     </div>
 
+    </section>
 </div>
 {% endblock %}

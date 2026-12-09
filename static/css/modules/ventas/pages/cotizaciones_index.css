@@ -31,15 +31,11 @@
 .ventas-cotizaciones-search {
     width: 100%;
     min-width: 0;
-    padding: 12px;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px 12px;
-    background: #ffffff;
-    border: 1px solid var(--sipres-border);
-    border-radius: var(--sipres-radius-card);
-    box-shadow: var(--sipres-shadow-card);
+    gap: 5px 8px;
+    margin: 0;
 }
 
 .ventas-cotizaciones-scope {
@@ -81,6 +77,7 @@
 
 .ventas-cotizaciones-search__field {
     position: relative;
+    flex: 1 1 230px;
     min-width: 0;
 }
 
@@ -100,7 +97,7 @@
 }
 
 .ventas-cotizaciones-search__help {
-    grid-column: 1 / -1;
+    flex: 1 0 100%;
     margin: 0;
     color: var(--sipres-muted);
     font-size: .75rem;
@@ -149,12 +146,8 @@
     width: 100%;
 }
 
-.ventas-cotizaciones-table--pending {
-    min-width: 900px;
-}
-
-.ventas-cotizaciones-table--tracking {
-    min-width: 1420px;
+.ventas-cotizaciones-table--unified {
+    min-width: 1200px;
 }
 
 .ventas-cotizaciones-table thead th {
@@ -239,17 +232,20 @@
 }
 
 .ventas-cotizaciones-actions {
-    min-width: 150px;
+    min-width: 68px;
     white-space: nowrap;
 }
 
-.ventas-cotizaciones-table--tracking .ventas-cotizaciones-actions {
-    min-width: 82px;
+.ventas-cotizaciones-page .ventas-cotizaciones-actions .ventas-cotizaciones-icon-action {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    padding: 0;
 }
 
-.ventas-cotizaciones-actions .sipres-btn-table-action {
-    width: auto;
-    min-width: 0;
+.ventas-cotizaciones-page .ventas-cotizaciones-actions .ventas-cotizaciones-text-action {
+    min-width: max-content;
+    padding: .38rem .68rem;
 }
 
 .ventas-cotizaciones-empty {
@@ -295,8 +291,8 @@
         flex: 1 1 100%;
     }
 
-    .ventas-cotizaciones-search {
-        grid-template-columns: 1fr;
+    .ventas-cotizaciones-search__field {
+        flex-basis: 100%;
     }
 
     .ventas-cotizaciones-scope {
@@ -316,3 +312,65 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* VEN-COT-UI-01: barra compacta y tabla única. Solo esta pantalla. */
+.sipres-ui2-approved.ventas-cotizaciones-page .ventas-cotizaciones-header {
+    display: grid;
+    grid-template-columns: minmax(230px, 3fr) minmax(0, 7fr);
+    grid-template-areas: "title actions";
+    align-items: center;
+}
+.ventas-cotizaciones-toolbar {
+    grid-area: actions;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+}
+.ventas-cotizaciones-toolbar .ventas-cotizaciones-search { flex: 1 1 auto; }
+.ventas-cotizaciones-toolbar .sipres-page-actions { flex: 0 0 auto; }
+.ventas-cotizaciones-toolbar .sipres-page-actions .sipres-btn { white-space: nowrap; }
+.ventas-cotizaciones-counts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ventas-cotizaciones-page .ventas-cotizaciones-na { color: var(--sipres-muted); }
+.ventas-cotizaciones-page .ventas-cotizaciones-table tr[data-kind="pending"] td:first-child { box-shadow: inset 3px 0 #d97706; }
+.ventas-cotizaciones-page .ventas-cotizaciones-empty { min-height: 0; padding: 18px; }
+.ventas-cotizaciones-page [hidden] { display: none !important; }
+@media (max-width: 1000px) {
+    .sipres-ui2-approved.ventas-cotizaciones-page .ventas-cotizaciones-header {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "title" "actions";
+    }
+}
+@media (max-width: 760px) {
+    .ventas-cotizaciones-toolbar { flex-wrap: wrap; }
+    .ventas-cotizaciones-toolbar .sipres-page-actions { width: auto; flex: 1 1 100%; }
+}
+
+
+/* VEN-COT-UI-02: historial contextual, compartido con la ruta completa. */
+.ventas-versiones-modal .modal-dialog { max-width: min(1450px, calc(100% - 2rem)); }
+.ventas-versiones-modal .modal-header { background: #001d6c; color: #fff; border-color: #001d6c; }
+.ventas-versiones-modal .sipres-modal__title, .ventas-versiones-modal .sipres-modal__icon { color: #fff; }
+.ventas-versiones-modal .sipres-modal__icon { background: rgba(255,255,255,.14); }
+.ventas-versiones-modal .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+.ventas-versiones-modal .modal-body { padding: 14px 16px; }
+.ventas-versiones-modal [hidden] { display: none !important; }
+.ventas-versiones-modal [data-versiones-status]:empty { display: none; }
+.ventas-versiones-modal [data-versiones-status] { color: var(--sipres-muted); padding: 12px 0; }
+.ventas-versiones-content { display: grid; gap: 12px; min-width: 0; color: var(--sipres-text); }
+.ventas-versiones-summary, .ventas-versiones-panel { border: 1px solid var(--sipres-border); border-radius: 10px; background: var(--sipres-surface); min-width: 0; }
+.ventas-versiones-summary { padding: 12px 14px; }
+.ventas-versiones-kpi { display: flex; flex-direction: column; gap: 4px; }
+.ventas-versiones-kpi span { font-size: .78rem; color: var(--sipres-muted); }
+.ventas-versiones-kpi strong { overflow-wrap: anywhere; }
+.ventas-versiones-panel { overflow: hidden; }
+.ventas-versiones-panel .table-responsive { max-width: 100%; overflow-x: auto; }
+.ventas-versiones-table { margin: 0; min-width: 1040px; font-size: .78rem; --bs-table-bg: var(--sipres-surface); --bs-table-color: var(--sipres-text); --bs-table-border-color: var(--sipres-border); }
+.ventas-versiones-table thead th { background: var(--sipres-surface-muted); color: var(--sipres-text); white-space: nowrap; font-size: .72rem; }
+.ventas-versiones-table :is(th,td) { padding: .65rem .55rem; }
+.ventas-versiones-table td:nth-child(3) { min-width: 160px; overflow-wrap: anywhere; }
+.ventas-versiones-table td:nth-child(4) { white-space: nowrap; }
+.ventas-versiones-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ventas-versiones-actions .sipres-btn { min-width: max-content; width: auto; height: auto; padding: .38rem .6rem; white-space: nowrap; }
+.ventas-versiones-state { background: var(--sipres-surface-muted); color: var(--sipres-text); white-space: normal; }
+@media (max-width: 575px) { .ventas-versiones-modal .modal-dialog { max-width: none; margin: .5rem; } }
