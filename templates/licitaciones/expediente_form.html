@@ -1,0 +1,24 @@
+{% extends "licitaciones/base.html" %}
+{% block lic_title %}{% if expediente %}Editar expediente{% else %}Nuevo expediente{% endif %}{% endblock %}
+{% block lic_heading %}{% if expediente %}Editar {{ expediente.folio }}{% else %}Nuevo expediente{% endif %}{% endblock %}
+{% block lic_subtitle %}Registra los datos del procedimiento. El folio institucional se genera al guardar.{% endblock %}
+{% block lic_actions %}<a class="sipres-btn" href="{% if expediente %}{% url 'licitaciones:expediente_detalle' expediente.uuid %}{% else %}{% url 'licitaciones:expedientes' %}{% endif %}"><i class="bi bi-arrow-left"></i> Volver</a>{% endblock %}
+{% block lic_content %}
+{% if sin_dependencias %}<div class="alert alert-warning">No hay dependencias activas. {% if puede_crear_dependencia %}<a href="{% url 'licitaciones:dependencia_nueva' %}">Registrar dependencia</a>{% else %}Solicita el alta al responsable del catálogo.{% endif %}</div>{% endif %}
+{% if sin_empresas %}<div class="alert alert-warning">No hay empresas habilitadas. Consulta la configuración empresarial.</div>{% endif %}
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for campo in form.hidden_fields %}{{ campo }}{{ campo.errors }}{% endfor %}
+<section class="lic-panel"><h2><i class="bi bi-building"></i> Identificación institucional</h2>
+<div class="lic-form-grid">
+{% if expediente %}<div><label class="form-label">Empresa</label><div>{{ expediente.empresa }}</div><small class="lic-help">La empresa y el folio no pueden cambiarse.</small></div>{% else %}<div><label class="form-label" for="{{ form.empresa.id_for_label }}">Empresa participante *</label>{{ form.empresa }}{{ form.empresa.errors }}</div>{% endif %}
+<div><label class="form-label" for="{{ form.dependencia.id_for_label }}">Dependencia *</label>{{ form.dependencia }}{{ form.dependencia.errors }}</div>
+{% for campo in form.visible_fields %}{% if campo.name == 'origen' or campo.name == 'numero_procedimiento' %}<div><label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>{{ campo }}{{ campo.errors }}</div>{% endif %}{% endfor %}
+</div></section>
+<section class="lic-panel"><h2><i class="bi bi-file-earmark-text"></i> Información de la convocatoria</h2><div class="lic-form-grid">
+{% for campo in form.visible_fields %}{% if campo.name == 'objeto' or campo.name == 'tipo_procedimiento' or campo.name == 'url_convocatoria' or campo.name == 'fecha_publicacion' or campo.name == 'fecha_limite' %}<div {% if campo.name == 'objeto' %}class="lic-wide"{% endif %}><label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>{{ campo }}{{ campo.errors }}</div>{% endif %}{% endfor %}
+</div></section>
+<section class="lic-panel"><h2><i class="bi bi-person-check"></i> Responsable y observaciones</h2><div class="lic-form-grid">
+{% for campo in form.visible_fields %}{% if campo.name == 'responsable' or campo.name == 'observaciones' %}<div class="lic-wide"><label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo }}{{ campo.errors }}</div>{% endif %}{% endfor %}
+</div></section>
+<div class="lic-actions mb-4"><button type="submit" class="sipres-btn sipres-btn-primary" {% if sin_dependencias or sin_empresas %}disabled{% endif %}><i class="bi bi-floppy"></i> {% if expediente %}Guardar cambios{% else %}Guardar borrador{% endif %}</button><a class="sipres-btn" href="{% if expediente %}{% url 'licitaciones:expediente_detalle' expediente.uuid %}{% else %}{% url 'licitaciones:expedientes' %}{% endif %}">Cancelar</a></div>
+</form>
+{% endblock %}

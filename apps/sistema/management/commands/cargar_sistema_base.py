@@ -163,7 +163,7 @@ class Command(BaseCommand):
                 'clave': 'LICITACIONES',
                 'nombre': 'Licitaciones',
                 'icono': 'bi bi-file-earmark-text',
-                'url_name': '',
+                'url_name': 'licitaciones:index',
                 'orden': 11,
             },
             {
@@ -250,7 +250,7 @@ class Command(BaseCommand):
                 # de propiedad, estado y elegibilidad siguen en los servicios
                 # de prefacturación; no se derivan facultades fiscales extra.
                 if (
-                    rol.area == RolSistema.AreaSistema.VENTAS
+                    rol.area in (RolSistema.AreaSistema.VENTAS, RolSistema.AreaSistema.LICITACIONES)  # LIC-UX-LIC-20
                     and modulo.clave == 'FINANZAS'
                 ):
                     permiso.puede_ver = True

@@ -1,0 +1,38 @@
+{% extends 'base/base_embed.html' %}
+{% block title %}{% block dir_title %}Licitaciones{% endblock %} | Dirección{% endblock %}
+{% block navigation_module %}direccion{% endblock %}
+{% block navigation_section %}autorizaciones{% endblock %}
+{% block navigation_tab_id %}direccion-autorizaciones-licitaciones{% endblock %}
+{% block extra_css %}
+<style>
+.lic-page{color:var(--sipres-text);max-width:1600px;margin:0 auto}.lic-nav{display:flex;flex-wrap:wrap;gap:.5rem;border-bottom:1px solid var(--sipres-border);padding-bottom:.7rem;margin-bottom:1rem}.lic-nav a{padding:.55rem .85rem;border-radius:8px;color:var(--sipres-text);text-decoration:none;font-weight:600;font-size:.88rem}.lic-nav a:hover,.lic-nav a[aria-current=page]{background:var(--sipres-primary-subtle);color:var(--sipres-primary)}.lic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:1rem}.lic-kpi{padding:1rem;background:var(--sipres-surface);border:1px solid var(--sipres-border);border-radius:var(--sipres-radius-card);min-width:0}.lic-kpi i{color:var(--sipres-primary);font-size:1.15rem}.lic-kpi strong{font-size:1.8rem;display:block;margin:.35rem 0 0;font-variant-numeric:tabular-nums}.lic-kpi small,.lic-muted{color:var(--sipres-muted)}.lic-panel{margin-bottom:1rem;background:var(--sipres-surface);border:1px solid var(--sipres-border);border-radius:var(--sipres-radius-card);padding:1rem;min-width:0}.lic-panel h2{font-size:1rem;font-weight:700;margin:0 0 .65rem}.lic-columns{display:grid;grid-template-columns: minmax(0,1fr) minmax(0,2fr);gap:12px}.lic-state-row{display:flex;justify-content:space-between;gap:.8rem;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--sipres-border);font-size:.88rem}.lic-state-row:last-child{border-bottom:0}.lic-table{width:100%;font-size:.88rem}.lic-table th{white-space:nowrap;color:var(--sipres-muted);font-size:.78rem;font-weight:600;text-transform:uppercase}.lic-table td,.lic-table th{padding:.7rem .6rem;border-bottom:1px solid var(--sipres-border);vertical-align:middle}.lic-table tbody tr:last-child td{border-bottom:0}.lic-table td:first-child{min-width:135px}.lic-status{display:inline-block;padding:.22rem .55rem;border-radius:99px;font-size:.76rem;font-weight:600;background:var(--sipres-surface-muted);color:var(--sipres-text)}.lic-status.on{background:var(--sipres-success-soft);color:var(--sipres-success)}.lic-empty{padding:2rem .6rem;text-align:center;color:var(--sipres-muted)}.lic-empty i{display:block;font-size:1.65rem;margin-bottom:.4rem}.lic-page .form-control,.lic-page .form-select,.lic-page .modal-content{background-color:var(--sipres-surface);color:var(--sipres-text);border-color:var(--sipres-border)}.lic-page .form-control::placeholder{color:var(--sipres-muted)}.lic-page .modal-header,.lic-page .modal-footer{border-color:var(--sipres-border)}.lic-page .form-label{font-size:.88rem;font-weight:600}.lic-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.lic-wide{grid-column:1/-1}.lic-search{max-width:560px}.lic-actions{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}.lic-help{color:var(--sipres-muted);font-size:.85rem}.lic-page .errorlist{color:var(--sipres-danger);font-size:.85rem;margin:.25rem 0;padding-left:1.1rem}@media(max-width:760px){.lic-columns,.lic-form-grid{grid-template-columns:1fr}.lic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lic-kpi strong{font-size:1.5rem}}
+</style>
+{% include 'licitaciones/_ux02_css.html' %}
+<style>
+.lic-dir-page .lic-nav a{display:inline-flex;align-items:center;gap:.45rem}
+.lic-dir-page .lic-nav a[aria-current="page"]{font-weight:750}
+.lic-dir-page .lic-panel .lic-actions>.lic-search{flex:1 1 300px;min-width:0}
+.lic-dir-page .lic-panel .lic-actions>select{max-width:300px}
+.lic-dir-page .lic-panel dl dt{color:var(--sipres-muted);font-size:.8rem;margin-bottom:.2rem}
+.lic-dir-page .lic-panel dl dd{margin-bottom:.4rem;overflow-wrap:anywhere}
+.lic-dir-page .modal-header{background:var(--ui2-blue-dark,#001d6c);color:#fff;border-top-left-radius:inherit;border-top-right-radius:inherit}
+.lic-dir-page .modal-header .btn-close{filter:invert(1) grayscale(100%) brightness(200%)}
+.lic-dir-page .lic-panel .lic-empty[hidden],.lic-dir-page .lic-table tr[hidden]{display:none!important}
+.lic-dir-page .lic-next-actions .sipres-btn{white-space:normal}
+.lic-dir-page .lic-panel[id]{scroll-margin-top:1rem}
+@media(max-width:760px){.lic-dir-page .lic-panel .lic-actions>select{width:100%!important;max-width:none}.lic-dir-page .lic-nav{gap:.25rem}.lic-dir-page .lic-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
+</style>
+{% include "licitaciones/_ux04_css.html" %}
+{% include "licitaciones/_ux33_css.html" %}
+{% endblock %}
+{% block content %}<main class="sipres-page sipres-ui2-approved container-fluid lic-page lic-dir-page" data-lic-dir-ux="03"><header class="sipres-page-header"><div class="sipres-page-header__content"><span class="sipres-page-eyebrow"><i class="bi bi-building"></i> Dirección / Autorizaciones</span><h1 class="sipres-page-title">{% block dir_heading %}Licitaciones{% endblock %}</h1><p class="sipres-page-subtitle">{% block dir_subtitle %}{% endblock %}</p></div><div class="sipres-page-actions">{% block dir_actions %}{% endblock %}</div></header>
+<nav class="lic-nav" aria-label="Bandejas de autorizaciones de licitaciones">
+  <a href="{% url 'direccion:autorizaciones_licitaciones' %}?embed=1" {% if request.resolver_match.url_name == 'autorizaciones_licitaciones' or request.resolver_match.url_name == 'autorizacion_licitacion_detalle' %}aria-current="page"{% endif %}><i class="bi bi-person-check" aria-hidden="true"></i> Participación</a>
+  <a href="{% url 'direccion:propuestas_economicas_licitaciones' %}?embed=1" {% if request.resolver_match.url_name == 'propuestas_economicas_licitaciones' or request.resolver_match.url_name == 'propuesta_economica_licitacion' %}aria-current="page"{% endif %}><i class="bi bi-calculator"></i> Propuestas económicas</a>
+  <a href="{% url 'direccion:revisiones_finales_licitaciones' %}?embed=1" {% if request.resolver_match.url_name == 'revisiones_finales_licitaciones' or request.resolver_match.url_name == 'revision_final_licitacion_detalle' %}aria-current="page"{% endif %}><i class="bi bi-clipboard-check" aria-hidden="true"></i> Revisión final</a>
+  <a href="{% url 'direccion:adquisiciones_licitaciones' %}?embed=1" {% if request.resolver_match.url_name == 'adquisiciones_licitaciones' or request.resolver_match.url_name == 'adquisicion_licitacion_detalle' %}aria-current="page"{% endif %}><i class="bi bi-cash-stack" aria-hidden="true"></i> Solicitudes de pago</a>
+  {# LIC-UX-LIC-32 #}<a href="{% url 'direccion:rentabilidad_licitaciones' %}?embed=1" {% if request.resolver_match.url_name == 'rentabilidad_licitaciones' %}aria-current="page"{% endif %}><i class="bi bi-graph-up"></i> Conciliación y rentabilidad</a>
+</nav>
+{% block dir_content %}{% endblock %}
+{% include "licitaciones/_ux04_upload.html" %}
+</main>{% endblock %}

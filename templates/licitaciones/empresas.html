@@ -1,0 +1,24 @@
+{% extends "licitaciones/base.html" %}
+{% block lic_title %}Empresas participantes{% endblock %}
+{% block lic_heading %}Empresas participantes{% endblock %}
+{% block lic_subtitle %}Configura qué empresas institucionales pueden participar en licitaciones.{% endblock %}
+{% block lic_content %}
+<section class="lic-panel"><h2>Configuración empresarial</h2><p class="lic-help">Se reutiliza el catálogo de Dirección. Deshabilitar una empresa no elimina sus expedientes. Solo una empresa puede quedar predeterminada.</p>
+{% if not puede_configurar %}<p class="lic-help"><i class="bi bi-lock"></i> Modo consulta. La edición requiere el permiso de administración de catálogos de Licitaciones.</p>{% endif %}
+<div class="table-responsive"><table class="lic-table"><thead><tr><th>Empresa</th><th>Estado institucional</th><th>Participación</th><th>Predeterminada</th>{% if puede_configurar %}<th class="text-end">Acciones</th>{% endif %}</tr></thead><tbody>
+{% for fila in filas %}<tr><td><strong>{{ fila.empresa.nombre_comercial }}</strong><div class="lic-muted">{{ fila.empresa.razon_social }}</div></td><td>{% if fila.empresa.activa %}<span class="lic-status on">Activa</span>{% else %}<span class="lic-status">Inactiva</span>{% endif %}</td><td>{% if fila.config.habilitada and fila.empresa.activa %}<span class="lic-status on">Habilitada</span>{% elif fila.config.habilitada %}<span class="lic-status">Empresa inactiva</span>{% else %}<span class="lic-status">No habilitada</span>{% endif %}</td><td>{% if fila.config.predeterminada %}<i class="bi bi-star-fill" aria-hidden="true"></i> Sí{% else %}—{% endif %}</td>{% if puede_configurar %}<td class="text-end"><button type="button" class="sipres-btn" data-bs-toggle="modal" data-bs-target="#licConfig{{ fila.empresa.pk }}"><i class="bi bi-gear"></i> Configurar</button></td>{% endif %}</tr>{% empty %}<tr><td colspan="5">No hay empresas institucionales registradas.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% if puede_configurar %}{% for fila in filas %}
+<div class="modal fade" id="licConfig{{ fila.empresa.pk }}" tabindex="-1" aria-labelledby="licConfigTitulo{{ fila.empresa.pk }}" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form method="post" action="{% url 'licitaciones:empresa_configurar' fila.empresa.pk %}">{% csrf_token %}
+    <div class="modal-header"><h2 class="modal-title fs-5" id="licConfigTitulo{{ fila.empresa.pk }}">Configurar {{ fila.empresa.nombre_comercial }}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-body">
+      {% if not fila.empresa.activa %}<p class="lic-help">La empresa está inactiva en Dirección; no puede habilitarse.</p>{% endif %}
+      <div class="form-check mb-3"><input type="checkbox" class="form-check-input" name="habilitada" id="licHab{{ fila.empresa.pk }}" {% if fila.config.habilitada and fila.empresa.activa %}checked{% endif %} {% if not fila.empresa.activa %}disabled{% endif %}><label class="form-check-label" for="licHab{{ fila.empresa.pk }}">Habilitar participación</label></div>
+      <div class="form-check mb-3"><input type="checkbox" class="form-check-input" name="predeterminada" id="licPred{{ fila.empresa.pk }}" {% if fila.config.predeterminada and fila.empresa.activa %}checked{% endif %} {% if not fila.empresa.activa %}disabled{% endif %}><label class="form-check-label" for="licPred{{ fila.empresa.pk }}">Usar como empresa predeterminada</label><p class="lic-help">Sustituye la empresa predeterminada anterior, si existe.</p></div>
+      <label class="form-label" for="licObs{{ fila.empresa.pk }}">Observaciones</label><textarea class="form-control" name="observaciones" id="licObs{{ fila.empresa.pk }}" rows="3">{{ fila.config.observaciones|default_if_none:"" }}</textarea>
+    </div>
+    <div class="modal-footer"><button type="button" class="sipres-btn" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="sipres-btn sipres-btn-primary">Guardar configuración</button></div>
+  </form></div></div>
+</div>{% endfor %}{% endif %}
+{% endblock %}

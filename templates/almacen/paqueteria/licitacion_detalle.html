@@ -1,0 +1,4 @@
+<!-- LIC-UX-LIC-13 -->{% extends 'base/base_embed.html' %}
+{% block title %}Paquetería · Licitación | SiPREs{% endblock %}
+{% block navigation_module %}almacen{% endblock %}{% block navigation_section %}paqueteria{% endblock %}
+{% block content %}<main class="sipres-page sipres-ui2-approved container-fluid"><header class="sipres-page-header"><div class="sipres-page-header__content"><span class="sipres-page-eyebrow">Almacén / Paquetería / Origen: Licitaciones</span><h1 class="sipres-page-title">{{ e.folio }} · {{ a.proveedor_nombre }}</h1><p class="sipres-page-subtitle">{{ e.empresa }} · Adquisición #{{ a.pk }}</p></div><div class="sipres-page-actions"><a class="sipres-btn" href="{% url 'almacen:paqueteria' %}?embed=1"><i class="bi bi-arrow-left"></i> Paquetería</a></div></header>{% include 'licitaciones/_logistica.html' %}</main>{% endblock %}

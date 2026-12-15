@@ -1,59 +1,22 @@
-# Git y entornos locales
 .git
 .gitignore
-venv/
-.venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-
-# Credenciales y configuraciones privadas
 .env
 .env.*
-!.env.example
-**/*.env
-**/*.env.*
-!**/*.env.example
-*.pem
-*.key
-*.p12
-*.pfx
-id_rsa
-id_ed25519
-
-# Bases de datos y respaldos
-*.sqlite3
-*.sql
-*.sql.gz
-*.dump
-*.bak
-*.bak_*
-*.zip
-*.tar
-*.tar.gz
-
-# Archivos operativos
-media/
-media_*/
-staticfiles/
-staticfiles_*/
-artifacts/
-
-# Archivos de IDE
-.vscode/
-.idea/
-
-# Archivos temporales
-*.log
-*.tmp
-*~
-.DS_Store
-
-# Protecciones adicionales RC1
 **/.env
 **/.env.*
-**/usuarios_trabajadores_recreados.csv
-usuarios_trabajadores_recreados.csv
-*.cer
+__pycache__/
+**/__pycache__/
+*.pyc
+*.csv
+*.sql
+*.sql.gz
+*.sqlite3
+*.zip
+*.tar.gz
+*.log
+*.pem
+*.key
+*.pfx
+*.p12
+media/
+staticfiles/

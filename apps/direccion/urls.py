@@ -141,3 +141,37 @@ urlpatterns = [
     path("reportes-ejecutivos/", views.reportes_ejecutivos, name="reportes_ejecutivos"),
     path("dashboard-ejecutivo/", views.dashboard_ejecutivo, name="dashboard_ejecutivo"),
 ]
+
+# LIC-RC2-D: participación en licitaciones, dentro de Dirección.
+from . import views_licitaciones as licitaciones_autorizaciones
+urlpatterns += [
+    path("autorizaciones/licitaciones/", licitaciones_autorizaciones.bandeja, name="autorizaciones_licitaciones"),
+    path("autorizaciones/licitaciones/<int:pk>/", licitaciones_autorizaciones.detalle, name="autorizacion_licitacion_detalle"),
+]
+
+# LIC-RC3-F: bandeja de revisión final de propuestas.
+from apps.licitaciones import views_revision as revision_final_licitaciones
+urlpatterns += [
+    path("autorizaciones/licitaciones/revision-final/", revision_final_licitaciones.bandeja, name="revisiones_finales_licitaciones"),
+    path("autorizaciones/licitaciones/revision-final/<int:pk>/", revision_final_licitaciones.detalle, name="revision_final_licitacion_detalle"),
+    path("autorizaciones/licitaciones/revision-final/<int:pk>/documento/<int:version_id>/", revision_final_licitaciones.descargar, name="revision_final_licitacion_descargar"),
+]
+
+# LIC-RC4-B
+from apps.licitaciones import views_adquisiciones as adquisiciones_licitaciones_views
+urlpatterns += [path("autorizaciones/licitaciones/pagos/", adquisiciones_licitaciones_views.bandeja, name="adquisiciones_licitaciones"), path("autorizaciones/licitaciones/pagos/<int:pk>/", adquisiciones_licitaciones_views.direccion_detalle, name="adquisicion_licitacion_detalle"), path("autorizaciones/licitaciones/pagos/<int:pk>/evidencia/", adquisiciones_licitaciones_views.evidencia_direccion, name="adquisicion_licitacion_evidencia")]
+
+# LIC-RC4-C
+from apps.licitaciones import views_pagos as pagos_licitacion_views
+urlpatterns += [path("autorizaciones/licitaciones/pagos/comprobantes/<int:pk>/", pagos_licitacion_views.comprobante_direccion, name="licitacion_comprobante_pago")]
+
+# LIC-UX-LIC-09: bandeja y editor económico de Dirección.
+from apps.licitaciones import views_transferencia_economica, views_economia
+urlpatterns += [
+    path('autorizaciones/licitaciones/propuestas-economicas/',views_transferencia_economica.bandeja_economia,name='propuestas_economicas_licitaciones'),
+    path('autorizaciones/licitaciones/propuestas-economicas/<uuid:uuid>/',views_economia.economia,{'en_direccion':True},name='propuesta_economica_licitacion'),
+]
+
+# LIC-UX-LIC-32
+from . import views_rentabilidad_licitaciones
+urlpatterns += [path('autorizaciones/licitaciones/rentabilidad/', views_rentabilidad_licitaciones.rentabilidad, name='rentabilidad_licitaciones')]

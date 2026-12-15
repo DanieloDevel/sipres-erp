@@ -1,0 +1,10 @@
+{# LIC-UX-LIC-28 #}
+<section class="lic-panel" aria-label="Exportar propuesta económica">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div><h2 class="mb-1"><i class="bi bi-file-earmark-spreadsheet"></i> Exportar propuesta de venta</h2>
+      {% if exportacion_economica %}<p class="lic-help mb-0">Versión V{{ exportacion_economica.version.version }} · {{ exportacion_economica.estado }}. Incluye partidas, precios de venta, impuestos y totales. No incluye costos ni márgenes internos.</p>
+      {% else %}<p class="lic-help mb-0">Disponible cuando Dirección libere la propuesta económica vigente o exista una versión autorizada para presentar.</p>{% endif %}
+    </div>
+    {% if exportacion_economica %}<a class="sipres-btn sipres-btn-primary" href="{% url 'licitaciones:exportar_propuesta' e.uuid exportacion_economica.version.pk %}" download><i class="bi bi-download"></i> Descargar Excel V{{ exportacion_economica.version.version }}</a>{% endif %}
+  </div>
+</section>

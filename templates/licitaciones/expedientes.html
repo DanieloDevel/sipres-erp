@@ -1,0 +1,32 @@
+{% extends "licitaciones/base.html" %}
+{% block lic_title %}Expedientes{% endblock %}
+{% block lic_heading %}Expedientes de licitación{% endblock %}
+{% block lic_subtitle %}Registro y seguimiento de convocatorias e invitaciones institucionales.{% endblock %}
+{% block lic_actions %}{% if puede_crear %}<a class="sipres-btn sipres-btn-primary" href="{% url 'licitaciones:expediente_nuevo' %}"><i class="bi bi-plus-circle"></i> Nuevo expediente</a>{% endif %}{% endblock %}
+{% block lic_content %}
+<div class="lic-grid">
+ <article class="lic-kpi"><i class="bi bi-folder2-open"></i><strong>{{ expedientes|length }}</strong><small>Expedientes registrados</small></article>
+ <article class="lic-kpi"><i class="bi bi-pencil-square"></i><strong>{{ borradores }}</strong><small>Borradores</small></article>
+ <article class="lic-kpi"><i class="bi bi-clock-history"></i><strong>{{ pendientes }}</strong><small>Por autorizar</small></article>
+</div>
+<section class="lic-panel">
+<h2>Directorio de expedientes</h2><p class="lic-help">Abre el expediente para consultar su siguiente paso. Los filtros y la búsqueda se aplican automáticamente.</p>
+<div class="row g-2 mb-2" id="licFiltros">
+ <div class="col-lg-5"><label class="form-label" for="licBuscar">Buscar</label><input class="form-control" id="licBuscar" type="search" placeholder="Folio, procedimiento, objeto o dependencia..."></div>
+ <div class="col-md-4 col-lg"><label class="form-label" for="licEmpresa">Empresa</label><select class="form-select" id="licEmpresa"><option value="">Todas</option>{% for id,nombre in empresas_filtro %}<option value="{{ id }}">{{ nombre }}</option>{% endfor %}</select></div>
+ <div class="col-md-4 col-lg"><label class="form-label" for="licOrigen">Origen</label><select class="form-select" id="licOrigen"><option value="">Todos</option><option value="CONVOCATORIA_PUBLICA">Convocatoria pública</option><option value="INVITACION_DIRECTA">Invitación directa</option></select></div>
+ <div class="col-md-4 col-lg"><label class="form-label" for="licEstado">Estado</label><select class="form-select" id="licEstado"><option value="">Todos</option>{% for clave,nombre in estados %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}</select></div>
+</div>
+<p class="lic-help" id="licExpConteo" aria-live="polite">{{ expedientes|length }} expedientes</p>
+<div class="table-responsive"><table class="lic-table"><thead><tr><th>Folio / Empresa</th><th>Procedimiento / Objeto</th><th>Dependencia</th><th>Fecha límite</th><th>Responsable</th><th>Estado</th><th class="text-end">Acciones</th></tr></thead><tbody id="licExpFilas">
+{% for e in expedientes %}<tr data-empresa="{{ e.empresa_id }}" data-origen="{{ e.origen }}" data-estado="{{ e.estado }}" data-busqueda="{{ e.objeto }} {{ e.numero_procedimiento }} {{ e.folio }} {{ e.dependencia }}">
+<td><a href="{% url 'licitaciones:expediente_detalle' e.uuid %}"><strong>{{ e.folio }}</strong></a><div class="lic-muted">{{ e.empresa }}</div></td>
+<td style="min-width:200px"><strong>{{ e.numero_procedimiento|default:'Sin número oficial' }}</strong><div>{{ e.objeto|truncatechars:120 }}</div><small class="lic-muted">{% if e.origen == 'CONVOCATORIA_PUBLICA' %}Convocatoria pública{% elif e.origen == 'INVITACION_DIRECTA' %}Invitación directa{% else %}{{ e.origen }}{% endif %}</small></td><td>{{ e.dependencia }}</td><td>{{ e.fecha_limite|date:'d/m/Y H:i'|default:'—' }}</td><td>{% if e.responsable %}{{ e.responsable.get_full_name|default:e.responsable.username }}{% else %}Sin asignar{% endif %}</td><td><span class="lic-status">{{ e.get_estado_display }}</span></td><td class="text-end"><a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'licitaciones:expediente_detalle' e.uuid %}"><i class="bi bi-eye"></i> Abrir mesa</a></td></tr>{% endfor %}
+</tbody></table></div>
+{% if not expedientes %}<div class="lic-empty"><i class="bi bi-folder2-open"></i>No hay expedientes registrados.{% if puede_crear %}<div class="mt-3"><a class="sipres-btn sipres-btn-primary" href="{% url 'licitaciones:expediente_nuevo' %}">Registrar primer expediente</a></div>{% endif %}</div>{% endif %}
+<p class="lic-empty d-none" id="licExpSinCoincidencias">No se encontraron coincidencias.</p>
+</section>
+<script>
+(function(){const q=document.getElementById('licBuscar'), empresa=document.getElementById('licEmpresa'), origen=document.getElementById('licOrigen'), estado=document.getElementById('licEstado'); const filas=Array.from(document.querySelectorAll('#licExpFilas tr'));const normal=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();function filtrar(){let n=0;const palabras=normal(q.value).split(/\s+/);filas.forEach(f=>{const texto=normal(f.textContent+' '+f.dataset.busqueda);const visible=palabras.every(p=>texto.includes(p))&&(!empresa.value||empresa.value===f.dataset.empresa)&&(!origen.value||origen.value===f.dataset.origen)&&(!estado.value||estado.value===f.dataset.estado);f.hidden=!visible;if(visible)n++;});document.getElementById('licExpConteo').textContent=n+' de '+filas.length+' expedientes';document.getElementById('licExpSinCoincidencias').classList.toggle('d-none',n!==0||filas.length===0);}q.addEventListener('input',filtrar);[empresa,origen,estado].forEach(c=>c.addEventListener('change',filtrar));filtrar();})();
+</script>
+{% endblock %}

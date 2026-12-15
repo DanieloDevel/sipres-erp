@@ -8,6 +8,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q  # LIC-UX-LIC-21
 
 from apps.recursos_humanos.models import Area
 from apps.sistema.services.auditoria_operativa import registrar_evento_operativo
@@ -285,7 +286,7 @@ def _auditar(accion, actor, prefactura, *, version_anterior=None):
         accion=accion,
         resultado="EXITOSO",
         descripcion=(
-            "Se creó una prefactura independiente en borrador."
+            ("Se creó una prefactura de licitación en borrador." if prefactura.expediente.origen == "LICITACION" else "Se creó una prefactura independiente en borrador.")
             if accion == "PREFACTURA_BORRADOR_CREADA"
             else (
                 "Se creó una prefactura vinculada desde una cotización autorizada."
@@ -372,18 +373,45 @@ def _auditar_cambio_emisor(
 def crear_prefactura_independiente(
     *, actor, cliente_id, configuracion_id, conceptos, area_id=None,
     observaciones="", clave_idempotencia=None, condiciones_pago=None, completar=False,
+    solicitud_licitacion_id=None, datos_dependencia=None,  # LIC-UX-LIC-23
 ):
     if not puede_crear_prefactura(actor):
         raise PermissionDenied("No cuentas con permiso para crear prefacturas.")
     get_user_model().objects.select_for_update().get(pk=actor.pk)
+    solicitud_lic = None
+    if solicitud_licitacion_id is not None:
+        from apps.licitaciones.models import SolicitudFacturacionLicitacion
+        from apps.licitaciones.services.facturacion import acceso_finanzas_licitacion
+        if not acceso_finanzas_licitacion(actor):
+            raise PermissionDenied("No tienes acceso a solicitudes de Licitaciones.")
+        solicitud_lic = SolicitudFacturacionLicitacion.objects.select_for_update().get(pk=solicitud_licitacion_id)
+        if solicitud_lic.prefactura_id:
+            _error("Esta solicitud ya tiene una prefactura vinculada.")
     try:
         clave = clave_idempotencia if isinstance(clave_idempotencia, uuid.UUID) else uuid.UUID(str(clave_idempotencia))
     except (TypeError, ValueError, AttributeError) as exc:
         raise ValidationError({"clave_idempotencia": "La clave de idempotencia no es válida."}) from exc
 
+    if solicitud_lic:
+        areas_lic = areas_competentes_para_usuario(actor).filter(area_sistema='LICITACIONES')
+        perfil = getattr(actor, 'perfil_sistema', None)
+        area_lic = areas_lic.filter(pk=getattr(perfil, 'area_id', None)).first()
+        if area_lic is None:
+            candidatas = list(areas_lic[:2])
+            if len(candidatas) != 1:
+                _error('No se pudo identificar un área institucional única de Licitaciones.')
+            area_lic = candidatas[0]
+        if area_id is not None and str(area_id) != str(area_lic.pk):
+            raise PermissionDenied('El origen Licitación debe pertenecer a Licitaciones.')
+        area_id = area_lic.pk
     area = _validar_area(actor, area_id, bloquear=True)
     config = _validar_configuracion(configuracion_id, bloquear=True)
-    cliente, version = _validar_receptor(cliente_id, bloquear=True)
+    if solicitud_lic:
+        from .receptores import versionar_receptor_dependencia
+        cliente = None
+        version = versionar_receptor_dependencia(actor=actor,solicitud=solicitud_lic,datos=datos_dependencia)
+    else:
+        cliente, version = _validar_receptor(cliente_id, bloquear=True)
     condiciones = normalizar_condiciones(condiciones_pago, version.datos_snapshot(), completas=completar)
     conceptos_limpios = _normalizar_conceptos(conceptos)
     subtotal, impuestos, total = _resumen_conceptos(conceptos_limpios)
@@ -391,9 +419,15 @@ def crear_prefactura_independiente(
         config=config, version=version, observaciones=observaciones,
         conceptos=conceptos_limpios, subtotal=subtotal, impuestos=impuestos, total=total, condiciones=condiciones,
     )
-    solicitud = _huella({"cliente_id": cliente.pk, "area_id": area.pk, **contenido})
+    if solicitud_lic:
+        from apps.licitaciones.services.facturacion import validar_prefactura
+        validar_prefactura(solicitud_lic, config, version, conceptos_limpios, subtotal, impuestos, total)
+    solicitud = _huella({"cliente_id": getattr(cliente,"pk",None), "area_id": area.pk, **contenido,
+                         **({"solicitud_licitacion": solicitud_lic.pk} if solicitud_lic else {})})
     existente = Prefactura.objects.filter(clave_idempotencia=clave).first()
     if existente:
+        if solicitud_lic or existente.expediente.origen == ExpedienteFacturacion.Origen.LICITACION:
+            _error("La solicitud fiscal ya fue procesada.")
         # Una repetición de una solicitud anterior a la ampliación de precisión
         # conserva su documento y su huella original, sin crear duplicados.
         iva_anterior = sum((item["impuesto"].quantize(
@@ -401,7 +435,7 @@ def crear_prefactura_independiente(
         ) for item in conceptos_limpios), Decimal("0.00"))
         contenido_anterior = dict(contenido, impuestos=iva_anterior,
                                   total=(subtotal + iva_anterior).quantize(DINERO_CENTAVOS))
-        solicitud_anterior = _huella({"cliente_id": cliente.pk, "area_id": area.pk,
+        solicitud_anterior = _huella({"cliente_id": getattr(cliente,"pk",None), "area_id": area.pk,
                                     **contenido_anterior})
         if (existente.creador_original_id == actor.pk
                 and existente.huella_solicitud in (solicitud, solicitud_anterior)):
@@ -413,6 +447,8 @@ def crear_prefactura_independiente(
     expediente = ExpedienteFacturacion(
         cliente=cliente, area=area, creado_por=actor,
     )
+    if solicitud_lic:
+        expediente._permitir_origen_licitacion = True
     expediente.save(force_insert=True)
     snapshot = snapshot_receptor_para_prefactura(version)
     prefactura = Prefactura(
@@ -441,6 +477,9 @@ def crear_prefactura_independiente(
     except IntegrityError as exc:
         raise ValidationError("La solicitud ya fue procesada o entró en conflicto.") from exc
     _guardar_conceptos(prefactura, conceptos_limpios)
+    if solicitud_lic:
+        solicitud_lic.prefactura = prefactura
+        solicitud_lic.save(update_fields=["prefactura"])
     _auditar("PREFACTURA_COMPLETADA" if completar else "PREFACTURA_BORRADOR_CREADA", actor, prefactura)
     return prefactura
 
@@ -720,7 +759,7 @@ def crear_prefactura_vinculada(
 @transaction.atomic
 def actualizar_prefactura_borrador(
     *, actor, prefactura_id, configuracion_id, conceptos, observaciones="",
-    version_esperada, condiciones_pago=None, completar=False,
+    version_esperada, condiciones_pago=None, completar=False, datos_dependencia=None,
 ):
     if not puede_editar_prefactura(actor):
         raise PermissionDenied("No cuentas con permiso para editar prefacturas.")
@@ -731,11 +770,18 @@ def actualizar_prefactura_borrador(
         raise PermissionDenied("Solo el responsable actual puede editar este borrador.")
     if prefactura.estado != Prefactura.Estado.BORRADOR:
         _error("La operación solo está permitida en estado BORRADOR.")
-    if prefactura.expediente.origen != ExpedienteFacturacion.Origen.INDEPENDIENTE:
+    if prefactura.expediente.origen not in (ExpedienteFacturacion.Origen.INDEPENDIENTE, ExpedienteFacturacion.Origen.LICITACION):
         _error(
             "Las partidas de una prefactura vinculada son inmutables para impedir "
             "facturación parcial o diferencias con la cotización aceptada."
         )
+    solicitud_lic = None
+    if prefactura.expediente.origen == ExpedienteFacturacion.Origen.LICITACION:
+        from apps.licitaciones.services.facturacion import acceso_finanzas_licitacion
+        if not acceso_finanzas_licitacion(actor): raise PermissionDenied("Sin acceso a facturación de Licitaciones.")
+        solicitud_lic = prefactura.solicitud_licitacion
+        if hasattr(solicitud_lic, 'factura'):
+            _error("La prefactura ya tiene un CFDI externo registrado y no se puede editar.")
     try:
         version_recibida = int(version_esperada)
     except (TypeError, ValueError) as exc:
@@ -746,7 +792,11 @@ def actualizar_prefactura_borrador(
         _error("El borrador cambió en otra sesión. Recarga la página antes de continuar.")
 
     config = _validar_configuracion(configuracion_id, bloquear=True)
-    _cliente, version = _validar_receptor(prefactura.expediente.cliente_id, bloquear=True)
+    if solicitud_lic:
+        from .receptores import versionar_receptor_dependencia
+        version = versionar_receptor_dependencia(actor=actor,solicitud=solicitud_lic,datos=datos_dependencia)
+    else:
+        _cliente, version = _validar_receptor(prefactura.expediente.cliente_id, bloquear=True)
     lista_revision = prefactura.lista_revision or completar
     condiciones = normalizar_condiciones(prefactura.condiciones_pago if condiciones_pago is None else condiciones_pago, version.datos_snapshot(), completas=lista_revision)
     conceptos_limpios = _normalizar_conceptos(conceptos)
@@ -755,6 +805,9 @@ def actualizar_prefactura_borrador(
         config=config, version=version, observaciones=observaciones,
         conceptos=conceptos_limpios, subtotal=subtotal, impuestos=impuestos, total=total, condiciones=condiciones,
     )
+    if solicitud_lic:
+        from apps.licitaciones.services.facturacion import validar_prefactura
+        validar_prefactura(solicitud_lic, config, version, conceptos_limpios, subtotal, impuestos, total)
     nueva_huella = _huella(contenido)
     respaldos_anteriores = list(prefactura.conceptos.order_by("numero").values_list("respaldo_catalogos_sat", flat=True))
     contenido_cambio = (nueva_huella != prefactura.huella_contenido or
@@ -795,7 +848,15 @@ def prefacturas_visibles_para(actor):
         "expediente__cliente", "expediente__cotizacion", "emisor", "responsable",
         "area_competente"
     ).prefetch_related("conceptos")
-    return filtrar_prefacturas_por_alcance(consulta, actor)
+    from apps.licitaciones.services.facturacion import acceso_finanzas_licitacion
+    # Aplicar el alcance existente a otros orígenes, sin que la consulta global
+    # (ni el acceso individual a Finanzas) exponga los documentos de Licitaciones.
+    otros = filtrar_prefacturas_por_alcance(consulta.exclude(expediente__origen="LICITACION"), actor)
+    if not acceso_finanzas_licitacion(actor):
+        return otros
+    # Todos los roles efectivos de Licitaciones consultan los documentos del área.
+    # La edición y registro de cobros mantienen el control del responsable.
+    return consulta.filter(Q(expediente__origen="LICITACION") | Q(pk__in=otros.order_by().values('pk')))
 
 
 @transaction.atomic
@@ -808,6 +869,11 @@ def actualizar_condiciones_pago(*, actor, prefactura_id, version_esperada, datos
         raise PermissionDenied("Solo el responsable puede editar las condiciones.")
     if pf.estado != Prefactura.Estado.BORRADOR or str(pf.version_contenido) != str(version_esperada):
         _error("El documento cambió o no es editable. Recarga la página.")
+    if pf.expediente.origen == ExpedienteFacturacion.Origen.LICITACION:
+        from apps.licitaciones.services.facturacion import acceso_finanzas_licitacion
+        if not acceso_finanzas_licitacion(actor): raise PermissionDenied("Sin acceso a facturación de Licitaciones.")
+        if hasattr(pf.solicitud_licitacion, 'factura') or pf.solicitud_licitacion.expediente.estado != 'EN_CUMPLIMIENTO':
+            _error("El documento vinculado ya no es editable.")
     condiciones = normalizar_condiciones(datos, pf.receptor_snapshot, completas=True)
     anterior = pf.condiciones_pago
     if condiciones == anterior:

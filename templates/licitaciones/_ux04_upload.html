@@ -1,0 +1,66 @@
+<script>
+/* LIC-UX-04: mejora de selección de archivos sin AJAX ni cambios en el servidor. */
+(function(){
+ 'use strict';
+ function el(tag,cls,txt){const node=document.createElement(tag);if(cls)node.className=cls;if(txt)node.textContent=txt;return node;}
+ function init(){
+  const roots=document.querySelectorAll('.sipres-ui2-approved.lic-page');
+  roots.forEach(root=>{
+   root.querySelectorAll('.modal').forEach(m=>m.classList.add('lic-ux04-modal'));
+   root.querySelectorAll('form[enctype="multipart/form-data"] input[type="file"]').forEach(input=>{
+    if(input.disabled||input.dataset.licDropReady)return;
+    const form=input.form;if(!form)return;
+    const isDoc=/^(?:crear|cargar|alta|version)$/.test(form.querySelector('input[name="accion"]')?.value||'') && /(?:id_(?:req|carga|alta|version)-archivo)/.test(input.id);
+    const accepts=(input.getAttribute('accept')||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+    const largeDoc=input.dataset.licDocumentoGrande==='1';
+    const maxBytes=largeDoc?100*1024*1024:isDoc?15*1024*1024:null;
+    const imageExt=/\.(?:jpe?g|png|webp)$/i;
+    const zone=el('div','lic-ux04-drop');
+    const icon=el('i','bi bi-cloud-arrow-up lic-drop-icon');icon.setAttribute('aria-hidden','true');
+    const title=el('div','lic-drop-title',input.multiple?'Arrastra tus archivos aquí':'Arrastra tu archivo aquí');
+    const hint=el('div','lic-drop-hint',(accepts.length?'Formatos: '+accepts.map(a=>a.startsWith('.')?a.slice(1).toUpperCase():a).join(', '):'Selecciona un archivo compatible con este campo')+(largeDoc?' · PDF y Office hasta 100 MB; imágenes hasta 15 MB':maxBytes?' · Hasta 15 MB por archivo':'')+'.');
+    const status=el('div','lic-drop-status','Ningún archivo seleccionado.');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+    const error=el('div','lic-drop-error');error.setAttribute('role','alert');error.hidden=true;
+    const buttons=el('div','lic-drop-buttons');
+    const browse=el('button','sipres-btn sipres-btn-outline sipres-btn-sm','Seleccionar archivo');browse.type='button';
+    const clear=el('button','sipres-btn sipres-btn-secondary sipres-btn-sm','Quitar selección');clear.type='button';clear.hidden=true;
+    buttons.append(browse,clear);zone.append(icon,title,hint,buttons,status,error);
+    input.before(zone);zone.append(input);input.classList.add('lic-drop-input');input.dataset.licDropReady='1';
+    if(input.id){hint.id=input.id+'-drop-hint';const prev=input.getAttribute('aria-describedby')||'';input.setAttribute('aria-describedby',(prev+' '+hint.id).trim());}
+    const files=()=>Array.from(input.files||[]);
+    const showError=message=>{error.textContent=message||'';error.hidden=!message;};
+    function refresh(){const current=files();zone.classList.toggle('is-selected',!!current.length);clear.hidden=!current.length;browse.textContent=current.length?'Cambiar archivo':'Seleccionar archivo';status.textContent=current.length?current.map(f=>f.name+' · '+(f.size/1024<1024?Math.max(1,Math.round(f.size/1024))+' KB':(f.size/1048576).toFixed(2)+' MB')).join('\n')+'\nListo para guardar. Aún no se ha subido.':'Ningún archivo seleccionado.';}
+    function validate(list){
+     if(!input.multiple&&list.length>1)return 'Selecciona un solo archivo para este campo.';
+     for(const f of list){
+      if(!f.size)return 'El archivo está vacío. Selecciona otro.';
+      const limit=largeDoc&&imageExt.test(f.name)?15*1024*1024:maxBytes;
+      if(limit&&f.size>limit)return 'El archivo supera los '+(limit/1048576)+' MB permitidos.';
+      if(accepts.length&&!accepts.some(a=>a.startsWith('.')?f.name.toLowerCase().endsWith(a):a.endsWith('/*')?f.type.toLowerCase().startsWith(a.slice(0,-1)):f.type.toLowerCase()===a))return 'El formato de '+f.name+' no está permitido en este campo.';
+     }return '';
+    }
+    function reset(){input.value='';showError('');refresh();}
+    browse.addEventListener('click',()=>input.click());
+    clear.addEventListener('click',()=>{reset();input.dispatchEvent(new Event('change',{bubbles:true}));browse.focus();});
+    input.addEventListener('change',()=>{const message=validate(files());if(message){input.value='';refresh();showError(message);}else{showError('');refresh();}},true);
+    function isFileDrag(ev){return Array.from(ev.dataTransfer?.types||[]).includes('Files');}
+    zone.addEventListener('dragover',ev=>{if(!isFileDrag(ev))return;ev.preventDefault();ev.stopPropagation();ev.dataTransfer.dropEffect='copy';zone.classList.add('is-dragging');});
+    zone.addEventListener('dragleave',ev=>{if(!zone.contains(ev.relatedTarget))zone.classList.remove('is-dragging');});
+    zone.addEventListener('drop',ev=>{
+     ev.preventDefault();ev.stopPropagation();zone.classList.remove('is-dragging');
+     const list=Array.from(ev.dataTransfer?.files||[]);if(!list.length)return;
+     const message=validate(list);if(message){showError(message+(files().length?' Se conserva la selección anterior.':''));return;}
+     try{const dt=new DataTransfer();list.forEach(f=>dt.items.add(f));input.files=dt.files;if(input.files.length!==list.length)throw new Error('files');input.dispatchEvent(new Event('change',{bubbles:true}));}
+     catch(e){showError('El navegador no permite asignar archivos arrastrados. Usa Seleccionar archivo.');refresh();}
+    });
+    form.addEventListener('reset',()=>setTimeout(()=>{showError('');refresh();},0));
+    const modal=input.closest('.modal');if(modal)modal.addEventListener('hidden.bs.modal',reset);
+    refresh();
+   });
+  });
+  /* Evita abrir accidentalmente un documento en la pestaña de trabajo. */
+  if(roots.length){['dragover','drop'].forEach(name=>document.addEventListener(name,ev=>{if(Array.from(ev.dataTransfer?.types||[]).includes('Files')&&!ev.target.closest?.('.lic-ux04-drop'))ev.preventDefault();}));}
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>

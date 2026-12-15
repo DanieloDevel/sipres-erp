@@ -1,0 +1,17 @@
+{% extends "licitaciones/base.html" %}
+{% block lic_title %}{% if instancia %}Editar dependencia{% else %}Nueva dependencia{% endif %}{% endblock %}
+{% block lic_heading %}{% if instancia %}Editar dependencia{% else %}Nueva dependencia{% endif %}{% endblock %}
+{% block lic_subtitle %}Captura los datos institucionales del organismo convocante.{% endblock %}
+{% block lic_actions %}<a href="{% url 'licitaciones:dependencias' %}" class="sipres-btn"><i class="bi bi-arrow-left"></i> Volver al catálogo</a>{% endblock %}
+{% block lic_content %}
+<section class="lic-panel"><h2>Información general y contacto</h2>
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}
+  <div class="lic-form-grid">
+    {% for campo in form %}
+      {% if campo.name == 'activa' %}<div class="lic-wide form-check">{{ campo }} <label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo.errors }}<div class="lic-help">Desactivar conserva los expedientes históricos.</div></div>
+      {% else %}<div {% if campo.name == 'nombre' or campo.name == 'observaciones' %}class="lic-wide"{% endif %}><label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>{{ campo }}{{ campo.errors }}</div>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="lic-actions mt-4"><button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-floppy"></i> Guardar dependencia</button><a class="sipres-btn" href="{% url 'licitaciones:dependencias' %}">Cancelar</a></div>
+</form></section>
+{% endblock %}

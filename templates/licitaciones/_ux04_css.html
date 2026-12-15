@@ -1,0 +1,55 @@
+<style>
+/* LIC-UX-04 | Encapsulado: no modifica modales de otros módulos. */
+.sipres-ui2-approved.lic-page .modal .modal-header,
+.modal.lic-ux04-modal .modal-header {
+    background: var(--ui2-blue-dark, #001d6c); color: #fff;
+    border-color: var(--ui2-blue-dark, #001d6c); padding: .9rem 1rem;
+}
+.sipres-ui2-approved.lic-page .modal .modal-header :is(h1,h2,h3,h4,h5,.modal-title,i),
+.modal.lic-ux04-modal .modal-header :is(h1,h2,h3,h4,h5,.modal-title,i) {
+    color: #fff; font-weight: 700;
+}
+.sipres-ui2-approved.lic-page .modal .modal-header :is(p,small,.lic-help),
+.modal.lic-ux04-modal .modal-header :is(p,small,.lic-help) {color:#d0e2ff;}
+.sipres-ui2-approved.lic-page .modal .modal-header .btn-close,
+.modal.lic-ux04-modal .modal-header .btn-close {filter:invert(1) grayscale(100%) brightness(200%);opacity:1;}
+.sipres-ui2-approved.lic-page .modal .modal-footer,
+.modal.lic-ux04-modal .modal-footer {background:var(--sipres-surface-muted);border-color:var(--sipres-border);}
+.sipres-ui2-approved.lic-page .modal .modal-content,
+.modal.lic-ux04-modal .modal-content {background:var(--sipres-surface);color:var(--sipres-text);border-color:var(--sipres-border);border-radius:var(--sipres-radius-modal,12px);overflow:hidden;}
+.lic-page .modal-dialog-scrollable .modal-content>form,.lic-ux04-modal .modal-dialog-scrollable .modal-content>form {display:flex;flex-direction:column;min-height:0;max-height:100%;overflow:hidden;}
+.lic-page .modal-dialog-scrollable .modal-body,.lic-ux04-modal .modal-dialog-scrollable .modal-body {min-height:0;overflow-y:auto;overscroll-behavior:contain;}
+.lic-page .modal-dialog-scrollable :is(.modal-header,.modal-footer),.lic-ux04-modal .modal-dialog-scrollable :is(.modal-header,.modal-footer){flex-shrink:0;}
+/* Zona de carga progresiva. El input real se conserva y envía en multipart. */
+.lic-ux04-drop {position:relative;display:grid;gap:.5rem;min-width:0;text-align:center;padding:1.1rem .85rem;margin:.35rem 0 .6rem;border:2px dashed var(--sipres-border);border-radius:var(--sipres-radius-card,12px);background:var(--sipres-surface-canvas);color:var(--sipres-text);transition:border-color .15s,background .15s;}
+.lic-ux04-drop:is(:hover,:focus-within,.is-dragging){border-color:var(--sipres-primary);background:var(--sipres-primary-subtle);}
+.lic-ux04-drop.is-selected{border-color:var(--sipres-success);background:var(--sipres-success-soft);}
+.lic-ux04-drop .lic-drop-icon{color:var(--sipres-primary);font-size:1.85rem;line-height:1.1;}
+.lic-ux04-drop .lic-drop-title{font-weight:750;font-size:.94rem;}
+.lic-ux04-drop .lic-drop-hint{color:var(--sipres-muted);font-size:.78rem;}
+.lic-ux04-drop .lic-drop-status{overflow-wrap:anywhere;font-size:.83rem;white-space:pre-line;}
+.lic-ux04-drop .lic-drop-error{color:var(--sipres-danger);font-size:.81rem;overflow-wrap:anywhere;}
+.lic-ux04-drop .lic-drop-buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;}
+.lic-ux04-drop [hidden]{display:none!important;}
+/* Mantener el input accesible, enfocable y sujeto a validación HTML. */
+.lic-ux04-drop .lic-drop-input{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;}
+/* Checklist: misma estructura de encabezado que el directorio RRHH. */
+.sipres-ui2-approved.lic-page .lic-doc-panel{padding:0;overflow:hidden;}
+.sipres-ui2-approved.lic-page .lic-doc-panel>.sipres-table-panel__header{background:var(--ui2-blue-dark,#001d6c);color:white;}
+.sipres-ui2-approved.lic-page .lic-doc-panel>.sipres-table-panel__header :is(h2,p,i){color:white;}
+.lic-page .lic-doc-body{padding:1rem;min-width:0;}
+.lic-page .lic-doc-tools{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.7rem;margin-bottom:1rem;}
+.lic-page .lic-doc-tools .sipres-table-search{flex:0 1 480px;min-width:0;}
+.lic-page .lic-doc-group{border:1px solid var(--sipres-border);border-radius:var(--sipres-radius-field,8px);overflow:hidden;margin-bottom:1rem;}
+.lic-page .lic-doc-group:last-child{margin-bottom:0;}
+.lic-page .lic-doc-group>h2{font-size:.9rem;background:var(--sipres-primary-subtle);color:var(--sipres-text);padding:.7rem .85rem;margin:0;border-bottom:1px solid var(--sipres-border);}
+.lic-page .lic-doc-group .lic-table{min-width:790px;table-layout:fixed;}
+.lic-page .lic-doc-group .lic-table th:nth-child(1){width:29%;}.lic-page .lic-doc-group .lic-table th:nth-child(2){width:17%;}.lic-page .lic-doc-group .lic-table th:nth-child(3){width:23%;}.lic-page .lic-doc-group .lic-table th:nth-child(4){width:31%;}
+.lic-page .lic-doc-group .lic-table td{overflow-wrap:anywhere;}
+.lic-page .lic-doc-group .lic-actions{gap:.35rem;}
+.lic-page .lic-doc-group .lic-actions .sipres-btn{white-space:normal;}
+.lic-page .lic-doc-group[hidden],.lic-page .lic-doc-group tr[hidden],.lic-page .lic-doc-panel [hidden]{display:none!important;}
+.lic-page .lic-doc-progress{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:.65rem;}
+.lic-page .lic-doc-progress .lic-status{align-self:center;}
+@media(max-width:600px){.lic-page .lic-doc-body{padding:.65rem;}.lic-page .lic-doc-tools .sipres-table-search{flex-basis:100%;}.lic-ux04-drop{padding:.85rem .55rem;}}
+</style>

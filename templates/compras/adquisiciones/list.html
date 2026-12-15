@@ -14,6 +14,7 @@
             <p class="sipres-page-subtitle">Expedientes internos desde la autorización económica hasta la entrega logística reportada.</p>
         </div>
         <div class="sipres-page-actions">
+<a class="sipres-btn sipres-btn-outline" href="{% url 'compras:licitaciones_adquisiciones' %}?embed=1"><i class="bi bi-folder-check"></i> Adquisiciones de licitaciones</a>
             <button class="sipres-btn sipres-btn-secondary" type="button" data-bs-toggle="modal" data-bs-target="#comprasOrdenesFiltersModal"
                     {% if estado %}aria-label="Filtros de órdenes activos"{% endif %}>
                 <i class="bi bi-funnel" aria-hidden="true"></i> Filtros

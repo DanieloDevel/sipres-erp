@@ -1,0 +1,6 @@
+{% extends 'licitaciones/base.html' %}
+{% block lic_title %}Historial de garantía{% endblock %}
+{% block lic_heading %}Historial de garantía{% endblock %}
+{% block lic_subtitle %}Versiones registradas, conservadas sin sobrescribir la información previa.{% endblock %}
+{% block lic_actions %}<a class="sipres-btn" href="{% url 'licitaciones:garantias' %}">Volver a garantías</a>{% endblock %}
+{% block lic_content %}{% for g in versiones %}<section class="lic-panel"><h2>{{ g.nombre }} · {{ g.expediente.folio }}</h2><p>{{ g.get_tipo_display }} · {{ g.emisor|default:'Emisor no indicado' }}</p><p>{{ g.inicio|date:'d/m/Y'|default:'Sin inicio confirmado' }} — {{ g.fin|date:'d/m/Y'|default:'Sin fin confirmado' }}</p><div>Partida (identificador interno): {{ g.partida|default:'Alcance general' }}</div>{% if g.series.exists %}<div>Series: {% for s in g.series.all %}{{ s.serie }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}<p>{{ g.notas|linebreaksbr }}</p><p class="lic-help">{{ g.registrado_en|date:'d/m/Y H:i' }} · {{ g.registrado_por }}</p><a class="sipres-btn" href="{% url 'licitaciones:garantia_descargar' g.pk %}"><i class="bi bi-download"></i> Evidencia de esta versión</a></section>{% endfor %}{% endblock %}

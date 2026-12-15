@@ -148,6 +148,7 @@ def index(request):
     )
     puede_crear = puede_crear_prefactura(request.user)
     selector = _contexto_selector_prefactura(request.user, puede_crear)
+    from apps.licitaciones.services.facturacion import acceso_finanzas_licitacion
     # Reutilizar las mismas reglas de visibilidad de la antigua bandeja.
     from .models import PreparacionPrefacturaVinculada
     from .services.preparacion_vinculada import preparaciones_con_estado, motivo_preparacion_obsoleta
@@ -169,6 +170,7 @@ def index(request):
             "navigation_context": navigation_context,
             "puede_crear_prefactura": puede_crear,
             "documentos": documentos,
+            "puede_licitaciones_finanzas": acceso_finanzas_licitacion(request.user),
             "total_borradores": sum(not fila.get("motivo_obsoleta") for fila in documentos),
             "total_obsoletas": sum(bool(fila.get("motivo_obsoleta")) for fila in documentos),
             "puede_editar": puede_editar_prefactura(request.user),
@@ -782,7 +784,7 @@ def buscar_catalogo_fiscal(request):
     return respuesta
 
 
-def _procesar_prefactura(request, prefactura=None):
+def _procesar_prefactura(request, prefactura=None, solicitud_licitacion=None):
     es_edicion = prefactura is not None
     permitido = (
         puede_editar_prefactura(request.user)
@@ -793,6 +795,14 @@ def _procesar_prefactura(request, prefactura=None):
     if es_edicion and prefactura.responsable_id != request.user.pk:
         raise PermissionDenied("Solo el responsable actual puede editar este borrador.")
 
+    if prefactura and prefactura.expediente.origen == "LICITACION":
+        solicitud_licitacion = prefactura.solicitud_licitacion
+    if solicitud_licitacion:
+        from apps.licitaciones.services.facturacion import acceso_finanzas_licitacion
+        if not acceso_finanzas_licitacion(request.user):
+            raise PermissionDenied('La prefacturación de Licitaciones es exclusiva del área.')  # LIC-UX-LIC-21
+    if solicitud_licitacion and (hasattr(solicitud_licitacion, 'factura') or solicitud_licitacion.expediente.estado != 'EN_CUMPLIMIENTO'):
+        raise PermissionDenied("La prefactura vinculada ya no es editable.")
     # El modal solo transporta la PK de una configuración vigente.
     # La selección no crea una prefactura y el POST será validado de nuevo
     # por el ModelChoiceField y el servicio transaccional.
@@ -814,12 +824,32 @@ def _procesar_prefactura(request, prefactura=None):
         prefactura=prefactura,
         initial=initial,
     )
-    formset = PrefacturaConceptoFormSet(
-        request.POST or None,
-        prefix="conceptos",
-        initial=_conceptos_iniciales(prefactura),
-    )
+    conceptos_iniciales = _conceptos_iniciales(prefactura)
+    if solicitud_licitacion:
+        # LIC-UX-LIC-23: la dependencia es el receptor, no un cliente de Ventas.
+        form.fields.pop('cliente',None)
+        form.fields['configuracion_emisor'].queryset = form.fields['configuracion_emisor'].queryset.filter(emisor__empresa_id=solicitud_licitacion.expediente.empresa_id)
+        dep=solicitud_licitacion.expediente.dependencia
+        vigente=VersionDatosFiscalesCliente.objects.filter(dependencia=dep,vigencia_slot=VersionDatosFiscalesCliente.SLOT_VIGENTE).first()
+        fiscal_inicial=(vigente.datos_snapshot() if vigente else (prefactura.receptor_snapshot if prefactura else {}))
+        fiscal_inicial=dict(fiscal_inicial or {})
+        fiscal_inicial['rfc']=solicitud_licitacion.rfc_receptor
+        fiscal_form=VersionFiscalReceptorForm(initial=fiscal_inicial)
+        for campo in ('rfc','razon_social','regimen_fiscal','codigo_postal_fiscal','domicilio_fiscal','correo_facturacion'):
+            form.fields[campo]=fiscal_form.fields[campo]
+            form.initial[campo]=fiscal_inicial.get(campo,'')
+        form.fields['rfc'].disabled=True
+        if not es_edicion:
+            if form.fields['configuracion_emisor'].queryset.count() == 1:
+                form.initial['configuracion_emisor'] = form.fields['configuracion_emisor'].queryset.first().pk
+            conceptos_iniciales = [dict(descripcion=r['descripcion'],cantidad=r['cantidad'],valor_unitario=r['valor_unitario'],tratamiento_fiscal='IVA_16') for r in solicitud_licitacion.partidas]
+    formset = PrefacturaConceptoFormSet(request.POST or None,prefix="conceptos",initial=conceptos_iniciales)
+    if solicitud_licitacion:
+        for cf in formset:
+            for campo in ('descripcion','cantidad','valor_unitario'):
+                cf.fields[campo].widget.attrs['readonly'] = True
     if request.method == "POST" and form.is_valid() and formset.is_valid():
+        datos_dep={campo:form.cleaned_data[campo] for campo in ('rfc','razon_social','regimen_fiscal','codigo_postal_fiscal','domicilio_fiscal','correo_facturacion')} if solicitud_licitacion else None
         try:
             accion = request.POST.get("accion", "guardar")
             if accion not in ("guardar", "pdf", "finalizar"):
@@ -834,38 +864,49 @@ def _procesar_prefactura(request, prefactura=None):
                     version_esperada=form.cleaned_data["version_contenido"],
                     condiciones_pago=desde_post(request.POST) if "metodo_pago" in request.POST else None,
                     completar=accion == "finalizar",
+                    datos_dependencia=datos_dep,
                 )
             else:
                 resultado = crear_prefactura_independiente(
                     actor=request.user,
-                    cliente_id=form.cleaned_data["cliente"].pk,
+                    cliente_id=None if solicitud_licitacion else form.cleaned_data["cliente"].pk,
                     configuracion_id=form.cleaned_data["configuracion_emisor"].pk,
                     observaciones=form.cleaned_data["observaciones"],
                     conceptos=_datos_conceptos(formset),
                     clave_idempotencia=form.cleaned_data["clave_idempotencia"],
                     condiciones_pago=desde_post(request.POST),
                     completar=accion == "finalizar",
+                    solicitud_licitacion_id=solicitud_licitacion.pk if solicitud_licitacion else None,
+                    datos_dependencia=datos_dep,
                 )
         except ValidationError as exc:
-            form.add_error(None, exc)
+            form.add_error(None, ValidationError(exc.messages) if solicitud_licitacion else exc)
         else:
             if accion == "pdf":
                 return redirect("finanzas:prefactura_pdf", pk=resultado.pk)
             if accion == "finalizar" or resultado.lista_revision:
+                # LIC-UX-LIC-20: no volver a una bandeja ni pedir autorización ajena.
+                if solicitud_licitacion:
+                    messages.success(request, "Datos fiscales preparados. Registra el XML del CFDI emitido externamente.")
+                    return redirect("finanzas:licitacion_cobros", pk=solicitud_licitacion.pk)
                 messages.success(request, "Prefactura guardada para revisión, sin timbrar.")
                 return redirect(reverse("finanzas:prefactura_detalle", kwargs={"pk": resultado.pk}) + "?embed=1")
             messages.success(request, "El borrador de prefactura se guardó correctamente.")
             return redirect("finanzas:prefactura_editar", pk=resultado.pk)
 
     titulo = ("Editar prefactura" if prefactura.lista_revision else "Editar borrador") if es_edicion else "Nueva prefactura independiente"
+    if solicitud_licitacion:
+        titulo = "Prefactura de licitación"
     return render(request, "finanzas/prefacturas/formulario.html", {
+        "solicitud_licitacion": solicitud_licitacion,
         "form": form,
         "formset": formset,
-        **contexto_condiciones(desde_post(request.POST) if request.method == "POST" else (prefactura.condiciones_pago if prefactura else {}), prefactura.receptor_snapshot if prefactura else None),
+        **contexto_condiciones(desde_post(request.POST) if request.method == "POST" else (prefactura.condiciones_pago if prefactura else {}), ({"rfc":solicitud_licitacion.rfc_receptor,"regimen_fiscal":form["regimen_fiscal"].value()} if solicitud_licitacion else (prefactura.receptor_snapshot if prefactura else None))),
         "prefactura": prefactura,
         "titulo": titulo,
-        "receptores_fiscales_formulario": _receptores_fiscales_para_formulario(form),
-        "puede_gestionar_receptor": puede_gestionar_datos_receptor(request.user),
+        "receptores_fiscales_formulario": {} if solicitud_licitacion else _receptores_fiscales_para_formulario(form),
+        "puede_administrar_emisores_lic": puede_administrar_emisores(request.user),
+        "puede_gestionar_receptor": not solicitud_licitacion and puede_gestionar_datos_receptor(request.user),
         "regimenes_receptor": ClienteFiscal.RegimenFiscal.choices,
         "navigation_context": _contexto_prefacturas(request, titulo),
     })
@@ -928,6 +969,9 @@ def _prefactura_visible(request, pk):
 def prefactura_detalle(request, pk):
     prefactura = _prefactura_visible(request, pk)
     puede_editar_condiciones = (puede_editar_prefactura(request.user) and prefactura.responsable_id == request.user.pk and prefactura.estado == Prefactura.Estado.BORRADOR)
+    if prefactura.expediente.origen == "LICITACION":
+        solicitud_lic = prefactura.solicitud_licitacion
+        puede_editar_condiciones = puede_editar_condiciones and not hasattr(solicitud_lic, 'factura') and solicitud_lic.expediente.estado == 'EN_CUMPLIMIENTO'
     if request.method == "POST":
         if not puede_editar_condiciones:
             raise PermissionDenied("Solo el responsable puede editar las condiciones.")

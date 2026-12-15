@@ -1,0 +1,16 @@
+{% if e.estado == 'EN_PREPARACION' and transferencia %}
+<section class="lic-next" aria-label="Siguiente paso de la propuesta económica">
+ <div class="lic-next-copy"><span class="lic-next-label"><i class="bi bi-signpost-2"></i> Qué sigue · Propuesta económica</span>
+ {% if transferencia.liberada %}<h2><i class="bi bi-check-circle text-success"></i> Propuesta económica liberada</h2><p>Dirección liberó la versión {{ transferencia.s.liberada.version }}. Completa los documentos que falten y continúa a revisión final.</p>
+ {% elif transferencia.vigente %}<h2>Propuesta {% if transferencia.estado == 'EN_ELABORACION' %}en elaboración{% else %}pendiente de Dirección{% endif %}</h2><p>Solicitud enviada el {{ transferencia.s.solicitado_en|date:'d/m/Y H:i' }}. Dirección debe elaborar y liberar la propuesta. Puedes continuar integrando la documentación.</p>
+ {% elif transferencia.errores %}<h2>Completa la investigación de mercado</h2><p>Selecciona una oferta vigente por cada partida. {% if transferencia.s %}El estudio anterior ya no está vigente.{% endif %}</p><ul class="mb-2">{% for error in transferencia.errores %}<li>{{ error }}</li>{% endfor %}</ul>
+ {% else %}<h2><i class="bi bi-check-circle text-success"></i> Investigación de mercado completa</h2><p>{% if transferencia.s %}El estudio cambió; envía una nueva solicitud a Dirección.{% else %}Envía los costos seleccionados a Dirección para que establezca los precios de venta y libere la propuesta.{% endif %}</p>{% endif %}
+ <div class="lic-help">{{ transferencia.seleccionadas }} de {{ transferencia.partidas }} partidas con oferta · {% for moneda,total in transferencia.totales %}Costo sin IVA: ${{ total|floatformat:2 }} {{ moneda }}{% if not forloop.last %} · {% endif %}{% endfor %}</div></div>
+ <div class="lic-next-actions">
+ {% if transferencia.liberada %}<a class="sipres-btn sipres-btn-primary" href="{% url 'licitaciones:expediente_revision' e.uuid %}">Continuar a revisión final <i class="bi bi-arrow-right"></i></a>{% if transferencia.puede_recalcular %}<form method="post" action="{% url 'licitaciones:solicitar_economia' e.uuid %}" onsubmit="return confirm('¿Solicitar una nueva versión? La liberación anterior dejará de habilitar la revisión final.')">{% csrf_token %}<input type="hidden" name="huella" value="{{ transferencia.huella }}"><input type="hidden" name="recalcular_id" value="{{ transferencia.s.pk }}"><button type="submit" class="sipres-btn sipres-btn-outline">Solicitar ajuste económico</button></form>{% endif %}
+ {% elif transferencia.puede_solicitar %}<form method="post" action="{% url 'licitaciones:solicitar_economia' e.uuid %}" data-loader="true">{% csrf_token %}<input type="hidden" name="huella" value="{{ transferencia.huella }}"><button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-send"></i> Enviar a Dirección</button></form>
+ {% elif transferencia.vigente %}<a class="sipres-btn sipres-btn-outline" href="{% url 'licitaciones:expediente_documentos' e.uuid %}">Continuar documentación</a>
+ {% elif transferencia.errores %}<a class="sipres-btn sipres-btn-outline" href="{% url 'licitaciones:expediente_mercado' e.uuid %}">Revisar investigación</a>
+ {% else %}<span class="lic-help">Se requiere permiso de envío de Licitaciones.</span>{% endif %}
+ </div>
+</section>{% endif %}

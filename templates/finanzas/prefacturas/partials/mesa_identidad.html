@@ -32,6 +32,13 @@
       <span>Revisión fiscal</span>
     </header>
     <div class="finanzas-prefactura-panel__body">
+      {% if solicitud_licitacion %}{# LIC-UX-LIC-23 #}
+        <div class="finanzas-mesa__readonly"><small>Dependencia adjudicante</small><strong>{{ solicitud_licitacion.expediente.dependencia.nombre }}</strong><span>Datos fiscales exclusivos de Licitaciones. Confirma contra la constancia fiscal.</span></div>
+        {% for campo in form %}{% if campo.name == 'rfc' or campo.name == 'razon_social' or campo.name == 'regimen_fiscal' or campo.name == 'codigo_postal_fiscal' or campo.name == 'domicilio_fiscal' or campo.name == 'correo_facturacion' %}
+        <div class="finanzas-prefactura-field finanzas-prefactura-field--wide mb-2"><label for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo }}{% for error in campo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>
+        {% endif %}{% endfor %}
+        <small>El RFC se recupera de la solicitud confirmada. Los demás datos se conservan para futuras licitaciones de esta dependencia.</small>
+      {% else %}
       {% if modo == "vinculada" %}
         <div class="finanzas-mesa__readonly">
           <small>Cliente de la cotización aceptada</small>
@@ -65,13 +72,14 @@
       {% else %}
         <div class="finanzas-mesa__receiver-actions"><p class="finanzas-receptor-summary__status" data-receptor-status>La versión fiscal será validada al guardar.</p>{% if puede_gestionar_receptor %}<button type="button" class="sipres-btn sipres-btn-outline sipres-btn-sm" data-receptor-open disabled><i class="bi bi-pencil-square" aria-hidden="true"></i> <span data-receptor-button-label>Registrar datos fiscales</span></button>{% endif %}</div>
       {% endif %}
+      {% endif %}
     </div>
   </section>
 
   <section class="finanzas-prefactura-panel finanzas-mesa__seguimiento" aria-labelledby="mesa-seguimiento-title">
     <header class="finanzas-prefactura-panel__header">
       <div><i class="bi bi-journal-check" aria-hidden="true"></i><h2 id="mesa-seguimiento-title">Emisor y seguimiento</h2></div>
-      <span>{% if modo == "vinculada" %}Origen: cotización{% else %}Origen: independiente{% endif %}</span>
+      <span>{% if solicitud_licitacion %}Origen: licitación{% elif modo == "vinculada" %}Origen: cotización{% else %}Origen: independiente{% endif %}</span>
     </header>
     <div class="finanzas-prefactura-panel__body">
       <dl class="finanzas-prefactura-meta finanzas-mesa__tracking">
@@ -104,7 +112,7 @@
           <label for="{{ form.configuracion_emisor.id_for_label }}">Emisor fiscal</label>
           {{ form.configuracion_emisor }}
           {% for error in form.configuracion_emisor.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
-          <small>Se muestran los emisores con configuración vigente.</small>
+          {% if solicitud_licitacion %}<small>Solo emisores vigentes de {{ solicitud_licitacion.expediente.empresa }} (empresa adjudicada). Si aparece uno solo, es el único configurado para esa empresa.</small>{% if puede_administrar_emisores_lic %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm mt-2" href="{% url 'finanzas:emisores' %}">Administrar emisores fiscales</a>{% else %}<small>Los datos oficiales del emisor se modifican mediante una nueva configuración fiscal por personal autorizado.</small>{% endif %}{% else %}<small>Se muestran los emisores con configuración vigente.</small>{% endif %}
         </div>
         <div class="finanzas-prefactura-editor__emisor"><i class="bi bi-building" aria-hidden="true"></i><span>Emisor seleccionado:</span><strong data-emisor-resumen>Selecciona una configuración fiscal vigente</strong></div>
       {% endif %}

@@ -287,13 +287,15 @@ class VersionDatosFiscalesCliente(models.Model):
     cliente = models.ForeignKey(
         "ventas.Cliente",
         on_delete=models.PROTECT,
-        related_name="versiones_datos_fiscales",
+        related_name="versiones_datos_fiscales", null=True, blank=True,
     )
     cliente_fiscal = models.ForeignKey(
         "ventas.ClienteFiscal",
         on_delete=models.PROTECT,
-        related_name="versiones_historicas",
+        related_name="versiones_historicas", null=True, blank=True,
     )
+    # LIC-UX-LIC-23: receptor propio de una dependencia, sin alta comercial.
+    dependencia = models.ForeignKey("licitaciones.DependenciaLicitacion", on_delete=models.PROTECT, related_name="versiones_fiscales", null=True, blank=True)
     version = models.PositiveIntegerField()
     vigencia_slot = models.CharField(
         max_length=12,
@@ -329,6 +331,9 @@ class VersionDatosFiscalesCliente(models.Model):
     class Meta:
         ordering = ("cliente", "-version")
         constraints = [
+            models.CheckConstraint(condition=(Q(dependencia__isnull=True,cliente__isnull=False,cliente_fiscal__isnull=False)|Q(dependencia__isnull=False,cliente__isnull=True,cliente_fiscal__isnull=True)),name='fin_rec_origen_ck'),
+            models.UniqueConstraint(fields=('dependencia','version'),name='fin_rec_dep_ver_uniq'),
+            models.UniqueConstraint(fields=('dependencia','vigencia_slot'),name='fin_rec_dep_vig_uniq'),
             models.UniqueConstraint(
                 fields=("cliente", "version"),
                 name="fin_receptor_cliente_version_uniq",
@@ -368,7 +373,7 @@ class VersionDatosFiscalesCliente(models.Model):
         verbose_name_plural = "Versiones de datos fiscales de clientes"
 
     def __str__(self):
-        return f"Cliente {self.cliente_id} · versión fiscal {self.version}"
+        return f"Dependencia {self.dependencia_id} · versión fiscal {self.version}" if self.dependencia_id else f"Cliente {self.cliente_id} · versión fiscal {self.version}"
 
     @staticmethod
     def calcular_huella(datos):
@@ -441,6 +446,7 @@ class VersionDatosFiscalesCliente(models.Model):
             anterior = type(self).objects.filter(pk=self.pk).values(
                 "cliente_id",
                 "cliente_fiscal_id",
+                "dependencia_id",
                 "version",
                 "rfc",
                 "razon_social",
@@ -460,6 +466,7 @@ class VersionDatosFiscalesCliente(models.Model):
             campos_inmutables = (
                 "cliente_id",
                 "cliente_fiscal_id",
+                "dependencia_id",
                 "version",
                 "rfc",
                 "razon_social",
@@ -702,6 +709,7 @@ class ExpedienteFacturacion(models.Model):
     class Origen(models.TextChoices):
         INDEPENDIENTE = "INDEPENDIENTE", "Facturación independiente"
         COTIZACION = "COTIZACION", "Cotización autorizada"
+        LICITACION = "LICITACION", "Licitación adjudicada"
 
     uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     origen = models.CharField(
@@ -713,7 +721,7 @@ class ExpedienteFacturacion(models.Model):
     cliente = models.ForeignKey(
         "ventas.Cliente",
         on_delete=models.PROTECT,
-        related_name="expedientes_facturacion",
+        related_name="expedientes_facturacion", null=True, blank=True,
     )
     cotizacion = models.ForeignKey(
         "ventas.Cotizacion",
@@ -759,10 +767,11 @@ class ExpedienteFacturacion(models.Model):
             ),
         ]
         constraints = [
+            models.CheckConstraint(condition=Q(origen="LICITACION")|Q(cliente__isnull=False),name="fin_exp_cliente_origen_ck"),
             models.CheckConstraint(
                 condition=(
                     Q(
-                        origen="INDEPENDIENTE",
+                        origen__in=["INDEPENDIENTE", "LICITACION"],
                         cotizacion__isnull=True,
                         cotizacion_consecutivo__isnull=True,
                     )
@@ -792,7 +801,7 @@ class ExpedienteFacturacion(models.Model):
             if self.cliente_id != self.cotizacion.cliente_id:
                 raise ValidationError("El cliente fiscal no coincide con la cotizacion vinculada.")
         else:
-            self.origen = self.Origen.INDEPENDIENTE
+            self.origen = self.Origen.LICITACION if getattr(self, "_permitir_origen_licitacion", False) else self.Origen.INDEPENDIENTE
             self.cotizacion = None
             self.cotizacion_consecutivo = None
         self.full_clean()
@@ -969,7 +978,10 @@ class Prefactura(models.Model):
                     {"area_competente": "El área no coincide con el expediente fiscal."}
                 )
         if self.expediente_id and self.receptor_version_id:
-            if self.expediente.cliente_id != self.receptor_version.cliente_id:
+            if self.receptor_version.dependencia_id:
+                if self.expediente.origen != "LICITACION":
+                    raise ValidationError({"receptor_version": "Un receptor de dependencia solo se admite en Licitaciones."})
+            elif self.expediente.cliente_id != self.receptor_version.cliente_id:
                 raise ValidationError(
                     {"receptor_version": "El receptor no pertenece al cliente del expediente."}
                 )

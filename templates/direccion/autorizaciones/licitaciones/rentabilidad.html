@@ -1,0 +1,58 @@
+{% extends 'direccion/autorizaciones/licitaciones/base.html' %}
+{% block title %}Conciliación de licitaciones | Dirección{% endblock %}
+{% block dir_heading %}Conciliación y rentabilidad de licitaciones{% endblock %}
+{% block dir_subtitle %}Seguimiento de costos, adquisiciones, facturación y cobros por expediente y moneda.{% endblock %}
+{% block dir_actions %}<a class="sipres-btn sipres-btn-primary" href="?formato=xlsx&amp;embed=1"><i class="bi bi-file-earmark-excel"></i> Exportar informe completo</a>{% endblock %}
+{% block dir_content %}
+<section class="lic-panel">
+  <h2>Resultado económico y flujo registrado</h2>
+  <p class="lic-help">Informe interno de Dirección. Los costos autorizados no equivalen a costos devengados ni a pagos. La diferencia comercial excluye mano de obra, fianzas, gastos de ejecución no registrados, ISR y demás ajustes contables. No es utilidad neta.</p>
+  <div class="lic-actions"><label for="rent-q" class="visually-hidden">Buscar expediente</label><input id="rent-q" type="search" class="form-control lic-search" placeholder="Buscar folio, empresa, dependencia o proveedor…" autocomplete="off"><label for="rent-estado" class="visually-hidden">Estado</label><select id="rent-estado" class="form-select" style="max-width:240px"><option value="">Todos los estados</option><option value="EN_CUMPLIMIENTO">En cumplimiento</option><option value="CERRADA">Cerradas</option></select></div>
+  <p class="lic-help mt-2" id="rent-count" aria-live="polite"></p>
+</section>
+{% for d in registros %}
+<section class="lic-panel" data-rent-row data-estado="{{ d.expediente.estado }}">
+  <div class="lic-actions justify-content-between"><h2>{{ d.expediente.folio }} · {{ d.expediente.empresa }}</h2><span class="lic-status">{{ d.expediente.get_estado_display }}</span></div>
+  <p class="lic-muted">{{ d.expediente.dependencia }} · {{ d.expediente.objeto }}</p>
+  {% for r in d.filas %}
+  <div class="border rounded p-3 mb-3">
+    <h2>{{ r.moneda }} · Importes por moneda</h2>
+    <div class="lic-grid">
+      <article class="lic-kpi"><small>Adjudicado con IVA</small><strong>{{ r.adjudicado|floatformat:"2g" }}</strong></article>
+      <article class="lic-kpi"><small>Compras autorizadas con IVA</small><strong>{{ r.autorizado_total|floatformat:"2g" }}</strong></article>
+      <article class="lic-kpi"><small>Pagado a proveedores</small><strong>{{ r.pagado|floatformat:"2g" }}</strong></article>
+      <article class="lic-kpi"><small>CFDI registrado</small><strong>{{ r.facturado|floatformat:"2g" }}</strong></article>
+      <article class="lic-kpi"><small>Cobrado</small><strong>{{ r.cobrado|floatformat:"2g" }}</strong></article>
+      <article class="lic-kpi"><small>Flujo registrado (cobros − pagos)</small><strong>{{ r.flujo|floatformat:"2g" }}</strong></article>
+    </div>
+    <div class="lic-columns">
+      <div><h2>Costos sin IVA</h2>
+        <div class="lic-state-row"><span>Estimado para partidas adjudicadas</span><strong>{% if r.estimado is not None %}{{ r.estimado|floatformat:"2g" }}{% else %}No disponible{% endif %}</strong></div>
+        <div class="lic-state-row"><span>Compras sin autorizar</span><strong>{{ r.borrador|floatformat:"2g" }}</strong></div>
+        <div class="lic-state-row"><span>Compras autorizadas</span><strong>{{ r.autorizado_neto|floatformat:"2g" }}</strong></div>
+        <div class="lic-state-row"><span>Variación (autorizado − estimado)</span><strong>{% if r.diferencia_costos is not None %}{{ r.diferencia_costos|floatformat:"2g" }}{% else %}Pendiente{% endif %}</strong></div>
+      </div>
+      <div><h2>Conciliación y diferencia comercial</h2>
+        <div class="lic-state-row"><span>Saldo autorizado a proveedores</span><strong>{{ r.saldo_proveedor|floatformat:"2g" }}</strong></div>
+        <div class="lic-state-row"><span>Adjudicado pendiente de facturar</span><strong>{{ r.sin_facturar|floatformat:"2g" }}</strong></div>
+        <div class="lic-state-row"><span>Saldo por cobrar de CFDI</span><strong>{% if r.saldo_cliente is not None %}{{ r.saldo_cliente|floatformat:"2g" }}{% else %}Sin CFDI en esta moneda{% endif %}</strong></div>
+        <div class="lic-state-row"><span>Adjudicado sin IVA − costo estimado sin IVA</span><strong>{% if r.margen_estimado is not None %}{{ r.margen_estimado|floatformat:"2g" }}{% else %}No determinable{% endif %}</strong></div>
+        <div class="lic-state-row"><span>Adjudicado sin IVA − compras autorizadas sin IVA</span><strong>{% if r.margen_compra is not None %}{{ r.margen_compra|floatformat:"2g" }}{% else %}No determinable{% endif %}</strong></div>
+        <div class="lic-state-row"><span>Margen sobre adjudicado antes de otros gastos</span><strong>{% if r.margen_pct is not None %}{{ r.margen_pct|floatformat:"2g" }}%{% else %}No determinable{% endif %}</strong></div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+  {% if d.errores %}<div class="alert alert-warning" role="status"><strong>Aspectos pendientes de conciliación</strong><ul class="mb-0">{% for error in d.errores %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+  <details><summary class="fw-semibold">Detalle por adquisición ({{ d.proveedores|length }})</summary>
+    <div class="table-responsive"><table class="lic-table"><thead><tr><th>Proveedor</th><th>Moneda</th><th>Estado</th><th>Subtotal</th><th>Total</th><th>Pagado</th><th>Saldo autorizado</th></tr></thead><tbody>
+    {% for p in d.proveedores %}<tr><td>{{ p.proveedor }}</td><td>{{ p.moneda }}</td><td>{{ p.estado }}</td><td>{{ p.subtotal|floatformat:"2g" }}</td><td>{% if p.total is not None %}{{ p.total|floatformat:"2g" }}{% else %}Pendiente{% endif %}</td><td>{{ p.pagado|floatformat:"2g" }}</td><td>{% if p.saldo is not None %}{{ p.saldo|floatformat:"2g" }}{% else %}No autorizado{% endif %}</td></tr>{% empty %}<tr><td colspan="7">Sin adquisiciones registradas.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </details>
+</section>
+{% empty %}<section class="lic-panel lic-empty">No hay expedientes adjudicados.</section>{% endfor %}
+<div id="rent-empty" class="lic-panel lic-empty" hidden>No hay coincidencias con los filtros.</div>
+{% endblock %}
+{% block extra_js %}<script>
+(function(){const q=document.getElementById('rent-q'),s=document.getElementById('rent-estado'),c=document.getElementById('rent-count'),empty=document.getElementById('rent-empty'),rows=[...document.querySelectorAll('[data-rent-row]')];const norm=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');function filtrar(){let n=0;const words=norm(q.value).trim().split(/\s+/).filter(Boolean);for(const r of rows){const show=(!s.value||s.value===r.dataset.estado)&&words.every(w=>norm(r.textContent).includes(w));r.hidden=!show;if(show)n++;}c.textContent=n+' de '+rows.length+' expedientes visibles.';empty.hidden=n>0||rows.length===0;}q.addEventListener('input',filtrar);s.addEventListener('change',filtrar);filtrar();})();
+</script>{% endblock %}

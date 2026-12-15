@@ -1,0 +1,18 @@
+{% extends "licitaciones/base.html" %}
+{% block lic_title %}Dependencias{% endblock %}
+{% block lic_heading %}Dependencias{% endblock %}
+{% block lic_subtitle %}Directorio de instituciones y organismos convocantes.{% endblock %}
+{% block lic_actions %}{% if puede_crear %}<a class="sipres-btn sipres-btn-primary" href="{% url 'licitaciones:dependencia_nueva' %}"><i class="bi bi-plus-circle"></i> Nueva dependencia</a>{% endif %}{% endblock %}
+{% block lic_content %}
+<div class="lic-grid"><article class="lic-kpi"><i class="bi bi-bank"></i><strong>{{ dependencias|length }}</strong><small>Registradas</small></article><article class="lic-kpi"><i class="bi bi-check-circle"></i><strong>{{ activas }}</strong><small>Activas</small></article></div>
+<section class="lic-panel">
+  <h2>Directorio de dependencias</h2>
+  <div class="sipres-table-search lic-search mb-2"><i class="bi bi-search sipres-table-search__icon"></i><input class="sipres-table-search__input" type="search" placeholder="Buscar por nombre, siglas, RFC o ubicación..." aria-label="Buscar dependencias" data-sipres-live-search data-sipres-live-search-target="#licDependencias" data-sipres-live-search-empty="#licSinCoincidencias" data-sipres-live-search-status="#licConteo" data-sipres-live-search-label="dependencias"></div>
+  <p id="licConteo" class="lic-help" aria-live="polite">{{ dependencias|length }} dependencias</p>
+  <div class="table-responsive"><table class="lic-table" id="licDependencias"><thead><tr><th>Dependencia</th><th>Tipo / RFC</th><th>Ubicación</th><th>Contacto</th><th>Estado</th>{% if puede_editar %}<th class="text-end">Acciones</th>{% endif %}</tr></thead><tbody>
+  {% for d in dependencias %}<tr><td><strong>{{ d.nombre }}</strong><div class="lic-muted">{{ d.siglas }}</div></td><td>{{ d.tipo|default:"—" }}<div class="lic-muted">{{ d.rfc }}</div></td><td>{{ d.entidad_federativa|default:"—" }}<div class="lic-muted">{{ d.municipio }}</div></td><td>{{ d.correo_contacto|default:"—" }}<div class="lic-muted">{{ d.telefono }}</div></td><td>{% if d.activa %}<span class="lic-status on">Activa</span>{% else %}<span class="lic-status">Inactiva</span>{% endif %}</td>{% if puede_editar %}<td class="text-end"><a class="sipres-btn" href="{% url 'licitaciones:dependencia_editar' d.pk %}"><i class="bi bi-pencil"></i> Editar</a></td>{% endif %}</tr>{% endfor %}
+  </tbody></table></div>
+  {% if not dependencias %}<div class="lic-empty"><i class="bi bi-bank"></i>No hay dependencias registradas.{% if puede_crear %}<div class="mt-3"><a class="sipres-btn sipres-btn-primary" href="{% url 'licitaciones:dependencia_nueva' %}">Registrar primera dependencia</a></div>{% endif %}</div>{% endif %}
+  <p id="licSinCoincidencias" class="lic-empty d-none">No se encontraron coincidencias.</p>
+</section>
+{% endblock %}

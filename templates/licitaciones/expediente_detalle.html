@@ -1,0 +1,75 @@
+{% extends "licitaciones/base.html" %}
+{% block lic_title %}{{ e.folio }}{% endblock %}
+{% block lic_heading %}{{ e.folio }}{% endblock %}
+{% block lic_subtitle %}{{ e.empresa }} · {{ e.dependencia }}{% endblock %}
+{% block lic_actions %}<a class="sipres-btn sipres-btn-secondary" href="{% url 'licitaciones:expedientes' %}"><i class="bi bi-arrow-left"></i> Expedientes</a>{% if puede_editar %}<a class="sipres-btn sipres-btn-outline" href="{% url 'licitaciones:expediente_editar' e.uuid %}"><i class="bi bi-pencil"></i> Editar borrador</a>{% endif %}{% endblock %}
+{% block lic_content %}
+{% if e.estado == "EN_PREPARACION" %}{% include "licitaciones/_transferencia_economica.html" %}{% endif %}
+<section class="lic-panel"><h2><i class="bi bi-diagram-3"></i> Etapas del expediente</h2>
+<div class="lic-flow">
+<article class="lic-flow-item is-done"><i class="bi bi-check-circle-fill"></i><div><strong>1. Registro</strong><small>Registrado</small></div></article>
+<article class="lic-flow-item {% if e.estado == 'BORRADOR' or e.estado == 'PENDIENTE_AUTORIZACION' %}is-current{% elif ultima_solicitud.estado == 'AUTORIZADA' %}is-done{% endif %}"><i class="bi {% if ultima_solicitud.estado == 'AUTORIZADA' %}bi-check-circle-fill{% else %}bi-person-check{% endif %}"></i><div><strong>2. Participación</strong><small>{% if ultima_solicitud %}{{ ultima_solicitud.get_estado_display }}{% else %}Por solicitar{% endif %}</small></div></article>
+<article class="lic-flow-item {% if e.estado == 'EN_PREPARACION' %}is-current{% elif e.estado == 'EN_REVISION' or e.estado == 'LISTA_PARA_PRESENTAR' or e.estado == 'EN_ESPERA_FALLO' or e.estado == 'EN_CUMPLIMIENTO' %}is-done{% endif %}"><i class="bi bi-files"></i><div><strong>3. Preparación</strong><small>Documentos y propuesta</small></div></article>
+<article class="lic-flow-item {% if e.estado == 'EN_REVISION' %}is-current{% elif e.estado == 'LISTA_PARA_PRESENTAR' or e.estado == 'EN_ESPERA_FALLO' or e.estado == 'EN_CUMPLIMIENTO' %}is-done{% endif %}"><i class="bi bi-clipboard-check"></i><div><strong>4. Revisión final</strong><small>Autorización interna</small></div></article>
+<article class="lic-flow-item {% if e.estado == 'LISTA_PARA_PRESENTAR' or e.estado == 'EN_ESPERA_FALLO' %}is-current{% elif e.estado == 'EN_CUMPLIMIENTO' %}is-done{% endif %}"><i class="bi bi-flag"></i><div><strong>5. Presentación y fallo</strong><small>Resolución oficial</small></div></article>
+<article class="lic-flow-item {% if e.estado == 'EN_CUMPLIMIENTO' %}is-current{% endif %}"><i class="bi bi-box-seam"></i><div><strong>6. Ejecución y cobros</strong><small>Contrato, compras y Finanzas</small></div></article>
+<article class="lic-flow-item {% if e.estado == 'CERRADA' %}is-current{% endif %}"><i class="bi bi-folder-check"></i><div><strong>7. Cierre</strong><small>Consulta y conciliación final</small></div></article>
+</div>
+<h3 class="fs-6 fw-bold">Accesos de trabajo</h3><div class="lic-stage-grid">
+<a class="lic-stage-link" href="{% url 'licitaciones:expediente_agenda' e.uuid %}"><i class="bi bi-calendar3"></i><div><strong>Agenda</strong><small>Fechas y eventos del expediente</small></div></a>
+{% if e.estado != 'BORRADOR' and e.estado != 'PENDIENTE_AUTORIZACION' and e.estado != 'NO_PARTICIPA' and e.estado != 'CANCELADA' %}
+<a class="lic-stage-link" href="{% url 'licitaciones:expediente_documentos' e.uuid %}"><i class="bi bi-folder2-open"></i><div><strong>Documentación</strong><small>Requisitos y archivos</small></div></a>
+<a class="lic-stage-link" href="{% url 'licitaciones:expediente_mercado' e.uuid %}"><i class="bi bi-clipboard-data"></i><div><strong>Investigación de mercado</strong><small>Partidas y cotizaciones</small></div></a>
+<a class="lic-stage-link" href="{% url 'licitaciones:expediente_economia' e.uuid %}"><i class="bi bi-calculator"></i><div><strong>Propuesta económica</strong><small>Versiones e importes de Dirección</small></div></a>
+<a class="lic-stage-link" href="{% url 'licitaciones:expediente_revision' e.uuid %}"><i class="bi bi-clipboard-check"></i><div><strong>Revisión final</strong><small>Comprobar pendientes y resolución</small></div></a>
+{% endif %}
+{% if e.estado == 'LISTA_PARA_PRESENTAR' or e.estado == 'EN_ESPERA_FALLO' or e.estado == 'EN_CUMPLIMIENTO' or e.estado == 'CERRADA' %}<a class="lic-stage-link" href="{% url 'licitaciones:expediente_seguimiento' e.uuid %}"><i class="bi bi-flag"></i><div><strong>Presentación y fallo</strong><small>Acuse y resultado</small></div></a>{% endif %}
+{% if e.estado == 'EN_CUMPLIMIENTO' or e.estado == 'CERRADA' and e.fallo_oficial.resultado == 'ADJUDICADA_TOTAL' or e.estado == 'CERRADA' and e.fallo_oficial.resultado == 'ADJUDICADA_PARCIAL' %}
+<a class="lic-stage-link" href="{% url 'licitaciones:expediente_adquisiciones' e.uuid %}"><i class="bi bi-cart-check"></i><div><strong>Adquisiciones</strong><small>Compras, pagos y logística</small></div></a>
+<a class="lic-stage-link" href="{% url 'licitaciones:expediente_cumplimiento' e.uuid %}"><i class="bi bi-box-seam"></i><div><strong>Cumplimiento contractual</strong><small>Contrato, obligaciones y entregas</small></div></a>
+<a class="lic-stage-link" href="{% url 'licitaciones:expediente_facturacion' e.uuid %}"><i class="bi bi-receipt"></i><div><strong>Facturación y cobros</strong><small>Solicitud fiscal y seguimiento del saldo</small></div></a>
+{% endif %}
+{% if e.estado == 'EN_CUMPLIMIENTO' or e.estado == 'CERRADA' %}<a class="lic-stage-link" href="{% url 'licitaciones:expediente_cierre' e.uuid %}"><i class="bi bi-folder-check"></i><div><strong>Cierre de expediente</strong><small>Verificaciones y constancia</small></div></a>{% endif %}
+</div></section>
+{% if error_solicitud %}
+<section class="lic-panel"><h2>Revisar solicitud</h2><p class="lic-help">No se pudo registrar la solicitud. Revisa el mensaje y recarga el expediente si cambió su versión.</p>
+{{ form_solicitud.non_field_errors }}{{ form_solicitud.version.errors }}{{ form_solicitud.justificacion.errors }}
+{% if puede_enviar %}<form method="post" action="{% url 'licitaciones:expediente_detalle' e.uuid %}">{% csrf_token %}{{ form_solicitud.version }}<label class="form-label" for="{{ form_solicitud.justificacion.id_for_label }}">{{ form_solicitud.justificacion.label }} *</label>{{ form_solicitud.justificacion }}<div class="lic-actions mt-3"><button type="submit" class="sipres-btn sipres-btn-primary">Enviar solicitud</button><a class="sipres-btn" href="{% url 'licitaciones:expediente_detalle' e.uuid %}">Recargar expediente</a></div></form>{% endif %}
+</section>{% endif %}
+<div class="lic-grid"><article class="lic-kpi"><i class="bi bi-calendar-event"></i><div class="mt-2 fw-semibold">{{ e.fecha_limite|date:'d/m/Y H:i'|default:'Sin fecha' }}</div><small>Fecha límite</small></article><article class="lic-kpi"><i class="bi bi-person"></i><div class="mt-2 fw-semibold">{% if e.responsable %}{{ e.responsable.get_full_name|default:e.responsable.username }}{% else %}Sin asignar{% endif %}</div><small>Responsable</small></article></div>
+<section class="lic-panel"><h2>Objeto de la licitación</h2><div style="white-space:pre-wrap;overflow-wrap:anywhere">{{ e.objeto }}</div></section>
+<div class="lic-columns"><section class="lic-panel"><h2>Identificación</h2><div class="lic-state-row"><span>Empresa</span><strong>{{ e.empresa }}</strong></div><div class="lic-state-row"><span>Origen</span><strong>{{ origen_nombre|default:'—' }}</strong></div><div class="lic-state-row"><span>Versión</span><strong>{{ e.version }}</strong></div><div class="lic-state-row"><span>Registrado</span><strong>{{ e.creado_en|date:'d/m/Y H:i' }}</strong></div><div class="lic-state-row"><span>Registró</span><strong>{{ e.creado_por.get_full_name|default:e.creado_por.username }}</strong></div></section>
+<section class="lic-panel"><h2>Datos del procedimiento</h2><dl class="lic-form-grid mb-0"><div><dt>Dependencia</dt><dd>{{ e.dependencia }}</dd></div><div><dt>Número oficial</dt><dd>{{ e.numero_procedimiento|default:'—' }}</dd></div><div><dt>Tipo de procedimiento</dt><dd>{{ e.tipo_procedimiento|default:'—' }}</dd></div><div><dt>Fecha de publicación</dt><dd>{{ e.fecha_publicacion|date:'d/m/Y'|default:'—' }}</dd></div><div class="lic-wide"><dt>Enlace de convocatoria</dt><dd>{% if e.url_convocatoria %}<a href="{{ e.url_convocatoria }}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">{{ e.url_convocatoria }}</a>{% else %}—{% endif %}</dd></div></dl></section></div>
+<section class="lic-panel"><h2>Observaciones</h2><div style="white-space:pre-wrap;overflow-wrap:anywhere">{{ e.observaciones|default:'Sin observaciones.' }}</div></section>
+<section class="lic-panel" id="licHistorial">
+<h2><i class="bi bi-clock-history"></i> Historial de autorizaciones</h2>
+{% for solicitud in historial %}
+<article class="border rounded p-3 mb-3" style="border-color:var(--sipres-border)!important">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2"><strong>Solicitud de participación · v{{ solicitud.version }}</strong><span class="lic-status{% if solicitud.estado == 'AUTORIZADA' %} on{% endif %}">{{ solicitud.get_estado_display }}</span></div>
+  <div class="lic-form-grid">
+    <div><div class="lic-help">Solicitó</div>{{ solicitud.solicitado_por.get_full_name|default:solicitud.solicitado_por.username }}</div>
+    <div><div class="lic-help">Fecha de solicitud</div>{{ solicitud.solicitado_en|date:'d/m/Y H:i' }}</div>
+    <div class="lic-wide"><div class="lic-help">Justificación</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">{{ solicitud.justificacion }}</div></div>
+    {% if solicitud.resuelto_por %}<div><div class="lic-help">Resolución por</div>{{ solicitud.resuelto_por.get_full_name|default:solicitud.resuelto_por.username }}</div><div><div class="lic-help">Fecha de resolución</div>{{ solicitud.resuelto_en|date:'d/m/Y H:i' }}</div><div class="lic-wide"><div class="lic-help">Motivo de resolución</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">{{ solicitud.motivo_resolucion }}</div></div>{% endif %}
+  </div>
+  {% if solicitud.snapshot %}<details class="mt-3"><summary class="fw-semibold">Datos enviados a Dirección</summary><dl class="lic-form-grid mt-2 mb-0">
+    <div><dt>Folio</dt><dd>{{ solicitud.snapshot.folio }}</dd></div><div><dt>Versión del expediente</dt><dd>{{ solicitud.snapshot.version }}</dd></div>
+    <div><dt>Empresa</dt><dd>{{ solicitud.snapshot.empresa }}</dd></div><div><dt>Dependencia</dt><dd>{{ solicitud.snapshot.dependencia }}</dd></div>
+    <div><dt>Número oficial</dt><dd>{{ solicitud.snapshot.numero_procedimiento|default:'—' }}</dd></div><div><dt>Tipo de procedimiento</dt><dd>{{ solicitud.snapshot.tipo_procedimiento|default:'—' }}</dd></div>
+    <div class="lic-wide"><dt>Objeto</dt><dd style="white-space:pre-wrap;overflow-wrap:anywhere">{{ solicitud.snapshot.objeto }}</dd></div>
+    <div class="lic-wide"><dt>Observaciones</dt><dd style="white-space:pre-wrap;overflow-wrap:anywhere">{{ solicitud.snapshot.observaciones|default:'—' }}</dd></div>
+  </dl></details>{% endif %}
+</article>
+{% empty %}<div class="lic-empty"><i class="bi bi-inbox"></i>No se han registrado solicitudes de participación.</div>{% endfor %}
+</section>
+{% if puede_enviar %}
+<div class="modal fade" id="licEnviar" tabindex="-1" aria-labelledby="licEnviarTitulo" aria-hidden="true">
+ <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable lic-modal-scroll"><div class="modal-content"><form method="post" action="{% url 'licitaciones:expediente_detalle' e.uuid %}">{% csrf_token %}
+ <div class="modal-header"><h2 class="modal-title fs-5" id="licEnviarTitulo">Solicitar autorización de participación</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+ <div class="modal-body"><p>Enviar el expediente <strong>{{ e.folio }}</strong> a Dirección para su decisión.</p><p class="lic-help">Se conservará una copia de la información enviada y no se podrá editar el borrador mientras esté pendiente.</p>
+ <input type="hidden" name="version" value="{{ e.version }}">
+ <label class="form-label" for="licJustificacionModal">Justificación de participación *</label><textarea class="form-control" id="licJustificacionModal" name="justificacion" rows="4" maxlength="5000" required placeholder="Explique por qué conviene participar."></textarea>
+ </div><div class="modal-footer"><button type="button" class="sipres-btn" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="sipres-btn sipres-btn-primary"><i class="bi bi-send"></i> Enviar a Dirección</button></div>
+ </form></div></div>
+</div>{% endif %}
+{% endblock %}

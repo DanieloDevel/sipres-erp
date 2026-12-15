@@ -1,5 +1,6 @@
 {% extends "base/base_embed.html" %}
 {% load static %}
+<!-- LIC-UX-LIC-21 -->
 
 {% block title %}Finanzas | SiPREs{% endblock %}
 {% block navigation_module %}finanzas{% endblock %}
@@ -26,6 +27,7 @@
     </header>
 
     <nav class="finanzas-dashboard-actions" aria-label="Acciones de Finanzas">
+        {% if puede_licitaciones_finanzas %}<a class="sipres-btn sipres-btn-outline" href="{% url 'finanzas:licitaciones_bandeja' %}?embed=1"><i class="bi bi-receipt"></i> Prefacturas de licitaciones</a>{% endif %}
         {% if puede_gestionar_receptor %}
         <a class="sipres-btn sipres-btn-outline" href="{% url 'finanzas:receptor_versionar' %}?embed=1">
             <i class="bi bi-person-vcard" aria-hidden="true"></i> Versionar receptor
@@ -36,7 +38,7 @@
                 data-bs-toggle="modal" data-bs-target="#finanzasModalNuevoEmisor"
                 aria-haspopup="dialog" aria-controls="finanzasModalNuevoEmisor">
             <i class="bi bi-plus-lg" aria-hidden="true"></i>
-            Nueva prefactura
+            Nueva prefactura (cotización / independiente)
         </button>
         {% endif %}
         <a class="sipres-btn sipres-btn-outline"
@@ -71,7 +73,7 @@
             <input id="finanzas-buscar"
                    class="sipres-table-search__input"
                    type="search"
-                   placeholder="Buscar por folio, cliente, RFC o cotización"
+                   placeholder="Buscar por folio, cliente, RFC, cotización o licitación"
                    autocomplete="off"
                    spellcheck="false"
                    aria-controls="finanzasDocumentsTable"
@@ -141,11 +143,11 @@
                             <td>{% if fila.motivo_obsoleta %}<span class="text-muted">Histórico sin edición</span>{% else %}<div class="d-flex justify-content-end flex-wrap gap-1"><a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:prefactura_vinculada_preparar' %}?cotizacion={{ item.cotizacion_id }}&amp;configuracion_emisor={{ item.configuracion_emisor_id }}&amp;embed=1">Editar</a><a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:prefactura_vinculada_borrador_pdf' item.pk %}" target="_blank" rel="noopener">PDF</a></div>{% endif %}</td>
                         </tr>
                         {% else %}
-                        <tr data-search="{{ item.identificador_corto }} {{ item.uuid }} {{ item.expediente.cliente.nombre_comercial }} {{ item.receptor_snapshot.razon_social }} {{ item.receptor_snapshot.rfc }} {{ item.emisor.alias }} {{ item.emisor.rfc }} {{ item.responsable.get_full_name|default:item.responsable.username }} {{ item.estado_revision }} {{ item.expediente.cotizacion.folio_presentacion }} {% if item.expediente.cotizacion_id %}Cotización{% else %}Independiente{% endif %}">
-                            <td><strong>{{ item.identificador_corto }}</strong>{% if item.expediente.cotizacion_id %}<small class="d-block text-muted">{{ item.expediente.cotizacion.folio_presentacion }}</small>{% endif %}</td>
-                            <td>{{ item.expediente.cliente.nombre_comercial }}</td><td>{{ item.emisor.alias }}</td><td>{% if item.expediente.cotizacion_id %}Cotización{% else %}Independiente{% endif %}</td>
+                        <tr data-search="{{ item.identificador_corto }} {{ item.uuid }} {% if item.expediente.origen == "LICITACION" %}{{ item.receptor_snapshot.razon_social }}{% else %}{{ item.expediente.cliente.nombre_comercial }}{% endif %} {{ item.receptor_snapshot.razon_social }} {{ item.receptor_snapshot.rfc }} {{ item.emisor.alias }} {{ item.emisor.rfc }} {{ item.responsable.get_full_name|default:item.responsable.username }} {{ item.estado_revision }} {{ item.expediente.cotizacion.folio_presentacion }} {% if item.expediente.cotizacion_id %}Cotización{% elif item.expediente.origen == "LICITACION" %}Licitación{% else %}Independiente{% endif %}">
+                            <td><strong>{{ item.identificador_corto }}</strong>{% if item.expediente.cotizacion_id %}<small class="d-block text-muted">{{ item.expediente.cotizacion.folio_presentacion }}</small>{% elif item.expediente.origen == "LICITACION" %}<small class="d-block text-muted">{{ item.solicitud_licitacion.expediente.folio }}</small>{% endif %}</td>
+                            <td>{% if item.expediente.origen == "LICITACION" %}{{ item.receptor_snapshot.razon_social }}{% else %}{{ item.expediente.cliente.nombre_comercial }}{% endif %}</td><td>{{ item.emisor.alias }}</td><td>{{ item.expediente.get_origen_display }}</td>
                             <td>{{ item.responsable.get_full_name|default:item.responsable.username }}</td><td class="text-nowrap">${{ item.total|floatformat:2 }}</td><td>{{ fila.fecha|date:"d/m/Y H:i" }}</td><td><span class="sipres-badge sipres-badge-info">{{ item.estado_revision }}</span></td>
-                            <td><div class="d-flex justify-content-end flex-wrap gap-1">{% if puede_editar and item.responsable_id == request.user.id and item.estado == "BORRADOR" %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:prefactura_editar' item.pk %}?embed=1">Editar prefactura</a>{% else %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:prefactura_detalle' item.pk %}?embed=1">Consultar</a>{% endif %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:prefactura_pdf' item.pk %}" target="_blank" rel="noopener">PDF</a></div></td>
+                            <td><div class="d-flex justify-content-end flex-wrap gap-1">{% if puede_editar and item.responsable_id == request.user.id and item.estado == "BORRADOR" and not item.solicitud_licitacion.factura %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:prefactura_editar' item.pk %}?embed=1">Editar prefactura</a>{% else %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:prefactura_detalle' item.pk %}?embed=1">Consultar</a>{% endif %}{% if item.expediente.origen == "LICITACION" %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:licitacion_cobros' item.solicitud_licitacion.pk %}?embed=1">Facturación y cobros</a>{% endif %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:prefactura_pdf' item.pk %}" target="_blank" rel="noopener">PDF</a></div></td>
                         </tr>
                         {% endif %}
                     {% endwith %}{% empty %}
@@ -162,3 +164,5 @@
 </div>
 {% endblock %}
 {% block extra_js %}<script src="{% static 'js/modules/finanzas/seleccionar_emisor.js' %}?v=20261118.cotizaciones1" defer></script>{% endblock %}
+
+{# LIC-UX-LIC-23 #}

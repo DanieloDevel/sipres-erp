@@ -1,0 +1,13 @@
+{% extends 'direccion/autorizaciones/licitaciones/base.html' %}
+{% block dir_title %}Propuesta económica · {{ e.folio }}{% endblock %}
+{% block dir_heading %}Elaboración de propuesta económica{% endblock %}
+{% block dir_subtitle %}{{ e.folio }} · {{ e.empresa }} · {{ e.dependencia }}{% endblock %}
+{% block dir_actions %}<a class="sipres-btn sipres-btn-outline" href="{% url 'direccion:propuestas_economicas_licitaciones' %}?embed=1"><i class="bi bi-arrow-left"></i> Bandeja</a>{% endblock %}
+{% block dir_content %}
+<section class="lic-next"><div class="lic-next-copy"><span class="lic-next-label">Qué sigue</span>
+{% if transferencia.liberada %}<h2>Propuesta liberada</h2><p>Versión V{{ transferencia.s.liberada.version }}. Licitaciones puede integrar la revisión final.</p>
+{% elif editable %}<h2>{% if transferencia.s.borrador_id %}Revisa el borrador y libera la propuesta{% else %}Define los parámetros económicos{% endif %}</h2><p>Calcula, guarda una versión y después confirma su liberación. No equivale a autorización final.</p>
+{% else %}<h2>No hay una solicitud pendiente y vigente</h2><p>Licitaciones debe completar y enviar el estudio. Las versiones anteriores son de consulta.</p>{% endif %}
+<div class="lic-help">{% for moneda,total in transferencia.totales %}Costo base: ${{ total|floatformat:2 }} {{ moneda }}{% if not forloop.last %} · {% endif %}{% endfor %}{% if transferencia.s %} · Solicitó: {{ transferencia.s.solicitado_por }}{% endif %}</div></div></section>
+{% include 'licitaciones/_economia_contenido.html' %}
+{% endblock %}

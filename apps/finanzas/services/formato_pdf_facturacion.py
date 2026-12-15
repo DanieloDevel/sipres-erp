@@ -153,7 +153,7 @@ def documento_prefactura(prefactura, conceptos):
         "forma_pago": etiqueta("forma_pago", condiciones.get("forma_pago")), "metodo_pago": etiqueta("metodo_pago", condiciones.get("metodo_pago")),
         "tipo": "Documento preliminar",
         "origen": (prefactura.expediente.cotizacion.folio_presentacion
-                   if prefactura.expediente.cotizacion_id else "Independiente"),
+                   if prefactura.expediente.cotizacion_id else (prefactura.solicitud_licitacion.expediente.folio if prefactura.expediente.origen == "LICITACION" else "Independiente")),
         "conceptos": _normalizar_conceptos(conceptos, borrador=False),
         "subtotal": dinero(prefactura.subtotal), "iva": dinero(prefactura.total_impuestos_trasladados),
         "total": dinero(prefactura.total), "total_letras": letras_pesos(prefactura.total),

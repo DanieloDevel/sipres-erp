@@ -1,0 +1,3 @@
+
+{% load lic_formatos %}
+<div class="lic-grid"><div class="lic-kpi"><small>Total de adquisición</small><strong>{{ a.total|default_if_none:'—'|lic_dinero }}</strong><small>{{ a.moneda }}</small></div><div class="lic-kpi"><small>Transferencias reportadas</small><strong>{{ pagado|lic_dinero }}</strong><small>{{ a.moneda }}</small></div><div class="lic-kpi"><small>Saldo por reportar</small><strong>{{ saldo|lic_dinero }}</strong><small>{{ a.moneda }}</small></div></div><section class="lic-panel"><strong>{{ a.get_estado_display }}</strong><p class="lic-help mb-0">Una autorización no acredita un pago. Una transferencia reportada no acredita confirmación de proveedor ni recepción física.</p></section>

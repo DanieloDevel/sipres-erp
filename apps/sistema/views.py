@@ -920,6 +920,18 @@ def obtener_notificaciones_visibles_usuario(usuario):
     # Las lecturas compartidas son independientes. El campo histórico `leida`
     # sigue ocultando avisos antiguos que ya habían sido cerrados globalmente.
     visibles = visibles.exclude(lecturas__usuario=usuario)
+    # LIC-BUG-NOTIF-REVISION-01
+    from apps.licitaciones.services.revision import filtrar_avisos_revision_final
+    visibles = filtrar_avisos_revision_final(visibles, usuario)
+    # LIC-BUG-NOTIF-PARTICIPACION-01
+    from apps.licitaciones.services.autorizaciones import filtrar_avisos_participacion
+    visibles = filtrar_avisos_participacion(visibles, usuario)
+    # LIC-BUG-NOTIF-PARTICIPACION-02
+    from apps.licitaciones.services.autorizaciones import filtrar_avisos_resolucion_participacion
+    visibles = filtrar_avisos_resolucion_participacion(visibles, usuario)
+    # LIC-UX-LIC-33: no mostrar avisos privados de garantías si se revoca el acceso.
+    if not usuario_tiene_permiso(usuario, 'LICITACIONES', 'ver'):
+        visibles = visibles.exclude(referencia_modelo__startswith='LIC_GAR_')
 
     # La visibilidad administrativa no convierte al superusuario en receptor
     # operativo. Los filtros siguientes determinan destinatarios ordinarios y
@@ -954,6 +966,14 @@ def obtener_notificaciones_visibles_usuario(usuario):
                 modulo_destino=modulo,
             )
 
+    # Los avisos individuales de adquisiciones requieren facultad vigente.
+    from apps.licitaciones.services.permisos import exigir_direccion
+    from django.core.exceptions import PermissionDenied
+    try:
+        exigir_direccion(usuario)
+    except PermissionDenied:
+        visibles = visibles.exclude(modulo_destino='DIRECCION', referencia_modelo__startswith='LIC_ADQ_AUT_')
+
     # La solicitud económica es una tarea para quienes pueden autorizar, no
     # para cualquier cuenta con consulta general de Dirección.
     if not usuario_tiene_permiso(usuario, "DIRECCION", "autorizar"):
@@ -966,6 +986,14 @@ def obtener_notificaciones_visibles_usuario(usuario):
 
 @login_required
 def notificaciones_sistema(request):
+    # LIC-UX-LIC-33: sincronización bajo demanda de la campana existente.
+    from apps.licitaciones.services.avisos_garantias import sincronizar
+    from django.db import DatabaseError
+    try:
+        sincronizar(request.user)
+    except DatabaseError:
+        import logging
+        logging.getLogger(__name__).exception('No fue posible actualizar avisos de garantías')
     notificaciones_queryset = obtener_notificaciones_visibles_usuario(
         request.user
     ).order_by(

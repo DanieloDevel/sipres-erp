@@ -1,0 +1,6 @@
+{% extends 'licitaciones/base.html' %}
+{% block lic_title %}Propuesta económica · {{ e.folio }}{% endblock %}
+{% block lic_heading %}Seguimiento de propuesta económica{% endblock %}
+{% block lic_subtitle %}{{ e.folio }} · {{ e.empresa }} · {{ e.dependencia }}{% endblock %}
+{% block lic_actions %}<a class="sipres-btn sipres-btn-outline" href="{% url 'licitaciones:expediente_detalle' e.uuid %}">Mesa de trabajo</a><a class="sipres-btn sipres-btn-outline" href="{% url 'licitaciones:expediente_mercado' e.uuid %}">Investigación de mercado</a>{% endblock %}
+{% block lic_content %}{% include 'licitaciones/_transferencia_economica.html' %}{# LIC-UX-LIC-28 #}{% include 'licitaciones/_exportacion_propuesta.html' %}{% include 'licitaciones/_economia_contenido.html' %}{% endblock %}

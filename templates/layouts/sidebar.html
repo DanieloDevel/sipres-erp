@@ -1031,7 +1031,15 @@
             </button>
 
             <div class="sidebar-submenu">
-                <a href="#" class="sidebar-sublink">
+                <a href="{% url 'licitaciones:index' %}?embed=1"
+                   class="sidebar-sublink"
+                   data-open-tab="true"
+                   data-tab-id="licitaciones-dashboard"
+                   data-navigation-module="licitaciones"
+                   data-navigation-module-url="{% url 'licitaciones:index' %}?embed=1"
+                   data-tab-title="Licitaciones"
+                   data-tab-icon="bi-speedometer2"
+                   data-tab-url="{% url 'licitaciones:index' %}?embed=1">
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard Licitaciones</span>
                 </a>

@@ -147,7 +147,9 @@ def paqueteria_index(request):
             "paquete_activo": paquetes_activos_por_orden.get(orden.pk),
         })
     proximas_entregas.sort(key=lambda x: (x["confirmacion"].entrega_estimada is None, x["confirmacion"].entrega_estimada or timezone.localdate(), x["orden"].pk))
+    from apps.licitaciones.views_logistica import preavisos
     return render(request, "almacen/paqueteria/index.html", {
+        "lic_preavisos": preavisos(),
         "proximas_entregas": proximas_entregas,
         "pagina": pagina, "q": q, "estado": estado, "clasificacion": clasificacion,
         "estados": PaqueteAlmacen.Estado.choices,

@@ -1,0 +1,24 @@
+{% extends 'direccion/autorizaciones/licitaciones/base.html' %}
+{% block dir_title %}Autorizaciones de licitaciones{% endblock %}
+{% block dir_heading %}Autorizaciones de licitaciones{% endblock %}
+{% block dir_subtitle %}Decisiones institucionales sobre solicitudes de participación enviadas por Licitaciones.{% endblock %}
+{% block dir_actions %}<a class="sipres-btn sipres-btn-outline" href="{% url 'direccion:autorizaciones' %}?embed=1"><i class="bi bi-arrow-left"></i> Autorizaciones de Dirección</a>{% endblock %}
+{% block dir_content %}<section class="lic-next" aria-label="Siguiente acción"><div class="lic-next-copy"><span class="lic-next-label"><i class="bi bi-signpost-2" aria-hidden="true"></i> Qué sigue</span><h2>Autoriza o rechaza la participación</h2><p>Abre una solicitud pendiente, revisa la justificación y los datos del procedimiento; después registra tu decisión. Las solicitudes resueltas se pueden consultar cambiando el filtro de estado.</p></div></section>
+
+<div class="lic-grid">
+ <article class="lic-kpi"><i class="bi bi-clock-history"></i><strong>{{ pendientes }}</strong><small>Pendientes</small></article>
+ <article class="lic-kpi"><i class="bi bi-check-circle"></i><strong>{{ autorizadas }}</strong><small>Autorizadas</small></article>
+ <article class="lic-kpi"><i class="bi bi-x-circle"></i><strong>{{ rechazadas }}</strong><small>Rechazadas</small></article>
+</div>
+<section class="lic-panel"><h2><i class="bi bi-inbox"></i> Bandeja de participación</h2><p class="lic-help">Solicitudes iniciales de participación. Este paso no autoriza la propuesta económica ni un pago.</p>
+<div class="lic-actions mb-3"><div class="lic-search flex-grow-1"><label class="visually-hidden" for="dirLicQ">Buscar solicitudes</label><input id="dirLicQ" class="form-control" type="search" placeholder="Buscar folio, empresa, dependencia o solicitante..." autocomplete="off"></div>
+<div><label class="visually-hidden" for="dirLicEstado">Estado</label><select id="dirLicEstado" class="form-select"><option value="PENDIENTE">Pendientes</option><option value="AUTORIZADA">Autorizadas</option><option value="RECHAZADA">Rechazadas</option><option value="CANCELADA">Canceladas</option><option value="">Todas</option></select></div></div>
+<p id="dirLicCuenta" class="lic-help" aria-live="polite"></p>
+<div class="table-responsive"><table class="lic-table"><thead><tr><th>Expediente / objeto</th><th>Empresa / dependencia</th><th>Solicitante</th><th>Enviada</th><th>Estado</th><th class="text-end">Acción</th></tr></thead><tbody>
+{% for s in solicitudes %}<tr data-lic-estado="{{ s.estado }}"><td><strong>{{ s.expediente.folio }}</strong><div class="lic-muted">{{ s.snapshot.objeto|default:s.expediente.objeto|truncatechars:110 }}</div></td><td><strong>{{ s.snapshot.empresa|default:s.expediente.empresa }}</strong><div class="lic-muted">{{ s.snapshot.dependencia|default:s.expediente.dependencia }}</div></td><td>{{ s.solicitado_por.get_full_name|default:s.solicitado_por.username }}</td><td>{{ s.solicitado_en|date:'d/m/Y H:i' }}</td><td><span class="lic-status{% if s.estado == 'AUTORIZADA' %} on{% elif s.estado == 'PENDIENTE' %} warn{% elif s.estado == 'RECHAZADA' %} off{% endif %}">{{ s.get_estado_display }}</span></td><td class="text-end"><a class="sipres-btn {% if s.estado == 'PENDIENTE' %}sipres-btn-primary{% else %}sipres-btn-outline{% endif %} sipres-btn-sm" href="{% url 'direccion:autorizacion_licitacion_detalle' s.pk %}?embed=1"><i class="bi bi-eye"></i> {% if s.estado == 'PENDIENTE' %}Revisar{% else %}Consultar{% endif %}</a></td></tr>{% endfor %}
+</tbody></table></div><div id="dirLicVacio" class="lic-empty" hidden><i class="bi bi-inbox"></i>No hay solicitudes con los filtros seleccionados.</div>
+<noscript><p class="lic-help">Active JavaScript para filtrar las solicitudes.</p></noscript></section>
+{% endblock %}
+{% block extra_js %}<script>
+(function(){const q=document.getElementById('dirLicQ'),estado=document.getElementById('dirLicEstado'),rows=[...document.querySelectorAll('[data-lic-estado]')],cuenta=document.getElementById('dirLicCuenta'),vacio=document.getElementById('dirLicVacio');const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');function filtrar(){let n=0;const busqueda=norm(q.value.trim());rows.forEach(r=>{const visible=(!estado.value||r.dataset.licEstado===estado.value)&&norm(r.textContent).includes(busqueda);r.hidden=!visible;if(visible)n++;});cuenta.textContent=n+' de '+rows.length+' solicitudes visibles.';vacio.hidden=n!==0;}q.addEventListener('input',filtrar);estado.addEventListener('change',filtrar);filtrar();})();
+</script>{% endblock %}

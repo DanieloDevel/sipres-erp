@@ -17,10 +17,10 @@
               aria-label="Editar concepto {{ numero }}" title="Editar concepto">
         <i class="bi bi-pencil-square" aria-hidden="true"></i>
       </button>
-      <button type="button" class="finanzas-v2-icon finanzas-v2-icon--delete" data-remove-concepto
+      {% if not solicitud_licitacion %}<button type="button" class="finanzas-v2-icon finanzas-v2-icon--delete" data-remove-concepto
               aria-label="Retirar concepto {{ numero }}" title="Retirar concepto">
         <i class="bi bi-trash" aria-hidden="true"></i>
-      </button>
+      </button>{% endif %}
     </div>
     <div data-concepto-fieldhome>
     <div class="finanzas-v2-fieldstore" data-concepto-fieldstore hidden>

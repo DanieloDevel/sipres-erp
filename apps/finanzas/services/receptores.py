@@ -67,6 +67,7 @@ def snapshot_receptor_para_prefactura(version):
     return {
         "version_datos_fiscales_id": version.pk,
         "cliente_id": version.cliente_id,
+        **({"dependencia_id": version.dependencia_id} if version.dependencia_id else {}),  # LIC-UX-LIC-23
         "version": version.version,
         **version.datos_snapshot(),
     }
@@ -207,3 +208,36 @@ def versionar_desde_cliente_fiscal(
         motivo=motivo,
         procedencia=procedencia,
     )
+
+
+@transaction.atomic
+def versionar_receptor_dependencia(*, actor, solicitud, datos):
+    from apps.licitaciones.models import DependenciaLicitacion
+    from apps.licitaciones.services.facturacion import acceso_finanzas_licitacion
+    from .permisos_prefacturas import puede_crear_prefactura, puede_editar_prefactura
+    if not acceso_finanzas_licitacion(actor) or not (puede_editar_prefactura(actor) if solicitud.prefactura_id else puede_crear_prefactura(actor)):
+        raise PermissionDenied("Sin facultad fiscal de Licitaciones.")
+    if solicitud.prefactura_id and solicitud.prefactura.responsable_id != actor.pk:
+        raise PermissionDenied("Solo el responsable puede editar el borrador.")
+    if solicitud.expediente.estado != 'EN_CUMPLIMIENTO' or hasattr(solicitud,'factura'):
+        raise ValidationError("El expediente ya no admite modificaciones fiscales.")
+    dep=DependenciaLicitacion.objects.select_for_update().get(pk=solicitud.expediente.dependencia_id)
+    datos=_datos_permitidos(datos)
+    if str(datos.get('rfc','')).strip().upper()!=solicitud.rfc_receptor or str(dep.rfc or '').strip().upper()!=solicitud.rfc_receptor:
+        raise ValidationError("El RFC debe coincidir con el confirmado en la solicitud y en la dependencia.")
+    if datos.get('regimen_fiscal') not in dict(ClienteFiscal.RegimenFiscal.choices):
+        raise ValidationError("Selecciona un régimen fiscal válido.")
+    qs=VersionDatosFiscalesCliente.objects.select_for_update().filter(dependencia=dep)
+    actual=qs.filter(vigencia_slot=VersionDatosFiscalesCliente.SLOT_VIGENTE).first()
+    candidata=VersionDatosFiscalesCliente(dependencia=dep,version=1,creada_por=actor,motivo='Captura fiscal desde Licitaciones',**datos)
+    candidata.clean()
+    if actual and actual.huella_contenido==candidata.huella_contenido:
+        return actual
+    candidata.version=(qs.aggregate(maximo=Max('version'))['maximo'] or 0)+1
+    if actual:
+        actual.vigencia_slot=None
+        actual.vigente_hasta=timezone.now()
+        actual._permitir_cierre_vigencia=True
+        actual.save(update_fields=('vigencia_slot','vigente_hasta'))
+    candidata.save(force_insert=True)
+    return candidata

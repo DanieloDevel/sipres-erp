@@ -308,3 +308,7 @@ urlpatterns = [
         name="liberar_personal_visita",
     ),
 ]
+
+# LIC-RC4-D
+from apps.licitaciones import views_logistica as logistica_licitacion_views
+urlpatterns += [path("paqueteria/licitaciones/<int:pk>/", logistica_licitacion_views.almacen_detalle, name="paqueteria_licitacion")]

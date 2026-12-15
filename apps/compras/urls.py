@@ -42,3 +42,7 @@ urlpatterns = [
     path("documentos-adquisicion/<str:tipo>/<int:pk>/", views_adquisiciones.documento_pago, name="documento_adquisicion"),
     path("ofertas/<int:oferta_id>/validar-alternativa/", views_cotizaciones.validar_alternativa_view, name="validar_alternativa"),
 ]
+
+# LIC-RC4-C
+from apps.licitaciones import views_pagos as pagos_licitacion_views
+urlpatterns += [path("licitaciones/adquisiciones/", pagos_licitacion_views.compras_bandeja, name="licitaciones_adquisiciones"), path("licitaciones/adquisiciones/<int:pk>/", pagos_licitacion_views.compras_detalle, name="licitacion_adquisicion_detalle"), path("licitaciones/adquisiciones/<int:pk>/evidencia/", pagos_licitacion_views.evidencia_compras, name="licitacion_adquisicion_evidencia"), path("licitaciones/comprobantes/<int:pk>/", pagos_licitacion_views.comprobante_compras, name="licitacion_comprobante_pago")]

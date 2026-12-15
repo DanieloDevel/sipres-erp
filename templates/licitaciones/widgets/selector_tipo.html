@@ -1,0 +1,22 @@
+<div data-lic-selector-tipo>
+  {% with widget=widget.subwidgets.0 %}{% include widget.template_name %}{% endwith %}
+  <div class="mt-2" data-lic-otro-tipo>
+    {% with widget=widget.subwidgets.1 %}{% include widget.template_name %}{% endwith %}
+  </div>
+</div>
+<script>
+(function () {
+  const raiz = document.currentScript.previousElementSibling;
+  const selector = raiz.querySelector('select');
+  const contenedor = raiz.querySelector('[data-lic-otro-tipo]');
+  const texto = contenedor.querySelector('input');
+  function actualizar() {
+    const otro = selector.value === '__otro__';
+    contenedor.hidden = !otro;
+    texto.disabled = !otro;
+    texto.required = otro;
+  }
+  selector.addEventListener('change', actualizar);
+  actualizar();
+})();
+</script>

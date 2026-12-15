@@ -77,6 +77,12 @@ def permiso_tiene_accion(permiso, accion):
     return bool(campo and getattr(permiso, campo, False))
 
 
+# LIC-UX-LIC-20: misma facultad institucional de prefacturación que Ventas.
+# No implica administración fiscal, autorización de gasto ni pagos a proveedores.
+def rol_facturador_licitaciones(perfil):
+    return any(r.area == 'LICITACIONES' for r in roles_efectivos_perfil(perfil))
+
+
 def usuario_tiene_permiso(user, clave_modulo, accion='ver'):
     if not user or not user.is_authenticated or not user.is_active:
         return False
@@ -88,6 +94,11 @@ def usuario_tiene_permiso(user, clave_modulo, accion='ver'):
 
     if not perfil or not perfil.activo:
         return False
+
+    if (clave_modulo == 'FINANZAS' and accion in ('ver', 'crear_prefactura', 'editar_prefactura')
+            and rol_facturador_licitaciones(perfil)
+            and ModuloSistema.objects.filter(clave='FINANZAS', activo=True).exists()):
+        return True
 
     permiso_individual = obtener_permiso_individual(perfil, clave_modulo)
 
@@ -170,6 +181,8 @@ def obtener_modulos_visibles_usuario(user):
     ).values_list('modulo_id', flat=True)
 
     modulos_ids.update(permisos_individuales)
+    if rol_facturador_licitaciones(perfil):
+        modulos_ids.update(ModuloSistema.objects.filter(clave='FINANZAS', activo=True).values_list('pk', flat=True))
 
     return ModuloSistema.objects.filter(
         id__in=modulos_ids,
@@ -258,6 +271,11 @@ def obtener_accesos_efectivos_usuario(user):
             'puede_confirmar_envio_prefactura',
             'puede_registrar_aceptacion_prefactura',
         )}
+
+        if modulo.clave == 'FINANZAS' and rol_facturador_licitaciones(perfil):
+            puede_ver_rol = True
+            granulares_rol['puede_crear_prefactura'] = True
+            granulares_rol['puede_editar_prefactura'] = True
 
         puede_ver_individual = permiso_individual.puede_ver if permiso_individual else False
         puede_crear_individual = permiso_individual.puede_crear if permiso_individual else False

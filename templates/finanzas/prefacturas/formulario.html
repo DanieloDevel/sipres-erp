@@ -14,7 +14,7 @@
     <section class="finanzas-facturador-origen" aria-label="Documento de origen">
       <div class="finanzas-facturador-origen__info">
         <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
-        <div><strong>Documento de origen: captura independiente</strong><span>Esta prefactura no está vinculada a una cotización. Puedes guardar un borrador sin emitir CFDI.</span></div>
+        {% if solicitud_licitacion %}<div><strong>Documento de origen: {{ solicitud_licitacion.expediente.folio }}</strong><span>Partidas adjudicadas inmutables. Selecciona las claves y unidades SAT; no se permite agregar, eliminar ni alterar cantidades y precios.</span></div>{% else %}<div><strong>Documento de origen: captura independiente</strong><span>Esta prefactura no está vinculada a una cotización. Puedes guardar un borrador sin emitir CFDI.</span></div>{% endif %}
       </div>
     </section>
 
@@ -37,9 +37,9 @@
           <div><i class="bi bi-list-check" aria-hidden="true"></i><h2 id="conceptos-title">Conceptos de la prefactura</h2></div>
           <span>Revisa cada partida antes de generar el PDF preliminar.</span>
         </div>
-        <button type="button" class="sipres-btn sipres-btn-outline sipres-btn-sm" data-add-concepto>
+        {% if not solicitud_licitacion %}<button type="button" class="sipres-btn sipres-btn-outline sipres-btn-sm" data-add-concepto>
           <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar partida
-        </button>
+        </button>{% endif %}
       </header>
       <div class="finanzas-prefactura-panel__body finanzas-prefactura-concepts__body">
         {{ formset.management_form }}
@@ -111,4 +111,6 @@
   {{ receptores_fiscales_formulario|json_script:"prefactura-receptores-fiscales" }}
 </main>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/modules/finanzas/condiciones_pago.js' %}?v=20261130.1" defer></script><script src="{% static 'js/modules/finanzas/receptor_modal.js' %}?v=20261130.1" defer></script><script src="{% static 'js/modules/finanzas/prefactura_form.js' %}?v=20261130.ui233"></script>{% endblock %}
+{% block extra_js %}{% if solicitud_licitacion %}{# LIC-UX-LIC-23 #}<script>
+        document.addEventListener('DOMContentLoaded',function(){const regimen=document.getElementById('id_regimen_fiscal'),rfc=document.getElementById('id_rfc');if(!regimen||!rfc)return;function actualizar(){document.dispatchEvent(new CustomEvent('finanzas:receptor-guardado',{detail:{regimen_fiscal:regimen.value,rfc:rfc.value}}));}regimen.addEventListener('change',actualizar);actualizar();});
+        </script>{% endif %}<script src="{% static 'js/modules/finanzas/condiciones_pago.js' %}?v=20261130.1" defer></script><script src="{% static 'js/modules/finanzas/receptor_modal.js' %}?v=20261130.1" defer></script><script src="{% static 'js/modules/finanzas/prefactura_form.js' %}?v=20261130.ui233"></script>{% endblock %}

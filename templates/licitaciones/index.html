@@ -1,0 +1,32 @@
+{% extends "licitaciones/base.html" %}
+{% block lic_subtitle %}Controla los expedientes, sus etapas y las tareas pendientes del área.{% endblock %}
+{% block lic_actions %}<a class="sipres-btn sipres-btn-outline" href="{% url 'licitaciones:reportes' %}"><i class="bi bi-bar-chart-line"></i> Reportes e indicadores</a><a class="sipres-btn sipres-btn-primary" href="{% url 'licitaciones:expedientes' %}"><i class="bi bi-folder2-open"></i> Abrir expedientes</a>{% endblock %}
+{% block lic_content %}
+<section class="lic-next"><div class="lic-next-copy"><span class="lic-next-label">Mesa de trabajo</span><h2>Continúa desde el expediente</h2><p>Abre un procedimiento para identificar la etapa actual, la siguiente acción y los registros disponibles. Si es una nueva convocatoria, utiliza Nuevo expediente en el listado.</p></div><a class="sipres-btn sipres-btn-primary" href="{% url 'licitaciones:expedientes' %}">Ir a expedientes <i class="bi bi-arrow-right"></i></a></section>
+<div class="lic-grid">
+  <article class="lic-kpi"><i class="bi bi-folder2-open"></i><strong>{{ total_expedientes }}</strong><small>Expedientes registrados</small></article>
+  <article class="lic-kpi"><i class="bi bi-clock-history"></i><strong>{{ pendientes }}</strong><small>Por autorizar</small></article>
+  <article class="lic-kpi"><i class="bi bi-file-earmark-check"></i><strong>{{ en_preparacion }}</strong><small>En preparación</small></article>
+  <article class="lic-kpi"><i class="bi bi-bank"></i><strong>{{ dependencias_activas }}</strong><small>Dependencias activas</small></article>
+  <article class="lic-kpi"><i class="bi bi-building-check"></i><strong>{{ empresas_habilitadas }}</strong><small>Empresas habilitadas</small></article>
+</div>
+<section class="lic-panel">
+  <h2>Accesos del módulo</h2>
+  <div class="lic-actions">
+    <a class="sipres-btn" href="{% url 'licitaciones:reportes' %}"><i class="bi bi-bar-chart-line"></i> Reportes e indicadores</a>
+    <a class="sipres-btn sipres-btn-primary" href="{% url 'licitaciones:expedientes' %}"><i class="bi bi-folder2-open"></i> Expedientes de licitación</a>
+    <a class="sipres-btn" href="{% url 'licitaciones:dependencias' %}"><i class="bi bi-bank"></i> Catálogo de dependencias</a>
+    <a class="sipres-btn" href="{% url 'licitaciones:empresas' %}"><i class="bi bi-gear"></i> Configuración empresarial</a>
+  </div>
+</section>
+<div class="lic-columns">
+  <section class="lic-panel"><h2>Expedientes por estado</h2>
+    {% for estado in estados %}<div class="lic-state-row"><span>{{ estado.nombre }}</span><strong>{{ estado.total }}</strong></div>{% endfor %}
+  </section>
+  <section class="lic-panel"><h2>Expedientes recientes</h2>
+    {% if recientes %}<div class="table-responsive"><table class="lic-table"><thead><tr><th>Folio</th><th>Dependencia</th><th>Estado</th><th class="text-end">Acción</th></tr></thead><tbody>{% for e in recientes %}<tr><td><a href="{% url 'licitaciones:expediente_detalle' e.uuid %}"><strong>{{ e.folio }}</strong></a><div class="lic-muted">{{ e.empresa }}</div></td><td>{{ e.dependencia }}</td><td><span class="lic-status">{{ e.get_estado_display }}</span></td><td class="text-end"><a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'licitaciones:expediente_detalle' e.uuid %}">Continuar / consultar</a></td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<div class="lic-empty"><i class="bi bi-folder2-open"></i><strong>No hay expedientes registrados</strong><p class="mb-0 mt-2">Consulta el listado de expedientes para comenzar.</p></div>{% endif %}
+    <a class="sipres-btn mt-3" href="{% url 'licitaciones:expedientes' %}">Ver todos los expedientes <i class="bi bi-arrow-right"></i></a>
+  </section>
+</div>
+{% endblock %}

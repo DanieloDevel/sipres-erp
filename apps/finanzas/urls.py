@@ -35,3 +35,7 @@ urlpatterns = [
     path("catalogos-sat/<int:pk>/aprobar/", views.catalogo_sat_aprobar, name="catalogo_sat_aprobar"),
     path("catalogos-sat/<int:pk>/promover/", views.catalogo_sat_promover, name="catalogo_sat_promover"),
 ]
+
+# LIC-RC4-F: solicitudes fiscales de Licitaciones.
+from apps.licitaciones import views_facturacion
+urlpatterns += [path('licitaciones/',views_facturacion.bandeja,name='licitaciones_bandeja'),path('licitaciones/<int:pk>/preparar/',views_facturacion.preparar,name='licitacion_preparar'),path('licitaciones/<int:pk>/cobros/',views_facturacion.cobros,name='licitacion_cobros'),path('licitaciones/<int:pk>/<str:tipo>/<int:registro>/archivo/',views_facturacion.archivo,name='licitacion_archivo')]

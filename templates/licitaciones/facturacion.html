@@ -1,0 +1,10 @@
+<!-- LIC-UX-LIC-20 -->
+{% extends 'licitaciones/base.html' %}
+{% block lic_title %}Facturación y cobros · {{ e.folio }}{% endblock %}
+{% block lic_heading %}Facturación y cobros{% endblock %}
+{% block lic_subtitle %}{{ e.folio }} · {{ e.empresa }} · {{ e.dependencia }}{% endblock %}
+{% block lic_actions %}<a class="sipres-btn" href="{% url 'licitaciones:expediente_detalle' e.uuid %}">Mesa de trabajo</a><a class="sipres-btn" href="{% url 'licitaciones:expediente_cumplimiento' e.uuid %}">Cumplimiento contractual</a>{% if puede_solicitar %}<button class="sipres-btn sipres-btn-primary" data-bs-toggle="modal" data-bs-target="#licSolicitud">Facturar</button>{% endif %}{% if puede_finanzas %}<a class="sipres-btn sipres-btn-primary" href="{% if s.prefactura_id %}{% url 'finanzas:licitacion_cobros' s.pk %}{% else %}{% url 'finanzas:licitacion_preparar' s.pk %}{% endif %}?embed=1">Continuar facturación y cobros</a>{% endif %}{% endblock %}
+{% block lic_content %}
+{% include 'licitaciones/_facturacion_resumen.html' %}
+{% if puede_solicitar %}<div class="modal fade" id="licSolicitud" tabindex="-1" aria-label="Preparar factura"><div class="modal-dialog modal-dialog-scrollable"><form class="modal-content" method="post">{% csrf_token %}<div class="modal-header"><h2 class="modal-title fs-5">Facturar</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body"><p>Se recuperan todas las partidas del fallo sin modificar los importes. Confirma los datos y continúa al facturador. El CFDI se timbra externamente.</p>{{ sf.as_p }}</div><div class="modal-footer"><button class="sipres-btn" type="button" data-bs-dismiss="modal">Cancelar</button><button class="sipres-btn sipres-btn-primary" type="submit">Continuar al facturador</button></div></form></div></div>{% endif %}
+{% endblock %}
