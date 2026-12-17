@@ -9,22 +9,17 @@
 <link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/asistencias.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/asistencias_loader.css' %}">
+<link rel="stylesheet" href="{% static 'css/components/asistencia_diaria_compacta.css' %}?v=20261217.1">
 {% endblock %}
 
 {% block content %}
 
-<section class="ui-page">
-
-    <div class="ui-header">
-        <div>
-            <h2>
-                <i class="bi bi-calendar-week"></i>
-                Asistencia diaria
-            </h2>
-            <p>Consulta general de asistencias procesadas desde las importaciones biométricas.</p>
-        </div>
-
-        <div class="d-flex gap-2 flex-wrap">
+<section class="ad-page" data-ad-root data-ad-total="{{ total_registros }}">
+  <header class="ad-heading"><h2><i class="bi bi-calendar-week" aria-hidden="true"></i> Asistencia diaria</h2><p>Consulta general de asistencias procesadas desde las importaciones biométricas.</p></header>
+  {% include 'components/asistencia_diaria_kpis.html' %}
+  <div class="ad-toolbar">
+    {% include 'components/asistencia_diaria_controles.html' with es_rh=True %}
+        <div class="ad-actions">
             <button type="button"
                     class="ui-btn-light"
                     data-bs-toggle="modal"
@@ -42,14 +37,11 @@
                 Importaciones
             </a>
 
-            <a href="{% url 'recursos_humanos:asistencias_importar_excel' %}?embed=1"
-            class="ui-btn-primary"
-            data-sipres-page-loader="true"
-            data-loader-title="Cargando importador..."
-            data-loader-text="Preparando pantalla para importar archivo Excel.">
-                <i class="bi bi-cloud-arrow-up"></i>
-                Importar Excel
-            </a>
+            {% if puede_importar_asistencia %}
+            <button type="button" class="ui-btn-primary" data-bs-toggle="modal" data-bs-target="#modalImportarAsistencia">
+                <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Importar Excel
+            </button>
+            {% endif %}
 
             <a href="{% url 'recursos_humanos:asistencias_diarias_exportar_excel' %}?{{ request.GET.urlencode }}"
             class="ui-btn-primary"
@@ -60,213 +52,8 @@
                 Exportar Excel
             </a>
         </div>
-    </div>
-
-    <div class="ui-dashboard-grid">
-
-        <div class="ui-kpi-card">
-            <i class="bi bi-table"></i>
-            <div>
-                <span>Total registros</span>
-                <strong>{{ total_registros }}</strong>
-                <small>Asistencias encontradas</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card">
-            <i class="bi bi-check-circle"></i>
-            <div>
-                <span>Completas</span>
-                <strong>{{ total_completas }}</strong>
-                <small>Entrada y salida detectadas</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card">
-            <i class="bi bi-clock-history"></i>
-            <div>
-                <span>Retardos</span>
-                <strong>{{ total_retardos }}</strong>
-                <small>Llegadas después del horario asignado</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card">
-            <i class="bi bi-person-x"></i>
-            <div>
-                <span>Sin trabajador</span>
-                <strong>{{ total_sin_trabajador }}</strong>
-                <small>ID biométrico no encontrado</small>
-            </div>
-        </div>
-
-    </div>
-
-    {% if asistencias_por_dia %}
-
-        {% for dia in asistencias_por_dia %}
-        <div class="ui-card mt-4">
-
-            <div class="ui-day-header">
-                <div>
-                    <h3>
-                        <i class="bi bi-calendar-event"></i>
-                        {{ dia.fecha_larga }}
-                    </h3>
-                    <p>{{ dia.fecha_corta }}</p>
-                </div>
-
-                <div class="ui-day-stats">
-                    <span class="ui-badge muted">Total: {{ dia.total }}</span>
-                    <span class="ui-badge success">Completas: {{ dia.completas }}</span>
-
-                    {% if dia.pendientes > 0 %}
-                        <span class="ui-badge warning">Pendientes: {{ dia.pendientes }}</span>
-                    {% endif %}
-
-                    {% if dia.errores > 0 %}
-                        <span class="ui-badge danger">Errores: {{ dia.errores }}</span>
-                    {% endif %}
-                </div>
-            </div>
-
-            <div class="ui-table-wrap">
-                <table class="ui-table">
-                    <thead>
-                        <tr>
-                            <th>Trabajador</th>
-                            <th>ID biométrico</th>
-                            <th>Empresa / Área</th>
-                            <th>Entrada</th>
-                            <th>Salida</th>
-                            <th>Checadas</th>
-                            <th>Estado</th>
-                            <th>Importación</th>
-                            <th>Observaciones</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        {% for asistencia in dia.asistencias %}
-                        <tr>
-                            <td>
-                                {% if asistencia.trabajador %}
-                                    <strong>{{ asistencia.trabajador.nombre_completo }}</strong>
-                                    <small>
-                                        {% if asistencia.trabajador.puesto %}
-                                            {{ asistencia.trabajador.puesto.nombre }}
-                                        {% else %}
-                                            Sin puesto
-                                        {% endif %}
-                                    </small>
-                                {% else %}
-                                    <strong>{{ asistencia.nombre_biometrico }}</strong>
-                                    <small>{{ asistencia.departamento_biometrico }} · {{ asistencia.cargo_biometrico }}</small>
-                                {% endif %}
-                            </td>
-
-                            <td>
-                                <span class="ui-badge muted">{{ asistencia.id_biometrico }}</span>
-                            </td>
-
-                            <td>
-                                {% if asistencia.trabajador %}
-                                    <strong>
-                                        {% if asistencia.trabajador.empresa %}
-                                            {{ asistencia.trabajador.empresa.nombre_comercial }}
-                                        {% else %}
-                                            Sin empresa
-                                        {% endif %}
-                                    </strong>
-                                    <small>
-                                        {% if asistencia.trabajador.area %}
-                                            {{ asistencia.trabajador.area.nombre }}
-                                        {% else %}
-                                            Sin área
-                                        {% endif %}
-                                    </small>
-                                {% else %}
-                                    <strong>Sin trabajador</strong>
-                                    <small>{{ asistencia.departamento_biometrico }}</small>
-                                {% endif %}
-                            </td>
-
-                            <td>
-                                {% if asistencia.hora_entrada %}
-                                    {{ asistencia.hora_entrada|time:"H:i:s" }}
-                                {% else %}
-                                    —
-                                {% endif %}
-                            </td>
-
-                            <td>
-                                {% if asistencia.hora_salida %}
-                                    {{ asistencia.hora_salida|time:"H:i:s" }}
-                                {% else %}
-                                    —
-                                {% endif %}
-                            </td>
-
-                            <td>
-                                <strong>{{ asistencia.cantidad_checadas }}</strong>
-                                <small>{{ asistencia.checadas_raw|ordenar_horas_biometrico }}</small>
-                            </td>
-
-                            <td>
-                                {% if asistencia.estado == 'COMPLETA' %}
-                                    <span class="ui-badge success">{{ asistencia.get_estado_display }}</span>
-                                {% elif asistencia.estado == 'VACACIONES' or asistencia.estado == 'INCAPACIDAD' or asistencia.estado == 'NO_LABORABLE' or asistencia.estado == 'PERMISO_SIN_GOCE' %}
-                                    <span class="ui-badge muted">{{ asistencia.get_estado_display }}</span>
-                                {% elif asistencia.estado == 'RETARDO' or asistencia.estado == 'SALIDA_ANTICIPADA' or asistencia.estado == 'RETARDO_Y_SALIDA_ANTICIPADA' %}
-                                    <span class="ui-badge warning">{{ asistencia.get_estado_display }}</span>
-                                {% elif asistencia.estado == 'REGISTRO_INCOMPLETO' or asistencia.estado == 'SIN_HORARIO' %}
-                                    <span class="ui-badge warning">{{ asistencia.get_estado_display }}</span>
-                                {% elif asistencia.estado == 'DESCANSO' %}
-                                    <span class="ui-badge muted">{{ asistencia.get_estado_display }}</span>
-                                {% elif asistencia.estado == 'FALTA' %}
-                                    <span class="ui-badge danger">{{ asistencia.get_estado_display }}</span>
-                                {% else %}
-                                    <span class="ui-badge danger">{{ asistencia.get_estado_display }}</span>
-                                {% endif %}
-                            </td>
-
-                            <td>
-                                {% if asistencia.importacion %}
-                                    <a href="{% url 'recursos_humanos:asistencias_importacion_detalle' asistencia.importacion.id %}?embed=1"
-                                    data-sipres-page-loader="true"
-                                    data-loader-title="Cargando importación..."
-                                    data-loader-text="Consultando detalle de la importación biométrica.">
-                                        <small>{{ asistencia.importacion.nombre_archivo_original }}</small>
-                                    </a>
-                                {% else %}
-                                    <small class="text-muted">Registro automático SiPREs</small>
-                                {% endif %}
-                            </td>
-
-                            <td>
-                                <small>{{ asistencia.observaciones }}</small>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-
-                </table>
-            </div>
-
-        </div>
-        {% endfor %}
-
-    {% else %}
-
-        <div class="ui-card mt-4">
-            <div class="ui-empty">
-                <i class="bi bi-calendar-x"></i>
-                <h4>Sin asistencias</h4>
-                <p>No se encontraron registros con los filtros seleccionados.</p>
-            </div>
-        </div>
-
-    {% endif %}
+  </div>
+  {% include 'components/asistencia_diaria_tabla.html' with es_rh=True %}
 <div class="modal fade" id="modalFiltrosAsistencia" tabindex="-1" aria-labelledby="modalFiltrosAsistenciaLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
@@ -429,9 +216,14 @@
     </div>
 </div>
 
+{% if puede_importar_asistencia %}
+    {% url "recursos_humanos:asistencias_importar_excel" as accion_importacion %}
+    {% include "recursos_humanos/asistencias/_modal_importar_excel.html" with accion_importacion=accion_importacion origen_importacion="diarias" %}
+{% endif %}
 </section>
 
 <script src="{% static 'js/modules/recursos_humanos/asistencias.js' %}"></script>
 <script src="{% static 'js/modules/recursos_humanos/asistencias_loader.js' %}"></script>
 
+<script src="{% static 'js/modules/recursos_humanos/asistencia_diaria_compacta.js' %}?v=20261217.1" defer></script>
 {% endblock %}

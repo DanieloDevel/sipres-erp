@@ -5,11 +5,12 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/direccion/direccion.css' %}?v=20261120.3">
+<link rel="stylesheet" href="{% static 'css/modules/direccion/dashboard_ejecutivo_compacto.css' %}?v=20261217.5">
 {% endblock %}
 
 {% block content %}
 
-<section class="ui-page direccion-dashboard-page sipres-ui2-approved">
+<section class="ui-page direccion-dashboard-page sipres-ui2-approved de-executive">
 
     <header class="sipres-page-header">
         <div class="sipres-page-header__content">
@@ -18,22 +19,35 @@
                 <i class="bi bi-speedometer2"></i>
                 Dashboard Ejecutivo
             </h1>
-            <p class="sipres-page-subtitle">Indicadores calculados con base en el periodo importado o filtros seleccionados.</p>
+            <p class="sipres-page-subtitle">Control empresarial y seguimiento de indicadores de Dirección.</p>
         </div>
 
+        {% if seccion_dashboard == "capital-humano" %}
         <div class="sipres-page-actions">
             <a href="{% url 'direccion:asistencias_diarias' %}?embed=1" class="sipres-btn sipres-btn-outline"><i class="bi bi-calendar-week"></i> Ver asistencias</a>
             <button type="button" class="sipres-btn sipres-btn-outline" data-bs-toggle="modal" data-bs-target="#modalFiltrosDireccion"><i class="bi bi-funnel"></i> Filtros{% if fecha_inicio or fecha_fin or empresa_id %}<span class="sipres-filter-indicator" aria-label="Filtros activos"></span>{% endif %}</button>
         </div>
+        {% endif %}
     </header>
+
+    <nav class="de-tabs" aria-label="Secciones del dashboard">
+        <a class="de-tab{% if seccion_dashboard == 'resumen' %} is-active{% endif %}" {% if seccion_dashboard == 'resumen' %}aria-current="page"{% endif %} href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1&amp;seccion=resumen"><i class="bi bi-grid-1x2"></i> Resumen ejecutivo</a>
+        <a class="de-tab{% if seccion_dashboard == 'comercial' %} is-active{% endif %}" {% if seccion_dashboard == 'comercial' %}aria-current="page"{% endif %} href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1&amp;seccion=comercial"><i class="bi bi-graph-up-arrow"></i> Comercial y financiero</a>
+        <a class="de-tab{% if seccion_dashboard == 'operacion' %} is-active{% endif %}" {% if seccion_dashboard == 'operacion' %}aria-current="page"{% endif %} href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1&amp;seccion=operacion"><i class="bi bi-diagram-3"></i> Operación</a>
+        <a class="de-tab{% if seccion_dashboard == 'capital-humano' %} is-active{% endif %}" {% if seccion_dashboard == 'capital-humano' %}aria-current="page"{% endif %} href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1&amp;seccion=capital-humano"><i class="bi bi-people"></i> Capital humano</a>
+    </nav>
+
+    {% if seccion_dashboard == 'capital-humano' %}
     {% if usando_ultimo_periodo and ultima_importacion %}
-    <div class="alert alert-info mt-3">
+    <div class="de-periodo">
         <strong>Periodo automático:</strong>
-        el dashboard está mostrando el último periodo importado del biométrico:
+        Último periodo importado del biométrico:
         {{ ultima_importacion.periodo_inicio|date:"d/m/Y" }}
         -
         {{ ultima_importacion.periodo_fin|date:"d/m/Y" }}.
     </div>
+    {% else %}
+    <div class="de-periodo"><strong>Periodo consultado:</strong> {{ fecha_inicio }} – {{ fecha_fin }}</div>
     {% endif %}
 
     <div class="modal fade sipres-modal sipres-filter-modal" id="modalFiltrosDireccion" tabindex="-1" aria-labelledby="modalFiltrosDireccionTitulo" aria-hidden="true">
@@ -43,6 +57,7 @@
           <div class="modal-body"><div class="row g-3">
 
             <input type="hidden" name="embed" value="1">
+            <input type="hidden" name="seccion" value="capital-humano">
 
             <div class="col-md-3">
                 <label class="form-label fw-semibold">Fecha inicio</label>
@@ -67,77 +82,20 @@
             </div>
 
           </div></div>
-          <div class="modal-footer"><a href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1" class="sipres-btn sipres-btn-secondary">Limpiar</a><button type="submit" class="sipres-btn sipres-btn-primary"><i class="bi bi-funnel"></i> Aplicar filtros</button></div>
+          <div class="modal-footer"><a href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1&amp;seccion=capital-humano" class="sipres-btn sipres-btn-secondary">Limpiar</a><button type="submit" class="sipres-btn sipres-btn-primary"><i class="bi bi-funnel"></i> Aplicar filtros</button></div>
         </form>
       </div></div>
     </div>
 
-    <div class="ui-dashboard-grid direccion-dashboard-kpis">
-
-        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
-            <div class="sipres-panel__header"><i class="bi bi-people"></i><span>Trabajadores activos</span></div>
-            <div class="sipres-panel__body">
-                <strong>{{ total_trabajadores }}</strong>
-                <small>Según filtros aplicados</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
-            <div class="sipres-panel__header"><i class="bi bi-table"></i><span>Total registros</span></div>
-            <div class="sipres-panel__body">
-                <strong>{{ total_registros }}</strong>
-                <small>Asistencias encontradas</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
-            <div class="sipres-panel__header"><i class="bi bi-check-circle"></i><span>Completas</span></div>
-            <div class="sipres-panel__body">
-                <strong>{{ total_completas }}</strong>
-                <small>Sin incidencia fuerte</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
-            <div class="sipres-panel__header"><i class="bi bi-exclamation-triangle"></i><span>Incidencias</span></div>
-            <div class="sipres-panel__body">
-                <strong>{{ total_incidencias }}</strong>
-                <small>Requieren revisión</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
-            <div class="sipres-panel__header"><i class="bi bi-calendar-x"></i><span>Faltas</span></div>
-            <div class="sipres-panel__body">
-                <strong>{{ total_faltas }}</strong>
-                <small>Días laborables sin checada</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
-            <div class="sipres-panel__header"><i class="bi bi-clock-history"></i><span>Retardos</span></div>
-            <div class="sipres-panel__body">
-                <strong>{{ total_retardos }}</strong>
-                <small>Llegadas tarde</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
-            <div class="sipres-panel__header"><i class="bi bi-box-arrow-left"></i><span>Salidas anticipadas</span></div>
-            <div class="sipres-panel__body">
-                <strong>{{ total_salidas_anticipadas }}</strong>
-                <small>Salida antes del horario</small>
-            </div>
-        </div>
-
-        <div class="ui-kpi-card sipres-panel sipres-panel--kpi">
-            <div class="sipres-panel__header"><i class="bi bi-heart-pulse"></i><span>Incapacidades activas</span></div>
-            <div class="sipres-panel__body">
-                <strong>{{ total_incapacidades_activas }}</strong>
-                <small>Dentro del periodo</small>
-            </div>
-        </div>
-
+    <div class="de-kpis">
+        <article class="de-kpi de-azul"><span class="de-kpi-icon"><i class="bi bi-people" aria-hidden="true"></i></span><div class="de-kpi-copy"><span>Trabajadores activos</span><strong>{{ total_trabajadores }}</strong><small>Según empresa seleccionada</small></div></article>
+        <article class="de-kpi de-azul"><span class="de-kpi-icon"><i class="bi bi-table" aria-hidden="true"></i></span><div class="de-kpi-copy"><span>Registros de asistencia</span><strong>{{ total_registros }}</strong><small>Asistencias encontradas</small></div></article>
+        <article class="de-kpi de-verde"><span class="de-kpi-icon"><i class="bi bi-check-circle" aria-hidden="true"></i></span><div class="de-kpi-copy"><span>Asistencias completas</span><strong>{{ total_completas }}</strong><small>Estado completo</small></div></article>
+        <article class="de-kpi de-rojo"><span class="de-kpi-icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></span><div class="de-kpi-copy"><span>Incidencias de asistencia</span><strong>{{ total_incidencias }}</strong><small>Incidencias y registros por corregir</small></div></article>
+        <article class="de-kpi de-rojo"><span class="de-kpi-icon"><i class="bi bi-calendar-x" aria-hidden="true"></i></span><div class="de-kpi-copy"><span>Registros de falta</span><strong>{{ total_faltas }}</strong><small>Registros con estado de falta</small></div></article>
+        <article class="de-kpi de-ambar"><span class="de-kpi-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span><div class="de-kpi-copy"><span>Retardos</span><strong>{{ total_retardos }}</strong><small>Incluye estado combinado</small></div></article>
+        <article class="de-kpi de-morado"><span class="de-kpi-icon"><i class="bi bi-box-arrow-left" aria-hidden="true"></i></span><div class="de-kpi-copy"><span>Salidas anticipadas</span><strong>{{ total_salidas_anticipadas }}</strong><small>Incluye estado combinado</small></div></article>
+        <article class="de-kpi de-gris"><span class="de-kpi-icon"><i class="bi bi-heart-pulse" aria-hidden="true"></i></span><div class="de-kpi-copy"><span>Incapacidades en el periodo</span><strong>{{ total_incapacidades_activas }}</strong><small>Dentro del periodo</small></div></article>
     </div>
 
     <div class="direccion-dashboard-charts">
@@ -150,16 +108,25 @@
                             <i class="bi bi-pie-chart"></i>
                             Distribución por estado
                         </h3>
-                        <p>Resumen general del periodo seleccionado.</p>
+                        <p>Cada registro se contabiliza una sola vez.</p>
                     </div>
                 </div>
 
-                <div class="direccion-dashboard-chart sipres-panel__body" data-chart-container>
+                <div class="de-donut-wrap sipres-panel__body">
+                <div class="direccion-dashboard-chart de-donut" data-chart-container>
                     <canvas id="chartEstados" role="img" aria-label="Gráfica de distribución de asistencias por estado"></canvas>
                     <div class="direccion-dashboard-chart-empty" data-chart-empty hidden role="status">
                         <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
                         <span>Sin registros para el periodo</span>
                     </div>
+                </div>
+                {% if grafica_estados_json.detalle %}
+                <div class="de-donut-legend" aria-label="Detalle por estado">
+                    {% for item in grafica_estados_json.detalle %}
+                    <div class="de-legend-row"><span class="de-legend-dot" style="background:{{ item.color }}" aria-hidden="true"></span><span>{{ item.label }}</span><strong>{{ item.cantidad }}</strong><small>{{ item.porcentaje|floatformat:1 }}%</small></div>
+                    {% endfor %}
+                </div>
+                {% endif %}
                 </div>
             </div>
         </div>
@@ -194,7 +161,7 @@
                             <i class="bi bi-graph-up"></i>
                             Tendencia diaria
                         </h3>
-                        <p>Completas contra incidencias por fecha.</p>
+                        <p>Asistencias completas e incidencias de asistencia por fecha.</p>
                     </div>
                 </div>
 
@@ -210,14 +177,15 @@
 
     </div>
 
-    <div class="ui-card mt-4 sipres-panel sipres-panel--table">
+    <div class="de-lower">
+    <div class="ui-card sipres-panel sipres-panel--table de-company">
         <div class="ui-section-title sipres-panel__header">
             <div>
                 <h3>
                     <i class="bi bi-building"></i>
                     Resumen por empresa
                 </h3>
-                <p>Empresas detectadas dinámicamente desde la base de datos.</p>
+                <p>Solo registros vinculados a empresas activas; los totales generales pueden incluir otros registros.</p>
             </div>
         </div>
 
@@ -226,12 +194,12 @@
                 <thead>
                     <tr>
                         <th>Empresa</th>
-                        <th>Trabajadores</th>
+                        <th>Trabajadores activos</th>
                         <th>Registros</th>
                         <th>Completas</th>
                         <th>Faltas</th>
                         <th>Retardos</th>
-                        <th>Salidas</th>
+                        <th>Salidas anticipadas</th>
                         <th>Incompletas</th>
                         <th>Incapacidades</th>
                         <th>Incidencias</th>
@@ -298,14 +266,13 @@
         </div>
     </div>
 
+    <div class="de-followups">
     {% if top_trabajadores %}
-    <details class="ui-card mt-4 sipres-panel sipres-panel--table">
-        <summary class="ui-section-title sipres-panel__header direccion-dashboard-disclosure">
-            <div>
-                <h3>
-                    <i class="bi bi-person-lines-fill"></i>
-                    Trabajadores con incidencias
-                </h3>
+    <details class="ui-card sipres-panel sipres-panel--table de-disclosure">
+        <summary class="de-followup-summary direccion-dashboard-disclosure">
+            <i class="bi bi-person-lines-fill de-followup-icon" aria-hidden="true"></i>
+            <div class="de-followup-copy">
+                <h3>Trabajadores con incidencias</h3>
                 <p>Ver trabajadores que requieren revisión durante el periodo seleccionado.</p>
             </div>
         </summary>
@@ -367,13 +334,11 @@
     </details>
     {% endif %}
 
-    <details class="ui-card mt-4 sipres-panel direccion-dashboard-followup">
-        <summary class="ui-section-title sipres-panel__header direccion-dashboard-disclosure">
-            <div>
-                <h3>
-                    <i class="bi bi-exclamation-circle"></i>
-                    Seguimiento operativo
-                </h3>
+    <details class="ui-card sipres-panel direccion-dashboard-followup de-disclosure">
+        <summary class="de-followup-summary direccion-dashboard-disclosure">
+            <i class="bi bi-exclamation-circle de-followup-icon" aria-hidden="true"></i>
+            <div class="de-followup-copy">
+                <h3>Seguimiento operativo</h3>
                 <p>Ver últimas incidencias e incapacidades activas del periodo seleccionado.</p>
             </div>
         </summary>
@@ -472,9 +437,9 @@
                         <div>
                             <h3>
                                 <i class="bi bi-heart-pulse"></i>
-                                Incapacidades activas
+                                Incapacidades en el periodo
                             </h3>
-                            <p>Incapacidades vigentes dentro del periodo consultado.</p>
+                            <p>Incapacidades no canceladas que coinciden con el periodo consultado.</p>
                         </div>
                     </div>
 
@@ -521,8 +486,8 @@
                                     <td colspan="3">
                                         <div class="ui-empty">
                                             <i class="bi bi-check-circle"></i>
-                                            <h4>Sin incapacidades activas</h4>
-                                            <p>No hay incapacidades activas en el periodo.</p>
+                                            <h4>Sin incapacidades en el periodo</h4>
+                                            <p>No hay incapacidades no canceladas en el periodo.</p>
                                         </div>
                                     </td>
                                 </tr>
@@ -537,11 +502,160 @@
         </div>
     </details>
 
+    </div><!-- de-followups -->
+    </div><!-- de-lower -->
+    {% elif seccion_dashboard == 'resumen' %}
+    <div class="de-intro de-overview-intro"><div><h2>Visión general</h2><p>Actividad comercial del mes y situación actual de las áreas autorizadas.</p></div><div class="de-date-chips"><span><i class="bi bi-calendar3" aria-hidden="true"></i> {{ resumen_fecha|date:'d/m/Y' }}</span><span>Ventas: {{ resumen_mes_inicio|date:'d/m' }} – {{ resumen_fecha|date:'d/m/Y' }}</span></div></div>
+    <div class="de-overview-kpis" aria-label="Indicadores principales">
+        {% for k in resumen_kpis %}
+        <a class="de-kpi de-{{ k.color }} de-overview-kpi" href="{{ k.url }}">
+            <span class="de-kpi-icon"><i class="bi bi-{{ k.icono }}" aria-hidden="true"></i></span>
+            <div class="de-kpi-copy"><span>{{ k.titulo }}</span><strong>{{ k.valor }}</strong><small>{{ k.nota }}</small></div>
+            <i class="bi bi-chevron-right de-arrow" aria-hidden="true"></i>
+        </a>
+        {% endfor %}
+    </div>
+
+    <div class="de-overview-layout">
+      <div class="de-overview-column">
+        <section class="de-business-panel de-overview-alerts" aria-labelledby="de-alerts-title">
+            <header class="de-business-head de-overview-head"><div><h3 id="de-alerts-title"><i class="bi bi-exclamation-triangle de-panel-icon" aria-hidden="true"></i> Requiere atención</h3><p>Indicadores con pendientes en las áreas visibles</p></div>{% if resumen_alertas %}<span class="de-overview-count">{{ resumen_alertas|length }} indicadores</span>{% endif %}</header>
+            <div class="de-action-list">
+                {% for a in resumen_alertas %}
+                <a class="de-action-row de-{{ a.color }}" href="{{ a.url }}">
+                    <span class="de-kpi-icon"><i class="bi bi-{{ a.icono }}" aria-hidden="true"></i></span>
+                    <div class="de-action-copy"><strong>{{ a.titulo }}</strong><small>{{ a.nota }}</small></div>
+                    <span class="de-action-number">{{ a.cantidad }}</span><i class="bi bi-chevron-right de-arrow" aria-hidden="true"></i>
+                </a>
+                {% empty %}
+                <div class="de-overview-empty"><i class="bi bi-check-circle" aria-hidden="true"></i><div><strong>Sin pendientes en los indicadores consultados</strong><p>Consulta las pestañas para revisar el resto de la actividad.</p></div></div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="de-business-panel de-overview-human" aria-labelledby="de-human-title">
+            <header class="de-business-head de-overview-head"><div><h3 id="de-human-title"><i class="bi bi-people de-panel-icon" aria-hidden="true"></i> Capital humano</h3><p>{% if resumen_capital.inicio %}Último periodo importado: {{ resumen_capital.inicio|date:'d/m/Y' }} – {{ resumen_capital.fin|date:'d/m/Y' }}{% else %}No hay un periodo importado identificado{% endif %}</p></div><a href="{{ resumen_capital.url }}" class="de-business-link">Ver asistencias <i class="bi bi-chevron-right"></i></a></header>
+            {% if resumen_capital.registros is not None %}
+            <div class="de-human-metrics">
+                <div><span>Registros de asistencia</span><strong>{{ resumen_capital.registros }}</strong></div>
+                <div class="de-human-green"><span>Asistencias completas</span><strong>{{ resumen_capital.completas }}</strong></div>
+                <div class="de-human-red"><span>Incidencias de asistencia</span><strong>{{ resumen_capital.incidencias }}</strong></div>
+            </div>
+            <p class="de-business-note"><i class="bi bi-info-circle" aria-hidden="true"></i> No representa la asistencia de hoy. Un registro puede contar como incidencia; no equivale a trabajadores ausentes.</p>
+            {% else %}
+            <div class="de-overview-empty"><i class="bi bi-calendar-x" aria-hidden="true"></i><div><strong>Sin datos de periodo disponibles</strong><p>Revisa los registros de asistencia en Capital humano.</p></div></div>
+            {% endif %}
+        </section>
+      </div>
+      <div class="de-overview-column">
+        <section class="de-business-panel de-overview-auth" aria-labelledby="de-auth-title">
+            <header class="de-business-head de-overview-head"><div><h3 id="de-auth-title"><i class="bi bi-clipboard-check de-panel-icon" aria-hidden="true"></i> Autorizaciones y decisiones</h3><p>Pendientes de las bandejas incluidas</p></div>{% if resumen_autorizaciones is not None %}<a class="de-business-link" href="{% url 'direccion:autorizaciones' %}?embed=1">Ver autorizaciones <i class="bi bi-chevron-right"></i></a>{% endif %}</header>
+            {% if resumen_autorizaciones is None %}
+                <div class="de-overview-empty"><i class="bi bi-lock" aria-hidden="true"></i><div><strong>Sin acceso a las autorizaciones</strong><p>Se requiere el permiso de Dirección para autorizar.</p></div></div>
+            {% else %}
+                <div class="de-action-list de-auth-list">
+                    {% for a in resumen_autorizaciones %}
+                    <a class="de-action-row de-{{ a.color }}" href="{{ a.url }}">
+                        <span class="de-kpi-icon"><i class="bi bi-{{ a.icono }}" aria-hidden="true"></i></span>
+                        <div class="de-action-copy"><strong>{{ a.titulo }}</strong><small>{{ a.nota }}</small></div>
+                        <span class="de-action-number">{{ a.cantidad }}</span><i class="bi bi-chevron-right de-arrow" aria-hidden="true"></i>
+                    </a>
+                    {% endfor %}
+                </div>
+                <p class="de-business-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Cada cifra corresponde a su bandeja; no se suman procesos que puedan compartir expediente.</p>
+            {% endif %}
+        </section>
+
+        <section class="de-business-panel de-overview-agenda" aria-labelledby="de-agenda-title">
+            <header class="de-business-head de-overview-head"><div><h3 id="de-agenda-title"><i class="bi bi-calendar-event de-panel-icon" aria-hidden="true"></i> Próximos compromisos</h3><p>Hasta el {{ resumen_agenda.fin|date:'d/m/Y' }} · visitas sin entrega y eventos de licitaciones visibles</p></div><a href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1&amp;seccion=operacion" class="de-business-link">Ver operación <i class="bi bi-chevron-right"></i></a></header>
+            <div class="de-agenda-list">
+                {% for evento in resumen_agenda.filas %}
+                <a href="{{ evento.url }}" class="de-agenda-row">
+                    <div class="de-calendar-day"><strong>{{ evento.fecha|date:'d' }}</strong><small>{{ evento.fecha|date:'M' }}</small></div>
+                    <div class="de-action-copy"><strong>{{ evento.titulo }}</strong><small>{{ evento.nota }} · {{ evento.origen }}{% if evento.hora is not None %} · {{ evento.hora|time:'H:i' }}{% endif %}</small></div>
+                    <span class="de-agenda-status">{{ evento.estado }}</span><i class="bi bi-chevron-right de-arrow" aria-hidden="true"></i>
+                </a>
+                {% empty %}
+                <div class="de-overview-empty"><i class="bi bi-calendar2-check" aria-hidden="true"></i><div><strong>Sin compromisos registrados para estas fechas</strong><p>Los eventos sin fecha no aparecen en esta agenda.</p></div></div>
+                {% endfor %}
+            </div>
+            {% if resumen_agenda.total > 8 %}<p class="de-business-note">Se muestran los primeros 8 de {{ resumen_agenda.total }} compromisos. Consulta Operación para continuar.</p>{% endif %}
+        </section>
+
+      </div>
+    </div>
+    {% elif seccion_dashboard == 'comercial' or seccion_dashboard == 'operacion' %}
+{% if seccion_dashboard == 'comercial' %}
+<div class="de-intro de-business-intro"><div><h2>Comercial y financiero</h2><p>Actividad del periodo y saldos actuales, según tus permisos.</p></div><span class="de-scope">Todas las empresas visibles</span></div>
+<form method="get" class="de-business-filters" data-loader="true" data-loader-title="Consultando indicadores...">
+    <input type="hidden" name="embed" value="1"><input type="hidden" name="seccion" value="comercial">
+    <div><label for="deComInicio">Desde</label><input id="deComInicio" type="date" name="com_inicio" class="form-control" required value="{{ com_inicio }}"></div>
+    <div><label for="deComFin">Hasta</label><input id="deComFin" type="date" name="com_fin" class="form-control" required value="{{ com_fin }}"></div>
+    <button class="sipres-btn sipres-btn-primary" type="submit"><i class="bi bi-funnel"></i> Aplicar periodo</button>
+    <a class="sipres-btn sipres-btn-secondary" href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1&amp;seccion=comercial">Mes actual</a>
+</form>
+{% if aviso_periodo %}<div class="alert alert-warning" role="alert">{{ aviso_periodo }}</div>{% endif %}
+{% else %}
+<div class="de-intro de-business-intro"><div><h2>Operación</h2><p>Situación actual de servicios, compras, almacén y licitaciones.</p></div><span class="de-scope"><i class="bi bi-calendar3"></i> {{ fecha_operacion|date:'d/m/Y' }} · Todas las empresas visibles</span></div>
+{% endif %}
+{% if seccion_dashboard == "operacion" %}
+{% if detalle_prestamos %}
+<section id="de-prestamos" class="de-business-panel de-loan-panel" aria-labelledby="de-loan-title">
+    <header class="de-business-head">
+        <div><h3 id="de-loan-title"><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Préstamos de herramientas por devolver</h3>
+        <p>{{ detalle_prestamos.total }} registros de material retornable con devolución pendiente (no necesariamente vencidos).</p></div>
+        <a class="de-business-link" href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1&amp;seccion=operacion">Cerrar consulta <i class="bi bi-x-lg" aria-hidden="true"></i></a>
+    </header>
+    <div class="de-loan-table">
+        <table class="ui-table sipres-table">
+            <thead><tr><th>Vale de salida</th><th>Herramienta / material retornable</th><th>Fecha de préstamo</th><th>Unidad</th><th>Prestado</th><th>Devuelto</th><th>Por devolver</th><th>Estado</th><th>Acción</th></tr></thead>
+            <tbody>
+                {% for fila in detalle_prestamos.filas %}
+                <tr><td><strong>{{ fila.vale }}</strong></td><td>{{ fila.producto }}{% if fila.codigo %}<small>{{ fila.codigo }}</small>{% endif %}</td>
+                    <td>{{ fila.fecha|date:"d/m/Y" }}</td><td>{{ fila.unidad|default:"—" }}</td><td>{{ fila.prestada }}</td><td>{{ fila.devuelta }}</td>
+                    <td><strong>{{ fila.pendiente }}</strong></td><td>{{ fila.estado }}</td>
+                    <td>{% if fila.url %}<a class="de-business-link" href="{{ fila.url }}">Ver devolución <i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% else %}<span class="de-scope">Solo consulta</span>{% endif %}</td>
+                </tr>
+                {% empty %}<tr><td colspan="9">No hay préstamos de herramientas pendientes de devolución.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if detalle_prestamos.paginas > 1 %}<nav class="de-loan-pagination" aria-label="Páginas de préstamos">
+        {% if detalle_prestamos.anterior %}<a class="de-business-link" href="{{ detalle_prestamos.anterior }}">Anterior</a>{% endif %}
+        <span class="de-scope">Página {{ detalle_prestamos.pagina }} de {{ detalle_prestamos.paginas }}</span>
+        {% if detalle_prestamos.siguiente %}<a class="de-business-link" href="{{ detalle_prestamos.siguiente }}">Siguiente</a>{% endif %}
+    </nav>{% endif %}
+    <p class="de-business-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Una fila por detalle de vale. Las cantidades se muestran en su unidad original; no son una suma de herramientas ni préstamos a clientes.</p>
 </section>
+{% endif %}
+{% endif %}
+<div class="de-business-grid">
+{% for grupo in grupos_ejecutivos %}
+<section class="de-business-panel">
+    <header class="de-business-head"><div><h3>{{ grupo.titulo }}</h3><p>{{ grupo.alcance }}</p></div>{% if grupo.url %}<a class="de-business-link" href="{{ grupo.url }}">Consultar módulo <i class="bi bi-chevron-right"></i></a>{% endif %}</header>
+    {% if grupo.tarjetas %}
+    <div class="de-business-kpis">
+    {% for k in grupo.tarjetas %}{% if k.url %}<a href="{{ k.url }}" class="de-kpi de-{{ k.color }} de-business-kpi-link">{% else %}<article class="de-kpi de-{{ k.color }}">{% endif %}<span class="de-kpi-icon"><i class="bi bi-{{ k.icono }}" aria-hidden="true"></i></span><div class="de-kpi-copy"><span>{{ k.titulo }}</span><strong>{{ k.valor }}</strong><small>{{ k.nota }}</small></div>{% if k.url %}<i class="bi bi-chevron-right de-arrow" aria-hidden="true"></i></a>{% else %}</article>{% endif %}{% endfor %}
+    </div>
+    {% endif %}
+    {% if grupo.filas %}
+    <div class="de-business-breakdown"><h4>Distribución por estado</h4>
+    {% for f in grupo.filas %}<div class="de-business-bar"><span>{{ f.etiqueta }}</span><progress value="{{ f.cantidad }}" max="{{ f.total }}" aria-label="{{ f.etiqueta }}: {{ f.cantidad }} de {{ f.total }}"></progress><strong>{{ f.cantidad }}</strong></div>{% endfor %}
+    </div>
+    {% endif %}
+    {% if grupo.nota %}<p class="de-business-note"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ grupo.nota }}</p>{% endif %}
+</section>
+{% endfor %}
+</div>
+    {% endif %}
+
+</section>
+{% if seccion_dashboard == 'capital-humano' %}
 {{ grafica_estados_json|json_script:"grafica-estados-data" }}
 {{ grafica_empresas_json|json_script:"grafica-empresas-data" }}
 {{ grafica_tendencia_json|json_script:"grafica-tendencia-data" }}
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="{% static 'js/modules/direccion/dashboard.js' %}?v=20261120.1"></script>
+<script src="{% static 'js/modules/direccion/dashboard.js' %}?v=20261217.1"></script>
+{% endif %}
 {% endblock %}

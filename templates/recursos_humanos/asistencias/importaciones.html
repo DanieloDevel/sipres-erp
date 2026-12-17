@@ -22,10 +22,11 @@
             <p>Historial de archivos Excel importados desde el biométrico.</p>
         </div>
 
-        <a href="{% url 'recursos_humanos:asistencias_importar_excel' %}?embed=1" class="ui-btn-primary">
-            <i class="bi bi-cloud-arrow-up"></i>
-            Importar Excel
-        </a>
+        {% if puede_importar_asistencia %}
+            <button type="button" class="ui-btn-primary" data-bs-toggle="modal" data-bs-target="#modalImportarAsistencia">
+                <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Importar Excel
+            </button>
+            {% endif %}
     </div>
 
     <div class="ui-card mt-3">
@@ -118,6 +119,10 @@
         </div>
     </div>
 
+{% if puede_importar_asistencia %}
+    {% url "recursos_humanos:asistencias_importar_excel" as accion_importacion %}
+    {% include "recursos_humanos/asistencias/_modal_importar_excel.html" with accion_importacion=accion_importacion origen_importacion="historial" %}
+{% endif %}
 </section>
 
 {% endblock %}

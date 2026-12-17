@@ -134,6 +134,11 @@ urlpatterns = [
         "asistencias/", views.asistencias_diarias_direccion, name="asistencias_diarias"
     ),
     path(
+        "asistencias/importar-excel/",
+        views.asistencias_direccion_importar_excel,
+        name="asistencias_importar_excel",
+    ),
+    path(
         "asistencias/exportar-excel/",
         views.asistencias_direccion_exportar_excel,
         name="asistencias_exportar_excel",

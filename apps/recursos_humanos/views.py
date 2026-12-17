@@ -8039,9 +8039,14 @@ def _procesar_hoja_asistencia(importacion, hoja):
                 registros_con_error += 1
 
             else:
-                estado, observaciones = clasificar_asistencia_por_horario(
+                resultado = clasificar_asistencia_por_horario(
                     trabajador=trabajador, fecha=fecha, checadas=checadas
                 )
+                if isinstance(resultado, dict):
+                    estado = resultado.get("estado", "ERROR")
+                    observaciones = resultado.get("observaciones", "")
+                else:
+                    estado, observaciones = resultado
 
                 if estado == "REGISTRO_INCOMPLETO":
                     registros_incompletos += 1
@@ -8107,13 +8112,29 @@ def asistencias_importaciones(request):
         "recursos_humanos/asistencias/importaciones.html",
         {
             "importaciones": importaciones,
+            "puede_importar_asistencia": usuario_tiene_permiso(request.user, "RRHH", "crear"),
         },
     )
 
 
 @login_required
 @permiso_modulo_required("RRHH", "crear")
+@csrf_protect
+@require_http_methods(["GET", "POST"])
 def asistencias_importar_excel(request):
+    destinos = {
+        "diarias": "recursos_humanos:asistencias_diarias",
+        "historial": "recursos_humanos:asistencias_importaciones",
+    }
+    destino = destinos.get(request.GET.get("origen"))
+    # El retorno modal solo existe para usuarios que también pueden consultar RRHH.
+    if destino and not usuario_tiene_permiso(request.user, "RRHH", "ver"):
+        destino = None
+    return _importar_asistencia_compartida(request, destino=destino)
+
+
+def _importar_asistencia_compartida(request, *, destino=None):
+    """Procesamiento único; solo invocado desde vistas autenticadas y autorizadas."""
     if request.method == "POST":
         form = ImportacionAsistenciaForm(request.POST, request.FILES)
 
@@ -8161,15 +8182,35 @@ def asistencias_importar_excel(request):
                     request,
                     "El archivo de asistencia fue importado y las faltas fueron generadas correctamente.",
                 )
+                if destino:
+                    return redirect(reverse(destino) + "?embed=1")
                 return redirect(
                     "recursos_humanos:asistencias_importacion_detalle", importacion.id
                 )
 
             except Exception as error:
-                messages.error(request, f"No se pudo procesar el archivo: {error}")
+                if isinstance(error, ValidationError):
+                    detalle = " ".join(error.messages)
+                elif isinstance(error, ValueError) and str(error).startswith((
+                    "No se encontró la fila de encabezados.",
+                    "No se encontró la columna requerida:",
+                    "La importación no tiene periodo detectado.",
+                )):
+                    detalle = str(error)
+                else:
+                    detalle = "Revisa el formato del archivo o solicita apoyo a soporte."
+                messages.error(request, f"No se pudo procesar el archivo: {detalle}")
+        elif destino:
+            for errores in form.errors.values():
+                for error in errores:
+                    messages.error(request, str(error))
+        if destino:
+            return redirect(reverse(destino) + "?embed=1&importar=1")
 
     else:
         form = ImportacionAsistenciaForm()
+        if destino:
+            return redirect(reverse(destino) + "?embed=1&importar=1")
 
     return render(
         request,
@@ -8473,6 +8514,7 @@ def asistencias_diarias(request):
             "area_id": area_id,
             "estados_actuales": estados,
             "estados_incidencia_nomina": ESTADOS_INCIDENCIA_NOMINA,
+            "puede_importar_asistencia": usuario_tiene_permiso(request.user, "RRHH", "crear"),
             "busqueda": busqueda,
             "total_registros": total_registros,
             "total_completas": total_completas,

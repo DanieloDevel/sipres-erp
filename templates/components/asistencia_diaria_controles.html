@@ -1,0 +1,4 @@
+<div class="ad-search-date">
+  <label class="ad-search"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Buscar trabajador, ID o área</span><input type="search" data-ad-search placeholder="Buscar trabajador, ID o área..." autocomplete="off" {% if not es_rh %}name="q" form="direccionAsistenciasFilters"{% endif %} value="{% if not es_rh %}{{ busqueda }}{% endif %}"></label>
+  <label class="ad-date"><i class="bi bi-calendar3" aria-hidden="true"></i><span class="visually-hidden">Fecha de asistencia</span><select data-ad-date><option value="">Todas las fechas</option>{% for dia in asistencias_por_dia %}<option value="{{ dia.fecha|date:'Y-m-d' }}">{{ dia.fecha_larga }}</option>{% endfor %}</select></label>
+</div>

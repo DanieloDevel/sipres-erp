@@ -1,0 +1,65 @@
+{% load asistencias_filters %}
+<div class="ad-quick" aria-label="Filtros rápidos de registros cargados">
+  <button type="button" class="ad-chip" data-ad-filter="" aria-pressed="true">Todos <span data-ad-count></span></button>
+  <button type="button" class="ad-chip" data-ad-filter="COMPLETA" aria-pressed="false">Completas <span data-ad-count></span></button>
+  <button type="button" class="ad-chip" data-ad-filter="RETARDO" aria-pressed="false">Retardos <span data-ad-count></span></button>
+  <button type="button" class="ad-chip" data-ad-filter="SIN_TRABAJADOR" aria-pressed="false">Sin trabajador <span data-ad-count></span></button>
+  <button type="button" class="ad-chip" data-ad-filter="REGISTRO_INCOMPLETO" aria-pressed="false">Incompletas <span data-ad-count></span></button>
+  <button type="button" class="ad-chip" data-ad-filter="FALTA" aria-pressed="false">Faltas <span data-ad-count></span></button>
+  <button type="button" class="ad-chip" data-ad-filter="SALIDA_ANTICIPADA" aria-pressed="false">Salidas anticipadas <span data-ad-count></span></button>
+  <button type="button" class="ad-chip" data-ad-filter="NO_LABORABLE" aria-pressed="false">No laborables <span data-ad-count></span></button>
+  <button type="button" class="ad-chip" data-ad-filter="OTROS" aria-pressed="false">Otros <span data-ad-count></span></button>
+  <span class="ad-live" role="status" aria-live="polite" data-ad-live>{{ total_registros }} registros cargados.</span>
+</div>
+<p class="ad-help">Indicadores del periodo consultado. Búsqueda, fecha y filtros rápidos actúan sobre los registros cargados; Excel utiliza los filtros aplicados en el servidor mediante Filtrar.{% if not es_rh %} Pulsa Enter en la búsqueda para consultar el servidor.{% endif %}</p>
+{% for dia in asistencias_por_dia %}
+<section class="ad-day" data-ad-day="{{ dia.fecha|date:'Y-m-d' }}">
+  <header class="ad-day-head">
+    <h2><i class="bi bi-calendar-event" aria-hidden="true"></i> {{ dia.fecha_larga }}</h2>
+    <div class="ad-day-counts" aria-label="Resumen diario">
+      <span class="ad-badge ad-muted" data-ad-daily="">Total: {{ dia.total }}</span>
+      <span class="ad-badge ad-green" data-ad-daily="COMPLETA" hidden></span>
+      <span class="ad-badge ad-amber" data-ad-daily="RETARDO" hidden></span>
+      <span class="ad-badge ad-red" data-ad-daily="SIN_TRABAJADOR" hidden></span>
+      <span class="ad-badge ad-amber" data-ad-daily="REGISTRO_INCOMPLETO" hidden></span>
+      <span class="ad-badge ad-red" data-ad-daily="FALTA" hidden></span>
+      <span class="ad-badge ad-muted" data-ad-daily="OTROS_DIA" hidden></span>
+    </div>
+  </header>
+  <div class="ad-table-wrap" tabindex="0" aria-label="Asistencias del {{ dia.fecha_larga }}">
+    <table class="ad-table">
+      <thead><tr>
+        <th scope="col" aria-sort="none"><button type="button" data-ad-sort>Trabajador <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+        <th scope="col" aria-sort="none"><button type="button" data-ad-sort>ID biométrico <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+        <th scope="col" aria-sort="none"><button type="button" data-ad-sort>Empresa / Área <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+        <th scope="col">Horario actual</th>
+        <th scope="col" aria-sort="none"><button type="button" data-ad-sort>Entrada <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+        <th scope="col" aria-sort="none"><button type="button" data-ad-sort>Salida <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+        <th scope="col">Checadas</th>
+        <th scope="col" aria-sort="none"><button type="button" data-ad-sort>Estado <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+        {% if es_rh %}<th scope="col">Importación</th>{% endif %}
+        <th scope="col">Observaciones</th>
+      </tr></thead>
+      <tbody>
+      {% for asistencia in dia.asistencias %}
+        <tr data-ad-row data-estado="{{ asistencia.estado }}" data-search="{% if asistencia.trabajador %}{{ asistencia.trabajador.nombre_completo }} {{ asistencia.trabajador.puesto.nombre }} {{ asistencia.trabajador.empresa.nombre_comercial }} {{ asistencia.trabajador.area.nombre }}{% else %}{{ asistencia.nombre_biometrico }} {{ asistencia.departamento_biometrico }} {{ asistencia.cargo_biometrico }}{% endif %} {{ asistencia.id_biometrico }}">
+          <td><div class="ad-person"><span class="ad-avatar" aria-hidden="true">{% if asistencia.trabajador %}{{ asistencia.trabajador.nombre_completo|slice:':1' }}{% else %}{{ asistencia.nombre_biometrico|default:'?'|slice:':1' }}{% endif %}</span><div>
+            {% if asistencia.trabajador %}<strong>{{ asistencia.trabajador.nombre_completo }}</strong><small>{{ asistencia.trabajador.puesto.nombre|default:'Sin puesto' }}</small>{% else %}<strong>{{ asistencia.nombre_biometrico|default:'Sin nombre' }}</strong><small>{{ asistencia.cargo_biometrico|default_if_none:'' }}</small>{% endif %}
+          </div></div></td>
+          <td><span class="ad-badge ad-muted">{{ asistencia.id_biometrico }}</span></td>
+          <td>{% if asistencia.trabajador %}<strong>{{ asistencia.trabajador.empresa.nombre_comercial|default:'Sin empresa' }}</strong><small>{{ asistencia.trabajador.area.nombre|default:'Sin área' }}</small>{% else %}<strong>Sin trabajador</strong><small>{{ asistencia.departamento_biometrico|default_if_none:'' }}</small>{% endif %}</td>
+          <td>{% if asistencia.trabajador and asistencia.trabajador.horario_laboral %}<span title="Horario actualmente asignado; no acredita la jornada histórica">{{ asistencia.trabajador.horario_laboral.nombre }}</span>{% else %}—{% endif %}</td>
+          <td class="ad-time">{{ asistencia.hora_entrada|time:'H:i:s'|default:'—' }}</td>
+          <td class="ad-time">{{ asistencia.hora_salida|time:'H:i:s'|default:'—' }}</td>
+          <td><strong>{{ asistencia.cantidad_checadas }}</strong><small>{{ asistencia.checadas_raw|ordenar_horas_biometrico|default:'Sin checadas' }}</small></td>
+          <td><span class="ad-badge {% if asistencia.estado == 'COMPLETA' %}ad-green{% elif asistencia.estado == 'RETARDO' or asistencia.estado == 'SALIDA_ANTICIPADA' or asistencia.estado == 'RETARDO_Y_SALIDA_ANTICIPADA' or asistencia.estado == 'REGISTRO_INCOMPLETO' or asistencia.estado == 'SIN_HORARIO' %}ad-amber{% elif asistencia.estado == 'VACACIONES' or asistencia.estado == 'INCAPACIDAD' or asistencia.estado == 'NO_LABORABLE' or asistencia.estado == 'DESCANSO' or asistencia.estado == 'PERMISO_SIN_GOCE' %}ad-muted{% else %}ad-red{% endif %}"><i class="bi {% if asistencia.estado == 'COMPLETA' %}bi-check-circle{% elif asistencia.estado == 'RETARDO' %}bi-clock{% elif asistencia.estado == 'SIN_TRABAJADOR' %}bi-person-x{% else %}bi-info-circle{% endif %}" aria-hidden="true"></i> {{ asistencia.get_estado_display }}</span></td>
+          {% if es_rh %}<td>{% if asistencia.importacion %}<a class="ad-import" href="{% url 'recursos_humanos:asistencias_importacion_detalle' asistencia.importacion.id %}?embed=1" data-sipres-page-loader="true" data-loader-title="Cargando importación..." data-loader-text="Consultando detalle de la importación biométrica."><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> {{ asistencia.importacion.nombre_archivo_original }}</a>{% else %}<small>Registro automático SiPREs</small>{% endif %}</td>{% endif %}
+          <td class="ad-observation">{{ asistencia.observaciones|default:'—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% empty %}<div class="ad-empty"><i class="bi bi-calendar-x" aria-hidden="true"></i><strong>Sin asistencias</strong><span>No se encontraron registros con los filtros seleccionados.</span></div>{% endfor %}
+<div class="ad-empty" data-ad-empty hidden><i class="bi bi-search" aria-hidden="true"></i><strong>Sin coincidencias</strong><span>Cambia la fecha, el estado o la búsqueda.</span></div>

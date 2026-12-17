@@ -38,13 +38,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const colorGris = "#98a2b3";
     const colorMorado = "#7a5af8";
 
+    const themeStyle = getComputedStyle(document.querySelector('.de-executive') || document.body);
+    const chartText = themeStyle.getPropertyValue('--sipres-text').trim() || '#344054';
+    const chartMuted = themeStyle.getPropertyValue('--sipres-muted').trim() || '#667085';
     const defaultOptions = {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
             legend: {
                 labels: {
-                    color: "#344054",
+                    color: chartText,
                     font: {
                         size: 12,
                         weight: "600",
@@ -92,14 +95,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 datasets: [
                     {
                         data: chartEstadosData.values,
-                        backgroundColor: [
-                            colorVerde,
-                            colorRojo,
-                            colorAmarillo,
-                            colorNaranja,
-                            colorGris,
-                            colorMorado,
-                        ],
+                        backgroundColor: chartEstadosData.colors,
                         borderWidth: 0,
                         hoverOffset: 8,
                     },
@@ -107,23 +103,31 @@ document.addEventListener("DOMContentLoaded", () => {
             },
             options: {
                 ...defaultOptions,
-                cutout: "62%",
+                cutout: "70%",
                 plugins: {
                     ...defaultOptions.plugins,
-                    legend: {
-                        position: "bottom",
-                        labels: {
-                            color: "#344054",
-                            boxWidth: 12,
-                            padding: 14,
-                            font: {
-                                size: 11,
-                                weight: "600",
-                            },
-                        },
-                    },
+                    legend: { display: false },
                 },
             },
+            plugins: [{
+                id: 'deDonutTotal',
+                afterDraw(chart) {
+                    const {ctx, chartArea} = chart;
+                    if (!chartArea) return;
+                    const x = (chartArea.left + chartArea.right) / 2;
+                    const y = (chartArea.top + chartArea.bottom) / 2;
+                    ctx.save();
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = chartText;
+                    ctx.font = '700 23px system-ui';
+                    ctx.fillText(Number(chartEstadosData.total || 0).toLocaleString('es-MX'), x, y - 9);
+                    ctx.fillStyle = chartMuted;
+                    ctx.font = '11px system-ui';
+                    ctx.fillText('Registros', x, y + 12);
+                    ctx.restore();
+                },
+            }],
         });
     }
 
@@ -153,7 +157,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 scales: {
                     x: {
                         ticks: {
-                            color: "#667085",
+                            color: chartMuted,
                             font: {
                                 weight: "600",
                             },
@@ -165,7 +169,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     y: {
                         beginAtZero: true,
                         ticks: {
-                            color: "#667085",
+                            color: chartMuted,
                             precision: 0,
                         },
                         grid: {
@@ -217,8 +221,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 scales: {
                     x: {
                         ticks: {
-                            color: "#667085",
-                            maxRotation: 45,
+                            color: chartMuted,
+                            maxRotation: 40,
+                            maxTicksLimit: 11,
                             minRotation: 0,
                             font: {
                                 size: 10,
@@ -232,7 +237,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     y: {
                         beginAtZero: true,
                         ticks: {
-                            color: "#667085",
+                            color: chartMuted,
                             precision: 0,
                         },
                         grid: {

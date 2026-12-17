@@ -349,59 +349,202 @@
          CUENTA ADMINISTRATIVA
     ========================================================== -->
 
-    <div class="mi-admin-layout">
+    <div class="mi-dashboard-layout">
 
-        <div class="mi-summary-card mi-summary-card-admin">
+        <aside class="mi-sidebar-column">
 
-            <div class="mi-summary-main">
+            <div class="mi-summary-card">
 
-                <span class="mi-eyebrow">
-                    <i class="bi bi-shield-lock"></i>
-                    Cuenta administrativa
-                </span>
+                <div class="mi-summary-main">
 
-                <h1>
-                    Hola,
-                    {{ request.user.get_full_name|default:request.user.username }}
-                </h1>
+                    <span class="mi-eyebrow">
+                        <i class="bi bi-shield-lock"></i>
+                        Cuenta administrativa
+                    </span>
 
-                <p>
-                    Esta cuenta tiene acceso administrativo al sistema,
-                    pero no está vinculada a un trabajador operativo.
-                </p>
+                    <h1>
+                        Hola,
+                        {{ request.user.first_name|default:request.user.get_full_name|default:request.user.username }}
+                    </h1>
+
+                    <p>
+                        {{ request.user.get_full_name|default:request.user.username }}
+                        · Cuenta administrativa sin expediente de trabajador operativo
+                    </p>
+
+                </div>
+
+
+                <div class="mi-summary-time">
+
+                    <div class="mi-summary-time-icon">
+                        <i class="bi bi-clock"></i>
+                    </div>
+
+                    <div>
+                        <div id="miEspacioHora"
+                             class="mi-clock">
+                            --:--:--
+                        </div>
+
+                        <div id="miEspacioFecha"
+                             class="mi-date">
+                            Cargando fecha...
+                        </div>
+                    </div>
+
+                </div>
 
             </div>
 
 
-            <div class="mi-summary-time">
+            <div class="mi-actions-panel">
 
-                <div class="mi-summary-time-icon">
-                    <i class="bi bi-clock"></i>
+                <div class="mi-panel-head">
+
+                    <h2>
+                        <i class="bi bi-lightning-charge"></i>
+                        Accesos rápidos
+                    </h2>
+
+                    <p>
+                        Vista equivalente a la de trabajador. Las acciones laborales permanecen visibles,
+                        pero deshabilitadas mientras la cuenta no tenga expediente asociado.
+                    </p>
+
                 </div>
 
-                <div>
 
-                    <div id="miEspacioHora"
-                         class="mi-clock">
-                        --:--:--
+                <div class="mi-actions-list">
+
+                    <div class="mi-action-card mi-action-disabled"
+                         aria-disabled="true"
+                         title="Disponible solo para cuentas vinculadas a un trabajador.">
+
+                        <i class="bi bi-calendar-check"></i>
+
+                        <div>
+                            <strong>Mis solicitudes</strong>
+
+                            <span>
+                                Vacaciones y permisos laborales
+                            </span>
+                        </div>
+
                     </div>
 
-                    <div id="miEspacioFecha"
-                         class="mi-date">
-                        Cargando fecha...
+
+                    <div class="mi-action-card mi-action-disabled"
+                         aria-disabled="true"
+                         title="Disponible solo para cuentas vinculadas a un trabajador.">
+
+                        <i class="bi bi-file-earmark-ruled"></i>
+
+                        <div>
+                            <strong>Reglamento interno</strong>
+
+                            <span>
+                                Consultar el reglamento vigente
+                            </span>
+                        </div>
+
+                    </div>
+
+
+                    <div class="mi-action-card mi-action-disabled"
+                         aria-disabled="true"
+                         title="Disponible solo para cuentas vinculadas a un trabajador.">
+
+                        <i class="bi bi-diagram-3"></i>
+
+                        <div>
+                            <strong>Ver organigrama</strong>
+
+                            <span>
+                                Requiere empresa y expediente de trabajador
+                            </span>
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="mi-sensitive-section">
+
+                    <div class="mi-sensitive-heading">
+
+                        <span>
+                            <i class="bi bi-shield-exclamation"></i>
+                            Acción sensible
+                        </span>
+
+                    </div>
+
+
+                    <div class="mi-action-card mi-action-sensitive mi-action-disabled"
+                         aria-disabled="true"
+                         title="La renuncia voluntaria solo aplica a cuentas con expediente de trabajador.">
+
+                        <i class="bi bi-door-open"></i>
+
+                        <div>
+                            <strong>Iniciar trámite de renuncia</strong>
+
+                            <span>
+                                Acceder al proceso de renuncia voluntaria
+                            </span>
+                        </div>
+
+                        <i class="bi bi-chevron-right mi-action-arrow"></i>
+
                     </div>
 
                 </div>
 
             </div>
 
-        </div>
+        </aside>
 
 
-        <div class="mi-card mi-calendar-card sipres-panel">
-            <div class="mi-card-header sipres-panel__header"><div><span class="mi-calendar-eyebrow"><i class="bi bi-calendar2-week"></i> Agenda personal</span><h2>Mi calendario</h2><p>Eventos personales y, cuando tus permisos lo permiten, programación operativa de servicios. Las funciones laborales requieren expediente de trabajador.</p></div><button type="button" class="sipres-btn sipres-btn-primary" data-bs-toggle="modal" data-bs-target="#modalEventoPersonal"><i class="bi bi-plus-circle"></i> Evento personal</button></div>
-            <div id="miEspacioCalendar" class="sipres-panel__body" data-events-url="{% url 'mi_espacio:calendario_eventos' %}" data-create-url="{% url 'mi_espacio:calendario_evento_crear' %}" data-delete-url-template="/mi-espacio/calendario/personal/0/eliminar/"></div>
-        </div>
+        <main class="mi-content-column">
+
+            <div class="mi-card mi-calendar-card sipres-panel">
+
+                <div class="mi-card-header sipres-panel__header">
+
+                    <div>
+
+                        <span class="mi-calendar-eyebrow">
+                            <i class="bi bi-calendar2-week"></i>
+                            Agenda personal
+                        </span>
+
+                        <h2>
+                            Mi calendario
+                        </h2>
+
+                        <p>
+                            Días laborables, vacaciones, días no laborables,
+                            memorándums, servicios programados y próximos eventos.
+                        </p>
+
+                    </div>
+
+                    <button type="button" class="sipres-btn sipres-btn-primary" data-bs-toggle="modal" data-bs-target="#modalEventoPersonal"><i class="bi bi-plus-circle"></i> Evento personal</button>
+
+                </div>
+
+
+                <div id="miEspacioCalendar" class="sipres-panel__body"
+                     data-events-url="{% url 'mi_espacio:calendario_eventos' %}"
+                     data-create-url="{% url 'mi_espacio:calendario_evento_crear' %}"
+                     data-delete-url-template="/mi-espacio/calendario/personal/0/eliminar/">
+                </div>
+
+            </div>
+
+        </main>
 
     </div>
 

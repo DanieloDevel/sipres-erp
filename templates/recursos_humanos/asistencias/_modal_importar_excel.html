@@ -1,0 +1,39 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/importar_asistencia_modal.css' %}?v=20261217.2">
+<div class="modal fade sipres-modal" id="modalImportarAsistencia" tabindex="-1" aria-labelledby="tituloImportarAsistencia" aria-hidden="true" data-reabrir="{% if request.GET.importar == '1' %}true{% else %}false{% endif %}">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <form method="post" action="{{ accion_importacion }}?embed=1{% if origen_importacion %}&amp;origen={{ origen_importacion }}{% endif %}" enctype="multipart/form-data" data-loader="true" data-loader-title="Procesando archivo..." data-loader-text="Leyendo el Excel biométrico y generando asistencias. No cierres esta pestaña.">
+        {% csrf_token %}
+        <div class="modal-header">
+          <div class="sipres-modal__heading">
+            <span class="sipres-modal__icon" aria-hidden="true"><i class="bi bi-cloud-arrow-up"></i></span>
+            <h2 class="sipres-modal__title" id="tituloImportarAsistencia">Importar Excel biométrico</h2>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted">Selecciona el archivo exportado desde el biométrico.</p>
+          <div class="asistencia-dropzone" data-asistencia-dropzone>
+            <span class="asistencia-dropzone__icon" aria-hidden="true"><i class="bi bi-cloud-arrow-up"></i></span>
+            <strong class="asistencia-dropzone__title">Arrastra y suelta tu Excel aquí</strong>
+            <span class="small asistencia-dropzone__hint">o selecciónalo desde tu dispositivo</span>
+            <input class="visually-hidden" id="archivoAsistenciaModal" type="file" name="archivo" accept=".xlsx" required aria-describedby="ayudaArchivoAsistencia estadoArchivoAsistencia">
+            <label class="asistencia-dropzone__selector" for="archivoAsistenciaModal"><i class="bi bi-folder2-open" aria-hidden="true"></i> Seleccionar archivo</label>
+            <span class="small text-muted" id="ayudaArchivoAsistencia">Un archivo .xlsx · máximo 15 MB</span>
+            <span id="estadoArchivoAsistencia" class="small" role="status" aria-live="polite"></span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-asistencia-quitar hidden>Quitar archivo</button>
+          </div>
+          <div class="alert alert-info mt-3 mb-0 small">
+            El sistema ordena las checadas, utiliza la primera como entrada y la última como salida, y aplica las reglas vigentes de asistencia.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="ui-btn-light" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="ui-btn-primary"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Procesar archivo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script src="{% static 'js/modules/recursos_humanos/importar_asistencia_modal.js' %}?v=20261217.2" defer></script>

@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
+from django.views.decorators.csrf import csrf_protect
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -29,6 +30,7 @@ from apps.recursos_humanos.services.vacaciones_service import (
     rechazar_solicitud_vacaciones,
 )
 from apps.recursos_humanos.views import (
+    _importar_asistencia_compartida,
     obtener_accion_sugerida_asistencia,
     obtener_asistencias_filtradas,
     obtener_nombre_dia,
@@ -833,6 +835,7 @@ def asistencias_diarias_direccion(request):
 
     return render(request, 'direccion/asistencias/diarias.html', {
         'asistencias_por_dia': asistencias_por_dia,
+        'puede_importar_asistencia': usuario_tiene_permiso(request.user, 'DIRECCION', 'crear'),
 
         'trabajadores': trabajadores,
         'empresas': empresas,
@@ -858,6 +861,15 @@ def asistencias_diarias_direccion(request):
         'total_sin_trabajador': total_sin_trabajador,
         'total_sin_horario': total_sin_horario,
     })
+
+@login_required
+@permiso_modulo_required('DIRECCION', 'ver')
+@permiso_modulo_required('DIRECCION', 'crear')
+@csrf_protect
+@require_POST
+def asistencias_direccion_importar_excel(request):
+    return _importar_asistencia_compartida(request, destino='direccion:asistencias_diarias')
+
 
 @login_required
 @permiso_modulo_required('DIRECCION', 'ver')
@@ -1217,9 +1229,63 @@ def asistencias_direccion_exportar_excel(request):
 
     return response
 
+def _dashboard_distribucion_asistencias(conteos):
+    """Cada registro aparece en una sola categoría, incluso los estados desconocidos."""
+    grupos = (
+        ('Completas', '#12b76a', ('COMPLETA',)),
+        ('Faltas', '#f04438', ('FALTA',)),
+        ('Retardos', '#f79009', ('RETARDO',)),
+        ('Salidas anticipadas', '#fb6514', ('SALIDA_ANTICIPADA',)),
+        ('Retardo y salida', '#b45309', ('RETARDO_Y_SALIDA_ANTICIPADA',)),
+        ('Incompletas', '#98a2b3', ('REGISTRO_INCOMPLETO',)),
+        ('Incapacidades', '#7a5af8', ('INCAPACIDAD',)),
+        ('Descanso / no laborable', '#64748b', ('DESCANSO', 'NO_LABORABLE')),
+        ('Vacaciones / permisos', '#0891b2', ('VACACIONES', 'PERMISO_SIN_GOCE')),
+        ('Registros por corregir', '#b91c1c', ('SIN_TRABAJADOR', 'SIN_HORARIO', 'ERROR', 'DUPLICADO')),
+    )
+    datos = [(label, color, sum(conteos.get(e, 0) for e in estados))
+             for label, color, estados in grupos]
+    conocidos = {e for _, _, estados in grupos for e in estados}
+    otros = sum(n for e, n in conteos.items() if e not in conocidos)
+    if otros:
+        datos.append(('Otros estados', '#475569', otros))
+    datos = [(label, color, n) for label, color, n in datos if n > 0]
+    total = sum(n for _, _, n in datos)
+    return {
+        'labels': [label for label, _, _ in datos],
+        'values': [n for _, _, n in datos],
+        'colors': [color for _, color, _ in datos],
+        'total': total,
+        'detalle': [{'label': label, 'color': color, 'cantidad': n,
+                     'porcentaje': n * 100 / total if total else 0}
+                    for label, color, n in datos],
+    }
+
+
 @login_required
 @permiso_modulo_required('DIRECCION', 'ver')
 def dashboard_ejecutivo(request):
+    seccion = request.GET.get('seccion', '').strip()
+    secciones = ('resumen', 'comercial', 'operacion', 'capital-humano')
+    if seccion not in secciones:
+        # Los enlaces anteriores con filtros de asistencia conservan su significado.
+        seccion = ('capital-humano' if any(request.GET.get(k) for k in
+                   ('fecha_inicio', 'fecha_fin', 'empresa')) else 'resumen')
+    if seccion != 'capital-humano':
+        contexto = {'seccion_dashboard': seccion}
+        if seccion == 'resumen':
+            from .dashboard_indicadores import resumen
+            contexto.update(resumen(request.user))
+        elif seccion == 'comercial':
+            from .dashboard_indicadores import comercial
+            contexto.update(comercial(request.user, request.GET))
+        elif seccion == 'operacion':
+            from .dashboard_indicadores import operacion, detalle_prestamos_herramientas
+            contexto.update(operacion(request.user))
+            if request.GET.get('detalle') == 'prestamos-herramientas':
+                contexto.update(detalle_prestamos_herramientas(request.user, request.GET))
+        return render(request, 'direccion/dashboard/ejecutivo.html', contexto)
+
     hoy = timezone.localdate()
 
     fecha_inicio = request.GET.get('fecha_inicio', '').strip()
@@ -1298,24 +1364,8 @@ def dashboard_ejecutivo(request):
     ).count()
     total_incompletas = asistencias.filter(estado='REGISTRO_INCOMPLETO').count()
     total_incapacidades = asistencias.filter(estado='INCAPACIDAD').count()
-    grafica_estados = {
-        'labels': [
-            'Completas',
-            'Faltas',
-            'Retardos',
-            'Salidas anticipadas',
-            'Incompletas',
-            'Incapacidades',
-        ],
-        'values': [
-            total_completas,
-            total_faltas,
-            total_retardos,
-            total_salidas_anticipadas,
-            total_incompletas,
-            total_incapacidades,
-        ],
-    }
+    conteos_estados = dict(asistencias.order_by().values('estado').annotate(n=Count('pk')).values_list('estado', 'n'))
+    grafica_estados = _dashboard_distribucion_asistencias(conteos_estados)
     total_no_laborables = asistencias.filter(estado='NO_LABORABLE').count()
     total_sin_trabajador = asistencias.filter(estado='SIN_TRABAJADOR').count()
     total_sin_horario = asistencias.filter(estado='SIN_HORARIO').count()
@@ -1392,7 +1442,7 @@ def dashboard_ejecutivo(request):
         ).count()
         incompletas = asistencias_trabajador.filter(estado='REGISTRO_INCOMPLETO').count()
 
-        total = faltas + retardos + salidas + incompletas
+        total = asistencias_trabajador.filter(estado__in=estados_incidencia).count()
 
         if total > 0:
             top_trabajadores.append({
@@ -1467,6 +1517,7 @@ def dashboard_ejecutivo(request):
     }
 
     return render(request, 'direccion/dashboard/ejecutivo.html', {
+        'seccion_dashboard': seccion,
         'fecha_inicio': fecha_inicio,
         'fecha_fin': fecha_fin,
         'empresa_id': empresa_id,

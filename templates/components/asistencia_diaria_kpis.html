@@ -1,0 +1,7 @@
+{% load asistencias_filters %}
+<div class="ad-kpis" aria-label="Resumen del periodo consultado">
+  <article class="ad-kpi"><span class="ad-icon ad-blue"><i class="bi bi-table" aria-hidden="true"></i></span><div><span>Total registros</span><strong>{{ total_registros }}</strong></div></article>
+  <article class="ad-kpi"><span class="ad-icon ad-green"><i class="bi bi-check-circle" aria-hidden="true"></i></span><div><span>Completas</span><strong>{{ total_completas }}</strong></div><small data-ad-ratio="{{ total_completas }}"></small></article>
+  <article class="ad-kpi"><span class="ad-icon ad-amber"><i class="bi bi-clock-history" aria-hidden="true"></i></span><div><span>Retardos</span><strong>{{ total_retardos }}</strong></div><small data-ad-ratio="{{ total_retardos }}"></small></article>
+  <article class="ad-kpi"><span class="ad-icon ad-red"><i class="bi bi-person-x" aria-hidden="true"></i></span><div><span>Sin trabajador</span><strong>{{ total_sin_trabajador }}</strong></div><small data-ad-ratio="{{ total_sin_trabajador }}"></small></article>
+</div>
