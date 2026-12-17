@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 from .models import ExpedienteLicitacion, RequisitoDocumentalLicitacion as Requisito, VersionDocumentoLicitacion as Version
 from .services.permisos import exigir_permiso
 from apps.sistema.services.permisos_service import usuario_tiene_permiso
-from apps.core.validadores_archivos import validar_archivo_privado
+from apps.core.validadores_archivos import validar_archivo_privado, validar_paquete_ooxml
 
 SUGERENCIAS = {
     'BASES': ['Convocatoria o invitación', 'Bases de licitación'],
@@ -38,19 +38,7 @@ def validar_documento(f):
     formatos = {'.docx':'word/document.xml', '.xlsx':'xl/workbook.xml', '.pptx':'ppt/presentation.xml'}
     if ext not in formatos:
         raise ValidationError('Usa PDF, DOCX, XLSX, PPTX, JPG, PNG o WEBP.')
-    try:
-        f.seek(0)
-        with ZipFile(f) as z:
-            nombres = set(z.namelist())
-            if '[Content_Types].xml' not in nombres or formatos[ext] not in nombres:
-                raise ValidationError('El archivo no corresponde al formato seleccionado.')
-            if any('vbaproject' in n.lower() for n in nombres):
-                raise ValidationError('No se permiten documentos con macros.')
-    except (BadZipFile, OSError, ValueError) as exc:
-        raise ValidationError('El documento está dañado o no es válido.') from exc
-    finally:
-        f.seek(0)
-    return f
+    return validar_paquete_ooxml(f, formatos[ext])
 
 
 class RequisitoForm(forms.Form):

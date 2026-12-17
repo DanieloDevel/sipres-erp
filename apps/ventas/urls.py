@@ -488,6 +488,7 @@ _RUTAS_COTIZACION_TRABAJO = {
     "cotizacion_validar_ajax", "cotizacion_detalles_guardar_cambios_ajax",
     "cotizacion_duplicado_aceptar_ajax", "cotizacion_duplicado_eliminar_ajax",
     "cotizacion_copiar_nueva_version",
+    "cotizacion_adicional_importar", "cotizacion_adicional_importar_varios",
 }
 _RUTAS_DETALLE_TRABAJO = {
     "cotizacion_detalle_delete", "cotizacion_detalle_update",

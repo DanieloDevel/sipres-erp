@@ -36,7 +36,9 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_POST, require_safe
+from django.views.decorators.http import require_POST, require_safe, require_http_methods
+from django.views.decorators.csrf import csrf_protect
+from django.http import HttpResponseBadRequest
 from apps.core.respuestas_archivos import respuesta_archivo_privado
 from apps.recursos_humanos.forms import RenunciaVoluntariaEmpleadoForm
 from apps.recursos_humanos.models import (
@@ -48,6 +50,7 @@ from apps.recursos_humanos.services.renuncias_service import (
     generar_renuncia_voluntaria_docx,
 )
 from apps.recursos_humanos.services.intenciones_renuncia_service import (
+    ESTADOS_ABIERTOS,
     obtener_o_crear_intencion_abierta,
 )
 from apps.sistema.models import NotificacionSistema
@@ -130,6 +133,7 @@ def obtener_trabajador_usuario(usuario):
     return trabajador
 
 
+@transaction.atomic
 def obtener_o_crear_intencion_renuncia(usuario, trabajador):
     intencion, creada = obtener_o_crear_intencion_abierta(
         trabajador=trabajador,
@@ -140,7 +144,7 @@ def obtener_o_crear_intencion_renuncia(usuario, trabajador):
 
     crear_notificacion_sistema(
         titulo="Intención de renuncia",
-        mensaje=f"{trabajador.nombre_completo} ingresó al apartado de renuncia voluntaria.",
+        mensaje=f"{trabajador.nombre_completo} confirmó que desea iniciar el proceso de renuncia voluntaria.",
         tipo=NotificacionSistema.TipoNotificacion.ALERTA,
         modulo_origen="RECURSOS_HUMANOS",
         modulo_destino=NotificacionSistema.ModuloDestino.DIRECCION,
@@ -155,7 +159,15 @@ def obtener_o_crear_intencion_renuncia(usuario, trabajador):
     return intencion
 
 
+def consultar_intencion_renuncia(trabajador):
+    return IntencionRenuncia.objects.filter(
+        trabajador=trabajador, activo=True, estado__in=ESTADOS_ABIERTOS,
+    ).order_by("-fecha_ingreso", "-id").first()
+
+
 @login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+@csrf_protect
 def renuncia_inicio(request):
     trabajador = obtener_trabajador_usuario(request.user)
 
@@ -170,10 +182,21 @@ def renuncia_inicio(request):
         .first()
     )
 
+    if request.method == "POST":
+        if request.POST.get("accion") != "iniciar":
+            return HttpResponseBadRequest("Acción de renuncia no válida.")
+        if renuncia_existente:
+            return redirect("mi_espacio:renuncia_detail", pk=renuncia_existente.pk)
+        if not trabajador.activo:
+            messages.error(request, "No puedes iniciar una renuncia con un expediente inactivo.")
+            return redirect("mi_espacio:renuncia_inicio")
+        obtener_o_crear_intencion_renuncia(request.user, trabajador)
+        return redirect("mi_espacio:renuncia_create")
+
     intencion = (
         renuncia_existente.intencion_renuncia
         if renuncia_existente and renuncia_existente.intencion_renuncia_id
-        else obtener_o_crear_intencion_renuncia(request.user, trabajador)
+        else consultar_intencion_renuncia(trabajador)
     )
 
     return render(
@@ -188,6 +211,8 @@ def renuncia_inicio(request):
 
 
 @login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+@csrf_protect
 def renuncia_create(request):
     trabajador = obtener_trabajador_usuario(request.user)
 
@@ -206,7 +231,10 @@ def renuncia_create(request):
         messages.info(request, "Ya tienes una renuncia voluntaria registrada.")
         return redirect(f"/mi-espacio/renuncia/{renuncia_existente.id}/")
 
-    intencion = obtener_o_crear_intencion_renuncia(request.user, trabajador)
+    intencion = consultar_intencion_renuncia(trabajador)
+    if not trabajador.activo or intencion is None:
+        messages.info(request, "Confirma primero que deseas continuar con la renuncia.")
+        return redirect("mi_espacio:renuncia_inicio")
 
     if request.method == "POST":
         form = RenunciaVoluntariaEmpleadoForm(request.POST, trabajador=trabajador)

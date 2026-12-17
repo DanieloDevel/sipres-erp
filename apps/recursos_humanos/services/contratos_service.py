@@ -5,8 +5,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files import File
 from django.utils import timezone
-from docxtpl import DocxTemplate
-from jinja2 import Environment, StrictUndefined
+from .plantillas_seguras_service import abrir_plantilla_segura, renderizar_plantilla
 
 from apps.recursos_humanos.models import ContratoTrabajador, PlantillaDocumento
 from .plantillas_service import empresa_del_trabajador, obtener_plantilla_para_empresa
@@ -280,11 +279,8 @@ def _renderizar_y_guardar_contrato(
         raise ValueError('La plantilla seleccionada no tiene archivo.')
 
     trabajador = contrato.trabajador
-    documento = DocxTemplate(plantilla.archivo.path)
-    entorno_jinja = (
-        Environment(undefined=StrictUndefined) if variables_estrictas else None
-    )
-    documento.render(contexto, jinja_env=entorno_jinja)
+    documento = abrir_plantilla_segura(plantilla.archivo)
+    renderizar_plantilla(documento, contexto, variables_estrictas=variables_estrictas)
 
     output_dir = Path(settings.MEDIA_ROOT) / 'recursos_humanos' / 'contratos' / 'generados'
     output_dir.mkdir(parents=True, exist_ok=True)

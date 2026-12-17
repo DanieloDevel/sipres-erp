@@ -74,8 +74,8 @@
     <div class="entrega-interna-panel__body">
       <div class="entrega-interna-evidencias">
         {% for evidencia in entrega.evidencias.all %}
-        <a href="{{ evidencia.archivo.url }}" target="_blank" rel="noopener noreferrer">
-          <img src="{{ evidencia.archivo.url }}" alt="Evidencia de entrega" loading="lazy">
+        <a href="{% url 'archivo_privado' modulo='ALMACEN' nombre=evidencia.archivo.name %}" target="_blank" rel="noopener noreferrer">
+          <img src="{% url 'archivo_privado' modulo='ALMACEN' nombre=evidencia.archivo.name %}" alt="Evidencia de entrega" loading="lazy">
           <span><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver fotografía completa</span>
         </a>
         {% endfor %}

@@ -17,7 +17,14 @@ def safe_navigation_url(value):
     """Return a local, non-sensitive URL suitable for workspace navigation."""
     if not value:
         return ""
-    parsed = urlsplit(str(value))
+    raw = str(value)
+    # urlsplit normaliza ciertas entradas que el navegador interpreta distinto.
+    if not raw.startswith("/") or raw.startswith("//") or "\\" in raw or any(ord(c) < 32 or ord(c) == 127 for c in raw):
+        return ""
+    try:
+        parsed = urlsplit(raw)
+    except ValueError:
+        return ""
     if (parsed.scheme or parsed.netloc or "\\" in parsed.path
             or not parsed.path.startswith("/") or parsed.path.startswith("//")):
         return ""

@@ -17,7 +17,7 @@
 
         <form method="post"
             action="{% url 'accounts:logout' %}"
-            class="sidebar-mobile-logout-form">
+            class="sidebar-mobile-logout-form js-sipres-logout-form">
             {% csrf_token %}
             <button class="sidebar-mobile-logout-btn"
                     type="submit"

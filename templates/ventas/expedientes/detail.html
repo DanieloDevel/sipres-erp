@@ -42,7 +42,7 @@
 
         <div class="ui-header-actions">
 
-            {% if puede_editar_ventas and not expediente_cerrado %}
+            {% if puede_editar_ventas and alcance_edicion_expediente and not expediente_cerrado %}
                 <a href="{% url 'ventas:expediente_update' expediente.pk %}?embed=1"
                    class="btn btn-primary">
                     <i class="bi bi-pencil-square"></i>
@@ -440,7 +440,7 @@
         <p class="expediente-request-text">{{ expediente.descripcion_solicitud }}</p>
 
         {% if expediente.documento_requerimientos %}
-            <a href="{{ expediente.documento_requerimientos.url }}"
+            <a href="{% url 'archivo_privado' modulo='VENTAS' nombre=expediente.documento_requerimientos.name %}"
                target="_blank"
                class="btn btn-outline-primary">
                 <i class="bi bi-file-earmark-text"></i>

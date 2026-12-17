@@ -70,7 +70,7 @@
                         <td class="ui-actions">
                             <div class="ui-actions-inner">
 
-                                {% if puede_autorizar_sistema %}<a href="{% url 'sistema:rol_permisos_update' rol.id %}?embed=1"
+                                {% if user.is_superuser %}<a href="{% url 'sistema:rol_permisos_update' rol.id %}?embed=1"
                                 title="Editar permisos"
                                 data-open-tab="true"
                                 data-tab-id="sistema-rol-permisos-{{ rol.id }}"

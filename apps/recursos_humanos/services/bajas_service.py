@@ -1,4 +1,8 @@
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.contrib.auth import get_user_model
+from django.db.models import Q
+from apps.sistema.models import PerfilUsuarioSistema, PermisoUsuarioModulo
+from .cuentas_trabajador_service import _roles_administrativos, _filtro_facultades_administrativas
 from django.db import transaction
 from apps.sistema.services.auditoria_rrhh import registrar_evento_rrhh
 from django.utils import timezone
@@ -51,6 +55,31 @@ def obtener_participaciones_colectivas_pendientes(trabajador):
     )
 
 
+def _exigir_autoridad_para_baja(trabajador, actor):
+    """La baja laboral no debe eludir la protección de cuentas administrativas."""
+    if not actor.is_authenticated or not actor.is_active:
+        raise PermissionDenied("Cuenta no autorizada.")
+    perfiles = list(PerfilUsuarioSistema.objects.select_for_update().filter(
+        Q(trabajador_id=trabajador.pk) | Q(usuario_id=trabajador.usuario_id)
+    ))
+    ids = {perfil.usuario_id for perfil in perfiles}
+    if trabajador.usuario_id:
+        ids.add(trabajador.usuario_id)
+    if actor.pk in ids:
+        raise PermissionDenied("No se permite confirmar la baja de la propia cuenta.")
+    if actor.is_superuser or not ids:
+        return
+    usuarios = get_user_model().objects.select_for_update().filter(pk__in=ids)
+    protegido = any(u.is_superuser or u.is_staff or u.groups.exists() or u.user_permissions.exists() for u in usuarios)
+    for perfil in perfiles:
+        roles = [perfil.rol_id, *perfil.roles_adicionales.values_list("pk", flat=True)]
+        protegido |= _roles_administrativos(roles) or PermisoUsuarioModulo.objects.filter(
+            _filtro_facultades_administrativas(), perfil=perfil, modulo__clave="SISTEMA"
+        ).exists()
+    if protegido:
+        raise PermissionDenied("La baja de una cuenta administrativa requiere un superusuario autorizado.")
+
+
 @transaction.atomic
 def confirmar_baja_trabajador(baja, usuario_confirma):
     """
@@ -93,7 +122,8 @@ def confirmar_baja_trabajador(baja, usuario_confirma):
             'resguardos individuales o colectivos pendientes de resolver.'
         )
 
-    trabajador = baja.trabajador
+    trabajador = Trabajador.objects.select_for_update().get(pk=baja.trabajador_id)
+    _exigir_autoridad_para_baja(trabajador, usuario_confirma)
 
     baja.estado = BajaTrabajador.EstadoBaja.CONFIRMADA
     baja.confirmado_por = usuario_confirma

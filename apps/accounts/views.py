@@ -9,10 +9,10 @@ from .forms import CambioPasswordInicialForm
 from .forms import RecuperacionTrabajadorForm, RestablecerPasswordForm
 from .tokens import token_recuperacion
 from django.contrib.auth.views import PasswordResetView, PasswordResetConfirmView
-from django.core.cache import cache
 from django.db import transaction
 from django.http import HttpResponseRedirect
-from django.utils.crypto import salted_hmac
+from django.db import DatabaseError
+from .limites import permitir_recuperacion
 
 
 class RecuperarPasswordView(PasswordResetView):
@@ -25,16 +25,12 @@ class RecuperarPasswordView(PasswordResetView):
 
     def form_valid(self, form):
         correo = form.cleaned_data["email"].strip().casefold()
-        origen = self.request.META.get("REMOTE_ADDR", "")
-        clave_correo = "reset-correo:" + salted_hmac("reset", correo).hexdigest()
-        clave_ip = "reset-ip:" + salted_hmac("reset", origen).hexdigest()
-        cache.add(clave_ip, 0, timeout=900)
         try:
-            intentos = cache.incr(clave_ip)
-        except ValueError:
-            intentos = 1
-            cache.set(clave_ip, intentos, timeout=900)
-        if intentos > 10 or not cache.add(clave_correo, True, timeout=60):
+            permitido = permitir_recuperacion(self.request, correo)
+        except DatabaseError:
+            # No enviar correo si el control de seguridad no está disponible.
+            permitido = False
+        if not permitido:
             return HttpResponseRedirect(self.get_success_url())
         return super().form_valid(form)
 
@@ -49,26 +45,6 @@ class RestablecerPasswordView(PasswordResetConfirmView):
 class SiPREsLoginView(LoginView):
     template_name = "accounts/login.html"
     redirect_authenticated_user = True
-
-    def _clave_intentos(self):
-        username = (self.request.POST.get("username") or "").strip().casefold()
-        ip = self.request.META.get("REMOTE_ADDR", "")
-        return "login:" + salted_hmac("login-intentos", f"{username}|{ip}").hexdigest()
-
-    def form_invalid(self, form):
-        clave = self._clave_intentos()
-        intentos = cache.get(clave, 0) + 1
-        cache.set(clave, intentos, timeout=900)
-        if intentos >= 8:
-            form.add_error(None, "Demasiados intentos. Espera unos minutos antes de volver a intentar.")
-        return super().form_invalid(form)
-
-    def form_valid(self, form):
-        if cache.get(self._clave_intentos(), 0) >= 8:
-            form.add_error(None, "Demasiados intentos. Espera unos minutos antes de volver a intentar.")
-            return self.form_invalid(form)
-        cache.delete(self._clave_intentos())
-        return super().form_valid(form)
 
     def get_success_url(self):
         perfil = getattr(
@@ -95,22 +71,10 @@ class SiPREsLogoutView(LogoutView):
         "accounts:login"
     )
 
-    def dispatch(
-        self,
-        request,
-        *args,
-        **kwargs,
-    ):
-        messages.info(
-            request,
-            "Sesión cerrada correctamente.",
-        )
-
-        return super().dispatch(
-            request,
-            *args,
-            **kwargs,
-        )
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        messages.info(request, "Sesión cerrada correctamente.")
+        return response
 
 
 @login_required

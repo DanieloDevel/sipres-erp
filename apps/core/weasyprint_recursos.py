@@ -5,8 +5,27 @@ from urllib.parse import unquote, urlsplit
 
 from django.conf import settings
 from django.contrib.staticfiles import finders
-from weasyprint import default_url_fetcher
-from weasyprint.urls import URLFetchingError
+from weasyprint.urls import URLFetcher, URLFetchingError
+
+
+def default_url_fetcher(url):
+    """Delegación local a la API pública nueva; nombre conservado para pruebas."""
+    return URLFetcher().fetch(url)
+
+
+class _PolicyURLFetcher(URLFetcher):
+    """Adapta la política de SiPREs al contrato de WeasyPrint 68–70."""
+
+    def __init__(self, policy):
+        super().__init__()
+        self._policy = policy
+
+    def fetch(self, url, headers=None):
+        # No propagar encabezados externos al acceso local.
+        return self._policy(url)
+
+    def __call__(self, url):
+        return self.fetch(url)
 
 
 def _ruta_estatica_relativa(url):
@@ -83,4 +102,4 @@ def crear_url_fetcher_estaticos(*, base_url):
         # WeasyPrint sin realizar tráfico HTTP ni desactivar TLS.
         return default_url_fetcher(path.as_uri())
 
-    return fetcher
+    return _PolicyURLFetcher(fetcher)

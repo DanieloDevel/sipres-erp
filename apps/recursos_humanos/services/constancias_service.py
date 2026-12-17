@@ -3,7 +3,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.files import File
 from django.utils import timezone
-from docxtpl import DocxTemplate
+from .plantillas_seguras_service import abrir_plantilla_segura, renderizar_plantilla
 
 from apps.recursos_humanos.models import PlantillaDocumento, ConstanciaLaboral
 from .plantillas_service import empresa_del_trabajador, obtener_plantilla_para_empresa
@@ -110,10 +110,10 @@ def generar_constancia_docx(constancia: ConstanciaLaboral):
     if not plantilla.archivo:
         raise ValueError('La plantilla de constancia laboral no tiene archivo asociado.')
 
-    documento = DocxTemplate(plantilla.archivo.path)
+    documento = abrir_plantilla_segura(plantilla.archivo)
 
     contexto = construir_contexto_constancia(constancia)
-    documento.render(contexto)
+    renderizar_plantilla(documento, contexto)
 
     output_dir = Path(settings.MEDIA_ROOT) / 'recursos_humanos' / 'constancias' / 'generadas'
     output_dir.mkdir(parents=True, exist_ok=True)

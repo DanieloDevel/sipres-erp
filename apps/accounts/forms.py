@@ -1,5 +1,6 @@
 from django.contrib.auth.forms import SetPasswordForm, PasswordResetForm
 from django.db import transaction
+from .tokens import usuarios_elegibles_recuperacion
 
 
 class RecuperacionTrabajadorForm(PasswordResetForm):
@@ -11,25 +12,7 @@ class RecuperacionTrabajadorForm(PasswordResetForm):
         })
 
     def get_users(self, email):
-        from apps.recursos_humanos.models import Trabajador
-
-        trabajadores = list(Trabajador.objects.select_related(
-            "usuario", "usuario__perfil_sistema"
-        ).filter(correo__iexact=email.strip(), usuario__isnull=False,
-                 activo=True, usuario__is_active=True).exclude(
-                     estado_laboral__in=["BAJA", "FINIQUITADO"]
-                 )[:2])
-        # Un correo compartido requiere aclarar la identidad con RH.
-        if len(trabajadores) != 1:
-            return []
-        trabajador = trabajadores[0]
-        usuario = trabajador.usuario
-        perfil = getattr(usuario, "perfil_sistema", None)
-        if (not trabajador.activo or trabajador.estado_laboral in ("BAJA", "FINIQUITADO")
-                or not usuario.is_active or not usuario.has_usable_password()
-                or (perfil and not perfil.activo)):
-            return []
-        return [usuario]
+        return usuarios_elegibles_recuperacion(email)
 
     def send_mail(self, subject_template_name, email_template_name, context,
                   from_email, to_email, html_email_template_name=None):

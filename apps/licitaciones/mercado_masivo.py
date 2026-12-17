@@ -64,14 +64,17 @@ class ImportForm(forms.Form):
         if bool(d.get('archivo'))==bool(d.get('tabla')): raise ValidationError('Selecciona un Excel o pega una tabla, no ambos.')
         return d
 
+from apps.core.validadores_archivos import validar_paquete_ooxml
+
+
 def leer(d):
     f=d.get('archivo'); start=d['cabecera']-1
     if f:
         if not f.name.lower().endswith('.xlsx') or f.size>5*1024*1024: raise ValidationError('Usa un archivo XLSX de hasta 5 MB.')
         try:
             raw=f.read()
-            with zipfile.ZipFile(io.BytesIO(raw)) as z:
-                if sum(x.file_size for x in z.infolist())>40*1024*1024 or len(z.infolist())>2000: raise ValidationError('El Excel excede el límite de lectura.')
+            validar_paquete_ooxml(io.BytesIO(raw), 'xl/workbook.xml', max_entradas=2000,
+                                 max_descomprimido=40*1024**2)
             w=load_workbook(io.BytesIO(raw),read_only=True,data_only=False,keep_links=False)
             try:
                 if d['hoja'] and d['hoja'] not in w.sheetnames: raise ValidationError('No existe la hoja indicada.')

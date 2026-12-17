@@ -87,7 +87,7 @@
                 </form>
 
                 {% if solicitud.documento_generado %}
-                    <a href="{{ solicitud.documento_generado.url }}"
+                    <a href="{% url 'archivo_privado' modulo='RRHH' nombre=solicitud.documento_generado.name %}"
                        class="ui-btn-light"
                        target="_blank">
                         <i class="bi bi-download"></i>

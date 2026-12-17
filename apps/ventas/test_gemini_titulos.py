@@ -25,6 +25,7 @@ from apps.ventas.services.gemini_titulos import (
 )
 
 
+@override_settings(SIPRES_EXTERNAL_INTEGRATIONS_ENABLED=True)
 class GeminiTitulosServiceTests(SimpleTestCase):
     def setUp(self):
         cache.clear()
@@ -34,7 +35,7 @@ class GeminiTitulosServiceTests(SimpleTestCase):
         class Respuesta:
             def __enter__(self): return self
             def __exit__(self, *args): return False
-            def read(self): return json.dumps(datos).encode()
+            def read(self, size=-1): return json.dumps(datos).encode()
         return Respuesta()
 
     def test_detecta_omisiones_de_modelo_cantidad_y_especificaciones(self):
@@ -55,7 +56,7 @@ class GeminiTitulosServiceTests(SimpleTestCase):
         class Respuesta:
             def __enter__(self): return self
             def __exit__(self, *args): return False
-            def read(self):
+            def read(self, size=-1):
                 return json.dumps({"candidates": [{"content": {"parts": [{
                     "text": json.dumps({"titulo": "Switch Hikvision DS-3E1505P-EI/M PoE 4 puertos"})
                 }]}}]}).encode()
@@ -78,7 +79,7 @@ class GeminiTitulosServiceTests(SimpleTestCase):
         class Respuesta:
             def __enter__(self): return self
             def __exit__(self, *args): return False
-            def read(self): return b'{"candidates": []}'
+            def read(self, size=-1): return b'{"candidates": []}'
         urlopen_mock.return_value = Respuesta()
         with self.assertRaisesMessage(ErrorGeminiTitulos, "respuesta inválida"):
             sugerir_titulo("Switch Hikvision DS-3E1505P-EI/M")

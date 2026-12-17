@@ -10,7 +10,7 @@ import unicodedata
 from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 from django.conf import settings
 from django.core.cache import cache
@@ -133,12 +133,36 @@ def detectar_omisiones(original, propuesta):
     ]
 
 
+# Límites locales; no se modifica la clave ni se contactan otros destinos.
+_MAX_RESPUESTA = 2 * 1024 * 1024
+_MAX_ERROR = 64 * 1024
+
+
+class _SinRedirecciones(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def urlopen(request, timeout):
+    return build_opener(_SinRedirecciones()).open(request, timeout=timeout)
+
+
+def _leer_json_acotado(stream, limite):
+    contenido = stream.read(limite + 1)
+    if len(contenido) > limite:
+        raise ValueError("Respuesta demasiado grande")
+    datos = json.loads(contenido.decode("utf-8"))
+    if not isinstance(datos, dict):
+        raise ValueError("Respuesta sin objeto JSON")
+    return datos
+
+
 def _leer_error_http(exc, clave=""):
     try:
-        datos = json.loads(exc.read().decode("utf-8"))
+        datos = _leer_json_acotado(exc, _MAX_ERROR)
         mensaje = datos.get("error", {}).get("message", "")
         diagnostico = json.dumps(datos.get("error", {}), ensure_ascii=False)
-    except (ValueError, UnicodeDecodeError, AttributeError):
+    except (ValueError, UnicodeDecodeError, AttributeError, RecursionError, OSError):
         mensaje = ""
         diagnostico = ""
     # Nunca registramos cabeceras, URL ni credenciales del request.
@@ -168,7 +192,7 @@ def _solicitar_json(url, clave, timeout, payload=None):
     )
     try:
         with urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
+            return _leer_json_acotado(response, _MAX_RESPUESTA)
     except HTTPError as exc:
         detalle, diagnostico = _leer_error_http(exc, clave)
         retry_after = None
@@ -202,7 +226,7 @@ def _solicitar_json(url, clave, timeout, payload=None):
         raise ErrorGeminiTitulos(
             "Gemini no respondió dentro del tiempo disponible. Intenta nuevamente."
         ) from None
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError, RecursionError):
         raise ErrorGeminiTitulos("Gemini devolvió una respuesta inválida.") from None
 
 
@@ -212,10 +236,15 @@ def _modelos_accesibles(clave, timeout):
         clave,
         timeout,
     )
+    modelos = datos.get("models", [])
+    if not isinstance(modelos, list):
+        raise ErrorGeminiTitulos("Gemini devolvió una respuesta inválida.")
     return {
-        item.get("name", "").removeprefix("models/")
-        for item in datos.get("models", [])
-        if "generateContent" in item.get("supportedGenerationMethods", [])
+        item["name"].removeprefix("models/")
+        for item in modelos
+        if isinstance(item, dict) and isinstance(item.get("name"), str)
+        and isinstance(item.get("supportedGenerationMethods"), list)
+        and "generateContent" in item["supportedGenerationMethods"]
     }
 
 
@@ -341,10 +370,16 @@ def _extraer_fuentes(respuesta):
         chunks = respuesta["candidates"][0].get("groundingMetadata", {}).get(
             "groundingChunks", []
         )
-    except (KeyError, IndexError, TypeError):
+    except (KeyError, IndexError, TypeError, AttributeError):
         chunks = []
+    if not isinstance(chunks, list):
+        return []
     for chunk in chunks:
+        if not isinstance(chunk, dict):
+            continue
         web = chunk.get("web") or {}
+        if not isinstance(web, dict):
+            continue
         url = str(web.get("uri") or "").strip()
         titulo = str(web.get("title") or "Fuente consultada").strip()
         if url.startswith("https://") and url not in vistos:
@@ -379,7 +414,7 @@ def _sugerir_textos(
     busqueda_habilitada = bool(marca and modelo_producto)
 
     clave = getattr(settings, "GEMINI_API_KEY", "").strip()
-    if not clave:
+    if not getattr(settings, "SIPRES_EXTERNAL_INTEGRATIONS_ENABLED", False) or not clave:
         raise ErrorGeminiTitulos("Gemini no está configurado en este entorno.")
     modelo = getattr(settings, "GEMINI_TITULOS_MODEL", "gemini-3.5-flash-lite")
     timeout = float(getattr(settings, "GEMINI_TITULOS_TIMEOUT", 15))
@@ -485,9 +520,14 @@ def _sugerir_textos(
         if inicio < 0 or fin < inicio:
             raise ValueError("Respuesta sin objeto JSON")
         contenido = json.loads(texto[inicio:fin + 1])
-        propuesta = str(contenido["titulo"]).strip()
-        descripcion_propuesta = str(contenido.get("descripcion") or "").strip()
-    except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError):
+        if not isinstance(contenido, dict) or not isinstance(contenido.get("titulo"), str):
+            raise ValueError("Título inválido")
+        descripcion_recibida = contenido.get("descripcion")
+        if descripcion_recibida is not None and not isinstance(descripcion_recibida, str):
+            raise ValueError("Descripción inválida")
+        propuesta = contenido["titulo"].strip()
+        descripcion_propuesta = (descripcion_recibida or "").strip()
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError, RecursionError):
         raise ErrorGeminiTitulos("Gemini devolvió una respuesta inválida.") from None
     propuesta = re.sub(r"\s+", " ", propuesta)
     if not propuesta:

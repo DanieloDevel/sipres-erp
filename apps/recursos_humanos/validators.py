@@ -3,6 +3,7 @@ from pathlib import Path
 
 from django.core.exceptions import ValidationError
 from PIL import Image, UnidentifiedImageError
+from apps.core.validadores_archivos import validar_dimensiones_imagen, validar_paquete_ooxml
 
 
 MAX_DOCUMENTO_LABORAL_BYTES = 15 * 1024 * 1024
@@ -39,12 +40,9 @@ def validar_documento_laboral(archivo):
         elif extension == '.doc':
             valido = encabezado.startswith(b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1')
         elif extension == '.docx':
-            with zipfile.ZipFile(archivo) as documento:
-                nombres = set(documento.namelist())
-                valido = {
-                    '[Content_Types].xml',
-                    'word/document.xml',
-                }.issubset(nombres)
+            validar_paquete_ooxml(archivo, 'word/document.xml',
+                                 max_descomprimido=128 * 1024 * 1024)
+            valido = True
         else:
             formatos_esperados = {
                 '.jpg': {'JPEG'},
@@ -52,10 +50,11 @@ def validar_documento_laboral(archivo):
                 '.png': {'PNG'},
             }
             with Image.open(archivo) as imagen:
+                validar_dimensiones_imagen(imagen)
                 formato = imagen.format
                 imagen.verify()
             valido = formato in formatos_esperados[extension]
-    except (OSError, ValueError, zipfile.BadZipFile, UnidentifiedImageError):
+    except (OSError, ValueError, zipfile.BadZipFile, UnidentifiedImageError, Image.DecompressionBombError):
         valido = False
     finally:
         _restaurar_archivo(archivo)
@@ -65,3 +64,23 @@ def validar_documento_laboral(archivo):
             'El contenido del archivo no corresponde con su extensión o está dañado.'
         )
     return archivo
+
+
+MAX_FILAS_ASISTENCIA = 20_000
+MAX_COLUMNAS_ASISTENCIA = 64
+MAX_CELDA_ASISTENCIA = 8192
+
+
+def validar_plantilla_docx(archivo):
+    if Path(getattr(archivo, 'name', '')).suffix.lower() != '.docx':
+        raise ValidationError('Solo se permiten plantillas en formato .docx.')
+    return validar_documento_laboral(archivo)
+
+
+def validar_excel_asistencia(archivo):
+    if not archivo or Path(getattr(archivo, 'name', '')).suffix.lower() != '.xlsx':
+        raise ValidationError('Selecciona un archivo Excel .xlsx. Convierte los .xls antes de importarlos.')
+    if not 0 < archivo.size <= 15 * 1024 * 1024:
+        raise ValidationError('El Excel debe contener datos y no superar 15 MB.')
+    return validar_paquete_ooxml(archivo, 'xl/workbook.xml', max_entradas=1024,
+                                 max_descomprimido=64 * 1024 * 1024)

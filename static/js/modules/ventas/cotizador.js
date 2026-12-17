@@ -86,10 +86,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const nombreProducto = handle.dataset.productoNombre || "Agregar a cotización";
 
-            nuevoGhost.innerHTML = `
-                <i class="bi bi-grip-vertical"></i>
-                <span>${nombreProducto}</span>
-            `;
+            const icono = document.createElement("i");
+            icono.className = "bi bi-grip-vertical";
+            const etiqueta = document.createElement("span");
+            etiqueta.textContent = nombreProducto;
+            nuevoGhost.append(icono, etiqueta);
 
             document.body.appendChild(nuevoGhost);
 
@@ -301,11 +302,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const nuevoGhost = document.createElement("div");
             nuevoGhost.className = "cotizador-row-ghost";
-            nuevoGhost.innerHTML = `
-                <i class="bi bi-grip-vertical"></i>
-                <span>Partida ${textoNumero}</span>
-                <strong>${textoDescripcion}</strong>
-            `;
+            const icono = document.createElement("i");
+            icono.className = "bi bi-grip-vertical";
+            const etiqueta = document.createElement("span");
+            etiqueta.textContent = `Partida ${textoNumero}`;
+            const detalle = document.createElement("strong");
+            detalle.textContent = textoDescripcion;
+            nuevoGhost.append(icono, etiqueta, detalle);
 
             document.body.appendChild(nuevoGhost);
 

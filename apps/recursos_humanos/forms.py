@@ -10,7 +10,8 @@ from pathlib import Path
 
 from apps.direccion.models import Empresa
 
-from .validators import validar_documento_laboral
+from .validators import validar_documento_laboral, validar_plantilla_docx, validar_excel_asistencia
+from django.core.files.uploadedfile import UploadedFile
 
 from .models import (
     Area,
@@ -490,6 +491,12 @@ class PlantillaDocumentoForm(forms.ModelForm):
             else:
                 field.widget.attrs.update({"class": "form-control"})
 
+    def clean_archivo(self):
+        archivo = self.cleaned_data.get('archivo')
+        if isinstance(archivo, UploadedFile):
+            validar_plantilla_docx(archivo)
+        return archivo
+
 
 class PlantillaContratoNuevaForm(forms.ModelForm):
     TIPOS_CONTRACTUALES_NUEVOS = (
@@ -544,6 +551,12 @@ class PlantillaContratoNuevaForm(forms.ModelForm):
                 "Selecciona una modalidad contractual disponible."
             )
         return tipo_documento
+
+    def clean_archivo(self):
+        archivo = self.cleaned_data.get('archivo')
+        if isinstance(archivo, UploadedFile):
+            validar_plantilla_docx(archivo)
+        return archivo
 
 
 class ContratoTrabajadorForm(forms.ModelForm):
@@ -3242,7 +3255,7 @@ class ImportacionAsistenciaForm(forms.ModelForm):
             "archivo": forms.ClearableFileInput(
                 attrs={
                     "class": "form-control",
-                    "accept": ".xlsx,.xls",
+                    "accept": ".xlsx",
                 }
             ),
         }
@@ -3252,17 +3265,7 @@ class ImportacionAsistenciaForm(forms.ModelForm):
         }
 
     def clean_archivo(self):
-        archivo = self.cleaned_data.get("archivo")
-
-        if archivo:
-            nombre = archivo.name.lower()
-
-            if not nombre.endswith((".xlsx", ".xls")):
-                raise forms.ValidationError(
-                    "Solo se permiten archivos Excel .xlsx o .xls."
-                )
-
-        return archivo
+        return validar_excel_asistencia(self.cleaned_data.get('archivo'))
 
 
 class DiaNoLaborableForm(forms.ModelForm):

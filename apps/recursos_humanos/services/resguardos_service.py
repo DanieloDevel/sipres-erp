@@ -4,7 +4,8 @@ from django.conf import settings
 from django.core.files import File
 from django.utils import timezone
 from docx.shared import Cm
-from docxtpl import DocxTemplate, InlineImage
+from docxtpl import InlineImage
+from .plantillas_seguras_service import abrir_plantilla_segura, renderizar_plantilla
 
 from apps.recursos_humanos.models import PlantillaDocumento, ResguardoTrabajador
 from .plantillas_service import empresa_del_trabajador, obtener_plantilla_para_empresa
@@ -120,10 +121,10 @@ def generar_resguardo_docx(resguardo: ResguardoTrabajador):
     if not plantilla.archivo:
         raise ValueError('La plantilla de resguardo no tiene archivo asociado.')
 
-    documento = DocxTemplate(plantilla.archivo.path)
+    documento = abrir_plantilla_segura(plantilla.archivo)
 
     contexto = construir_contexto_resguardo(resguardo, documento)
-    documento.render(contexto)
+    renderizar_plantilla(documento, contexto)
 
     output_dir = Path(settings.MEDIA_ROOT) / 'recursos_humanos' / 'resguardos' / 'generados'
     output_dir.mkdir(parents=True, exist_ok=True)

@@ -35,12 +35,13 @@
             </strong>
 
             <p class="mb-2 mt-2">
-                Al ingresar a este apartado, Recursos Humanos puede recibir una alerta de seguimiento.
+                Consultar este apartado no genera una alerta. Al pulsar «Continuar con renuncia»,
+                se registrará una intención y Dirección recibirá una notificación de seguimiento.
                 Esto no significa que ya hayas renunciado.
             </p>
 
             <p class="mb-0">
-                La renuncia solo será formal cuando decidas continuar, llenes el formulario y generes el documento.
+                La intención no equivale a una renuncia formal. Podrás llenar el formulario y generar el documento para continuar el proceso.
             </p>
         </div>
 
@@ -89,16 +90,17 @@
                 </a>
             </div>
         {% else %}
-            <div class="ui-form-actions">
+            <form method="post" action="{% url 'mi_espacio:renuncia_inicio' %}" class="ui-form-actions">
+                {% csrf_token %}
                 <a href="/mi-espacio/?embed=1" class="ui-btn-light">
                     Cancelar
                 </a>
 
-                <a href="{% url 'mi_espacio:renuncia_create' %}" class="ui-btn-primary">
+                <button type="submit" name="accion" value="iniciar" class="ui-btn-primary">
                     <i class="bi bi-arrow-right-circle"></i>
                     Continuar con renuncia
-                </a>
-            </div>
+                </button>
+            </form>
         {% endif %}
 
     </div>

@@ -6,7 +6,8 @@ from django.core.exceptions import ValidationError
 from django.core.files import File
 from django.utils import timezone
 from docx.shared import Cm
-from docxtpl import DocxTemplate, InlineImage
+from docxtpl import InlineImage
+from .plantillas_seguras_service import abrir_plantilla_segura, renderizar_plantilla
 from PIL import Image, ImageOps
 
 from apps.recursos_humanos.models import (
@@ -161,7 +162,7 @@ def generar_resguardo_colectivo_docx(resguardo):
         empresa=resguardo.empresa,
         plantilla=plantilla_explicita,
     )
-    documento = DocxTemplate(plantilla.archivo.path)
+    documento = abrir_plantilla_segura(plantilla.archivo)
     fecha = resguardo.fecha_entrega
     imagen_general = ''
     detalle_principal = detalles[0]
@@ -245,7 +246,7 @@ def generar_resguardo_colectivo_docx(resguardo):
             )
         ],
     }
-    documento.render(contexto)
+    renderizar_plantilla(documento, contexto)
     output_dir = Path(settings.MEDIA_ROOT) / 'recursos_humanos' / 'resguardos_colectivos' / 'generados'
     output_dir.mkdir(parents=True, exist_ok=True)
     nombre = f'resguardo_colectivo_{resguardo.pk}_{timezone.now():%Y%m%d_%H%M%S}.docx'

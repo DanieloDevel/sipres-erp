@@ -205,68 +205,10 @@ class PerfilUsuarioSistema(models.Model):
         return "USUARIO_SISTEMA"
 
     def tiene_permiso(self, modulo_clave, permiso='ver'):
-        if not self.activo:
-            return False
+        """Concesiones institucionales del perfil, sin bypass técnico."""
+        from apps.sistema.services.permisos_service import perfil_tiene_permiso
 
-        if not modulo_clave:
-            return False
-
-        campo_permiso = {
-            'ver': 'puede_ver',
-            'crear': 'puede_crear',
-            'editar': 'puede_editar',
-            'eliminar': 'puede_eliminar',
-            'autorizar': 'puede_autorizar',
-            'enviar': 'puede_enviar',
-            'registrar_entrada_manual': 'puede_registrar_entrada_manual',
-            'ver_logs_operativos': 'puede_ver_logs_operativos',
-            'preparar_material': 'puede_preparar_material',
-            'entregar_material': 'puede_entregar_material',
-            'conciliar_devolucion': 'puede_conciliar_devolucion',
-            'ajustar_inventario': 'puede_ajustar_inventario',
-            'trasladar_inventario': 'puede_trasladar_inventario',
-            'resolver_incidencias': 'puede_resolver_incidencias',
-            'administrar_catalogos': 'puede_administrar_catalogos',
-            'registrar_pago': 'puede_registrar_pago',
-            'administrar_folios': 'puede_administrar_folios',
-            'administrar_emisores': 'puede_administrar_emisores',
-            'administrar_configuracion_fiscal': 'puede_administrar_configuracion_fiscal',
-            'crear_prefactura': 'puede_crear_prefactura',
-            'editar_prefactura': 'puede_editar_prefactura',
-            'consultar_todas_prefacturas': 'puede_consultar_todas_prefacturas',
-            'reasignar_prefactura': 'puede_reasignar_prefactura',
-            'confirmar_envio_prefactura': 'puede_confirmar_envio_prefactura',
-            'registrar_aceptacion_prefactura': 'puede_registrar_aceptacion_prefactura',
-        }.get(permiso)
-
-        if not campo_permiso:
-            return False
-
-        permiso_usuario = PermisoUsuarioModulo.objects.filter(
-            perfil=self,
-            modulo__clave=modulo_clave,
-        ).first()
-
-        if permiso_usuario and getattr(permiso_usuario, campo_permiso, False):
-            return True
-
-        roles_ids = list(
-            self.roles_adicionales.filter(activo=True).values_list('pk', flat=True)
-        )
-        if self.rol_id and self.rol.activo:
-            roles_ids.append(self.rol_id)
-
-        if roles_ids:
-            permiso_rol = PermisoRolModulo.objects.filter(
-                rol_id__in=roles_ids,
-                modulo__clave=modulo_clave,
-                **{campo_permiso: True},
-            ).order_by('pk').first()
-
-            if permiso_rol and getattr(permiso_rol, campo_permiso, False):
-                return True
-
-        return False
+        return perfil_tiene_permiso(self, modulo_clave, permiso)
 
     def __str__(self):
         return self.usuario.username

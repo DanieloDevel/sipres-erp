@@ -121,19 +121,16 @@ def permiso_cualquier_modulo_required(modulos_permisos, *, denegar_con_403=False
         ('DIRECCION', 'ver'),
     ])
     """
+    modulos_permisos = tuple(modulos_permisos)
+
     def decorator(view_func):
         @wraps(view_func)
         def wrapper(request, *args, **kwargs):
-            usuario = request.user
-
-            if usuario.is_superuser:
+            if any(
+                usuario_tiene_permiso(request.user, modulo, permiso)
+                for modulo, permiso in modulos_permisos
+            ):
                 return view_func(request, *args, **kwargs)
-
-            for modulo, permiso in modulos_permisos:
-                perfil = getattr(usuario, 'perfil_sistema', None)
-
-                if perfil and perfil.tiene_permiso(modulo, permiso):
-                    return view_func(request, *args, **kwargs)
 
             if denegar_con_403:
                 return render(

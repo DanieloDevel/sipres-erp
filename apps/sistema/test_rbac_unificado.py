@@ -704,9 +704,22 @@ class NucleoRBACUnificadoTests(TestCase):
         self.assertEqual(acceso.estado, EstadoComparacion.EQUIVALENTE)
         self.assertTrue(acceso.heredada.permitido)
         self.assertTrue(acceso.nueva.permitido)
-        self.assertEqual(emisor.estado, EstadoComparacion.EQUIVALENTE)
-        self.assertFalse(emisor.heredada.permitido)
+        # El servicio fiscal vigente concede acceso tecnico al superusuario
+        # activo; el nucleo institucional no le atribuye representacion legal.
+        # La diferencia debe seguir visible hasta una decision de migracion.
+        self.assertEqual(emisor.estado, EstadoComparacion.CAMBIO_INSTITUCIONAL_PREVISTO)
+        self.assertTrue(emisor.heredada.permitido)
         self.assertFalse(emisor.nueva.permitido)
+        self.assertEqual(emisor.motivo, "RESTRICCION_INSTITUCIONAL_APROBADA_NO_ACTIVA")
+
+        configuracion = comparar_autorizacion(
+            usuario=self.superusuario,
+            accion="FINANZAS.CONFIGURACION_FISCAL.ADMINISTRAR",
+        )
+        self.assertEqual(configuracion.estado, EstadoComparacion.CAMBIO_INSTITUCIONAL_PREVISTO)
+        self.assertTrue(configuracion.heredada.permitido)
+        self.assertFalse(configuracion.nueva.permitido)
+        self.assertEqual(configuracion.motivo, "RESTRICCION_INSTITUCIONAL_APROBADA_NO_ACTIVA")
 
     def test_modo_sombra_cubre_operaciones_finanzas_por_nivel(self):
         self.habilitar_finanzas(

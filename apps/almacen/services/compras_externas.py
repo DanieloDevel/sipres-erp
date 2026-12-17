@@ -1,6 +1,8 @@
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
+from apps.core.validadores_archivos import validar_archivo_privado
 from django.utils import timezone
 
 from apps.almacen.models import (
@@ -23,6 +25,8 @@ def _decimal(valor, etiqueta):
     try:
         numero = Decimal(str(valor))
     except (TypeError, ValueError, ArithmeticError):
+        raise ErrorCompraExterna(f"{etiqueta} no es válida.")
+    if not numero.is_finite():
         raise ErrorCompraExterna(f"{etiqueta} no es válida.")
     return numero
 
@@ -60,8 +64,10 @@ def registrar_compra_externa_directa(
         raise ErrorCompraExterna("Descripción, unidad y motivo son obligatorios.")
     if not comprobante:
         raise ErrorCompraExterna("Adjunta el ticket, factura o comprobante de compra.")
-    if comprobante.size > 15 * 1024 * 1024:
-        raise ErrorCompraExterna("El comprobante no puede superar 15 MB.")
+    try:
+        validar_archivo_privado(comprobante, permitir_pdf=True, requerido=True)
+    except ValidationError as error:
+        raise ErrorCompraExterna("Comprobante: " + "; ".join(error.messages)) from error
     producto = ProductoAlmacen.objects.filter(pk=producto_id, activo=True).first() if producto_id else None
     compra = CompraExternaServicio.objects.create(
         preparacion=preparacion, producto=producto,
@@ -118,10 +124,10 @@ def conciliar_compra_externa(
             "Adjunta una fotografía del sobrante recibido o una evidencia "
             "de que el material se utilizó completamente en sitio."
         )
-    if evidencia.size > 15 * 1024 * 1024:
-        raise ErrorCompraExterna("La evidencia no puede superar 15 MB.")
-    if evidencia.content_type not in {"image/jpeg", "image/png", "image/webp"}:
-        raise ErrorCompraExterna("La evidencia debe ser una imagen JPG, PNG o WEBP.")
+    try:
+        validar_archivo_privado(evidencia, requerido=True)
+    except ValidationError as error:
+        raise ErrorCompraExterna("Evidencia: " + "; ".join(error.messages)) from error
 
     estado_anterior = compra.estado
     existencia = None

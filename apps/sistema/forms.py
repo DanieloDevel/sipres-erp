@@ -1,5 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 
@@ -90,12 +92,14 @@ class UsuarioSistemaCreateForm(forms.ModelForm):
     area = forms.ModelChoiceField(label='Área', queryset=Area.objects.filter(activa=True), required=False)
     password1 = forms.CharField(
         label='Contraseña',
-        widget=forms.PasswordInput
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        strip=False, max_length=256
     )
 
     password2 = forms.CharField(
         label='Confirmar contraseña',
-        widget=forms.PasswordInput
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        strip=False, max_length=256
     )
 
     rol = forms.ModelChoiceField(
@@ -155,6 +159,7 @@ class UsuarioSistemaCreateForm(forms.ModelForm):
             kwargs['data'] = _normalizar_seleccion_persona(kwargs['data'])
         super().__init__(*args, **kwargs)
 
+        self.fields['debe_cambiar_password'].disabled = True
         trabajadores = Trabajador.objects.filter(
             perfil_sistema__isnull=True, usuario__isnull=True,
         )
@@ -233,6 +238,15 @@ class UsuarioSistemaCreateForm(forms.ModelForm):
 
         return cleaned_data
 
+    def _post_clean(self):
+        super()._post_clean()
+        password = self.cleaned_data.get('password1')
+        if password:
+            try:
+                validate_password(password, self.instance)
+            except ValidationError as exc:
+                self.add_error('password1', exc)
+
     @transaction.atomic
     def save(self, commit=True):
         user = super().save(commit=False)
@@ -260,7 +274,7 @@ class UsuarioSistemaCreateForm(forms.ModelForm):
                 'perfil_activo',
                 True
             ),
-            debe_cambiar_password=self.cleaned_data.get('debe_cambiar_password', True),
+            debe_cambiar_password=True,
         )
 
         if trabajador:
@@ -534,15 +548,18 @@ class UsuarioSistemaUpdateForm(forms.ModelForm):
 class UsuarioSistemaPasswordForm(forms.Form):
     password1 = forms.CharField(
         label='Nueva contraseña',
-        widget=forms.PasswordInput
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        strip=False, max_length=256
     )
 
     password2 = forms.CharField(
         label='Confirmar contraseña',
-        widget=forms.PasswordInput
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        strip=False, max_length=256
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, usuario, **kwargs):
+        self.usuario = usuario
         super().__init__(*args, **kwargs)
 
         for field_name, field in self.fields.items():
@@ -557,4 +574,12 @@ class UsuarioSistemaPasswordForm(forms.Form):
         if password1 and password2 and password1 != password2:
             self.add_error('password2', 'Las contraseñas no coinciden.')
 
+        if password1:
+            try:
+                validate_password(password1, self.usuario)
+                from django.contrib.auth.hashers import check_password
+                if check_password(password1, self.usuario.password):
+                    raise ValidationError('La nueva contraseña debe ser diferente de la actual.')
+            except ValidationError as exc:
+                self.add_error('password1', exc)
         return cleaned_data

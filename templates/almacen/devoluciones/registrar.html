@@ -953,7 +953,7 @@
                             <div class="small text-muted">
                                 Comprado: {{ compra.cantidad_comprada }} {{ compra.unidad }} ·
                                 ${{ compra.importe_total|floatformat:2 }} ·
-                                <a href="{{ compra.comprobante.url }}" target="_blank">Ver comprobante</a>
+                                <a href="{% url 'archivo_privado' modulo='ALMACEN' nombre=compra.comprobante.name %}" target="_blank">Ver comprobante</a>
                             </div>
                         </div>
                         {% if compra.estado == "CONCILIADA" %}
@@ -976,7 +976,7 @@
                         Utilizado: <strong>{{ compra.cantidad_utilizada }}</strong> ·
                         Sobrante recibido: <strong>{{ compra.cantidad_sobrante_recibida }}</strong> ·
                         Merma: <strong>{{ compra.cantidad_merma }}</strong>
-                        {% if compra.evidencia_conciliacion %}· <a target="_blank" href="{{ compra.evidencia_conciliacion.url }}">Ver evidencia</a>{% endif %}
+                        {% if compra.evidencia_conciliacion %}· <a target="_blank" href="{% url 'archivo_privado' modulo='ALMACEN' nombre=compra.evidencia_conciliacion.name %}">Ver evidencia</a>{% endif %}
                     </div>
                     {% endif %}
                 </article>

@@ -6,6 +6,7 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
 from django.http import JsonResponse
+from apps.core.navigation import safe_navigation_url
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -46,6 +47,9 @@ from apps.sistema.services.permisos_service import (
     usuario_tiene_permiso,
 )
 from apps.sistema.services.flujo_notificaciones_service import clave_evento_flujo
+from apps.sistema.services.seguridad_cuentas import (
+    exigir_superusuario, exigir_gestion_cuenta, exigir_alta_o_edicion,
+)
 from apps.sistema.services.auditoria_operativa import registrar_evento_operativo
 from apps.sistema.services.auditoria_administrativa import (
     clasificar_cambio_permisos,
@@ -172,6 +176,7 @@ def asignar_roles_detail(request, pk):
 @require_POST
 @auditar_errores_administrativos('ASIGNAR_ROLES_ADICIONALES')
 def asignar_roles_update(request, pk):
+    exigir_superusuario(request.user)
     with transaction.atomic():
         perfil = get_object_or_404(
             PerfilUsuarioSistema.objects.select_for_update().select_related(
@@ -179,6 +184,7 @@ def asignar_roles_update(request, pk):
             ).prefetch_related('roles_adicionales'),
             pk=pk,
         )
+        exigir_gestion_cuenta(request.user, perfil.usuario)
         form = AsignacionRolesAdicionalesForm(request.POST, perfil=perfil)
         if not perfil.usuario.is_active or not perfil.activo:
             form.add_error(
@@ -254,6 +260,7 @@ def rol_detail(request, pk):
 @permiso_modulo_required('SISTEMA', 'autorizar')
 @auditar_errores_administrativos('MODIFICAR_PERMISOS_ROL')
 def rol_permisos_update(request, pk):
+    exigir_superusuario(request.user)
     rol = get_object_or_404(RolSistema, pk=pk)
 
     permisos = PermisoRolModulo.objects.select_related(
@@ -372,6 +379,7 @@ def usuario_create(request):
 
         if form.is_valid():
             with transaction.atomic():
+                exigir_alta_o_edicion(request.user, form.cleaned_data)
                 usuario = form.save()
                 estado = snapshot_usuario(usuario)
                 registrar_evento_operativo(
@@ -437,15 +445,18 @@ def usuario_update(request, pk):
         'perfil_sistema', 'perfil_sistema__rol', 'perfil_sistema__trabajador'
     ), pk=pk)
 
+    exigir_gestion_cuenta(request.user, usuario)
     if request.method == 'POST':
         with transaction.atomic():
             usuario = User.objects.select_for_update().select_related(
                 'perfil_sistema', 'perfil_sistema__rol', 'perfil_sistema__trabajador'
             ).get(pk=pk)
+            exigir_gestion_cuenta(request.user, usuario)
             antes = snapshot_usuario(usuario)
             form = UsuarioSistemaUpdateForm(request.POST, instance=usuario)
 
             if form.is_valid() and form.has_changed():
+                exigir_alta_o_edicion(request.user, form.cleaned_data, usuario)
                 campos = sorted(set(form.changed_data) - {
                     'rol', 'is_active', 'perfil_activo', 'tipo_persona',
                     'empresa', 'area', 'trabajador', 'personal_externo',
@@ -519,15 +530,25 @@ def usuario_update(request, pk):
 @auditar_errores_administrativos('RESTABLECER_PASSWORD')
 def usuario_password_update(request, pk):
     usuario = get_object_or_404(User, pk=pk)
+    exigir_gestion_cuenta(request.user, usuario)
 
     if request.method == 'POST':
-        form = UsuarioSistemaPasswordForm(request.POST)
+        form = UsuarioSistemaPasswordForm(request.POST, usuario=usuario)
 
         if form.is_valid():
             with transaction.atomic():
                 usuario = User.objects.select_for_update().get(pk=pk)
+                exigir_gestion_cuenta(request.user, usuario)
+                form = UsuarioSistemaPasswordForm(request.POST, usuario=usuario)
+                if not form.is_valid():
+                    return render(request, 'sistema/usuarios/password.html', {
+                        'form': form, 'usuario_obj': usuario, 'titulo': 'Cambiar contraseña',
+                    }, status=400)
                 usuario.set_password(form.cleaned_data['password1'])
                 usuario.save(update_fields=['password'])
+                perfil, _ = PerfilUsuarioSistema.objects.get_or_create(usuario=usuario)
+                perfil.debe_cambiar_password = True
+                perfil.save(update_fields=['debe_cambiar_password', 'actualizado_en'])
                 registrar_evento_operativo(
                     modulo='SISTEMA', accion='PASSWORD_RESTABLECIDA_ADMIN',
                     resultado=EventoOperativo.Resultado.EXITOSO,
@@ -539,7 +560,7 @@ def usuario_password_update(request, pk):
 
             return redirect(f'/sistema/usuarios/{usuario.id}/?embed=1')
     else:
-        form = UsuarioSistemaPasswordForm()
+        form = UsuarioSistemaPasswordForm(usuario=usuario)
 
     return render(request, 'sistema/usuarios/password.html', {
         'form': form,
@@ -553,6 +574,7 @@ def usuario_password_update(request, pk):
 @auditar_errores_administrativos('CAMBIAR_ESTADO_USUARIO')
 def usuario_toggle_activo(request, pk):
     usuario = get_object_or_404(User, pk=pk)
+    exigir_gestion_cuenta(request.user, usuario)
 
     if request.method == 'POST':
         if usuario != request.user:
@@ -560,6 +582,7 @@ def usuario_toggle_activo(request, pk):
                 usuario = User.objects.select_for_update().select_related(
                     'perfil_sistema', 'perfil_sistema__rol', 'perfil_sistema__trabajador'
                 ).get(pk=pk)
+                exigir_gestion_cuenta(request.user, usuario)
                 antes = snapshot_usuario(usuario)
                 usuario.is_active = not usuario.is_active
                 usuario.save(update_fields=['is_active'])
@@ -589,7 +612,9 @@ def usuario_toggle_activo(request, pk):
 @permiso_modulo_required('SISTEMA', 'autorizar')
 @auditar_errores_administrativos('MODIFICAR_PERMISOS_USUARIO')
 def usuario_permisos_update(request, pk):
+    exigir_superusuario(request.user)
     usuario = get_object_or_404(User, pk=pk)
+    exigir_gestion_cuenta(request.user, usuario)
 
     perfil, creado = PerfilUsuarioSistema.objects.get_or_create(
         usuario=usuario,
@@ -1018,7 +1043,7 @@ def notificaciones_sistema(request):
             'modulo_origen': notificacion.modulo_origen or '',
             'modulo_destino': notificacion.modulo_destino,
             'fecha': timezone.localtime(notificacion.creado_en).strftime('%d/%m/%Y %H:%M'),
-            'url_destino': notificacion.url_destino or '',
+            'url_destino': safe_navigation_url(notificacion.url_destino),
             'tab_id': notificacion.tab_id or '',
             'tab_title': notificacion.tab_title or '',
             'tab_icon': notificacion.tab_icon or '',

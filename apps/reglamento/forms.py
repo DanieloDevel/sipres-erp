@@ -1,4 +1,5 @@
 from django import forms
+from apps.core.validadores_archivos import validar_archivo_privado
 from django.utils import timezone
 
 from apps.recursos_humanos.models import Area, Puesto
@@ -139,12 +140,7 @@ class ChecklistInduccionFirmadoForm(forms.ModelForm):
         limite_mb = 10
         limite_bytes = limite_mb * 1024 * 1024
 
-        if archivo.size > limite_bytes:
-            raise forms.ValidationError(
-                f'El archivo no debe superar los {limite_mb} MB.'
-            )
-
-        return archivo
+        return validar_archivo_privado(archivo, permitir_pdf=True, requerido=True, max_bytes=limite_bytes)
     
 class ReglamentoInternoForm(forms.ModelForm):
     class Meta:

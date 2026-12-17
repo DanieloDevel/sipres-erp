@@ -4,6 +4,8 @@ from django.conf import settings
 
 
 def enlaces_externos(request):
+    if not getattr(settings, "SIPRES_EXTERNAL_INTEGRATIONS_ENABLED", False):
+        return {"centro_reportes_external_url": ""}
     valor = getattr(settings, "CENTRO_REPORTES_EXTERNAL_URL", "").strip()
     try:
         parsed = urlsplit(valor)

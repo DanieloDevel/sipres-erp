@@ -42,7 +42,7 @@ class PermisoRegistrarPagoFormularioTests(TestCase):
         )
 
     def setUp(self):
-        self.client.force_login(self.operador)
+        self.client.force_login(get_user_model().objects.create_superuser(username="sec03-admin-pruebas"))
         self.url = reverse("sistema:rol_permisos_update", args=[self.rol_representante.pk])
 
     @staticmethod

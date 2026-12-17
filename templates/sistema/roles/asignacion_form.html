@@ -35,13 +35,13 @@
     {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
     <div class="ui-section-title"><div><h3>Roles adicionales</h3><p>Se suman al rol principal; no lo sustituyen y no se infieren desde el puesto.</p></div></div>
     {% if form.roles_adicionales.errors %}<div class="alert alert-danger">{{ form.roles_adicionales.errors }}</div>{% endif %}
-    <fieldset {% if not puede_asignar %}disabled{% endif %}><div class="row g-2">
+    <fieldset {% if not user.is_superuser or user.pk == usuario_obj.pk %}disabled{% endif %}><div class="row g-2">
       {% for opcion in form.roles_adicionales %}
       <div class="col-12 col-md-6 col-xl-4"><label class="border rounded-3 p-3 d-flex gap-2 h-100 align-items-start">{{ opcion.tag }}<span>{{ opcion.choice_label }}</span></label></div>
       {% empty %}<p class="text-muted">No existen otros roles activos disponibles.</p>{% endfor %}
     </div></fieldset>
-    {% if puede_asignar %}<div class="ui-form-actions"><button class="ui-btn-primary" type="submit"><i class="bi bi-save"></i> Guardar roles adicionales</button></div>
-    {% else %}<div class="alert alert-info mt-3 mb-0">Consulta de solo lectura. Se requiere autorización de Sistema para modificar roles.</div>{% endif %}
+    {% if user.is_superuser and user.pk != usuario_obj.pk %}<div class="ui-form-actions"><button class="ui-btn-primary" type="submit"><i class="bi bi-save"></i> Guardar roles adicionales</button></div>
+    {% else %}<div class="alert alert-info mt-3 mb-0">Consulta de solo lectura. Solo un superusuario autorizado puede modificar roles de otras cuentas.</div>{% endif %}
   </form>
 
   <div class="ui-card mt-3">

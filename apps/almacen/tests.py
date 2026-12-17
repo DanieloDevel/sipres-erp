@@ -2393,7 +2393,7 @@ class ReservaMaterialServiceTests(TestCase):
             cantidad,
             "25.00",
             "Se agotó el material disponible durante la instalación.",
-            SimpleUploadedFile("ticket.pdf", b"%PDF-ticket", content_type="application/pdf"),
+            SimpleUploadedFile("ticket.pdf", b"%PDF-1.4\n%%EOF\n", content_type="application/pdf"),
             self.producto.pk,
             "Proveedor de emergencia",
         )
@@ -3803,7 +3803,7 @@ class ReservaMaterialServiceTests(TestCase):
         cargar_formato_baja(
             baja.pk,
             SimpleUploadedFile(
-                "baja-firmada.pdf", b"%PDF-1.4 prueba", content_type="application/pdf"
+                "baja-firmada.pdf", b"%PDF-1.4\n%%EOF\n", content_type="application/pdf"
             ),
             self.usuario,
         )

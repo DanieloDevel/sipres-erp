@@ -89,7 +89,7 @@ class ChecklistInduccionFlujoTests(TestCase):
     def _post_firmado(self):
         return self.client.post(
             reverse('reglamento:checklist_induccion_subir_firmado', args=[self.checklist.pk]),
-            {'documento_firmado': SimpleUploadedFile('firmado.pdf', b'%PDF-1.4 firmado')},
+            {'documento_firmado': SimpleUploadedFile('firmado.pdf', b'%PDF-1.4\n%%EOF\n')},
         )
 
     def test_en_proceso_permite_guardar_avance(self):

@@ -54,6 +54,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_time
 
 from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.csrf import csrf_protect
 
 from django.core.paginator import Paginator
 from django.core.cache import cache
@@ -72,6 +73,7 @@ from PIL import (
 from weasyprint import HTML
 
 from apps.core.weasyprint_recursos import crear_url_fetcher_estaticos
+from apps.core.validadores_archivos import validar_dimensiones_imagen
 
 # =========================================================
 # SIPRES - SISTEMA
@@ -230,6 +232,7 @@ from apps.ventas.services.propuestas_site_survey import (
 from apps.ventas.services.site_survey_ingestion import (
     crear_site_survey_desde_payload,
     limites_site_survey,
+    cargar_json_site_survey,
     obtener_valor as obtener_valor_site_survey,
     payloads_identicos,
     validar_payload_site_survey,
@@ -1636,6 +1639,7 @@ def expediente_detail(request, pk):
 
     context = {
         "expediente": expediente,
+        "alcance_edicion_expediente": puede_ver_expediente_cotizador(request.user, expediente),
 
         "cotizaciones": (
             expediente.cotizaciones
@@ -1676,6 +1680,9 @@ def expediente_detail(request, pk):
 @transaction.atomic
 def expediente_update(request, pk):
     expediente = get_object_or_404(ExpedienteServicio.objects.select_for_update(), pk=pk)
+    # El permiso del modulo no sustituye el alcance comercial del expediente.
+    if not puede_ver_expediente_cotizador(request.user, expediente):
+        raise PermissionDenied("El expediente no está asignado a tu bandeja.")
 
     if expediente.estado == ExpedienteServicio.EstadoExpediente.CERRADO:
         if request.method == "POST":
@@ -2492,6 +2499,7 @@ def cotizacion_producto_imagen_guardar_ajax(request, pk):
 
     try:
         imagen = Image.open(archivo)
+        validar_dimensiones_imagen(imagen)
 
         imagen = ImageOps.exif_transpose(imagen)
 
@@ -2499,6 +2507,8 @@ def cotizacion_producto_imagen_guardar_ajax(request, pk):
 
     except (
         UnidentifiedImageError,
+        Image.DecompressionBombError,
+        ValidationError,
         OSError,
         ValueError,
     ):
@@ -3996,11 +4006,13 @@ def site_survey_importar_archivo(request):
             "El archivo debe utilizar codificación UTF-8."
         )
     try:
-        payload = json.loads(texto)
+        payload = cargar_json_site_survey(texto)
     except json.JSONDecodeError as exc:
         return _respuesta_importacion_site_survey_error(
             f"El JSON no es válido cerca de la línea {exc.lineno}."
         )
+    except (ValueError, RecursionError):
+        return _respuesta_importacion_site_survey_error("El JSON contiene valores o estructuras no válidos.")
 
     errores = validar_payload_site_survey(payload)
     if errores:
@@ -6036,6 +6048,8 @@ def cotizaciones_envio_index(request):
 
 @login_required
 @permiso_modulo_required("VENTAS", "enviar")
+@require_POST
+@csrf_protect
 def cotizacion_envio_whatsapp(request, pk):
     cotizacion = get_object_or_404(
         Cotizacion.objects.select_related("cliente"),
@@ -6088,6 +6102,8 @@ def cotizacion_envio_whatsapp(request, pk):
 
 @login_required
 @permiso_modulo_required("VENTAS", "enviar")
+@require_POST
+@csrf_protect
 def cotizacion_envio_correo(request, pk):
     cotizacion = get_object_or_404(
         Cotizacion.objects.select_related("cliente"),
@@ -9302,7 +9318,7 @@ def site_survey_sugerencias_cotizacion(request, pk):
             f"{reverse('ventas:site_survey_detail', args=[site_survey.pk])}?embed=1"
         )
 
-    cotizacion = site_survey.cotizacion
+    cotizacion = _validar_alcance_cotizacion_site_survey(request.user, site_survey.cotizacion)
     sugerencias = construir_sugerencias_desde_site_survey(site_survey)
     sugerencias = presentar_propuestas(
         site_survey=site_survey,
@@ -9453,34 +9469,47 @@ def _incorporar_propuesta_site_survey(*, site_survey, cotizacion, sugerencia, pr
     return detalle, True
 
 
-def _resolver_cotizacion_site_survey(site_survey, cotizacion_id=None):
+def _validar_alcance_cotizacion_site_survey(usuario, cotizacion):
+    """El acceso al levantamiento no concede acceso a todas sus cotizaciones."""
+    if cotizacion is None:
+        raise Http404("No existe una cotización vinculada a este Site Survey.")
+    if not cotizaciones_alcance(usuario, Cotizacion.objects.filter(
+        pk=cotizacion.pk, activo=True
+    )).exists():
+        raise PermissionDenied("La cotización no pertenece a tu bandeja de trabajo.")
+    return cotizacion
+
+
+def _resolver_cotizacion_site_survey(site_survey, cotizacion_id=None, *, usuario):
     """Resuelve la cotización autorizada, incluso para un vínculo antiguo pendiente.
 
     La asociación pendiente solo se persiste ante un POST de usuario autorizado,
     dentro de una transacción, nunca por abrir el detalle (GET).
     """
     if not cotizacion_id:
-        return site_survey.cotizacion
+        return _validar_alcance_cotizacion_site_survey(usuario, site_survey.cotizacion)
     cotizacion = get_object_or_404(
         Cotizacion.objects.select_related("expediente"),
         pk=cotizacion_id,
         activo=True,
     )
     if cotizacion.pk == site_survey.cotizacion_id:
-        return cotizacion
+        return _validar_alcance_cotizacion_site_survey(usuario, cotizacion)
     original = site_survey.cotizacion
     misma_familia = bool(
         original
         and site_survey.expediente_id
         and cotizacion.expediente_id == site_survey.expediente_id
+        and original.consecutivo is not None
         and cotizacion.consecutivo == original.consecutivo
     )
     if misma_familia:
-        return cotizacion
+        return _validar_alcance_cotizacion_site_survey(usuario, cotizacion)
 
     if site_survey.cotizacion_id is None:
         survey_valido = _site_survey_pendiente_de_vincular(cotizacion)
         if survey_valido and survey_valido.pk == site_survey.pk:
+            _validar_alcance_cotizacion_site_survey(usuario, cotizacion)
             # Los POST consumidores están bajo transaction.atomic. El bloqueo
             # evita que un segundo POST reasigne silenciosamente el origen.
             survey_bloqueado = SiteSurveyEntrada.objects.select_for_update().get(
@@ -9519,7 +9548,7 @@ def site_survey_agregar_sugerencia_cotizacion(request, pk):
         return redirect("ventas:site_survey_detail", pk=site_survey.pk)
 
     cotizacion = _resolver_cotizacion_site_survey(
-        site_survey, request.POST.get("cotizacion_id")
+        site_survey, request.POST.get("cotizacion_id"), usuario=request.user
     )
 
     if not cotizacion_puede_editar(cotizacion):
@@ -9711,7 +9740,7 @@ def site_survey_agregar_sugerencias_masivas(request, pk):
         activo=True,
     )
     cotizacion = _resolver_cotizacion_site_survey(
-        site_survey, request.POST.get("cotizacion_id")
+        site_survey, request.POST.get("cotizacion_id"), usuario=request.user
     )
     if not cotizacion or not cotizacion_puede_editar(cotizacion):
         messages.error(request, "La cotización no está disponible para incorporar propuestas.")
@@ -9773,7 +9802,7 @@ def site_survey_completar_revision_propuestas(request, pk):
         activo=True,
     )
     cotizacion = _resolver_cotizacion_site_survey(
-        site_survey, request.POST.get("cotizacion_id")
+        site_survey, request.POST.get("cotizacion_id"), usuario=request.user
     )
     cotizacion = Cotizacion.objects.select_for_update().get(pk=cotizacion.pk)
     if not cotizacion or not cotizacion_puede_editar(cotizacion):
@@ -9814,7 +9843,7 @@ def site_survey_completar_revision_propuestas(request, pk):
 def site_survey_recuperar_propuesta(request, pk, revision_pk):
     site_survey = get_object_or_404(SiteSurveyEntrada.objects.select_related("cotizacion"), pk=pk, activo=True)
     cotizacion = _resolver_cotizacion_site_survey(
-        site_survey, request.POST.get("cotizacion_id")
+        site_survey, request.POST.get("cotizacion_id"), usuario=request.user
     )
     revision = get_object_or_404(
         RevisionPropuestaSiteSurvey.objects.select_for_update(),

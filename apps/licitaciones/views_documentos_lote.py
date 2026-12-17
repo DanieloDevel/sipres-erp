@@ -44,6 +44,9 @@ def booleano(v):
     raise ValidationError('Obligatorio debe indicar Sí o No.')
 
 
+from apps.core.validadores_archivos import validar_paquete_ooxml
+
+
 def req_rows(archivo, texto, cat):
     if bool(archivo) == bool(texto.strip()):
         raise ValidationError('Selecciona un Excel o pega la tabla, no ambos.')
@@ -51,9 +54,8 @@ def req_rows(archivo, texto, cat):
         if Path(archivo.name).suffix.lower() != '.xlsx' or archivo.size > 5*1024**2:
             raise ValidationError('Utiliza un XLSX de hasta 5 MB.')
         try:
-            with ZipFile(archivo) as z:
-                if len(z.infolist())>1000 or sum(i.file_size for i in z.infolist())>40*1024**2 or any('vbaproject' in i.filename.lower() for i in z.infolist()):
-                    raise ValidationError('El Excel excede los límites permitidos o contiene macros.')
+            validar_paquete_ooxml(archivo, 'xl/workbook.xml', max_entradas=1000,
+                                 max_descomprimido=40*1024**2)
             archivo.seek(0)
             wb=load_workbook(archivo,read_only=True,data_only=True,keep_links=False)
             try:

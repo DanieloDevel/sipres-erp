@@ -188,7 +188,10 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function abrirPestanaNotificacion(notificacion) {
-        const tabUrl = notificacion.url_destino || "";
+        const rawUrl = String(notificacion.url_destino || "");
+        const tabUrl = rawUrl.startsWith("/") && !rawUrl.startsWith("//")
+            ? (window.SiPREsNavigationContext?.safeUrl(rawUrl, window.location.origin) || "")
+            : "";
         const tabId = notificacion.tab_id || "notificacion-sistema";
         const tabTitle = notificacion.tab_title || notificacion.titulo || "Notificación";
         const tabIcon = notificacion.tab_icon || "bi-bell";
@@ -210,7 +213,8 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        const sidebarLink = document.querySelector(`[data-tab-url="${tabUrl}"]`);
+        const sidebarLink = Array.from(document.querySelectorAll("[data-tab-url]"))
+            .find(link => link.dataset.tabUrl === tabUrl);
 
         if (sidebarLink) {
             sidebarLink.click();

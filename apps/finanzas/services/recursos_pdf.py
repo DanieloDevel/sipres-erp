@@ -3,9 +3,11 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from django.conf import settings
-from weasyprint import default_url_fetcher
 from weasyprint.urls import URLFetchingError
-from apps.core.weasyprint_recursos import _ruta_estatica_relativa, _archivo_estatico
+from apps.core.weasyprint_recursos import (
+    _ruta_estatica_relativa, _archivo_estatico, _PolicyURLFetcher,
+    default_url_fetcher,
+)
 
 # El formato actual usa CSS inline y únicamente este recurso externo al HTML.
 RECURSOS_PERMITIDOS = frozenset({"img/modules/finanzas/gds_factura_logo.jpg"})
@@ -39,4 +41,4 @@ def crear_url_fetcher_finanzas(*, base_url):
         # Nunca delegar una URL proporcionada por el documento.
         return default_url_fetcher(archivo.as_uri())
 
-    return fetcher
+    return _PolicyURLFetcher(fetcher)

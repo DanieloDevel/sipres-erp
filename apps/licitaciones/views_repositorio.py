@@ -112,7 +112,10 @@ def repositorio(request):
 @require_safe
 def descargar(request, pk):
     exigir_permiso(request.user,'ver')
-    v=get_object_or_404(Ver,pk=pk)
+    # Mismo alcance empresarial que el listado del repositorio. Se conserva
+    # la descarga de versiones históricas y documentos inactivos de empresas habilitadas.
+    v=get_object_or_404(Ver, pk=pk, documento__empresa__activa=True,
+                       documento__empresa__configuracion_licitaciones__habilitada=True)
     try: f=v.archivo.open('rb')
     except (OSError,ValueError): raise Http404('Archivo no disponible.')
     r=FileResponse(f,as_attachment=True,filename=v.nombre_original,content_type='application/octet-stream')

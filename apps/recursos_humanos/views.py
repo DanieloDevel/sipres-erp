@@ -16,9 +16,12 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from openpyxl import Workbook, load_workbook
+from openpyxl import Workbook
+from .services.excel_asistencia_service import abrir_hoja_asistencia
+from .validators import MAX_COLUMNAS_ASISTENCIA
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
@@ -249,6 +252,8 @@ from .services.documentos_trabajador_service import guardar_documento_trabajador
 from apps.recursos_humanos.services.cuentas_trabajador_service import (
     actualizar_rol_cuenta_trabajador,
     crear_cuenta_trabajador,
+    validar_edicion_propia_trabajador,
+    validar_autoridad_administrativa_trabajador,
 )
 
 from django.views.decorators.http import require_POST
@@ -1107,6 +1112,7 @@ def trabajador_create(request):
                     trabajador.activo = True
                     trabajador.fecha_baja = None
                     trabajador.usuario = None
+                    validar_autoridad_administrativa_trabajador(request.user, trabajador)
                     trabajador.save()
 
                     cuenta = crear_cuenta_trabajador(trabajador)
@@ -1229,6 +1235,9 @@ def trabajador_update(request, pk):
         if form.is_valid():
             try:
                 with transaction.atomic():
+                    anterior_bloqueado = Trabajador.objects.select_for_update().get(pk=trabajador.pk)
+                    validar_edicion_propia_trabajador(request.user, anterior_bloqueado, form.instance)
+                    validar_autoridad_administrativa_trabajador(request.user, form.instance, anterior=anterior_bloqueado)
                     trabajador = form.save()
 
                     actualizar_rol_cuenta_trabajador(trabajador)
@@ -5970,12 +5979,15 @@ def resguardo_generar_documento(request, pk):
         )
         return redirect(f"/recursos-humanos/resguardos/{resguardo.id}/?embed=1")
 
-    with transaction.atomic():
-        generar_resguardo_docx(resguardo)
-        _auditar_documento_laboral(
-            objeto=resguardo, usuario=request.user, operacion="GENERADO",
-            tipo_documento="RESGUARDO_INDIVIDUAL", trabajador_id=resguardo.trabajador_id,
-        )
+    try:
+        with transaction.atomic():
+            generar_resguardo_docx(resguardo)
+            _auditar_documento_laboral(
+                objeto=resguardo, usuario=request.user, operacion="GENERADO",
+                tipo_documento="RESGUARDO_INDIVIDUAL", trabajador_id=resguardo.trabajador_id,
+            )
+    except ValidationError as error:
+        messages.error(request, "; ".join(error.messages))
 
     return redirect(f"/recursos-humanos/resguardos/{resguardo.id}/?embed=1")
 
@@ -6009,13 +6021,16 @@ def constancia_generar_documento(request, pk):
         pk=pk,
     )
 
-    with transaction.atomic():
-        generar_constancia_docx(constancia)
-        _auditar_documento_laboral(
-            objeto=constancia, usuario=request.user, operacion="GENERADO",
-            tipo_documento="CONSTANCIA_LABORAL",
-            trabajador_id=constancia.trabajador_id,
-        )
+    try:
+        with transaction.atomic():
+            generar_constancia_docx(constancia)
+            _auditar_documento_laboral(
+                objeto=constancia, usuario=request.user, operacion="GENERADO",
+                tipo_documento="CONSTANCIA_LABORAL",
+                trabajador_id=constancia.trabajador_id,
+            )
+    except ValidationError as error:
+        messages.error(request, "; ".join(error.messages))
 
     return redirect(f"/recursos-humanos/constancias/{constancia.id}/?embed=1")
 
@@ -7670,7 +7685,7 @@ def extraer_checadas(valor):
 
 
 def buscar_fila_encabezados(hoja):
-    for numero_fila, fila in enumerate(hoja.iter_rows(values_only=True), start=1):
+    for numero_fila, fila in enumerate(hoja.iter_rows(values_only=True, max_col=MAX_COLUMNAS_ASISTENCIA), start=1):
         valores = [normalizar_texto_excel(celda) for celda in fila]
 
         if "ID de Empleado" in valores and "Fecha" in valores and "Hora" in valores:
@@ -7917,9 +7932,12 @@ def clasificar_asistencia_por_horario(trabajador, fecha, checadas):
 
 
 def procesar_excel_asistencia(importacion):
-    wb = load_workbook(importacion.archivo.path, data_only=True)
-    hoja = wb.active
+    with importacion.archivo.open('rb') as archivo:
+        with abrir_hoja_asistencia(archivo) as hoja:
+            return _procesar_hoja_asistencia(importacion, hoja)
 
+
+def _procesar_hoja_asistencia(importacion, hoja):
     fila_encabezado, encabezados = buscar_fila_encabezados(hoja)
 
     if not fila_encabezado:
@@ -7957,7 +7975,7 @@ def procesar_excel_asistencia(importacion):
 
     AsistenciaDiaria.objects.filter(importacion=importacion).delete()
 
-    for fila in hoja.iter_rows(min_row=fila_encabezado + 1, values_only=True):
+    for fila in hoja.iter_rows(min_row=fila_encabezado + 1, max_col=MAX_COLUMNAS_ASISTENCIA, values_only=True):
         id_biometrico = normalizar_texto_excel(fila[indices["ID de Empleado"]])
         nombre = normalizar_texto_excel(fila[indices["Nombre"]])
         apellido = normalizar_texto_excel(fila[indices["Apellido"]])
@@ -8835,6 +8853,8 @@ def _trabajadores_seleccionados_dia(request, dia=None, initial=None):
 
 @login_required
 @permiso_modulo_required("RRHH", "editar")
+@require_POST
+@csrf_protect
 def dia_no_laborable_toggle(request, pk):
     dia = get_object_or_404(DiaNoLaborable, pk=pk)
 

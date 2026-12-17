@@ -104,7 +104,7 @@
 
                         <td>
                             {% if incapacidad.comprobante %}
-                                <a href="{{ incapacidad.comprobante.url }}" target="_blank" class="ui-badge success">
+                                <a href="{% url 'archivo_privado' modulo='RRHH' nombre=incapacidad.comprobante.name %}" target="_blank" class="ui-badge success">
                                     Ver comprobante
                                 </a>
                             {% else %}

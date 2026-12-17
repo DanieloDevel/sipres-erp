@@ -15,15 +15,15 @@ document.addEventListener("DOMContentLoaded", function () {
        CUANDO EL USUARIO ABRE WHATSAPP
     ========================================================== */
 
-    document.addEventListener("click", function (event) {
+    document.addEventListener("submit", function (event) {
 
-        const botonWhatsapp =
+        const formularioWhatsapp =
             event.target.closest(
-                ".js-cotizacion-envio-whatsapp"
+                "form.js-cotizacion-envio-whatsapp"
             );
 
 
-        if (!botonWhatsapp) {
+        if (!formularioWhatsapp || event.defaultPrevented) {
             return;
         }
 

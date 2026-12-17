@@ -253,6 +253,8 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         self._validar_entorno(aplicar=options["aplicar"])
+        if options["aplicar"]:
+            raise CommandError("SEC-03: alta antigua retirada. Use RRHH o el procedimiento de credenciales GDS con entrega segura.")
         revisiones = self._revisar(self._trabajadores())
         self._imprimir_reporte(revisiones, detallado=options["dry_run"])
 
@@ -268,76 +270,3 @@ class Command(BaseCommand):
                 self.style.SUCCESS("Validación terminada sin escrituras ni contraseñas.")
             )
             return
-        if options.get("confirmar") != CONFIRMACION_APLICAR:
-            raise CommandError(f"Se exige --confirmar {CONFIRMACION_APLICAR}.")
-
-        User = get_user_model()
-        actor = User.objects.filter(
-            username=options.get("actor"), is_active=True, is_superuser=True
-        ).first()
-        if not actor:
-            raise CommandError("--actor debe identificar al superusuario técnico activo.")
-
-        try:
-            with transaction.atomic():
-                trabajadores = self._trabajadores(bloquear=True)
-                revisiones = self._revisar(trabajadores)
-                if any(item.estado in {"CONFLICTO", "ERROR"} for item in revisiones):
-                    raise CommandError("La validación cambió durante la operación.")
-                por_id = {trabajador.pk: trabajador for trabajador in trabajadores}
-                creados = 0
-                for revision in revisiones:
-                    if revision.estado != "NUEVO":
-                        continue
-                    trabajador = por_id[revision.trabajador_id]
-                    rol = obtener_rol_trabajador(trabajador)
-                    user = User(
-                        username=revision.username,
-                        email=trabajador.correo or "",
-                        first_name=trabajador.nombre,
-                        last_name=" ".join(
-                            valor for valor in (
-                                trabajador.apellido_paterno,
-                                trabajador.apellido_materno,
-                            ) if valor
-                        ),
-                        is_active=True,
-                        is_staff=False,
-                        is_superuser=False,
-                    )
-                    user.set_password(password_temporal_laboratorio(trabajador))
-                    user.save()
-                    PerfilUsuarioSistema.objects.create(
-                        usuario=user,
-                        rol=rol,
-                        trabajador=trabajador,
-                        empresa=trabajador.empresa,
-                        area=trabajador.area,
-                        activo=True,
-                        debe_cambiar_password=True,
-                    )
-                    trabajador.usuario = user
-                    trabajador.save(update_fields=["usuario", "actualizado_en"])
-                    registrar_evento_operativo(
-                        modulo="SISTEMA",
-                        accion="USUARIO_CREADO",
-                        resultado=EventoOperativo.Resultado.EXITOSO,
-                        descripcion="Cuenta laboral creada para el laboratorio Docker.",
-                        entidad_tipo="auth.User",
-                        entidad_id=user.pk,
-                        entidad_etiqueta=user.username,
-                        actor=actor,
-                        despues={"estado": snapshot_usuario(user)},
-                        referencias={"usuario_id": user.pk, "rol_id": rol.pk},
-                        metadatos={"campos_modificados": ["cuenta", "perfil", "vinculo"]},
-                        clave_deduplicacion=f"alta-docker-trabajador-{trabajador.pk}",
-                    )
-                    creados += 1
-        except IntegrityError as exc:
-            raise CommandError(
-                "Una creación concurrente produjo un conflicto; se revirtió el lote."
-            ) from exc
-
-        self.stdout.write(
-            self.style.SUCCESS(f"Usuarios nuevos creados: {creados}.")
-        )

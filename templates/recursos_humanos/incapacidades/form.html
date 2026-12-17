@@ -128,7 +128,7 @@
                     {% if modo == 'editar' and incapacidad.comprobante %}
                         <div class="form-text">
                             Comprobante actual:
-                            <a href="{{ incapacidad.comprobante.url }}" target="_blank">Ver archivo</a>
+                            <a href="{% url 'archivo_privado' modulo='RRHH' nombre=incapacidad.comprobante.name %}" target="_blank">Ver archivo</a>
                         </div>
                     {% endif %}
                 </div>

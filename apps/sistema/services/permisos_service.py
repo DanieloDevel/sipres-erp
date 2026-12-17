@@ -83,6 +83,31 @@ def rol_facturador_licitaciones(perfil):
     return any(r.area == 'LICITACIONES' for r in roles_efectivos_perfil(perfil))
 
 
+def perfil_tiene_permiso(perfil, clave_modulo, accion='ver'):
+    """Matriz común: concesión individual positiva o rol efectivo activo.
+
+    No aplica excepciones de acceso técnico del usuario: también se usa
+    para determinar la elegibilidad institucional de un perfil.
+    """
+    if not perfil or not perfil.pk or not perfil.activo or not clave_modulo:
+        return False
+    usuario = perfil.usuario
+    if not usuario.is_authenticated or not usuario.is_active:
+        return False
+    campo = campo_permiso_heredado(accion)
+    if not campo:
+        return False
+
+    permiso_individual = obtener_permiso_individual(perfil, clave_modulo)
+    if permiso_tiene_accion(permiso_individual, accion):
+        return True
+
+    return permisos_roles_efectivos(perfil).filter(
+        modulo__clave=clave_modulo,
+        **{campo: True},
+    ).exists()
+
+
 def usuario_tiene_permiso(user, clave_modulo, accion='ver'):
     if not user or not user.is_authenticated or not user.is_active:
         return False
@@ -91,7 +116,6 @@ def usuario_tiene_permiso(user, clave_modulo, accion='ver'):
         return True
 
     perfil = obtener_perfil_usuario(user)
-
     if not perfil or not perfil.activo:
         return False
 
@@ -100,29 +124,7 @@ def usuario_tiene_permiso(user, clave_modulo, accion='ver'):
             and ModuloSistema.objects.filter(clave='FINANZAS', activo=True).exists()):
         return True
 
-    permiso_individual = obtener_permiso_individual(perfil, clave_modulo)
-
-    if permiso_individual and permiso_tiene_accion(permiso_individual, accion):
-        return True
-
-    roles_ids = list(
-        perfil.roles_adicionales.filter(activo=True).values_list('pk', flat=True)
-    )
-    if perfil.rol_id and perfil.rol.activo:
-        roles_ids.append(perfil.rol_id)
-    if not roles_ids:
-        return False
-
-    campo = campo_permiso_heredado(accion)
-    return bool(
-        campo
-        and PermisoRolModulo.objects.filter(
-            rol_id__in=roles_ids,
-            modulo__clave=clave_modulo,
-            modulo__activo=True,
-            **{campo: True},
-        ).exists()
-    )
+    return perfil_tiene_permiso(perfil, clave_modulo, accion)
 
 
 def usuario_puede_ver_modulo(user, clave_modulo):

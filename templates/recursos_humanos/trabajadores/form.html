@@ -128,7 +128,7 @@
                 <div class="col-12">
                     <label class="form-label fw-semibold">{{ form.foto.label }}</label>
                     {% if trabajador.foto %}
-                    <div class="mb-2"><img src="{{ trabajador.foto.url }}" alt="Fotografía actual" class="ui-worker-photo-preview"></div>
+                    <div class="mb-2"><img src="{% url 'archivo_privado' modulo='RRHH' nombre=trabajador.foto.name %}" alt="Fotografía actual" class="ui-worker-photo-preview"></div>
                     {% endif %}
                     {{ form.foto }}
                     <div class="form-text">Imagen JPG, PNG o WEBP de hasta 5 MB.</div>

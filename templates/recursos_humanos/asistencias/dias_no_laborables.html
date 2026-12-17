@@ -6,6 +6,23 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
 <link rel="stylesheet" href="{% static 'css/modules/recursos_humanos/recursos_humanos.css' %}">
+<style>
+    .ui-actions-inner .dia-toggle-form { display: inline-flex; margin: 0; }
+    .ui-actions-inner .dia-toggle-button {
+        width: 32px;
+        height: 32px;
+        border: 0;
+        padding: 0;
+        border-radius: 10px;
+        background: var(--color-gray-bone);
+        color: var(--primary);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+    .ui-actions-inner .dia-toggle-button:hover { background: var(--color-brand-soft); }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -200,9 +217,12 @@
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
 
-                                <a href="{% url 'recursos_humanos:dia_no_laborable_toggle' dia.id %}?embed=1" title="Activar / desactivar">
-                                    <i class="bi bi-power"></i>
-                                </a>
+                                <form method="post" action="{% url 'recursos_humanos:dia_no_laborable_toggle' dia.id %}?embed=1" class="dia-toggle-form">
+                                    {% csrf_token %}
+                                    <button type="submit" class="dia-toggle-button" title="Activar / desactivar" aria-label="Activar o desactivar día no laborable">
+                                        <i class="bi bi-power" aria-hidden="true"></i>
+                                    </button>
+                                </form>
                             </div>
                         </td>
                     </tr>

@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
@@ -58,21 +59,44 @@ def limpiar_decimal(valor):
     if valor in (None, ""):
         return None
     try:
-        return Decimal(str(valor))
+        numero = Decimal(str(valor))
+        return numero if numero.is_finite() else None
     except (InvalidOperation, TypeError, ValueError):
         return None
 
 
-def _profundidad_y_nodos(valor, profundidad=1):
-    if isinstance(valor, dict):
-        resultados = [_profundidad_y_nodos(item, profundidad + 1) for item in valor.values()]
-    elif isinstance(valor, list):
-        resultados = [_profundidad_y_nodos(item, profundidad + 1) for item in valor]
-    else:
-        return profundidad, 1
-    if not resultados:
-        return profundidad, 1
-    return max(item[0] for item in resultados), 1 + sum(item[1] for item in resultados)
+def _rechazar_constante_json(valor):
+    raise ValueError("El JSON contiene un número no finito.")
+
+
+def _float_json_finito(valor):
+    numero = float(valor)
+    if not math.isfinite(numero):
+        raise ValueError("El JSON contiene un número no finito.")
+    return numero
+
+
+def cargar_json_site_survey(contenido):
+    """Contrato JSON estricto; el llamador limita los bytes antes de leer."""
+    return json.loads(contenido, parse_constant=_rechazar_constante_json,
+                      parse_float=_float_json_finito)
+
+
+def _profundidad_y_nodos(valor, *, max_depth, max_nodes):
+    # Recorrido iterativo acotado: no descender en estructuras rechazadas.
+    pendientes = [(valor, 1)]
+    profundidad = nodos = 0
+    while pendientes:
+        actual, nivel = pendientes.pop()
+        profundidad = max(profundidad, nivel)
+        nodos += 1
+        if nivel > max_depth or nodos > max_nodes:
+            return profundidad, nodos
+        hijos = actual.values() if isinstance(actual, dict) else actual if isinstance(actual, list) else ()
+        if nodos + len(pendientes) + len(hijos) > max_nodes:
+            return profundidad, max_nodes + 1
+        pendientes.extend((hijo, nivel + 1) for hijo in hijos)
+    return profundidad, nodos
 
 
 def _contar_propuestas(valor):
@@ -135,11 +159,16 @@ def validar_payload_site_survey(payload, *, limits=None):
     if not isinstance(payload, dict):
         return {"__root__": "El JSON debe contener un objeto en su nivel principal."}
 
-    profundidad, nodos = _profundidad_y_nodos(payload)
+    profundidad, nodos = _profundidad_y_nodos(
+        payload, max_depth=limits.max_depth, max_nodes=limits.max_proposals * 30
+    )
     if profundidad > limits.max_depth:
         errores["__root__"] = f"El JSON excede la profundidad máxima de {limits.max_depth} niveles."
     if nodos > limits.max_proposals * 30:
         errores["__root_size__"] = "El JSON contiene demasiados elementos para procesarse de forma segura."
+
+    if errores:
+        return errores
 
     _validar_texto(errores, payload, ("folio_externo",), "folio_externo", 80, True)
     _validar_texto(errores, payload, ("sistema_origen",), "sistema_origen", 120, True)

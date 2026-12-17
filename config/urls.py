@@ -2,8 +2,6 @@ from django.contrib import admin
 from django.urls import path, include
 from django.shortcuts import redirect
 
-from config import settings
-from django.conf.urls.static import static
 from apps.ventas import api_views as ventas_api_views
 from apps.core.media_protegida import servir_archivo_privado
 
@@ -42,5 +40,4 @@ urlpatterns = [
     ),
 ]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Los archivos privados siempre se sirven mediante las rutas autorizadas.

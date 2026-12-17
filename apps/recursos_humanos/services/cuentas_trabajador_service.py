@@ -4,10 +4,12 @@ import string
 import unicodedata
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 
-from apps.sistema.models import PerfilUsuarioSistema, RolSistema
+from apps.sistema.models import PerfilUsuarioSistema, RolSistema, PermisoRolModulo, PermisoUsuarioModulo
+from apps.sistema.services.rbac_catalogo import MAPA_ACCIONES_HEREDADAS
 
 
 User = get_user_model()
@@ -278,6 +280,95 @@ def crear_cuenta_trabajador(trabajador):
         "password_temporal": password_temporal,
         "rol": rol,
     }
+
+def validar_edicion_propia_trabajador(actor, anterior, propuesto):
+    """Impide cambiar la autoridad propia mediante la edición laboral.
+
+    Se llama antes de guardar y dentro de la transacción de edición, con el
+    expediente previo bloqueado. La sincronización de terceros no cambia.
+    """
+    if not actor.is_authenticated or not actor.is_active:
+        raise PermissionDenied("Cuenta no autorizada.")
+    perfil = PerfilUsuarioSistema.objects.select_for_update().filter(usuario_id=actor.pk).first()
+    if anterior.usuario_id != actor.pk and not (perfil and perfil.trabajador_id == anterior.pk):
+        return
+    campos = ("area_id", "puesto_id", "empresa_id", "activo", "estado_laboral", "fecha_baja")
+    if any(getattr(anterior, campo) != getattr(propuesto, campo) for campo in campos):
+        raise PermissionDenied("Los cambios de adscripción o estado propios requieren otro administrador autorizado.")
+    if anterior.usuario_id == actor.pk:
+        # Incluso si el formulario no cambia la adscripción, una divergencia
+        # previa entre el expediente y el perfil no puede elevar al propio actor.
+        rol = obtener_rol_trabajador(propuesto)
+        if not perfil or perfil.rol_id != rol.pk or perfil.activo != propuesto.activo or perfil.trabajador_id != anterior.pk:
+            raise PermissionDenied("La sincronización de autoridad propia requiere otro administrador autorizado.")
+
+
+def _filtro_facultades_administrativas():
+    # Misma frontera que SEC-03: SISTEMA más allá de la consulta.
+    # Incluye concesiones inactivas para no dejar autoridad latente.
+    filtro = Q(pk__in=[])
+    for accion, campo in MAPA_ACCIONES_HEREDADAS.items():
+        if accion != "ver":
+            filtro |= Q(**{campo: True})
+    return filtro
+
+
+def _roles_administrativos(ids):
+    return PermisoRolModulo.objects.filter(
+        _filtro_facultades_administrativas(), rol_id__in=ids, modulo__clave="SISTEMA"
+    ).exists()
+
+
+def validar_autoridad_administrativa_trabajador(actor, propuesto, *, anterior=None):
+    """Evita conceder o alterar autoridad técnica por la vía de RRHH.
+
+    El alta y la edición laborales ordinarias conservan sus permisos actuales.
+    Se invoca en la transacción de la vista antes de persistir datos.
+    """
+    if not actor.is_authenticated or not actor.is_active:
+        raise PermissionDenied("Cuenta no autorizada.")
+    if actor.is_superuser:
+        return
+    mensaje = "Los cambios de autoridad administrativa requieren un superusuario autorizado."
+    if anterior is None:
+        if _roles_administrativos([obtener_rol_trabajador(propuesto).pk]):
+            raise PermissionDenied(mensaje)
+        return
+
+    perfiles = list(PerfilUsuarioSistema.objects.select_for_update().filter(
+        Q(trabajador_id=anterior.pk) | Q(usuario_id=anterior.usuario_id)
+    ))
+    ids_usuarios = {p.usuario_id for p in perfiles}
+    if anterior.usuario_id:
+        ids_usuarios.add(anterior.usuario_id)
+    if not ids_usuarios:
+        return
+    usuarios = list(User.objects.select_for_update().filter(pk__in=ids_usuarios))
+    # El correo laboral es el destino efectivo de recuperación de contraseña.
+    # No permitir que un editor de RRHH redirija la recuperación de otra cuenta.
+    correo_anterior = (anterior.correo or "").strip().casefold()
+    correo_propuesto = (propuesto.correo or "").strip().casefold()
+    if correo_anterior != correo_propuesto and ids_usuarios != {actor.pk}:
+        raise PermissionDenied("El cambio del correo de recuperación de otra cuenta requiere un superusuario autorizado.")
+    protegido = any(u.is_superuser or u.is_staff or u.groups.exists() or u.user_permissions.exists() for u in usuarios)
+    for perfil in perfiles:
+        roles = [perfil.rol_id, *perfil.roles_adicionales.values_list("pk", flat=True)]
+        protegido |= _roles_administrativos(roles) or PermisoUsuarioModulo.objects.filter(
+            _filtro_facultades_administrativas(), perfil=perfil, modulo__clave="SISTEMA"
+        ).exists()
+    campos = ("area_id", "puesto_id", "empresa_id", "activo", "estado_laboral", "fecha_baja")
+    cambio = any(getattr(anterior, campo) != getattr(propuesto, campo) for campo in campos)
+    cambio |= (anterior.correo or "") != (propuesto.correo or "")
+    if anterior.usuario_id:
+        rol = obtener_rol_trabajador(propuesto)
+        perfil = next((p for p in perfiles if p.usuario_id == anterior.usuario_id), None)
+        sincronizacion = not perfil or perfil.rol_id != rol.pk or perfil.activo != propuesto.activo or perfil.trabajador_id != anterior.pk
+        cambio |= sincronizacion
+        if _roles_administrativos([rol.pk]) and sincronizacion:
+            raise PermissionDenied(mensaje)
+    if protegido and cambio:
+        raise PermissionDenied(mensaje)
+
 
 @transaction.atomic
 def actualizar_rol_cuenta_trabajador(trabajador):

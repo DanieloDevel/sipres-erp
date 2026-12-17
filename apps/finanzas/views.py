@@ -661,9 +661,8 @@ def _sugerencias_desde_cotizacion(detalles):
 def clasificacion_fiscal_detalle(request, cotizacion_pk):
     if not puede_preparar_clasificacion_fiscal(request.user):
         raise PermissionDenied
-    cotizacion = get_object_or_404(
-        Cotizacion.objects.select_related("cliente", "expediente"), pk=cotizacion_pk
-    )
+    # El acceso directo debe respetar el mismo alcance que la bandeja fiscal.
+    cotizacion = get_object_or_404(_ultimas_cotizaciones_aceptadas(), pk=cotizacion_pk)
     detalles = list(cotizacion.detalles.filter(activo=True).order_by("partida", "pk"))
     # Propuestas de solo lectura de la cotización comercial.
     origen = _sugerencias_desde_cotizacion(detalles)

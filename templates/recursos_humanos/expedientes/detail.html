@@ -55,7 +55,7 @@
     <!-- PERFIL RESUMIDO -->
     <div class="ui-profile-card">
         <div class="ui-profile-avatar">
-            {% if trabajador.foto %}<img src="{{ trabajador.foto.url }}" alt="{{ trabajador.nombre_completo }}" class="ui-worker-photo">{% else %}<i class="bi bi-person-fill"></i>{% endif %}
+            {% if trabajador.foto %}<img src="{% url 'archivo_privado' modulo='RRHH' nombre=trabajador.foto.name %}" alt="{{ trabajador.nombre_completo }}" class="ui-worker-photo">{% else %}<i class="bi bi-person-fill"></i>{% endif %}
         </div>
 
         <div class="ui-profile-info">
@@ -524,7 +524,7 @@
 
                         <td>
                             {% if incapacidad.comprobante %}
-                                <a href="{{ incapacidad.comprobante.url }}" target="_blank" class="ui-badge success">
+                                <a href="{% url 'archivo_privado' modulo='RRHH' nombre=incapacidad.comprobante.name %}" target="_blank" class="ui-badge success">
                                     Ver comprobante
                                 </a>
                             {% else %}

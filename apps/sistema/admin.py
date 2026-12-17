@@ -27,6 +27,15 @@ from apps.sistema.services.permisos_service import usuario_puede_ver_logs_operat
 User = get_user_model()
 
 
+# SEC-03: Django Admin is a technical interface, not the delegated Sistema UI.
+# Includes auth.Group and other registered models that could grant authority.
+def _permiso_admin_tecnico(request):
+    return bool(request.user.is_active and request.user.is_staff and request.user.is_superuser)
+
+
+admin.site.has_permission = _permiso_admin_tecnico
+
+
 class AuditoriaAdminMixin:
     """Registra rechazos/errores después de que el atomic interno del Admin terminó."""
 

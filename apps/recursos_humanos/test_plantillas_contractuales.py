@@ -1,3 +1,5 @@
+from io import BytesIO
+from docx import Document
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -49,7 +51,13 @@ class AdministracionPlantillasContractualesTests(TestCase):
         datos.update(cambios)
         return datos
 
-    def archivo(self, nombre="plantilla.docx", contenido=b"DOCX-SIN-ALTERAR"):
+    def archivo(self, nombre="plantilla.docx", contenido=None):
+        if contenido is None:
+            buffer = BytesIO()
+            documento = Document()
+            documento.add_paragraph("Plantilla de prueba")
+            documento.save(buffer)
+            contenido = buffer.getvalue()
         return SimpleUploadedFile(
             nombre,
             contenido,

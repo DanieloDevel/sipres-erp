@@ -1,4 +1,6 @@
+from django.core.exceptions import ValidationError
 from django.db import transaction
+from apps.core.validadores_archivos import validar_archivo_privado
 from django.utils import timezone
 
 from apps.almacen.models import BajaAlmacen, BajaAlmacenDetalle, CuarentenaAlmacen, IncidenciaDevolucionAlmacen
@@ -53,8 +55,10 @@ def cargar_formato_baja(baja_id, archivo, usuario):
     baja = BajaAlmacen.objects.select_for_update().get(pk=baja_id)
     if baja.estado != BajaAlmacen.Estado.PENDIENTE_FIRMA:
         raise ErrorBajaAlmacen("Este expediente no está esperando el formato firmado.")
-    if not archivo or archivo.size > 15 * 1024 * 1024 or archivo.content_type not in {"image/jpeg", "image/png", "image/webp", "application/pdf"}:
-        raise ErrorBajaAlmacen("Adjunta el formato firmado en JPG, PNG, WEBP o PDF, máximo 15 MB.")
+    try:
+        validar_archivo_privado(archivo, permitir_pdf=True, requerido=True)
+    except ValidationError as error:
+        raise ErrorBajaAlmacen("Formato firmado: " + "; ".join(error.messages)) from error
     baja.formato_firmado = archivo
     baja.formato_cargado_por = usuario
     baja.fecha_formato_cargado = timezone.now()

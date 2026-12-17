@@ -137,7 +137,7 @@
                     <span>Comprobante</span>
                     {% if incapacidad.comprobante %}
                         <strong>
-                            <a href="{{ incapacidad.comprobante.url }}" target="_blank">
+                            <a href="{% url 'archivo_privado' modulo='RRHH' nombre=incapacidad.comprobante.name %}" target="_blank">
                                 Ver comprobante
                             </a>
                         </strong>

@@ -171,8 +171,8 @@ class AuditoriaAdministrativaViewsTests(TestCase):
         objetivo = self.crear_usuario_objetivo()
         self.client.force_login(operador)
         url = reverse('sistema:usuario_permisos_update', args=[objetivo.pk])
-        self.client.get(url)
-        permiso = PermisoUsuarioModulo.objects.get(
+        self.assertEqual(self.client.get(url).status_code, 403)
+        permiso = PermisoUsuarioModulo.objects.create(
             perfil=objetivo.perfil_sistema, modulo=self.sistema,
         )
         respuesta = self.client.post(url, {

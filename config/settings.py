@@ -13,13 +13,14 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 from pathlib import Path
 import os
 from dotenv import load_dotenv
+from .security_defaults import secreto_requerido, hosts_explicitos, token_site_survey
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '.env')
 
 # En desarrollo no se envían correos reales sin configurar SMTP explícitamente.
-EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
+EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.dummy.EmailBackend')
 EMAIL_HOST = os.getenv('EMAIL_HOST', '')
 EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
@@ -34,16 +35,18 @@ PASSWORD_RESET_TIMEOUT = 1800  # 30 minutos; enlaces de un solo uso.
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('SECRET_KEY', 'clave-local-temporal-sipres')
+SECRET_KEY = secreto_requerido(os.getenv("SECRET_KEY", ""))
 
-SITE_SURVEY_API_KEY = os.environ.get(
-    "SITE_SURVEY_API_KEY",
-    "CAMBIAR_TOKEN_SITE_SURVEY_LOCAL",
-)
+SIPRES_EXTERNAL_INTEGRATIONS_ENABLED = os.getenv(
+    "SIPRES_EXTERNAL_INTEGRATIONS_ENABLED", "false"
+).strip().lower() == "true"
+SITE_SURVEY_API_KEY = token_site_survey(os.getenv("SITE_SURVEY_API_KEY", ""))
+if not SIPRES_EXTERNAL_INTEGRATIONS_ENABLED:
+    SITE_SURVEY_API_KEY = ""
 
 # Asistente de redacción de títulos del cotizador. La credencial se utiliza
 # exclusivamente desde el backend y nunca se incorpora al contexto HTML.
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "") if SIPRES_EXTERNAL_INTEGRATIONS_ENABLED else ""
 GEMINI_TITULOS_MODEL = os.getenv(
     "GEMINI_TITULOS_MODEL",
     "gemini-3.5-flash-lite",
@@ -61,7 +64,7 @@ SERVICIOS_AVISO_POST_LIBERACION_HORAS = int(
 GEMINI_TITULOS_LIMITE_MINUTO = 10
 GEMINI_TITULOS_CACHE_SECONDS = 600
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG', 'True') == 'True'
+DEBUG = os.getenv("DEBUG", "false").strip().lower() == "true"
 
 # Folios comerciales: la emision utiliza siempre el registro central. La clave
 # solo selecciona una serie cuando existe mas de una operativa; con una unica
@@ -70,19 +73,17 @@ COTIZACION_FOLIO_SERIE_CLAVE = os.getenv(
     "COTIZACION_FOLIO_SERIE_CLAVE", ""
 ).strip().upper()
 
-ALLOWED_HOSTS = [
-    'localhost',
-    '127.0.0.1',
-    '192.168.1.85',  # IP local de desarrollo
-    '10.91.33.81',
-    '10.34.162.81',
-    '10.141.85.81',
-    '10.176.19.81',
-    '10.156.21.81',
-    '192.168.0.194',
-    '10.150.207.81',
-    '10.66.123.81',
+ALLOWED_HOSTS = hosts_explicitos(os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1"))
+CSRF_TRUSTED_ORIGINS = [
+    origen.strip() for origen in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if origen.strip()
 ]
+
+# Mantener iframe internos de las pestañas y no habilitar TLS sin un proxy verificado.
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
 
 X_FRAME_OPTIONS = 'SAMEORIGIN'
 
@@ -123,6 +124,8 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'apps.accounts.middleware.CachePrivadaAutenticacionMiddleware',
+    'apps.accounts.middleware.LimitarAutenticacionMiddleware',
 
     # ALMACEN/ver transversal solo habilita los submódulos de consulta aprobados.
     'apps.almacen.middleware.AccesoSubmodulosAlmacenMiddleware',
@@ -221,5 +224,6 @@ LOGIN_URL = 'accounts:login'
 LOGIN_REDIRECT_URL = 'mi_espacio:index'
 
 # Sistema externo independiente. Vacío por defecto: nunca se inventa un destino.
-CENTRO_REPORTES_EXTERNAL_URL = os.getenv('CENTRO_REPORTES_EXTERNAL_URL', '').strip()
+CENTRO_REPORTES_EXTERNAL_URL = (os.getenv('CENTRO_REPORTES_EXTERNAL_URL', '').strip()
+                                if SIPRES_EXTERNAL_INTEGRATIONS_ENABLED else '')
 LOGOUT_REDIRECT_URL = 'accounts:login'

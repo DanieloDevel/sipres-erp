@@ -1,5 +1,7 @@
-import json
+from django.core.exceptions import RequestDataTooBig
+from django.http.request import UnreadablePostError
 from django.conf import settings
+from django.utils.crypto import constant_time_compare
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -7,6 +9,8 @@ from django.views.decorators.http import require_POST
 
 from .models import ExpedienteServicio, SiteSurveyEntrada
 from apps.ventas.services.site_survey_ingestion import (
+    cargar_json_site_survey,
+    limites_site_survey,
     crear_site_survey_desde_payload,
     obtener_valor,
     validar_payload_site_survey as validar_payload_compartido,
@@ -38,10 +42,12 @@ def validar_api_key(request):
     token_recibido = request.headers.get("X-SIPRES-API-KEY", "").strip()
     token_configurado = getattr(settings, "SITE_SURVEY_API_KEY", "").strip()
 
-    if not token_configurado:
+    if not getattr(settings, "SIPRES_EXTERNAL_INTEGRATIONS_ENABLED", False):
+        return False
+    if not token_configurado or token_configurado.upper() == "CAMBIAR_TOKEN_SITE_SURVEY_LOCAL":
         return False
 
-    return token_recibido == token_configurado
+    return constant_time_compare(token_recibido, token_configurado)
 
 
 def validar_payload_site_survey(payload):
@@ -61,17 +67,22 @@ def recibir_site_survey_api(request):
             status=401,
         )
 
+    limite = limites_site_survey().max_bytes
     try:
-        payload = json.loads(request.body.decode("utf-8"))
-    except (json.JSONDecodeError, UnicodeDecodeError):
+        # Leer como máximo el límite más un byte, incluso sin Content-Length.
+        longitud = request.META.get("CONTENT_LENGTH")
+        if longitud and int(longitud) > limite:
+            raise RequestDataTooBig()
+        contenido = request.read(limite + 1)
+        if len(contenido) > limite:
+            raise RequestDataTooBig()
+        payload = cargar_json_site_survey(contenido.decode("utf-8"))
+    except RequestDataTooBig:
+        _auditar_rechazo_site_survey("TAMANO_EXCEDIDO")
+        return JsonResponse({"ok": False, "message": "El JSON excede el tamaño permitido."}, status=413)
+    except (ValueError, RecursionError, UnreadablePostError):
         _auditar_rechazo_site_survey("JSON_INVALIDO")
-        return JsonResponse(
-            {
-                "ok": False,
-                "message": "JSON inválido.",
-            },
-            status=400,
-        )
+        return JsonResponse({"ok": False, "message": "JSON inválido."}, status=400)
 
     errores = validar_payload_site_survey(payload)
 

@@ -20,3 +20,6 @@ MEDIA_ROOT = "/tmp/sipres_test_media"
 # Las pruebas de cotizaciones deben crear una serie conciliada y utilizar el
 # servicio central, igual que el codigo de produccion.
 COTIZACION_FOLIO_SERIE_CLAVE = ""
+
+# Las pruebas de integraciones usan credenciales ficticias y servicios simulados.
+SIPRES_EXTERNAL_INTEGRATIONS_ENABLED = True

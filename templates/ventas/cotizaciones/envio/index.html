@@ -156,20 +156,21 @@
 
                         <td>
                             <div class="ventas-envio-actions">
-                                <a href="{% url 'ventas:cotizacion_envio_whatsapp' cotizacion.pk %}"
-                                target="_blank"
-                                class="sipres-btn sipres-btn-success sipres-btn-sm js-cotizacion-envio-whatsapp"
-                                title="Preparar envío por WhatsApp">
-                                    <i class="bi bi-whatsapp"></i>
-                                    WhatsApp
-                                </a>
+                                <form method="post" action="{% url 'ventas:cotizacion_envio_whatsapp' cotizacion.pk %}" target="_blank" rel="noopener" class="d-inline js-cotizacion-envio-whatsapp">
+                                    {% csrf_token %}
+                                    <button type="submit" class="sipres-btn sipres-btn-success sipres-btn-sm" title="Preparar envío por WhatsApp">
+                                        <i class="bi bi-whatsapp"></i>
+                                        WhatsApp
+                                    </button>
+                                </form>
 
-                                <a href="{% url 'ventas:cotizacion_envio_correo' cotizacion.pk %}"
-                                   class="sipres-btn sipres-btn-primary sipres-btn-sm"
-                                   title="Preparar correo empresarial">
-                                    <i class="bi bi-envelope"></i>
-                                    Correo
-                                </a>
+                                <form method="post" action="{% url 'ventas:cotizacion_envio_correo' cotizacion.pk %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="sipres-btn sipres-btn-primary sipres-btn-sm" title="Preparar correo empresarial">
+                                        <i class="bi bi-envelope"></i>
+                                        Correo
+                                    </button>
+                                </form>
                             </div>
                         </td>
 
@@ -358,6 +359,6 @@
 {% endfor %}
 
 <script src="{% static 'js/modules/ventas/cotizaciones/envio_index.js' %}?v=20261122.1"></script>
-<script src="{% static 'js/modules/ventas/cotizaciones/envio_regreso_whatsapp.js' %}?v=1"></script>
+<script src="{% static 'js/modules/ventas/cotizaciones/envio_regreso_whatsapp.js' %}?v=2"></script>
 <script src="{% static 'js/modules/ventas/cotizaciones/listados_confirmacion.js' %}?v=2"></script>
 {% endblock %}

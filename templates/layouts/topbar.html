@@ -27,8 +27,8 @@
     </div>
 
     <div class="topbar-right">
-        <button class="topbar-icon-btn" type="button" title="Buscar"
-                aria-label="Buscar en SiPREs">
+        <button class="topbar-icon-btn" type="button" title="Buscar en SiPREs (Ctrl+K)"
+                aria-label="Buscar en SiPREs" id="sipresGlobalSearchBtn" aria-haspopup="dialog" aria-controls="sipresGlobalSearch">
             <i class="bi bi-search" aria-hidden="true"></i>
         </button>
 
@@ -99,3 +99,4 @@
     </div>
 
 </header>
+{% include 'layouts/global_search.html' %}

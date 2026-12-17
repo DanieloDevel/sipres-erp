@@ -110,8 +110,8 @@
       <div class="sipres-panel__body">
         <div class="paqueteria-evidencias">
           {% for evidencia in paquete.evidencias.all %}
-            <a href="{{ evidencia.archivo.url }}" target="_blank" rel="noopener">
-              <img src="{{ evidencia.archivo.url }}" alt="{{ evidencia.get_tipo_display }}">
+            <a href="{% url 'archivo_privado' modulo='ALMACEN' nombre=evidencia.archivo.name %}" target="_blank" rel="noopener">
+              <img src="{% url 'archivo_privado' modulo='ALMACEN' nombre=evidencia.archivo.name %}" alt="{{ evidencia.get_tipo_display }}">
               <span>{{ evidencia.get_tipo_display }}</span>
             </a>
           {% empty %}

@@ -39,7 +39,7 @@
                 <i class="bi bi-arrow-left"></i>
                 Volver
             </a>
-            {% if puede_autorizar_sistema %}<a href="{% url 'sistema:usuario_permisos_update' usuario_obj.id %}?embed=1" class="ui-btn-light">
+            {% if user.is_superuser and user.pk != usuario_obj.pk %}<a href="{% url 'sistema:usuario_permisos_update' usuario_obj.id %}?embed=1" class="ui-btn-light">
                 <i class="bi bi-key"></i>
                 Permisos adicionales
             </a>{% endif %}

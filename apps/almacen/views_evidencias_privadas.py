@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET
 
 from apps.sistema.decorators import permiso_modulo_required
+from apps.core.media_protegida import abrir_archivo_referenciado
 from .models import EvidenciaEntregaAlmacen
 
 MIME_PERMITIDOS = {
@@ -41,11 +42,9 @@ def ver_evidencia_entrega(request, evidencia_id):
     if not tipo:
         raise Http404("Formato de evidencia no permitido")
 
-    try:
-        # Django sí tiene montado media_lab como /app/media-curado.
-        archivo = evidencia.archivo.storage.open(nombre, "rb")
-    except (FileNotFoundError, OSError):
-        raise Http404("El archivo de la evidencia no está disponible")
+    archivo = abrir_archivo_referenciado(request.user, "ALMACEN", nombre)
+    if archivo is None:
+        raise Http404("Archivo no disponible")
 
     respuesta = FileResponse(
         archivo,

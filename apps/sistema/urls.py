@@ -1,10 +1,12 @@
 from django.urls import path
 
 from . import views
+from .views_busqueda_global import busqueda_global
 
 app_name = 'sistema'
 
 urlpatterns = [
+    path('buscar/', busqueda_global, name='busqueda_global'),
     path('', views.sistema_dashboard, name='dashboard'),
 
     path('roles/', views.roles_index, name='roles'),
