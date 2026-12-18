@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -26,7 +27,7 @@ class AdicionalesServicioTests(TestCase):
         self.expediente = ExpedienteServicio.objects.create(
             cliente=self.cliente, descripcion_solicitud="Servicio ejecutado", creado_por=self.usuario
         )
-        self.original = Cotizacion.objects.create(
+        self.original = crear_cotizacion_con_folio_prueba(
             expediente=self.expediente, cliente=self.cliente, asunto="Original",
             estado=Cotizacion.EstadoCotizacion.ACEPTADA, creada_por=self.usuario,
         )
@@ -44,11 +45,15 @@ class AdicionalesServicioTests(TestCase):
         )
 
     def adicional(self, asunto="Adicional", **extra):
-        return Cotizacion.objects.create(
+        campos = dict(
             expediente=self.expediente, cliente=self.cliente, asunto=asunto,
             tipo_cotizacion=Cotizacion.TipoCotizacion.ADICIONAL,
             cotizacion_original=self.original, creada_por=self.usuario, **extra
         )
+        if campos.get("version", 1) > 1:
+            # Las versiones posteriores conservan el folio base utilizado.
+            return Cotizacion.objects.create(**campos)
+        return crear_cotizacion_con_folio_prueba(**campos)
 
     def test_varias_adicionales_consumen_un_saldo_global_sin_duplicar(self):
         primera, segunda = self.adicional("A1"), self.adicional("A2")

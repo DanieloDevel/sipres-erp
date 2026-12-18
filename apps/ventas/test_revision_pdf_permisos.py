@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -27,9 +28,10 @@ class RevisionPdfPermisosTests(TestCase):
         cls.sin_permiso = get_user_model().objects.create_user(username="usuario-sin-pdf", password="prueba")
         cls.cliente = Cliente.objects.create(nombre_comercial="Cliente PDF interno")
         cls.expediente = ExpedienteServicio.objects.create(
-            cliente=cls.cliente, descripcion_solicitud="Servicio para PDF interno"
+            cliente=cls.cliente, descripcion_solicitud="Servicio para PDF interno",
+            cotizador_responsable=cls.ventas,
         )
-        cls.cotizacion = Cotizacion.objects.create(
+        cls.cotizacion = crear_cotizacion_con_folio_prueba(
             cliente=cls.cliente,
             expediente=cls.expediente,
             asunto="Revisión interna",

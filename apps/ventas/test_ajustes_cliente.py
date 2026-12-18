@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 """Regresión para rechazo comercial y solicitud personal de nueva versión."""
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -38,9 +39,9 @@ class AjusteClienteCotizadorTests(TestCase):
             cliente=cls.cliente, descripcion_solicitud="Cotización con ajuste de precio",
             cotizador_responsable=cls.operativo, requiere_site_survey=False,
         )
-        cls.v1 = Cotizacion.objects.create(
+        cls.v1 = crear_cotizacion_con_folio_prueba(
             cliente=cls.cliente, expediente=cls.expediente,
-            consecutivo=74123, version=1,
+            version=1,
             estado=Cotizacion.EstadoCotizacion.RECHAZADA,
             asunto="Red y cámaras de prueba",
             observaciones_internas="Rechazo del cliente: solicita mejor precio",
@@ -76,7 +77,7 @@ class AjusteClienteCotizadorTests(TestCase):
         self.avisar()
         self.client.force_login(self.jefa)
         self.assertEqual(self.client.post(self.ruta_version()).status_code, 403)
-        self.assertFalse(Cotizacion.objects.filter(consecutivo=74123, version=2).exists())
+        self.assertFalse(Cotizacion.objects.filter(consecutivo=self.v1.consecutivo, version=2).exists())
 
     def test_operativo_no_crea_version_sin_aviso(self):
         self.client.force_login(self.operativo)
@@ -93,7 +94,7 @@ class AjusteClienteCotizadorTests(TestCase):
         self.client.force_login(self.operativo)
         respuesta = self.client.post(self.ruta_version())
         self.assertEqual(respuesta.status_code, 302)
-        v2 = Cotizacion.objects.get(consecutivo=74123, version=2)
+        v2 = Cotizacion.objects.get(consecutivo=self.v1.consecutivo, version=2)
         self.assertEqual(v2.estado, Cotizacion.EstadoCotizacion.BORRADOR)
         self.assertEqual(v2.creada_por_id, self.operativo.pk)
         self.assertIn("Reducir costo de cámaras", v2.observaciones_internas)
@@ -101,7 +102,7 @@ class AjusteClienteCotizadorTests(TestCase):
         self.assertEqual(self.v1.estado, Cotizacion.EstadoCotizacion.RECHAZADA)
         self.assertFalse(self.notificacion().activo)
         self.assertEqual(self.client.post(self.ruta_version()).status_code, 403)
-        self.assertEqual(Cotizacion.objects.filter(consecutivo=74123, version=2).count(), 1)
+        self.assertEqual(Cotizacion.objects.filter(consecutivo=self.v1.consecutivo, version=2).count(), 1)
 
     def test_reenvio_no_duplica_notificacion_y_la_reactiva(self):
         self.avisar()

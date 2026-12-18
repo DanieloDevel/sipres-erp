@@ -1,0 +1,6 @@
+{% load licitaciones_direccion %}
+{% accesos_navegacion_direccion request.user as acceso_pagos %}
+<nav class="dir-area-nav" aria-label="Bandejas de pagos">
+  {% if acceso_pagos.pagos_compras %}<a href="{% url 'direccion:solicitudes_pago_compras' %}?embed=1" {% if tipo == 'compras' %}aria-current="page"{% endif %}>Compras</a>{% endif %}
+  {% if acceso_pagos.lic_institucional %}<a href="{% url 'direccion:adquisiciones_licitaciones' %}?embed=1" {% if tipo == 'licitaciones' %}aria-current="page"{% endif %}>Licitaciones</a>{% endif %}
+</nav>

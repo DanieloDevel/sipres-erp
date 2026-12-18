@@ -67,23 +67,22 @@
 
         </div>
 
-        <div class="topbar-user">
-            <div class="topbar-user-avatar">
+        {% if request.user.is_authenticated %}
+        <button class="topbar-user sipres-profile-trigger" type="button"
+                id="sipresProfileButton" data-bs-toggle="modal" data-bs-target="#sipresProfileModal"
+                aria-label="Ver mi perfil" aria-haspopup="dialog" aria-controls="sipresProfileModal"
+                title="Ver mi perfil">
+            <span class="topbar-user-avatar">
                 <i class="bi bi-person-fill" aria-hidden="true"></i>
-            </div>
-            <div class="topbar-user-info">
+            </span>
+            <span class="topbar-user-info">
                 <span class="topbar-user-name">
                     {{ request.user.get_full_name|default:request.user.username }}
                 </span>
-                <small>
-                    {% if request.user.is_superuser %}
-                    Administrador
-                    {% else %}
-                    Usuario
-                    {% endif %}
-                </small>
-            </div>
-        </div>
+                <small>{% if request.user.is_superuser %}Administrador{% else %}{{ request.user.perfil_sistema.rol.nombre|default:"Usuario" }}{% endif %}</small>
+            </span>
+        </button>
+        {% endif %}
 
         <form method="post"
             action="{% url 'accounts:logout' %}"

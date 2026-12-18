@@ -1,6 +1,8 @@
 {% extends 'base/base_embed.html' %}
-{% load static %}
+{% load static permisos_tags %}
 {% block title %}Programación de servicios{% endblock %}
+{% block navigation_module %}direccion{% endblock %}
+{% block navigation_section %}servicios{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/modules/direccion/programacion_servicios.css' %}?v=20261124.ui2">
 {% endblock %}
@@ -13,6 +15,10 @@
       <p class="sipres-page-subtitle">Programa visitas activas y consulta el historial operativo sin alterar asignaciones concluidas.</p>
     </div>
     <div class="sipres-page-actions">
+      {% tiene_permiso request.user "DIRECCION" "autorizar" as puede_inicio_excepcional %}
+      {% if puede_inicio_excepcional %}
+      <a class="sipres-btn sipres-btn-outline" href="{% url 'direccion:anticipos_operacion' %}?embed=1"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> Inicio excepcional</a>
+      {% endif %}
       <a class="sipres-btn sipres-btn-secondary" href="{% url 'ventas:seguimiento_servicios' %}?embed=1">
         <i class="bi bi-signpost-split" aria-hidden="true"></i> Seguimiento
       </a>

@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -102,9 +103,10 @@ class ConsultaExistenciaCotizacionTests(TestCase):
         cls.expediente = ExpedienteServicio.objects.create(
             cliente=cls.cliente_obj,
             descripcion_solicitud="Consulta de inventario",
+            cotizador_responsable=cls.usuario,
             requiere_site_survey=False,
         )
-        cls.cotizacion = Cotizacion.objects.create(
+        cls.cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=cls.expediente,
             cliente=cls.cliente_obj,
             asunto="Cotización consulta",
@@ -252,7 +254,9 @@ class ConsultaExistenciaCotizacionTests(TestCase):
         response = self.client.get(
             reverse("ventas:consultar_existencia_detalle_ajax", args=[999999])
         )
-        self.assertEqual(response.status_code, 404)
+        # La proteccion comercial no distingue recursos
+        # inexistentes de recursos fuera del alcance autorizado.
+        self.assertEqual(response.status_code, 403)
 
     def test_consulta_es_informativa_y_no_produce_efectos(self):
         self.client.force_login(self.usuario)

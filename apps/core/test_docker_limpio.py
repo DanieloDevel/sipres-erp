@@ -1,4 +1,6 @@
 import os
+import json
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from unittest.mock import patch
 
@@ -83,8 +85,23 @@ class GuardLaboratorioLimpioTests(SimpleTestCase):
 
 class InventarioClonSoloLecturaTests(TestCase):
     def test_construccion_no_emite_escrituras(self):
-        with CaptureQueriesContext(connection) as consultas:
-            reporte = construir_inventario()
+        with TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "manifiesto_test.json"
+            ruta.write_text(
+                json.dumps({
+                    "productos": [
+                        {"codigo_interno": f"TEST-{n:04d}"}
+                        for n in range(716)
+                    ]
+                }),
+                encoding="utf-8",
+            )
+            with patch(
+                "apps.core.management.commands.inventariar_clon_docker.MANIFIESTO",
+                ruta,
+            ):
+                with CaptureQueriesContext(connection) as consultas:
+                    reporte = construir_inventario()
         escrituras = [
             q["sql"] for q in consultas.captured_queries
             if q["sql"].lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE", "REPLACE", "ALTER", "DROP"))
@@ -92,3 +109,38 @@ class InventarioClonSoloLecturaTests(TestCase):
         self.assertEqual(escrituras, [])
         self.assertTrue(reporte["solo_lectura"])
         self.assertEqual(reporte["manifiesto"]["registros"], 716)
+
+    def test_manifiesto_ausente_es_rechazado(self):
+        with TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "inexistente.json"
+            with patch(
+                "apps.core.management.commands.inventariar_clon_docker.MANIFIESTO",
+                ruta,
+            ):
+                with self.assertRaisesMessage(
+                    CommandError,
+                    "No está disponible el manifiesto autorizado",
+                ):
+                    construir_inventario()
+
+    def test_manifiesto_con_codigos_duplicados_es_rechazado(self):
+        with TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "duplicados.json"
+            ruta.write_text(
+                json.dumps({
+                    "productos": [
+                        {"codigo_interno": "TEST-DUPLICADO"}
+                        for _ in range(716)
+                    ]
+                }),
+                encoding="utf-8",
+            )
+            with patch(
+                "apps.core.management.commands.inventariar_clon_docker.MANIFIESTO",
+                ruta,
+            ):
+                with self.assertRaisesMessage(
+                    CommandError,
+                    "716 códigos únicos",
+                ):
+                    construir_inventario()

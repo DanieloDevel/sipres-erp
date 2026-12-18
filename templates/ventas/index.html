@@ -1,30 +1,10 @@
 {% extends "base/base_embed.html" %}
-{% load static permisos_tags %}
-{% block title %}Ventas{% endblock %}
-
-{% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/ventas/pages/dashboard.css' %}?v=20261121.1">
-{% endblock %}
-
+{% load static permisos_tags sistema_extras %}
+{% block title %}Dashboard comercial{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/ventas/ventas.css' %}"><link rel="stylesheet" href="{% static 'css/modules/ventas/pages/dashboard.css' %}?v=20261217.4">{% endblock %}
 {% block content %}
 <main class="ventas-page ventas-dashboard-page sipres-page sipres-ui2-approved">
-    <header class="sipres-page-header ventas-dashboard-header">
-        <div class="sipres-page-header__content">
-            <span class="sipres-page-eyebrow">
-                <i class="bi bi-cash-coin" aria-hidden="true"></i>
-                Módulo comercial
-            </span>
-            <h1 class="sipres-page-title">
-                <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
-                Ventas
-            </h1>
-            <p class="sipres-page-subtitle">
-                Gestión de clientes, expedientes de servicio, cotizaciones y seguimiento comercial.
-            </p>
-        </div>
-    </header>
-
+<header class="sipres-page-header ventas-dashboard-header"><div class="sipres-page-header__content"><span class="sipres-page-eyebrow">Módulo comercial</span><h1 class="sipres-page-title"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Dashboard de Ventas</h1><p class="sipres-page-subtitle">{% if jefe %}Cartera general{% else %}Mi cartera autorizada{% endif %} · Importes con IVA · Fecha de cotización</p></div></header>
     <section class="sipres-panel ventas-dashboard-assistant" aria-labelledby="ventasAssistantTitle">
         <div class="sipres-panel__header">
             <div>
@@ -45,149 +25,16 @@
                 <i class="bi bi-person-plus" aria-hidden="true"></i>
                 Agregar cliente y comenzar
             </a>
+            <a href="{% url 'ventas:expedientes' %}?embed=1" class="btn btn-outline-primary ventas-dashboard-assistant__action"><i class="bi bi-folder2-open" aria-hidden="true"></i> Cliente existente · Expedientes</a>
         </div>
     </section>
 
-    <section class="ventas-dashboard-kpis" aria-label="Indicadores comerciales">
-        <article class="sipres-panel sipres-panel--kpi ventas-dashboard-kpi">
-            <div class="sipres-panel__header">
-                <i class="bi bi-building" aria-hidden="true"></i>
-                <span>Clientes activos</span>
-            </div>
-            <div class="sipres-panel__body">
-                <strong>{{ total_clientes }}</strong>
-            </div>
-        </article>
 
-        <article class="sipres-panel sipres-panel--kpi ventas-dashboard-kpi">
-            <div class="sipres-panel__header">
-                <i class="bi bi-folder2-open" aria-hidden="true"></i>
-                <span>Expedientes</span>
-            </div>
-            <div class="sipres-panel__body">
-                <strong>{{ total_expedientes }}</strong>
-            </div>
-        </article>
+<form method="get" class="vd-actions vd-filters"><input type="hidden" name="embed" value="1"><label>Periodo <select class="form-select" name="periodo" onchange="this.form.submit()"><option value="mes" {% if periodo == 'mes' %}selected{% endif %}>Este mes</option><option value="anio" {% if periodo == 'anio' %}selected{% endif %}>Este año</option><option value="todo" {% if periodo == 'todo' %}selected{% endif %}>Todo</option></select></label><label>Membrete <select class="form-select" name="membrete" onchange="this.form.submit()"><option value="">Todos</option>{% for key,label in membretes %}<option value="{{ key }}" {% if membrete == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label></form>
+<section class="ventas-dashboard-kpis" aria-label="Indicadores comerciales">{% for label,value in kpis %}<article class="sipres-panel sipres-panel--kpi ventas-dashboard-kpi"><div class="sipres-panel__header"><i class="bi {% cycle 'bi-file-earmark-text' 'bi-check-circle' 'bi-wallet2' 'bi-files' 'bi-graph-up-arrow' 'bi-receipt' %}" aria-hidden="true"></i><span>{{ label }}</span></div><div class="sipres-panel__body"><strong>{{ value }}</strong></div></article>{% endfor %}</section>
+<div class="vd-grid vd-charts"><section class="sipres-panel vd-card"><div class="sipres-panel__header"><h2><i class="bi bi-bar-chart" aria-hidden="true"></i> Evolución de cartera vigente</h2></div><div class="sipres-panel__body"><div class="vd-legend"><span><i></i>Cotizado</span><span><i class="vd-green"></i>Aceptado</span></div><div class="vd-plot-scroll"><div class="vd-plot">{% for mes,cot,ace,pct,pcta in tendencia %}<div class="vd-month"><div class="vd-columns"><div class="vd-column" style="height:{{ pct }}%" title="Cotizado: {{ cot }}"></div><div class="vd-column vd-green" style="height:{{ pcta }}%" title="Aceptado: {{ ace }}"></div></div><b>{{ mes }}</b><small>{{ cot }}</small><small>{{ ace }}</small></div>{% empty %}<p>Sin datos para el periodo.</p>{% endfor %}</div></div></div></section><section class="sipres-panel vd-card"><div class="sipres-panel__header"><h2><i class="bi bi-pie-chart" aria-hidden="true"></i> Estado de cotizaciones</h2></div><div class="sipres-panel__body"><div class="vd-status-layout"><div class="vd-donut" role="img" aria-label="Distribución de cotizaciones"><div><strong>0</strong><small>Cotizaciones</small></div></div><div class="vd-status-list">{% for label,count,pct in estados %}{% if count %}<div class="vd-state" data-count="{{ count }}"><span><i class="vd-dot" data-state="{{ label }}"></i>{{ label }}</span><b>{{ count }}</b></div>{% endif %}{% endfor %}</div></div></div></section></div>
+<section class="sipres-panel vd-card"><div class="sipres-panel__header"><h2><i class="bi bi-hourglass-split" aria-hidden="true"></i> Pendientes comerciales</h2></div><div class="sipres-panel__body"><div class="vd-kpis vd-pending"><a href="{% url 'ventas:expedientes' %}?embed=1">Expedientes asignados sin cotización (todos los periodos)<strong>{{ pendientes_asignados }}</strong></a>{% if request.user|puede_ver_modulo:'VENTAS' %}<a href="{% url 'ventas:cotizaciones' %}?estado=EN_REVISION_VENTAS&amp;embed=1">En revisión de Ventas<strong>{{ pendientes_revision }}</strong></a>{% endif %}<a href="{% url 'ventas:cotizaciones' %}?estado=APROBADA&amp;embed=1">Aprobadas por enviar<strong>{{ pendientes_envio }}</strong></a><a href="{% url 'ventas:cotizaciones' %}?estado=ENVIADA_CLIENTE&amp;embed=1">Esperando cliente<strong>{{ pendientes_cliente }}</strong></a></div></div></section>
+<div class="vd-grid"><section class="sipres-panel vd-card"><div class="sipres-panel__header"><h2><i class="bi bi-building" aria-hidden="true"></i> Principales clientes · Aceptadas</h2></div><div class="sipres-panel__body">{% for nombre,total in clientes_top %}<div class="vd-state"><span>{{ nombre }}</span><b>{{ total }}</b></div>{% empty %}<p>Sin cotizaciones aceptadas.</p>{% endfor %}</div></section><section class="sipres-panel vd-card"><div class="sipres-panel__header"><h2><i class="bi bi-people" aria-hidden="true"></i> Importe aceptado por cotizador</h2></div><div class="sipres-panel__body">{% for nombre,total in vendedores_top %}<div class="vd-state"><span>{{ nombre }}</span><b>{{ total }}</b></div>{% empty %}<p>Sin cotizaciones aceptadas.</p>{% endfor %}</div></section></div>
+<section class="sipres-panel vd-card"><div class="sipres-panel__header"><h2><i class="bi bi-receipt" aria-hidden="true"></i> Cotizaciones recientes</h2></div><div class="sipres-panel__body"><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Folio</th><th>Cliente</th><th>Fecha</th><th>Importe</th><th>Estado</th></tr></thead><tbody>{% for c in recientes %}<tr><td>{{ c.folio|default:"Sin folio" }}</td><td>{{ c.cliente.nombre_comercial }}</td><td>{{ c.fecha|date:"d/m/Y" }}</td><td>${{ c.total|floatformat:"2g" }}</td><td><span class="vd-status-tag" data-state="{{ c.get_estado_display }}">{{ c.get_estado_display }}</span></td></tr>{% empty %}<tr><td colspan="5">Sin cotizaciones.</td></tr>{% endfor %}</tbody></table></div></div></section><small>Indicadores de versiones activas vigentes, no histórico de facturación ni cobranza. Conversión: aceptadas / (aceptadas + rechazadas).</small></main>{% endblock %}
 
-        <article class="sipres-panel sipres-panel--kpi ventas-dashboard-kpi">
-            <div class="sipres-panel__header">
-                <i class="bi bi-receipt" aria-hidden="true"></i>
-                <span>Cotizaciones</span>
-            </div>
-            <div class="sipres-panel__body">
-                <strong>{{ total_cotizaciones }}</strong>
-            </div>
-        </article>
-
-        <article class="sipres-panel sipres-panel--kpi ventas-dashboard-kpi">
-            <div class="sipres-panel__header">
-                <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-                <span>Pendientes</span>
-            </div>
-            <div class="sipres-panel__body">
-                <strong>{{ cotizaciones_pendientes }}</strong>
-            </div>
-        </article>
-    </section>
-
-    <section class="sipres-panel ventas-dashboard-access" aria-labelledby="ventasAccessTitle">
-        <div class="sipres-panel__header">
-            <div>
-                <h2 id="ventasAccessTitle">
-                    <i class="bi bi-grid-1x2" aria-hidden="true"></i>
-                    Accesos de Ventas
-                </h2>
-                <p>Primer bloque operativo del módulo comercial.</p>
-            </div>
-        </div>
-
-        <div class="sipres-panel__body">
-            <div class="ui-actions-grid ventas-dashboard-access-grid">
-                {% if request.user|puede_asignar_site_surveys %}
-                <a href="{% url 'ventas:site_surveys_asignacion_index' %}?embed=1"
-                   class="ui-action-card ventas-dashboard-access-card" data-open-tab="true"
-                   data-tab-id="ventas-asignacion-sitesurveys"
-                   data-tab-title="Ventas - Asignación de cotizaciones"
-                   data-tab-icon="bi-person-check"
-                   data-tab-url="{% url 'ventas:site_surveys_asignacion_index' %}?embed=1">
-                    <i class="bi bi-person-check" aria-hidden="true"></i>
-                    <strong>Asignación de cotizaciones</strong>
-                    <span>Preparar levantamientos, crear expedientes y distribuir cotizadores.</span>
-                </a>
-                {% endif %}
-
-                <a href="{% url 'ventas:adicionales_por_cotizar' %}?embed=1"
-                   class="ui-action-card ventas-dashboard-access-card" data-open-tab="true"
-                   data-tab-id="ventas-adicionales"
-                   data-tab-title="Ventas - Adicionales por cotizar"
-                   data-tab-icon="bi-plus-square"
-                   data-tab-url="{% url 'ventas:adicionales_por_cotizar' %}?embed=1">
-                    <i class="bi bi-plus-square" aria-hidden="true"></i>
-                    <strong>Adicionales por cotizar</strong>
-                    <span>Conceptos conciliados y validados por Proyectos.</span>
-                </a>
-
-                <a href="{% url 'ventas:clientes' %}?embed=1"
-                   class="ui-action-card ventas-dashboard-access-card"
-                   data-open-tab="true"
-                   data-tab-id="ventas-clientes"
-                   data-tab-title="Ventas - Clientes"
-                   data-tab-icon="bi-building"
-                   data-tab-url="{% url 'ventas:clientes' %}?embed=1">
-                    <i class="bi bi-building" aria-hidden="true"></i>
-                    <strong>Clientes</strong>
-                    <span>Alta, consulta y seguimiento de clientes comerciales.</span>
-                </a>
-
-                <a href="{% url 'ventas:expedientes' %}?embed=1"
-                   class="ui-action-card ventas-dashboard-access-card"
-                   data-open-tab="true"
-                   data-tab-id="ventas-expedientes"
-                   data-tab-title="Ventas - Expedientes"
-                   data-tab-icon="bi-folder2-open"
-                   data-tab-url="{% url 'ventas:expedientes' %}?embed=1">
-                    <i class="bi bi-folder2-open" aria-hidden="true"></i>
-                    <strong>Expedientes</strong>
-                    <span>Solicitudes comerciales y relación con Site Survey.</span>
-                </a>
-
-                <a href="{% url 'ventas:catalogo' %}?embed=1"
-                   class="ui-action-card ventas-dashboard-access-card"
-                   data-open-tab="true"
-                   data-tab-id="ventas-catalogo"
-                   data-tab-title="Ventas - Catálogo"
-                   data-tab-icon="bi-box-seam"
-                   data-tab-url="{% url 'ventas:catalogo' %}?embed=1">
-                    <i class="bi bi-box-seam" aria-hidden="true"></i>
-                    <strong>Catálogo comercial</strong>
-                    <span>Productos, materiales, equipos y servicios para cotización.</span>
-                </a>
-
-                <a href="{% url 'ventas:cotizaciones' %}?embed=1"
-                   class="ui-action-card ventas-dashboard-access-card"
-                   data-open-tab="true"
-                   data-tab-id="ventas-cotizaciones"
-                   data-tab-title="Ventas - Cotizaciones"
-                   data-tab-icon="bi-receipt-cutoff"
-                   data-tab-url="{% url 'ventas:cotizaciones' %}?embed=1">
-                    <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
-                    <strong>Cotizaciones</strong>
-                    <span>Cotizador manual basado en catálogo comercial.</span>
-                </a>
-
-                <a href="{% url 'ventas:cotizaciones_revision_ventas' %}?embed=1"
-                   class="ui-action-card ventas-dashboard-access-card"
-                   data-open-tab="true"
-                   data-tab-id="ventas-revision-cotizaciones"
-                   data-tab-title="Ventas - Revisión de cotizaciones"
-                   data-tab-icon="bi-clipboard-check"
-                   data-tab-url="{% url 'ventas:cotizaciones_revision_ventas' %}?embed=1">
-                    <i class="bi bi-clipboard-check" aria-hidden="true"></i>
-                    <strong>Revisión de cotizaciones</strong>
-                    <span>Cotizaciones pendientes del filtro comercial de Ventas.</span>
-                </a>
-            </div>
-        </div>
-    </section>
-</main>
-{% endblock %}
+{% block extra_js %}<script src="{% static 'js/modules/ventas/dashboard-ui2.js' %}?v=20261217.4"></script>{% endblock %}

@@ -87,159 +87,50 @@
             </button>
 
             <div class="sidebar-submenu">
-                <a href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="direccion-dashboard-ejecutivo"
-                data-tab-title="Dirección - Dashboard"
-                data-tab-icon="bi-speedometer2"
+                <a href="{% url 'direccion:dashboard_ejecutivo' %}?embed=1" class="sidebar-sublink"
+                data-open-tab="true" data-tab-id="direccion-dashboard-ejecutivo"
+                data-tab-title="Dirección - Dashboard Ejecutivo" data-tab-icon="bi-speedometer2"
                 data-tab-url="{% url 'direccion:dashboard_ejecutivo' %}?embed=1">
-                    <i class="bi bi-speedometer2"></i>
-                    <span>Dashboard Ejecutivo</span>
+                    <i class="bi bi-speedometer2"></i><span>Dashboard Ejecutivo</span>
                 </a>
-
-                <a href="{% url 'ventas:seguimiento_servicios' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="seguimiento-servicios"
-                data-navigation-module="direccion"
-                data-navigation-module-url="{% url 'direccion:dashboard_ejecutivo' %}?embed=1"
-                data-tab-title="Seguimiento de servicios"
-                data-tab-icon="bi-signpost-split"
-                data-tab-url="{% url 'ventas:seguimiento_servicios' %}?embed=1">
-
-                    <i class="bi bi-signpost-split"></i>
-                    <span>Seguimiento de servicios</span>
-                </a>
-
-                <a href="{% url 'direccion:programacion_servicios' %}?embed=1"
-                class="sidebar-sublink" data-open-tab="true"
-                data-tab-id="direccion-programacion-servicios"
-                data-tab-title="Dirección - Programación de servicios"
-                data-tab-icon="bi-calendar-check"
-                data-tab-url="{% url 'direccion:programacion_servicios' %}?embed=1">
-                    <i class="bi bi-calendar-check"></i><span>Programación de servicios</span>
-                </a>
-
-                {% if puede_autorizar_direccion %}<a href="{% url 'direccion:anticipos_operacion' %}?embed=1"
-                class="sidebar-sublink" data-open-tab="true"
-                data-tab-id="direccion-anticipos-operacion"
-                data-tab-title="Dirección - Anticipos insuficientes"
-                data-tab-icon="bi-shield-exclamation"
-                data-tab-url="{% url 'direccion:anticipos_operacion' %}?embed=1">
-                    <i class="bi bi-shield-exclamation"></i><span>Inicio excepcional</span>
-                </a>{% endif %}
-                <a href="{% url 'direccion:solicitudes_pago_compras' %}?embed=1" class="sidebar-sublink"
-                data-open-tab="true" data-tab-id="direccion-pagos-compras" data-tab-title="Dirección - Solicitudes de pago"
-                data-tab-icon="bi-bank" data-tab-url="{% url 'direccion:solicitudes_pago_compras' %}?embed=1">
-                    <i class="bi bi-bank"></i><span>Solicitudes de pago</span>
-                </a>
-
-                <a href="{% url 'direccion:asistencias_diarias' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="direccion-asistencias-diarias"
-                data-tab-title="Dirección - Asistencias"
-                data-tab-icon="bi-calendar-week"
-                data-tab-url="{% url 'direccion:asistencias_diarias' %}?embed=1">
-                    <i class="bi bi-calendar-week"></i>
-                    <span>Consulta de asistencias</span>
-                </a>
-
-                {% if puede_autorizar_direccion %}<a href="{% url 'direccion:autorizaciones' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="direccion-autorizaciones"
-                data-tab-title="Dirección - Autorizaciones"
-                data-tab-icon="bi-patch-check"
-                data-tab-url="{% url 'direccion:autorizaciones' %}?embed=1">
-                    <i class="bi bi-patch-check"></i>
-                    <span>Autorizaciones</span>
-                </a>{% endif %}
-                {% if puede_autorizar_direccion %}<a href="{% url 'direccion:validaciones_alcance_compras' %}?embed=1"
-                class="sidebar-sublink" data-open-tab="true"
-                data-tab-id="direccion-validaciones-alcance-compras"
-                data-tab-title="Dirección - Alcance de compras"
-                data-tab-icon="bi-clipboard-check"
-                data-tab-url="{% url 'direccion:validaciones_alcance_compras' %}?embed=1">
-                    <i class="bi bi-clipboard-check"></i><span>Alcance de compras</span>
-                </a>{% endif %}
-                {% if puede_autorizar_direccion %}<a href="{% url 'direccion:presentaciones_candidatos' %}?embed=1"
-                class="sidebar-sublink" data-open-tab="true"
-                data-tab-id="direccion-candidatos-compras"
-                data-tab-title="Dirección - Candidatos de compras"
-                data-tab-icon="bi-people"
-                data-tab-url="{% url 'direccion:presentaciones_candidatos' %}?embed=1">
-                    <i class="bi bi-people"></i><span>Candidatos de compras</span>
-                </a>{% endif %}
-                {% if puede_autorizar_direccion %}<a href="{% url 'direccion:autorizaciones_compras' %}?embed=1"
-                class="sidebar-sublink" data-open-tab="true"
-                data-tab-id="direccion-autorizaciones-compras"
-                data-tab-title="Dirección - Autorizaciones de compras"
-                data-tab-icon="bi-cash-coin"
-                data-tab-url="{% url 'direccion:autorizaciones_compras' %}?embed=1">
-                    <i class="bi bi-cash-coin"></i><span>Autorizaciones de compras</span>
-                </a>{% endif %}
-
-                <a href="{% url 'direccion:reportes_ejecutivos' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="direccion-reportes-ejecutivos"
-                data-tab-title="Dirección - Reportes Ejecutivos"
-                data-tab-icon="bi-file-earmark-bar-graph"
-                data-tab-url="{% url 'direccion:reportes_ejecutivos' %}?embed=1">
-                    <i class="bi bi-file-earmark-bar-graph"></i>
-                    <span>Reportes Ejecutivos</span>
-                </a>
-                <a href="{% url 'direccion:empresas' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="direccion-empresas"
-                data-tab-title="Dirección - Empresas"
-                data-tab-icon="bi-buildings"
+                {% load licitaciones_direccion %}
+                {% menu_sidebar_direccion request.user as grupos_direccion %}
+                {% for grupo in grupos_direccion %}
+                <div class="sidebar-module" data-sidebar-module="{{ grupo.id }}">
+                    <button class="sidebar-module-toggle" type="button" aria-expanded="false"
+                            aria-controls="sidebar-{{ grupo.id }}">
+                        <span><i class="bi bi-{{ grupo.icono }}" aria-hidden="true"></i> {{ grupo.titulo }}</span>
+                        <i class="bi bi-chevron-down sidebar-module-chevron" aria-hidden="true"></i>
+                    </button>
+                    <div class="sidebar-module-items" id="sidebar-{{ grupo.id }}" hidden>
+                        {% for seccion in grupo.secciones %}
+                            {% if seccion.titulo %}<div class="sidebar-module-label">{{ seccion.titulo }}</div>{% endif %}
+                            {% for item in seccion.items %}
+                            <a href="{{ item.url }}" class="sidebar-sublink"
+                               data-dir-ruta="{{ item.ruta }}"
+                               data-open-tab="true" data-tab-id="{{ item.tab_id }}"
+                               data-tab-title="Dirección - {{ item.titulo }}" data-tab-icon="bi-{{ item.icono }}"
+                               data-tab-url="{{ item.url }}"
+                               data-navigation-module="direccion"
+                               data-navigation-module-url="{% url 'direccion:dashboard_ejecutivo' %}?embed=1">
+                                <i class="bi bi-{{ item.icono }}" aria-hidden="true"></i><span>{{ item.etiqueta }}</span>
+                            </a>
+                            {% endfor %}
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+                <a href="{% url 'direccion:empresas' %}?embed=1" class="sidebar-sublink"
+                data-open-tab="true" data-tab-id="direccion-empresas"
+                data-tab-title="Dirección - Empresas" data-tab-icon="bi-buildings"
                 data-tab-url="{% url 'direccion:empresas' %}?embed=1">
-                    <i class="bi bi-buildings"></i>
-                    <span>Empresas</span>
+                    <i class="bi bi-buildings"></i><span>Empresas</span>
                 </a>
-                <a href="{% url 'direccion:salarios_contractuales' %}?embed=1"
-                class="sidebar-sublink" data-open-tab="true"
-                data-tab-id="direccion-salarios-contractuales"
-                data-tab-title="Dirección - Salario mínimo general"
-                data-tab-icon="bi-cash-coin"
-                data-tab-url="{% url 'direccion:salarios_contractuales' %}?embed=1">
-                    <i class="bi bi-cash-coin"></i><span>Salario mínimo general</span>
-                </a>
-                <a href="{% url 'recursos_humanos:memorandums' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="direccion-memorandums"
-                data-tab-title="Dirección - Memorándums"
-                data-tab-icon="bi-megaphone"
-                data-tab-url="{% url 'recursos_humanos:memorandums' %}?embed=1">
-                    <i class="bi bi-megaphone"></i>
-                    <span>Memorándums</span>
-                </a>
-                
-                <a href="{% url 'recursos_humanos:renuncias' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="direccion-renuncias-voluntarias"
-                data-tab-title="Dirección - Renuncias voluntarias"
-                data-tab-icon="bi-file-earmark-text"
-                data-tab-url="{% url 'recursos_humanos:renuncias' %}?embed=1">
-                    <i class="bi bi-file-earmark-text"></i>
-                    <span>Renuncias voluntarias</span>
-                </a>
-
-                <a href="{% url 'recursos_humanos:cartas_recomendacion' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="direccion-cartas-recomendacion"
-                data-tab-title="Dirección - Cartas de recomendación"
-                data-tab-icon="bi-file-earmark-person"
-                data-tab-url="{% url 'recursos_humanos:cartas_recomendacion' %}?embed=1">
-                    <i class="bi bi-file-earmark-person"></i>
-                    <span>Cartas de recomendación</span>
+                <a href="{% url 'direccion:reportes_ejecutivos' %}?embed=1" class="sidebar-sublink"
+                data-open-tab="true" data-tab-id="direccion-reportes-ejecutivos"
+                data-tab-title="Dirección - Reportes ejecutivos" data-tab-icon="bi-file-earmark-bar-graph"
+                data-tab-url="{% url 'direccion:reportes_ejecutivos' %}?embed=1">
+                    <i class="bi bi-file-earmark-bar-graph"></i><span>Reportes ejecutivos</span>
                 </a>
             </div>
         </div>
@@ -264,7 +155,131 @@
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard Ventas</span>
                 </a>
-                <a href="{% url 'ventas:seguimiento_servicios' %}?embed=1"
+<div class="sidebar-module" data-sidebar-module="ventas-clientes"><button class="sidebar-module-toggle" type="button" aria-expanded="false" aria-controls="sidebar-ventas-clientes"><span><i class="bi bi-people"></i> Gestión de clientes</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items" id="sidebar-ventas-clientes" hidden>
+<a href="{% url 'ventas:clientes' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-clientes"
+                data-tab-title="Ventas - Clientes"
+                data-tab-icon="bi-building"
+                data-tab-url="{% url 'ventas:clientes' %}?embed=1">
+                    <i class="bi bi-building"></i>
+                    <span>Clientes</span>
+                </a>
+<a href="{% url 'ventas:expedientes' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-expedientes"
+                data-tab-title="Ventas - Expedientes"
+                data-tab-icon="bi-folder2-open"
+                data-tab-url="{% url 'ventas:expedientes' %}?embed=1">
+                    <i class="bi bi-folder2-open"></i>
+                    <span>Expedientes</span>
+                </a>
+</div></div>
+<div class="sidebar-module" data-sidebar-module="ventas-cotizaciones"><button class="sidebar-module-toggle" type="button" aria-expanded="false" aria-controls="sidebar-ventas-cotizaciones"><span><i class="bi bi-receipt"></i> Gestión de cotizaciones</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items" id="sidebar-ventas-cotizaciones" hidden>
+<a href="{% url 'ventas:site_surveys_index' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-site-surveys"
+                data-tab-title="Site Surveys"
+                data-tab-icon="bi-clipboard-data"
+                data-tab-url="{% url 'ventas:site_surveys_index' %}?embed=1">
+                    <i class="bi bi-clipboard-data"></i>
+                    <span>Site Surveys</span>
+                </a>
+{% if request.user|puede_asignar_site_surveys %}<a href="{% url 'ventas:site_surveys_asignacion_index' %}?embed=1"
+                   class="sidebar-sublink" data-open-tab="true"
+                   data-tab-id="ventas-asignacion-sitesurveys"
+                   data-tab-title="Ventas - Asignación de cotizaciones"
+                   data-tab-icon="bi-person-check"
+                   data-tab-url="{% url 'ventas:site_surveys_asignacion_index' %}?embed=1">
+                    <i class="bi bi-person-check"></i>
+                    <span>Asignación de cotizaciones</span>
+                </a>{% endif %}
+<a href="{% url 'ventas:cotizaciones' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-cotizaciones"
+                data-tab-title="Ventas - Cotizaciones"
+                data-tab-icon="bi-receipt-cutoff"
+                data-tab-url="{% url 'ventas:cotizaciones' %}?embed=1">
+                    <i class="bi bi-receipt-cutoff"></i>
+                    <span>Cotizaciones</span>
+                </a>
+{% if puede_revisar_ventas %}<a href="{% url 'ventas:cotizaciones_revision_ventas' %}?embed=1"
+                   class="sidebar-sublink"
+                   data-open-tab="true"
+                   data-tab-id="ventas-revisiones-cotizaciones"
+                   data-tab-title="Ventas - Revisiones"
+                   data-tab-icon="bi-clipboard-check"
+                   data-tab-url="{% url 'ventas:cotizaciones_revision_ventas' %}?embed=1">
+                    <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+                    <span>Revisiones</span>
+                </a>{% endif %}
+<a href="{% url 'ventas:cotizaciones_envio' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-enviar-cotizaciones"
+                data-tab-title="Ventas - Enviar cotizaciones"
+                data-tab-icon="bi-send"
+                data-tab-url="{% url 'ventas:cotizaciones_envio' %}?embed=1">
+                    <i class="bi bi-send"></i>
+                    <span>Enviar cotizaciones</span>
+                </a>
+<a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-cotizaciones-aceptadas"
+                data-tab-title="Cotizaciones aceptadas"
+                data-tab-icon="bi-cash-coin"
+                data-tab-url="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1">
+                    <i class="bi bi-cash-coin"></i>
+                    Cotizaciones aceptadas
+                </a>
+<a href="{% url 'ventas:adicionales_por_cotizar' %}?embed=1"
+                   class="sidebar-sublink" data-open-tab="true"
+                   data-tab-id="ventas-adicionales"
+                   data-tab-title="Ventas - Adicionales por cotizar"
+                   data-tab-icon="bi-plus-square"
+                   data-tab-url="{% url 'ventas:adicionales_por_cotizar' %}?embed=1">
+                    <i class="bi bi-plus-square" aria-hidden="true"></i>
+                    <span>Adicionales por cotizar</span>
+                </a>
+<a href="{% url 'ventas:folios_index' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-control-folios"
+                data-tab-title="Ventas - Control de folios"
+                data-tab-icon="bi-journal-bookmark"
+                data-tab-url="{% url 'ventas:folios_index' %}?embed=1">
+                    <i class="bi bi-journal-bookmark"></i>
+                    <span>Control de folios</span>
+                </a>
+</div></div>
+<div class="sidebar-module" data-sidebar-module="ventas-catalogo"><button class="sidebar-module-toggle" type="button" aria-expanded="false" aria-controls="sidebar-ventas-catalogo"><span><i class="bi bi-box-seam"></i> Catálogo comercial</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items" id="sidebar-ventas-catalogo" hidden>
+<a href="{% url 'ventas:catalogo_productos' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-catalogo-productos"
+                data-tab-title="Ventas - Productos"
+                data-tab-icon="bi-box-seam"
+                data-tab-url="{% url 'ventas:catalogo_productos' %}?embed=1">
+                    <i class="bi bi-box-seam"></i>
+                    <span>Catálogo Productos</span>
+                </a>
+<a href="{% url 'ventas:catalogo_servicios' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="ventas-catalogo-servicios"
+                data-tab-title="Ventas - Servicios"
+                data-tab-icon="bi-tools"
+                data-tab-url="{% url 'ventas:catalogo_servicios' %}?embed=1">
+                    <i class="bi bi-tools"></i>
+                    <span>Catálogo Servicios</span>
+                </a>
+</div></div>
+<a href="{% url 'ventas:seguimiento_servicios' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
                 data-tab-id="seguimiento-servicios"
@@ -277,124 +292,7 @@
                     <i class="bi bi-signpost-split"></i>
                     <span>Seguimiento de servicios</span>
                 </a>
-                <a href="{% url 'ventas:site_surveys_index' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="ventas-site-surveys"
-                data-tab-title="Site Surveys"
-                data-tab-icon="bi-clipboard-data"
-                data-tab-url="{% url 'ventas:site_surveys_index' %}?embed=1">
-                    <i class="bi bi-clipboard-data"></i>
-                    <span>Site Surveys</span>
-                </a>
-                {% if request.user|puede_asignar_site_surveys %}
-                <a href="{% url 'ventas:site_surveys_asignacion_index' %}?embed=1"
-                   class="sidebar-sublink" data-open-tab="true"
-                   data-tab-id="ventas-asignacion-sitesurveys"
-                   data-tab-title="Ventas - Asignación de cotizaciones"
-                   data-tab-icon="bi-person-check"
-                   data-tab-url="{% url 'ventas:site_surveys_asignacion_index' %}?embed=1">
-                    <i class="bi bi-person-check"></i>
-                    <span>Asignación de cotizaciones</span>
-                </a>
-                {% endif %}
-                <a href="{% url 'ventas:clientes' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="ventas-clientes"
-                data-tab-title="Ventas - Clientes"
-                data-tab-icon="bi-building"
-                data-tab-url="{% url 'ventas:clientes' %}?embed=1">
-                    <i class="bi bi-building"></i>
-                    <span>Clientes</span>
-                </a>
-                <a href="{% url 'ventas:expedientes' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="ventas-expedientes"
-                data-tab-title="Ventas - Expedientes"
-                data-tab-icon="bi-folder2-open"
-                data-tab-url="{% url 'ventas:expedientes' %}?embed=1">
-                    <i class="bi bi-folder2-open"></i>
-                    <span>Expedientes</span>
-                </a>
-                <a href="{% url 'ventas:catalogo_productos' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="ventas-catalogo-productos"
-                data-tab-title="Ventas - Productos"
-                data-tab-icon="bi-box-seam"
-                data-tab-url="{% url 'ventas:catalogo_productos' %}?embed=1">
-                    <i class="bi bi-box-seam"></i>
-                    <span>Catálogo Productos</span>
-                </a>
-
-                <a href="{% url 'ventas:catalogo_servicios' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="ventas-catalogo-servicios"
-                data-tab-title="Ventas - Servicios"
-                data-tab-icon="bi-tools"
-                data-tab-url="{% url 'ventas:catalogo_servicios' %}?embed=1">
-                    <i class="bi bi-tools"></i>
-                    <span>Catálogo Servicios</span>
-                </a>
-                <a href="{% url 'ventas:cotizaciones' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="ventas-cotizaciones"
-                data-tab-title="Ventas - Cotizaciones"
-                data-tab-icon="bi-receipt-cutoff"
-                data-tab-url="{% url 'ventas:cotizaciones' %}?embed=1">
-                    <i class="bi bi-receipt-cutoff"></i>
-                    <span>Cotizaciones</span>
-                </a>
-                {% if puede_revisar_ventas %}
-                <a href="{% url 'ventas:cotizaciones_revision_ventas' %}?embed=1"
-                   class="sidebar-sublink"
-                   data-open-tab="true"
-                   data-tab-id="ventas-revisiones-cotizaciones"
-                   data-tab-title="Ventas - Revisiones"
-                   data-tab-icon="bi-clipboard-check"
-                   data-tab-url="{% url 'ventas:cotizaciones_revision_ventas' %}?embed=1">
-                    <i class="bi bi-clipboard-check" aria-hidden="true"></i>
-                    <span>Revisiones</span>
-                </a>
-                {% endif %}
-                <a href="{% url 'ventas:folios_index' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="ventas-control-folios"
-                data-tab-title="Ventas - Control de folios"
-                data-tab-icon="bi-journal-bookmark"
-                data-tab-url="{% url 'ventas:folios_index' %}?embed=1">
-                    <i class="bi bi-journal-bookmark"></i>
-                    <span>Control de folios</span>
-                </a>
-                <a href="{% url 'ventas:cotizaciones_envio' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="ventas-enviar-cotizaciones"
-                data-tab-title="Ventas - Enviar cotizaciones"
-                data-tab-icon="bi-send"
-                data-tab-url="{% url 'ventas:cotizaciones_envio' %}?embed=1">
-                    <i class="bi bi-send"></i>
-                    <span>Enviar cotizaciones</span>
-                </a>
-
-                <a href="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="ventas-cotizaciones-aceptadas"
-                data-tab-title="Cotizaciones aceptadas"
-                data-tab-icon="bi-cash-coin"
-                data-tab-url="{% url 'ventas:cotizaciones_aceptadas' %}?embed=1">
-                    <i class="bi bi-cash-coin"></i>
-                    Cotizaciones aceptadas
-                </a>
-            </div>
-        </div>
-        {% endif %}
+</div></div>{% endif %}
 
         <!-- Proyectos / Servicios -->
         {% if request.user|puede_ver_modulo:"PROYECTOS" %}
@@ -480,45 +378,47 @@
             <div class="sidebar-submenu">
                 <a href="{% url 'compras:index' %}?embed=1" class="sidebar-sublink"
                    data-open-tab="true" data-tab-id="compras-dashboard"
-                   data-tab-title="Compras" data-tab-icon="bi-cart-check"
+                   data-tab-title="Dashboard de Compras" data-tab-icon="bi-cart-check"
                    data-tab-url="{% url 'compras:index' %}?embed=1">
-                    <i class="bi bi-speedometer2"></i><span>Panel principal</span>
+                    <i class="bi bi-speedometer2"></i><span>Dashboard de Compras</span>
                 </a>
-                <a href="{% url 'compras:solicitudes' %}?embed=1" class="sidebar-sublink"
+<div class="sidebar-module" data-sidebar-module="compras-solicitudes"><button class="sidebar-module-toggle" type="button" aria-expanded="false" aria-controls="sidebar-compras-solicitudes"><span><i class="bi bi-inbox"></i> Gestión de solicitudes</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items" id="sidebar-compras-solicitudes" hidden><a href="{% url 'compras:solicitudes' %}?embed=1" class="sidebar-sublink"
                    data-open-tab="true" data-tab-id="compras-solicitudes"
                    data-tab-title="Compras - Solicitudes" data-tab-icon="bi-inbox"
                    data-tab-url="{% url 'compras:solicitudes' %}?embed=1">
                     <i class="bi bi-inbox"></i><span>Solicitudes</span>
-                </a>
-                <a href="{% url 'compras:proveedores' %}?embed=1" class="sidebar-sublink"
+                </a></div></div>
+<div class="sidebar-module" data-sidebar-module="compras-proveedores"><button class="sidebar-module-toggle" type="button" aria-expanded="false" aria-controls="sidebar-compras-proveedores"><span><i class="bi bi-buildings"></i> Gestión de proveedores</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items" id="sidebar-compras-proveedores" hidden><a href="{% url 'compras:proveedores' %}?embed=1" class="sidebar-sublink"
                    data-open-tab="true" data-tab-id="compras-proveedores"
                    data-tab-title="Compras - Proveedores" data-tab-icon="bi-buildings"
                    data-tab-url="{% url 'compras:proveedores' %}?embed=1">
                     <i class="bi bi-buildings"></i><span>Proveedores</span>
-                </a>
-                <a href="{% url 'compras:cotizaciones_proveedor' %}?embed=1" class="sidebar-sublink"
+                </a><a href="{% url 'compras:cotizaciones_proveedor' %}?embed=1" class="sidebar-sublink"
                    data-open-tab="true" data-tab-id="compras-cotizaciones-proveedor"
                    data-tab-title="Compras - Cotizaciones de proveedores" data-tab-icon="bi-receipt"
                    data-tab-url="{% url 'compras:cotizaciones_proveedor' %}?embed=1">
                     <i class="bi bi-receipt"></i><span>Cotizaciones de proveedores</span>
-                </a>
-                <a href="{% url 'compras:propuestas_autorizadas' %}?embed=1" class="sidebar-sublink"
+                </a></div></div>
+<div class="sidebar-module" data-sidebar-module="compras-evaluacion"><button class="sidebar-module-toggle" type="button" aria-expanded="false" aria-controls="sidebar-compras-evaluacion"><span><i class="bi bi-clipboard-check"></i> Evaluación de compras</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items" id="sidebar-compras-evaluacion" hidden><a href="{% url 'compras:propuestas_autorizadas' %}?embed=1" class="sidebar-sublink"
                    data-open-tab="true" data-tab-id="compras-capturar-propuestas"
                    data-tab-title="Compras - Capturar propuestas" data-tab-icon="bi-clipboard2-plus"
                    data-tab-url="{% url 'compras:propuestas_autorizadas' %}?embed=1">
                     <i class="bi bi-clipboard2-plus"></i><span>Capturar propuestas</span>
-                </a>
-                <a href="{% url 'compras:comparativos_compra' %}?embed=1" class="sidebar-sublink"
+                </a><a href="{% url 'compras:comparativos_compra' %}?embed=1" class="sidebar-sublink"
                    data-open-tab="true" data-tab-id="compras-comparativos"
                    data-tab-title="Compras - Comparativos" data-tab-icon="bi-bar-chart"
                    data-tab-url="{% url 'compras:comparativos_compra' %}?embed=1">
                     <i class="bi bi-bar-chart"></i><span>Comparativos de compra</span>
-                </a>
-                <a href="{% url 'compras:ordenes' %}?embed=1" class="sidebar-sublink"
+                </a></div></div>
+<div class="sidebar-module" data-sidebar-module="compras-adquisiciones"><button class="sidebar-module-toggle" type="button" aria-expanded="false" aria-controls="sidebar-compras-adquisiciones"><span><i class="bi bi-cart-check"></i> Adquisiciones</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items" id="sidebar-compras-adquisiciones" hidden><a href="{% url 'compras:ordenes' %}?embed=1" class="sidebar-sublink"
                    data-open-tab="true" data-tab-id="compras-ordenes" data-tab-title="Compras - Órdenes y seguimiento"
                    data-tab-icon="bi-truck" data-tab-url="{% url 'compras:ordenes' %}?embed=1">
                     <i class="bi bi-truck"></i><span>Órdenes y seguimiento</span>
-                </a>
+                </a><a href="{% url 'compras:licitaciones_adquisiciones' %}?embed=1" class="sidebar-sublink"
+                   data-open-tab="true" data-tab-id="compras-licitaciones" data-tab-title="Compras - Adquisiciones de licitaciones"
+                   data-tab-icon="bi-folder-check" data-tab-url="{% url 'compras:licitaciones_adquisiciones' %}?embed=1">
+                    <i class="bi bi-folder-check"></i><span>Adquisiciones de licitaciones</span>
+                </a></div></div>
             </div>
         </div>
         {% endif %}
@@ -531,57 +431,16 @@
                 <span>Almacén</span>
             </button>
 
-            <div class="sidebar-submenu">
-
-                {% if almacen_operativo %}
-                <a href="{% url 'almacen:index' %}?embed=1"
+            <div class="sidebar-submenu">{% if almacen_operativo %}<a href="{% url 'almacen:index' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
                 data-tab-id="almacen-index"
-                data-tab-title="Dashboard Almacén"
+                data-tab-title="Dashboard de Almacén"
                 data-tab-icon="bi-speedometer2"
                 data-tab-url="{% url 'almacen:index' %}?embed=1">
                     <i class="bi bi-speedometer2"></i>
-                    <span>Dashboard Almacén</span>
-                </a>
-                {% endif %}
-
-                <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="almacen-requisiciones"
-                data-tab-title="Requisiciones almacén"
-                data-tab-icon="bi-clipboard-check"
-                data-tab-url="{% url 'almacen:requisiciones_pendientes' %}?embed=1">
-                    <i class="bi bi-clipboard-check"></i>
-                    <span>Requisiciones</span>
-                </a>
-
-                {% if almacen_operativo %}
-                <a href="{% url 'almacen:solicitud_compra_nueva' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="almacen-solicitud-compra-nueva"
-                data-tab-title="Almacén - Solicitar reabastecimiento"
-                data-tab-icon="bi-cart-plus"
-                data-tab-url="{% url 'almacen:solicitud_compra_nueva' %}?embed=1">
-                    <i class="bi bi-cart-plus"></i>
-                    <span>Solicitar reabastecimiento</span>
-                </a>
-
-                <a href="{% url 'almacen:solicitudes_compra_enviadas' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="almacen-solicitudes-compra"
-                data-tab-title="Almacén - Solicitudes enviadas"
-                data-tab-icon="bi-send-check"
-                data-tab-url="{% url 'almacen:solicitudes_compra_enviadas' %}?embed=1">
-                    <i class="bi bi-send-check"></i>
-                    <span>Solicitudes enviadas</span>
-                </a>
-                {% endif %}
-
-                <a href="{% url 'almacen:productos' %}?embed=1"
+                    <span>Dashboard de Almacén</span>
+                </a>{% endif %}<div class="sidebar-module" data-sidebar-module="almacen-inventario"><button class="sidebar-module-toggle" type="button" aria-expanded="false"><span><i class="bi bi-folder"></i> Gestión de inventario</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items"><a href="{% url 'almacen:productos' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
                 data-tab-id="almacen-productos"
@@ -590,39 +449,7 @@
                 data-tab-url="{% url 'almacen:productos' %}?embed=1">
                     <i class="bi bi-box"></i>
                     <span>Productos</span>
-                </a>
-                {% if almacen_operativo %}
-                <a href="{% url 'almacen:categorias' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="almacen-categorias"
-                data-tab-title="Categorías de almacén"
-                data-tab-icon="bi-tags"
-                data-tab-url="{% url 'almacen:categorias' %}?embed=1">
-                    <i class="bi bi-tags"></i>
-                    <span>Categorías</span>
-                </a>
-                <a href="{% url 'almacen:unidades' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="almacen-unidades"
-                data-tab-title="Unidades de medida"
-                data-tab-icon="bi-rulers"
-                data-tab-url="{% url 'almacen:unidades' %}?embed=1">
-                    <i class="bi bi-rulers"></i>
-                    <span>Unidades de medida</span>
-                </a>
-                <a href="{% url 'almacen:ubicaciones' %}?embed=1"
-                class="sidebar-sublink"
-                data-open-tab="true"
-                data-tab-id="almacen-ubicaciones"
-                data-tab-title="Ubicaciones almacén"
-                data-tab-icon="bi-geo-alt"
-                data-tab-url="{% url 'almacen:ubicaciones' %}?embed=1">
-                    <i class="bi bi-geo-alt"></i>
-                    <span>Ubicaciones</span>
-                </a>
-                <a href="{% url 'almacen:existencias' %}?embed=1"
+                </a>{% if almacen_operativo %}<a href="{% url 'almacen:existencias' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
                 data-tab-id="almacen-existencias"
@@ -631,21 +458,43 @@
                 data-tab-url="{% url 'almacen:existencias' %}?embed=1">
                     <i class="bi bi-boxes"></i>
                     <span>Existencias</span>
-                </a>
-
-                <a href="{% url 'almacen:paqueteria' %}?embed=1"
+                </a>{% endif %}{% if almacen_operativo %}<a href="{% url 'almacen:ubicaciones' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
-                data-tab-id="almacen-paqueteria"
-                data-tab-title="Almacén - Paquetería"
-                data-tab-icon="bi-box-seam"
-                data-tab-url="{% url 'almacen:paqueteria' %}?embed=1">
-                    <i class="bi bi-box-seam"></i>
-                    <span>Paquetería</span>
-                </a>
-                {% endif %}
-
-                <a href="{% url 'almacen:entregas_internas' %}?embed=1"
+                data-tab-id="almacen-ubicaciones"
+                data-tab-title="Ubicaciones almacén"
+                data-tab-icon="bi-geo-alt"
+                data-tab-url="{% url 'almacen:ubicaciones' %}?embed=1">
+                    <i class="bi bi-geo-alt"></i>
+                    <span>Ubicaciones</span>
+                </a>{% endif %}</div></div><div class="sidebar-module" data-sidebar-module="almacen-requisiciones"><button class="sidebar-module-toggle" type="button" aria-expanded="false"><span><i class="bi bi-folder"></i> Requisiciones y servicios</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items"><a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-requisiciones"
+                data-tab-title="Requisiciones almacén"
+                data-tab-icon="bi-clipboard-check"
+                data-tab-url="{% url 'almacen:requisiciones_pendientes' %}?embed=1">
+                    <i class="bi bi-clipboard-check"></i>
+                    <span>Requisiciones</span>
+                </a>{% if almacen_operativo %}<a href="{% url 'almacen:solicitud_compra_nueva' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-solicitud-compra-nueva"
+                data-tab-title="Almacén - Solicitar reabastecimiento"
+                data-tab-icon="bi-cart-plus"
+                data-tab-url="{% url 'almacen:solicitud_compra_nueva' %}?embed=1">
+                    <i class="bi bi-cart-plus"></i>
+                    <span>Solicitar reabastecimiento</span>
+                </a>{% endif %}{% if almacen_operativo %}<a href="{% url 'almacen:solicitudes_compra_enviadas' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-solicitudes-compra"
+                data-tab-title="Almacén - Solicitudes enviadas"
+                data-tab-icon="bi-send-check"
+                data-tab-url="{% url 'almacen:solicitudes_compra_enviadas' %}?embed=1">
+                    <i class="bi bi-send-check"></i>
+                    <span>Solicitudes enviadas</span>
+                </a>{% endif %}</div></div><div class="sidebar-module" data-sidebar-module="almacen-internas"><button class="sidebar-module-toggle" type="button" aria-expanded="false"><span><i class="bi bi-folder"></i> Operaciones internas</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items"><a href="{% url 'almacen:entregas_internas' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
                 data-tab-id="almacen-abastecimiento-interno"
@@ -654,9 +503,34 @@
                 data-tab-url="{% url 'almacen:entregas_internas' %}?embed=1">
                     <i class="bi bi-person-check"></i>
                     <span>Abastecimiento interno</span>
-                </a>
-
-                <a href="{% url 'almacen:historial_movimientos' %}?embed=1"
+                </a>{% if almacen_operativo %}<a href="{% url 'almacen:paqueteria' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-paqueteria"
+                data-tab-title="Almacén - Paquetería"
+                data-tab-icon="bi-box-seam"
+                data-tab-url="{% url 'almacen:paqueteria' %}?embed=1">
+                    <i class="bi bi-box-seam"></i>
+                    <span>Paquetería</span>
+                </a>{% endif %}</div></div>{% if almacen_operativo %}<div class="sidebar-module" data-sidebar-module="almacen-incidencias"><button class="sidebar-module-toggle" type="button" aria-expanded="false"><span><i class="bi bi-folder"></i> Control de incidencias</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items">{% if almacen_operativo %}<a href="{% url 'almacen:cuarentenas' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="almacen-cuarentenas" data-tab-title="Cuarentena" data-tab-icon="bi-clipboard-check" data-tab-url="{% url 'almacen:cuarentenas' %}?embed=1"><i class="bi bi-clipboard-check"></i><span>Cuarentena</span></a>{% endif %}{% if almacen_operativo %}<a href="{% url 'almacen:incidencias' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="almacen-incidencias" data-tab-title="Incidencias" data-tab-icon="bi-clipboard-check" data-tab-url="{% url 'almacen:incidencias' %}?embed=1"><i class="bi bi-clipboard-check"></i><span>Incidencias</span></a>{% endif %}{% if almacen_operativo %}<a href="{% url 'almacen:bajas' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="almacen-bajas" data-tab-title="Bajas de almacén" data-tab-icon="bi-clipboard-check" data-tab-url="{% url 'almacen:bajas' %}?embed=1"><i class="bi bi-clipboard-check"></i><span>Bajas de almacén</span></a>{% endif %}{% if almacen_operativo %}<a href="{% url 'almacen:correcciones_devolucion' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="almacen-correcciones_devolucion" data-tab-title="Corregir devoluciones" data-tab-icon="bi-clipboard-check" data-tab-url="{% url 'almacen:correcciones_devolucion' %}?embed=1"><i class="bi bi-clipboard-check"></i><span>Corregir devoluciones</span></a>{% endif %}</div></div>{% endif %}{% if almacen_operativo %}<div class="sidebar-module" data-sidebar-module="almacen-catalogos"><button class="sidebar-module-toggle" type="button" aria-expanded="false"><span><i class="bi bi-folder"></i> Catálogos</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items">{% if almacen_operativo %}<a href="{% url 'almacen:categorias' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-categorias"
+                data-tab-title="Categorías de almacén"
+                data-tab-icon="bi-tags"
+                data-tab-url="{% url 'almacen:categorias' %}?embed=1">
+                    <i class="bi bi-tags"></i>
+                    <span>Categorías</span>
+                </a>{% endif %}{% if almacen_operativo %}<a href="{% url 'almacen:unidades' %}?embed=1"
+                class="sidebar-sublink"
+                data-open-tab="true"
+                data-tab-id="almacen-unidades"
+                data-tab-title="Unidades de medida"
+                data-tab-icon="bi-rulers"
+                data-tab-url="{% url 'almacen:unidades' %}?embed=1">
+                    <i class="bi bi-rulers"></i>
+                    <span>Unidades de medida</span>
+                </a>{% endif %}</div></div>{% endif %}<a href="{% url 'almacen:historial_movimientos' %}?embed=1"
                 class="sidebar-sublink"
                 data-open-tab="true"
                 data-tab-id="almacen-historial"
@@ -665,16 +539,13 @@
                 data-tab-url="{% url 'almacen:historial_movimientos' %}?embed=1">
                     <i class="bi bi-clock-history"></i>
                     <span>Historial</span>
-                </a>
-
-            </div>
+                </a>            </div>
         </div>
         {% endif %}
         <!-- Centro de Reportes -->
         {% if request.user|puede_ver_modulo:"CENTRO_REPORTES" %}
         <div class="sidebar-group">
-            {% if centro_reportes_external_url %}
-            <a href="{{ centro_reportes_external_url }}"
+            <a href="https://10.255.100.34:8200/"
             class="sidebar-link"
             title="Centro de Reportes"
             target="_blank"
@@ -682,19 +553,13 @@
                 <i class="bi bi-clipboard-data"></i>
                 <span>Centro de Reportes</span>
             </a>
-            {% else %}
-            <span class="sidebar-link disabled" aria-disabled="true" title="Centro de Reportes no configurado">
-                <i class="bi bi-clipboard-data"></i>
-                <span>Centro de Reportes <small>No configurado</small></span>
-            </span>
-            {% endif %}
         </div>
         {% endif %}
 
         <!-- Parque Vehicular -->
         {% if request.user|puede_ver_modulo:"PARQUE_VEHICULAR" %}
         <div class="sidebar-group">
-            <a href=""
+            <a href="https://10.255.100.34:8300/"
             class="sidebar-link"
             title="Parque Vehicular"
             target="_blank"
@@ -708,9 +573,9 @@
         <!-- Finanzas -->
         {% if request.user|puede_ver_modulo:"FINANZAS" %}
         <div class="sidebar-group">
-            <button class="sidebar-link sidebar-toggle" type="button" title="Área Contable">
-                <i class="bi bi-wallet2"></i>
-                <span>Área Contable</span>
+            <button class="sidebar-link sidebar-toggle" type="button" title="Facturación">
+                <i class="bi bi-receipt"></i>
+                <span>Facturación</span>
             </button>
 
             <div class="sidebar-submenu">
@@ -720,12 +585,22 @@
                    data-tab-id="finanzas-dashboard"
                    data-navigation-module="finanzas"
                    data-navigation-module-url="{% url 'finanzas:index' %}?embed=1"
-                   data-tab-title="Área Contable - Finanzas"
-                   data-tab-icon="bi-wallet2"
+                   data-tab-title="Dashboard de Facturación"
+                   data-tab-icon="bi-receipt"
                    data-tab-url="{% url 'finanzas:index' %}?embed=1">
                     <i class="bi bi-speedometer2"></i>
-                    <span>Dashboard Contable</span>
+                    <span>Dashboard de Facturación</span>
                 </a>
+{% load facturacion_sidebar %}{% facturacion_accesos request.user as fa %}
+<div class="sidebar-module" data-sidebar-module="finanzas-docs"><button class="sidebar-module-toggle" type="button" aria-expanded="false" aria-controls="sidebar-finanzas-docs"><span>Gestión de documentos</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items" id="sidebar-finanzas-docs" hidden><a href="{% url 'finanzas:prefacturas' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="finanzas-documentos" data-tab-title="Documentos fiscales" data-tab-icon="bi-files" data-tab-url="{% url 'finanzas:prefacturas' %}?embed=1"><i class="bi bi-files"></i><span>Documentos fiscales</span></a>
+</div></div>
+{% if fa.crear or fa.licitaciones %}<div class="sidebar-module" data-sidebar-module="finanzas-vinc"><button class="sidebar-module-toggle" type="button" aria-expanded="false" aria-controls="sidebar-finanzas-vinc"><span>Facturación vinculada</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items" id="sidebar-finanzas-vinc" hidden>{% if fa.crear %}<a href="{% url 'finanzas:index' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="finanzas-dashboard" data-tab-title="Dashboard de Facturación" data-tab-icon="bi-file-plus" data-tab-url="{% url 'finanzas:index' %}?embed=1"><i class="bi bi-file-plus"></i><span>Preparar prefactura (dashboard)</span></a>
+{% endif %}{% if fa.licitaciones %}<a href="{% url 'finanzas:licitaciones_bandeja' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="finanzas-licitaciones_bandeja" data-tab-title="Facturación de licitaciones" data-tab-icon="bi-receipt" data-tab-url="{% url 'finanzas:licitaciones_bandeja' %}?embed=1"><i class="bi bi-receipt"></i><span>Facturación de licitaciones</span></a>
+{% endif %}</div></div>
+{% endif %}<div class="sidebar-module" data-sidebar-module="finanzas-fiscal"><button class="sidebar-module-toggle" type="button" aria-expanded="false" aria-controls="sidebar-finanzas-fiscal"><span>Administración fiscal</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items" id="sidebar-finanzas-fiscal" hidden><a href="{% url 'finanzas:emisores' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="finanzas-emisores" data-tab-title="Emisores fiscales" data-tab-icon="bi-building" data-tab-url="{% url 'finanzas:emisores' %}?embed=1"><i class="bi bi-building"></i><span>Emisores fiscales</span></a>
+{% if fa.receptor %}<a href="{% url 'finanzas:receptor_versionar' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="finanzas-receptor_versionar" data-tab-title="Versionar receptor fiscal" data-tab-icon="bi-person-vcard" data-tab-url="{% url 'finanzas:receptor_versionar' %}?embed=1"><i class="bi bi-person-vcard"></i><span>Versionar receptor fiscal</span></a>
+{% endif %}{% if fa.catalogos %}<a href="{% url 'finanzas:catalogos_sat' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="finanzas-catalogos_sat" data-tab-title="Catálogos SAT" data-tab-icon="bi-gear" data-tab-url="{% url 'finanzas:catalogos_sat' %}?embed=1"><i class="bi bi-gear"></i><span>Catálogos SAT</span></a>
+{% endif %}</div></div>
             </div>
         </div>
         {% endif %}
@@ -1043,6 +918,21 @@
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard Licitaciones</span>
                 </a>
+                <!-- SIPRES-LICITACIONES-SIDEBAR-01 -->
+                <div class="sidebar-module" data-sidebar-module="licitaciones-gestion"><button class="sidebar-module-toggle" type="button" aria-expanded="false" aria-controls="sidebar-licitaciones-gestion"><span>Gestión de licitaciones</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items" id="sidebar-licitaciones-gestion" hidden>
+                <a href="{% url 'licitaciones:expedientes' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="licitaciones-expedientes" data-tab-title="Expedientes" data-tab-icon="bi-folder2-open" data-tab-url="{% url 'licitaciones:expedientes' %}?embed=1"><i class="bi bi-folder2-open"></i><span>Expedientes</span></a>
+                <a href="{% url 'licitaciones:calendario' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="licitaciones-calendario" data-tab-title="Calendario" data-tab-icon="bi-calendar-event" data-tab-url="{% url 'licitaciones:calendario' %}?embed=1"><i class="bi bi-calendar-event"></i><span>Calendario</span></a>
+                <a href="{% url 'licitaciones:garantias' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="licitaciones-garantias" data-tab-title="Garantías" data-tab-icon="bi-shield-check" data-tab-url="{% url 'licitaciones:garantias' %}?embed=1"><i class="bi bi-shield-check"></i><span>Garantías</span></a>
+                </div></div>
+                <div class="sidebar-module" data-sidebar-module="licitaciones-documentacion"><button class="sidebar-module-toggle" type="button" aria-expanded="false" aria-controls="sidebar-licitaciones-documentacion"><span>Documentación</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items" id="sidebar-licitaciones-documentacion" hidden>
+                <a href="{% url 'licitaciones:repositorio' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="licitaciones-repositorio" data-tab-title="Repositorio empresarial" data-tab-icon="bi-archive" data-tab-url="{% url 'licitaciones:repositorio' %}?embed=1"><i class="bi bi-archive"></i><span>Repositorio empresarial</span></a>
+                </div></div>
+                <div class="sidebar-module" data-sidebar-module="licitaciones-catalogos"><button class="sidebar-module-toggle" type="button" aria-expanded="false" aria-controls="sidebar-licitaciones-catalogos"><span>Catálogos y configuración</span><i class="bi bi-chevron-down sidebar-module-chevron"></i></button><div class="sidebar-module-items" id="sidebar-licitaciones-catalogos" hidden>
+                <a href="{% url 'licitaciones:dependencias' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="licitaciones-dependencias" data-tab-title="Dependencias" data-tab-icon="bi-bank" data-tab-url="{% url 'licitaciones:dependencias' %}?embed=1"><i class="bi bi-bank"></i><span>Dependencias</span></a>
+                <a href="{% url 'licitaciones:empresas' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="licitaciones-empresas" data-tab-title="Configuración empresarial" data-tab-icon="bi-building" data-tab-url="{% url 'licitaciones:empresas' %}?embed=1"><i class="bi bi-building"></i><span>Configuración empresarial</span></a>
+                </div></div>
+                <a href="{% url 'licitaciones:reportes' %}?embed=1" class="sidebar-sublink" data-open-tab="true" data-tab-id="licitaciones-reportes" data-tab-title="Reportes e indicadores" data-tab-icon="bi-bar-chart-line" data-tab-url="{% url 'licitaciones:reportes' %}?embed=1"><i class="bi bi-bar-chart-line"></i><span>Reportes e indicadores</span></a>
+
             </div>
         </div>
         {% endif %}

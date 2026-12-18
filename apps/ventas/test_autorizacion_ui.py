@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -19,9 +20,12 @@ class AutorizacionCotizacionUiTests(TestCase):
             descripcion_solicitud="Servicio para revisar interfaz",
             cotizador_responsable=cls.usuario,
         )
+        base = crear_cotizacion_con_folio_prueba(
+            cliente=cls.cliente, expediente=cls.expediente,
+            asunto="Cotización base", estado=Cotizacion.EstadoCotizacion.RECHAZADA,
+        )
         cls.cotizacion = Cotizacion.objects.create(
-            folio="GDS/XAL-15001-V2",
-            consecutivo=15001,
+            consecutivo=base.consecutivo,
             version=2,
             cliente=cls.cliente,
             expediente=cls.expediente,

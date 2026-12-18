@@ -22,7 +22,8 @@ from apps.recursos_humanos.services.instaladores_service import (
 
 
 class CatalogosInstalacionGDSTests(TestCase):
-    def test_exportacion_y_simulacion_no_conservan_escrituras(self):
+    @patch("apps.core.management.commands.catalogos_instalacion_gds.base_temporal", return_value=True)
+    def test_exportacion_y_simulacion_no_conservan_escrituras(self, _base_temporal):
         Empresa.objects.create(nombre_comercial="GDS", razon_social="GDS de prueba")
         with tempfile.TemporaryDirectory() as temporal:
             manifiesto = Path(temporal) / "catalogos.json"
@@ -60,7 +61,8 @@ class CatalogosInstalacionGDSTests(TestCase):
                 with self.assertRaises(CommandError):
                     Command().proteger_destino()
 
-    def test_manifiesto_adulterado_es_rechazado(self):
+    @patch("apps.core.management.commands.catalogos_instalacion_gds.base_temporal", return_value=True)
+    def test_manifiesto_adulterado_es_rechazado(self, _base_temporal):
         from apps.core.management.commands.catalogos_instalacion_gds import Command
 
         Empresa.objects.create(nombre_comercial="GDS", razon_social="GDS de prueba")
@@ -178,7 +180,8 @@ class ImportacionTrabajadoresGDSTests(TestCase):
                     complementos=str(complementos), stdout=StringIO(),
                 )
 
-    def test_validar_dry_run_aplicar_y_repetir_sin_usuarios(self):
+    @patch("apps.recursos_humanos.management.commands.importar_trabajadores_gds_normalizado.base_temporal", return_value=True)
+    def test_validar_dry_run_aplicar_y_repetir_sin_usuarios(self, _base_temporal):
         with tempfile.TemporaryDirectory() as temporal:
             xlsx, complementos = self.crear_fuentes(temporal)
             call_command(
@@ -208,7 +211,8 @@ class ImportacionTrabajadoresGDSTests(TestCase):
             )
             self.assertEqual(Trabajador.objects.count(), 19)
 
-    def test_identidad_inconsistente_se_conserva_como_pendiente(self):
+    @patch("apps.recursos_humanos.management.commands.importar_trabajadores_gds_normalizado.base_temporal", return_value=True)
+    def test_identidad_inconsistente_se_conserva_como_pendiente(self, _base_temporal):
         with tempfile.TemporaryDirectory() as temporal:
             xlsx, complementos = self.crear_fuentes(temporal, rfc_invalido=True)
             call_command(
@@ -219,7 +223,8 @@ class ImportacionTrabajadoresGDSTests(TestCase):
             self.assertIsNone(trabajador.rfc)
             self.assertEqual(trabajador.informacion_pendiente["rfc"]["estado"], "PENDIENTE")
 
-    def test_rrhh_puede_completar_expediente_sin_perder_estado_laboral(self):
+    @patch("apps.recursos_humanos.management.commands.importar_trabajadores_gds_normalizado.base_temporal", return_value=True)
+    def test_rrhh_puede_completar_expediente_sin_perder_estado_laboral(self, _base_temporal):
         with tempfile.TemporaryDirectory() as temporal:
             xlsx, complementos = self.crear_fuentes(temporal)
             call_command(
@@ -243,7 +248,8 @@ class ImportacionTrabajadoresGDSTests(TestCase):
             self.assertEqual(actualizado.estado_expediente, Trabajador.EstadoExpediente.COMPLETO)
             self.assertEqual(actualizado.estado_laboral, Trabajador.EstadoLaboral.ACTIVO)
 
-    def test_fallo_intermedio_revierte_toda_la_importacion(self):
+    @patch("apps.recursos_humanos.management.commands.importar_trabajadores_gds_normalizado.base_temporal", return_value=True)
+    def test_fallo_intermedio_revierte_toda_la_importacion(self, _base_temporal):
         with tempfile.TemporaryDirectory() as temporal:
             xlsx, complementos = self.crear_fuentes(temporal)
             with patch(

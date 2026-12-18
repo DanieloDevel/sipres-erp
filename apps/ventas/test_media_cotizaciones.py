@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 import shutil
 import tempfile
 from pathlib import Path
@@ -40,9 +41,7 @@ class MediaCotizacionesProtegidaTests(TestCase):
             descripcion_solicitud="Prueba de imagen protegida",
             cotizador_responsable=self.admin,
         )
-        self.cotizacion = Cotizacion.objects.create(
-            folio="GDS/XAL-19991",
-            consecutivo=19991,
+        self.cotizacion = crear_cotizacion_con_folio_prueba(
             cliente=cliente,
             expediente=expediente,
             asunto="Imagen protegida",

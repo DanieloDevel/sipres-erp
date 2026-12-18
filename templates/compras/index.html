@@ -1,14 +1,14 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
 {% block title %}Compras | SiPREs{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}?v=20261123.1">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}?v=20261218.1"><link rel="stylesheet" href="{% static 'css/modules/compras/pages/dashboard.css' %}?v=2">{% endblock %}
 {% block content %}
 <main class="compras-page compras-ui2c compras-dashboard-page sipres-page sipres-ui2-approved">
   <header class="compras-header compras-dashboard-header sipres-page-header">
     <div class="sipres-page-header__content">
       <span class="compras-kicker sipres-page-eyebrow"><i class="bi bi-cart-check" aria-hidden="true"></i> Compras</span>
-      <h1 class="sipres-page-title"><i class="bi bi-cart3" aria-hidden="true"></i> Panel principal</h1>
-      <p class="sipres-page-subtitle">Necesidades de material recibidas desde servicios y reabastecimiento.</p>
+      <h1 class="sipres-page-title"><i class="bi bi-cart3" aria-hidden="true"></i> Dashboard de Compras</h1>
+      <p class="sipres-page-subtitle">Control de adquisiciones, abastecimiento y seguimiento de proveedores.</p>
     </div>
     <div class="sipres-page-actions">
 <a class="sipres-btn sipres-btn-outline" href="{% url 'compras:licitaciones_adquisiciones' %}?embed=1"><i class="bi bi-folder-check"></i> Adquisiciones de licitaciones</a>
@@ -17,22 +17,9 @@
     </div>
   </header>
 
-  <section class="compras-metrics" aria-label="Resumen de solicitudes">
-    <article class="sipres-panel sipres-panel--kpi compras-dashboard-kpi">
-      <div class="sipres-panel__header"><span><i class="bi bi-inboxes" aria-hidden="true"></i> Total recibidas</span></div>
-      <div class="sipres-panel__body"><strong>{{ resumen.total|default:0 }}</strong></div>
-    </article>
-    <article class="sipres-panel sipres-panel--kpi compras-dashboard-kpi">
-      <div class="sipres-panel__header"><span><i class="bi bi-tools" aria-hidden="true"></i> Servicios</span></div>
-      <div class="sipres-panel__body"><strong>{{ resumen.servicios|default:0 }}</strong></div>
-    </article>
-    <article class="sipres-panel sipres-panel--kpi compras-dashboard-kpi">
-      <div class="sipres-panel__header"><span><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Reabastecimiento</span></div>
-      <div class="sipres-panel__body"><strong>{{ resumen.reabastecimientos|default:0 }}</strong></div>
-    </article>
-  </section>
-
-  <section class="sipres-panel sipres-panel--table compras-dashboard-recent" aria-labelledby="solicitudesRecientesTitle">
+<form method="get" class="cd-filter"><input type="hidden" name="embed" value="1"><label>Periodo <select name="periodo" class="form-select" onchange="this.form.submit()"><option value="mes" {% if periodo == 'mes' %}selected{% endif %}>Este mes</option><option value="anio" {% if periodo == 'anio' %}selected{% endif %}>Este año</option><option value="todo" {% if periodo == 'todo' %}selected{% endif %}>Todo</option></select></label><label>Moneda <select name="moneda" class="form-select" onchange="this.form.submit()">{% for m in monedas %}<option {% if m == moneda %}selected{% endif %}>{{ m }}</option>{% empty %}<option>MXN</option>{% endfor %}</select></label><noscript><button class="sipres-btn sipres-btn-outline">Aplicar</button></noscript></form><small>Solicitudes recibidas e importes: periodo seleccionado. Pendientes y logística: todos los periodos.</small>
+<section class="compras-metrics cd-kpis">{% for label,value,icon,route in kpis %}<article class="sipres-panel sipres-panel--kpi compras-dashboard-kpi"><div class="sipres-panel__header"><span><i class="bi bi-{{ icon }}"></i>{{ label }}</span></div><div class="sipres-panel__body"><a href="{% url 'compras:'|add:route %}?embed=1"><strong>{{ value }}</strong></a></div></article>{% endfor %}</section>
+<div class="cd-grid"><section class="sipres-panel"><div class="sipres-panel__header"><h2>Importe de órdenes del periodo</h2></div><div class="sipres-panel__body"><strong class="cd-money">{{ autorizadas|floatformat:"2g" }} {{ moneda }}</strong><p>Importe autorizado de órdenes no canceladas, por fecha de creación.</p></div></section><section class="sipres-panel"><div class="sipres-panel__header"><h2>Transferencias reportadas del periodo</h2></div><div class="sipres-panel__body"><strong class="cd-money">{{ reportadas|floatformat:"2g" }} {{ moneda }}</strong><p>Por fecha de pago; no equivale a conciliación bancaria.</p></div></section></div><div class="cd-grid cd-analytics"><section class="sipres-panel"><div class="sipres-panel__header"><h2>Evolución de adquisiciones</h2></div><div class="sipres-panel__body"><div class="cd-chart">{% for mes,a,b,pa,pb in tendencia %}<div class="cd-month"><div class="cd-bars"><i style="height:{{ pa }}%" title="Autorizado: {{ a }}"></i><i style="height:{{ pb }}%" title="Reportado: {{ b }}"></i></div><small>{{ mes }}</small></div>{% empty %}<p>Sin movimientos en el periodo.</p>{% endfor %}</div><small>Azul: órdenes autorizadas · Verde: transferencias reportadas · {{ moneda }}</small></div></section><section class="sipres-panel"><div class="sipres-panel__header"><h2>Origen de solicitudes</h2></div><div class="sipres-panel__body">{% if resumen.total %}<div class="cd-origin"><div class="cd-donut" style="--pct:{{ porcentaje }}%"><strong>{{ resumen.total }}</strong></div><div>Servicios: {{ resumen.servicios }}<br>Reabastecimiento: {{ resumen.reabastecimientos }}</div></div>{% else %}<p>Sin solicitudes en el periodo.</p>{% endif %}</div></section><section class="sipres-panel"><div class="sipres-panel__header"><h2>Bandeja de atención prioritaria</h2></div><div class="sipres-panel__body">{% for label,value,route in alertas %}<a class="cd-line" href="{% url 'compras:'|add:route %}?embed=1"><span>{{ label }}</span><strong class="{% if value %}cd-attention{% endif %}">{{ value }}</strong></a>{% endfor %}</div></section></div><div class="cd-grid"><section class="sipres-panel"><div class="sipres-panel__header"><h2>Principales proveedores · {{ moneda }}</h2></div><div class="sipres-panel__body">{% for nombre,importe in proveedores %}<div class="cd-line"><span>{{ nombre }}</span><strong>{{ importe }}</strong></div>{% empty %}<p>Sin órdenes en el periodo.</p>{% endfor %}</div></section><section class="sipres-panel"><div class="sipres-panel__header"><h2>Adquisiciones de licitaciones</h2></div><div class="sipres-panel__body"><strong class="cd-money">{{ lic }}</strong><p>Registros visibles en la bandeja de Compras (todos los periodos).</p><a href="{% url 'compras:licitaciones_adquisiciones' %}?embed=1">Consultar adquisiciones</a></div></section></div><section class="sipres-panel"><div class="sipres-panel__header"><h2>Entregas estimadas de proveedores</h2></div><div class="sipres-panel__body"><div class="sipres-table-wrap"><table class="sipres-table"><thead><tr><th>Orden</th><th>Proveedor</th><th>Fecha estimada</th><th>Estado</th></tr></thead><tbody>{% for e in entregas %}<tr><td><a href="{% url 'compras:orden_detalle' e.orden_id %}?embed=1">{{ e.orden.folio }}</a></td><td>{{ e.orden.proveedor.nombre }}</td><td>{{ e.entrega_estimada|date:'d/m/Y' }}</td><td>{% if e.entrega_estimada < hoy %}<span class="sipres-badge sipres-badge--danger">Vencida</span>{% else %}<span class="sipres-badge sipres-badge--muted">En tránsito</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="4">Sin envíos con fecha estimada.</td></tr>{% endfor %}</tbody></table></div></div></section>  <section class="sipres-panel sipres-panel--table compras-dashboard-recent" aria-labelledby="solicitudesRecientesTitle">
     <div class="sipres-panel__header">
       <div>
         <h2 id="solicitudesRecientesTitle"><i class="bi bi-clock-history" aria-hidden="true"></i> Solicitudes recientes</h2>
@@ -66,5 +53,4 @@
       {% endif %}
     </div>
   </section>
-</main>
-{% endblock %}
+</main>{% endblock %}

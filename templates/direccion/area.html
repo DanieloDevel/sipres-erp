@@ -1,0 +1,34 @@
+{% extends 'base/base_embed.html' %}
+{% load static %}
+{% block title %}{{ titulo }} | Dirección{% endblock %}
+{% block navigation_module %}direccion{% endblock %}
+{% block navigation_section %}{{ area }}{% endblock %}
+{% block navigation_tab_id %}{{ navigation_context.tabId }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/modules/direccion/navegacion_areas.css' %}?v=20261217.1">{% endblock %}
+{% block content %}
+<main class="sipres-page sipres-ui2-approved dir-area-page" data-direccion-area="{{ area }}">
+  <header class="sipres-page-header">
+    <div class="sipres-page-header__content">
+      {% if area != 'inicio' %}<span class="sipres-page-eyebrow">Dirección</span>{% endif %}
+      <h1 class="sipres-page-title"><i class="bi bi-{{ icono }}" aria-hidden="true"></i> {{ titulo }}</h1>
+      <p class="sipres-page-subtitle">{{ descripcion }}</p>
+    </div>
+    {% if area != 'inicio' and puede_inicio %}<div class="sipres-page-actions"><a class="sipres-btn sipres-btn-secondary" href="{% url 'direccion:index' %}?embed=1"><i class="bi bi-arrow-left" aria-hidden="true"></i> Dirección</a></div>{% endif %}
+  </header>
+  {% if grupos %}
+  <nav class="dir-area-nav" aria-label="Áreas de autorización">
+    {% for g in grupos %}<a href="{% url 'direccion:autorizaciones' %}?embed=1&amp;grupo={{ g.id }}" {% if grupo == g.id %}aria-current="page"{% endif %}>{{ g.titulo }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+  <div class="dir-area-grid">
+    {% for item in enlaces %}
+      <a class="dir-area-card" href="{{ item.url }}" data-dir-ruta="{{ item.ruta }}"
+         {% if item.tab_id %}data-open-tab="true" data-tab-id="{{ item.tab_id }}" data-tab-title="{{ item.titulo }}" data-tab-icon="bi-{{ item.icono }}" data-tab-url="{{ item.url }}" data-navigation-module="direccion" data-navigation-module-url="{% url 'direccion:index' %}?embed=1"{% endif %}>
+        <span class="dir-area-icon"><i class="bi bi-{{ item.icono }}" aria-hidden="true"></i></span>
+        <span class="dir-area-copy"><strong>{{ item.titulo }}</strong><span>{{ item.descripcion }}</span></span>
+        <i class="bi bi-chevron-right dir-area-chevron" aria-hidden="true"></i>
+      </a>
+    {% empty %}<p>No hay opciones disponibles con tus permisos.</p>{% endfor %}
+  </div>
+</main>
+{% endblock %}

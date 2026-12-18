@@ -1,9 +1,12 @@
 {% extends 'base/base_embed.html' %}
 {% load static %}
 
-{% block title %}Solicitudes de pago | Dirección{% endblock %}
+{% block title %}Solicitudes de pago de compras | Dirección{% endblock %}
+{% block navigation_module %}direccion{% endblock %}
+{% block navigation_section %}pagos{% endblock %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/direccion/navegacion_areas.css' %}?v=20261217.1">
 <link rel="stylesheet" href="{% static 'css/modules/compras/compras.css' %}?v=20261120.1">
 {% endblock %}
 
@@ -20,7 +23,7 @@
         </span>
         <h1 class="sipres-page-title">
           <i class="bi bi-cash-stack" aria-hidden="true"></i>
-          Solicitudes de pago
+          Solicitudes de pago de compras
         </h1>
         <p class="sipres-page-subtitle">Consulta y registro de desembolsos efectuados en sistemas externos autorizados.</p>
       </div>
@@ -38,6 +41,7 @@
       </div>
     </header>
 
+    {% include "direccion/_nav_pagos.html" with tipo="compras" %}
     <section class="direccion-pagos-search" aria-label="Búsqueda de solicitudes cargadas">
       <label class="visually-hidden" for="direccion-pagos-q">Buscar solicitudes de pago</label>
       <div class="sipres-table-search direccion-pagos-search__field">
@@ -114,7 +118,7 @@
       <div>
         <h2 id="direccionPagosPanelTitulo">
           <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
-          Solicitudes de pago
+          Solicitudes de pago de compras
         </h2>
         <p>Órdenes y solicitudes registradas para seguimiento.</p>
       </div>

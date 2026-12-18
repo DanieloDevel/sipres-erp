@@ -562,3 +562,41 @@
         margin-left: auto !important;
     }
 }
+
+/* SIPRES-SIDEBAR-SCROLL-01: desplazamiento de navegación sin comprimir opciones. */
+.app-sidebar {
+    min-height: 0;
+    overscroll-behavior-y: contain;
+}
+.app-sidebar > .sidebar-brand,
+.app-sidebar > .sidebar-nav,
+.sidebar-nav > *,
+.sidebar-submenu > *,
+.sidebar-module-items > * {
+    flex-shrink: 0;
+}
+@media (min-width: 769px) {
+    .app-sidebar .sidebar-submenu {
+        box-sizing: border-box;
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior-y: contain;
+        scrollbar-gutter: stable;
+    }
+    .app-sidebar .sidebar-submenu .sidebar-sublink {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .app-sidebar .sidebar-submenu .sidebar-sublink span {
+        min-width: 0;
+    }
+}
+@media (max-width: 768px) {
+    /* En móvil se desplaza el sidebar completo; no crear un scroll anidado. */
+    .app-sidebar .sidebar-submenu {
+        max-height: none !important;
+        overflow: visible !important;
+    }
+}

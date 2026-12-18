@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 import json
 from decimal import Decimal
 from io import BytesIO
@@ -335,7 +336,7 @@ class MejorarTituloEndpointTests(TestCase):
             descripcion_solicitud="Prueba Gemini",
             requiere_site_survey=False,
         )
-        cls.cotizacion = Cotizacion.objects.create(
+        cls.cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=cls.expediente,
             cliente=cls.cliente_obj,
             asunto="Cotización Gemini",

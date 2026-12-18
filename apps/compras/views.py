@@ -51,15 +51,57 @@ def _patron_busqueda_sin_acentos(valor):
 @login_required
 @permiso_modulo_required("COMPRAS", "ver")
 def index(request):
-    resumen = SolicitudCompra.objects.filter(activo=True).aggregate(
-        total=Count("pk"),
-        servicios=Count("pk", filter=Q(origen=SolicitudCompra.Origen.SERVICIO)),
-        reabastecimientos=Count("pk", filter=Q(origen=SolicitudCompra.Origen.REABASTECIMIENTO)),
-    )
-    recientes = SolicitudCompra.objects.filter(activo=True).select_related(
-        "solicitada_por", "requisicion_origen", "almacen_solicitante"
-    )[:8]
-    return render(request, "compras/index.html", {"resumen": resumen, "recientes": recientes})
+    from django.utils import timezone
+    from django.db.models.functions import TruncMonth
+    from .models import (OrdenCompra, SolicitudPagoCompra, PagoExternoCompra,
+                         EnvioOrdenCompra, ValidacionAlcanceCompra,
+                         SolicitudAutorizacionCompra, PresentacionCandidatosCompra)
+    from apps.licitaciones.models import AdquisicionLicitacion
+    from apps.licitaciones.services.pagos import ESTADOS_COMPRAS
+    hoy = timezone.localdate()
+    periodo = request.GET.get("periodo", "mes")
+    if periodo not in ("mes", "anio", "todo"):
+        periodo = "mes"
+    inicio = hoy.replace(day=1) if periodo == "mes" else hoy.replace(month=1, day=1) if periodo == "anio" else None
+    solicitudes = SolicitudCompra.objects.filter(activo=True)
+    ordenes = OrdenCompra.objects.exclude(estado="CANCELADA")
+    pagos = PagoExternoCompra.objects.filter(estado="REPORTADO", solicitud_pago__orden__in=ordenes)
+    def periodo_qs(qs, campo):
+        return qs.filter(**{campo+"__date__gte": inicio, campo+"__date__lte": hoy}) if inicio else qs
+    recibidas = periodo_qs(solicitudes, "creado_en")
+    oc_periodo = periodo_qs(ordenes, "creada_en")
+    pagos_periodo = periodo_qs(pagos, "fecha_pago")
+    revision = solicitudes.filter(estado__in=["RECIBIDA", "REVISION_PARCIAL"])
+    alcance = ValidacionAlcanceCompra.objects.filter(solicitud__in=solicitudes, estado="PENDIENTE")
+    historicas = SolicitudAutorizacionCompra.objects.filter(comparativo__solicitud__in=solicitudes, estado="PENDIENTE")
+    candidatos = PresentacionCandidatosCompra.objects.filter(comparativo__solicitud__in=solicitudes, estado="PRESENTADA").filter(Q(adjudicacion__isnull=True)|Q(adjudicacion__estado="EN_PREPARACION"))
+    solicitudes_pago = SolicitudPagoCompra.objects.filter(orden__in=ordenes)
+    envios = EnvioOrdenCompra.objects.filter(orden__in=ordenes, estado="ENVIADO")
+    resumen = recibidas.aggregate(total=Count("pk"), servicios=Count("pk", filter=Q(origen="SERVICIO")), reabastecimientos=Count("pk", filter=Q(origen="REABASTECIMIENTO")))
+    monedas = sorted(set(oc_periodo.values_list("moneda",flat=True)) | set(pagos_periodo.values_list("moneda",flat=True)))
+    moneda = request.GET.get("moneda", "MXN")
+    if moneda not in monedas and monedas: moneda = monedas[0]
+    oc = oc_periodo.filter(moneda=moneda)
+    pp = pagos_periodo.filter(moneda=moneda)
+    def total(qs, campo): return qs.aggregate(v=Sum(campo))["v"] or Decimal("0")
+    def dinero(v): return f"{v:,.2f}"
+    autorizadas = total(oc,"total_autorizado")
+    reportadas = total(pp,"importe")
+    serie = {}
+    for qs,campo,valor,idx in [(oc,"creada_en","total_autorizado",0),(pp,"fecha_pago","importe",1)]:
+        for r in qs.order_by().annotate(mes=TruncMonth(campo)).values("mes").annotate(v=Sum(valor)).order_by("mes"):
+            serie.setdefault(r["mes"],[Decimal(0),Decimal(0)])[idx]=r["v"]
+    filas = sorted(serie.items())[-12:]
+    maximo = max([v for _,vs in filas for v in vs]+[Decimal(1)])
+    tendencia = [(m.strftime("%m/%y"),dinero(v[0]),dinero(v[1]),int(v[0]*100/maximo),int(v[1]*100/maximo)) for m,v in filas]
+    proveedores = [(r["proveedor__nombre"],dinero(r["v"])) for r in oc.order_by().values("proveedor__nombre").annotate(v=Sum("total_autorizado")).order_by("-v")[:5]]
+    lic = AdquisicionLicitacion.objects.filter(estado__in=ESTADOS_COMPRAS).count()
+    kpis = [("Solicitudes recibidas",resumen["total"],"inbox","solicitudes"),("Por revisar",revision.count(),"clipboard-check","solicitudes"),("Pendientes de Dirección",alcance.count()+historicas.count()+candidatos.count(),"shield-check","comparativos_compra"),("Órdenes no canceladas",ordenes.count(),"cart-check","ordenes"),("Solicitudes de pago pendientes",solicitudes_pago.filter(estado="PENDIENTE").count(),"wallet","ordenes"),("Envíos en tránsito",envios.count(),"truck","ordenes")]
+    alertas = [("Solicitudes urgentes sin revisar",revision.filter(prioridad="URGENTE").count(),"solicitudes"),("Validaciones de alcance pendientes",alcance.count(),"solicitudes"),("Autorizaciones históricas pendientes",historicas.count(),"comparativos_compra"),("Presentaciones pendientes de resolución",candidatos.count(),"comparativos_compra"),("Pagos devueltos",solicitudes_pago.filter(estado="DEVUELTA").count(),"ordenes"),("Envíos con fecha estimada vencida",envios.filter(entrega_estimada__lt=hoy).count(),"ordenes")]
+    entregas = envios.filter(entrega_estimada__isnull=False).select_related("orden__proveedor").order_by("entrega_estimada","pk")[:8]
+    recientes = recibidas.select_related("solicitada_por").order_by("-creado_en")[:8]
+    porcentaje = round(100*resumen["servicios"]/resumen["total"]) if resumen["total"] else 0
+    return render(request,"compras/index.html",locals())
 
 
 @login_required

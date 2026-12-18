@@ -5,7 +5,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/components/sipres-ui.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/reglamento/reglamento_interno.css' %}?v=20261114.1">
+<link rel="stylesheet" href="{% static 'css/modules/reglamento/reglamento_interno.css' %}?v=20261218.modal-01">
 {% endblock %}
 
 {% block content %}
@@ -22,16 +22,13 @@
         </div>
 
         <div class="sipres-page-actions">
+            {% if puede_importar %}
             <a href="{% url 'reglamento:reglamento_interno_create' %}?embed=1"
-               class="sipres-btn sipres-btn-primary"
-               data-open-tab="true"
-               data-tab-id="reglamento-interno-nuevo"
-               data-tab-title="Importar reglamento interno"
-               data-tab-icon="bi-upload"
-               data-tab-url="{% url 'reglamento:reglamento_interno_create' %}?embed=1">
-                <i class="bi bi-upload"></i>
-                Importar reglamento
+               class="sipres-btn sipres-btn-primary" id="reglamentoImportarAbrir"
+               aria-haspopup="dialog">
+                <i class="bi bi-upload"></i> Importar reglamento
             </a>
+            {% endif %}
         </div>
     </header>
 
@@ -174,6 +171,215 @@
         {% endif %}
     </div>
 
+    {% if puede_importar %}
+    <!-- SIPRES-REGLAMENTO-MODAL-01 -->
+    <dialog id="reglamentoImportarModal" class="reg-import-modal" aria-labelledby="reglamentoImportarTitulo" {% if abrir_importacion %}data-reabrir="true"{% endif %}>
+        <form method="post" action="{% url 'reglamento:reglamento_interno' %}?embed=1" enctype="multipart/form-data" id="reglamentoImportarForm" class="ui-form reg-import-form">
+            {% csrf_token %}
+            <div class="reg-import-header">
+                <div>
+                    <h2 id="reglamentoImportarTitulo"><i class="bi bi-upload" aria-hidden="true"></i> Importar reglamento interno</h2>
+                    <p>Publica el documento institucional para su consulta en Mi Espacio.</p>
+                </div>
+                <button type="button" class="reg-import-close" data-reg-import-close aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="reg-import-body">
+                {% if abrir_importacion %}
+                <div class="ui-alert ui-alert-danger" role="alert">Revisa los campos indicados. Selecciona nuevamente el archivo para continuar.</div>
+                {% endif %}
+                {% if form.non_field_errors %}<div class="ui-alert ui-alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="reg-import-grid">
+
+                <div class="ui-form-group">
+                    <label for="{{ form.titulo.id_for_label }}">
+                        {{ form.titulo.label }}
+                    </label>
+                    {{ form.titulo }}
+                    {% if form.titulo.errors %}
+                        <div class="ui-field-error">{{ form.titulo.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="ui-form-group">
+                    <label for="{{ form.version.id_for_label }}">
+                        {{ form.version.label }}
+                    </label>
+                    {{ form.version }}
+                    {% if form.version.errors %}
+                        <div class="ui-field-error">{{ form.version.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="ui-form-group">
+                    <label for="{{ form.fecha_vigencia.id_for_label }}">
+                        {{ form.fecha_vigencia.label }}
+                    </label>
+                    {{ form.fecha_vigencia }}
+                    {% if form.fecha_vigencia.errors %}
+                        <div class="ui-field-error">{{ form.fecha_vigencia.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="ui-form-group">
+                    <label for="{{ form.estado.id_for_label }}">
+                        {{ form.estado.label }}
+                    </label>
+                    {{ form.estado }}
+                    {% if form.estado.errors %}
+                        <div class="ui-field-error">{{ form.estado.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="ui-form-group ui-form-group-full">
+                    <label for="{{ form.descripcion.id_for_label }}">
+                        {{ form.descripcion.label }}
+                    </label>
+                    {{ form.descripcion }}
+                    {% if form.descripcion.errors %}
+                        <div class="ui-field-error">{{ form.descripcion.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="ui-form-group ui-form-group-full">
+                    <label for="{{ form.archivo.id_for_label }}">
+                        {{ form.archivo.label }}
+                    </label>
+                    <div class="reg-import-drop" id="reglamentoDropzone">
+                        <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+                        <strong>Arrastra y suelta el reglamento aquí</strong>
+                        <span>o haz clic para seleccionar un archivo</span>
+                        <small>PDF, DOC o DOCX</small>
+                        {{ form.archivo }}
+                    </div>
+                    <div id="reglamentoArchivoSeleccionado" class="reg-import-selected" hidden>
+                        <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                        <span id="reglamentoArchivoNombre"></span>
+                        <button type="button" id="reglamentoArchivoQuitar" class="sipres-btn sipres-btn-secondary" aria-label="Quitar archivo"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                    <p id="reglamentoArchivoAviso" class="reg-import-error" role="alert" hidden></p>
+                    <small class="ui-help-text">Los PDF se pueden consultar directamente en el navegador.</small>
+                    {% if form.archivo.errors %}
+                        <div class="ui-field-error">{{ form.archivo.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="ui-form-group ui-form-group-full">
+                    <label class="ui-check-inline">
+                        {{ form.activo }}
+                        <span>{{ form.activo.label }}</span>
+                    </label>
+                    {% if form.activo.errors %}
+                        <div class="ui-field-error">{{ form.activo.errors }}</div>
+                    {% endif %}
+                </div>
+
+            </div>
+
+
+            </div>
+            <div class="reg-import-footer">
+                <button type="button" class="sipres-btn sipres-btn-secondary" data-reg-import-close>Cancelar</button>
+                <button type="submit" class="sipres-btn sipres-btn-primary"><i class="bi bi-upload"></i> Importar reglamento</button>
+            </div>
+            <div class="reg-import-loading" id="reglamentoImportarCarga" role="status" aria-live="polite" hidden>
+                <img src="{% static 'img/loading_sipres.gif' %}" alt="" width="90" height="90">
+                <strong>Importando reglamento...</strong>
+            </div>
+        </form>
+    </dialog>
+    {% endif %}
+
 </section>
 
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+    "use strict";
+    const dialog = document.getElementById("reglamentoImportarModal");
+    const trigger = document.getElementById("reglamentoImportarAbrir");
+    if (!dialog || !trigger || typeof dialog.showModal !== "function") return;
+    const form = document.getElementById("reglamentoImportarForm");
+    const drop = document.getElementById("reglamentoDropzone");
+    const file = drop.querySelector('input[type="file"]');
+    const selected = document.getElementById("reglamentoArchivoSeleccionado");
+    const name = document.getElementById("reglamentoArchivoNombre");
+    const warning = document.getElementById("reglamentoArchivoAviso");
+    const loading = document.getElementById("reglamentoImportarCarga");
+    const submit = form.querySelector('button[type="submit"]');
+    let pending = false;
+    function warn(message) {
+        warning.textContent = message;
+        warning.hidden = !message;
+    }
+    function update() {
+        const chosen = file.files[0];
+        selected.hidden = !chosen;
+        name.textContent = chosen ? chosen.name : "";
+    }
+    function valid(files) {
+        if (files.length !== 1) { warn("Selecciona un solo archivo."); return false; }
+        if (!/\.(pdf|doc|docx)$/i.test(files[0].name)) {
+            warn("Solo se permiten archivos PDF, DOC o DOCX."); return false;
+        }
+        return true;
+    }
+    trigger.addEventListener("click", function (event) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (!dialog.open) dialog.showModal();
+    });
+    dialog.querySelectorAll("[data-reg-import-close]").forEach(function (button) {
+        button.addEventListener("click", function () { if (!pending) dialog.close(); });
+    });
+    dialog.addEventListener("cancel", function (event) { if (pending) event.preventDefault(); });
+    dialog.addEventListener("close", function () { trigger.focus(); });
+    file.addEventListener("change", function () {
+        warn("");
+        if (file.files.length && !valid(file.files)) file.value = "";
+        update();
+    });
+    // Prevent browser navigation if a file is dropped anywhere over the modal.
+    dialog.addEventListener("dragover", function (event) {
+        if (Array.from(event.dataTransfer.types).includes("Files")) event.preventDefault();
+    });
+    dialog.addEventListener("drop", function (event) { event.preventDefault(); });
+    drop.addEventListener("dragover", function (event) {
+        event.preventDefault();
+        if (!pending) { event.dataTransfer.dropEffect = "copy"; drop.classList.add("is-dragging"); }
+    });
+    drop.addEventListener("dragleave", function (event) {
+        if (!drop.contains(event.relatedTarget)) drop.classList.remove("is-dragging");
+    });
+    drop.addEventListener("drop", function (event) {
+        event.preventDefault();
+        drop.classList.remove("is-dragging");
+        if (pending) return;
+        warn("");
+        const files = event.dataTransfer.files;
+        if (!valid(files)) return;
+        try {
+            const transfer = new DataTransfer();
+            transfer.items.add(files[0]);
+            file.files = transfer.files;
+            update();
+        } catch (_) { warn("No se pudo adjuntar el archivo. Selecciónalo mediante clic."); }
+    });
+    document.getElementById("reglamentoArchivoQuitar").addEventListener("click", function () {
+        if (pending) return;
+        file.value = ""; warn(""); update(); file.focus();
+    });
+    form.addEventListener("submit", function (event) {
+        if (pending || !valid(file.files)) { event.preventDefault(); return; }
+        pending = true;
+        submit.disabled = true;
+        loading.hidden = false;
+    });
+    window.addEventListener("pageshow", function () {
+        pending = false; submit.disabled = false; loading.hidden = true; update();
+    });
+    update();
+    if (dialog.dataset.reabrir === "true") dialog.showModal();
+})();
+</script>
 {% endblock %}

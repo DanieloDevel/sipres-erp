@@ -5,9 +5,10 @@
 <link rel="stylesheet"
       href="{% static 'css/modules/almacen/almacen.css' %}?v=20261117.1">
 <link rel="stylesheet"
-      href="{% static 'css/modules/almacen/pages/index.css' %}?v=20261124.en-sitio-css1">
+      href="{% static 'css/modules/almacen/pages/index.css' %}?v=20261218.dashboard1">
 {% endblock %}
 
+{% block title %}Dashboard de Almacén{% endblock %}
 {% block content %}
 
 <div class="almacen-page almacen-home sipres-page sipres-ui2-approved">
@@ -27,12 +28,11 @@
             </div>
 
             <h1 class="almacen-page-title sipres-page-title">
-                Panel principal
+                Dashboard de Almacén
             </h1>
 
             <p class="almacen-page-description sipres-page-subtitle">
-                Selecciona lo que necesitas hacer.
-                SiPREs te mostrará primero el trabajo que requiere atención.
+                Control de inventario, abastecimiento y operaciones.
             </p>
 
         </div>
@@ -45,228 +45,7 @@
          MODO OPERATIVO
     ========================================================== -->
 
-    <section class="almacen-operacion sipres-panel" aria-labelledby="almacenAccionesTitulo">
-
-        <div class="sipres-panel__header almacen-operacion-header">
-            <div>
-                <h2 id="almacenAccionesTitulo">
-                    <i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>
-                    Acciones de Almacén
-                </h2>
-                <p>Selecciona la operación que necesitas realizar.</p>
-            </div>
-        </div>
-
-        <div class="sipres-panel__body almacen-operacion-body">
-          <div class="almacen-operacion-grid">
-
-            <a href="{% url 'almacen:solicitud_compra_nueva' %}?embed=1"
-               class="almacen-operacion-card"
-               data-open-tab="true" data-tab-id="almacen-solicitar-reabastecimiento"
-               data-tab-title="Solicitar reabastecimiento" data-tab-icon="bi-cart-plus"
-               data-tab-url="{% url 'almacen:solicitud_compra_nueva' %}?embed=1">
-                <div class="almacen-operacion-icono"><i class="bi bi-cart-plus"></i></div>
-                <div class="almacen-operacion-contenido"><h3>Solicitar reabastecimiento</h3><p>Envía a Compras una necesidad de stock sin modificar existencias.</p></div>
-                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
-            </a>
-
-            <a href="{% url 'almacen:entregas_internas' %}?embed=1"
-               class="almacen-operacion-card"
-               data-open-tab="true"
-               data-tab-id="almacen-abastecimiento-interno"
-               data-tab-title="Abastecimiento interno"
-               data-tab-icon="bi-journal-check"
-               data-tab-url="{% url 'almacen:entregas_internas' %}?embed=1">
-                <div class="almacen-operacion-icono"><i class="bi bi-journal-check"></i></div>
-                <div class="almacen-operacion-contenido"><h3>Abastecimiento interno</h3><p>Registra entregas a empleados respaldadas por vale físico.</p></div>
-                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
-            </a>
-
-            <a href="{% url 'almacen:paqueteria' %}?embed=1"
-               class="almacen-operacion-card"
-               data-open-tab="true"
-               data-tab-id="almacen-paqueteria"
-               data-tab-title="Paquetería"
-               data-tab-icon="bi-box-seam"
-               data-tab-url="{% url 'almacen:paqueteria' %}?embed=1">
-                <div class="almacen-operacion-icono"><i class="bi bi-box-seam"></i></div>
-                <div class="almacen-operacion-contenido"><h3>Paquetería</h3><p>Recibe, resguarda y entrega paquetes sin afectar el inventario.</p></div>
-                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
-            </a>
-
-
-            <!-- REQUISICIONES -->
-
-            <a href="{% url 'almacen:requisiciones_pendientes' %}?embed=1"
-               class="almacen-operacion-card{% if total_por_atender %} almacen-operacion-principal{% endif %}"
-               data-open-tab="true"
-               data-tab-id="almacen-requisiciones"
-               data-tab-title="Requisiciones almacén"
-               data-tab-icon="bi-clipboard-check"
-               data-tab-url="{% url 'almacen:requisiciones_pendientes' %}?embed=1">
-
-                <div class="almacen-operacion-icono">
-                    <i class="bi bi-clipboard-check"></i>
-                </div>
-
-                <div class="almacen-operacion-contenido">
-
-                    <span class="almacen-operacion-estado">
-                        {{ total_por_atender }} por atender
-                    </span>
-
-                    <h3>
-                        Revisar solicitudes
-                    </h3>
-
-                    <p>
-                        Consulta lo que pidió Ventas y revisa
-                        si el material está disponible.
-                    </p>
-
-                </div>
-
-                <div class="almacen-operacion-flecha">
-                    <i class="bi bi-arrow-right"></i>
-                </div>
-
-            </a>
-
-
-
-            <!-- INVENTARIO -->
-
-            <a href="{% url 'almacen:productos' %}?embed=1"
-               class="almacen-operacion-card"
-               data-open-tab="true"
-               data-tab-id="almacen-inventario"
-               data-tab-title="Inventario"
-               data-tab-icon="bi-boxes"
-               data-tab-url="{% url 'almacen:productos' %}?embed=1">
-
-                <div class="almacen-operacion-icono">
-                    <i class="bi bi-search"></i>
-                </div>
-
-                <div class="almacen-operacion-contenido">
-
-                    <h3>
-                        Buscar material
-                    </h3>
-
-                    <p>
-                        Consulta productos, disponibilidad
-                        y ubicación dentro del almacén.
-                    </p>
-
-                </div>
-
-                <div class="almacen-operacion-flecha">
-                    <i class="bi bi-arrow-right"></i>
-                </div>
-
-            </a>
-
-
-
-            <!-- EXISTENCIAS -->
-
-            <a href="{% url 'almacen:existencias' %}?embed=1"
-               class="almacen-operacion-card"
-               data-open-tab="true"
-               data-tab-id="almacen-existencias"
-               data-tab-title="Existencias"
-               data-tab-icon="bi-boxes"
-               data-tab-url="{% url 'almacen:existencias' %}?embed=1">
-
-                <div class="almacen-operacion-icono">
-                    <i class="bi bi-boxes"></i>
-                </div>
-
-                <div class="almacen-operacion-contenido">
-
-                    <h3>
-                        Consultar existencias
-                    </h3>
-
-                    <p>
-                        Revisa cuánto material hay,
-                        cuánto está disponible y dónde se encuentra.
-                    </p>
-
-                </div>
-
-                <div class="almacen-operacion-flecha">
-                    <i class="bi bi-arrow-right"></i>
-                </div>
-
-            </a>
-
-
-
-            <!-- UBICACIONES -->
-
-            <a href="{% url 'almacen:ubicaciones' %}?embed=1"
-               class="almacen-operacion-card"
-               data-open-tab="true"
-               data-tab-id="almacen-ubicaciones"
-               data-tab-title="Ubicaciones"
-               data-tab-icon="bi-geo-alt"
-               data-tab-url="{% url 'almacen:ubicaciones' %}?embed=1">
-
-                <div class="almacen-operacion-icono">
-                    <i class="bi bi-geo-alt"></i>
-                </div>
-
-                <div class="almacen-operacion-contenido">
-
-                    <h3>
-                        Ver ubicaciones
-                    </h3>
-
-                    <p>
-                        Consulta la organización física
-                        y las ubicaciones registradas del almacén.
-                    </p>
-
-                </div>
-
-                <div class="almacen-operacion-flecha">
-                    <i class="bi bi-arrow-right"></i>
-                </div>
-
-            </a>
-
-
-            <a href="{% url 'almacen:cuarentenas' %}?embed=1" class="almacen-operacion-card">
-                <div class="almacen-operacion-icono"><i class="bi bi-cone-striped"></i></div>
-                <div class="almacen-operacion-contenido"><span class="almacen-operacion-estado">{{ total_cuarentenas }} pendientes</span><h3>Cuarentena</h3><p>Revisa, repara, reintegra o da de baja material observado.</p></div>
-                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
-            </a>
-
-            <a href="{% url 'almacen:incidencias' %}?embed=1" class="almacen-operacion-card">
-                <div class="almacen-operacion-icono"><i class="bi bi-exclamation-triangle"></i></div>
-                <div class="almacen-operacion-contenido"><span class="almacen-operacion-estado">{{ total_incidencias_abiertas }} abiertas</span><h3>Incidencias</h3><p>Da seguimiento a daños, incompletos y pérdidas.</p></div>
-                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
-            </a>
-
-            <a href="{% url 'almacen:bajas' %}?embed=1" class="almacen-operacion-card">
-                <div class="almacen-operacion-icono"><i class="bi bi-file-earmark-check"></i></div>
-                <div class="almacen-operacion-contenido"><span class="almacen-operacion-estado">{{ total_bajas_pendientes }} pendientes</span><h3>Bajas de almacén</h3><p>Genera relaciones, carga formatos autorizados y aplica bajas definitivas.</p></div>
-                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
-            </a>
-
-            <a href="{% url 'almacen:correcciones_devolucion' %}?embed=1" class="almacen-operacion-card">
-                <div class="almacen-operacion-icono"><i class="bi bi-arrow-counterclockwise"></i></div>
-                <div class="almacen-operacion-contenido"><span class="almacen-operacion-estado">{{ total_correcciones_pendientes }} pendientes</span><h3>Corregir devoluciones</h3><p>Solicita y autoriza correcciones sin borrar el registro original.</p></div>
-                <div class="almacen-operacion-flecha"><i class="bi bi-arrow-right"></i></div>
-            </a>
-
-
-          </div>
-        </div>
-
-    </section>
+<div class="ad-kpis"><section class="sipres-panel ad-panel"><div class="sipres-panel__header"><h2>Productos activos</h2></div><div class="sipres-panel__body"><strong>{{ productos_activos }}</strong></div></section><section class="sipres-panel ad-panel"><div class="sipres-panel__header"><h2>Stock bajo</h2></div><div class="sipres-panel__body"><strong>{{ stock_bajo }}</strong></div></section><section class="sipres-panel ad-panel"><div class="sipres-panel__header"><h2>Sin existencia física</h2></div><div class="sipres-panel__body"><strong>{{ sin_existencias }}</strong></div></section><section class="sipres-panel ad-panel"><div class="sipres-panel__header"><h2>Por revisar</h2></div><div class="sipres-panel__body"><strong>{{ total_por_atender }}</strong></div></section><section class="sipres-panel ad-panel"><div class="sipres-panel__header"><h2>En sitio</h2></div><div class="sipres-panel__body"><strong>{{ servicios_en_sitio }}</strong></div></section><section class="sipres-panel ad-panel"><div class="sipres-panel__header"><h2>Incidencias abiertas</h2></div><div class="sipres-panel__body"><strong>{{ total_incidencias_abiertas }}</strong></div></section></div>
 
 
 
@@ -664,7 +443,7 @@
                         </h3>
 
                         <p>
-                            No hay solicitudes activas
+                            No hay solicitudes por revisar
                             que necesiten seguimiento en este momento.
                         </p>
 
@@ -712,7 +491,7 @@
                 </strong>
 
                 <span>
-                    solicitudes activas
+                    solicitudes por revisar
                 </span>
 
             </div>
@@ -817,6 +596,6 @@
     </div>
 
 
-</div>
+<div class="ad-grid"><section class="sipres-panel ad-panel"><div class="sipres-panel__header"><h2>Movimientos registrados · 7 días</h2></div><div class="sipres-panel__body"><div class="ad-bars">{% for dia,n,pct in mov_dias %}<div><b>{{ n }}</b><div class="ad-track"><i style="height:{{ pct }}%"></i></div><small>{{ dia }}</small></div>{% endfor %}</div><small>Entradas manuales, ajustes y traslados registrados; no incluye todos los flujos de servicio.</small></div></section><section class="sipres-panel ad-panel"><div class="sipres-panel__header"><h2>Alertas de inventario</h2></div><div class="sipres-panel__body"><div class="ad-line"><a href="{% url 'almacen:cuarentenas' %}?embed=1">Cuarentena</a><b>{{ total_cuarentenas }}</b></div><div class="ad-line"><a href="{% url 'almacen:incidencias' %}?embed=1">Incidencias</a><b>{{ total_incidencias_abiertas }}</b></div><div class="ad-line"><a href="{% url 'almacen:bajas' %}?embed=1">Bajas pendientes</a><b>{{ total_bajas_pendientes }}</b></div><div class="ad-line"><a href="{% url 'almacen:correcciones_devolucion' %}?embed=1">Correcciones</a><b>{{ total_correcciones_pendientes }}</b></div><div class="ad-line"><a href="{% url 'almacen:paqueteria' %}?embed=1">Paquetes por gestionar</a><b>{{ paquetes_pendientes }}</b></div><div class="ad-line"><a href="{% url 'almacen:existencias' %}?embed=1">Productos con reserva</a><b>{{ productos_reservados }}</b></div></div></section><section class="sipres-panel ad-panel"><div class="sipres-panel__header"><h2>Inventario por almacén</h2></div><div class="sipres-panel__body">{% for r in ubicaciones_top %}<div class="ad-line"><span>{{ r.ubicacion__almacen__nombre }}</span><b>{{ r.n }}</b></div>{% empty %}<p>Sin existencias registradas.</p>{% endfor %}<small>Productos distintos con saldo físico positivo por almacén.</small></div></section></div><div class="ad-grid ad-bottom"><section class="sipres-panel ad-panel"><div class="sipres-panel__header"><h2>Control longitudinal</h2></div><div class="sipres-panel__body"><div class="ad-line"><span>Unidades disponibles</span><b>{{ long_disponibles }}</b></div><div class="ad-line"><span>Metraje en unidades disponibles</span><b>{{ long_metros|floatformat:"2" }}</b></div><div class="ad-line"><span>Unidades reservadas</span><b>{{ long_reservadas }}</b></div><div class="ad-line"><span>Unidades agotadas</span><b>{{ long_agotadas }}</b></div><small>Solo unidades con control longitudinal operativo.</small></div></section><section class="sipres-panel ad-panel"><div class="sipres-panel__header"><h2>Últimos movimientos registrados</h2></div><div class="sipres-panel__body"><div class="table-responsive"><table class="table"><thead><tr><th>Fecha</th><th>Material</th><th>Movimiento</th><th>Cantidad</th></tr></thead><tbody>{% for m in mov_recientes %}<tr><td>{{ m.creado_en|date:"d/m/Y H:i" }}</td><td>{{ m.existencia.producto.nombre }}</td><td>{{ m.get_tipo_display }}</td><td>{{ m.cantidad }} {{ m.unidad_historica|default:m.existencia.producto.unidad.clave }}</td></tr>{% empty %}<tr><td colspan="4">Sin movimientos registrados.</td></tr>{% endfor %}</tbody></table></div></div></section></div></div>
 
 {% endblock %}

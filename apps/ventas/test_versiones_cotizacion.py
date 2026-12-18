@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
@@ -35,10 +36,9 @@ class VersionesCotizacionTests(TestCase):
     def setUp(self):
         self.client.force_login(self.usuario)
 
-    def crear_version(self, version, estado, consecutivo=12001):
-        return Cotizacion.objects.create(
-            folio=f"GDS/XAL-{consecutivo:05d}-V{version}",
-            consecutivo=consecutivo,
+    def crear_version(self, version, estado):
+        assert version == 1
+        return crear_cotizacion_con_folio_prueba(
             version=version,
             expediente=self.expediente,
             cliente=self.cliente,
@@ -165,9 +165,7 @@ class ConcurrenciaVersionesCotizacionTests(TransactionTestCase):
             descripcion_solicitud="Servicio concurrente",
             requiere_site_survey=False,
         )
-        self.v1 = Cotizacion.objects.create(
-            folio="GDS/XAL-13001-V1",
-            consecutivo=13001,
+        self.v1 = crear_cotizacion_con_folio_prueba(
             version=1,
             expediente=expediente,
             cliente=cliente,

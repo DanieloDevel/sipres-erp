@@ -2,6 +2,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.test import Client, TestCase, override_settings
@@ -108,7 +109,9 @@ class MediaPrivadaDespliegueTests(TestCase):
         }
         login = reverse("accounts:login")
         pagina = cliente.get(login, **cabeceras)
-        token = pagina.cookies["csrftoken"].value
+        self.assertEqual(pagina.status_code, 200)
+        self.assertIn(settings.CSRF_COOKIE_NAME, pagina.cookies)
+        token = pagina.cookies[settings.CSRF_COOKIE_NAME].value
         respuesta = cliente.post(
             login,
             {"username": "nadie", "password": "incorrecta", "csrfmiddlewaretoken": token},

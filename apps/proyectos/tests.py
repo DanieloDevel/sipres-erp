@@ -1126,13 +1126,10 @@ class ConclusionTecnicaSeparadaPagoTests(TestCase):
         cls.expediente = ExpedienteServicio.objects.create(
             cliente=cliente, descripcion_solicitud="Prueba de conclusión"
         )
-        # Esta prueba examina el cierre técnico, no la asignación de folios.
-        # La excepción de folios se limita a crear la fixture aislada de SQLite.
-        with patch("apps.ventas.services.folios_cotizacion.validar_cotizacion_nueva"):
-            cotizacion = Cotizacion.objects.create(
-                expediente=cls.expediente, cliente=cliente,
-                asunto="Prueba de separación técnica", consecutivo=93001,
-            )
+        cotizacion = crear_cotizacion_con_folio_prueba(
+            expediente=cls.expediente, cliente=cliente,
+            asunto="Prueba de separación técnica",
+        )
         requisicion = RequisicionMaterialVenta.objects.create(
             cotizacion=cotizacion, expediente=cls.expediente, cliente=cliente
         )
@@ -1255,13 +1252,11 @@ class EvaluadorPreparacionSoloLecturaTests(TestCase):
         cls.expediente = ExpedienteServicio.objects.create(
             cliente=cliente, descripcion_solicitud="Evaluación postoperativa"
         )
-        # Un folio ficticio es suficiente para probar el evaluador de lectura.
-        with patch("apps.ventas.services.folios_cotizacion.validar_cotizacion_nueva"):
-            cls.cotizacion = Cotizacion.objects.create(
-                cliente=cliente, expediente=cls.expediente,
-                asunto="Evaluación", consecutivo=93002,
-                estado=Cotizacion.EstadoCotizacion.ACEPTADA,
-            )
+        cls.cotizacion = crear_cotizacion_con_folio_prueba(
+            cliente=cliente, expediente=cls.expediente,
+            asunto="Evaluación",
+            estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+        )
 
     def test_sin_requisicion_bloquea_sin_crear_registros(self):
         from apps.proyectos.services.evaluacion_facturacion import (
@@ -1278,12 +1273,12 @@ class EvaluadorPreparacionSoloLecturaTests(TestCase):
         from apps.proyectos.services.evaluacion_facturacion import (
             evaluar_preparacion_autorizacion,
         )
-        with patch("apps.ventas.services.folios_cotizacion.validar_cotizacion_nueva"):
-            Cotizacion.objects.create(
-                cliente=self.cotizacion.cliente, expediente=self.expediente,
-                asunto="Nueva versión rechazada", consecutivo=93002,
-                version=2, estado=Cotizacion.EstadoCotizacion.RECHAZADA,
-            )
+        Cotizacion.objects.create(
+            cliente=self.cotizacion.cliente, expediente=self.expediente,
+            asunto="Nueva versión rechazada",
+            consecutivo=self.cotizacion.consecutivo,
+            version=2, estado=Cotizacion.EstadoCotizacion.RECHAZADA,
+        )
         resultado = evaluar_preparacion_autorizacion(self.cotizacion.pk)
         self.assertFalse(resultado.preparada_para_revision)
         self.assertTrue(any("versión comercial posterior" in b for b in resultado.bloqueos))

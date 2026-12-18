@@ -510,6 +510,15 @@ def generar_renuncia_voluntaria_docx(renuncia):
     return renuncia
 
 
+def solo_reglamento_cuenta(usuario):
+    """Cuenta de sistema sin expediente laboral ni identidad operativa externa."""
+    return not (
+        obtener_trabajador_usuario(usuario)
+        or getattr(usuario, "personal_externo", None)
+        or getattr(usuario, "persona_operativa", None)
+    )
+
+
 @login_required
 def mi_espacio_index(request):
     trabajador = obtener_trabajador_usuario(request.user)
@@ -523,6 +532,7 @@ def mi_espacio_index(request):
         "mi_espacio/index.html",
         {
             "trabajador": trabajador,
+            "solo_reglamento": solo_reglamento_cuenta(request.user),
             "base_template": base_template,
         },
     )
@@ -833,6 +843,9 @@ def trabajador_vigente_mi_espacio(trabajador, fecha):
 
 @login_required
 def mi_espacio_calendario_eventos(request):
+    if solo_reglamento_cuenta(request.user):
+        return JsonResponse({"ok": False, "error": "La agenda personal no está habilitada para esta cuenta."}, status=403)
+
     hoy = timezone.localdate()
 
     fecha_inicio = parse_fecha_calendario(request.GET.get("start"), hoy.replace(day=1))
@@ -1128,6 +1141,9 @@ def mi_espacio_calendario_eventos(request):
 @login_required
 @require_POST
 def mi_espacio_calendario_evento_crear(request):
+    if solo_reglamento_cuenta(request.user):
+        return JsonResponse({"ok": False, "error": "La agenda personal no está habilitada para esta cuenta."}, status=403)
+
     try:
         inicio = datetime.fromisoformat(request.POST.get("inicio", ""))
         fin_valor = request.POST.get("fin", "").strip()
@@ -1150,6 +1166,9 @@ def mi_espacio_calendario_evento_crear(request):
 @login_required
 @require_POST
 def mi_espacio_calendario_evento_eliminar(request, pk):
+    if solo_reglamento_cuenta(request.user):
+        return JsonResponse({"ok": False, "error": "La agenda personal no está habilitada para esta cuenta."}, status=403)
+
     evento = get_object_or_404(EventoCalendarioPersonal, pk=pk, usuario=request.user)
     evento.delete()
     return JsonResponse({"ok": True})

@@ -1,0 +1,15 @@
+/* Navegación de Dirección, compatible con los temas del sistema. */
+.dir-area-page{color:var(--sipres-text);width:100%;max-width:none}
+.dir-area-nav{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;border-bottom:1px solid var(--sipres-border);padding:0 0 .65rem;margin:0 0 1rem}
+.dir-area-nav a{display:inline-flex;align-items:center;gap:.45rem;border-radius:8px;padding:.55rem .85rem;font-size:.88rem;font-weight:650;color:var(--sipres-muted);text-decoration:none;border:1px solid transparent}
+.dir-area-nav a:hover,.dir-area-nav a[aria-current=page]{color:var(--sipres-primary);background:var(--sipres-primary-subtle);border-color:var(--sipres-border)}
+.dir-area-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;align-items:stretch}
+.dir-area-card{display:flex;align-items:center;gap:12px;min-width:0;padding:16px;border:1px solid var(--sipres-border);border-radius:var(--sipres-radius-card,12px);background:var(--sipres-surface);color:var(--sipres-text);text-decoration:none;min-height:96px}
+.dir-area-card:hover{border-color:var(--sipres-primary);color:var(--sipres-primary);background:var(--sipres-primary-subtle)}
+.dir-area-card:focus-visible,.dir-area-nav a:focus-visible{outline:2px solid var(--sipres-primary);outline-offset:2px}
+.dir-area-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:10px;color:var(--sipres-primary);background:var(--sipres-primary-subtle);font-size:1.2rem}
+.dir-area-copy{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere}
+.dir-area-copy strong{font-size:1rem;line-height:1.3;font-weight:700}
+.dir-area-copy>span{font-size:.82rem;color:var(--sipres-muted);line-height:1.45}
+.dir-area-chevron{color:var(--sipres-muted);font-size:.9rem;flex-shrink:0}
+@media(max-width:560px){.dir-area-card{padding:12px;min-height:80px}.dir-area-nav a{padding:.45rem .55rem}}

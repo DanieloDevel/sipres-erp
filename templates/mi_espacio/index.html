@@ -12,7 +12,34 @@
 
 <section class="mi-espacio-page sipres-ui2-approved">
 
-    {% if trabajador %}
+    {% if solo_reglamento %}
+        <div class="mi-admin-layout">
+            <div class="mi-summary-card mi-summary-card-admin">
+                <div class="mi-summary-main">
+                    <span class="mi-eyebrow"><i class="bi bi-shield-lock" aria-hidden="true"></i> Cuenta administrativa</span>
+                    <h1>Hola, {{ request.user.first_name|default:request.user.get_full_name|default:request.user.username }}</h1>
+                    <p>Consulta el reglamento interno vigente. Tus módulos de trabajo permanecen disponibles en el menú lateral.</p>
+                </div>
+            </div>
+            <div class="mi-actions-panel mi-summary-card-admin">
+                <div class="mi-panel-head">
+                    <h2><i class="bi bi-journal-bookmark" aria-hidden="true"></i> Reglamento</h2>
+                    <p>Documentación institucional de consulta.</p>
+                </div>
+                <div class="mi-actions-list">
+                    <a href="{% url 'mi_espacio:reglamento_interno' %}?embed=1"
+                       class="mi-action-card" data-open-tab="true"
+                       data-tab-id="mi-espacio-reglamento-interno"
+                       data-tab-title="Reglamento interno" data-tab-icon="bi-file-earmark-ruled"
+                       data-tab-url="{% url 'mi_espacio:reglamento_interno' %}?embed=1">
+                        <i class="bi bi-file-earmark-ruled" aria-hidden="true"></i>
+                        <div><strong>Reglamento interno</strong><span>Consultar el documento vigente</span></div>
+                        <i class="bi bi-chevron-right mi-action-arrow" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    {% elif trabajador %}
 
     <div class="mi-dashboard-layout">
 
@@ -550,15 +577,18 @@
 
     {% endif %}
 
+    {% if not solo_reglamento %}
     <div class="modal fade" id="modalEventoPersonal" tabindex="-1" aria-labelledby="modalEventoPersonalLabel" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form id="formEventoPersonal">{% csrf_token %}<div class="modal-header"><h5 class="modal-title" id="modalEventoPersonalLabel">Nuevo evento personal</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body"><div id="eventoPersonalError" class="alert alert-danger d-none"></div><div class="mb-3"><label class="form-label" for="eventoPersonalTitulo">Título</label><input class="form-control" id="eventoPersonalTitulo" name="titulo" maxlength="160" required></div><div class="row g-3"><div class="col-md-6"><label class="form-label" for="eventoPersonalInicio">Inicio</label><input class="form-control" id="eventoPersonalInicio" name="inicio" type="datetime-local" required></div><div class="col-md-6"><label class="form-label" for="eventoPersonalFin">Fin</label><input class="form-control" id="eventoPersonalFin" name="fin" type="datetime-local"></div></div><div class="form-check my-3"><input class="form-check-input" id="eventoPersonalTodoDia" name="todo_el_dia" value="1" type="checkbox"><label class="form-check-label" for="eventoPersonalTodoDia">Todo el día</label></div><label class="form-label" for="eventoPersonalDescripcion">Descripción</label><textarea class="form-control" id="eventoPersonalDescripcion" name="descripcion" rows="3"></textarea></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar evento</button></div></form></div></div></div>
 
+    {% endif %}
 </section>
 
-
+{% if not solo_reglamento %}
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/locales/es.global.min.js"></script>
 
 <script src="{% static 'js/modules/mi_espacio/calendario.js' %}?v=13"></script>
+{% endif %}
 
 {% endblock %}

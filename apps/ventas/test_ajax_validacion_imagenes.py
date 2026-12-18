@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 import shutil
 import tempfile
 from decimal import Decimal
@@ -58,9 +59,10 @@ class CotizacionAjaxSeguridadTests(TestCase):
         expediente = ExpedienteServicio.objects.create(
             cliente=cliente,
             descripcion_solicitud="Prueba AJAX",
+            cotizador_responsable=self.consulta,
             creado_por=self.admin,
         )
-        self.cotizacion = Cotizacion.objects.create(
+        self.cotizacion = crear_cotizacion_con_folio_prueba(
             cliente=cliente,
             expediente=expediente,
             asunto="Prueba AJAX",

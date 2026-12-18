@@ -4,7 +4,7 @@
 {% block title %}Proyectos | SiPREs{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/proyectos/dashboard.css' %}?v=20261122.1">
+<link rel="stylesheet" href="{% static 'css/modules/proyectos/dashboard.css' %}?v=20261218.1">
 {% endblock %}
 
 {% block content %}
@@ -18,88 +18,21 @@
             </span>
             <h1 class="sipres-page-title">
                 <i class="bi bi-diagram-3" aria-hidden="true"></i>
-                Proyectos
+                Dashboard de Proyectos
             </h1>
-            <p class="sipres-page-subtitle">Gestión y seguimiento operativo de proyectos y servicios.</p>
+            <p class="sipres-page-subtitle">Control técnico y seguimiento operativo · cartera vigente.</p>
         </div>
     </header>
 
-    <section class="sipres-panel proyectos-dashboard-access" aria-labelledby="proyectosAccessTitle">
-        <div class="sipres-panel__header">
-            <div>
-                <h2 id="proyectosAccessTitle">
-                    <i class="bi bi-grid-1x2" aria-hidden="true"></i>
-                    Centro de operaciones de Proyectos
-                </h2>
-                <p>Acceso a la revisión, programación y seguimiento de servicios.</p>
-            </div>
-        </div>
-
-        <div class="sipres-panel__body">
-            <div class="proyectos-dashboard-access-grid">
-                {% if puede_revisar_proyectos %}
-                <a class="ui-action-card proyectos-dashboard-access-card"
-                   href="{% url 'proyectos:cotizaciones_revision' %}?embed=1"
-                   data-open-tab="true"
-                   data-tab-id="proyectos-revision-cotizaciones"
-                   data-tab-title="Proyectos - Revisión de cotizaciones"
-                   data-tab-icon="bi-clipboard-check"
-                   data-tab-url="{% url 'proyectos:cotizaciones_revision' %}?embed=1">
-                    <i class="bi bi-clipboard-check" aria-hidden="true"></i>
-                    <strong>Revisión de cotizaciones</strong>
-                    <span>Consulta las cotizaciones pendientes de revisión técnica aunque hayas cerrado su notificación.</span>
-                </a>
-                {% endif %}
-
-                <a class="ui-action-card proyectos-dashboard-access-card"
-                   href="{% url 'proyectos:cotizaciones_aprobadas' %}?embed=1"
-                   data-open-tab="true"
-                   data-tab-id="proyectos-cotizaciones-aprobadas"
-                   data-tab-title="Proyectos - Cotizaciones aprobadas"
-                   data-tab-icon="bi-diagram-3"
-                   data-tab-url="{% url 'proyectos:cotizaciones_aprobadas' %}?embed=1">
-                    <i class="bi bi-diagram-3" aria-hidden="true"></i>
-                    <strong>Cotizaciones recibidas</strong>
-                    <span>Consulta cotizaciones aprobadas y sus requisiciones para el seguimiento técnico y operativo.</span>
-                </a>
-
-                <a class="ui-action-card proyectos-dashboard-access-card"
-                   href="{% url 'proyectos:servicios_programados' %}?embed=1"
-                   data-open-tab="true"
-                   data-tab-id="proyectos-servicios-programados"
-                   data-tab-title="Proyectos - Servicios programados"
-                   data-tab-icon="bi-calendar-check"
-                   data-tab-url="{% url 'proyectos:servicios_programados' %}?embed=1">
-                    <i class="bi bi-calendar-check" aria-hidden="true"></i>
-                    <strong>Servicios programados</strong>
-                    <span>Consulta visitas programadas, personal asignado y situación operativa de los servicios.</span>
-                </a>
-
-                <a class="ui-action-card proyectos-dashboard-access-card"
-                   href="{% url 'proyectos:resultados_almacen' %}?embed=1"
-                   data-open-tab="true"
-                   data-tab-id="proyectos-resultados-almacen"
-                   data-tab-title="Proyectos - Resultados de Almacén"
-                   data-tab-icon="bi-clipboard-check"
-                   data-tab-url="{% url 'proyectos:resultados_almacen' %}?embed=1">
-                    <i class="bi bi-boxes" aria-hidden="true"></i>
-                    <strong>Resultados de Almacén</strong>
-                    <span>Revisa materiales validados por Almacén para resolver faltantes, alternativas o derivaciones a Compras.</span>
-                </a>
-
-                <a class="ui-action-card proyectos-dashboard-access-card"
-                   href="{% url 'proyectos:adicionales_servicio' %}?embed=1"
-                   data-open-tab="true"
-                   data-tab-id="proyectos-adicionales"
-                   data-tab-title="Proyectos - Adicionales"
-                   data-tab-icon="bi-plus-square"
-                   data-tab-url="{% url 'proyectos:adicionales_servicio' %}?embed=1">
-                    <i class="bi bi-plus-square" aria-hidden="true"></i>
-                    <strong>Adicionales de servicio</strong>
-                    <span>Revisa conceptos adicionales conciliados por Almacén antes de enviarlos a Ventas o marcarlos no facturables.</span>
-                </a>
-            </div>
-        </div>
-    </section>
+    <div class="pd-kpis">
+    {% for k in kpis %}<section class="sipres-panel"><div class="sipres-panel__header"><h2><i class="bi bi-{{ k.icono }}"></i> {{ k.titulo }}</h2></div><div class="sipres-panel__body"><a class="pd-value" href="{{ k.url }}" data-open-tab="true" data-tab-id="{{ k.tab }}" data-tab-title="{{ k.titulo }}" data-tab-icon="bi-{{ k.icono }}" data-tab-url="{{ k.url }}">{{ k.valor }} <i class="bi bi-chevron-right"></i></a></div></section>{% endfor %}
+    </div>
+    <div class="pd-grid">
+    <section class="sipres-panel"><div class="sipres-panel__header"><h2><i class="bi bi-boxes"></i> Revisión de resultados de Almacén</h2></div><div class="sipres-panel__body pd-chart">
+    {% if total_resultados %}<div class="pd-ring" style="--pd-progress:{{ porcentaje }}%"><strong>{{ porcentaje }}%</strong></div>{% else %}<div class="pd-ring pd-empty"><strong>—</strong></div>{% endif %}
+    <div><p><span class="pd-dot pd-green"></span> Revisados: <b>{{ revisados }}</b></p><p><span class="pd-dot"></span> Pendientes: <b>{{ pendientes }}</b></p><small>Requisiciones con resultado enviado</small></div></div></section>
+    <section class="sipres-panel"><div class="sipres-panel__header"><h2><i class="bi bi-calendar-week"></i> Próximas visitas programadas</h2></div><div class="sipres-panel__body"><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Fecha</th><th>Cliente</th><th>Requisición</th></tr></thead><tbody>{% for visita in proximas %}<tr><td>{{ visita.fecha_programada|date:"d/m/Y" }}</td><td>{{ visita.requisicion.cliente.nombre_comercial }}</td><td><a href="{% url 'proyectos:servicios_programados' %}?visita={{ visita.pk }}&amp;embed=1">{{ visita.requisicion.folio }}</a></td></tr>{% empty %}<tr><td colspan="3">Sin próximas visitas pendientes.</td></tr>{% endfor %}</tbody></table></div></div></section>
+    </div>
+    <small>Las visitas se cuentan individualmente; la revisión de Almacén no equivale a consolidación de consumo.</small>
 </main>
 {% endblock %}

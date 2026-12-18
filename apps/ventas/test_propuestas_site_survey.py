@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -34,7 +35,7 @@ class PropuestasSiteSurveyCotizacionTests(TestCase):
             descripcion_solicitud="Servicio con propuestas",
             requiere_site_survey=False,
         )
-        self.cotizacion = Cotizacion.objects.create(
+        self.cotizacion = crear_cotizacion_con_folio_prueba(
             cliente=self.cliente,
             expediente=self.expediente,
             creada_por=self.usuario,

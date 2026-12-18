@@ -2,7 +2,7 @@
 {% load static %}
 <!-- LIC-UX-LIC-21 -->
 
-{% block title %}Finanzas | SiPREs{% endblock %}
+{% block title %}Dashboard de Facturación | SiPREs{% endblock %}
 {% block navigation_module %}finanzas{% endblock %}
 {% block navigation_section %}dashboard{% endblock %}
 {% block navigation_tab_id %}finanzas-dashboard{% endblock %}
@@ -10,23 +10,25 @@
 {% block extra_css %}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="{% static 'css/modules/finanzas/finanzas.css' %}?v=20261124.sinbordes1">
+<link rel="stylesheet" href="{% static 'css/modules/finanzas/dashboard.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="sipres-page finanzas-page finanzas-dashboard sipres-ui2-approved container-fluid"
-     data-page-title="Finanzas">
+<div class="sipres-page finanzas-page finanzas-dashboard factura-resumen sipres-ui2-approved container-fluid"
+     data-page-title="Dashboard de Facturación">
     <header class="finanzas-dashboard-title" aria-labelledby="finanzas-dashboard-title">
         <span class="sipres-page-eyebrow finanzas-kicker">
             <i class="bi bi-folder2" aria-hidden="true"></i>
-            Área Contable
+            Facturación
         </span>
-        <h1 id="finanzas-dashboard-title" class="sipres-page-title">Finanzas</h1>
+        <h1 id="finanzas-dashboard-title" class="sipres-page-title">Dashboard de Facturación</h1>
         <p class="sipres-page-subtitle">
-            Gestión de prefacturas, comprobantes fiscales y seguimiento documental.
+            Preparación de prefacturas y seguimiento documental de Ventas y Licitaciones.
         </p>
     </header>
 
-    <nav class="finanzas-dashboard-actions" aria-label="Acciones de Finanzas">
+    <nav class="finanzas-dashboard-actions" aria-label="Acciones de Facturación">
+        <a class="sipres-btn sipres-btn-outline" href="{% url 'finanzas:prefacturas' %}?embed=1" data-open-tab="true" data-tab-id="finanzas-documentos" data-tab-title="Documentos fiscales" data-tab-icon="bi-files" data-tab-url="{% url 'finanzas:prefacturas' %}?embed=1"><i class="bi bi-files"></i> Ver todos los documentos</a>
         {% if puede_licitaciones_finanzas %}<a class="sipres-btn sipres-btn-outline" href="{% url 'finanzas:licitaciones_bandeja' %}?embed=1"><i class="bi bi-receipt"></i> Prefacturas de licitaciones</a>{% endif %}
         {% if puede_gestionar_receptor %}
         <a class="sipres-btn sipres-btn-outline" href="{% url 'finanzas:receptor_versionar' %}?embed=1">
@@ -61,71 +63,21 @@
         {% endif %}
     </nav>
 
-    <section class="finanzas-dashboard-search" aria-labelledby="finanzas-search-title">
-        <h2 id="finanzas-search-title" class="visually-hidden">
-            Buscar y filtrar documentos fiscales visibles
-        </h2>
-        <div class="sipres-table-search finanzas-dashboard-search__field">
-            <i class="bi bi-search sipres-table-search__icon" aria-hidden="true"></i>
-            <label class="visually-hidden" for="finanzas-buscar">
-                Buscar en los documentos visibles de esta página
-            </label>
-            <input id="finanzas-buscar"
-                   class="sipres-table-search__input"
-                   type="search"
-                   placeholder="Buscar por folio, cliente, RFC, cotización o licitación"
-                   autocomplete="off"
-                   spellcheck="false"
-                   aria-controls="finanzasDocumentsTable"
-                   aria-describedby="finanzasLiveSearchHelp finanzasLiveSearchStatus"
-                   data-sipres-live-search
-                   data-sipres-live-search-target="#finanzasDocumentsTable"
-                   data-sipres-live-search-empty="#finanzasLiveSearchEmpty"
-                   data-sipres-live-search-status="#finanzasLiveSearchStatus"
-                   data-sipres-live-search-label="documentos">
-        </div>
-        <p id="finanzasLiveSearchHelp" class="visually-hidden">
-            La búsqueda local solo revisa los registros cargados en esta página.
-        </p>
-        <p id="finanzasLiveSearchStatus" class="visually-hidden"
-           role="status" aria-live="polite"></p>
-    </section>
-
-    <div class="finanzas-dashboard-content">
-        <section class="finanzas-indicadores" aria-labelledby="finanzas-indicadores-titulo">
-            <h2 id="finanzas-indicadores-titulo" class="visually-hidden">Indicadores fiscales</h2>
-            <div class="row g-3">
-                <div class="col-12 col-sm-6 col-xl-3">
-                    <article class="finanzas-metric">
-                        <div class="finanzas-metric-heading"><span>Prefacturas en borrador</span><i class="bi bi-file-earmark" aria-hidden="true"></i></div>
-                        <div class="finanzas-metric-body"><strong>{{ total_borradores }}</strong><span>Documentos preliminares visibles</span></div>
-                    </article>
-                </div>
-                <div class="col-12 col-sm-6 col-xl-3">
-                    <article class="finanzas-metric finanzas-metric--pending">
-                        <div class="finanzas-metric-heading"><span>Por timbrar</span><i class="bi bi-clock" aria-hidden="true"></i></div>
-                        <div class="finanzas-metric-body"><strong aria-label="Sin información disponible">—</strong><span>Información pendiente de implementación</span></div>
-                    </article>
-                </div>
-                <div class="col-12 col-sm-6 col-xl-3">
-                    <article class="finanzas-metric">
-                        <div class="finanzas-metric-heading"><span>Pendientes de pago</span><i class="bi bi-credit-card" aria-hidden="true"></i></div>
-                        <div class="finanzas-metric-body"><strong aria-label="Sin información disponible">—</strong><span>Información pendiente de implementación</span></div>
-                    </article>
-                </div>
-                <div class="col-12 col-sm-6 col-xl-3">
-                    <article class="finanzas-metric">
-                        <div class="finanzas-metric-heading"><span>Emitidas este mes</span><i class="bi bi-check-circle" aria-hidden="true"></i></div>
-                        <div class="finanzas-metric-body"><strong aria-label="Sin información disponible">—</strong><span>Información pendiente de implementación</span></div>
-                    </article>
-                </div>
-            </div>
-        </section>
-
+<div class="finanzas-dashboard-content">
+<section class="factura-kpis">
+<article class="finanzas-metric"><div class="finanzas-metric-heading">Prefacturas</div><div class="finanzas-metric-body"><strong>{{ total_prefacturas }}</strong></div></article>
+<article class="finanzas-metric"><div class="finanzas-metric-heading">Desde cotizaciones</div><div class="finanzas-metric-body"><strong>{{ origenes.COTIZACION }}</strong></div></article>
+<article class="finanzas-metric"><div class="finanzas-metric-heading">Independientes</div><div class="finanzas-metric-body"><strong>{{ origenes.INDEPENDIENTE }}</strong></div></article>
+<article class="finanzas-metric"><div class="finanzas-metric-heading">Desde licitaciones</div><div class="finanzas-metric-body"><strong>{{ origenes.LICITACION }}</strong></div></article>
+</section><div class="factura-grid">
+<section class="finanzas-metric"><div class="finanzas-metric-heading">Importe preliminar</div><div class="finanzas-metric-body">{% for moneda,total in importes %}<strong>${{ total|floatformat:"2g" }} {{ moneda }}</strong>{% empty %}<span>Sin documentos</span>{% endfor %}<small>Sin validez fiscal; no representa ingresos.</small></div></section>
+<section class="finanzas-metric"><div class="finanzas-metric-heading">Documentos por emisor</div><div class="finanzas-metric-body">{% for nombre,cantidad in emisores_resumen %}<div class="factura-line"><span>{{ nombre }}</span><b>{{ cantidad }}</b></div>{% empty %}<span>Sin documentos</span>{% endfor %}</div></section>
+<section class="finanzas-metric"><div class="finanzas-metric-heading">Preparación fiscal</div><div class="finanzas-metric-body">{% if puede_crear_prefactura %}<div class="factura-line"><span>Cotizaciones seleccionables</span><b>{{ cotizaciones_disponibles }}</b></div><div class="factura-line"><span>Preparaciones vigentes</span><b>{{ preparaciones_vigentes }}</b></div>{% endif %}<div class="factura-line"><span>Prefacturas listas para revisión</span><b>{{ listas_revision }}</b></div><div class="factura-line"><span>Preparaciones obsoletas</span><b>{{ total_obsoletas }}</b></div></div></section></div>
+<div><a class="sipres-btn sipres-btn-outline" href="{% url 'finanzas:prefacturas' %}?embed=1">Ver todos los documentos</a></div>
         <section class="finanzas-card sipres-table-panel" aria-labelledby="documentos-fiscales-title">
             <div class="finanzas-card-header sipres-table-panel__header">
                 <div>
-                    <h2 id="documentos-fiscales-title"><i class="bi bi-files" aria-hidden="true"></i> Documentos fiscales</h2>
+                    <h2 id="documentos-fiscales-title"><i class="bi bi-files" aria-hidden="true"></i> Documentos recientes</h2>
                     <p>{{ total_borradores }} {% if total_borradores == 1 %}documento preliminar{% else %}documentos preliminares{% endif %}{% if total_obsoletas %} · {{ total_obsoletas }} históricas sin vigencia{% endif %} · Sin validez fiscal</p>
                 </div>
             </div>
@@ -146,7 +98,7 @@
                         <tr data-search="{{ item.identificador_corto }} {{ item.uuid }} {% if item.expediente.origen == "LICITACION" %}{{ item.receptor_snapshot.razon_social }}{% else %}{{ item.expediente.cliente.nombre_comercial }}{% endif %} {{ item.receptor_snapshot.razon_social }} {{ item.receptor_snapshot.rfc }} {{ item.emisor.alias }} {{ item.emisor.rfc }} {{ item.responsable.get_full_name|default:item.responsable.username }} {{ item.estado_revision }} {{ item.expediente.cotizacion.folio_presentacion }} {% if item.expediente.cotizacion_id %}Cotización{% elif item.expediente.origen == "LICITACION" %}Licitación{% else %}Independiente{% endif %}">
                             <td><strong>{{ item.identificador_corto }}</strong>{% if item.expediente.cotizacion_id %}<small class="d-block text-muted">{{ item.expediente.cotizacion.folio_presentacion }}</small>{% elif item.expediente.origen == "LICITACION" %}<small class="d-block text-muted">{{ item.solicitud_licitacion.expediente.folio }}</small>{% endif %}</td>
                             <td>{% if item.expediente.origen == "LICITACION" %}{{ item.receptor_snapshot.razon_social }}{% else %}{{ item.expediente.cliente.nombre_comercial }}{% endif %}</td><td>{{ item.emisor.alias }}</td><td>{{ item.expediente.get_origen_display }}</td>
-                            <td>{{ item.responsable.get_full_name|default:item.responsable.username }}</td><td class="text-nowrap">${{ item.total|floatformat:2 }}</td><td>{{ fila.fecha|date:"d/m/Y H:i" }}</td><td><span class="sipres-badge sipres-badge-info">{{ item.estado_revision }}</span></td>
+                            <td>{{ item.responsable.get_full_name|default:item.responsable.username }}</td><td class="text-nowrap">{{ item.total|floatformat:2 }} {{ item.moneda }}</td><td>{{ fila.fecha|date:"d/m/Y H:i" }}</td><td><span class="sipres-badge sipres-badge-info">{{ item.estado_revision }}</span></td>
                             <td><div class="d-flex justify-content-end flex-wrap gap-1">{% if puede_editar and item.responsable_id == request.user.id and item.estado == "BORRADOR" and not item.solicitud_licitacion.factura %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:prefactura_editar' item.pk %}?embed=1">Editar prefactura</a>{% else %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:prefactura_detalle' item.pk %}?embed=1">Consultar</a>{% endif %}{% if item.expediente.origen == "LICITACION" %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:licitacion_cobros' item.solicitud_licitacion.pk %}?embed=1">Facturación y cobros</a>{% endif %}<a class="sipres-btn sipres-btn-outline sipres-btn-sm" href="{% url 'finanzas:prefactura_pdf' item.pk %}" target="_blank" rel="noopener">PDF</a></div></td>
                         </tr>
                         {% endif %}

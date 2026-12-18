@@ -97,3 +97,39 @@
         min-height: 360px;
     }
 }
+
+/* SIPRES-REGLAMENTO-MODAL-01 */
+.reg-import-modal {
+    width: min(680px, calc(100% - 24px)); max-width: none;
+    max-height: calc(100% - 24px); padding: 0; margin: auto;
+    border: 1px solid var(--sipres-border); border-radius: var(--sipres-radius-modal);
+    color: var(--sipres-text); background: var(--sipres-surface);
+    box-shadow: var(--sipres-shadow-popover); overflow: hidden;
+}
+.reg-import-modal::backdrop { background: rgba(11,18,32,.55); }
+.reg-import-modal [hidden] { display: none !important; }
+.reg-import-modal .reg-import-form { position: relative; display: flex; flex-direction: column; gap: 0; margin: 0; max-height: calc(100dvh - 26px); }
+.reg-import-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; background: #001D6C; color: white; padding: 14px 18px; flex: none; }
+.reg-import-header h2 { font-size: 1.1rem; font-weight: 750; margin: 0 0 4px; }
+.reg-import-header p { color: #D0E2FF; font-size: .8rem; margin: 0; }
+.reg-import-close { background: transparent; color: white; border: 0; border-radius: 5px; padding: 5px 8px; }
+.reg-import-body { padding: 16px 18px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.reg-import-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 14px; }
+.reg-import-grid .ui-form-group { min-width: 0; }
+.reg-import-grid .ui-form-group-full { grid-column: 1 / -1; }
+.reg-import-grid label { display: block; font-size: .84rem; margin-bottom: 4px; }
+.reg-import-grid .form-control, .reg-import-grid .form-select { background-color: var(--sipres-surface); color: var(--sipres-text); border-color: var(--sipres-border); }
+.reg-import-grid textarea { min-height: 65px; height: 65px; resize: vertical; }
+.reg-import-grid .ui-check-inline { display: flex; align-items: center; gap: 8px; margin: 0; }
+.reg-import-drop { position: relative; display: grid; justify-items: center; gap: 4px; padding: 15px 12px; text-align: center; border: 2px dashed var(--sipres-border-strong); border-radius: 9px; background: var(--sipres-surface-muted); cursor: pointer; }
+.reg-import-drop > i { font-size: 1.8rem; color: var(--sipres-primary); }
+.reg-import-drop span, .reg-import-drop small { color: var(--sipres-muted); font-size: .8rem; }
+.reg-import-drop:hover, .reg-import-drop.is-dragging, .reg-import-drop:focus-within { border-color: var(--sipres-primary); background: var(--sipres-primary-subtle); }
+.reg-import-drop input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.reg-import-selected { display: flex; align-items: center; gap: 8px; padding: 7px 9px; margin-top: 7px; border: 1px solid var(--sipres-border); border-radius: 7px; }
+.reg-import-selected span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .85rem; }
+.reg-import-selected button { flex: none; }
+.reg-import-error, .reg-import-modal .ui-field-error { color: var(--sipres-danger); font-size: .82rem; margin: 5px 0; }
+.reg-import-footer { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--sipres-border); flex: none; }
+.reg-import-loading { position: absolute; inset: 0; background: var(--sipres-surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; z-index: 2; }
+@media(max-width: 520px) { .reg-import-grid { grid-template-columns: minmax(0,1fr); } .reg-import-header, .reg-import-body, .reg-import-footer { padding: 10px 12px; } }

@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 import uuid
 
 from datetime import timedelta
@@ -117,7 +118,7 @@ class SeguimientoServiciosServiceTests(TestCase):
 
         defaults.update(kwargs)
 
-        return Cotizacion.objects.create(**defaults)
+        return crear_cotizacion_con_folio_prueba(**defaults)
 
 
 
@@ -967,6 +968,7 @@ class SeguimientoServiciosInterfazTests(TestCase):
         cls.expediente = ExpedienteServicio.objects.create(
             cliente=cls.cliente,
             descripcion_solicitud="Servicio para comprobar trazabilidad",
+            cotizador_responsable=cls.usuarios["VENTAS"],
             requiere_site_survey=False,
             creado_por=cls.usuarios["VENTAS"],
             estado=ExpedienteServicio.EstadoExpediente.LISTO_PARA_COTIZAR,
@@ -1113,7 +1115,7 @@ class SeguimientoServiciosInterfazTests(TestCase):
         self.assertNotContains(respuesta, "Sin responsable pendiente")
 
     def test_navegacion_previa_de_cotizacion_y_site_survey_se_conserva(self):
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=self.expediente,
             cliente=self.cliente,
             asunto="Cotización con retorno",
@@ -1157,7 +1159,7 @@ class SeguimientoServiciosInterfazTests(TestCase):
         conciliacion.return_value = SeguimientoServiciosServiceTests.conciliacion_vacia(
             conciliada=True,
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=self.expediente,
             cliente=self.cliente,
             asunto="Servicio de dos visitas",

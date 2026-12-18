@@ -1,0 +1,34 @@
+{% load perfil_topbar %}
+{% if request.user.is_authenticated %}
+{% informacion_perfil_topbar as mi_perfil %}
+<div class="modal fade sipres-profile-modal" id="sipresProfileModal" tabindex="-1"
+     aria-labelledby="sipresProfileTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-6" id="sipresProfileTitle"><i class="bi bi-person-vcard me-2" aria-hidden="true"></i>Mi perfil</h2>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="sipres-profile-identity">
+                    <span class="sipres-profile-avatar" aria-hidden="true"><i class="bi bi-person-fill"></i></span>
+                    <div class="sipres-profile-heading">
+                        <h3>{{ mi_perfil.nombre }}</h3>
+                        <p>{{ mi_perfil.tipo }}</p>
+                        <span class="sipres-profile-status {% if mi_perfil.activo %}is-active{% endif %}">{% if mi_perfil.activo %}Cuenta activa{% else %}Cuenta inactiva{% endif %}</span>
+                    </div>
+                </div>
+                <dl class="sipres-profile-details">
+                    <div><dt>Usuario</dt><dd>{{ mi_perfil.usuario }}</dd></div>
+                    <div><dt>Rol</dt><dd>{{ mi_perfil.rol }}</dd></div>
+                    <div><dt>Empresa</dt><dd>{{ mi_perfil.empresa|default:"Sin asignar" }}</dd></div>
+                    <div><dt>Área</dt><dd>{{ mi_perfil.area|default:"Sin asignar" }}</dd></div>
+                    {% if mi_perfil.puesto %}<div><dt>Puesto</dt><dd>{{ mi_perfil.puesto }}</dd></div>{% endif %}
+                    {% if mi_perfil.correo %}<div><dt>Correo</dt><dd>{{ mi_perfil.correo }}</dd></div>{% endif %}
+                </dl>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+        </div>
+    </div>
+</div>
+{% endif %}

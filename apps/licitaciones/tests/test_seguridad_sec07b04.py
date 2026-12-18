@@ -38,7 +38,10 @@ class AlcanceRepositorioSEC07B04Tests(TestCase):
             self.assertEqual(b"".join(response.streaming_content), b"%PDF-1.4\nPrueba aislada")
             self.assertEqual(response["Cache-Control"], "private, no-store")
         finally:
-            response.close()
+            # El cliente de pruebas cierra el streaming al consumirlo.
+            # Evitar emitir request_finished por segunda vez.
+            if not response.closed:
+                response.close()
 
     def test_descarga_actual_e_historica_habilitada(self):
         self.client.force_login(self.lector)

@@ -1,5 +1,5 @@
 """Consulta y segundo modal de cotizaciones; no habilitan persistencia vinculada."""
-from unittest.mock import patch
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 
 from django.test import TestCase
 from django.urls import reverse
@@ -35,7 +35,7 @@ class SelectorCotizacionesTests(BasePrefacturaIndependiente, TestCase):
         )
 
     def crear_cotizacion(self, *, version=1, estado=None, responsable=None,
-                         consecutivo=12001, activo=True):
+                         base=None, activo=True):
         expediente = self.expediente
         if responsable is not None and responsable != expediente.cotizador_responsable:
             expediente = ExpedienteServicio.objects.create(
@@ -46,16 +46,28 @@ class SelectorCotizacionesTests(BasePrefacturaIndependiente, TestCase):
                 creado_por=self.actor,
             )
         estado = estado or Cotizacion.EstadoCotizacion.ACEPTADA
-        with patch("apps.ventas.services.folios_cotizacion.validar_cotizacion_nueva"):
+        campos = dict(
+            expediente=expediente,
+            cliente=self.cliente,
+            asunto=f"Servicio institucional versión {version}",
+            estado=estado,
+            creada_por=self.actor,
+            activo=activo,
+        )
+
+        if version == 1:
+            assert base is None
+            cotizacion = crear_cotizacion_con_folio_prueba(**campos)
+        else:
+            assert base is not None
+            assert base.version == 1
+            assert base.expediente_id == expediente.pk
+            assert base.cliente_id == self.cliente.pk
+
             cotizacion = Cotizacion.objects.create(
-                expediente=expediente,
-                cliente=self.cliente,
-                asunto=f"Servicio institucional versión {version}",
-                consecutivo=consecutivo,
+                consecutivo=base.consecutivo,
                 version=version,
-                estado=estado,
-                creada_por=self.actor,
-                activo=activo,
+                **campos,
             )
         if estado == Cotizacion.EstadoCotizacion.ACEPTADA:
             for etapa in (
@@ -73,7 +85,7 @@ class SelectorCotizacionesTests(BasePrefacturaIndependiente, TestCase):
 
     def test_bandeja_unica_muestra_ambos_origenes_sin_borradores_ajenos(self):
         propia = self.crear_cotizacion()
-        ajena = self.crear_cotizacion(consecutivo=12002, responsable=self.otro)
+        ajena = self.crear_cotizacion(responsable=self.otro)
         for cotizacion, actor in ((propia, self.actor), (ajena, self.otro)):
             PreparacionPrefacturaVinculada.objects.create(
                 cotizacion=cotizacion, cotizacion_consecutivo=cotizacion.consecutivo,
@@ -93,7 +105,6 @@ class SelectorCotizacionesTests(BasePrefacturaIndependiente, TestCase):
     def test_solo_muestra_cadenas_del_responsable_actual(self):
         propia = self.crear_cotizacion()
         self.crear_cotizacion(
-            consecutivo=12002,
             responsable=self.otro,
         )
 
@@ -102,11 +113,16 @@ class SelectorCotizacionesTests(BasePrefacturaIndependiente, TestCase):
         self.assertEqual([item.cotizacion.pk for item in evaluaciones], [propia.pk])
 
     def test_elige_ultima_version_y_no_resucita_aceptada_reemplazada(self):
-        self.crear_cotizacion(version=1, estado=Cotizacion.EstadoCotizacion.ACEPTADA)
+        base = self.crear_cotizacion(
+            version=1,
+            estado=Cotizacion.EstadoCotizacion.ACEPTADA,
+        )
         ultima = self.crear_cotizacion(
             version=2,
+            base=base,
             estado=Cotizacion.EstadoCotizacion.RECHAZADA,
         )
+        self.assertEqual(ultima.consecutivo, base.consecutivo)
 
         evaluaciones = cotizaciones_para_seleccion_prefactura(self.actor)
 

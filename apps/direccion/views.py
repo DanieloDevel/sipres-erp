@@ -194,14 +194,8 @@ def decidir_anticipo_operacion(request, pk):
 @login_required
 @permiso_modulo_required('DIRECCION', 'ver')
 def direccion_index(request):
-    vacaciones_pendientes = SolicitudVacaciones.objects.filter(
-        estado=SolicitudVacaciones.EstadoSolicitud.SOLICITADA,
-        activo=True
-    ).count()
-
-    return render(request, 'direccion/index.html', {
-        'vacaciones_pendientes': vacaciones_pendientes,
-    })
+    from .navegacion_areas import inicio
+    return inicio(request)
 
 
 @login_required
@@ -254,34 +248,8 @@ def salario_contractual_update(request, pk):
 @login_required
 @permiso_modulo_required('DIRECCION', 'autorizar')
 def autorizaciones_index(request):
-    vacaciones_pendientes = SolicitudVacaciones.objects.filter(
-        estado=SolicitudVacaciones.EstadoSolicitud.SOLICITADA,
-        activo=True
-    ).count()
-
-    cotizaciones_pendientes = Cotizacion.objects.filter(
-        estado=Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION,
-        activo=True
-    ).count()
-
-    cierres_postoperativos_pendientes = sum(
-        1 for item in candidatos_autorizacion_direccion()
-        if item.estado_cierre_tecnico == AutorizacionFacturacionPostoperativa.Estado.PENDIENTE
-        or (item.estado_cierre_tecnico == AutorizacionFacturacionPostoperativa.Estado.APROBADA
-            and item.estado_direccion == AutorizacionFacturacionPostoperativa.Estado.PENDIENTE)
-    )
-
-    pendientes_generales = (
-        vacaciones_pendientes + cotizaciones_pendientes
-        + cierres_postoperativos_pendientes
-    )
-
-    return render(request, 'direccion/autorizaciones/index.html', {
-        'vacaciones_pendientes': vacaciones_pendientes,
-        'cotizaciones_pendientes': cotizaciones_pendientes,
-        'pendientes_generales': pendientes_generales,
-        'cierres_postoperativos_pendientes': cierres_postoperativos_pendientes,
-    })
+    from .navegacion_areas import render_area
+    return render_area(request, "comercial")
 
 
 @login_required
@@ -442,7 +410,7 @@ def vacaciones_autorizar(request, pk):
         except ValidationError as error:
             messages.error(request, error)
 
-    return redirect(f'/direccion/autorizaciones/?embed=1')
+    return redirect('/direccion/autorizaciones/vacaciones/?embed=1')
 @login_required
 @permiso_modulo_required('DIRECCION', 'autorizar')
 def vacaciones_rechazar(request, pk):
@@ -460,7 +428,7 @@ def vacaciones_rechazar(request, pk):
 
         if not observacion:
             messages.error(request, 'Debes escribir el motivo del rechazo.')
-            return redirect(f'/direccion/autorizaciones/?embed=1')
+            return redirect('/direccion/autorizaciones/vacaciones/?embed=1')
 
         try:
             rechazar_solicitud_vacaciones(
@@ -474,7 +442,7 @@ def vacaciones_rechazar(request, pk):
         except ValidationError as error:
             messages.error(request, error)
 
-    return redirect(f'/direccion/autorizaciones/?embed=1')
+    return redirect('/direccion/autorizaciones/vacaciones/?embed=1')
 
 
 @login_required

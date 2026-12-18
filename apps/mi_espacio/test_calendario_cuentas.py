@@ -15,25 +15,44 @@ class CalendarioCuentaTests(TestCase):
         self.otro = get_user_model().objects.create_user("otra-cuenta", password="prueba")
         self.client.force_login(self.usuario)
 
-    def test_usuario_sin_trabajador_consulta_y_gestiona_agenda_personal(self):
-        self.assertContains(self.client.get(reverse("mi_espacio:index")), "Mi calendario")
+    def test_usuario_sin_expediente_solo_tiene_reglamento(self):
+        respuesta = self.client.get(reverse("mi_espacio:index"))
+        self.assertContains(respuesta, reverse("mi_espacio:reglamento_interno"))
+        self.assertNotContains(respuesta, 'id="miEspacioCalendar"')
+        self.assertNotContains(respuesta, 'id="modalEventoPersonal"')
+        self.assertNotContains(respuesta, "Mis solicitudes")
+        self.assertNotContains(respuesta, "Iniciar trámite de renuncia")
+        self.assertEqual(self.client.get(reverse("mi_espacio:reglamento_interno")).status_code, 200)
         inicio = timezone.now() + timedelta(days=1)
         respuesta = self.client.post(reverse("mi_espacio:calendario_evento_crear"), {"titulo": "Recordatorio", "inicio": inicio.isoformat()})
-        self.assertEqual(respuesta.status_code, 201)
-        evento = EventoCalendarioPersonal.objects.get(usuario=self.usuario)
-        respuesta = self.client.get(reverse("mi_espacio:calendario_eventos"), {"start": timezone.localdate().isoformat(), "end": (timezone.localdate() + timedelta(days=3)).isoformat()})
-        self.assertContains(respuesta, "Recordatorio")
-        self.assertEqual(self.client.post(reverse("mi_espacio:calendario_evento_eliminar", args=[evento.pk])).status_code, 200)
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertFalse(EventoCalendarioPersonal.objects.filter(usuario=self.usuario).exists())
+        self.assertEqual(self.client.get(reverse("mi_espacio:calendario_eventos")).status_code, 403)
 
-    def test_no_puede_eliminar_evento_de_otra_cuenta(self):
-        evento = EventoCalendarioPersonal.objects.create(usuario=self.otro, titulo="Privado", inicio=timezone.now())
-        self.assertEqual(self.client.post(reverse("mi_espacio:calendario_evento_eliminar", args=[evento.pk])).status_code, 404)
+    def test_cuenta_administrativa_no_elimina_eventos_existentes(self):
+        for propietario in (self.usuario, self.otro):
+            evento = EventoCalendarioPersonal.objects.create(usuario=propietario, titulo="Privado", inicio=timezone.now())
+            self.assertEqual(self.client.post(reverse("mi_espacio:calendario_evento_eliminar", args=[evento.pk])).status_code, 403)
+            self.assertTrue(EventoCalendarioPersonal.objects.filter(pk=evento.pk).exists())
 
-    def test_superusuario_sin_trabajador_no_falla(self):
+    def test_superusuario_sin_trabajador_solo_reglamento(self):
         admin = get_user_model().objects.create_superuser("tecnico", "", "prueba")
         self.client.force_login(admin)
-        self.assertEqual(self.client.get(reverse("mi_espacio:index")).status_code, 200)
-        self.assertEqual(self.client.get(reverse("mi_espacio:calendario_eventos")).status_code, 200)
+        respuesta = self.client.get(reverse("mi_espacio:index"))
+        self.assertContains(respuesta, 'id="sipresProfileModal"')
+        self.assertContains(respuesta, "Administrador del sistema")
+        self.assertNotContains(respuesta, 'id="miEspacioCalendar"')
+        self.assertEqual(self.client.get(reverse("mi_espacio:calendario_eventos")).status_code, 403)
+
+    def test_modal_incluye_solo_datos_del_usuario_actual(self):
+        self.usuario.email = "propio-perfil@example.invalid"
+        self.usuario.save(update_fields=["email"])
+        self.otro.email = "ajeno-perfil@example.invalid"
+        self.otro.save(update_fields=["email"])
+        respuesta = self.client.get(reverse("mi_espacio:index"))
+        self.assertContains(respuesta, 'data-bs-target="#sipresProfileModal"')
+        self.assertContains(respuesta, self.usuario.email)
+        self.assertNotContains(respuesta, self.otro.email)
 
     def test_panel_directo_es_el_contenedor_de_scroll_vertical(self):
         respuesta = self.client.get(reverse("mi_espacio:index"))

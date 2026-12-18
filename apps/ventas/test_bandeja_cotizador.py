@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 """Pruebas de visibilidad y control de asignaciones, con DB de test aislada."""
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -50,9 +51,9 @@ class BandejaCotizadorTests(TestCase):
             cliente=cls.cliente_b, descripcion_solicitud="Otro servicio",
             cotizador_responsable=cls.ajeno,
         )
-        cls.cot_b = Cotizacion.objects.create(
+        cls.cot_b = crear_cotizacion_con_folio_prueba(
             cliente=cls.cliente_b, expediente=cls.exp_b,
-            consecutivo=43221, version=1, asunto="Cotización ajena",
+            version=1, asunto="Cotización ajena",
             creada_por=cls.ajeno,
         )
 
@@ -75,23 +76,23 @@ class BandejaCotizadorTests(TestCase):
         self.assertNotContains(respuesta, "Cliente B ficticio")
         self.assertNotContains(respuesta, "aria-label=\"Alcance de cotizaciones\"")
         self.assertEqual(self.client.get(reverse("ventas:cotizacion_detail", args=[self.cot_b.pk])).status_code, 403)
-        self.assertEqual(self.client.get(reverse("ventas:cotizacion_versiones", args=[43221])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("ventas:cotizacion_versiones", args=[self.cot_b.consecutivo])).status_code, 403)
 
     def test_auxiliar_ve_cotizacion_que_elabora_sin_ser_responsable(self):
-        cot = Cotizacion.objects.create(
+        cot = crear_cotizacion_con_folio_prueba(
             cliente=self.cliente_a, expediente=self.exp_pendiente,
-            consecutivo=43222, version=1, asunto="Trabajo auxiliar", creada_por=self.auxiliar,
+            version=1, asunto="Trabajo auxiliar", creada_por=self.auxiliar,
         )
         self.assertEqual(list(cotizaciones_alcance(self.auxiliar).values_list("pk", flat=True)), [cot.pk])
         self.client.force_login(self.auxiliar)
         respuesta = self.client.get(reverse("ventas:cotizaciones"))
-        self.assertContains(respuesta, "43222")
+        self.assertContains(respuesta, str(cot.consecutivo))
         self.assertNotContains(respuesta, "Cliente B ficticio")
 
     def test_seguimiento_tras_reasignacion_conserva_creador(self):
-        cot = Cotizacion.objects.create(
+        cot = crear_cotizacion_con_folio_prueba(
             cliente=self.cliente_a, expediente=self.exp_pendiente,
-            consecutivo=43223, version=1, asunto="Borrador histórico", creada_por=self.operativo,
+            version=1, asunto="Borrador histórico", creada_por=self.operativo,
         )
         self.exp_pendiente.cotizador_responsable = self.ajeno
         self.exp_pendiente.save(update_fields=["cotizador_responsable"])
@@ -141,10 +142,10 @@ class VinculoSiteSurveyCotizacionTests(TestCase):
             requiere_site_survey=False,
             cotizador_responsable=cls.usuario,
         )
-        cls.cotizacion = Cotizacion.objects.create(
+        cls.cotizacion = crear_cotizacion_con_folio_prueba(
             cliente=cls.cliente,
             expediente=cls.expediente,
-            consecutivo=88701,
+
             version=1,
             asunto="Servicio SS ficticio",
             creada_por=cls.usuario,
@@ -186,9 +187,9 @@ class VinculoSiteSurveyCotizacionTests(TestCase):
         otro = ExpedienteServicio.objects.create(
             cliente=self.cliente, descripcion_solicitud="Otro expediente"
         )
-        otra_cotizacion = Cotizacion.objects.create(
+        otra_cotizacion = crear_cotizacion_con_folio_prueba(
             cliente=self.cliente, expediente=otro, asunto="Cotización diferente",
-            consecutivo=88702, version=1,
+            version=1,
         )
         respuesta = self.client.post(
             reverse("ventas:site_survey_agregar_sugerencias_masivas", args=[self.site_survey.pk]),
@@ -224,9 +225,9 @@ class VinculoSiteSurveyCotizacionTests(TestCase):
         self.assertIsNotNone(survey)
         self.site_survey.refresh_from_db()
         self.assertEqual(self.site_survey.cotizacion_id, self.cotizacion.pk)
-        segundo = Cotizacion.objects.create(
+        segundo = crear_cotizacion_con_folio_prueba(
             cliente=self.cliente, expediente=self.expediente,
-            asunto="Otra cotización", consecutivo=88703,
+            asunto="Otra cotización",
         )
         self.assertIsNone(_vincular_site_survey_a_nueva_cotizacion(segundo))
         self.site_survey.refresh_from_db()

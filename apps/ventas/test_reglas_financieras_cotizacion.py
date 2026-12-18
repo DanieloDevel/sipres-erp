@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -29,7 +30,7 @@ class ReglasFinancierasCotizacionTests(TestCase):
             descripcion_solicitud="Prueba de reglas financieras",
             requiere_site_survey=False,
         )
-        cls.cotizacion = Cotizacion.objects.create(
+        cls.cotizacion = crear_cotizacion_con_folio_prueba(
             cliente=cliente,
             expediente=expediente,
             asunto="Reglas financieras",

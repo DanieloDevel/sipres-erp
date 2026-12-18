@@ -39,6 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!tab) return;
 
         tab.dataset.title = titulo;
+        tab.title = titulo;
         const titleNode = tab.querySelector("span:not(.workspace-tab-close)");
         if (titleNode) titleNode.textContent = titulo;
         if (tab.classList.contains("active")) actualizarTituloDocumento(tab);
@@ -120,6 +121,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function bindTabEvents(tab) {
+        tab.title = tab.dataset.title || "Mi Espacio";
         tab.addEventListener("click", (event) => {
             if (event.target.closest(".workspace-tab-close")) {
                 closeTab(tab.dataset.tabId);
@@ -212,6 +214,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 existingTab.dataset.url = safeInitialUrl;
                 existingTab.dataset.currentUrl = safeCurrentUrl;
                 existingTab.dataset.title = title;
+                existingTab.title = title;
                 existingTab.dataset.icon = icon;
 
                 const titleNode = existingTab.querySelector("span:not(.workspace-tab-close)");

@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -29,7 +30,7 @@ class FlujoRevisionCotizacionesTests(TestCase):
             descripcion_solicitud="Servicio de prueba",
             cotizador_responsable=self.cotizador,
         )
-        self.cotizacion = Cotizacion.objects.create(
+        self.cotizacion = crear_cotizacion_con_folio_prueba(
             cliente=self.cliente,
             expediente=self.expediente,
             asunto="Cotización en revisión",

@@ -549,7 +549,7 @@
       </div>
       <div class="de-overview-column">
         <section class="de-business-panel de-overview-auth" aria-labelledby="de-auth-title">
-            <header class="de-business-head de-overview-head"><div><h3 id="de-auth-title"><i class="bi bi-clipboard-check de-panel-icon" aria-hidden="true"></i> Autorizaciones y decisiones</h3><p>Pendientes de las bandejas incluidas</p></div>{% if resumen_autorizaciones is not None %}<a class="de-business-link" href="{% url 'direccion:autorizaciones' %}?embed=1">Ver autorizaciones <i class="bi bi-chevron-right"></i></a>{% endif %}</header>
+            <header class="de-business-head de-overview-head"><div><h3 id="de-auth-title"><i class="bi bi-clipboard-check de-panel-icon" aria-hidden="true"></i> Autorizaciones y decisiones</h3><p>Pendientes de las bandejas incluidas</p></div></header>
             {% if resumen_autorizaciones is None %}
                 <div class="de-overview-empty"><i class="bi bi-lock" aria-hidden="true"></i><div><strong>Sin acceso a las autorizaciones</strong><p>Se requiere el permiso de Dirección para autorizar.</p></div></div>
             {% else %}

@@ -134,16 +134,16 @@ def _receptores_fiscales_para_formulario(form):
 @login_required
 @permiso_modulo_required(MODULO_FINANZAS, ACCION_VER)
 @require_GET
-def index(request):
+def index(request, *, bandeja=False):
     """Bandeja única de documentos preliminares, dentro del alcance autorizado."""
     url_indice = reverse("finanzas:index")
     navigation_context = build_navigation_context(
         module="finanzas",
-        section="dashboard",
-        title="Finanzas",
+        section="prefacturas" if bandeja else "dashboard",
+        title="Documentos fiscales" if bandeja else "Dashboard de Facturación",
         canonical_url=request.get_full_path(),
-        tab_id="finanzas-dashboard",
-        module_label="Área Contable",
+        tab_id="finanzas-documentos" if bandeja else "finanzas-dashboard",
+        module_label="Facturación",
         module_url=url_indice,
     )
     puede_crear = puede_crear_prefactura(request.user)
@@ -163,13 +163,27 @@ def index(request):
                     "motivo_obsoleta": motivo_preparacion_obsoleta(item)}
                    for item in preparaciones])
     documentos.sort(key=lambda fila: (fila["fecha"], fila["item"].pk), reverse=True)
+    origenes = {"COTIZACION": 0, "INDEPENDIENTE": 0, "LICITACION": 0}
+    emisores = {}
+    importes = {}
+    for item in items:
+        origenes[item.expediente.origen] = origenes.get(item.expediente.origen, 0) + 1
+        emisores[item.emisor.alias] = emisores.get(item.emisor.alias, 0) + 1
+        importes[item.moneda] = importes.get(item.moneda, 0) + item.total
     return render(
         request,
-        "finanzas/index.html",
+        "finanzas/documentos.html" if bandeja else "finanzas/index.html",
         {
             "navigation_context": navigation_context,
             "puede_crear_prefactura": puede_crear,
-            "documentos": documentos,
+            "documentos": documentos if bandeja else documentos[:5],
+            "total_prefacturas": len(items),
+            "origenes": origenes,
+            "emisores_resumen": sorted(emisores.items(), key=lambda x: (-x[1], x[0])),
+            "importes": sorted(importes.items()),
+            "listas_revision": sum(bool(item.lista_revision) for item in items),
+            "preparaciones_vigentes": sum(fila["tipo"] == "preparacion" and not fila.get("motivo_obsoleta") for fila in documentos),
+            "cotizaciones_disponibles": sum(e.puede_seleccionarse for e in selector["cotizaciones_para_prefactura"]),
             "puede_licitaciones_finanzas": acceso_finanzas_licitacion(request.user),
             "total_borradores": sum(not fila.get("motivo_obsoleta") for fila in documentos),
             "total_obsoletas": sum(bool(fila.get("motivo_obsoleta")) for fila in documentos),
@@ -476,11 +490,7 @@ def buscar_claves_sat(request):
 @permiso_modulo_required(MODULO_FINANZAS, ACCION_VER)
 @require_GET
 def prefacturas(request):
-    # Compatibilidad con marcadores y notificaciones anteriores; no hay otra bandeja.
-    destino = reverse("finanzas:index")
-    if request.GET.get("embed") == "1":
-        destino += "?embed=1"
-    return redirect(destino)
+    return index(request, bandeja=True)
 
 
 @login_required

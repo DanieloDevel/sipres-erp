@@ -103,6 +103,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
         toggle.setAttribute("aria-expanded", String(isOpen));
         items.hidden = !isOpen;
+
+        // SIPRES-SIDEBAR-SCROLL-01: reposicionar cualquier módulo, incluso al restaurar su estado.
+        const group = toggle.closest(".sidebar-group");
+        const groupToggle = group?.querySelector(":scope > .sidebar-toggle");
+        const submenu = group?.querySelector(":scope > .sidebar-submenu");
+        if (!isMobileSidebarMode() && group?.classList.contains("open") && groupToggle && submenu) {
+            requestAnimationFrame(() => {
+                if (group.classList.contains("open")) positionSubmenu(groupToggle, submenu);
+            });
+        }
     }
 
     moduleToggles.forEach((toggle) => {
@@ -270,18 +280,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function positionSubmenu(toggle, submenu) {
+        if (isMobileSidebarMode()) {
+            submenu.style.removeProperty("top");
+            return;
+        }
         const rect = toggle.getBoundingClientRect();
         const viewportHeight = window.innerHeight;
         const margin = 12;
-
-        submenu.style.top = `${rect.top}px`;
-
-        const submenuHeight = submenu.offsetHeight;
-
-        if (rect.top + submenuHeight > viewportHeight - margin) {
-            const newTop = Math.max(margin, viewportHeight - submenuHeight - margin);
-            submenu.style.top = `${newTop}px`;
-        }
+        // Medir después de expandir y limitar siempre ambos bordes al viewport.
+        const submenuHeight = submenu.getBoundingClientRect().height;
+        const maxTop = Math.max(margin, viewportHeight - submenuHeight - margin);
+        const top = Math.min(Math.max(margin, rect.top), maxTop);
+        submenu.style.top = `${top}px`;
     }
 
     groups.forEach((group, index) => {

@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 import json
 from decimal import Decimal
 
@@ -26,7 +27,7 @@ class ReordenPartidasCotizacionTests(TestCase):
             cliente=cliente,
             descripcion_solicitud="Prueba de orden de partidas",
         )
-        cls.cotizacion = Cotizacion.objects.create(
+        cls.cotizacion = crear_cotizacion_con_folio_prueba(
             cliente=cliente,
             expediente=expediente,
             asunto="Orden por unidades",

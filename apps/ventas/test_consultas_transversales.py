@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from unittest.mock import patch
 from decimal import Decimal
 
@@ -42,6 +43,7 @@ class ConsultasTransversalesTests(TestCase):
         cls.expediente = ExpedienteServicio.objects.create(
             cliente=cls.cliente,
             descripcion_solicitud="Servicio transversal",
+            cotizador_responsable=cls.ventas,
             requiere_site_survey=True,
         )
         cls.otro_expediente = ExpedienteServicio.objects.create(
@@ -49,7 +51,7 @@ class ConsultasTransversalesTests(TestCase):
             descripcion_solicitud="Otro servicio",
             requiere_site_survey=False,
         )
-        cls.cotizacion = Cotizacion.objects.create(
+        cls.cotizacion = crear_cotizacion_con_folio_prueba(
             cliente=cls.cliente,
             expediente=cls.expediente,
             asunto="Cotización transversal",
@@ -364,7 +366,7 @@ class ConsultasTransversalesTests(TestCase):
                 )
 
     def test_expediente_valida_objetos_del_contexto_de_retorno(self):
-        cotizacion_ajena = Cotizacion.objects.create(
+        cotizacion_ajena = crear_cotizacion_con_folio_prueba(
             cliente=self.cliente,
             expediente=self.otro_expediente,
             asunto="Cotización de otro expediente",
@@ -479,10 +481,12 @@ class ConsultasTransversalesTests(TestCase):
     def test_consulta_requisicion_almacen_es_solo_get_y_respeta_permisos(self):
         url = reverse("almacen:requisicion_consulta", args=[self.requisicion.pk])
         self.client.force_login(self.almacen)
-        self.assertEqual(self.client.post(url).status_code, 405)
+        # El middleware transversal rechaza metodos de
+        # escritura antes de ejecutar el decorador require_GET.
+        self.assertEqual(self.client.post(url).status_code, 403)
         self.assertEqual(
             self.client.put(url, data="{}", content_type="application/json").status_code,
-            405,
+            403,
         )
 
         self.client.force_login(self.sin_permiso)

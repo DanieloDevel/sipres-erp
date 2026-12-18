@@ -475,26 +475,60 @@ def redondear_moneda_pdf(valor):
 @login_required
 @permiso_modulo_required("VENTAS", "ver")
 def ventas_index(request):
-    total_clientes = Cliente.objects.filter(activo=True).count()
-    total_expedientes = ExpedienteServicio.objects.filter(activo=True).count()
-    total_cotizaciones = Cotizacion.objects.filter(activo=True).count()
+    from django.db.models import OuterRef, Subquery
+    from collections import Counter, defaultdict
+    from datetime import date
+    from decimal import Decimal
+    from django.utils import timezone
 
-    cotizaciones_pendientes = Cotizacion.objects.filter(
-        activo=True,
-        estado__in=[
-            Cotizacion.EstadoCotizacion.BORRADOR,
-            Cotizacion.EstadoCotizacion.EN_REVISION_DIRECCION,
-            Cotizacion.EstadoCotizacion.CORRECCION_SOLICITADA,
-        ],
-    ).count()
-
-    context = {
-        "total_clientes": total_clientes,
-        "total_expedientes": total_expedientes,
-        "total_cotizaciones": total_cotizaciones,
-        "cotizaciones_pendientes": cotizaciones_pendientes,
-    }
-
+    jefe = es_jefatura_ventas(request.user)
+    base = Cotizacion.objects.filter(activo=True)
+    latest = base.filter(consecutivo=OuterRef("consecutivo")).order_by("-version", "-pk")
+    base = base.filter(Q(consecutivo__isnull=True) | Q(pk=Subquery(latest.values("pk")[:1])))
+    if not jefe:
+        base = cotizaciones_alcance(request.user, base)
+    hoy = timezone.localdate()
+    periodo = request.GET.get("periodo", "mes")
+    if periodo not in ("mes", "anio", "todo"):
+        periodo = "mes"
+    if periodo != "todo":
+        base = base.filter(fecha__gte=date(hoy.year, hoy.month if periodo == "mes" else 1, 1), fecha__lte=hoy)
+    membrete = request.GET.get("membrete", "")
+    if membrete in dict(Cotizacion.Membrete.choices):
+        base = base.filter(membrete=membrete)
+    else:
+        membrete = ""
+    filas = list(base.select_related("cliente", "expediente__cotizador_responsable", "creada_por").order_by("-fecha", "-pk"))
+    E = Cotizacion.EstadoCotizacion
+    conteos = Counter(c.estado for c in filas)
+    cero = Decimal("0")
+    def importe(items):
+        return sum((c.total for c in items), cero)
+    aceptadas = [c for c in filas if c.estado == E.ACEPTADA]
+    abiertas = [c for c in filas if c.estado not in (E.ACEPTADA, E.RECHAZADA, E.CANCELADA)]
+    validas = [c for c in filas if c.estado != E.CANCELADA]
+    cerrado = len(aceptadas) + conteos[E.RECHAZADA]
+    def dinero(n):
+        return f"${n:,.2f}"
+    kpis = [("Importe cotizado", dinero(importe(validas))), ("Importe aceptado", dinero(importe(aceptadas))), ("Cartera abierta", dinero(importe(abiertas))), ("Cotizaciones vigentes", len(filas)), ("Conversión", f"{100*len(aceptadas)/cerrado:.1f}%" if cerrado else "—"), ("Ticket promedio", dinero(importe(aceptadas)/len(aceptadas)) if aceptadas else "—")]
+    estados = [(label, conteos[key], round(100*conteos[key]/max(1,len(filas)))) for key,label in E.choices]
+    meses = defaultdict(lambda: [cero,cero])
+    clientes = defaultdict(lambda: cero)
+    vendedores = defaultdict(lambda: cero)
+    for c in validas:
+        mes = c.fecha.strftime("%Y-%m")
+        meses[mes][0] += c.total
+        if c.estado == E.ACEPTADA:
+            meses[mes][1] += c.total
+            clientes[c.cliente.nombre_comercial] += c.total
+            u = c.expediente.cotizador_responsable or c.creada_por
+            vendedores[(u.get_full_name() or u.get_username()) if u else "Sin asignar"] += c.total
+    maximo = max([v[0] for v in meses.values()] + [Decimal("1")])
+    tendencia = [(m,dinero(v[0]),dinero(v[1]),max(0,round(100*v[0]/maximo)),max(0,round(100*v[1]/maximo))) for m,v in sorted(meses.items())]
+    pendientes = ExpedienteServicio.objects.filter(activo=True,cotizador_responsable__isnull=False).exclude(pk__in=Cotizacion.objects.filter(activo=True).values("expediente_id"))
+    if not jefe:
+        pendientes = pendientes.filter(cotizador_responsable=request.user)
+    context = dict(kpis=kpis, estados=estados, tendencia=tendencia, periodo=periodo, membrete=membrete, membretes=Cotizacion.Membrete.choices, recientes=filas[:10], clientes_top=[(n,dinero(v)) for n,v in sorted(clientes.items(),key=lambda x:x[1],reverse=True)[:5]], vendedores_top=[(n,dinero(v)) for n,v in sorted(vendedores.items(),key=lambda x:x[1],reverse=True)[:5]], jefe=jefe, pendientes_asignados=pendientes.count(), pendientes_revision=conteos[E.EN_REVISION_VENTAS], pendientes_envio=conteos[E.APROBADA], pendientes_cliente=conteos[E.ENVIADA_CLIENTE])
     return render(request, "ventas/index.html", context)
 
 

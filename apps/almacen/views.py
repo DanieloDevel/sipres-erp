@@ -3766,6 +3766,13 @@ def agregar_elemento_preparacion(request, pk):
 @login_required
 @permiso_modulo_required("ALMACEN", "ver")
 def almacen_index(request):
+    # Indicadores de lectura: mismo criterio operativo del catálogo.
+    from .models import UnidadLongitudinalAlmacen, PaqueteAlmacen, MovimientoInventarioAlmacen
+    from django.db.models import Count, F, Q, Sum, Value, DecimalField
+    from django.db.models.functions import Coalesce, TruncDate
+    from django.utils import timezone
+    from datetime import timedelta
+    from decimal import Decimal
 
     estados_visibles = [
         RequisicionMaterialVenta.EstadoRequisicion.ENVIADA_ALMACEN,
@@ -3902,6 +3909,35 @@ def almacen_index(request):
         ).count(),
     }
 
+    filtro = Q(existencias__activo=True, existencias__ubicacion__activo=True,
+        existencias__ubicacion__almacen__activo=True,
+        existencias__ubicacion__almacen__empresa__in=AlmacenFisico.Empresa.values)
+    cero = Value(Decimal("0.000"), output_field=DecimalField(max_digits=20, decimal_places=3))
+    productos = ProductoAlmacen.objects.filter(activo=True).annotate(
+        saldo=Coalesce(Sum('existencias__cantidad_disponible', filter=filtro), cero),
+        fisico=Coalesce(Sum('existencias__cantidad_total', filter=filtro), cero),
+        reservado=Coalesce(Sum('existencias__cantidad_reservada', filter=filtro), cero))
+    context.update(productos_activos=productos.count(), sin_existencias=productos.filter(fisico=0).count(),
+        stock_bajo=productos.filter(saldo__gt=0, stock_minimo__gt=0, saldo__lt=F('stock_minimo')).count(),
+        productos_reservados=productos.filter(reservado__gt=0).count(),
+        servicios_en_sitio=sum(r.asistente_estado == 'DEVOLUCION' for r in requisiciones),
+        paquetes_pendientes=PaqueteAlmacen.objects.filter(estado__in=['RECIBIDO','EN_RESGUARDO','PENDIENTE_INVENTARIO']).count())
+    unidades = UnidadLongitudinalAlmacen.objects.filter(existencia__activo=True,
+        existencia__producto__activo=True, existencia__producto__control_longitudinal=True,
+        existencia__ubicacion__activo=True, existencia__ubicacion__almacen__activo=True,
+        existencia__ubicacion__almacen__empresa__in=AlmacenFisico.Empresa.values)
+    context.update(long_disponibles=unidades.filter(estado_operativo='DISPONIBLE').count(),
+        long_reservadas=unidades.filter(estado_operativo='RESERVADO').count(),
+        long_agotadas=unidades.filter(estado_operativo='AGOTADO').count(),
+        long_metros=unidades.filter(estado_operativo='DISPONIBLE').aggregate(n=Sum('metraje_actual'))['n'] or 0)
+    hoy=timezone.localdate()
+    movimientos=MovimientoInventarioAlmacen.objects.all()
+    filas=list(movimientos.order_by().filter(creado_en__date__gte=hoy-timedelta(days=6), creado_en__date__lte=hoy).annotate(dia=TruncDate('creado_en')).values('dia').annotate(n=Count('pk')).order_by('dia'))
+    por_dia={r['dia']:r['n'] for r in filas}
+    maximo=max([1]+list(por_dia.values()))
+    context['mov_dias']=[(d.strftime('%d/%m'),por_dia.get(d,0),round(100*por_dia.get(d,0)/maximo)) for d in [hoy-timedelta(days=i) for i in range(6,-1,-1)]]
+    context['mov_recientes']=movimientos.select_related('existencia__producto','existencia__producto__unidad').order_by('-creado_en','-pk')[:6]
+    context['ubicaciones_top']=ExistenciaAlmacen.objects.filter(activo=True, producto__activo=True, ubicacion__activo=True, ubicacion__almacen__activo=True, ubicacion__almacen__empresa__in=AlmacenFisico.Empresa.values, cantidad_total__gt=0).order_by().values('ubicacion__almacen__nombre').annotate(n=Count('producto',distinct=True)).order_by('-n')[:5]
     return render(
         request,
         "almacen/index.html",

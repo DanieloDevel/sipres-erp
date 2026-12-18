@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -47,7 +48,7 @@ class AuditoriaOperativaVentasTests(TestCase):
             "creada_por": self.usuario,
         }
         datos.update(cambios)
-        return Cotizacion.objects.create(**datos)
+        return crear_cotizacion_con_folio_prueba(**datos)
 
     def test_aprobacion_y_correccion_crean_eventos_compactos(self):
         cotizacion = self.cotizacion()
@@ -85,13 +86,12 @@ class AuditoriaOperativaVentasTests(TestCase):
     def test_nueva_version_conserva_vinculo_a_version_anterior(self):
         v1 = self.cotizacion(
             estado=Cotizacion.EstadoCotizacion.RECHAZADA,
-            consecutivo=18001, version=1, folio="GDS/XAL-18001-V1",
         )
         respuesta = self.client.post(
             reverse("ventas:cotizacion_copiar_nueva_version", args=[v1.pk])
         )
         self.assertEqual(respuesta.status_code, 302)
-        v2 = Cotizacion.objects.get(consecutivo=18001, version=2)
+        v2 = Cotizacion.objects.get(consecutivo=v1.consecutivo, version=2)
         evento = EventoOperativo.objects.get(accion="COTIZACION_NUEVA_VERSION")
         self.assertEqual(evento.entidad_id, str(v2.pk))
         self.assertEqual(evento.referencias["cotizacion_anterior_id"], v1.pk)
@@ -137,7 +137,10 @@ class AuditoriaOperativaVentasTests(TestCase):
             pass
         self.assertFalse(EventoOperativo.objects.filter(accion="CLIENTE_EDITADO").exists())
 
-    @override_settings(SITE_SURVEY_API_KEY="clave-prueba")
+    @override_settings(
+        SITE_SURVEY_API_KEY="clave-prueba",
+        SIPRES_EXTERNAL_INTEGRATIONS_ENABLED=True,
+    )
     def test_site_survey_api_audita_aceptacion_y_rechazo_sin_payload(self):
         rechazo = self.client.post(
             reverse("api_recibir_site_survey"),

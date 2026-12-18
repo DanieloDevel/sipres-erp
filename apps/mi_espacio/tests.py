@@ -1,7 +1,9 @@
-from datetime import date, time
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
+from datetime import date, time, timedelta
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.recursos_humanos.models import (
     Area,
@@ -122,11 +124,12 @@ class CancelacionVacacionesMiEspacioTests(TestCase):
         )
 
     def crear_solicitud(self):
+        hoy = timezone.now().date()
         return SolicitudVacaciones.objects.create(
             trabajador=self.trabajador,
-            fecha_solicitud=date(2026, 10, 16),
-            fecha_inicio=date(2026, 12, 1),
-            fecha_fin=date(2026, 12, 2),
+            fecha_solicitud=hoy,
+            fecha_inicio=hoy + timedelta(days=14),
+            fecha_fin=hoy + timedelta(days=15),
             estado=SolicitudVacaciones.EstadoSolicitud.SOLICITADA,
         )
 
@@ -345,7 +348,7 @@ class CalendarioVisitasServicioTests(TestCase):
             cliente=cliente,
             descripcion_solicitud="Canalización eléctrica para ampliación de oficinas",
         )
-        cotizacion = Cotizacion.objects.create(
+        cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=expediente,
             cliente=cliente,
             asunto="Visita programada",

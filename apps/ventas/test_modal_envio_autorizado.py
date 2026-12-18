@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -22,7 +23,7 @@ class ModalEnvioCotizacionAutorizadaTests(TestCase):
             cliente=cls.cliente,
             descripcion_solicitud="Servicio para envío de cotización",
         )
-        cls.cotizacion = Cotizacion.objects.create(
+        cls.cotizacion = crear_cotizacion_con_folio_prueba(
             cliente=cls.cliente,
             expediente=cls.expediente,
             asunto="Cotización autorizada",
@@ -61,6 +62,8 @@ class ModalEnvioCotizacionAutorizadaTests(TestCase):
             usuario=cls.usuario_solo_lectura,
             rol=rol_lector,
         )
+        cls.expediente.cotizador_responsable = cls.usuario_solo_lectura
+        cls.expediente.save(update_fields=["cotizador_responsable"])
 
     def abrir_detalle(self, usuario, **parametros):
         self.client.force_login(usuario)

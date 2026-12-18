@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 import json
 import shutil
 import tempfile
@@ -43,7 +44,7 @@ class ImportarSiteSurveyArchivoTests(TestCase):
             requiere_site_survey=True,
             estado=ExpedienteServicio.EstadoExpediente.REQUIERE_SITE_SURVEY,
         )
-        self.cotizacion = Cotizacion.objects.create(
+        self.cotizacion = crear_cotizacion_con_folio_prueba(
             cliente=self.cliente,
             expediente=self.expediente,
             asunto="Cotización ficticia",

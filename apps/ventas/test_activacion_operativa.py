@@ -1,3 +1,4 @@
+from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -32,7 +33,7 @@ class ActivacionOperativaTests(TestCase):
             requiere_site_survey=False,
             creado_por=self.usuario,
         )
-        self.cotizacion = Cotizacion.objects.create(
+        self.cotizacion = crear_cotizacion_con_folio_prueba(
             expediente=self.expediente,
             cliente=self.cliente,
             asunto="Servicio de prueba",

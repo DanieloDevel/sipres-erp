@@ -37,3 +37,15 @@ def licitaciones_resumen_direccion(usuario):
     return dict(visible=True, pagos_visible=autorizado, participacion=participacion,
         revision=revision, economia=economia, pagos=pagos, transferencias=transferencias,
         pendientes=participacion+revision+economia+pagos)
+
+
+@register.simple_tag
+def accesos_navegacion_direccion(usuario):
+    from apps.direccion.navegacion_areas import accesos
+    return accesos(usuario)
+
+
+@register.simple_tag
+def menu_sidebar_direccion(usuario):
+    from apps.direccion.navegacion_areas import menu_direccion
+    return menu_direccion(usuario)

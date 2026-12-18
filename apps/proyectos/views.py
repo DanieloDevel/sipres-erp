@@ -195,7 +195,29 @@ def proyectos_index(request):
             )
             return render(request, "sistema/acceso_denegado.html", status=403)
 
-    return render(request, "proyectos/index.html")
+    hoy = timezone.localdate()
+    autoriza = usuario_tiene_permiso(request.user, "PROYECTOS", "autorizar")
+    cot = Cotizacion.objects.filter(activo=True)
+    req = RequisicionMaterialVenta.objects.filter(activo=True, resultado_almacen_enviado=True)
+    visitas = PreparacionServicioAlmacen.objects.filter(
+        requisicion__activo=True, requisicion__cotizacion__fecha_envio_proyectos__isnull=False,
+        fecha_programada__isnull=False,
+    ).exclude(estado=PreparacionServicioAlmacen.Estado.CANCELADA)
+    abiertas = visitas.exclude(requisicion__expediente__estado=ExpedienteServicio.EstadoExpediente.CERRADO)
+    proximas = abiertas.filter(fecha_programada__gte=hoy).exclude(estado=PreparacionServicioAlmacen.Estado.ENTREGADA).exclude(vales_salida__conclusion_visita__isnull=False)
+    pendientes = req.filter(proyectos_reviso_resultado_almacen=False).count()
+    revisados = req.filter(proyectos_reviso_resultado_almacen=True).count()
+    total = pendientes + revisados
+    kpis = []
+    def indicador(titulo, valor, ruta, icono, tab):
+        kpis.append(dict(titulo=titulo, valor=valor, url=reverse("proyectos:" + ruta)+"?embed=1", icono=icono, tab=tab))
+    if autoriza:
+        indicador("Revisiones pendientes", cot.filter(estado=Cotizacion.EstadoCotizacion.EN_REVISION_PROYECTOS).count(), "cotizaciones_revision", "clipboard-check", "proyectos-revision-cotizaciones")
+    indicador("Cotizaciones recibidas", cot.filter(estado=Cotizacion.EstadoCotizacion.ACEPTADA, fecha_envio_proyectos__isnull=False).count(), "cotizaciones_aprobadas", "file-check", "proyectos-cotizaciones-aprobadas")
+    indicador("Próximas visitas", proximas.count(), "servicios_programados", "calendar-check", "proyectos-servicios-programados")
+    indicador("Resultados por revisar", pendientes, "resultados_almacen", "boxes", "proyectos-resultados-almacen")
+    indicador("Adicionales pendientes", ConceptoAdicionalServicio.objects.filter(estado_proyectos=ConceptoAdicionalServicio.EstadoProyecto.PENDIENTE).count(), "adicionales_servicio", "plus-square", "proyectos-adicionales")
+    return render(request, "proyectos/index.html", {"kpis": kpis, "pendientes": pendientes, "revisados": revisados, "total_resultados": total, "porcentaje": round(100*revisados/total) if total else 0, "proximas": proximas.select_related("requisicion__cliente", "requisicion__cotizacion").order_by("fecha_programada", "hora_programada", "pk")[:8]})
 
 
 @login_required

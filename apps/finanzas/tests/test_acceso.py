@@ -63,7 +63,7 @@ class FinanzasAccesoTests(TestCase):
         respuesta = self.client.get(f'{reverse("finanzas:index")}?embed=1')
         self.assertEqual(respuesta.status_code, 200)
         self.assertTemplateUsed(respuesta, "finanzas/index.html")
-        self.assertContains(respuesta, "Gestión de prefacturas, comprobantes fiscales")
+        self.assertContains(respuesta, "Preparación de prefacturas y seguimiento documental de Ventas y Licitaciones.")
         self.assertContains(
             respuesta,
             "No hay documentos visibles",
@@ -84,14 +84,28 @@ class FinanzasAccesoTests(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertTemplateUsed(respuesta, "finanzas/index.html")
 
-    def test_bandeja_anterior_redirige_a_finanzas(self):
+    def test_bandeja_prefacturas_independiente_respeta_permisos(self):
+        url = reverse("finanzas:prefacturas")
+
         self.client.force_login(self.autorizado)
-        self.assertRedirects(
-            self.client.get(reverse("finanzas:prefacturas") + "?embed=1"),
-            reverse("finanzas:index") + "?embed=1",
-        )
+        respuesta = self.client.get(url, {"embed": 1})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTemplateUsed(respuesta, "finanzas/documentos.html")
+        self.assertContains(respuesta, 'id="sipresNavigationContext"')
+
+        for metodo in (self.client.post, self.client.put, self.client.head):
+            with self.subTest(metodo=metodo.__name__):
+                self.assertEqual(metodo(url).status_code, 405)
+
         self.client.force_login(self.sin_permiso)
-        self.assertEqual(self.client.get(reverse("finanzas:prefacturas")).status_code, 403)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+        self.client.logout()
+        respuesta = self.client.get(url)
+        self.assertEqual(respuesta.status_code, 302)
+        destino = urlparse(respuesta.url)
+        self.assertEqual(destino.path, "/accounts/login/")
+        self.assertEqual(parse_qs(destino.query).get("next"), [url])
 
     def test_dashboard_acepta_exclusivamente_get(self):
         self.client.force_login(self.autorizado)

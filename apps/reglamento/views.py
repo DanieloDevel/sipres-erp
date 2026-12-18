@@ -385,6 +385,13 @@ def checklist_induccion_subir_firmado(request, pk):
 @login_required
 @permiso_modulo_required('REGLAMENTO', 'ver')
 def reglamento_interno_index(request):
+    if request.method == 'POST':
+        # Both ver (this view) and crear (the original create view) are required.
+        return reglamento_interno_create(request, desde_modal=True)
+    return _render_reglamento_interno_index(request)
+
+
+def _render_reglamento_interno_index(request, form=None, abrir_importacion=False):
     reglamentos = ReglamentoInterno.objects.filter(
         activo=True
     ).order_by(
@@ -399,12 +406,15 @@ def reglamento_interno_index(request):
     return render(request, 'reglamento/reglamento_interno/index.html', {
         'reglamentos': reglamentos,
         'reglamento_vigente': reglamento_vigente,
-    })
+        'puede_importar': usuario_tiene_permiso(request.user, 'REGLAMENTO', 'crear'),
+        'form': form if form is not None else ReglamentoInternoForm(),
+        'abrir_importacion': abrir_importacion,
+    }, status=422 if abrir_importacion else 200)
 
 
 @login_required
 @permiso_modulo_required('REGLAMENTO', 'crear')
-def reglamento_interno_create(request):
+def reglamento_interno_create(request, desde_modal=False):
     if request.method == 'POST':
         form = ReglamentoInternoForm(request.POST, request.FILES)
 
@@ -431,9 +441,13 @@ def reglamento_interno_create(request):
                 'Reglamento interno importado correctamente.'
             )
 
+            if desde_modal:
+                return redirect('/reglamento/reglamento-interno/?embed=1')
             return redirect(
                 f'/reglamento/reglamento-interno/{reglamento.id}/?embed=1'
             )
+        if desde_modal:
+            return _render_reglamento_interno_index(request, form=form, abrir_importacion=True)
     else:
         form = ReglamentoInternoForm()
 

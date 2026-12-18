@@ -68,7 +68,10 @@ from apps.ventas.services.pagos import ErrorPagoCotizacion, registrar_pago_cotiz
 from apps.ventas.test_helpers_folios import crear_cotizacion_con_folio_prueba
 
 
-@override_settings(SITE_SURVEY_API_KEY="clave-prueba")
+@override_settings(
+    SITE_SURVEY_API_KEY="clave-prueba",
+    SIPRES_EXTERNAL_INTEGRATIONS_ENABLED=True,
+)
 class TransicionesFlujoVentasTests(TestCase):
     def setUp(self):
         self.usuario = get_user_model().objects.create_superuser(
@@ -759,7 +762,10 @@ class GeneracionRequisicionTests(TestCase):
         self.assertEqual(RequisicionMaterialVentaDetalle.objects.count(), 0)
 
 
-@override_settings(SITE_SURVEY_API_KEY="clave-prueba")
+@override_settings(
+    SITE_SURVEY_API_KEY="clave-prueba",
+    SIPRES_EXTERNAL_INTEGRATIONS_ENABLED=True,
+)
 class SiteSurveyInstaladoresApiTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -1892,7 +1898,7 @@ class CotizacionDescripcionManualDireccionTests(TestCase):
         respuesta = self.client.get(
             reverse("ventas:cotizacion_detail", args=[self.cotizacion.pk])
         )
-        self.assertContains(respuesta, "guardar_cambios.js?v=csrf-1")
+        self.assertContains(respuesta, "guardar_cambios.js?v=")
         self.assertContains(respuesta, "enviar_direccion.js?v=2")
 
 
@@ -2277,7 +2283,7 @@ class PagosMultiplesCotizacionTests(TestCase):
 
         respuesta = self.client.get(reverse("ventas:cotizaciones_aceptadas"))
         self.assertContains(respuesta, "Consultar pagos")
-        self.assertContains(respuesta, "Historial financiero")
+        self.assertContains(respuesta, "Historial de pagos")
         self.assertContains(respuesta, "LIQUIDACION-CERRADA")
         self.assertContains(respuesta, "Transferencia")
         self.assertContains(respuesta, self.usuario.username)
@@ -2376,7 +2382,7 @@ class PagosMultiplesCotizacionTests(TestCase):
         respuesta = self.client.get(reverse("ventas:cotizaciones_aceptadas"))
         self.assertContains(respuesta, "Consultar pagos")
         self.assertContains(respuesta, "Liquidada")
-        self.assertContains(respuesta, "Referencia: No aplica")
+        self.assertContains(respuesta, "Sin referencia bancaria")
         self.assertNotContains(respuesta, "Guardar seguimiento")
 
     def test_anticipo_y_segundo_pago_se_acumulan(self):
@@ -2459,4 +2465,4 @@ class PagosMultiplesCotizacionTests(TestCase):
         listado = self.client.get(reverse("ventas:cotizaciones_aceptadas"))
         self.assertContains(listado, "ABONO-1")
         self.assertContains(listado, "ABONO-2")
-        self.assertContains(listado, "Restante completo")
+        self.assertContains(listado, "Cubrir saldo restante")

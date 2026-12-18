@@ -401,6 +401,7 @@ class PersonaOperativaTests(TestCase):
         self.assertEqual(estado["externos_sin_identidad"], 1)
         self.assertEqual(estado["errores"], ())
 
+    @patch.object(settings, "SETTINGS_MODULE", "config.settings_test")
     def test_comando_validar_y_dry_run_no_escriben(self):
         self.trabajador()
         salida_validar = StringIO()
@@ -418,7 +419,9 @@ class PersonaOperativaTests(TestCase):
         self.assertIn("VINCULABLE TRABAJADOR#", salida_dry_run.getvalue())
 
     def test_comando_prohibe_aplicar_con_settings_test(self):
-        with self.assertRaisesMessage(
+        with patch.object(
+            settings, "SETTINGS_MODULE", "config.settings_test"
+        ), self.assertRaisesMessage(
             CommandError, "--aplicar está prohibido con config.settings_test"
         ):
             call_command(

@@ -18,7 +18,7 @@
     <!-- CSS SiPREs -->
     <link rel="stylesheet" href="{% static 'css/base/variables.css' %}?v=20261117.2">
     <link rel="stylesheet" href="{% static 'css/base/layout.css' %}">
-    <link rel="stylesheet" href="{% static 'css/base/sidebar.css' %}?v=20261120.1">
+    <link rel="stylesheet" href="{% static 'css/base/sidebar.css' %}?v=20261217.sidebar-scroll-01">
     <link rel="stylesheet" href="{% static 'css/base/topbar.css' %}?v=20261114.1">
     <link rel="stylesheet" href="{% static 'css/base/global_messages.css' %}">
     <link rel="stylesheet" href="{% static 'css/base/workspace.css' %}?v=20261114.1">
@@ -30,6 +30,7 @@
 
     {% block extra_css %}{% endblock %}
     <link rel="stylesheet" href="{% static 'css/components/ui/approved-theme.css' %}?v=20261117.3">
+    <link rel="stylesheet" href="{% static 'css/base/perfil-worktabs.css' %}?v=20261218.1">
 
     <link rel="icon" type="image/png" href="{% static 'img/sipres_fav.png' %}">
     <link rel="shortcut icon" type="image/png" href="{% static 'img/sipres_fav.png' %}">
@@ -70,6 +71,8 @@
 
     </div>
 
+    {% include 'layouts/perfil_modal.html' %}
+
     <div id="sipresDjangoMessages" class="d-none" aria-hidden="true">
         {% if messages %}
             {% for message in messages %}
@@ -88,8 +91,8 @@
         window.SIPRES_CURRENT_USER_ID = "{{ request.user.id|default:'anon' }}";
     </script>
     <script src="{% static 'js/base/navigation-context.js' %}"></script>
-    <script src="{% static 'js/base/sidebar-menu.js' %}?v=20261120.1"></script>
-    <script src="{% static 'js/base/workspace-tabs.js' %}"></script>
+    <script src="{% static 'js/base/sidebar-menu.js' %}?v=20261217.sidebar-scroll-01"></script>
+    <script src="{% static 'js/base/workspace-tabs.js' %}?v=20261218.1"></script>
     <script src="{% static 'js/base/workspace-breadcrumbs.js' %}"></script>
     <script src="{% static 'js/base/table-live-search.js' %}?v=20261115.1"></script>
     <script src="{% static 'js/layout/topbar_notifications.js' %}"></script>
